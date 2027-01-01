@@ -451,3 +451,5 @@ gettext --help                               # stdout ours b'--help', real b'Usa
 gettext --nosuchoption                       # status ours 0, real 1; stdout ours b'--nosuchoption', real b''
 ngettext --help                              # status ours 1, real 0; stdout ours b'', real b'Usage: /usr/bin/ngettext [OPTION] [TEXTD'..
 ```
+
+The test suites of toybox and busybox: [SUITES.md](SUITES.md).

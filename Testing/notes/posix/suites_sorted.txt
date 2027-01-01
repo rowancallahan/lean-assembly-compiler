@@ -1,0 +1,639 @@
+# CASE CATEGORY WHY, for every case of suites.py where ours fails the suite's own check.
+# a: our mistake by POSIX, new; a-old: ours, check.py had it; b: their extension or left open; c: the case against the text; d: needs the operating system
+busybox/awk.tests:104 b awk: gawk's bit functions and gensub
+busybox/awk.tests:105 b awk: gawk's bit functions and gensub
+busybox/awk.tests:106 b awk: gawk's bit functions and gensub
+busybox/awk.tests:114 a awk: no %f in printf; numbers are to be floating point: "All arithmetic shall follow the semantics of floating-point arithmetic"
+busybox/awk.tests:126 b awk: func, -e, -b, \x and \u, ERRNO: not in POSIX
+busybox/awk.tests:133 b awk: POSIX leaves it open: empty RE in split, RS of more than one character, empty FS, the first seed, \< , a bad ERE, backslash-newline in a string
+busybox/awk.tests:138 a awk: no functions of one's own: "The awk language also provides user-defined functions."
+busybox/awk.tests:164 a awk: no functions of one's own: "The awk language also provides user-defined functions."
+busybox/awk.tests:174 b awk: func, -e, -b, \x and \u, ERRNO: not in POSIX
+busybox/awk.tests:28 b awk: gawk's bit functions and gensub
+busybox/awk.tests:316 b awk: the case wants the wording of their own message
+busybox/awk.tests:319 b awk: the case wants the wording of their own message
+busybox/awk.tests:322 b awk: the case wants the wording of their own message
+busybox/awk.tests:325 b awk: the case wants the wording of their own message
+busybox/awk.tests:328 b awk: the case wants the wording of their own message
+busybox/awk.tests:373 a-old awk: no -f: "Specify the pathname of the file progfile containing an awk program." (these pass when the program is given as an argument)
+busybox/awk.tests:380 b awk: func, -e, -b, \x and \u, ERRNO: not in POSIX
+busybox/awk.tests:387 b awk: the case wants the wording of their own message
+busybox/awk.tests:392 b awk: the case wants the wording of their own message
+busybox/awk.tests:399 b awk: the case wants the wording of their own message
+busybox/awk.tests:404 b awk: the case wants the wording of their own message
+busybox/awk.tests:409 b awk: the case wants the wording of their own message
+busybox/awk.tests:427 b awk: the case wants the wording of their own message
+busybox/awk.tests:43 a awk: no functions of one's own: "The awk language also provides user-defined functions."
+busybox/awk.tests:461 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
+busybox/awk.tests:466 d processes and pipes from awk
+busybox/awk.tests:477 b awk: POSIX leaves it open: empty RE in split, RS of more than one character, empty FS, the first seed, \< , a bad ERE, backslash-newline in a string
+busybox/awk.tests:484 a-old awk: whole numbers only: "All arithmetic shall follow the semantics of floating-point arithmetic"
+busybox/awk.tests:53 a awk: no functions of one's own: "The awk language also provides user-defined functions."
+busybox/awk.tests:565 b awk: gawk's bit functions and gensub
+busybox/awk.tests:570 b awk: gawk's bit functions and gensub
+busybox/awk.tests:578 b awk: gawk's bit functions and gensub
+busybox/awk.tests:583 b awk: gawk's bit functions and gensub
+busybox/awk.tests:588 b awk: gawk's bit functions and gensub
+busybox/awk.tests:593 b awk: gawk's bit functions and gensub
+busybox/awk.tests:598 b awk: gawk's bit functions and gensub
+busybox/awk.tests:615 b awk: POSIX leaves it open: empty RE in split, RS of more than one character, empty FS, the first seed, \< , a bad ERE, backslash-newline in a string
+busybox/awk.tests:68 a awk: no functions of one's own: "The awk language also provides user-defined functions."
+busybox/awk.tests:80 b awk: the case wants the wording of their own message
+busybox/awk.tests:97 b awk: func, -e, -b, \x and \u, ERRNO: not in POSIX
+busybox/cal.tests:10 c cal: one layout is wanted: "in an unspecified format"
+busybox/cat.tests:10 b cat -e -v -n -b (POSIX has -u only)
+busybox/cat.tests:18 b cat -e -v -n -b (POSIX has -u only)
+busybox/cat.tests:26 b cat -e -v -n -b (POSIX has -u only)
+busybox/cat.tests:38 b cat -e -v -n -b (POSIX has -u only)
+busybox/cut.tests:66 b cut -n with -f (POSIX has -n with -b only)
+busybox/cut.tests:70 b cut -D -F
+busybox/dd/dd-accepts-if a-old dd: no if=: "Specify the input pathname; the default is standard input."
+busybox/dd/dd-accepts-of d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
+busybox/dd/dd-count-bytes b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
+busybox/dd/dd-prints-count-to-standard-error d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
+busybox/diff.tests:101 b diff -B and -N
+busybox/diff.tests:107 b diff -B and -N
+busybox/diff.tests:113 a-old diff: no -b: "Cause any amount of white space at the end of a line to be treated as a single <newline>"
+busybox/diff.tests:135 d diff of directories
+busybox/diff.tests:149 d diff of directories
+busybox/diff.tests:165 d diff of directories
+busybox/diff.tests:182 d diff of directories
+busybox/diff.tests:198 b diff -B and -N
+busybox/diff.tests:220 d diff of directories
+busybox/diff.tests:41 b diff - -: "If both file1 and file2 refer to standard input ... the results are undefined."
+busybox/diff.tests:69 a-old diff: no -b: "Cause any amount of white space at the end of a line to be treated as a single <newline>"
+busybox/diff.tests:75 a-old diff: no -b: "Cause any amount of white space at the end of a line to be treated as a single <newline>"
+busybox/diff.tests:81 b diff -B and -N
+busybox/diff.tests:87 b diff -B and -N
+busybox/echo/echo-does-not-print-newline b echo: options and backslashes: "If the first operand consists of a '-' followed by one or more characters from the set {'e', 'E', 'n'} ... the results are implementation-defined."
+busybox/echo/echo-prints-slash-zero b echo: options and backslashes: "If the first operand consists of a '-' followed by one or more characters from the set {'e', 'E', 'n'} ... the results are implementation-defined."
+busybox/echo/echo-prints-slash_00041 b echo: options and backslashes: "If the first operand consists of a '-' followed by one or more characters from the set {'e', 'E', 'n'} ... the results are implementation-defined."
+busybox/echo/echo-prints-slash_0041 b echo: options and backslashes: "If the first operand consists of a '-' followed by one or more characters from the set {'e', 'E', 'n'} ... the results are implementation-defined."
+busybox/echo/echo-prints-slash_041 b echo: options and backslashes: "If the first operand consists of a '-' followed by one or more characters from the set {'e', 'E', 'n'} ... the results are implementation-defined."
+busybox/echo/echo-prints-slash_41 b echo: options and backslashes: "If the first operand consists of a '-' followed by one or more characters from the set {'e', 'E', 'n'} ... the results are implementation-defined."
+busybox/expand.tests:18 c the case counts UTF-8 characters; in the C locale a character is a byte
+busybox/fold.tests:35 c the case counts UTF-8 characters; in the C locale a character is a byte
+busybox/grep.tests:100 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
+busybox/grep.tests:102 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
+busybox/grep.tests:104 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
+busybox/grep.tests:113 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
+busybox/grep.tests:119 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
+busybox/grep.tests:134 a-old grep: no -f: "Read one or more patterns from the file named by the pathname pattern_file."
+busybox/grep.tests:140 a-old grep: no -f: "Read one or more patterns from the file named by the pathname pattern_file."
+busybox/grep.tests:217 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
+busybox/grep.tests:227 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
+busybox/grep.tests:66 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
+busybox/grep.tests:67 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
+busybox/grep.tests:82 a-old grep: no -f: "Read one or more patterns from the file named by the pathname pattern_file."
+busybox/head.tests:35 b head: -N, -v, -q, -c with -n (synopsis "[-c number|-n number]"), a negative count, an option after an operand
+busybox/nl.tests:19 c nl: blanks before a line without number: "<empty> When line numbers are suppressed for a portion of the page; the <separator> is also suppressed."
+busybox/nl.tests:29 c nl: blanks before a line without number: "<empty> When line numbers are suppressed for a portion of the page; the <separator> is also suppressed."
+busybox/od.tests:112 b od -a -B -D -e -F -f -H -X -h -i -O -I -L -l --traditional (XSI has -bcdosx)
+busybox/od.tests:123 b od -a -B -D -e -F -f -H -X -h -i -O -I -L -l --traditional (XSI has -bcdosx)
+busybox/od.tests:134 b od -a -B -D -e -F -f -H -X -h -i -O -I -L -l --traditional (XSI has -bcdosx)
+busybox/od.tests:144 b od -a -B -D -e -F -f -H -X -h -i -O -I -L -l --traditional (XSI has -bcdosx)
+busybox/od.tests:154 b od -a -B -D -e -F -f -H -X -h -i -O -I -L -l --traditional (XSI has -bcdosx)
+busybox/od.tests:164 b od -a -B -D -e -F -f -H -X -h -i -O -I -L -l --traditional (XSI has -bcdosx)
+busybox/od.tests:174 b od -a -B -D -e -F -f -H -X -h -i -O -I -L -l --traditional (XSI has -bcdosx)
+busybox/od.tests:194 b od -a -B -D -e -F -f -H -X -h -i -O -I -L -l --traditional (XSI has -bcdosx)
+busybox/od.tests:204 b od -a -B -D -e -F -f -H -X -h -i -O -I -L -l --traditional (XSI has -bcdosx)
+busybox/od.tests:216 b od -a -B -D -e -F -f -H -X -h -i -O -I -L -l --traditional (XSI has -bcdosx)
+busybox/od.tests:223 b od -a -B -D -e -F -f -H -X -h -i -O -I -L -l --traditional (XSI has -bcdosx)
+busybox/od.tests:230 b od -a -B -D -e -F -f -H -X -h -i -O -I -L -l --traditional (XSI has -bcdosx)
+busybox/od.tests:250 b od -a -B -D -e -F -f -H -X -h -i -O -I -L -l --traditional (XSI has -bcdosx)
+busybox/od.tests:26 b od -a -B -D -e -F -f -H -X -h -i -O -I -L -l --traditional (XSI has -bcdosx)
+busybox/od.tests:260 b od -a -B -D -e -F -f -H -X -h -i -O -I -L -l --traditional (XSI has -bcdosx)
+busybox/od.tests:270 b od -a -B -D -e -F -f -H -X -h -i -O -I -L -l --traditional (XSI has -bcdosx)
+busybox/od.tests:46 b od -a -B -D -e -F -f -H -X -h -i -O -I -L -l --traditional (XSI has -bcdosx)
+busybox/od.tests:64 b od -a -B -D -e -F -f -H -X -h -i -O -I -L -l --traditional (XSI has -bcdosx)
+busybox/patch.tests:103 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
+busybox/patch.tests:132 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
+busybox/patch.tests:156 b patch --dry-run, a second operand
+busybox/patch.tests:179 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
+busybox/patch.tests:216 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
+busybox/patch.tests:230 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
+busybox/patch.tests:245 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
+busybox/patch.tests:31 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
+busybox/patch.tests:53 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
+busybox/patch.tests:75 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
+busybox/patch.tests:9 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
+busybox/printf.tests:111 b printf %f %g: "The a, A, e, E, f, F, g, and G conversion specifiers need not be supported."
+busybox/printf.tests:128 b printf: the case wants the wording of their own messages
+busybox/printf.tests:136 b printf: the case wants the wording of their own messages
+busybox/printf.tests:141 b printf: the case wants the wording of their own messages
+busybox/printf.tests:146 b printf: length modifiers and * (not in the format notation of POSIX)
+busybox/printf.tests:32 c printf '"x' with more characters: they want no message and status 0, but the argument is not completely converted
+busybox/printf.tests:42 b printf %f %g: "The a, A, e, E, f, F, g, and G conversion specifiers need not be supported."
+busybox/printf.tests:47 b printf %f %g: "The a, A, e, E, f, F, g, and G conversion specifiers need not be supported."
+busybox/printf.tests:52 b printf %f %g: "The a, A, e, E, f, F, g, and G conversion specifiers need not be supported."
+busybox/printf.tests:57 b printf %f %g: "The a, A, e, E, f, F, g, and G conversion specifiers need not be supported."
+busybox/printf.tests:62 b printf %f %g: "The a, A, e, E, f, F, g, and G conversion specifiers need not be supported."
+busybox/printf.tests:67 b printf: length modifiers and * (not in the format notation of POSIX)
+busybox/printf.tests:72 b printf: length modifiers and * (not in the format notation of POSIX)
+busybox/printf.tests:77 b printf: length modifiers and * (not in the format notation of POSIX)
+busybox/sed.tests:105 a sed: a\ i\ c\ whose text comes in the next -e is refused: "Add the editing commands specified by the script option-argument to the end of the script of editing commands."
+busybox/sed.tests:117 a-old sed: no -f: "Add the editing commands in the file script_file to the end of the script of editing commands."
+busybox/sed.tests:134 b sed: one-line a, i, c, or their text on the command's line (POSIX: a\ and a newline)
+busybox/sed.tests:136 b sed: one-line a, i, c, or their text on the command's line (POSIX: a\ and a newline)
+busybox/sed.tests:138 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
+busybox/sed.tests:140 b sed: one-line a, i, c, or their text on the command's line (POSIX: a\ and a newline)
+busybox/sed.tests:152 b sed: a last line without newline (an input file that is no text file: left open)
+busybox/sed.tests:155 b sed: one-line a, i, c, or their text on the command's line (POSIX: a\ and a newline)
+busybox/sed.tests:158 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
+busybox/sed.tests:182 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
+busybox/sed.tests:189 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
+busybox/sed.tests:200 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
+busybox/sed.tests:203 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
+busybox/sed.tests:225 b sed: ; after a label: "Editing commands other than a, b, c, i, r, t, w, :, and # can be followed by a <semicolon>"
+busybox/sed.tests:242 c sed 2,1p where line 2 never reaches the command: the range cannot begin
+busybox/sed.tests:249 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
+busybox/sed.tests:254 b sed: one-line a, i, c, or their text on the command's line (POSIX: a\ and a newline)
+busybox/sed.tests:264 b sed: one-line a, i, c, or their text on the command's line (POSIX: a\ and a newline)
+busybox/sed.tests:276 b sed: one-line a, i, c, or their text on the command's line (POSIX: a\ and a newline)
+busybox/sed.tests:285 b sed: one-line a, i, c, or their text on the command's line (POSIX: a\ and a newline)
+busybox/sed.tests:295 c sed 2,1p where line 2 never reaches the command: the range cannot begin
+busybox/sed.tests:299 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
+busybox/sed.tests:307 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
+busybox/sed.tests:315 a sed: a letter, blank, digit or + as delimiter is refused: "c is any character other than <backslash> or <newline>" ("\cREc"; for s the same, "the escaped delimiter shall be treated as that literal character")
+busybox/sed.tests:328 a sed: a letter, blank, digit or + as delimiter is refused: "c is any character other than <backslash> or <newline>" ("\cREc"; for s the same, "the escaped delimiter shall be treated as that literal character")
+busybox/sed.tests:338 a sed: a letter, blank, digit or + as delimiter is refused: "c is any character other than <backslash> or <newline>" ("\cREc"; for s the same, "the escaped delimiter shall be treated as that literal character")
+busybox/sed.tests:342 b sed: ; after a label: "Editing commands other than a, b, c, i, r, t, w, :, and # can be followed by a <semicolon>"
+busybox/sed.tests:373 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
+busybox/sed.tests:379 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
+busybox/sed.tests:385 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
+busybox/sed.tests:392 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
+busybox/sed.tests:399 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
+busybox/sed.tests:405 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
+busybox/sed.tests:411 a sed: no empty RE: "If an RE is empty (that is, no pattern is specified) sed shall behave as if the last RE used in the last command applied"
+busybox/sed.tests:42 b sed: one-line a, i, c, or their text on the command's line (POSIX: a\ and a newline)
+busybox/sed.tests:425 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
+busybox/sed.tests:46 a sed: a\ i\ c\ whose text comes in the next -e is refused: "Add the editing commands specified by the script option-argument to the end of the script of editing commands."
+busybox/sed.tests:57 a sed: a letter, blank, digit or + as delimiter is refused: "c is any character other than <backslash> or <newline>" ("\cREc"; for s the same, "the escaped delimiter shall be treated as that literal character")
+busybox/sed.tests:64 b sed: ; after a label: "Editing commands other than a, b, c, i, r, t, w, :, and # can be followed by a <semicolon>"
+busybox/sed.tests:65 b sed: ; after a label: "Editing commands other than a, b, c, i, r, t, w, :, and # can be followed by a <semicolon>"
+busybox/sed.tests:69 b sed: ; after a label: "Editing commands other than a, b, c, i, r, t, w, :, and # can be followed by a <semicolon>"
+busybox/sed.tests:71 b sed: ; after a label: "Editing commands other than a, b, c, i, r, t, w, :, and # can be followed by a <semicolon>"
+busybox/sed.tests:73 b sed: ; after a label: "Editing commands other than a, b, c, i, r, t, w, :, and # can be followed by a <semicolon>"
+busybox/sed.tests:76 a sed: no n, N, P, D: "If no next line of input is available, the N command verb shall branch to the end of the script"
+busybox/sed.tests:81 a sed: no n, N, P, D: "If no next line of input is available, the N command verb shall branch to the end of the script"
+busybox/sed.tests:84 b sed: ; after a label: "Editing commands other than a, b, c, i, r, t, w, :, and # can be followed by a <semicolon>"
+busybox/sed.tests:87 a sed: no n, N, P, D: "If no next line of input is available, the N command verb shall branch to the end of the script"
+busybox/sed.tests:90 b sed: one-line a, i, c, or their text on the command's line (POSIX: a\ and a newline)
+busybox/sed.tests:94 a sed: no n, N, P, D: "If no next line of input is available, the N command verb shall branch to the end of the script"
+busybox/sort.tests:160 b sort -x -g -h -M -s -z, negative keys, x in a key, an option after an operand
+busybox/sort.tests:169 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
+busybox/sort.tests:178 b sort -x -g -h -M -s -z, negative keys, x in a key, an option after an operand
+busybox/sort.tests:191 b sort -x -g -h -M -s -z, negative keys, x in a key, an option after an operand
+busybox/sort.tests:222 b sort -x -g -h -M -s -z, negative keys, x in a key, an option after an operand
+busybox/sort.tests:233 b sort -x -g -h -M -s -z, negative keys, x in a key, an option after an operand
+busybox/strings/strings-works-like-GNU b strings -f -o
+busybox/tail/tail-works b tail -N, -c with -n ("[-c number|-n number]"), -F with -s
+busybox/tee/tee-appends-input d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
+busybox/tee/tee-tees-input d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
+busybox/test.tests:59 b test: -a, -o and more than 4 arguments: ">4 arguments: The results are unspecified."
+busybox/test.tests:64 b test: -a, -o and more than 4 arguments: ">4 arguments: The results are unspecified."
+busybox/test.tests:69 b test: -a, -o and more than 4 arguments: ">4 arguments: The results are unspecified."
+busybox/test.tests:74 b test: -a, -o and more than 4 arguments: ">4 arguments: The results are unspecified."
+busybox/unexpand.tests:28 c unexpand without -a converts blanks that do not lead the line
+busybox/unexpand.tests:36.12 b unexpand -f, --first-only
+busybox/unexpand.tests:36.13 b unexpand -f, --first-only
+busybox/unexpand.tests:36.14 b unexpand -f, --first-only
+busybox/unexpand.tests:36.15 b unexpand -f, --first-only
+busybox/unexpand.tests:36.2 b unexpand -f, --first-only
+busybox/unexpand.tests:36.3 b unexpand -f, --first-only
+busybox/unexpand.tests:36.4 b unexpand -f, --first-only
+busybox/unexpand.tests:36.5 b unexpand -f, --first-only
+busybox/unexpand.tests:69 c unexpand without -a converts blanks that do not lead the line
+busybox/uniq.tests:30 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
+busybox/uniq.tests:32 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
+busybox/uniq.tests:35 b uniq -w; uniq input -
+busybox/uniq.tests:64 b uniq -w; uniq input -
+busybox/uniq.tests:72 b uniq -w; uniq input -
+busybox/uuencode.tests:17 d the mode of a file
+busybox/wc/wc-prints-longest-line-length b wc -L, -c together with -m ("[-c|-m]")
+toybox/awk.test:159 a-old awk: no -f: "Specify the pathname of the file progfile containing an awk program." (these pass when the program is given as an argument)
+toybox/awk.test:164 a-old awk: no -f: "Specify the pathname of the file progfile containing an awk program." (these pass when the program is given as an argument)
+toybox/awk.test:169 a-old awk: no -f: "Specify the pathname of the file progfile containing an awk program." (these pass when the program is given as an argument)
+toybox/awk.test:182 a-old awk: no -f: "Specify the pathname of the file progfile containing an awk program." (these pass when the program is given as an argument)
+toybox/awk.test:188 a-old awk: no -f: "Specify the pathname of the file progfile containing an awk program." (these pass when the program is given as an argument)
+toybox/awk.test:192 a-old awk: no -f: "Specify the pathname of the file progfile containing an awk program." (these pass when the program is given as an argument)
+toybox/awk.test:196 a-old awk: no -f: "Specify the pathname of the file progfile containing an awk program." (these pass when the program is given as an argument)
+toybox/awk.test:200 a-old awk: no -f: "Specify the pathname of the file progfile containing an awk program." (these pass when the program is given as an argument)
+toybox/awk.test:206 a-old awk: no -f: "Specify the pathname of the file progfile containing an awk program." (these pass when the program is given as an argument)
+toybox/awk.test:209 a-old awk: no -f: "Specify the pathname of the file progfile containing an awk program." (these pass when the program is given as an argument)
+toybox/awk.test:212 a awk: no RS: "The first character of the string value of RS shall be the input record separator" ; "If RS is null, then records are separated by sequences consisting of a <newline> plus one or more blank lines"
+toybox/awk.test:217 a awk: no RS: "The first character of the string value of RS shall be the input record separator" ; "If RS is null, then records are separated by sequences consisting of a <newline> plus one or more blank lines"
+toybox/awk.test:221 a-old awk: no -f: "Specify the pathname of the file progfile containing an awk program." (these pass when the program is given as an argument)
+toybox/awk.test:224 a-old awk: no -f: "Specify the pathname of the file progfile containing an awk program." (these pass when the program is given as an argument)
+toybox/awk.test:228 a-old awk: no -f: "Specify the pathname of the file progfile containing an awk program." (these pass when the program is given as an argument)
+toybox/awk.test:236 a-old awk: no -f: "Specify the pathname of the file progfile containing an awk program." (these pass when the program is given as an argument)
+toybox/awk.test:239 a-old awk: no -f: "Specify the pathname of the file progfile containing an awk program." (these pass when the program is given as an argument)
+toybox/awk.test:243 a-old awk: no -f: "Specify the pathname of the file progfile containing an awk program." (these pass when the program is given as an argument)
+toybox/awk.test:247 a-old awk: no -f: "Specify the pathname of the file progfile containing an awk program." (these pass when the program is given as an argument)
+toybox/awk.test:250 a-old awk: no -f: "Specify the pathname of the file progfile containing an awk program." (these pass when the program is given as an argument)
+toybox/awk.test:255 a-old awk: no -f: "Specify the pathname of the file progfile containing an awk program." (these pass when the program is given as an argument)
+toybox/awk.test:260 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
+toybox/awk.test:270 a-old awk: whole numbers only: "All arithmetic shall follow the semantics of floating-point arithmetic"
+toybox/awk.test:275 a awk: no getline: "getline function (see Input/Output and General Functions)" is part of the language
+toybox/awk.test:279 a-old awk: no -f: "Specify the pathname of the file progfile containing an awk program." (these pass when the program is given as an argument)
+toybox/awk.test:283 a-old awk: no -f: "Specify the pathname of the file progfile containing an awk program." (these pass when the program is given as an argument)
+toybox/awk.test:291 a-old awk: no -f: "Specify the pathname of the file progfile containing an awk program." (these pass when the program is given as an argument)
+toybox/awk.test:294 a-old awk: no -f: "Specify the pathname of the file progfile containing an awk program." (these pass when the program is given as an argument)
+toybox/awk.test:300 a-old awk: no -f: "Specify the pathname of the file progfile containing an awk program." (these pass when the program is given as an argument)
+toybox/awk.test:308 a awk: a program of BEGIN only stops on a file operand that is not there: "awk shall exit without reading its input when the last statement in the last BEGIN action is executed."
+toybox/awk.test:312 a-old awk: no -f: "Specify the pathname of the file progfile containing an awk program." (these pass when the program is given as an argument)
+toybox/awk.test:316 a-old awk: no -f: "Specify the pathname of the file progfile containing an awk program." (these pass when the program is given as an argument)
+toybox/awk.test:320 a awk: no sqrt: "Return the square root of x."
+toybox/awk.test:325 a-old awk: no -f: "Specify the pathname of the file progfile containing an awk program." (these pass when the program is given as an argument)
+toybox/awk.test:331 a-old awk: no -f: "Specify the pathname of the file progfile containing an awk program." (these pass when the program is given as an argument)
+toybox/awk.test:334 a-old awk: no -f: "Specify the pathname of the file progfile containing an awk program." (these pass when the program is given as an argument)
+toybox/awk.test:337 a-old awk: no -f: "Specify the pathname of the file progfile containing an awk program." (these pass when the program is given as an argument)
+toybox/awk.test:340 a-old awk: no -f: "Specify the pathname of the file progfile containing an awk program." (these pass when the program is given as an argument)
+toybox/awk.test:345 a-old awk: no -f: "Specify the pathname of the file progfile containing an awk program." (these pass when the program is given as an argument)
+toybox/awk.test:349 a-old awk: whole numbers only: "All arithmetic shall follow the semantics of floating-point arithmetic"
+toybox/awk.test:353 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
+toybox/awk.test:358 a-old awk: no -f: "Specify the pathname of the file progfile containing an awk program." (these pass when the program is given as an argument)
+toybox/awk.test:361 a-old awk: no -f: "Specify the pathname of the file progfile containing an awk program." (these pass when the program is given as an argument)
+toybox/awk.test:366 a-old awk: no -f: "Specify the pathname of the file progfile containing an awk program." (these pass when the program is given as an argument)
+toybox/awk.test:403 a-old awk: no -f: "Specify the pathname of the file progfile containing an awk program." (these pass when the program is given as an argument)
+toybox/awk.test:410 a-old awk: no -f: "Specify the pathname of the file progfile containing an awk program." (these pass when the program is given as an argument)
+toybox/awk.test:429 b awk: POSIX leaves it open: empty RE in split, RS of more than one character, empty FS, the first seed, \< , a bad ERE, backslash-newline in a string
+toybox/awk.test:431 a awk: no srand: "Set the seed value for rand to expr or use the seconds since the Epoch if expr is omitted."
+toybox/awk.test:432 b awk: POSIX leaves it open: empty RE in split, RS of more than one character, empty FS, the first seed, \< , a bad ERE, backslash-newline in a string
+toybox/awk.test:437 b awk: POSIX leaves it open: empty RE in split, RS of more than one character, empty FS, the first seed, \< , a bad ERE, backslash-newline in a string
+toybox/awk.test:438 a awk: no RS: "The first character of the string value of RS shall be the input record separator" ; "If RS is null, then records are separated by sequences consisting of a <newline> plus one or more blank lines"
+toybox/awk.test:439 a awk: no RS: "The first character of the string value of RS shall be the input record separator" ; "If RS is null, then records are separated by sequences consisting of a <newline> plus one or more blank lines"
+toybox/awk.test:440 a awk: no RS: "The first character of the string value of RS shall be the input record separator" ; "If RS is null, then records are separated by sequences consisting of a <newline> plus one or more blank lines"
+toybox/awk.test:441 a awk: no RS: "The first character of the string value of RS shall be the input record separator" ; "If RS is null, then records are separated by sequences consisting of a <newline> plus one or more blank lines"
+toybox/awk.test:445 b awk: POSIX leaves it open: empty RE in split, RS of more than one character, empty FS, the first seed, \< , a bad ERE, backslash-newline in a string
+toybox/awk.test:447 c the case counts UTF-8 characters; in the C locale a character is a byte
+toybox/awk.test:448 c the case counts UTF-8 characters; in the C locale a character is a byte
+toybox/awk.test:450 a awk: no nextfile: "The nextfile statement shall cause all further processing of the current input file to be abandoned."
+toybox/awk.test:452 a awk: no getline: "getline function (see Input/Output and General Functions)" is part of the language
+toybox/awk.test:454 b awk: gawk's bit functions and gensub
+toybox/awk.test:455 b awk: gawk's bit functions and gensub
+toybox/awk.test:456 b awk: gawk's bit functions and gensub
+toybox/awk.test:457 b awk: gawk's bit functions and gensub
+toybox/awk.test:458 b awk: gawk's bit functions and gensub
+toybox/awk.test:459 b awk: gawk's bit functions and gensub
+toybox/awk.test:460 b awk: gawk's bit functions and gensub
+toybox/awk.test:461 b awk: gawk's bit functions and gensub
+toybox/awk.test:465 a awk: no atan2: "Return arctangent of y/x in radians"
+toybox/awk.test:468 c the case counts UTF-8 characters; in the C locale a character is a byte
+toybox/awk.test:469 c the case counts UTF-8 characters; in the C locale a character is a byte
+toybox/awk.test:470 c the case counts UTF-8 characters; in the C locale a character is a byte
+toybox/awk.test:472 c the case counts UTF-8 characters; in the C locale a character is a byte
+toybox/awk.test:473 c the case counts UTF-8 characters; in the C locale a character is a byte
+toybox/awk.test:479 c the case counts UTF-8 characters; in the C locale a character is a byte
+toybox/awk.test:481 b awk: func, -e, -b, \x and \u, ERRNO: not in POSIX
+toybox/awk.test:482 c the case counts UTF-8 characters; in the C locale a character is a byte
+toybox/awk.test:487 c the case counts UTF-8 characters; in the C locale a character is a byte
+toybox/awk.test:490 b awk: func, -e, -b, \x and \u, ERRNO: not in POSIX
+toybox/awk.test:492 a awk: no ARGC and ARGV: "ARGC shall be initialized to the number of elements in the ARGV array."
+toybox/awk.test:493 a awk: no ARGC and ARGV: "ARGC shall be initialized to the number of elements in the ARGV array."
+toybox/awk.test:494 a awk: no ARGC and ARGV: "ARGC shall be initialized to the number of elements in the ARGV array."
+toybox/basename.test:16 b basename -a and -s
+toybox/basename.test:17 b basename -a and -s
+toybox/basename.test:18 b basename -a and -s
+toybox/cksum.test:20 b cksum -N -P -I
+toybox/cksum.test:25 b cksum -N -P -I
+toybox/cksum.test:27 b cksum -N -P -I
+toybox/cksum.test:29 b cksum -N -P -I
+toybox/cmp.test:25 b cmp: words after "EOF on NAME" are optional: "The <additional info> field shall either be null or a string"
+toybox/cmp.test:36 b cmp: words after "EOF on NAME" are optional: "The <additional info> field shall either be null or a string"
+toybox/cmp.test:38 b cmp: words after "EOF on NAME" are optional: "The <additional info> field shall either be null or a string"
+toybox/cmp.test:41 b cmp -s with a missing file: "It is unspecified whether a diagnostic message is written to standard error"
+toybox/cmp.test:47 b cmp -n and offsets
+toybox/cmp.test:6 b cmp with one operand
+toybox/cmp.test:9 b cmp with one operand
+toybox/cut.test:21 b cut -O, -C, -D, -F
+toybox/cut.test:33 c the case counts UTF-8 characters; in the C locale a character is a byte
+toybox/cut.test:36 b cut -O, -C, -D, -F
+toybox/cut.test:39 b cut -O, -C, -D, -F
+toybox/cut.test:48 b cut -O, -C, -D, -F
+toybox/cut.test:78 b cut -n with -f (POSIX has -n with -b only)
+toybox/cut.test:81 c the case counts UTF-8 characters; in the C locale a character is a byte
+toybox/cut.test:84 c cut -d newline: fields are parts of a line: "Lines with no field delimiters shall be passed through intact"
+toybox/dd.test:100 a-old dd: no if=: "Specify the input pathname; the default is standard input."
+toybox/dd.test:105 b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
+toybox/dd.test:106 b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
+toybox/dd.test:109 b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
+toybox/dd.test:111 b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
+toybox/dd.test:114 d waits for more input, reads a pipe in pieces, or leaves the file offset for the next reader: "ensure that the file offset in the open file description is properly positioned just past the last byte processed"
+toybox/dd.test:121 b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
+toybox/dd.test:123 b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
+toybox/dd.test:125 b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
+toybox/dd.test:130 d waits for more input, reads a pipe in pieces, or leaves the file offset for the next reader: "ensure that the file offset in the open file description is properly positioned just past the last byte processed"
+toybox/dd.test:136 b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
+toybox/dd.test:139 b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
+toybox/dd.test:144 b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
+toybox/dd.test:151 b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
+toybox/dd.test:154 b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
+toybox/dd.test:159 b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
+toybox/dd.test:163 b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
+toybox/dd.test:168 b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
+toybox/dd.test:17 a-old dd: no if=: "Specify the input pathname; the default is standard input."
+toybox/dd.test:174 b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
+toybox/dd.test:18 b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
+toybox/dd.test:180 b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
+toybox/dd.test:19 b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
+toybox/dd.test:20 a-old dd: no if=: "Specify the input pathname; the default is standard input."
+toybox/dd.test:206 b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
+toybox/dd.test:213 b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
+toybox/dd.test:220 b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
+toybox/dd.test:225 b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
+toybox/dd.test:230 b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
+toybox/dd.test:234 b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
+toybox/dd.test:24 a-old dd: no if=: "Specify the input pathname; the default is standard input."
+toybox/dd.test:25 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
+toybox/dd.test:26 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
+toybox/dd.test:28 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
+toybox/dd.test:31 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
+toybox/dd.test:34 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
+toybox/dd.test:36 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
+toybox/dd.test:39 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
+toybox/dd.test:43 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
+toybox/dd.test:48 a-old dd: no if=: "Specify the input pathname; the default is standard input."
+toybox/dd.test:52 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
+toybox/dd.test:56 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
+toybox/dd.test:58 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
+toybox/dd.test:60 b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
+toybox/dd.test:63 b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
+toybox/dd.test:69 a-old dd: no if=: "Specify the input pathname; the default is standard input."
+toybox/dd.test:73 a-old dd: no if=: "Specify the input pathname; the default is standard input."
+toybox/dd.test:77 a-old dd: no if=: "Specify the input pathname; the default is standard input."
+toybox/dd.test:80 a-old dd: no if=: "Specify the input pathname; the default is standard input."
+toybox/dd.test:83 a-old dd: no if=: "Specify the input pathname; the default is standard input."
+toybox/dd.test:88 a-old dd: no if=: "Specify the input pathname; the default is standard input."
+toybox/dd.test:92 a-old dd: no if=: "Specify the input pathname; the default is standard input."
+toybox/dd.test:95 b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
+toybox/dd.test:96 b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
+toybox/diff.test:11 b diff - -: "If both file1 and file2 refer to standard input ... the results are undefined."
+toybox/diff.test:113 b diff -L, --label, --strip-trailing-cr, line formats, --no-dereference, --show-function-line
+toybox/diff.test:13 b diff -L, --label, --strip-trailing-cr, line formats, --no-dereference, --show-function-line
+toybox/diff.test:136 b diff -L, --label, --strip-trailing-cr, line formats, --no-dereference, --show-function-line
+toybox/diff.test:28 b diff -L, --label, --strip-trailing-cr, line formats, --no-dereference, --show-function-line
+toybox/diff.test:41 b diff -L, --label, --strip-trailing-cr, line formats, --no-dereference, --show-function-line
+toybox/diff.test:46 b diff -L, --label, --strip-trailing-cr, line formats, --no-dereference, --show-function-line
+toybox/diff.test:47 b diff -L, --label, --strip-trailing-cr, line formats, --no-dereference, --show-function-line
+toybox/diff.test:51 b diff -L, --label, --strip-trailing-cr, line formats, --no-dereference, --show-function-line
+toybox/diff.test:54 b diff -L, --label, --strip-trailing-cr, line formats, --no-dereference, --show-function-line
+toybox/diff.test:61 b diff -L, --label, --strip-trailing-cr, line formats, --no-dereference, --show-function-line
+toybox/diff.test:73 b diff -L, --label, --strip-trailing-cr, line formats, --no-dereference, --show-function-line
+toybox/diff.test:81 b diff -L, --label, --strip-trailing-cr, line formats, --no-dereference, --show-function-line
+toybox/diff.test:82 b diff -L, --label, --strip-trailing-cr, line formats, --no-dereference, --show-function-line
+toybox/dirname.test:11 b dirname with two operands
+toybox/echo.test:16 b echo: options and backslashes: "If the first operand consists of a '-' followed by one or more characters from the set {'e', 'E', 'n'} ... the results are implementation-defined."
+toybox/echo.test:17 b echo: options and backslashes: "If the first operand consists of a '-' followed by one or more characters from the set {'e', 'E', 'n'} ... the results are implementation-defined."
+toybox/echo.test:19 b echo: options and backslashes: "If the first operand consists of a '-' followed by one or more characters from the set {'e', 'E', 'n'} ... the results are implementation-defined."
+toybox/echo.test:21 b echo: options and backslashes: "If the first operand consists of a '-' followed by one or more characters from the set {'e', 'E', 'n'} ... the results are implementation-defined."
+toybox/echo.test:22 b echo: options and backslashes: "If the first operand consists of a '-' followed by one or more characters from the set {'e', 'E', 'n'} ... the results are implementation-defined."
+toybox/echo.test:24 b echo: options and backslashes: "If the first operand consists of a '-' followed by one or more characters from the set {'e', 'E', 'n'} ... the results are implementation-defined."
+toybox/echo.test:28 b echo: options and backslashes: "If the first operand consists of a '-' followed by one or more characters from the set {'e', 'E', 'n'} ... the results are implementation-defined."
+toybox/echo.test:31 b echo: options and backslashes: "If the first operand consists of a '-' followed by one or more characters from the set {'e', 'E', 'n'} ... the results are implementation-defined."
+toybox/echo.test:32 b echo: options and backslashes: "If the first operand consists of a '-' followed by one or more characters from the set {'e', 'E', 'n'} ... the results are implementation-defined."
+toybox/echo.test:33 b echo: options and backslashes: "If the first operand consists of a '-' followed by one or more characters from the set {'e', 'E', 'n'} ... the results are implementation-defined."
+toybox/echo.test:36 b echo: options and backslashes: "If the first operand consists of a '-' followed by one or more characters from the set {'e', 'E', 'n'} ... the results are implementation-defined."
+toybox/echo.test:39 b echo: options and backslashes: "If the first operand consists of a '-' followed by one or more characters from the set {'e', 'E', 'n'} ... the results are implementation-defined."
+toybox/echo.test:40 b echo: options and backslashes: "If the first operand consists of a '-' followed by one or more characters from the set {'e', 'E', 'n'} ... the results are implementation-defined."
+toybox/echo.test:41 b echo: options and backslashes: "If the first operand consists of a '-' followed by one or more characters from the set {'e', 'E', 'n'} ... the results are implementation-defined."
+toybox/echo.test:44 b echo: options and backslashes: "If the first operand consists of a '-' followed by one or more characters from the set {'e', 'E', 'n'} ... the results are implementation-defined."
+toybox/echo.test:45 b echo: options and backslashes: "If the first operand consists of a '-' followed by one or more characters from the set {'e', 'E', 'n'} ... the results are implementation-defined."
+toybox/echo.test:48 b echo: options and backslashes: "If the first operand consists of a '-' followed by one or more characters from the set {'e', 'E', 'n'} ... the results are implementation-defined."
+toybox/echo.test:51 b echo: options and backslashes: "If the first operand consists of a '-' followed by one or more characters from the set {'e', 'E', 'n'} ... the results are implementation-defined."
+toybox/expand.test:25 a-old expand: -t above 4096 is refused: "argument tablist consists of either a single positive decimal integer or a list" (no bound)
+toybox/expand.test:26 a-old expand: -t above 4096 is refused: "argument tablist consists of either a single positive decimal integer or a list" (no bound)
+toybox/expr.test:29 a-old expr: no ":": "The ':' matching operator shall compare the string resulting from the evaluation of expr1 with the regular expression pattern"
+toybox/expr.test:30 a-old expr: no ":": "The ':' matching operator shall compare the string resulting from the evaluation of expr1 with the regular expression pattern"
+toybox/expr.test:31 a-old expr: no ":": "The ':' matching operator shall compare the string resulting from the evaluation of expr1 with the regular expression pattern"
+toybox/expr.test:32 a-old expr: no ":": "The ':' matching operator shall compare the string resulting from the evaluation of expr1 with the regular expression pattern"
+toybox/expr.test:35 a-old expr: no ":": "The ':' matching operator shall compare the string resulting from the evaluation of expr1 with the regular expression pattern"
+toybox/expr.test:51 a-old expr: no ":": "The ':' matching operator shall compare the string resulting from the evaluation of expr1 with the regular expression pattern"
+toybox/fold.test:24 c the case counts UTF-8 characters; in the C locale a character is a byte
+toybox/fold.test:26 c the case counts UTF-8 characters; in the C locale a character is a byte
+toybox/fold.test:28 c the case counts UTF-8 characters; in the C locale a character is a byte
+toybox/fold.test:29 c the case counts UTF-8 characters; in the C locale a character is a byte
+toybox/grep.test:114 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
+toybox/grep.test:121 a grep: a back-reference is refused: "The back-reference expression '\n' shall match the same (possibly empty) string of characters as was matched by a subexpression"
+toybox/grep.test:123 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
+toybox/grep.test:125 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
+toybox/grep.test:127 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
+toybox/grep.test:129 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
+toybox/grep.test:134 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
+toybox/grep.test:153 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
+toybox/grep.test:156 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
+toybox/grep.test:160 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
+toybox/grep.test:162 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
+toybox/grep.test:171 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
+toybox/grep.test:172 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
+toybox/grep.test:181 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
+toybox/grep.test:189 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
+toybox/grep.test:199 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
+toybox/grep.test:219 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
+toybox/grep.test:22 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
+toybox/grep.test:221 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
+toybox/grep.test:222 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
+toybox/grep.test:228 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
+toybox/grep.test:230 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
+toybox/grep.test:234 a-old grep: no -f: "Read one or more patterns from the file named by the pathname pattern_file."
+toybox/grep.test:246 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
+toybox/grep.test:248 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
+toybox/grep.test:254 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
+toybox/grep.test:46 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
+toybox/grep.test:52 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
+toybox/grep.test:74 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
+toybox/grep.test:75 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
+toybox/grep.test:77 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
+toybox/grep.test:78 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
+toybox/grep.test:80 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
+toybox/grep.test:89 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
+toybox/grep.test:90 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
+toybox/grep.test:91 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
+toybox/head.test:10 b head: -N, -v, -q, -c with -n (synopsis "[-c number|-n number]"), a negative count, an option after an operand
+toybox/head.test:15 b head: -N, -v, -q, -c with -n (synopsis "[-c number|-n number]"), a negative count, an option after an operand
+toybox/head.test:16 b head: -N, -v, -q, -c with -n (synopsis "[-c number|-n number]"), a negative count, an option after an operand
+toybox/head.test:27 b head: -N, -v, -q, -c with -n (synopsis "[-c number|-n number]"), a negative count, an option after an operand
+toybox/head.test:33 b head: -N, -v, -q, -c with -n (synopsis "[-c number|-n number]"), a negative count, an option after an operand
+toybox/head.test:34 b head: -N, -v, -q, -c with -n (synopsis "[-c number|-n number]"), a negative count, an option after an operand
+toybox/head.test:35 d waits for more input, reads a pipe in pieces, or leaves the file offset for the next reader: "ensure that the file offset in the open file description is properly positioned just past the last byte processed"
+toybox/head.test:9 b head: -N, -v, -q, -c with -n (synopsis "[-c number|-n number]"), a negative count, an option after an operand
+toybox/iconv.test:14 c the case counts UTF-8 characters; in the C locale a character is a byte
+toybox/iconv.test:15 c the case counts UTF-8 characters; in the C locale a character is a byte
+toybox/iconv.test:16 c the case counts UTF-8 characters; in the C locale a character is a byte
+toybox/iconv.test:17 c the case counts UTF-8 characters; in the C locale a character is a byte
+toybox/iconv.test:18 c the case counts UTF-8 characters; in the C locale a character is a byte
+toybox/more.test:15 b more on a directory
+toybox/nl.test:34 c nl: blanks before a line without number: "<empty> When line numbers are suppressed for a portion of the page; the <separator> is also suppressed."
+toybox/nl.test:36 c nl: blanks before a line without number: "<empty> When line numbers are suppressed for a portion of the page; the <separator> is also suppressed."
+toybox/nl.test:38 a nl: no -b pSTRING: "Number only lines that contain the basic regular expression specified in string."
+toybox/nl.test:44 a nl: a negative -v is refused: "Specify the initial value used to number logical page lines." (no bound given)
+toybox/nl.test:49 b nl -E, two file operands
+toybox/nl.test:55 b nl -E, two file operands
+toybox/paste.test:17 b paste: an option after the operands
+toybox/paste.test:23 c the case counts UTF-8 characters; in the C locale a character is a byte
+toybox/patch.test:100 b patch --dry-run, a second operand
+toybox/patch.test:108 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
+toybox/patch.test:119 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
+toybox/patch.test:15 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
+toybox/patch.test:24 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
+toybox/patch.test:34 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
+toybox/patch.test:45 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
+toybox/patch.test:55 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
+toybox/patch.test:66 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
+toybox/patch.test:7 b patch --dry-run, a second operand
+toybox/patch.test:78 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
+toybox/patch.test:90 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
+toybox/printf.test:17 b printf: \e, \x and other backslashes: "The interpretation of a <backslash> followed by any other sequence of characters is unspecified."
+toybox/printf.test:19 b printf: \e, \x and other backslashes: "The interpretation of a <backslash> followed by any other sequence of characters is unspecified."
+toybox/printf.test:26 b printf: \e, \x and other backslashes: "The interpretation of a <backslash> followed by any other sequence of characters is unspecified."
+toybox/printf.test:52 b printf %f %g: "The a, A, e, E, f, F, g, and G conversion specifiers need not be supported."
+toybox/printf.test:60 b printf %f %g: "The a, A, e, E, f, F, g, and G conversion specifiers need not be supported."
+toybox/printf.test:70 b printf: \e, \x and other backslashes: "The interpretation of a <backslash> followed by any other sequence of characters is unspecified."
+toybox/printf.test:80 b printf: \e, \x and other backslashes: "The interpretation of a <backslash> followed by any other sequence of characters is unspecified."
+toybox/printf.test:81 b printf: \e, \x and other backslashes: "The interpretation of a <backslash> followed by any other sequence of characters is unspecified."
+toybox/printf.test:86 b printf: \e, \x and other backslashes: "The interpretation of a <backslash> followed by any other sequence of characters is unspecified."
+toybox/printf.test:87 b printf: \e, \x and other backslashes: "The interpretation of a <backslash> followed by any other sequence of characters is unspecified."
+toybox/printf.test:89 b printf: \e, \x and other backslashes: "The interpretation of a <backslash> followed by any other sequence of characters is unspecified."
+toybox/sed.test:104 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
+toybox/sed.test:108 b sed: one-line a, i, c, or their text on the command's line (POSIX: a\ and a newline)
+toybox/sed.test:112 b sed: one-line a, i, c, or their text on the command's line (POSIX: a\ and a newline)
+toybox/sed.test:115 a sed: no empty RE: "If an RE is empty (that is, no pattern is specified) sed shall behave as if the last RE used in the last command applied"
+toybox/sed.test:119 b sed: one-line a, i, c, or their text on the command's line (POSIX: a\ and a newline)
+toybox/sed.test:124 a sed: a\ i\ c\ whose text comes in the next -e is refused: "Add the editing commands specified by the script option-argument to the end of the script of editing commands."
+toybox/sed.test:125 a-old sed: no -f: "Add the editing commands in the file script_file to the end of the script of editing commands."
+toybox/sed.test:126 a-old sed: no -f: "Add the editing commands in the file script_file to the end of the script of editing commands."
+toybox/sed.test:129 a sed: a\ i\ c\ whose text comes in the next -e is refused: "Add the editing commands specified by the script option-argument to the end of the script of editing commands."
+toybox/sed.test:131 b sed: POSIX leaves it open: [ as delimiter, other escapes in y
+toybox/sed.test:139 b sed: one-line a, i, c, or their text on the command's line (POSIX: a\ and a newline)
+toybox/sed.test:143 a sed: no n: "replace the pattern space with the next line of input"
+toybox/sed.test:144 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
+toybox/sed.test:146 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
+toybox/sed.test:148 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
+toybox/sed.test:151 b sed: a last line without newline (an input file that is no text file: left open)
+toybox/sed.test:152 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
+toybox/sed.test:154 b sed: one-line a, i, c, or their text on the command's line (POSIX: a\ and a newline)
+toybox/sed.test:158 b sed: ; after a label: "Editing commands other than a, b, c, i, r, t, w, :, and # can be followed by a <semicolon>"
+toybox/sed.test:161 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
+toybox/sed.test:162 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
+toybox/sed.test:163 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
+toybox/sed.test:164 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
+toybox/sed.test:165 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
+toybox/sed.test:166 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
+toybox/sed.test:167 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
+toybox/sed.test:168 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
+toybox/sed.test:169 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
+toybox/sed.test:181 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
+toybox/sed.test:191 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
+toybox/sed.test:194 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
+toybox/sed.test:196 a sed: no l (nor N): "Write the pattern space to standard output in a visually unambiguous form."
+toybox/sed.test:197 a sed: no l (nor N): "Write the pattern space to standard output in a visually unambiguous form."
+toybox/sed.test:198 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
+toybox/sed.test:199 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
+toybox/sed.test:203 a sed: no l (nor N): "Write the pattern space to standard output in a visually unambiguous form."
+toybox/sed.test:208 a sed: no l (nor N): "Write the pattern space to standard output in a visually unambiguous form."
+toybox/sed.test:35 b sed: a last line without newline (an input file that is no text file: left open)
+toybox/sed.test:41 a sed: a letter, blank, digit or + as delimiter is refused: "c is any character other than <backslash> or <newline>" ("\cREc"; for s the same, "the escaped delimiter shall be treated as that literal character")
+toybox/sed.test:42 a sed: a letter, blank, digit or + as delimiter is refused: "c is any character other than <backslash> or <newline>" ("\cREc"; for s the same, "the escaped delimiter shall be treated as that literal character")
+toybox/sed.test:44 a sed: a letter, blank, digit or + as delimiter is refused: "c is any character other than <backslash> or <newline>" ("\cREc"; for s the same, "the escaped delimiter shall be treated as that literal character")
+toybox/sed.test:56 a sed: a letter, blank, digit or + as delimiter is refused: "c is any character other than <backslash> or <newline>" ("\cREc"; for s the same, "the escaped delimiter shall be treated as that literal character")
+toybox/sed.test:60 b sed: POSIX leaves it open: [ as delimiter, other escapes in y
+toybox/sed.test:66 a sed: a\ i\ c\ whose text comes in the next -e is refused: "Add the editing commands specified by the script option-argument to the end of the script of editing commands."
+toybox/sed.test:67 b sed: one-line a, i, c, or their text on the command's line (POSIX: a\ and a newline)
+toybox/sed.test:70 b sed: ; after a label: "Editing commands other than a, b, c, i, r, t, w, :, and # can be followed by a <semicolon>"
+toybox/sed.test:71 b sed: ; after a label: "Editing commands other than a, b, c, i, r, t, w, :, and # can be followed by a <semicolon>"
+toybox/sed.test:72 b sed: ; after a label: "Editing commands other than a, b, c, i, r, t, w, :, and # can be followed by a <semicolon>"
+toybox/sed.test:73 b sed: one-line a, i, c, or their text on the command's line (POSIX: a\ and a newline)
+toybox/sed.test:75 b sed: one-line a, i, c, or their text on the command's line (POSIX: a\ and a newline)
+toybox/sed.test:77 a sed: a\ i\ c\ whose text comes in the next -e is refused: "Add the editing commands specified by the script option-argument to the end of the script of editing commands."
+toybox/sed.test:79 a sed: a\ i\ c\ whose text comes in the next -e is refused: "Add the editing commands specified by the script option-argument to the end of the script of editing commands."
+toybox/sed.test:81 b sed: one-line a, i, c, or their text on the command's line (POSIX: a\ and a newline)
+toybox/sed.test:82 b sed: one-line a, i, c, or their text on the command's line (POSIX: a\ and a newline)
+toybox/sort.test:100 b sort -x -g -h -M -s -z, negative keys, x in a key, an option after an operand
+toybox/sort.test:112 b sort -x -g -h -M -s -z, negative keys, x in a key, an option after an operand
+toybox/sort.test:114 b sort -x -g -h -M -s -z, negative keys, x in a key, an option after an operand
+toybox/sort.test:119 b sort -x -g -h -M -s -z, negative keys, x in a key, an option after an operand
+toybox/sort.test:121 b sort -x -g -h -M -s -z, negative keys, x in a key, an option after an operand
+toybox/sort.test:127 b sort -x -g -h -M -s -z, negative keys, x in a key, an option after an operand
+toybox/sort.test:135 b sort -u: which of the lines with equal keys is kept is left open
+toybox/sort.test:17 b sort -x -g -h -M -s -z, negative keys, x in a key, an option after an operand
+toybox/sort.test:18 b sort -x -g -h -M -s -z, negative keys, x in a key, an option after an operand
+toybox/sort.test:91 b sort -x -g -h -M -s -z, negative keys, x in a key, an option after an operand
+toybox/strings.test:14 b strings -f -o
+toybox/strings.test:15 b strings -f -o
+toybox/strings.test:17 b strings -f -o
+toybox/strings.test:19 b strings -f -o
+toybox/tail.test:23 b tail -N, -c with -n ("[-c number|-n number]"), -F with -s
+toybox/tail.test:57 b tail -N, -c with -n ("[-c number|-n number]"), -F with -s
+toybox/tail.test:59 b tail -N, -c with -n ("[-c number|-n number]"), -F with -s
+toybox/tail.test:64 d waits for more input, reads a pipe in pieces, or leaves the file offset for the next reader: "ensure that the file offset in the open file description is properly positioned just past the last byte processed"
+toybox/tail.test:72 d waits for more input, reads a pipe in pieces, or leaves the file offset for the next reader: "ensure that the file offset in the open file description is properly positioned just past the last byte processed"
+toybox/tail.test:77 b tail -N, -c with -n ("[-c number|-n number]"), -F with -s
+toybox/tee.test:9 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
+toybox/test.test:120 d test about files and the terminal (-e -f -d -r -w -x -t -nt -ef ...)
+toybox/test.test:121 d test about files and the terminal (-e -f -d -r -w -x -t -nt -ef ...)
+toybox/test.test:123 d test about files and the terminal (-e -f -d -r -w -x -t -nt -ef ...)
+toybox/test.test:125 d test about files and the terminal (-e -f -d -r -w -x -t -nt -ef ...)
+toybox/test.test:128 d test about files and the terminal (-e -f -d -r -w -x -t -nt -ef ...)
+toybox/test.test:131 d test about files and the terminal (-e -f -d -r -w -x -t -nt -ef ...)
+toybox/test.test:14 d test about files and the terminal (-e -f -d -r -w -x -t -nt -ef ...)
+toybox/test.test:40 d test about files and the terminal (-e -f -d -r -w -x -t -nt -ef ...)
+toybox/test.test:41 d test about files and the terminal (-e -f -d -r -w -x -t -nt -ef ...)
+toybox/test.test:42 d test about files and the terminal (-e -f -d -r -w -x -t -nt -ef ...)
+toybox/test.test:43 d test about files and the terminal (-e -f -d -r -w -x -t -nt -ef ...)
+toybox/test.test:44 d test about files and the terminal (-e -f -d -r -w -x -t -nt -ef ...)
+toybox/test.test:45 d test about files and the terminal (-e -f -d -r -w -x -t -nt -ef ...)
+toybox/test.test:46 d test about files and the terminal (-e -f -d -r -w -x -t -nt -ef ...)
+toybox/test.test:48 d test about files and the terminal (-e -f -d -r -w -x -t -nt -ef ...)
+toybox/test.test:49 d test about files and the terminal (-e -f -d -r -w -x -t -nt -ef ...)
+toybox/test.test:55 d test about files and the terminal (-e -f -d -r -w -x -t -nt -ef ...)
+toybox/test.test:56 d test about files and the terminal (-e -f -d -r -w -x -t -nt -ef ...)
+toybox/test.test:67.2 d test about files and the terminal (-e -f -d -r -w -x -t -nt -ef ...)
+toybox/test.test:67.3 d test about files and the terminal (-e -f -d -r -w -x -t -nt -ef ...)
+toybox/test.test:69.2 d test about files and the terminal (-e -f -d -r -w -x -t -nt -ef ...)
+toybox/test.test:69.3 d test about files and the terminal (-e -f -d -r -w -x -t -nt -ef ...)
+toybox/test.test:77 d test about files and the terminal (-e -f -d -r -w -x -t -nt -ef ...)
+toybox/test.test:77.2 d test about files and the terminal (-e -f -d -r -w -x -t -nt -ef ...)
+toybox/test.test:77.3 d test about files and the terminal (-e -f -d -r -w -x -t -nt -ef ...)
+toybox/test.test:87 d test about files and the terminal (-e -f -d -r -w -x -t -nt -ef ...)
+toybox/test.test:87.2 d test about files and the terminal (-e -f -d -r -w -x -t -nt -ef ...)
+toybox/test.test:87.3 d test about files and the terminal (-e -f -d -r -w -x -t -nt -ef ...)
+toybox/test.test:87.4 d test about files and the terminal (-e -f -d -r -w -x -t -nt -ef ...)
+toybox/test.test:87.5 d test about files and the terminal (-e -f -d -r -w -x -t -nt -ef ...)
+toybox/test.test:87.6 d test about files and the terminal (-e -f -d -r -w -x -t -nt -ef ...)
+toybox/test.test:87.7 d test about files and the terminal (-e -f -d -r -w -x -t -nt -ef ...)
+toybox/test.test:87.8 d test about files and the terminal (-e -f -d -r -w -x -t -nt -ef ...)
+toybox/test.test:87.9 d test about files and the terminal (-e -f -d -r -w -x -t -nt -ef ...)
+toybox/tr.test:10 b tr -t
+toybox/tr.test:11 b tr -t
+toybox/uudecode.test:11 a uudecode: no -o: "Specifying an outfile option-argument of - or /dev/stdout shall indicate standard output."
+toybox/uudecode.test:13 a uudecode: no -o: "Specifying an outfile option-argument of - or /dev/stdout shall indicate standard output."
+toybox/uudecode.test:16 a uudecode: no -o: "Specifying an outfile option-argument of - or /dev/stdout shall indicate standard output."
+toybox/uudecode.test:18 a uudecode: no -o: "Specifying an outfile option-argument of - or /dev/stdout shall indicate standard output."
+toybox/uudecode.test:20 a uudecode: no -o: "Specifying an outfile option-argument of - or /dev/stdout shall indicate standard output."
+toybox/uudecode.test:22 a uudecode: no -o: "Specifying an outfile option-argument of - or /dev/stdout shall indicate standard output."
+toybox/uudecode.test:25 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
+toybox/uudecode.test:7 a uudecode: no -o: "Specifying an outfile option-argument of - or /dev/stdout shall indicate standard output."
+toybox/uudecode.test:9 a uudecode: no -o: "Specifying an outfile option-argument of - or /dev/stdout shall indicate standard output."
+toybox/uuencode.test:11 c uuencode: no line with ` before "end": "shall be followed by a line containing only a <space> or '`' character"
+toybox/uuencode.test:13 c uuencode: no line with ` before "end": "shall be followed by a line containing only a <space> or '`' character"
+toybox/uuencode.test:15 c uuencode: no line with ` before "end": "shall be followed by a line containing only a <space> or '`' character"
+toybox/uuencode.test:18 d the mode of a file
+toybox/uuencode.test:20 d the mode of a file
+toybox/uuencode.test:22 d the mode of a file
+toybox/uuencode.test:24 d the mode of a file
+toybox/uuencode.test:9 c uuencode: no line with ` before "end": "shall be followed by a line containing only a <space> or '`' character"
+toybox/wc.test:24 b wc -L, -c together with -m ("[-c|-m]")
+toybox/wc.test:32 c the case counts UTF-8 characters; in the C locale a character is a byte
+toybox/wc.test:33 c the case counts UTF-8 characters; in the C locale a character is a byte
+toybox/wc.test:35 c the case counts UTF-8 characters; in the C locale a character is a byte
+toybox/wc.test:40 b wc -L, -c together with -m ("[-c|-m]")
+toybox/wc.test:41 b wc -L, -c together with -m ("[-c|-m]")
+toybox/wc.test:42 b wc -L, -c together with -m ("[-c|-m]")
+toybox/wc.test:43 b wc -L, -c together with -m ("[-c|-m]")
+toybox/wc.test:44 b wc -L, -c together with -m ("[-c|-m]")
+toybox/wc.test:45 b wc -L, -c together with -m ("[-c|-m]")
+toybox/wc.test:46 b wc -L, -c together with -m ("[-c|-m]")
+toybox/wc.test:47 b wc -L, -c together with -m ("[-c|-m]")
+toybox/wc.test:48 b wc -L, -c together with -m ("[-c|-m]")
+toybox/wc.test:49 b wc -L, -c together with -m ("[-c|-m]")
+toybox/wc.test:52 b wc -L, -c together with -m ("[-c|-m]")
