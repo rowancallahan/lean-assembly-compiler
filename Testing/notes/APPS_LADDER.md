@@ -33,3 +33,10 @@ One program for SVG (lean-svg), PNG, JPEG, and PDF with basic fonts.
 **First version (the owner, 2027-01-01):** PNG and JPEG are read by `stb_image` (C, public domain or MIT), in the box. The Lean readers replace it one by one, and it stays as the program to compare with. PDF likewise in plain C at first, as soon as possible, to look at the pages TeX makes: most other files may look bad (the owner). Branch keep_round1_viewer.
 
 Open: the sentence of the right to draw pixels.
+
+## Later: LeanBox on a website, to try out (the owner, 2027-01-01)
+An emulator of the whole computer, compiled to WebAssembly, runs LeanBox's machine code unchanged. It is a demonstration: the emulator is not proved. What there is:
+* branch keep_round1_webdesk: the window manager demo as a web page already (nano's RISC-V code in a small interpreter);
+* qemu-wasm (ktock): QEMU in the browser, with demos for x86-64, ARM64 and RISC-V; whether it starts UEFI firmware, which the x86 LeanBox needs, is open;
+* the RISC-V LeanBox needs no firmware, but starts in QEMU only with the change of `misa`.
+Nothing goes public without the owner's yes.
