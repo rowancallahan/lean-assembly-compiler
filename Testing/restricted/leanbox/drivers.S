@@ -4,7 +4,7 @@
     .option norvc
     .option norelax
     .text
-    .globl putn, puts, puthex, blk_init, blk_io
+    .globl putn, blk_init, blk_io
 putn:                              /* a0 = bytes, a1 = how many */
     li t0, UART
 1:  beqz a1, 3f
@@ -17,35 +17,6 @@ putn:                              /* a0 = bytes, a1 = how many */
     addi a1, a1, -1
     j 1b
 3:  ret
-puts:                              /* a0 = text ending in 0 */
-    mv a1, a0
-1:  lbu t0, 0(a1)
-    beqz t0, 2f
-    addi a1, a1, 1
-    j 1b
-2:  sub a1, a1, a0
-    j putn
-puthex:                            /* a0 as 16 digits and a newline */
-    la t2, hexbuf
-    li t3, 60
-    mv t4, t2
-1:  srl t5, a0, t3
-    andi t5, t5, 15
-    li t6, 10
-    addi t5, t5, '0'
-    li t6, '9'
-    ble t5, t6, 2f
-    addi t5, t5, 'a' - '0' - 10
-2:  sb t5, 0(t4)
-    addi t4, t4, 1
-    addi t3, t3, -4
-    bgez t3, 1b
-    li t5, 10
-    sb t5, 0(t4)
-    mv a0, t2
-    li a1, 17
-    j putn
-
 /* every surprise from the device is a panic */
 #define MUST(off, value) lw t1, off(t0); li t2, value; bne t1, t2, panic
 blk_init:                          /* leaves s11 = number of blocks */
@@ -153,4 +124,4 @@ avail:  .skip 12
 used:   .skip 40
 header: .skip 16
 status: .skip 1
-hexbuf: .skip 17
+after: .skip 1                     /* the first byte that is not the driver's */

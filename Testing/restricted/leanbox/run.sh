@@ -20,7 +20,8 @@ qemu() { timeout 60 qemu-system-riscv64 -M virt -bios none -smp 1 -nographic -mo
   -device virtio-blk-device,drive=d,bus=virtio-mmio-bus.0 -kernel "$W/$1.sys"; }
 for g in guest hostile; do
   cp "$W/disk0" "$W/disk"; echo "== $g"
-  qemu $g | tee "$W/$g.out"
+  status=0; qemu $g > "$W/$g.out" || status=$?
+  cat "$W/$g.out"; echo; echo "exit status $status"; echo "$status" > "$W/$g.status"
   python3 -I - "$g" "$W/disk0" "$W/disk" <<'PY'
 import sys
 g, a, b = sys.argv[1], open(sys.argv[2], "rb").read(), open(sys.argv[3], "rb").read()
@@ -30,6 +31,6 @@ assert changed == ([4] if g == "guest" else []), "WRONG BLOCKS CHANGED"
 if g == "guest": assert b[2048:2560] == a[512:1024]
 PY
 done
-grep -q "ALL OK" "$W/guest.out"; grep -q "program exit 0000000000000000" "$W/guest.out"
-grep -q "cause 0000000000000007" "$W/hostile.out"; ! grep -q FAIL "$W/hostile.out"
+grep -q "ALL OK" "$W/guest.out"; [ "$(cat "$W/guest.status")" = 0 ]
+[ "$(cat "$W/hostile.status")" = 107 ]; ! grep -q FAIL "$W/hostile.out"      # store fault: cause 7
 echo PASS

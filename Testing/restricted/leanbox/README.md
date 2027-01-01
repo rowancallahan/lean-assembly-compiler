@@ -22,3 +22,6 @@ because of `nano_theorem` and nano's certificate for the compiled text, and beca
 the same bytes (a test). Between them and `NanoDoes` still lie: one memory region from 0x80000000
 instead of from 0; `returnAbsent` (the repaired `RunsTo` removes it); the certificate for this
 program.
+
+How a run ends is the exit status of QEMU: the code of the program, 100 + the cause if it was
+stopped (107: it stored outside its window), 99 if the code of the system gave up.

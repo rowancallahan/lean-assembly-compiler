@@ -11,5 +11,5 @@ for c in 's/if has (len. x) x p k b == 0 then/if k == 0 - 1 then/' \
   ! cmp -s ../Box/Program.lean "$W/p.lean" || { echo "nothing planted: $c"; exit 1; }
   ! ./run.sh "$W/p.lean" > "$W/log" 2>&1 || { echo "NOT CAUGHT: $c"; exit 1; }
   grep -q "^== guest" "$W/log" || { cat "$W/log"; exit 1; }   # it was built and it ran
-  echo "caught: $c"; grep -E "FAIL|PANIC|WRONG|blocks|cause" "$W/log" | head -3
+  echo "caught: $c"; grep -E "FAIL|WRONG|blocks|status" "$W/log" | head -3
 done

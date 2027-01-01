@@ -28,15 +28,15 @@ with tempfile.TemporaryDirectory() as W:
 assert sym["_start"] == 0x80000000 and sym["inbuf"] == 0x80100000
 fields = [("start", "_start"), ("run", "run"), ("decide", "decide"), ("decideEnd", "decide_end"),
           ("blkInit", "blk_init"), ("blkIo", "blk_io"), ("putn", "putn"), ("stop", "stop"),
-          ("killed", "killed"), ("panic", "panic"), ("inbuf", "inbuf"), ("outbuf", "outbuf"),
-          ("blockbuf", "blockbuf"), ("P", "P"), ("puts", "puts"), ("puthex", "puthex")]
+          ("killed", "killed"), ("panic", "panic"), ("finish", "finish"), ("inbuf", "inbuf"), ("outbuf", "outbuf"),
+          ("blockbuf", "blockbuf"), ("P", "P"), ]
 def words(name, b):
     w = ["0x%08x#32" % x[0] for x in struct.iter_unpack("<I", b)]
     rows = ",\n  ".join(", ".join(w[i:i + 6]) for i in range(0, len(w), 6))
     return f"def {name} : List (BitVec 32) := [\n  {rows}]\n"
 out = "/- Made by gen_kernel.py from the linked system. Do not edit. -/\nnamespace Restricted.Kernel\n\n"
 out += words("kernelText", text) + "\n" + words("kernelData", data) + "\n"
-for f, s in fields + [("queue", "desc"), ("queueEnd", "hexbuf")]:
+for f, s in fields + [("queue", "desc"), ("queueEnd", "after")]:
     out += f"def at_{f} : BitVec 64 := 0x{sym[s]:x}\n"
 out += "\nend Restricted.Kernel\n"
 dst = H + "/Restricted/KernelImage.lean"

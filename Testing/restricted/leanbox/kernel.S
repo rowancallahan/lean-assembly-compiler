@@ -107,43 +107,28 @@ copy512:                           /* a0 = to, a1 = from */
     addi t0, t0, -1
     bnez t0, 1b
     ret
-stop:                              /* exit: the code is the program's a0 */
-    la a0, s_exit
-    call puts
+/* The end. How it ended is QEMU's exit status: the program's own code, 100 + the cause if it
+   was stopped, 99 if our code gave up. */
+stop:
     ld a0, 80(s0)
-    call puthex
-    li a0, 0
     j finish
 killed:                            /* a0 = cause */
-    mv s5, a0
-    la a0, s_killed
-    call puts
-    mv a0, s5
-    call puthex
-    li a0, 0
+    addi a0, a0, 100
     j finish
     .balign 4
     .globl panic
 panic:
-    la a0, s_panic
-    call puts
-    csrr a0, mcause
-    call puthex
-    csrr a0, mepc
-    call puthex
-    li a0, 1
+    li a0, 99
     .globl finish
-finish:                            /* leave QEMU: a0 = 0 passed, else failed */
+finish:                            /* leave QEMU with status a0 */
     li t0, 0x100000
-    li t1, 0x5555
+    li t1, 0x5555                  /* status 0 */
     beqz a0, 1f
-    li t1, 0x13333
+    slli a0, a0, 16
+    li t1, 0x3333
+    or t1, t1, a0
 1:  sw t1, 0(t0)
 2:  j 2b
-    .section .rodata
-s_exit:   .asciz "\nbox: program exit "
-s_killed: .asciz "\nbox: program stopped, cause "
-s_panic:  .asciz "\nbox: PANIC "
     .text
     .balign 4
 decide:

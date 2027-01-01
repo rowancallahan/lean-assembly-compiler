@@ -50,14 +50,8 @@ theorem dec_00001097 (u : St) (m : BitVec 64) (h : Mach u m) :
   sail_eval [*, hartSupports, Functions.not]
   all_goals rfl
 
-theorem dec_00002097 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x00002097#32 u = .ok (.Make_instruction_U (.UTYPE (2#20, .Regidx 1#5, .AUIPC))) u := by
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
-  sail_eval [*, hartSupports, Functions.not]
-  all_goals rfl
-
-theorem dec_00002517 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x00002517#32 u = .ok (.Make_instruction_U (.UTYPE (2#20, .Regidx 10#5, .AUIPC))) u := by
+theorem dec_00003337 (u : St) (m : BitVec 64) (h : Mach u m) :
+    ext_decode 0x00003337#32 u = .ok (.Make_instruction_U (.UTYPE (3#20, .Regidx 6#5, .LUI))) u := by
   have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
   sail_eval [*, hartSupports, Functions.not]
   all_goals rfl
@@ -80,32 +74,8 @@ theorem dec_00010913 (u : St) (m : BitVec 64) (h : Mach u m) :
   sail_eval [*, hartSupports, Functions.not]
   all_goals rfl
 
-theorem dec_00013337 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x00013337#32 u = .ok (.Make_instruction_U (.UTYPE (19#20, .Regidx 6#5, .LUI))) u := by
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
-  sail_eval [*, hartSupports, Functions.not]
-  all_goals rfl
-
-theorem dec_00028663 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x00028663#32 u = .ok (.Make_instruction_B (.BTYPE (12#13, .Regidx 0#5, .Regidx 5#5, .BEQ))) u := by
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
-  sail_eval [*, hartSupports, Functions.not]
-  all_goals rfl
-
 theorem dec_0002b303 (u : St) (m : BitVec 64) (h : Mach u m) :
     ext_decode 0x0002b303#32 u = .ok (.Make_instruction_L (.LOAD (0#12, .Regidx 5#5, .Regidx 6#5, false, 8))) u := by
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
-  sail_eval [*, hartSupports, Functions.not]
-  all_goals rfl
-
-theorem dec_00038513 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x00038513#32 u = .ok (.Make_instruction_I (.ITYPE (0#12, .Regidx 7#5, .Regidx 10#5, .ADDI))) u := by
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
-  sail_eval [*, hartSupports, Functions.not]
-  all_goals rfl
-
-theorem dec_00038e93 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x00038e93#32 u = .ok (.Make_instruction_I (.ITYPE (0#12, .Regidx 7#5, .Regidx 29#5, .ADDI))) u := by
   have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
   sail_eval [*, hartSupports, Functions.not]
   all_goals rfl
@@ -122,32 +92,14 @@ theorem dec_00043283 (u : St) (m : BitVec 64) (h : Mach u m) :
   sail_eval [*, hartSupports, Functions.not]
   all_goals rfl
 
-theorem dec_00050593 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x00050593#32 u = .ok (.Make_instruction_I (.ITYPE (0#12, .Regidx 10#5, .Regidx 11#5, .ADDI))) u := by
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
-  sail_eval [*, hartSupports, Functions.not]
-  all_goals rfl
-
-theorem dec_00050663 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x00050663#32 u = .ok (.Make_instruction_B (.BTYPE (12#13, .Regidx 0#5, .Regidx 10#5, .BEQ))) u := by
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
-  sail_eval [*, hartSupports, Functions.not]
-  all_goals rfl
-
-theorem dec_00050a93 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x00050a93#32 u = .ok (.Make_instruction_I (.ITYPE (0#12, .Regidx 10#5, .Regidx 21#5, .ADDI))) u := by
+theorem dec_00050a63 (u : St) (m : BitVec 64) (h : Mach u m) :
+    ext_decode 0x00050a63#32 u = .ok (.Make_instruction_B (.BTYPE (20#13, .Regidx 0#5, .Regidx 10#5, .BEQ))) u := by
   have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
   sail_eval [*, hartSupports, Functions.not]
   all_goals rfl
 
 theorem dec_00051663 (u : St) (m : BitVec 64) (h : Mach u m) :
     ext_decode 0x00051663#32 u = .ok (.Make_instruction_B (.BTYPE (12#13, .Regidx 0#5, .Regidx 10#5, .BNE))) u := by
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
-  sail_eval [*, hartSupports, Functions.not]
-  all_goals rfl
-
-theorem dec_0005c283 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x0005c283#32 u = .ok (.Make_instruction_L (.LOAD (0#12, .Regidx 11#5, .Regidx 5#5, true, 1))) u := by
   have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
   sail_eval [*, hartSupports, Functions.not]
   all_goals rfl
@@ -182,12 +134,6 @@ theorem dec_000a0993 (u : St) (m : BitVec 64) (h : Mach u m) :
   sail_eval [*, hartSupports, Functions.not]
   all_goals rfl
 
-theorem dec_000a8513 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x000a8513#32 u = .ok (.Make_instruction_I (.ITYPE (0#12, .Regidx 21#5, .Regidx 10#5, .ADDI))) u := by
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
-  sail_eval [*, hartSupports, Functions.not]
-  all_goals rfl
-
 theorem dec_00100297 (u : St) (m : BitVec 64) (h : Mach u m) :
     ext_decode 0x00100297#32 u = .ok (.Make_instruction_U (.UTYPE (256#20, .Regidx 5#5, .AUIPC))) u := by
   have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
@@ -202,12 +148,6 @@ theorem dec_001002b7 (u : St) (m : BitVec 64) (h : Mach u m) :
 
 theorem dec_00100393 (u : St) (m : BitVec 64) (h : Mach u m) :
     ext_decode 0x00100393#32 u = .ok (.Make_instruction_I (.ITYPE (1#12, .Regidx 0#5, .Regidx 7#5, .ADDI))) u := by
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
-  sail_eval [*, hartSupports, Functions.not]
-  all_goals rfl
-
-theorem dec_00100397 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x00100397#32 u = .ok (.Make_instruction_U (.UTYPE (256#20, .Regidx 7#5, .AUIPC))) u := by
   have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
   sail_eval [*, hartSupports, Functions.not]
   all_goals rfl
@@ -254,12 +194,6 @@ theorem dec_00158593 (u : St) (m : BitVec 64) (h : Mach u m) :
   sail_eval [*, hartSupports, Functions.not]
   all_goals rfl
 
-theorem dec_001e8e93 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x001e8e93#32 u = .ok (.Make_instruction_I (.ITYPE (1#12, .Regidx 29#5, .Regidx 29#5, .ADDI))) u := by
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
-  sail_eval [*, hartSupports, Functions.not]
-  all_goals rfl
-
 theorem dec_00200393 (u : St) (m : BitVec 64) (h : Mach u m) :
     ext_decode 0x00200393#32 u = .ok (.Make_instruction_I (.ITYPE (2#12, .Regidx 0#5, .Regidx 7#5, .ADDI))) u := by
   have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
@@ -302,6 +236,12 @@ theorem dec_00650023 (u : St) (m : BitVec 64) (h : Mach u m) :
   sail_eval [*, hartSupports, Functions.not]
   all_goals rfl
 
+theorem dec_0080006f (u : St) (m : BitVec 64) (h : Mach u m) :
+    ext_decode 0x0080006f#32 u = .ok (.Make_instruction_J (.JAL (8#21, .Regidx 0#5))) u := by
+  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
+  sail_eval [*, hartSupports, Functions.not]
+  all_goals rfl
+
 theorem dec_00800293 (u : St) (m : BitVec 64) (h : Mach u m) :
     ext_decode 0x00800293#32 u = .ok (.Make_instruction_I (.ITYPE (8#12, .Regidx 0#5, .Regidx 5#5, .ADDI))) u := by
   have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
@@ -320,20 +260,14 @@ theorem dec_009896b7 (u : St) (m : BitVec 64) (h : Mach u m) :
   sail_eval [*, hartSupports, Functions.not]
   all_goals rfl
 
-theorem dec_00a00f13 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x00a00f13#32 u = .ok (.Make_instruction_I (.ITYPE (10#12, .Regidx 0#5, .Regidx 30#5, .ADDI))) u := by
+theorem dec_00a36333 (u : St) (m : BitVec 64) (h : Mach u m) :
+    ext_decode 0x00a36333#32 u = .ok (.Make_instruction_R (.RTYPE (.Regidx 10#5, .Regidx 6#5, .Regidx 6#5, .OR))) u := by
   have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
   sail_eval [*, hartSupports, Functions.not]
   all_goals rfl
 
-theorem dec_00a00f93 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x00a00f93#32 u = .ok (.Make_instruction_I (.ITYPE (10#12, .Regidx 0#5, .Regidx 31#5, .ADDI))) u := by
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
-  sail_eval [*, hartSupports, Functions.not]
-  all_goals rfl
-
-theorem dec_00ff7f13 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x00ff7f13#32 u = .ok (.Make_instruction_I (.ITYPE (15#12, .Regidx 30#5, .Regidx 30#5, .ANDI))) u := by
+theorem dec_0100006f (u : St) (m : BitVec 64) (h : Mach u m) :
+    ext_decode 0x0100006f#32 u = .ok (.Make_instruction_J (.JAL (16#21, .Regidx 0#5))) u := by
   have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
   sail_eval [*, hartSupports, Functions.not]
   all_goals rfl
@@ -344,14 +278,14 @@ theorem dec_0102ba03 (u : St) (m : BitVec 64) (h : Mach u m) :
   sail_eval [*, hartSupports, Functions.not]
   all_goals rfl
 
-theorem dec_01061613 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x01061613#32 u = .ok (.Make_instruction_S (.SHIFTIOP (16#6, .Regidx 12#5, .Regidx 12#5, .SLLI))) u := by
+theorem dec_01051513 (u : St) (m : BitVec 64) (h : Mach u m) :
+    ext_decode 0x01051513#32 u = .ok (.Make_instruction_S (.SHIFTIOP (16#6, .Regidx 10#5, .Regidx 10#5, .SLLI))) u := by
   have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
   sail_eval [*, hartSupports, Functions.not]
   all_goals rfl
 
-theorem dec_01100593 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x01100593#32 u = .ok (.Make_instruction_I (.ITYPE (17#12, .Regidx 0#5, .Regidx 11#5, .ADDI))) u := by
+theorem dec_01061613 (u : St) (m : BitVec 64) (h : Mach u m) :
+    ext_decode 0x01061613#32 u = .ok (.Make_instruction_S (.SHIFTIOP (16#6, .Regidx 12#5, .Regidx 12#5, .SLLI))) u := by
   have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
   sail_eval [*, hartSupports, Functions.not]
   all_goals rfl
@@ -410,24 +344,6 @@ theorem dec_01b2b023 (u : St) (m : BitVec 64) (h : Mach u m) :
   sail_eval [*, hartSupports, Functions.not]
   all_goals rfl
 
-theorem dec_01c55f33 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x01c55f33#32 u = .ok (.Make_instruction_R (.RTYPE (.Regidx 28#5, .Regidx 10#5, .Regidx 30#5, .SRL))) u := by
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
-  sail_eval [*, hartSupports, Functions.not]
-  all_goals rfl
-
-theorem dec_01ee8023 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x01ee8023#32 u = .ok (.Make_instruction_S (.STORE (0#12, .Regidx 30#5, .Regidx 29#5, 1))) u := by
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
-  sail_eval [*, hartSupports, Functions.not]
-  all_goals rfl
-
-theorem dec_01efd463 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x01efd463#32 u = .ok (.Make_instruction_B (.BTYPE (8#13, .Regidx 30#5, .Regidx 31#5, .BGE))) u := by
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
-  sail_eval [*, hartSupports, Functions.not]
-  all_goals rfl
-
 theorem dec_02030463 (u : St) (m : BitVec 64) (h : Mach u m) :
     ext_decode 0x02030463#32 u = .ok (.Make_instruction_B (.BTYPE (40#13, .Regidx 0#5, .Regidx 6#5, .BEQ))) u := by
   have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
@@ -440,38 +356,8 @@ theorem dec_02730a63 (u : St) (m : BitVec 64) (h : Mach u m) :
   sail_eval [*, hartSupports, Functions.not]
   all_goals rfl
 
-theorem dec_027f0f13 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x027f0f13#32 u = .ok (.Make_instruction_I (.ITYPE (39#12, .Regidx 30#5, .Regidx 30#5, .ADDI))) u := by
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
-  sail_eval [*, hartSupports, Functions.not]
-  all_goals rfl
-
 theorem dec_02c080e7 (u : St) (m : BitVec 64) (h : Mach u m) :
     ext_decode 0x02c080e7#32 u = .ok (.Make_instruction_J (.JALR (44#12, .Regidx 1#5, .Regidx 1#5))) u := by
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
-  sail_eval [*, hartSupports, Functions.not]
-  all_goals rfl
-
-theorem dec_0300006f (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x0300006f#32 u = .ok (.Make_instruction_J (.JAL (48#21, .Regidx 0#5))) u := by
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
-  sail_eval [*, hartSupports, Functions.not]
-  all_goals rfl
-
-theorem dec_030f0f13 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x030f0f13#32 u = .ok (.Make_instruction_I (.ITYPE (48#12, .Regidx 30#5, .Regidx 30#5, .ADDI))) u := by
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
-  sail_eval [*, hartSupports, Functions.not]
-  all_goals rfl
-
-theorem dec_03900f93 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x03900f93#32 u = .ok (.Make_instruction_I (.ITYPE (57#12, .Regidx 0#5, .Regidx 31#5, .ADDI))) u := by
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
-  sail_eval [*, hartSupports, Functions.not]
-  all_goals rfl
-
-theorem dec_03c00e13 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x03c00e13#32 u = .ok (.Make_instruction_I (.ITYPE (60#12, .Regidx 0#5, .Regidx 28#5, .ADDI))) u := by
   have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
   sail_eval [*, hartSupports, Functions.not]
   all_goals rfl
@@ -512,14 +398,20 @@ theorem dec_05343823 (u : St) (m : BitVec 64) (h : Mach u m) :
   sail_eval [*, hartSupports, Functions.not]
   all_goals rfl
 
-theorem dec_0580006f (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x0580006f#32 u = .ok (.Make_instruction_J (.JAL (88#21, .Regidx 0#5))) u := by
+theorem dec_06051063 (u : St) (m : BitVec 64) (h : Mach u m) :
+    ext_decode 0x06051063#32 u = .ok (.Make_instruction_B (.BTYPE (96#13, .Regidx 0#5, .Regidx 10#5, .BNE))) u := by
   have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
   sail_eval [*, hartSupports, Functions.not]
   all_goals rfl
 
-theorem dec_06051063 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x06051063#32 u = .ok (.Make_instruction_B (.BTYPE (96#13, .Regidx 0#5, .Regidx 10#5, .BNE))) u := by
+theorem dec_06300513 (u : St) (m : BitVec 64) (h : Mach u m) :
+    ext_decode 0x06300513#32 u = .ok (.Make_instruction_I (.ITYPE (99#12, .Regidx 0#5, .Regidx 10#5, .ADDI))) u := by
+  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
+  sail_eval [*, hartSupports, Functions.not]
+  all_goals rfl
+
+theorem dec_06450513 (u : St) (m : BitVec 64) (h : Mach u m) :
+    ext_decode 0x06450513#32 u = .ok (.Make_instruction_I (.ITYPE (100#12, .Regidx 10#5, .Regidx 10#5, .ADDI))) u := by
   have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
   sail_eval [*, hartSupports, Functions.not]
   all_goals rfl
@@ -554,14 +446,26 @@ theorem dec_0c730a63 (u : St) (m : BitVec 64) (h : Mach u m) :
   sail_eval [*, hartSupports, Functions.not]
   all_goals rfl
 
+theorem dec_0e00006f (u : St) (m : BitVec 64) (h : Mach u m) :
+    ext_decode 0x0e00006f#32 u = .ok (.Make_instruction_J (.JAL (224#21, .Regidx 0#5))) u := by
+  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
+  sail_eval [*, hartSupports, Functions.not]
+  all_goals rfl
+
+theorem dec_10559e63 (u : St) (m : BitVec 64) (h : Mach u m) :
+    ext_decode 0x10559e63#32 u = .ok (.Make_instruction_B (.BTYPE (284#13, .Regidx 5#5, .Regidx 11#5, .BNE))) u := by
+  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
+  sail_eval [*, hartSupports, Functions.not]
+  all_goals rfl
+
 theorem dec_11428293 (u : St) (m : BitVec 64) (h : Mach u m) :
     ext_decode 0x11428293#32 u = .ok (.Make_instruction_I (.ITYPE (276#12, .Regidx 5#5, .Regidx 5#5, .ADDI))) u := by
   have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
   sail_eval [*, hartSupports, Functions.not]
   all_goals rfl
 
-theorem dec_11c0006f (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x11c0006f#32 u = .ok (.Make_instruction_J (.JAL (284#21, .Regidx 0#5))) u := by
+theorem dec_12051263 (u : St) (m : BitVec 64) (h : Mach u m) :
+    ext_decode 0x12051263#32 u = .ok (.Make_instruction_B (.BTYPE (292#13, .Regidx 0#5, .Regidx 10#5, .BNE))) u := by
   have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
   sail_eval [*, hartSupports, Functions.not]
   all_goals rfl
@@ -572,8 +476,8 @@ theorem dec_14068693 (u : St) (m : BitVec 64) (h : Mach u m) :
   sail_eval [*, hartSupports, Functions.not]
   all_goals rfl
 
-theorem dec_14559c63 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x14559c63#32 u = .ok (.Make_instruction_B (.BTYPE (344#13, .Regidx 5#5, .Regidx 11#5, .BNE))) u := by
+theorem dec_14551e63 (u : St) (m : BitVec 64) (h : Mach u m) :
+    ext_decode 0x14551e63#32 u = .ok (.Make_instruction_B (.BTYPE (348#13, .Regidx 5#5, .Regidx 10#5, .BNE))) u := by
   have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
   sail_eval [*, hartSupports, Functions.not]
   all_goals rfl
@@ -584,50 +488,44 @@ theorem dec_14c58593 (u : St) (m : BitVec 64) (h : Mach u m) :
   sail_eval [*, hartSupports, Functions.not]
   all_goals rfl
 
-theorem dec_16051063 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x16051063#32 u = .ok (.Make_instruction_B (.BTYPE (352#13, .Regidx 0#5, .Regidx 10#5, .BNE))) u := by
+theorem dec_15c080e7 (u : St) (m : BitVec 64) (h : Mach u m) :
+    ext_decode 0x15c080e7#32 u = .ok (.Make_instruction_J (.JALR (348#12, .Regidx 1#5, .Regidx 1#5))) u := by
   have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
   sail_eval [*, hartSupports, Functions.not]
   all_goals rfl
 
-theorem dec_16551c63 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x16551c63#32 u = .ok (.Make_instruction_B (.BTYPE (376#13, .Regidx 5#5, .Regidx 10#5, .BNE))) u := by
+theorem dec_17830313 (u : St) (m : BitVec 64) (h : Mach u m) :
+    ext_decode 0x17830313#32 u = .ok (.Make_instruction_I (.ITYPE (376#12, .Regidx 6#5, .Regidx 6#5, .ADDI))) u := by
   have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
   sail_eval [*, hartSupports, Functions.not]
   all_goals rfl
 
-theorem dec_1b430313 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x1b430313#32 u = .ok (.Make_instruction_I (.ITYPE (436#12, .Regidx 6#5, .Regidx 6#5, .ADDI))) u := by
+theorem dec_1c029263 (u : St) (m : BitVec 64) (h : Mach u m) :
+    ext_decode 0x1c029263#32 u = .ok (.Make_instruction_B (.BTYPE (452#13, .Regidx 0#5, .Regidx 5#5, .BNE))) u := by
   have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
   sail_eval [*, hartSupports, Functions.not]
   all_goals rfl
 
-theorem dec_1b8080e7 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x1b8080e7#32 u = .ok (.Make_instruction_J (.JALR (440#12, .Regidx 1#5, .Regidx 1#5))) u := by
+theorem dec_1c029663 (u : St) (m : BitVec 64) (h : Mach u m) :
+    ext_decode 0x1c029663#32 u = .ok (.Make_instruction_B (.BTYPE (460#13, .Regidx 0#5, .Regidx 5#5, .BNE))) u := by
+  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
+  sail_eval [*, hartSupports, Functions.not]
+  all_goals rfl
+
+theorem dec_1c029a63 (u : St) (m : BitVec 64) (h : Mach u m) :
+    ext_decode 0x1c029a63#32 u = .ok (.Make_instruction_B (.BTYPE (468#13, .Regidx 0#5, .Regidx 5#5, .BNE))) u := by
+  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
+  sail_eval [*, hartSupports, Functions.not]
+  all_goals rfl
+
+theorem dec_1e428293 (u : St) (m : BitVec 64) (h : Mach u m) :
+    ext_decode 0x1e428293#32 u = .ok (.Make_instruction_I (.ITYPE (484#12, .Regidx 5#5, .Regidx 5#5, .ADDI))) u := by
   have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
   sail_eval [*, hartSupports, Functions.not]
   all_goals rfl
 
 theorem dec_20000293 (u : St) (m : BitVec 64) (h : Mach u m) :
     ext_decode 0x20000293#32 u = .ok (.Make_instruction_I (.ITYPE (512#12, .Regidx 0#5, .Regidx 5#5, .ADDI))) u := by
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
-  sail_eval [*, hartSupports, Functions.not]
-  all_goals rfl
-
-theorem dec_20029063 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x20029063#32 u = .ok (.Make_instruction_B (.BTYPE (512#13, .Regidx 0#5, .Regidx 5#5, .BNE))) u := by
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
-  sail_eval [*, hartSupports, Functions.not]
-  all_goals rfl
-
-theorem dec_20029463 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x20029463#32 u = .ok (.Make_instruction_B (.BTYPE (520#13, .Regidx 0#5, .Regidx 5#5, .BNE))) u := by
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
-  sail_eval [*, hartSupports, Functions.not]
-  all_goals rfl
-
-theorem dec_20029863 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x20029863#32 u = .ok (.Make_instruction_B (.BTYPE (528#13, .Regidx 0#5, .Regidx 5#5, .BNE))) u := by
   have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
   sail_eval [*, hartSupports, Functions.not]
   all_goals rfl
@@ -644,12 +542,6 @@ theorem dec_2010059b (u : St) (m : BitVec 64) (h : Mach u m) :
   sail_eval [*, hartSupports, Functions.not]
   all_goals rfl
 
-theorem dec_22028293 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x22028293#32 u = .ok (.Make_instruction_I (.ITYPE (544#12, .Regidx 5#5, .Regidx 5#5, .ADDI))) u := by
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
-  sail_eval [*, hartSupports, Functions.not]
-  all_goals rfl
-
 theorem dec_30531073 (u : St) (m : BitVec 64) (h : Mach u m) :
     ext_decode 0x30531073#32 u = .ok (.Make_instruction_C (.CSRReg (773#12, .Regidx 6#5, .Regidx 0#5, .CSRRW))) u := by
   have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
@@ -658,18 +550,6 @@ theorem dec_30531073 (u : St) (m : BitVec 64) (h : Mach u m) :
 
 theorem dec_3333031b (u : St) (m : BitVec 64) (h : Mach u m) :
     ext_decode 0x3333031b#32 u = .ok (.Make_instruction_A (.ADDIW (819#12, .Regidx 6#5, .Regidx 6#5))) u := by
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
-  sail_eval [*, hartSupports, Functions.not]
-  all_goals rfl
-
-theorem dec_34102573 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x34102573#32 u = .ok (.Make_instruction_C (.CSRReg (833#12, .Regidx 0#5, .Regidx 10#5, .CSRRS))) u := by
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
-  sail_eval [*, hartSupports, Functions.not]
-  all_goals rfl
-
-theorem dec_34202573 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x34202573#32 u = .ok (.Make_instruction_C (.CSRReg (834#12, .Regidx 0#5, .Regidx 10#5, .CSRRS))) u := by
   have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
   sail_eval [*, hartSupports, Functions.not]
   all_goals rfl
@@ -692,56 +572,20 @@ theorem dec_40a585b3 (u : St) (m : BitVec 64) (h : Mach u m) :
   sail_eval [*, hartSupports, Functions.not]
   all_goals rfl
 
+theorem dec_51c080e7 (u : St) (m : BitVec 64) (h : Mach u m) :
+    ext_decode 0x51c080e7#32 u = .ok (.Make_instruction_J (.JALR (1308#12, .Regidx 1#5, .Regidx 1#5))) u := by
+  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
+  sail_eval [*, hartSupports, Functions.not]
+  all_goals rfl
+
 theorem dec_5553031b (u : St) (m : BitVec 64) (h : Mach u m) :
     ext_decode 0x5553031b#32 u = .ok (.Make_instruction_A (.ADDIW (1365#12, .Regidx 6#5, .Regidx 6#5))) u := by
   have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
   sail_eval [*, hartSupports, Functions.not]
   all_goals rfl
 
-theorem dec_578080e7 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x578080e7#32 u = .ok (.Make_instruction_J (.JALR (1400#12, .Regidx 1#5, .Regidx 1#5))) u := by
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
-  sail_eval [*, hartSupports, Functions.not]
-  all_goals rfl
-
-theorem dec_600080e7 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x600080e7#32 u = .ok (.Make_instruction_J (.JALR (1536#12, .Regidx 1#5, .Regidx 1#5))) u := by
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
-  sail_eval [*, hartSupports, Functions.not]
-  all_goals rfl
-
-theorem dec_604080e7 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x604080e7#32 u = .ok (.Make_instruction_J (.JALR (1540#12, .Regidx 1#5, .Regidx 1#5))) u := by
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
-  sail_eval [*, hartSupports, Functions.not]
-  all_goals rfl
-
-theorem dec_610080e7 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x610080e7#32 u = .ok (.Make_instruction_J (.JALR (1552#12, .Regidx 1#5, .Regidx 1#5))) u := by
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
-  sail_eval [*, hartSupports, Functions.not]
-  all_goals rfl
-
-theorem dec_624080e7 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x624080e7#32 u = .ok (.Make_instruction_J (.JALR (1572#12, .Regidx 1#5, .Regidx 1#5))) u := by
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
-  sail_eval [*, hartSupports, Functions.not]
-  all_goals rfl
-
-theorem dec_634080e7 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x634080e7#32 u = .ok (.Make_instruction_J (.JALR (1588#12, .Regidx 1#5, .Regidx 1#5))) u := by
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
-  sail_eval [*, hartSupports, Functions.not]
-  all_goals rfl
-
-theorem dec_64c080e7 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x64c080e7#32 u = .ok (.Make_instruction_J (.JALR (1612#12, .Regidx 1#5, .Regidx 1#5))) u := by
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
-  sail_eval [*, hartSupports, Functions.not]
-  all_goals rfl
-
-theorem dec_65c080e7 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x65c080e7#32 u = .ok (.Make_instruction_J (.JALR (1628#12, .Regidx 1#5, .Regidx 1#5))) u := by
+theorem dec_674080e7 (u : St) (m : BitVec 64) (h : Mach u m) :
+    ext_decode 0x674080e7#32 u = .ok (.Make_instruction_J (.JALR (1652#12, .Regidx 1#5, .Regidx 1#5))) u := by
   have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
   sail_eval [*, hartSupports, Functions.not]
   all_goals rfl
@@ -752,50 +596,20 @@ theorem dec_6806869b (u : St) (m : BitVec 64) (h : Mach u m) :
   sail_eval [*, hartSupports, Functions.not]
   all_goals rfl
 
-theorem dec_6d0080e7 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x6d0080e7#32 u = .ok (.Make_instruction_J (.JALR (1744#12, .Regidx 1#5, .Regidx 1#5))) u := by
+theorem dec_710080e7 (u : St) (m : BitVec 64) (h : Mach u m) :
+    ext_decode 0x710080e7#32 u = .ok (.Make_instruction_J (.JALR (1808#12, .Regidx 1#5, .Regidx 1#5))) u := by
   have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
   sail_eval [*, hartSupports, Functions.not]
   all_goals rfl
 
-theorem dec_7d8080e7 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x7d8080e7#32 u = .ok (.Make_instruction_J (.JALR (2008#12, .Regidx 1#5, .Regidx 1#5))) u := by
+theorem dec_764080e7 (u : St) (m : BitVec 64) (h : Mach u m) :
+    ext_decode 0x764080e7#32 u = .ok (.Make_instruction_J (.JALR (1892#12, .Regidx 1#5, .Regidx 1#5))) u := by
   have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
   sail_eval [*, hartSupports, Functions.not]
   all_goals rfl
 
-theorem dec_82c080e7 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x82c080e7#32 u = .ok (.Make_instruction_J (.JALR (2092#12, .Regidx 1#5, .Regidx 1#5))) u := by
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
-  sail_eval [*, hartSupports, Functions.not]
-  all_goals rfl
-
-theorem dec_870080e7 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x870080e7#32 u = .ok (.Make_instruction_J (.JALR (2160#12, .Regidx 1#5, .Regidx 1#5))) u := by
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
-  sail_eval [*, hartSupports, Functions.not]
-  all_goals rfl
-
-theorem dec_88650513 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x88650513#32 u = .ok (.Make_instruction_I (.ITYPE (2182#12, .Regidx 10#5, .Regidx 10#5, .ADDI))) u := by
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
-  sail_eval [*, hartSupports, Functions.not]
-  all_goals rfl
-
-theorem dec_88c50513 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x88c50513#32 u = .ok (.Make_instruction_I (.ITYPE (2188#12, .Regidx 10#5, .Regidx 10#5, .ADDI))) u := by
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
-  sail_eval [*, hartSupports, Functions.not]
-  all_goals rfl
-
-theorem dec_8a050513 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0x8a050513#32 u = .ok (.Make_instruction_I (.ITYPE (2208#12, .Regidx 10#5, .Regidx 10#5, .ADDI))) u := by
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
-  sail_eval [*, hartSupports, Functions.not]
-  all_goals rfl
-
-theorem dec_c6138393 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0xc6138393#32 u = .ok (.Make_instruction_I (.ITYPE (3169#12, .Regidx 7#5, .Regidx 7#5, .ADDI))) u := by
+theorem dec_7a8080e7 (u : St) (m : BitVec 64) (h : Mach u m) :
+    ext_decode 0x7a8080e7#32 u = .ok (.Make_instruction_J (.JALR (1960#12, .Regidx 1#5, .Regidx 1#5))) u := by
   have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
   sail_eval [*, hartSupports, Functions.not]
   all_goals rfl
@@ -824,12 +638,6 @@ theorem dec_f61ff06f (u : St) (m : BitVec 64) (h : Mach u m) :
   sail_eval [*, hartSupports, Functions.not]
   all_goals rfl
 
-theorem dec_f6dff06f (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0xf6dff06f#32 u = .ok (.Make_instruction_J (.JAL (2097004#21, .Regidx 0#5))) u := by
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
-  sail_eval [*, hartSupports, Functions.not]
-  all_goals rfl
-
 theorem dec_f7c50513 (u : St) (m : BitVec 64) (h : Mach u m) :
     ext_decode 0xf7c50513#32 u = .ok (.Make_instruction_I (.ITYPE (3964#12, .Regidx 10#5, .Regidx 10#5, .ADDI))) u := by
   have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
@@ -838,18 +646,6 @@ theorem dec_f7c50513 (u : St) (m : BitVec 64) (h : Mach u m) :
 
 theorem dec_f99ff06f (u : St) (m : BitVec 64) (h : Mach u m) :
     ext_decode 0xf99ff06f#32 u = .ok (.Make_instruction_J (.JAL (2097048#21, .Regidx 0#5))) u := by
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
-  sail_eval [*, hartSupports, Functions.not]
-  all_goals rfl
-
-theorem dec_fbdff06f (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0xfbdff06f#32 u = .ok (.Make_instruction_J (.JAL (2097084#21, .Regidx 0#5))) u := by
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
-  sail_eval [*, hartSupports, Functions.not]
-  all_goals rfl
-
-theorem dec_fc0e5ce3 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0xfc0e5ce3#32 u = .ok (.Make_instruction_B (.BTYPE (8152#13, .Regidx 0#5, .Regidx 28#5, .BGE))) u := by
   have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
   sail_eval [*, hartSupports, Functions.not]
   all_goals rfl
@@ -878,20 +674,8 @@ theorem dec_ff040413 (u : St) (m : BitVec 64) (h : Mach u m) :
   sail_eval [*, hartSupports, Functions.not]
   all_goals rfl
 
-theorem dec_ff5ff06f (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0xff5ff06f#32 u = .ok (.Make_instruction_J (.JAL (2097140#21, .Regidx 0#5))) u := by
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
-  sail_eval [*, hartSupports, Functions.not]
-  all_goals rfl
-
 theorem dec_ffb00993 (u : St) (m : BitVec 64) (h : Mach u m) :
     ext_decode 0xffb00993#32 u = .ok (.Make_instruction_I (.ITYPE (4091#12, .Regidx 0#5, .Regidx 19#5, .ADDI))) u := by
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
-  sail_eval [*, hartSupports, Functions.not]
-  all_goals rfl
-
-theorem dec_ffce0e13 (u : St) (m : BitVec 64) (h : Mach u m) :
-    ext_decode 0xffce0e13#32 u = .ok (.Make_instruction_I (.ITYPE (4092#12, .Regidx 28#5, .Regidx 28#5, .ADDI))) u := by
   have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
   sail_eval [*, hartSupports, Functions.not]
   all_goals rfl
