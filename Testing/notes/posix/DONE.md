@@ -64,7 +64,7 @@ third column: the theorem allows nothing but the one answer its `spec` gives, re
 | tsort † | complete | any order that keeps the pairs; which loops are reported | only tested |
 | unexpand † | complete | - | only tested |
 | uniq † | system: `output_file` operand | - | only tested |
-| uudecode † | system: writing the file named in the data or by `-o`, with its mode | of wrong input in the old format: nothing is said | only tested |
+| uudecode † | system: writing the file named in the data or by `-o`, with its mode | of wrong input in the old format: nothing is said | only tested: no difference found, the method ends at the loop count 2^40 (`start`); passes with 5 |
 | uuencode † | system: the mode bits of the input file (always 644) | - | only tested |
 | wc | complete | - | only tested |
 
