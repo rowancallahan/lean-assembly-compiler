@@ -37,4 +37,5 @@ The proofs are nano's proof tool's (`Testing/trialexport`): it translates each t
 * `Progs` (`proofs/Does.lean`) asks nothing of program 1. So `six` in `code/Loaded86.lean` has an arbitrary function there, and the `sem` that `loaded_met`, `small_never`, `it_runs` ask for cannot be shown for `k = 1` with it. `Texts.ours` is a `Progs` for which it can. Changing `six` is not done here.
 
 ## The planted mistakes
-All six are refused by the kernel at `same`. For `words`, `boxgates`, `fat` and `show` it names the function that differs. For `boxtables` and `sys` it stops with `deep recursion detected`: refused, but without saying why.
+All six are refused by the kernel at `same`, and it names the function: `go` (words), `seg` (boxgates), `far` (boxtables), `en` (fat), `dec` (show), `no` (sys).
+Not every changed text ends like this. Two other changes (`133` to `135` in `boxtables`, `(0 - 13)` to `(0 - 12)` in `sys`) end with `deep recursion detected`: that only says that the proof does not go through, not that the texts differ.
