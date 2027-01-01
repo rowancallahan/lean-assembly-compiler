@@ -322,9 +322,9 @@ def l40 : Nat → List UInt8 → UInt64 → UInt64
       if rd x i == 13 then (if rd x (i + 1) == 10 then l40 n x (i + 1) else 0) else l40 n x (i + 1)
     else 1
 
--- the layout check: 1 accepted, 0 rejected
+-- the layout check: 1 accepted, 0 rejected.  First the length: a text of more than 1 MiB (2^20 bytes) is refused here, as `compileC` says (`LaySpec.l10_small`)
 def l10 (x : List UInt8) : UInt64 :=
-  if l40 (len' x) x 0 == 1 then
+  if (if len x < 1048577 then l40 (len' x) x 0 else 0) == 1 then
     let o := l28 x;
     bget o (bsize o - 1)
   else 0

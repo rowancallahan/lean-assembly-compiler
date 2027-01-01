@@ -6,7 +6,7 @@ Every machine theorem says "for every state with `StartCorrect` (and `LoaderMaps
 |---|---|---|
 | `Common.lean` | `Room`, `room_of` | the layout conditions; every correct start has them |
 | `Riscv.lean`, `X86.lean`, `Arm.lean` | `*_start_iff` | a correct (and loaded) start with a given `pc`, call, code and input exists **exactly if** `Room` holds |
-| same | `*_start_exists` | for every code, input (≤ `maxInput`), output length and work length that fit the RAM window there is one |
+| same | `*_start_exists` | for every code, input (below 2^64 bytes), output length and work length that fit the RAM window there is one |
 | `EndRv.lean` | `rv_premises`, `rv_headline_applies` | the premises of `JointCloseRV.nano_theorem_rv` that speak of the state can be met for every accepted text whose sizes fit |
 | `EndRv.lean` | `ex1_runs` | a program compiled by nano (`ex1`, input [5]) runs on a built state and leaves its output. **One hypothesis, `hy`**: the parser's run, checked natively only |
 | `Riscv.lean` | `riscv_return_two`, `riscv_odd_refused` | one whose return address is 2 mod 4, with two-byte instructions there (the whole run: `compileC_returns_two`, `../membound/OnRv.lean`); none returns to an odd address |

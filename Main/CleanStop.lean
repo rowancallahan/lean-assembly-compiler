@@ -101,7 +101,7 @@ theorem nano_outcome (V : Type w) [SetTheory V] (machine : Machine)
             ((out.length ≤ call.outputLength) ∧ (∃ finishState, EndsWith machine startState call out finishState)))) := by
   obtain ⟨hemit, hpre⟩ := h
   refine ⟨model_exists V hemit hpre, fun compiled input s call hr => ?_⟩
-  have hin : input.length < 2 ^ 64 := Nat.lt_of_le_of_lt hr.2.1.inputSmall (by decide)
+  have hin : input.length < 2 ^ 64 := hr.2.1.inputSmall
   obtain ⟨hroom, hrun⟩ := H src compiled input s call hr
   by_cases hm : call.workLength < memoryNeeded compiled input
   · exact .inl ⟨hm, hroom hm⟩

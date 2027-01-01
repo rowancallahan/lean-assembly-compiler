@@ -3,7 +3,7 @@
 Run: `Testing/membound/check.sh [rv] [arm] [x86]`. What they are for: `CompileServes` at the end of Spec/Alloc.lean.
 
 Texts: `copyText`, `upperText` (ASCII upper case), `sumText` (byte sum, one byte out), `ex1`
-(`Nano/Tests/MainWitness.lean`, `x2`). n = input length, any n up to `maxInput` = 2^20.
+(`Nano/Tests/MainWitness.lean`, `x2`). n = input length, any n up to 2^20.
 
 | theorem (`Space.lean`) | statement | round form |
 |---|---|---|

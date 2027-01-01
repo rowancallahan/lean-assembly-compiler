@@ -1,6 +1,7 @@
 /* shim_arm: the same for AArch64 (macOS, Linux), for code from Testing/nano/v2self/arm/rv2arm (tested under qemu-aarch64).
-   Usage: ./shim_arm CODE.bin < input > output.   Build: cc -O2 shim_arm.c -o shim_arm.   UNPROVEN GLUE. */
+   Usage: ./shim_arm CODE.bin [MAX_INPUT] < input > output.   Build: cc -O2 shim_arm.c -o shim_arm.   UNPROVEN GLUE. */
 #include <stdio.h>
+#include <stdlib.h>
 #include "../accepted.h"
 #include <sys/mman.h>
 #ifdef __APPLE__                             /* macOS: executable memory must be MAP_JIT, written with protection off */
@@ -16,18 +17,20 @@ static void sys_icache_invalidate(void *p, long n) { __builtin___clear_cache((ch
 #else
 #define X18 "x18",
 #endif
-enum { CODE = 4 << 20, IN = 1 << 20, OUT = 1 << 27, WORK = 1 << 30 };
-static unsigned char in[IN + 1];                                                /* +1: detect too long */
+enum { CODE = 4 << 20, OUT = 1 << 27, WORK = 1 << 30 };
 static long work[WORK / 8] __attribute__((aligned(16)));                        /* AArch64: sp must be 16-aligned */
 
 int main(int argc, char **argv) {
-    FILE *f = argc == 2 ? fopen(argv[1], "rb") : 0;
-    if (!f) return fprintf(stderr, "usage: shim_arm CODE.bin < input > output\n"), 2;
+    FILE *f = argc == 2 || argc == 3 ? fopen(argv[1], "rb") : 0;
+    if (!f) return fprintf(stderr, "usage: shim_arm CODE.bin [MAX_INPUT bytes, 1048576 if not given] < input > output\n"), 2;
+    long IN = argc == 3 ? atol(argv[2]) : 1 << 20;                                 /* the longest input of this run, chosen by the caller */
+    unsigned char *in = IN < 1 ? MAP_FAILED : mmap(0, IN + 1, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);   /* +1: detect too long */
+    if (in == MAP_FAILED) return fprintf(stderr, "shim_arm: no block for an input of %ld bytes\n", IN), 2;
     unsigned char *code = mmap(0, CODE + 1, PROT_READ | PROT_WRITE | PROT_EXEC, MAP_PRIVATE | MAP_ANONYMOUS | MAP_JIT, -1, 0);
     if (code == MAP_FAILED) return fprintf(stderr, "shim_arm: the host refuses writable+executable memory\n"), 2;
     pthread_jit_write_protect_np(0);
     long code_len = fread(code, 1, CODE + 1, f), in_len = fread(in, 1, IN + 1, stdin);   /* limits: <= CODE, <= IN */
-    if (code_len > CODE || in_len > IN) return fprintf(stderr, "shim_arm: code > 4 MiB or input > 2^20 bytes\n"), 2;
+    if (code_len > CODE || in_len > IN) return fprintf(stderr, "shim_arm: code > 4 MiB or input > %ld bytes (the second argument allows more)\n", IN), 2;
     pthread_jit_write_protect_np(1);
     sys_icache_invalidate(code, code_len);
     /* inaccessible page after the output block: an overrun faults instead of overwriting other memory */

@@ -43,7 +43,7 @@ theorem sem_eq {src o} {f : List UInt8 → List UInt8} (he : emitXs src = .ok o)
 theorem codeComputes {src o} {f : List UInt8 → List UInt8} (hev : ∀ input, PEv (progOf o) [.l input] mainX (.l (f input)))
     (he : emitXs src = .ok o) : Trial.CodeComputes src f := by
   intro machine compile H compiled input s call ⟨hc, hcap, hbig, hst, hmem, hfit⟩
-  have hin : input.length < 2 ^ 64 := Nat.lt_of_le_of_lt hst.inputSmall (by decide)
+  have hin : input.length < 2 ^ 64 := hst.inputSmall
   obtain ⟨p, ds, st, dm, hp, hemit, hnd, -, hm, hmn, hmp, hmr⟩ := emitXs_slice he
   rcases hs : Sem κC p input with e | out
   · cases e
@@ -56,7 +56,7 @@ theorem codeComputes {src o} {f : List UInt8 → List UInt8} (hev : ∀ input, P
 theorem rightOrStops {src o} {f : List UInt8 → List UInt8} (hev : ∀ input, PEv (progOf o) [.l input] mainX (.l (f input)))
     (he : emitXs src = .ok o) : RightOrStops src f := by
   intro machine ld compile H compiled input s call hr
-  have hin : input.length < 2 ^ 64 := Nat.lt_of_le_of_lt hr.2.1.inputSmall (by decide)
+  have hin : input.length < 2 ^ 64 := hr.2.1.inputSmall
   obtain ⟨hroom, hrun⟩ := H src compiled input s call hr
   by_cases hm : call.workLength < memoryNeeded compiled input
   · exact .inl ⟨hm, hroom hm⟩

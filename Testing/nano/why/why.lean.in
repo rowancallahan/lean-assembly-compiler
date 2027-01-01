@@ -652,6 +652,7 @@ def e103 (x : List UInt8) (t p : Buf) : List UInt8 :=
   if g == 0 then e102 x t p z (e105 o) 1 else e102 x t p z g 0
 
 def m (x : List UInt8) : List UInt8 :=
+  if len x > 1048576 then «the text is too long: 1 MiB (1048576 bytes) is the most»([]) else
   let p := e10 x;
   let e := if l10 x == 1 then 1073741824 else e8 (len' x) x 0 0 (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush bnew 0) 1) 0) 0) 0) 0) 0) 1) 0);
   let g := if bget p (bsize p - 1) == 0 then bget p (bsize p - 2) else 1073741824;

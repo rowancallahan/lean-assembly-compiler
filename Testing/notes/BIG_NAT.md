@@ -64,8 +64,8 @@ I recommend 1, and 2 later if programs copy too much. Big numbers are never writ
 | 4. the small case in the code generator (marks), three processors | as in step 4 of `Nat` now, the same places | as step 4 |
 | 5. headline without `NoBig`, shown to the owner; `Int` on the same blocks (a sign beside the number) | MUST_FIX_NAT_64BIT.md closed | small |
 
-Step 1 is worth doing alone: it changes nothing in the compiler, and it shows the real speed. **Before step 2:** LISTS's work on lists, arrays and structures that hold `Nat`s (all three refused now, M), because such a
-list would own the blocks of its numbers.
+Step 1 is worth doing alone: it changes nothing in the compiler, and it shows the real speed. **Before step 2:** lists and arrays that hold `Nat`s (refused now, M), because such a list would own the blocks of its numbers. A structure may have a `Nat`
+field already; only an operator right behind it is refused (`p.r + 1`, FOR_TODAY.md).
 
 ## Questions for the owner
 1. B, and not a fixed 128 bits first?

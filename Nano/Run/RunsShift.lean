@@ -16,7 +16,7 @@ def RSV (ov : Nat → Option HandRun) (p : List DefA) (x : List UInt8) (T : Buf)
 
 /-- **shift invariance of running out of room** (for typed linear programs, inputs ≤ 2^20 bytes) -/
 def ShiftInv (ov : Nat → Option HandRun) (p : List DefA) : Prop :=
-  ∀ (x : List UInt8), x.length ≤ 2 ^ 20 → ∀ (T : Buf) (hb hb' u : Nat), hb % 8 = 0 → hb' % 8 = 0 →
+  ∀ (x : List UInt8), x.length < 2 ^ 64 → ∀ (T : Buf) (hb hb' u : Nat), hb % 8 = 0 → hb' % 8 = 0 →
     2 ^ 31 ≤ hb → 2 ^ 31 ≤ hb' → hb + u ≤ 2 ^ 32 → hb' + u ≤ 2 ^ 32 →
     (RSV ov p x T hb u = .error .room ↔ RSV ov p x T hb' u = .error .room)
 

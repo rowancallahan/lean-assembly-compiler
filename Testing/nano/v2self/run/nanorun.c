@@ -71,16 +71,17 @@ static inline void st(uint64_t a, uint64_t v, unsigned n, uint64_t pc, uint32_t 
 static inline int64_t sx(uint64_t v, unsigned bits) { return (int64_t)(v << (64 - bits)) >> (64 - bits); }
 
 int main(int argc, char **argv) {
-    if (argc < 4 || argc > 5) {
-        fprintf(stderr, "usage: nanorun CODE.bin INPUT OUTPUT [work_MB]\n");
+    if (argc < 4 || argc > 6) {
+        fprintf(stderr, "usage: nanorun CODE.bin INPUT OUTPUT [work_MB [max_input_bytes, 1048576 if not given]]\n");
         return 2;
     }
     { uint16_t one = 1; assert(*(uint8_t *)&one == 1 && "little-endian host required"); }
     uint8_t *code, *input;
     uint64_t code_len = load_input(argv[1], &code), in_len = load_input(argv[2], &input);
-    uint64_t work_len = (argc == 5 ? strtoull(argv[4], 0, 10) : 512) << 20;
+    uint64_t work_len = (argc >= 5 ? strtoull(argv[4], 0, 10) : 512) << 20;
     assert(code_len % 4 == 0 && code_len > 0 && "CODE.bin must be non-empty 32-bit words");
-    assert(in_len <= (1ull << 20) && "the compiler's contract covers inputs up to 2^20 bytes");
+    uint64_t in_max = argc == 6 ? strtoull(argv[5], 0, 10) : 1ull << 20;   /* the longest input of this run, chosen by the caller */
+    assert(in_len <= in_max && "the input is longer than this run allows (the fifth argument)");
     assert(work_len >= 16);
 
     uint64_t in_off = (CODE_OFF + code_len + 15) & ~15ull;

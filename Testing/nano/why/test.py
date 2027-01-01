@@ -15,7 +15,7 @@ KINDS = collections.Counter()
 
 def native(code, data):
     env = {k: x for k, x in os.environ.items() if code == "B2.x86" or k != "NANO_ACCEPTED"}      # only the compiler accepts programs: `why` has an output for the refused ones
-    p = subprocess.run([O / "sx", O / code], input=data, capture_output=True, timeout=600, env=env)
+    p = subprocess.run([O / "sx", O / code, str(len(data) + 1)], input=data, capture_output=True, timeout=600, env=env)
     if p.returncode == 4: assert (code, p.stderr, p.stdout) == ("B2.x86", b"nano: program refused\n", b""), (code, p.stderr[-200:]); return 0, b""      # only the compiler refuses
     m = re.search(rb"status (-?\d+), (\d+) output", p.stderr); assert m, (code, p.stderr[-200:])
     return int(m[1]), p.stdout
@@ -91,7 +91,7 @@ if __name__ == "__main__":
     for k, w, p in [("249 lets", "accepted", lets(249) + mf), ("250 lets", w(1, "f", 251), lets(250) + mf), ("12 structures", "accepted", sl(12)), ("13 structures", w(8, "f", 267), sl(13)), ("texts in front", w(11, "f", 267), tx + sl(13)),
                     ("scopes", w(6, "f", 251), "namespace A1\n" + tx + "\n" + lets(250) + mf + "end A1\n"), ("the second def", w(252, "k", 301), lets(249) + lets(300, "k") + mf), ("text", "accepted", tt(7600)), ("too much text", "line 2: the constant texts of this program are too long", tt(8000)),
                     ("250 values at once", "accepted", deep(250) + mf), ("251 values at once", "line 1: `f` holds 251 values at once in one expression, ", deep(251) + mf), ("251 at once in the third def", "line 5: `k` holds 251 values at once in one expression, ", mf.replace("def m", "def m0").replace("(f 1)", "1") + lets(1) + deep(251, "k") + mf),
-                    ("code", "accepted", long(20)), ("too much code", "the code of this program is longer than 262,143 instructions", long(200))]:
+                    ("1 MiB", "accepted", m + "\n" * (2**20 - len(m))), ("1 MiB and a byte", "the text is too long: 1 MiB (1048576 bytes) is the most", m + "\n" * (2**20 + 1 - len(m))), ("code", "accepted", long(20)), ("too much code", "the code of this program is longer than 262,143 instructions", long(200))]:
         (O / "sh.lean").write_text(p); g = subprocess.run([H / "why.sh", O, O / "sh.lean"], capture_output=True, text=True); y = verdict(p.encode())
         if not g.stdout.startswith(w) or (k != "too much code" and y[1] != (y[3] == "accepted")): wrong.append((w, g)); print(f"  why.sh, {k}: {g}")
     f = O / "full"; f.mkdir(exist_ok=True); (f / "sx").write_bytes((O / "sx").read_bytes()); (f / "sx").chmod(0o755)

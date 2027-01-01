@@ -20,7 +20,7 @@ theorem compileNano_serves : CompileServes compileNano SrcC.mk := serves_gen arm
 
 theorem compileNano_ends : Ends armDM ArmDMExecutable ArmDMWritable compileNano :=
   ends_gen Proven.Apc.Blocks.C_correct_native_release_armDM
-    (fun code input ol wl small fit => StartWitness.arm_start_exists code input ol wl small fit) arm_gives
+    (fun code input ol wl small fit => StartWitness.arm_start_exists code input ol wl (by omega) fit) arm_gives
 
 /-- PLANTED: the right output with an error number (-34, -12) or with the 1 of before 2027 is refused -/
 theorem compileNano_right_must_say_0 : ¬ RightButSays armDM ArmDMExecutable ArmDMWritable compileNano outputFlag ∧ ¬ RightButSays armDM ArmDMExecutable ArmDMWritable compileNano oomFlag ∧ ¬ RightButSays armDM ArmDMExecutable ArmDMWritable compileNano 1 :=
@@ -30,7 +30,7 @@ theorem compileNano_right_must_say_0 : ¬ RightButSays armDM ArmDMExecutable Arm
 theorem compileNano_correct_serves : (CompileCorrectLoaded armDM ArmDMExecutable ArmDMWritable compileNano) ∧ (CompileServes compileNano SrcC.mk) := ⟨Proven.Apc.Blocks.C_correct_native_release_armDM, compileNano_serves⟩
 
 theorem compileNano_long : EndsLong armDM ArmDMExecutable ArmDMWritable compileNano := ends_long_gen Proven.Apc.Blocks.C_reports_native_release_armDM
-    (fun code input ol wl small fit => StartWitness.arm_start_exists code input ol wl small fit) arm_gives
+    (fun code input ol wl small fit => StartWitness.arm_start_exists code input ol wl (by omega) fit) arm_gives
 
 /-- PLANTED: another number is refused, the one before 2027 too -/
 theorem compileNano_other_refused : ¬ SaysOther armDM ArmDMExecutable ArmDMWritable compileNano 0 ∧
@@ -38,7 +38,7 @@ theorem compileNano_other_refused : ¬ SaysOther armDM ArmDMExecutable ArmDMWrit
   ⟨says_other_refused compileNano_long (by decide), says_other_refused compileNano_long (by decide), says_other_refused compileNano_long (by decide)⟩
 
 theorem compileNano_small : EndsSmall armDM ArmDMExecutable ArmDMWritable compileNano := ends_small_gen Proven.Apc.Blocks.C_reports_native_release_armDM
-    (fun code input ol wl small fit => StartWitness.arm_start_exists code input ol wl small fit) arm_gives
+    (fun code input ol wl small fit => StartWitness.arm_start_exists code input ol wl (by omega) fit) arm_gives
 
 /-- PLANTED: another number is refused, the one before 2027 too -/
 theorem compileNano_small_other_refused : ¬ SmallSaysOther armDM ArmDMExecutable ArmDMWritable compileNano 0 ∧

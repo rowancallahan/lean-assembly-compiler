@@ -152,7 +152,7 @@ theorem copy_too_small (inp : List UInt8) (hlen : inp.length = 1024) (T : Buf) (
   omega
 
 /-- **the planted mistake fails** -/
-theorem planted_copy : ¬ ∀ inp : List UInt8, inp.length ≤ Proven.Top.maxInput → spaceC copyText inp ≤ 2631 + 4 * inp.length := by
+theorem planted_copy : ¬ ∀ inp : List UInt8, inp.length ≤ 2 ^ 20 → spaceC copyText inp ≤ 2631 + 4 * inp.length := by
   intro h
   let inp := List.replicate 1024 (0 : UInt8)
   have len : inp.length = 1024 := List.length_replicate

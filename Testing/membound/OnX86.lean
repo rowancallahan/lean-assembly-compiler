@@ -47,7 +47,7 @@ theorem compileNanoX86_serves : CompileServes compileNanoX86 SrcC.mk := serves_g
 
 theorem compileNanoX86_ends : Ends x86K X86Executable X86Writable compileNanoX86 :=
   ends_gen C_correct_release_x86K
-    (fun code input ol wl small fit => StartWitness.x86_start_exists code input ol wl small fit) x86_gives
+    (fun code input ol wl small fit => StartWitness.x86_start_exists code input ol wl (by omega) fit) x86_gives
 
 /-- PLANTED: the right output with an error number (-34, -12) or with the 1 of before 2027 is refused -/
 theorem compileNanoX86_right_must_say_0 : ¬ RightButSays x86K X86Executable X86Writable compileNanoX86 outputFlag ∧ ¬ RightButSays x86K X86Executable X86Writable compileNanoX86 oomFlag ∧ ¬ RightButSays x86K X86Executable X86Writable compileNanoX86 1 :=
@@ -57,7 +57,7 @@ theorem compileNanoX86_right_must_say_0 : ¬ RightButSays x86K X86Executable X86
 theorem compileNanoX86_correct_serves : (CompileCorrectLoaded x86K X86Executable X86Writable compileNanoX86) ∧ (CompileServes compileNanoX86 SrcC.mk) := ⟨C_correct_release_x86K, compileNanoX86_serves⟩
 
 theorem compileNanoX86_long : EndsLong x86K X86Executable X86Writable compileNanoX86 := ends_long_gen C_reports_release_x86K
-    (fun code input ol wl small fit => StartWitness.x86_start_exists code input ol wl small fit) x86_gives
+    (fun code input ol wl small fit => StartWitness.x86_start_exists code input ol wl (by omega) fit) x86_gives
 
 /-- PLANTED: another number is refused, the one before 2027 too -/
 theorem compileNanoX86_other_refused : ¬ SaysOther x86K X86Executable X86Writable compileNanoX86 0 ∧
@@ -65,7 +65,7 @@ theorem compileNanoX86_other_refused : ¬ SaysOther x86K X86Executable X86Writab
   ⟨says_other_refused compileNanoX86_long (by decide), says_other_refused compileNanoX86_long (by decide), says_other_refused compileNanoX86_long (by decide)⟩
 
 theorem compileNanoX86_small : EndsSmall x86K X86Executable X86Writable compileNanoX86 := ends_small_gen C_reports_release_x86K
-    (fun code input ol wl small fit => StartWitness.x86_start_exists code input ol wl small fit) x86_gives
+    (fun code input ol wl small fit => StartWitness.x86_start_exists code input ol wl (by omega) fit) x86_gives
 
 /-- PLANTED: another number is refused, the one before 2027 too -/
 theorem compileNanoX86_small_other_refused : ¬ SmallSaysOther x86K X86Executable X86Writable compileNanoX86 0 ∧

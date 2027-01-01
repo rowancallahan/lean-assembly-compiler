@@ -15,7 +15,7 @@ open ConLeche SetTheory Bridge Bridge.Real ExprSpec NanoMain ParSpec Proven Prov
 universe w
 
 theorem rv_premises (src : SrcC) (compiled : CompiledA) (input : List UInt8) (outputLength : Nat)
-    (compiles : compileC src = some compiled) (small : input.length ≤ maxInput)
+    (compiles : compileC src = some compiled) (small : input.length < 2 ^ 64)
     (fit : Fits (2 ^ 31) compiled.code input outputLength (memoryNeeded compiled input)) :
     ∃ (s : riscv.State) (call : Call), (compileC src = some compiled) ∧
       (StartCorrect riscv s call compiled.code input) ∧ (memoryNeeded compiled input ≤ call.workLength) ∧
@@ -30,7 +30,7 @@ theorem rv_headline_applies (V : Type w) [SetTheory V]
     (src : List UInt8) (o : List (String × X × X)) (pre : Array Declaration)
     (h : (emitXs src = .ok o) ∧ (PreludeOk V pre))
     (compiled : CompiledA) (input : List UInt8) (outputLength : Nat)
-    (compiles : compileC (SrcC.mk src) = some compiled) (small : input.length ≤ maxInput)
+    (compiles : compileC (SrcC.mk src) = some compiled) (small : input.length < 2 ^ 64)
     (fit : Fits (2 ^ 31) compiled.code input outputLength (memoryNeeded compiled input)) :
     (∃ model : Name → List Nat → V, IsModel V model (Consts pre o)) ∧ ∃ (s : riscv.State) (call : Call), StartCorrect riscv s call compiled.code input ∧
       call.outputLength = outputLength ∧
@@ -60,10 +60,9 @@ theorem ex1_runs (hy : C.y16 (C.s10 Witness.x2) = Witness.a2) :
   have code : (mC Witness.x2).length ≤ 2 ^ 20 := by
     have len : (C.g41 Witness.x2 Witness.a2).length ≤ 2 ^ 20 := by decide +kernel
     rw [ex1_code hy]; exact len
-  have m : maxInput = 2 ^ 20 := rfl
   have fit : Fits (2 ^ 31) (mC Witness.x2) [5] 1 2352 := by
     unfold Fits; rw [show ([5] : List UInt8).length = 1 from rfl]; omega
-  obtain ⟨s, call, hs, ins, ho, hw⟩ := riscv_return_nop (mC Witness.x2) [5] 1 2352 (by rw [m]; decide) fit
+  obtain ⟨s, call, hs, ins, ho, hw⟩ := riscv_return_nop (mC Witness.x2) [5] 1 2352 (by decide) fit
   obtain ⟨finish, run, ok, out⟩ := NanoMain.Audit.ex1_applies_5 hy s call hs (Nat.le_of_eq ho.symm) (Nat.le_of_eq hw.symm)
   exact ⟨s, finish, call, hs, ins, run, ok, out⟩
 

@@ -27,7 +27,7 @@ theorem compileC_ends : Ends riscv (fun _ _ => True) (fun _ _ => True) compileC 
   · intro α β program compiled f eI eO a s call h1 h2 h3 _ h4 h5
     exact C_correctLO program compiled f eI eO a s call h1 h2 h3 h4 h5
   · have m : StartWitness.Fits (2 ^ 31) code input ol wl := by unfold StartWitness.Fits at fit ⊢; omega
-    obtain ⟨s, call, h, ho, hw⟩ := StartWitness.riscv_start_exists code input ol wl small m
+    obtain ⟨s, call, h, ho, hw⟩ := StartWitness.riscv_start_exists code input ol wl (by omega) m
     exact ⟨s, call, h, ⟨fun _ _ _ => trivial, fun _ _ => trivial⟩, ho, hw⟩
 
 /-- PLANTED: the right output with an error number (-34, -12) or with the 1 of before 2027 is refused -/
@@ -41,7 +41,7 @@ theorem compileC_long : EndsLong riscv (fun _ _ => True) (fun _ _ => True) compi
   rw [compileC_eq]
   refine ends_long_gen (fun program compiled f eI eO a s call h1 h2 h3 _ h4 => C_reportsO program compiled f eI eO a s call h1 h2 h3 h4) (fun code input ol wl small fit => ?_) rv_gives
   have m : StartWitness.Fits (2 ^ 31) code input ol wl := by unfold StartWitness.Fits at fit ⊢; omega
-  obtain ⟨s, call, h, ho, hw⟩ := StartWitness.riscv_start_exists code input ol wl small m
+  obtain ⟨s, call, h, ho, hw⟩ := StartWitness.riscv_start_exists code input ol wl (by omega) m
   exact ⟨s, call, h, ⟨fun _ _ _ => trivial, fun _ _ => trivial⟩, ho, hw⟩
 
 /-- PLANTED: another number is refused, the one before 2027 too -/
@@ -53,7 +53,7 @@ theorem compileC_small : EndsSmall riscv (fun _ _ => True) (fun _ _ => True) com
   rw [compileC_eq]
   refine ends_small_gen (fun program compiled f eI eO a s call h1 h2 h3 _ h4 => C_reportsO program compiled f eI eO a s call h1 h2 h3 h4) (fun code input ol wl small fit => ?_) rv_gives
   have m : StartWitness.Fits (2 ^ 31) code input ol wl := by unfold StartWitness.Fits at fit ⊢; omega
-  obtain ⟨s, call, h, ho, hw⟩ := StartWitness.riscv_start_exists code input ol wl small m
+  obtain ⟨s, call, h, ho, hw⟩ := StartWitness.riscv_start_exists code input ol wl (by omega) m
   exact ⟨s, call, h, ⟨fun _ _ _ => trivial, fun _ _ => trivial⟩, ho, hw⟩
 
 /-- PLANTED: another number is refused, the one before 2027 too -/
@@ -62,7 +62,7 @@ theorem compileC_small_other_refused : ¬ SmallSaysOther riscv (fun _ _ => True)
   ⟨small_other_refused compileC_small (by decide), small_other_refused compileC_small (by decide), small_other_refused compileC_small (by decide)⟩
 
 /-- **the copy program runs for a caller with compressed instructions**: on every input, from a correct start whose return address is 2 mod 4, it arrives there with its answer -/
-theorem compileC_returns_two (input : List UInt8) (h : input.length ≤ maxInput) :
+theorem compileC_returns_two (input : List UInt8) (h : input.length ≤ 2 ^ 20) :
     ∃ compiled, compileC ⟨copyProgram.text.toUTF8.toList⟩ = some compiled ∧
     ∃ (s finish : riscv.State) (call : Call), StartCorrect riscv s call compiled.code input ∧ call.returnAddress.toNat % 4 = 2 ∧
       readMemory (riscv.observe s) call.returnAddress 4 = some [1, 0, 1, 0] ∧ RunsTo riscv call.returnAddress s finish ∧
@@ -71,10 +71,9 @@ theorem compileC_returns_two (input : List UInt8) (h : input.length ≤ maxInput
   have g := rv_gives _ hp
   have compiles := compiled_of rv_gives _ hp
   refine ⟨_, compiles, ?_⟩
-  have m : maxInput = 2 ^ 20 := rfl
   obtain ⟨s, call, hs, here, two, ho, hw⟩ := StartWitness.riscv_return_two (mC copyProgram.text.toUTF8.toList) input input.length (memoryRoom input.length) h
     (by have := g.2; unfold StartWitness.Fits memoryRoom; omega)
-  obtain ⟨finish, run, ok, out, -⟩ := C_correctLO (α := { l : List UInt8 // l.length ≤ maxInput }) (β := List UInt8)
+  obtain ⟨finish, run, ok, out, -⟩ := C_correctLO (α := { l : List UInt8 // l.length ≤ 2 ^ 20 }) (β := List UInt8)
     ⟨copyProgram.text.toUTF8.toList⟩ _ (fun a => copyProgram.meaning a.val) Subtype.val id ⟨input, h⟩ s call compiles
     (fun a => named_mean _ hp a.val a.property) hs (Nat.le_of_eq ho.symm)
     (by rw [hw]; simpa [memoryNeeded, peak, inUse] using named_space _ hp input h)

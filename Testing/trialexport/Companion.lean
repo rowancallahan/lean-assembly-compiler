@@ -13,7 +13,7 @@ theorem nano_lean_main {machine : Machine} {compile : SrcC → Option CompiledA}
       (StartCorrect machine startState call compiled.code input) ∧ (memoryNeeded compiled input ≤ call.workLength) ∧
       ((f input).length ≤ call.outputLength)) :
     ∃ finishState, Finishes machine startState call (f input) finishState :=
-  entrySrc H h.1 hr.1 (Nat.lt_of_le_of_lt hr.2.2.2.1.inputSmall (by decide)) hr.2.1 (noBig_of hr.2.2.1) (h.2 input) hr.2.2.2.1 hr.2.2.2.2.2 hr.2.2.2.2.1
+  entrySrc H h.1 hr.1 hr.2.2.2.1.inputSmall hr.2.1 (noBig_of hr.2.2.1) (h.2 input) hr.2.2.2.1 hr.2.2.2.2.2 hr.2.2.2.2.1
 
 /-- `if a == b then t else e`: both arms have a value, so no case split is needed while the term is read -/
 theorem ev_iteEq {P : Prog} {env : List V} {l l1 l2 : List Nat} {T B I T' tr d a b t e : X} {x y : UInt64} {r1 r2 : V}

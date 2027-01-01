@@ -27,7 +27,7 @@ The first step keeps the value, so it says exactly the same as today. Raising it
 
 * **What depends on the value:** as far as I have read, nano's proofs about a program's input use it only for "the length fits into 64 bits". The same number also stands in the proofs about the text that nano compiles; that is another limit, and it stays (see the trap below). One x86-64 example program has the bound in its own proof. I have not yet built them with another value.
 * **How far:** 2^30 is a sensible end. The ARM model has 1 GB of memory for everything, RISC-V has 2 GB.
-* **A trap:** the compiler is a program too. Its theorem holds for texts up to 2^20 bytes, but **the compiled compiler does not check that**; today the bound on the input takes care of it. Before the bound is raised, the compiler must refuse longer texts itself. Otherwise it would compile them without a theorem.
+* **A trap** (closed 2027-01-01, INPUT_SIZE.md: the compiler refuses such a text itself, and the longest input is chosen for each run): the compiler is a program too. Its theorem holds for texts up to 2^20 bytes, but **the compiled compiler does not check that**; today the bound on the input takes care of it. Before the bound is raised, the compiler must refuse longer texts itself. Otherwise it would compile them without a theorem.
 
 **Outside Spec: "a list is full".** The meaning of a program (`Sem`) has a largest length `κC`. I would keep it and set it from 2^21 to 2^28, instead of taking it out of everything. A list of 2^28 numbers takes more than 2 GB, and no machine model has that. So this stop can no longer happen in a run that has enough memory, and that becomes a theorem:
 

@@ -1,4 +1,4 @@
-/- Testing/membound/Mean: what the four texts mean, for every input up to `maxInput`: `srcRun` is the Lean function. -/
+/- Testing/membound/Mean: what the four texts mean, for every input up to 2^20 bytes: `srcRun` is the Lean function. -/
 import Space
 
 set_option autoImplicit false
@@ -217,7 +217,7 @@ theorem sum_sem (inp : List UInt8) (hl : inp.length ≤ 2 ^ 20) : Sem κC sumPro
 
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 4000000 in
-theorem copy_mean : ∀ inp, inp.length ≤ Proven.Top.maxInput → srcRun ⟨copyText⟩ inp = some inp := by
+theorem copy_mean : ∀ inp, inp.length ≤ 2 ^ 20 → srcRun ⟨copyText⟩ inp = some inp := by
   intro inp h
   have h' : inp.length ≤ 2 ^ 20 := h
   have hpo : pOf copyText = some (pushProg copyVal) :=
@@ -228,7 +228,7 @@ theorem copy_mean : ∀ inp, inp.length ≤ Proven.Top.maxInput → srcRun ⟨co
 
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 4000000 in
-theorem upper_mean : ∀ inp, inp.length ≤ Proven.Top.maxInput → srcRun ⟨upperText⟩ inp = some (inp.map up) := by
+theorem upper_mean : ∀ inp, inp.length ≤ 2 ^ 20 → srcRun ⟨upperText⟩ inp = some (inp.map up) := by
   intro inp h
   have h' : inp.length ≤ 2 ^ 20 := h
   have hpo : pOf upperText = some (pushProg upperVal) :=
@@ -239,7 +239,7 @@ theorem upper_mean : ∀ inp, inp.length ≤ Proven.Top.maxInput → srcRun ⟨u
 
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 4000000 in
-theorem sum_mean : ∀ inp, inp.length ≤ Proven.Top.maxInput → srcRun ⟨sumText⟩ inp = some [(total inp).toUInt8] := by
+theorem sum_mean : ∀ inp, inp.length ≤ 2 ^ 20 → srcRun ⟨sumText⟩ inp = some [(total inp).toUInt8] := by
   intro inp h
   have h' : inp.length ≤ 2 ^ 20 := h
   have hpo : pOf sumText = some sumProg :=

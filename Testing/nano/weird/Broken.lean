@@ -33,7 +33,7 @@ theorem refuses_all_out {P : Type} [Program P] (ofText : List UInt8 → P) : ¬ 
 theorem any_code_out {P : Type} [Program P] (machine : Machine) (big : 2 ^ 31 ≤ machine.ramEnd) (code : P → List UInt8) (ofText : List UInt8 → P) :
     ¬ CompileServes (fun p => some ⟨code p, 1, fun _ => [.alloc (machine.ramEnd + 1)]⟩) ofText := fun h => by
   obtain ⟨-, _, c, m⟩ := h copyProgram (by simp [named]); cases c
-  have := m [] (by simp [maxInput]); simp [memoryNeeded, peak, inUse, memoryRoom] at this; omega
+  have := m [] (by simp); simp [memoryNeeded, peak, inUse, memoryRoom] at this; omega
 
 /-- 4. Repaired (A5): a byte at the return address, as on a real computer, was refused by the start conditions.  Now they ask only that the address is in none of the call's blocks. -/
 theorem real_return {machine : Machine} {s : machine.State} {call : Call} {code input : List UInt8} (h : StartCorrect machine s call code input) :

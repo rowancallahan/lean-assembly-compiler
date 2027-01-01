@@ -34,4 +34,4 @@ cloned next to the repo, not vendored, never edited:
 `X86K.copy_correct : CompileCorrectLoaded x86K X86Executable X86Writable compileCopy`: the 68-byte hand-written
 program `X86K.m1` (byte copy loop, X86K/M1Prog.lean) is a correct compilation of the identity on bytes, in the
 repo's own `CompileCorrectLoaded` statement (Spec/Loader.lean), for every start state `StartCorrect` + `LoaderMaps`
-describe, every oracle (every resolution of Kraken's undefined values), every input up to 2^20 bytes.
+describe, every oracle (every resolution of Kraken's undefined values), every input that fits in the RAM window.

@@ -37,7 +37,7 @@ theorem first_byte (x : List UInt8) : Ex1.m x = [x.headD 0 + 6] := by
   rw [UInt64.toUInt8_add, show ((0 : UInt64).toNat) = 0 from rfl, UInt8.toUInt8_toUInt64]; rfl
 
 /-- every named program means the plain function beside its text -/
-theorem named_mean : ∀ p ∈ named, ∀ x, x.length ≤ maxInput → srcRun ⟨p.text.toUTF8.toList⟩ x = some (p.meaning x) := by
+theorem named_mean : ∀ p ∈ named, ∀ x, x.length ≤ 2 ^ 20 → srcRun ⟨p.text.toUTF8.toList⟩ x = some (p.meaning x) := by
   intro p hp x hx
   simp only [named, List.mem_cons, List.not_mem_nil, or_false] at hp
   rcases hp with rfl | rfl | rfl | rfl
@@ -50,7 +50,7 @@ theorem named_mean : ∀ p ∈ named, ∀ x, x.length ≤ maxInput → srcRun �
   · rw [first_text]
     exact (NanoMain.Ex1.cert x).trans (congrArg some (first_byte x))
 
-theorem named_out : ∀ p ∈ named, ∀ x : List UInt8, x.length ≤ maxInput → (p.meaning x).length ≤ maxInput := by
+theorem named_out : ∀ p ∈ named, ∀ x : List UInt8, x.length ≤ 2 ^ 20 → (p.meaning x).length ≤ 2 ^ 20 := by
   intro p hp x hx
   simp only [named, List.mem_cons, List.not_mem_nil, or_false] at hp
   rcases hp with rfl | rfl | rfl | rfl
@@ -59,7 +59,7 @@ theorem named_out : ∀ p ∈ named, ∀ x : List UInt8, x.length ≤ maxInput �
   · show 1 ≤ 2 ^ 20; omega
   · show 1 ≤ 2 ^ 20; omega
 
-theorem named_space : ∀ p ∈ named, ∀ x, x.length ≤ maxInput → spaceC p.text.toUTF8.toList x ≤ memoryRoom x.length := by
+theorem named_space : ∀ p ∈ named, ∀ x, x.length ≤ 2 ^ 20 → spaceC p.text.toUTF8.toList x ≤ memoryRoom x.length := by
   intro p hp x hx
   simp only [named, List.mem_cons, List.not_mem_nil, or_false] at hp
   rcases hp with rfl | rfl | rfl | rfl
@@ -141,10 +141,10 @@ theorem serves_gen {gen : List UInt8 → List UInt8} (g : Gives gen) : CompileSe
 
 /-! ## end to end -/
 
-/-- each named program, on every input up to `maxInput`: the compiler accepts it, and from a correct and loaded start
+/-- each named program, on every input up to 2^20 bytes: the compiler accepts it, and from a correct and loaded start
 state with exactly `memoryRoom` of work memory the code returns, reports success (0), with the program's answer -/
 def Ends (machine : Machine) (X W : machine.State → Nat → Prop) (compile : SrcC → Option CompiledA) : Prop :=
-  ∀ p ∈ named, ∀ input : List UInt8, input.length ≤ maxInput →
+  ∀ p ∈ named, ∀ input : List UInt8, input.length ≤ 2 ^ 20 →
     ∃ compiled, compile ⟨p.text.toUTF8.toList⟩ = some compiled ∧
     ∃ (s finish : machine.State) (call : Call), StartCorrect machine s call compiled.code input ∧
       LoaderMaps X W s call compiled.code ∧ (p.meaning input).length ≤ call.outputLength ∧ call.workLength = memoryRoom input.length ∧ RunsTo machine call.returnAddress s finish ∧
@@ -153,7 +153,7 @@ def Ends (machine : Machine) (X W : machine.State → Nat → Prop) (compile : S
 
 theorem ends_gen {machine : Machine} {X W : machine.State → Nat → Prop} {gen : List UInt8 → List UInt8}
     (correct : CompileCorrectLoaded machine X W (compileGen gen))
-    (start : ∀ (code input : List UInt8) (outputLength workLength : Nat), input.length ≤ maxInput →
+    (start : ∀ (code input : List UInt8) (outputLength workLength : Nat), input.length ≤ 2 ^ 20 →
       StartWitness.Fits (2 ^ 30) code input outputLength workLength →
       ∃ (s : machine.State) (call : Call), StartCorrect machine s call code input ∧ LoaderMaps X W s call code ∧
         call.outputLength = outputLength ∧ call.workLength = workLength)
@@ -163,14 +163,13 @@ theorem ends_gen {machine : Machine} {X W : machine.State → Nat → Prop} {gen
   refine ⟨_, compiles, ?_⟩
   have len := (g p hp).2
   have ol := named_out p hp input h
-  have m : maxInput = 2 ^ 20 := rfl
   have fit : StartWitness.Fits (2 ^ 30) (gen p.text.toUTF8.toList) input (p.meaning input).length
       (memoryRoom input.length) := by
     unfold StartWitness.Fits memoryRoom; omega
   obtain ⟨s, call, hs, hl, ho, hw⟩ := start _ input _ _ h fit
   have need : memoryNeeded ⟨gen p.text.toUTF8.toList, 1, fun inp => [.alloc (spaceC p.text.toUTF8.toList inp)]⟩ input
       = spaceC p.text.toUTF8.toList input := by simp [memoryNeeded, peak, inUse]
-  obtain ⟨finish, run, ok, out, -⟩ := correct (α := { l : List UInt8 // l.length ≤ maxInput }) (β := List UInt8)
+  obtain ⟨finish, run, ok, out, -⟩ := correct (α := { l : List UInt8 // l.length ≤ 2 ^ 20 }) (β := List UInt8)
     ⟨p.text.toUTF8.toList⟩ _ (fun a => p.meaning a.val) Subtype.val id ⟨input, h⟩ s call compiles
     (fun a => named_mean p hp a.val a.property) hs hl (Nat.le_of_eq ho.symm)
     (by show memoryNeeded _ input ≤ _; rw [need, hw]; exact named_space p hp input h)
@@ -196,7 +195,7 @@ theorem right_must_say_0 {machine : Machine} {X W : machine.State → Nat → Pr
 /-- the copy program on every input that is not empty, with an output block of no bytes: a correct and loaded start exists, and the code returns, reports `outputFlag` and length 0,
 and changes no memory outside the work block -/
 def EndsLong (machine : Machine) (X W : machine.State → Nat → Prop) (compile : SrcC → Option CompiledA) : Prop :=
-  ∀ input : List UInt8, input ≠ [] → input.length ≤ maxInput →
+  ∀ input : List UInt8, input ≠ [] → input.length ≤ 2 ^ 20 →
     ∃ compiled, compile ⟨copyProgram.text.toUTF8.toList⟩ = some compiled ∧
     ∃ (s finish : machine.State) (call : Call), StartCorrect machine s call compiled.code input ∧ LoaderMaps X W s call compiled.code ∧ call.outputLength < input.length ∧
       RunsTo machine call.returnAddress s finish ∧ (machine.observe finish).register machine.mapping.status = outputFlag ∧
@@ -205,7 +204,7 @@ def EndsLong (machine : Machine) (X W : machine.State → Nat → Prop) (compile
 
 theorem ends_long_gen {machine : Machine} {X W : machine.State → Nat → Prop} {gen : List UInt8 → List UInt8}
     (reports : CompileReportsLoaded machine X W (compileGen gen))
-    (start : ∀ (code input : List UInt8) (outputLength workLength : Nat), input.length ≤ maxInput →
+    (start : ∀ (code input : List UInt8) (outputLength workLength : Nat), input.length ≤ 2 ^ 20 →
       StartWitness.Fits (2 ^ 30) code input outputLength workLength →
       ∃ (s : machine.State) (call : Call), StartCorrect machine s call code input ∧ LoaderMaps X W s call code ∧
         call.outputLength = outputLength ∧ call.workLength = workLength)
@@ -215,14 +214,13 @@ theorem ends_long_gen {machine : Machine} {X W : machine.State → Nat → Prop}
   have compiles := compiled_of g _ hp
   refine ⟨_, compiles, ?_⟩
   have len := (g _ hp).2
-  have m : maxInput = 2 ^ 20 := rfl
   have fit : StartWitness.Fits (2 ^ 30) (gen copyProgram.text.toUTF8.toList) input 0 (memoryRoom input.length) := by
     unfold StartWitness.Fits memoryRoom; omega
   obtain ⟨s, call, hs, hl, ho, hw⟩ := start _ input _ _ h fit
   have need : memoryNeeded ⟨gen copyProgram.text.toUTF8.toList, 1, fun inp => [.alloc (spaceC copyProgram.text.toUTF8.toList inp)]⟩ input
       = spaceC copyProgram.text.toUTF8.toList input := by simp [memoryNeeded, peak, inUse]
   have long : call.outputLength < input.length := by have := List.length_pos_iff.2 ne; omega
-  obtain ⟨finish, run, st, ol, fr, -⟩ := reports (α := { l : List UInt8 // l.length ≤ maxInput }) (β := List UInt8)
+  obtain ⟨finish, run, st, ol, fr, -⟩ := reports (α := { l : List UInt8 // l.length ≤ 2 ^ 20 }) (β := List UInt8)
     ⟨copyProgram.text.toUTF8.toList⟩ _ (fun a => copyProgram.meaning a.val) Subtype.val id ⟨input, h⟩ s call compiles
     (fun a => named_mean _ hp a.val a.property) hs hl (.inr long)
   rw [ite_eq_right (by show ¬ call.workLength < memoryNeeded _ input; rw [need, hw]; exact Nat.not_lt.2 (named_space _ hp input h))] at st
@@ -246,7 +244,7 @@ theorem says_other_refused {machine : Machine} {X W : machine.State → Nat → 
 /-- the copy program on every input, with an output block that the answer fits exactly and no work memory: a correct and loaded start exists, and the code returns, reports `oomFlag`
 and length 0, and changes no memory outside the work block: the output block is left alone -/
 def EndsSmall (machine : Machine) (X W : machine.State → Nat → Prop) (compile : SrcC → Option CompiledA) : Prop :=
-  ∀ input : List UInt8, input.length ≤ maxInput →
+  ∀ input : List UInt8, input.length ≤ 2 ^ 20 →
     ∃ compiled, compile ⟨copyProgram.text.toUTF8.toList⟩ = some compiled ∧
     ∃ (s finish : machine.State) (call : Call), StartCorrect machine s call compiled.code input ∧ LoaderMaps X W s call compiled.code ∧ call.outputLength = input.length ∧
       call.workLength = 0 ∧ RunsTo machine call.returnAddress s finish ∧ (machine.observe finish).register machine.mapping.status = oomFlag ∧
@@ -255,7 +253,7 @@ def EndsSmall (machine : Machine) (X W : machine.State → Nat → Prop) (compil
 
 theorem ends_small_gen {machine : Machine} {X W : machine.State → Nat → Prop} {gen : List UInt8 → List UInt8}
     (reports : CompileReportsLoaded machine X W (compileGen gen))
-    (start : ∀ (code input : List UInt8) (outputLength workLength : Nat), input.length ≤ maxInput →
+    (start : ∀ (code input : List UInt8) (outputLength workLength : Nat), input.length ≤ 2 ^ 20 →
       StartWitness.Fits (2 ^ 30) code input outputLength workLength →
       ∃ (s : machine.State) (call : Call), StartCorrect machine s call code input ∧ LoaderMaps X W s call code ∧
         call.outputLength = outputLength ∧ call.workLength = workLength)
@@ -265,14 +263,13 @@ theorem ends_small_gen {machine : Machine} {X W : machine.State → Nat → Prop
   have compiles := compiled_of g _ hp
   refine ⟨_, compiles, ?_⟩
   have len := (g _ hp).2
-  have m : maxInput = 2 ^ 20 := rfl
   have fit : StartWitness.Fits (2 ^ 30) (gen copyProgram.text.toUTF8.toList) input input.length 0 := by unfold StartWitness.Fits; omega
   obtain ⟨s, call, hs, hl, ho, hw⟩ := start _ input _ _ h fit
   have need : memoryNeeded ⟨gen copyProgram.text.toUTF8.toList, 1, fun inp => [.alloc (spaceC copyProgram.text.toUTF8.toList inp)]⟩ input
       = spaceC copyProgram.text.toUTF8.toList input := by simp [memoryNeeded, peak, inUse]
   have pos : 0 < spaceC copyProgram.text.toUTF8.toList input := by rw [copy_text]; unfold spaceC; rw [copy_gOf]; simp only; omega
   have little : call.workLength < memoryNeeded ⟨gen copyProgram.text.toUTF8.toList, 1, fun inp => [.alloc (spaceC copyProgram.text.toUTF8.toList inp)]⟩ input := by rw [need, hw]; exact pos
-  obtain ⟨finish, run, st, ol, fr, -⟩ := reports (α := { l : List UInt8 // l.length ≤ maxInput }) (β := List UInt8)
+  obtain ⟨finish, run, st, ol, fr, -⟩ := reports (α := { l : List UInt8 // l.length ≤ 2 ^ 20 }) (β := List UInt8)
     ⟨copyProgram.text.toUTF8.toList⟩ _ (fun a => copyProgram.meaning a.val) Subtype.val id ⟨input, h⟩ s call compiles
     (fun a => named_mean _ hp a.val a.property) hs hl (.inl little)
   rw [ite_eq_left little] at st
@@ -299,9 +296,9 @@ def wrongProgram : NamedProgram := { upperProgram with meaning := fun x => x }
 /-- the clause's demands for the list that holds only the wrong program are false of `compile` -/
 def Refused (compile : SrcC → Option CompiledA) : Prop :=
   ¬ ∀ p ∈ [wrongProgram],
-    (∀ input, input.length ≤ maxInput → Program.run (SrcC.mk p.text.toUTF8.toList) input = some (p.meaning input)) ∧
+    (∀ input, input.length ≤ 2 ^ 20 → Program.run (SrcC.mk p.text.toUTF8.toList) input = some (p.meaning input)) ∧
     ∃ compiled, compile (SrcC.mk p.text.toUTF8.toList) = some compiled ∧
-      ∀ input, input.length ≤ maxInput → memoryNeeded compiled input ≤ memoryRoom input.length
+      ∀ input, input.length ≤ 2 ^ 20 → memoryNeeded compiled input ≤ memoryRoom input.length
 
 theorem wrong_refused (compile : SrcC → Option CompiledA) : Refused compile := by
   intro h

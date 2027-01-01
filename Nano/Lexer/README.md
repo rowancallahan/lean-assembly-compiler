@@ -79,7 +79,7 @@ Where it sits: the gate and the first two stages of the driver (Nano/Main/SemDef
 
     mC x = if C.l10 x == 1 then C.g41 x (C.o41 (C.u10 (C.y17 (C.t10 (C.s10 x))))) else []
 
-`l10` is the layout gate, `s10` the lexer, `t10` the desugar. `Nano/Main/TopOn.lean` uses `s10_sound`, `t10_sound`,
+`l10` is the layout gate (and refuses a text of more than 2^20 bytes: `l10_small`), `s10` the lexer, `t10` the desugar. `Nano/Main/TopOn.lean` uses `s10_sound`, `t10_sound`,
 `lexesN_tokWF` and `ds_tokWF`. `l10_eq` is a stand-alone agreement result: no theorem outside this folder uses it;
 `l28_eq` (the offsets) is used by `s10_sound`.
 
@@ -90,7 +90,7 @@ Guarantee: soundness only for the lexer and the desugar (no completeness: an inp
 `t10 t = []`, is outside the theorems). The layout result is an equality with the spec.
 
 Limits:
-* `s10_sound` assumes inputs shorter than 2^32 bytes; `l10_eq` assumes `x.length + 8 < 2^32`.
+* `s10_sound` assumes inputs shorter than 2^32 bytes; `l10_eq` assumes `x.length ≤ 2^20`.
 * The lexer loop `s9` has fuel 2^24 (Lex2.lean, `s10`); when the fuel runs out it returns the empty buffer. So a text
   that needs more than 2^24 lexer steps is rejected.
 * `t10_sound` assumes fewer than 2^24 token words.

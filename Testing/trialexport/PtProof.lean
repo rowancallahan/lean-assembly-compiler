@@ -65,7 +65,7 @@ theorem pt_correct {machine : Machine} {compile : SrcC → Option CompiledA} (H 
       (StartCorrect machine startState call compiled.code input) ∧ (memoryNeeded compiled input ≤ call.workLength) ∧
       ((_root_.m input).length ≤ call.outputLength)) :
     ∃ finishState, Finishes machine startState call (_root_.m input) finishState :=
-  entrySrc H emits h.1 (Nat.lt_of_le_of_lt h.2.2.2.1.inputSmall (by decide)) h.2.1 (noBig_of h.2.2.1) (ev_m input) h.2.2.2.1 h.2.2.2.2.2 h.2.2.2.2.1
+  entrySrc H emits h.1 h.2.2.2.1.inputSmall h.2.1 (noBig_of h.2.2.1) (ev_m input) h.2.2.2.1 h.2.2.2.2.2 h.2.2.2.2.1
 
 end PtProof
 #print axioms PtProof.ev_m
