@@ -71,7 +71,7 @@ def m (x : List UInt8) : List UInt8 :=
   let p := g.ops
   let a := g.b
   let many := flag x 101 a
-  if p == 0 || many == 0 && p == e then put [] 2 else
+  if p == 0 || many == 0 && p == e || flag x 69 a == 1 && flag x 70 a == 1 then put [] 2 else
   let k : UInt64 := if flag x 70 a == 1 then 2 else flag x 69 a
   let f := flag x 105 a
   let whole := flag x 120 a

@@ -212,6 +212,15 @@ def _():
     alphabet = R.choice([b"ab \n", b"a:b,1\n\t ", b"0123456789-. :\n", b"aAbB1 \t.-\n", b"abc:  \n"])
     i = bytes(R.choices(alphabet, k=R.choice([0, 3, 8, 30, 200]))) if R.random() < .6 else data([b"ab\n\n", b"aAbB 1\n\t-.\x01", b"-0.5 12\n", bytes(range(256)) + b"\n" * 60])
     return bad(a, ["-Q"]), [], i
+CL = ["alpha", "digit", "alnum", "upper", "lower", "space", "blank", "punct", "print", "graph", "cntrl", "xdigit"]
+def trset(two=False, eq=True, rep=False):
+    w = "[:"  # GNU refuses `[:` without a class name; this one takes it as two characters
+    while re.search(r"\[:(?!(%s):\])" % "|".join(CL), w): w = "".join(R.choice([R.choice("abcxyz012 A-Z:]"), "a-c", "x-z", "0-9", "A-Z", "\\n", "\\t", "\\\\", "\\-", "\\141", "\\60", "\\7", "\\0", "\\141-\\143", "\\q"] + ["b-a", "["] * (R.random() < .1) + ["[:%s:]" % R.choice(CL)] * (0 if two else 5)) for _ in range(R.randint(1, 3)))
+    if R.random() < .25:  # [=c=] and [c*n], whole ones only: GNU refuses the broken ones; [c*] is in trfill
+        k = R.choice([0, len(w)]); c = R.choice(["a", "b", "x", "=", "*", "]", "\\n", "\\141"])
+        w = w[:k] + R.choice([""] + ["[%s*%s]" % (c, R.choice(["1", "2", "5", "010"]))] * 3 * rep + ["[=%s=]" % c] * 3 * eq) + w[k:]
+    return w
+def trfill(w): return w + "[%s*%s]" % (R.choice("xy:"), R.choice(["", "0"])) + R.choice(["", "", "z", "0-3"]) if R.random() < .15 else w
 @tool("tr")
 def _():
     f = R.choice([[], [], [], ["-c"], ["-d"], ["-s"], ["-ds"], ["-cd"], ["-cs"], ["-cds"], ["-C", "-d"]]); g = "".join(f); n = 1 if "d" in g and "s" not in g else 2 if "d" in g or "s" not in g else R.choice([1, 2])
