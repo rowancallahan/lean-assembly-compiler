@@ -10,6 +10,7 @@ r sand86 code/sand86.sh "$O" "$L" "$N"
 r level level/check.sh "$O/level"
 r tool level/real.sh "$O/level" "$L" "$N"
 r runs level/runs.sh "$O/runs" "$N" "$O/sand86"
+r files files/nano/build.sh "$O" "$N"
 r change code/change.sh "$O" "$L" "$N"
 r carry code/carry.sh "$O" "$L" "$N"
 for f in pins/*.names; do k=$(basename "$f" .names); [ "$(cat "$O"/logs/* | grep -c "^ok $k: [0-9]* statements")" = 1 ] || { echo "FAIL: nobody has compared pins/$k.*"; exit 1; }; done
