@@ -14,7 +14,7 @@ Work is a rough grade of all open lines together. Worst line and work are judgme
 | cmp | 4 | required `EOF on NAME` message missing | small |
 | comm | 1 | no diagnostic for a wrong option | small |
 | cut | 3 | unreadable stdin gives status 0 | small |
-| dd | 14 | no `records in/out` report | large |
+| dd | 3 | no report of records on stderr | middle |
 | diff | 5 | no `-b -c -C -e -f` | large |
 | dirname | 2 | `--` refused | small |
 | echo | 1 | XSI escapes not interpreted | small |
@@ -50,4 +50,4 @@ Work is a rough grade of all open lines together. Worst line and work are judgme
 | uuencode | 3 | unreadable stdin: empty encoding, status 0 | small |
 | wc | 5 | `-w` misses words of control or high bytes | middle |
 
-44 tools, 214 open lines. Nearly all miss a diagnostic on standard error, and unreadable standard input is taken as empty (launcher).
+44 tools, 203 open lines. Nearly all miss a diagnostic on standard error, and unreadable standard input is taken as empty (launcher).

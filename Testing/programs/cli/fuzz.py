@@ -289,10 +289,30 @@ def _(): return ["dom"] * (R.random() < .3) + [msg(), msg(), R.choice(["1", "2",
 @tool("more")
 def _(): return ([], [], data()) if R.random() < .3 else ([], [data([b"ab\n", b"a b c\n"]) for _ in range(R.choice([1, 1, 2, 3]))], b"")
 def part(a, f, i): o, st = sh(["dd"] + a, i); return (b"" if st else o), st
+def dd_size(): return R.choice(["1", "2", "3", "4", "5", "7", "8", "16", "100", "512", "1k", "1b", "2x3", "1kx2", "2x2x2"]) if R.random() < .93 else R.choice(["0", "x", "", "1q", "2x", "x2", "-1", "1kk", "0x5"])
+def dd_ibs(d):
+    v = 1
+    for f in d.get("bs", d.get("ibs", "512")).split("x"):
+        if not re.fullmatch(r"[0-9]+[kb]?", f): return 0
+        v *= int(f[:-1]) * {"k": 1024, "b": 512}[f[-1]] if f[-1] in "kb" else int(f)
+    return v
 @tool("dd", part)
 def _():
-    a = some("bs=" + R.choice(["1", "3", "7", "100", "0", "x"]), "skip=" + R.choice(["0", "1", "2", "9"]), "count=" + R.choice(["0", "1", "2", "5", "100"]), "conv=" + R.choice(["lcase", "ucase"])); R.shuffle(a)
-    return bad(a, ["foo=1", "x", "conv=y"]), [], data()
+    while True:  # left out: seek on a pipe (GNU refuses), and swab over an odd block (GNU carries the byte on)
+        a = [n + "=" + dd_size() for n, q in (("bs", .15), ("ibs", .3), ("obs", .3), ("cbs", .25)) if R.random() < q]
+        a += [n + "=" + R.choice(["0", "1", "2", "3", "5", "100", "1k", "2x3", "", "q"][:R.choice([8, 8, 8, 10])]) for n in ("skip", "count") if R.random() < .2]
+        if R.random() < .6:
+            c = R.sample(["lcase", "ucase", "swab", "sync", "noerror", "notrunc", "block", "unblock"], R.choice([1, 1, 1, 2, 3])) + ([R.choice(["", "q", "lcas"])] if R.random() < .05 else [])
+            a.append("conv=" + ",".join(c))
+            if ("block" in c or "unblock" in c) and not any(x.startswith("cbs=") for x in a): a.append("cbs=" + R.choice(["1", "3", "8", "20"]))
+        if any(x.startswith("cbs=") for x in a) and not any("block" in x for x in a): continue  # GNU warns
+        if R.random() < .05: a.append(R.choice(["zz=1", "if", "seek=0"]))
+        R.shuffle(a)
+        if R.random() < .05: a = ["--"] + a
+        i = data([b"aBz \n\n ", bytes(range(256))])
+        d = dict(x.split("=", 1) for x in a if "=" in x)
+        if "swab" in d.get("conv", "") and dd_ibs(d) % 2 == 1 and len(i) > dd_ibs(d): continue
+        return a, [], i
 # sed. Left out: what only GNU has (first~step, addr,+N, \d065, s///I, ..), and what this one refuses though POSIX has it: \1 in a pattern, { }, y, a, i, c, N, G, H, b, t, w, r, n, l, x
 SED_USES = ["s/ERROR/error/", "s/[0-9]\\{4\\}-[0-9][0-9]-[0-9][0-9]/DATE/", "/^$/d", "/^#/d", "/^[ \t]*$/d;s/^[ \t]*//", "s/[ \t]*$//", "1d", "$d", "2,3d", "1!d", "$!d", "2q", "/fox/q", "/def/,/return/!d", "s/  */ /g", "s/.*/\"&\"/", "s/^/    /", "s|/usr/bin|/opt|g", "s,/,\\,,g", "s/\\//|/g", "s/@.*//;s/^.*, //", "/ERROR/s/after/in/", "s/the/THE/2", "s/o/0/2g",
     "/info/!s/^/- /", "$=", "/the/=", "s/[a-z][a-z]*/<&>/g", "s/[^,]*,//", "s/a/b/;s/b/c/;s/c/d/", "s/$/\\n/", "1,/^$/d", "/^$/,$d", "s/e/E/gp", "s/\\t/    /g", "s/:.*//", "s/\\./\\n/g", "s/[^\\/]*$//", "s/\\<./[&]/g", "s/x*$/!/", "s/[[:space:]][[:space:]]*/_/g", "s/[()]//g", "\\,/,s/a/A/", "s/\\([a-z]*\\.\\)\\{1,\\}/&&/", "s/^.*=//\ns/[:;]/ /g", "s/[/]/x/", "s/[a/b/", "/[/p", "s/[[:digit:]/x/", "s/a/\\/", "s/a", "s/a/b/x", "/a", "2,",

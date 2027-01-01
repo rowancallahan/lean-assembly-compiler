@@ -32,7 +32,7 @@ Each of them equals the real program in the fuzzing (`tsort` and `diff`: as righ
 | `cmp` | `-s` | full | two files, no `-l` |
 | `comm` | `-1 -2 -3` | full | does not say that the input is not sorted |
 | `cut` | `-b -c -f -d -s` | full | no `-n`; a repeated option is no error |
-| `dd` | `bs= skip= count=`, `conv=lcase`, `conv=ucase` | full | stdin only, plain numbers up to 1048576, no report on stderr |
+| `dd` | `bs ibs obs cbs skip seek count`, sizes with `k b x`, `conv=lcase,ucase,swab,sync,block,unblock,noerror,notrunc` | full | no report of records; no `if= of=`, no EBCDIC; sizes at most 16 MiB |
 | `diff` | `-u`, `-U N`, `-q`; `-a -d` change nothing | full: the output is a way from the first file to the second, and a shortest one if there is one with up to 2000 changed lines | see below |
 | `dirname` | `NAME` | full | |
 | `echo` | | full | `-n` is a word (POSIX leaves it open) |
