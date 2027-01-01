@@ -50,7 +50,7 @@ third column: the theorem allows nothing but the one answer its `spec` gives, re
 | nl † | complete | a `pBRE` that takes too much room is refused (in `spec`) | only tested |
 | od † | open: `-t f` (exact printing of floating numbers) | - | only tested |
 | paste | complete | - | only tested |
-| patch | open: fuzzy placing, `-c`, `-e`, `-N`, `-D`, several patches to one file, indented patches, `patch FILE` in place; several files only by the launcher | only the patch forms it names | only tested |
+| patch | open: fuzzy placing, `-c`, `-e`, `-N`, `-D`, several patches to one file, indented patches; changing files in place and several files only by the launcher | only the patch forms it names | only tested |
 | pathchk | system: checks against the file system (without `-p`, and `-P` alone) | - | only tested |
 | printf | complete | - | only tested |
 | sed | open: back-references (waits; plan in BACKREF.md), `*?` and the like, text over two `-e` (waits for nano, LIMITS.md), escaped delimiter (needs the delimiter passed through the pattern reader), unreadable files, a script in which no expression has the group of a `\N` after `s//` is not refused at the start | too much room for patterns: status 1; a line too long: status 4 (both in `spec`) | only tested |

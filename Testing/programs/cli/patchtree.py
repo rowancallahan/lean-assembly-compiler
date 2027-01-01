@@ -66,4 +66,37 @@ for opts, text in [([], "1c1\n< a\n---\n> b\n"), ([], H + H), ([], "diff --git a
         write(os.path.join(d, "t"), {"x": b"a\n"}); r = sh([P] + opts, os.path.join(d, "t"), text.encode())
         assert r.returncode == 2 and r.stderr.count(b"\n") == 1 and read(os.path.join(d, "t")) == {"x": b"a\n"}, (opts, text, r)
         counts["refused"] = counts.get("refused", 0) + 1
+# `patch FILE < p`, in place, normal and unified
+for case in range(N // 2):
+    a = content(); b = changed(a); form = R.choice([[], ["-U3"], ["-U1"]]); back = R.random() < .3; opts = (["-R"] if back else []) + (["-s"] if R.random() < .3 else [])
+    with tempfile.TemporaryDirectory() as d:
+        write(d, {"a": a, "b": b}); text = sh(["diff"] + form + ["a", "b"], d).stdout
+        if not text: continue
+        start, goal = (b, a) if back else (a, b)
+        for w in ("ours", "gnu"): write(os.path.join(d, w), {"f": start}); os.chmod(os.path.join(d, w, "f"), 0o750)
+        me = sh([P] + opts + ["f"], os.path.join(d, "ours"), text)
+        ref = sh(["patch", "-F0", "-f", "--binary", "--no-backup-if-mismatch"] + opts + ["f"], os.path.join(d, "gnu"), text)
+        assert ref.returncode == 0 and me.returncode == 0 and me.stderr == b"" and read(os.path.join(d, "ours")) == read(os.path.join(d, "gnu")) == {"f": goal}, (case, opts, form, text, me, ref)
+        assert os.stat(os.path.join(d, "ours", "f")).st_mode & 0o7777 == 0o750
+        counts["in place"] = counts.get("in place", 0) + 1
+# names from a stranger: refused, and nothing is written inside the folder or outside it, although the first file of the text fits
+def state(root):
+    return sorted((os.path.relpath(os.path.join(d, f), root), os.path.islink(os.path.join(d, f)), None if os.path.islink(os.path.join(d, f)) else open(os.path.join(d, f), "rb").read()) for d, ds, fs in os.walk(root) for f in fs + [x for x in ds if os.path.islink(os.path.join(d, x))])
+def edit_of(n): return f"--- {n}\n+++ {n}\n@@ -1 +1 @@\n-a\n+b\n"
+def new_of(n): return f"--- /dev/null\n+++ {n}\n@@ -0,0 +1 @@\n+b\n"
+for k, bad in enumerate([edit_of("../out/x"), new_of("../out/new"), edit_of("OUT/x"), new_of("OUT/new"), edit_of("d/../../out/x"), edit_of("l/x"), new_of("l/new"), new_of("l/sub/new"),
+        edit_of("fl"), new_of("dang"), edit_of("d"), new_of("y/z"), new_of("n") + new_of("n/m"), edit_of("y") + edit_of("./y"), new_of("ro/new")]):
+    for opts in (["-p0"], []) if k >= 8 else (["-p0"],):
+        with tempfile.TemporaryDirectory() as d:
+            write(os.path.join(d, "out"), {"x": b"a\n"}); write(os.path.join(d, "in"), {"y": b"a\n", "d/e": b"a\n"}); os.mkdir(os.path.join(d, "in/ro"), 0o555)
+            for to, name in (("../out", "l"), ("../out/x", "fl"), ("../out/new", "dang")): os.symlink(to, os.path.join(d, "in", name))
+            text = (edit_of("y") if not bad.startswith("--- y") else "") + bad.replace("OUT", os.path.join(d, "out")); before = state(d)
+            r = sh([P] + opts, os.path.join(d, "in"), text.encode())
+            if "ro/" in bad and os.geteuid() == 0: continue  # root may write everywhere
+            if not opts and k >= 8 and r.returncode == 0: assert state(os.path.join(d, "out")) == [("x", False, b"a\n")], (text, r); continue  # without -p the last part of the name is another file
+            assert r.returncode == 2 and r.stderr.count(b"\n") == 1 and state(d) == before, (opts, text, r, state(d))
+            counts["unsafe, refused"] = counts.get("unsafe, refused", 0) + 1
+with tempfile.TemporaryDirectory() as d:  # a hard link to a file outside is not written through
+    write(d, {"out": b"a\n"}); os.mkdir(os.path.join(d, "in")); os.link(os.path.join(d, "out"), os.path.join(d, "in", "x"))
+    assert sh([P], os.path.join(d, "in"), edit_of("x").encode()).returncode == 0 and read(d) == {"out": b"a\n", "in/x": b"b\n"}
 print(counts)

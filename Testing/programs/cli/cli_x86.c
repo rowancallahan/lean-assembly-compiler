@@ -8,7 +8,7 @@
    and goes to stderr (0: to stdout); else 0, or `empty` if the output is empty.
    What POSIX wants and no tool does itself is done here: a read that fails is an error; a file that cannot be read is named, the others go on, the status says it
    (1; 2 for grep, cmp, diff, sort, awk, patch, test; 3 for expr); a first `--` of a tool without options is dropped; `takes` below gives stdin-only tools file operands; a status other than
-   0 with nothing written gets a line on stderr; `patch` without -o and a file operand takes the files from the patch. 2 (or the above): this file cannot start the code, 3: the code stopped (memory, capacity).
+   0 with nothing written gets a line on stderr; `patch` without -o changes files: the file operand, else those the patch names. 2 (or the above): this file cannot start the code, 3: the code stopped (memory, capacity).
    cc -O2 -DTABLE_FILE='"x.inc"' cli_x86.c -o tool */
 #define _GNU_SOURCE
 #include <assert.h>
@@ -117,6 +117,27 @@ static long line_len(const char *p, const char *end) { const char *q = memchr(p,
 static int is(const char *p, long n, const char *word) { long k = strlen(word); return n >= k && !memcmp(p, word, k); }
 // a file that is not there is dated at the start of 1970 by `diff -N`
 static int epoch(const char *p, long n) { return memmem(p, n, "\t1970-01-01 ", 12) || memmem(p, n, "\t1969-12-31 ", 12); }
+// A name from a patch text comes from a stranger: no part of it may be `..` or a symbolic link. `.` parts and double `/` are taken out
+static void safe(char *r) {
+    char *to = r;
+    for (char *q = r; *q; ) {
+        long k = strcspn(q, "/");
+        if (k == 2 && q[0] == '.' && q[1] == '.') wrong(r, "a name with ..");
+        if (k && !(k == 1 && *q == '.')) { if (to != r) *to++ = '/'; memmove(to, q, k), to += k; }
+        q += k; while (*q == '/') q++;
+    }
+    *to = 0;
+    if (!*r) wrong("patch", "a name without a file in it");
+    for (char *q = strchr(r, '/'); ; q = strchr(q + 1, '/')) {
+        struct stat st; if (q) *q = 0;
+        int got = lstat(r, &st);
+        if (got && errno != ENOENT) wrong(r, strerror(errno));
+        if (!got && S_ISLNK(st.st_mode)) wrong(r, "a symbolic link on the way to a file the patch names");
+        if (!got && !(q ? S_ISDIR(st.st_mode) : S_ISREG(st.st_mode))) wrong(r, q ? "not a directory" : "not a regular file");
+        if (!q) break;
+        *q = '/';
+    }
+}
 static char *head_name(const char *p, long n, int strip) {   // the name in a `--- ` or `+++ ` line; 0 for /dev/null
     const char *tab = memchr(p + 4, '\t', n - 5); long k = tab ? tab - p - 4 : n - 5;
     char *w = strndup(p + 4, k), *r = w; assert(w);
@@ -125,7 +146,7 @@ static char *head_name(const char *p, long n, int strip) {   // the name in a `-
     if (strip < 0) r = (char *)base(w);
     else for (int i = 0; i < strip; i++) { r = strchr(r, '/'); if (!r) wrong(w, "-p strips more than the name has"); while (*r == '/') r++; }
     if (!*r || *r == '/') wrong(w, "no file name, or one from the root");
-    for (char *q = r; q; q = strchr(q, '/'), q = q ? q + 1 : 0) if (!strncmp(q, "..", 2) && (!q[2] || q[2] == '/')) wrong(r, "a name with ..");
+    safe(r);
     return r;
 }
 static int range(const char **p, long *start, long *count) {   // `7` or `7,9` of a hunk head: the count is the second number, 1 without it
@@ -135,6 +156,43 @@ static int range(const char **p, long *start, long *count) {   // `7` or `7,9` o
     *p = q; return 1;
 }
 struct part { char *name; int out, gone; };
+// can `name` be written or removed: asked before the first file is touched
+static void writable(const char *name) {
+    if (!access(name, F_OK) && access(name, W_OK)) wrong(name, strerror(errno));
+    char *d = strdup(name), *q; assert(d);
+    while ((q = strrchr(d, '/'))) { *q = 0; if (!access(d, F_OK)) break; }
+    if (access(q ? d : ".", W_OK | X_OK)) wrong(name, "its directory cannot be written");
+    free(d);
+}
+// a new file beside `name`, then renamed over it: a link of any kind to the old one is not written through
+static void put_file(const char *name, int from) {
+    struct stat st; mode_t mask = umask(0); umask(mask);
+    const mode_t mode = lstat(name, &st) ? 0666 & ~mask : st.st_mode & 07777;
+    char *t = malloc(strlen(name) + 8); assert(t); sprintf(t, "%s.XXXXXX", name);
+    int to = mkstemp(t), got; char buf[1 << 16];
+    if (to < 0 || lseek(from, 0, SEEK_SET)) wrong(name, strerror(errno));
+    while ((got = read(from, buf, sizeof buf)) > 0) if (write(to, buf, got) != got) wrong(name, strerror(errno));
+    if (got < 0 || fchmod(to, mode) || close(to) || rename(t, name)) wrong(name, strerror(errno));
+    free(t);
+}
+// `patch OPTIONS FILE`: FILE is changed. The proved code gets the same words with `-o -`, and the patch on stdin or by -i
+static int in_place(int argc, char **argv, int operand) {
+    char *name = argv[operand]; struct stat st;
+    if (lstat(name, &st) || !S_ISREG(st.st_mode)) wrong(name, "not a regular file");
+    static char *av[1 << 16]; int n = 0;
+    if (argc > (1 << 16) - 8) wrong("arguments", "too many");
+    av[n++] = "patch", av[n++] = "-o", av[n++] = "-";
+    for (int i = 1; i < operand; i++) av[n++] = argv[i];
+    av[n++] = name;
+    if (*name == '-') { char *t = malloc(strlen(name) + 3); assert(t); sprintf(t, "./%s", name), av[n - 1] = t; }
+    int out = memfd_create("new", 0), w; assert(out >= 0);
+    pid_t pid = fork(); assert(pid >= 0);
+    if (!pid) { assert(dup2(out, 1) == 1); execv("/proc/self/exe", av); abort(); }
+    assert(waitpid(pid, &w, 0) == pid);
+    if (!WIFEXITED(w) || WEXITSTATUS(w)) return WIFEXITED(w) && WEXITSTATUS(w) == 1 ? 1 : 2;
+    writable(name), put_file(name, out);
+    return 0;
+}
 static int many(int argc, char **argv) {
     static char text[IN + 2]; static struct part parts[256]; int n = 0, strip = -1, c, back = 0;
     char *flags[8] = {"patch", "-o", "-"}; int nf = 3; const char *from = 0;
@@ -198,22 +256,24 @@ static int many(int argc, char **argv) {
     }
     if (git) wrong("patch", "a file without a hunk (renamed, mode or empty)");
     if (!n) wrong("patch", "no file head `--- ` `+++ ` in the patch");
-    for (int i = 0; i < n; i++) {   // every part has fitted: now write
+    for (int i = 0; i < n; i++) {   // every part has fitted
+        writable(parts[i].name);
+        for (int j = 0; j < n; j++) { long k = strlen(parts[i].name); if (!strncmp(parts[j].name, parts[i].name, k) && parts[j].name[k] == '/') wrong(parts[i].name, "a file and a directory of that name"); }
+    }
+    for (int i = 0; i < n; i++) {   // now write
         char *name = parts[i].name;
         if (parts[i].gone) { if (unlink(name)) wrong(name, strerror(errno)); continue; }
         for (char *q = strchr(name, '/'); q; q = strchr(q + 1, '/')) { *q = 0; if (mkdir(name, 0777) && errno != EEXIST) wrong(name, strerror(errno)); *q = '/'; }
-        int to = open(name, O_WRONLY | O_CREAT | O_TRUNC, 0666), got; char buf[1 << 16];
-        if (to < 0 || lseek(parts[i].out, 0, SEEK_SET)) wrong(name, strerror(errno));
-        while ((got = read(parts[i].out, buf, sizeof buf)) > 0) if (write(to, buf, got) != got) wrong(name, strerror(errno));
-        if (got < 0 || close(to)) wrong(name, strerror(errno));
+        put_file(name, parts[i].out);
     }
     return 0;
 }
-// `patch` with neither -o nor a file operand: the patch names its files
-static int names_files(int argc, char **argv) {
+// `patch` without -o changes files: -1 if it has one, 0 if the patch names the files, else the place of the file operand
+static int changes(int argc, char **argv) {
     int c; opterr = 0, optind = 1;
-    while ((c = getopt(argc, argv, "+o:p:i:nlNRsu")) != -1) if (c == 'o') return 0;
-    return optind == argc;
+    while ((c = getopt(argc, argv, "+o:p:i:nlNRsu")) != -1) if (c == 'o' || c == '?') return c == 'o' ? -1 : 0;
+    if (optind == argc) return 0;
+    return optind == argc - 1 && strcmp(argv[optind], "-") ? optind : -1;
 }
 // how many of the last arguments are files; -1 for a wrong option: the program sees it too
 static int after(int argc, char **argv, const char *rest, char *seen) {
@@ -233,7 +293,7 @@ int main(int argc, char **argv) {
         if (argc < 2 || strcmp(argv[argc - 1], "]")) return die("[", "the last argument must be ]");
         argc--;
     }
-    if (!strcmp(tool, "patch") && names_files(argc, argv)) return many(argc, argv);
+    if (!strcmp(tool, "patch")) { const int w = changes(argc, argv); if (w == 0) return many(argc, argv); if (w > 0) return in_place(argc, argv, w); }
     const int noin = fcntl(0, F_GETFD) < 0;   // asked before a file is opened: it would get the number of stdin
     unsigned char *code = at(0x80000000UL, CODE + 4096, PROT_READ | PROT_WRITE | PROT_EXEC), *in = at(0x81000000UL, IN + 4096, PROT_READ | PROT_WRITE);
     unsigned char *out = at(0x82000000UL, OUT, PROT_READ | PROT_WRITE), *work = at(0x8A000000UL, WORK, PROT_READ | PROT_WRITE);
