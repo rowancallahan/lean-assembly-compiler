@@ -19,15 +19,21 @@ def chain (D : List (List UInt8)) : List (List UInt8) → List (List UInt8) → 
   | _, [] => []
   | _, [a] => a
   | ds, a :: b :: t => a ++ ds.headD [] ++ chain D (if ds.tail = [] then D else ds.tail) (b :: t)
-/-- 115 is `s`, 100 `d`; without -d it is a tab -/
+/-- the lines of one text two by two with `d` between them -/
+def pairwise (d : List UInt8) : List (List UInt8) → List UInt8
+  | [] => []
+  | [a] => a ++ d ++ [10]
+  | a :: b :: t => a ++ d ++ b ++ [10] ++ pairwise d t
+/-- 115 is `s`, 100 `d`; without -d it is a tab. Two file operands; 45 is `-`. Without -s and with `- -` the first file holds all of stdin -/
 def spec (args files : List (List UInt8)) (_inp : List UInt8) : UInt8 × List UInt8 :=
   match options [115] [100] [] args with
-  | some (l, []) =>
+  | some (l, [a, b]) =>
     let f := lines (files.getD 0 [])
     let g := lines (files.getD 1 [])
     match seps ((valueOf 100 l).getD [9]) with
     | none => (1, [])
-    | some D => (0, if has 115 l then chain D D f ++ [10] ++ chain D D g ++ [10] else side (D.headD []) f g)
+    | some D => (0, if has 115 l then chain D D f ++ [10] ++ chain D D g ++ [10]
+        else if a = [45] ∧ b = [45] then pairwise (D.headD []) f else side (D.headD []) f g)
   | _ => (1, [])
 /-- `sep` behind a backslash -/
 def esc (c : UInt64) : UInt64 := if c == 110 then 10 else if c == 116 then 9 else if c == 48 then 256 else if c == 92 then 92 else if c == 98 then 8 else if c == 102 then 12 else if c == 114 then 13 else if c == 118 then 11 else c
@@ -165,6 +171,49 @@ theorem serial_eq (x : List UInt8) (c p : UInt64) (D : List (List UInt8)) (hp : 
               omega
             have n' : ¬ ds' = [] := fun r => hu' (hu.2 r)
             simp only [n', hu', if_false]; rw [ih k _ e ds' b _ (.inr ⟨p0, kn, j, u', hu', v4, v5, u4, v6⟩) h5 (by omega), hl2]; simp
+theorem twos_eq (c : UInt64) (d : List UInt8) (x : List UInt8) (hd : ∀ o, putSep x c o = o ++ d) (e : UInt64) (l : List UInt8) :
+    ∀ (n : Nat) (i : UInt64) (o : List UInt8), Seg x i e l → l.length ≤ n → twos n x c i e o = o ++ pairwise d (lines l) := by
+  have main : ∀ n, ∀ (l : List UInt8) (i : UInt64) (o : List UInt8), l.length ≤ n → ∀ m, Seg x i e l → l.length ≤ m → twos m x c i e o = o ++ pairwise d (lines l) := by
+    intro n
+    induction n with
+    | zero =>
+      intro l i o hn m h _
+      have : l = [] := List.eq_nil_of_length_eq_zero (by omega)
+      subst this; cases m <;> simp [twos, h.nil, lines_nil, pairwise]
+    | succ n ih =>
+      intro l i o hn m h hm
+      by_cases hl : l = []
+      · subst hl; cases m <;> simp [twos, h.nil, lines_nil, pairwise]
+      · obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (Nat.ne_of_gt (Nat.lt_of_lt_of_le (List.length_pos_iff.2 hl) hm))
+        obtain ⟨a, r, h1, _, h3, h4, h5, _⟩ := line_step h hl
+        rw [twos, if_pos (h.pos hl)]
+        simp only [copy_all h4, hd]
+        by_cases hr : r = []
+        · subst hr
+          have q : nextLine (lineEnd (len' x) x i e) e = e := h5.nil_eq
+          have z : Seg x e e [] := by rw [q] at h5; exact h5
+          have le : lineEnd (len' x) x e e = e := (lineEnd_iff z).2 (by simp)
+          have nl : nextLine e e = e := by rw [nextLine, if_neg (by simp [lt64])]
+          have c0 : ∀ o, copy (len' x) x e e o = o := fun o => by rw [copy_all z]; simp
+          have t0 : ∀ o, twos m x c e e o = o := fun o => by cases m <;> simp [twos, lt64]
+          rw [q, le, nl, c0, t0, h1, lines_nil, pairwise]; simp [put]
+        · obtain ⟨b, r', g1, _, g3, g4, g5, _⟩ := line_step h5 hr
+          simp only [copy_all g4, put_eq]
+          rw [ih r' _ _ (by omega) m g5 (by omega), h1, g1, pairwise]; simp
+  intro n i o h hn
+  exact main l.length l i o (Nat.le_refl _) n h hn
+theorem dash_eq {x i e a as} (h : Seg x i e (words (a :: as))) (ha : 0 ∉ a) : dash x i = if a = [45] then 1 else 0 := by
+  obtain ⟨g1, g2, _, _⟩ := arg_step h ha
+  match a, g1, ha with
+  | [], g1, _ => rw [dash, show rd x i = 0 from g1.nil_eq ▸ g2]; rfl
+  | [c], g1, ha =>
+    obtain ⟨_, k2, k3, _⟩ := g1.cons
+    have z : rd x (i + 1) = 0 := k3.nil_eq ▸ g2
+    simp [dash, k2, z, eqn]
+  | c :: d :: t, g1, ha =>
+    obtain ⟨_, k2, k3, _⟩ := g1.cons
+    have hd : d ≠ 0 := by simp at ha; exact Ne.symm ha.2.1
+    simp [dash, k2, k3.cons.2.1, zero8, hd]
 theorem paste_correct : Correct m spec 2 := by
   intro args fs inp hf h
   obtain ⟨f, g, rfl⟩ : ∃ f g, fs = [f, g] := by
@@ -180,31 +229,78 @@ theorem paste_correct : Correct m spec 2 := by
   have h1 := (op 100).bad hb (by decide)
   rw [m, spec]
   simp only [show UInt8.toUInt64 100 = 100 from rfl] at h1
+  -- the operands: the program goes on only with exactly two
+  have words2 : ∀ (ops : List (List UInt8)) (p : UInt64), p ≠ 0 → Seg x p (argsEnd x) (words ops) → (∀ a ∈ ops, 0 ∉ a) → ops.length ≠ 2 →
+      (p == 0 || !(decide (p < argsEnd x)) || !(decide (argEnd (len' x) x p + 1 < argsEnd x)) || argEnd (len' x) x (argEnd (len' x) x p + 1) + 1 != argsEnd x) = true := by
+    intro ops p hp h h0 hn
+    match ops, h, h0, hn with
+    | [], h, _, _ => simp [h.nil_eq, lt64]
+    | [a], h, h0, _ =>
+      obtain ⟨_, _, g3, _⟩ := arg_step h (h0 a (by simp))
+      simp [g3.nil_eq, lt64]
+    | [_, _], _, _, hn => exact absurd rfl hn
+    | a :: b :: c :: t, h, h0, _ =>
+      obtain ⟨_, _, g3, _⟩ := arg_step h (h0 a (by simp))
+      obtain ⟨_, _, k3, _⟩ := arg_step g3 (h0 b (by simp))
+      have : argEnd (len' x) x (argEnd (len' x) x p + 1) + 1 ≠ argsEnd x := fun q => by simpa using (ops_end k3).1 q
+      simp [this]
   match ho : options [115] [100] [] args with
-  | none => rw [ho] at h1; rw [if_pos (by simp [show ¬ (optOf x 0x73 0x64 100).ops = argsEnd x from fun q => by simpa using h1.1 q])]; rfl
-  | some (l, o :: ops) => rw [ho] at h1; rw [if_pos (by simp [show ¬ (optOf x 0x73 0x64 100).ops = argsEnd x from fun q => by simpa using h1.1 q])]; rfl
-  | some (l, []) =>
-    rw [ho] at h1 op
-    have h1 := h1.2 ⟨l, rfl⟩
+  | none =>
+    rw [ho] at h1
+    have z : (optOf x 0x73 0x64 100).ops = 0 := by
+      have := (op 100); rw [ho] at this; exact this
+    rw [if_pos (by simp [z])]
+    rfl
+  | some (l, []) | some (l, [_]) | some (l, _ :: _ :: _ :: _) =>
+    have r := op 100
+    rw [ho] at r
+    simp only [show UInt8.toUInt64 100 = 100 from rfl] at r
+    obtain ⟨p0, pw, pz, _⟩ := r
+    rw [if_pos (words2 _ _ p0 pw pz (by simp))]
+    rfl
+  | some (l, [a, b]) =>
+    have r := op 100
+    rw [ho] at r
+    simp only [show UInt8.toUInt64 100 = 100 from rfl] at r
+    obtain ⟨p0, pw, pz, _⟩ := r
+    rw [ho] at op
+    obtain ⟨q1, _, q3, q4⟩ := arg_step pw (pz a (by simp))
+    obtain ⟨_, _, k3, k4⟩ := arg_step q3 (pz b (by simp))
+    have last := k3.nil_eq
+    have good : ((optOf x 0x73 0x64 100).ops == 0 || !(decide ((optOf x 0x73 0x64 100).ops < argsEnd x)) || !(decide (argEnd (len' x) x (optOf x 0x73 0x64 100).ops + 1 < argsEnd x))
+        || argEnd (len' x) x (argEnd (len' x) x (optOf x 0x73 0x64 100).ops + 1) + 1 != argsEnd x) = false := by
+      simp [p0, q4, k4, last]
+    have d1 := dash_eq pw (pz a (by simp))
+    have d2 := dash_eq q3 (pz b (by simp))
+    have both : (dash x (optOf x 0x73 0x64 100).ops == 1 && dash x (argEnd (len' x) x (optOf x 0x73 0x64 100).ops + 1) == 1) = decide (a = [45] ∧ b = [45]) := by
+      rw [d1, d2]; by_cases u : a = [45] <;> by_cases v : b = [45] <;> simp [u, v]
     have hs := (op 115).given
     simp only [show UInt8.toUInt64 115 = 115 from rfl] at hs
-    simp only [h1, bne_self_eq_false, Bool.false_eq_true, if_false, List.getD_cons_zero, List.getD_cons_succ]
+    simp only [good, Bool.false_eq_true, if_false, List.getD_cons_zero, List.getD_cons_succ, both]
     -- what follows once the list of separators is known
     have fin : ∀ (c p : UInt64) (D : List (List UInt8)), At x c p D p D → (∀ o, putSep x (if p == 0 then c else sep x p) o = o ++ D.headD []) →
         (if ((optOf x 0x73 0x64 115).val == 0) = true then
-            side0 (len' x) x (if p == 0 then c else sep x p) (argsEnd x + 4) (argsEnd x + 4 + size x (argsEnd x)) (argsEnd x + 4 + size x (argsEnd x) + 4) (argsEnd x + 4 + size x (argsEnd x) + 4 + size x (argsEnd x + 4 + size x (argsEnd x))) (put [] 0)
+            (if (decide (a = [45] ∧ b = [45])) = true then
+              twos (len' x) x (if p == 0 then c else sep x p) (argsEnd x + 4) (argsEnd x + 4 + size x (argsEnd x)) (put [] 0)
+            else side0 (len' x) x (if p == 0 then c else sep x p) (argsEnd x + 4) (argsEnd x + 4 + size x (argsEnd x)) (argsEnd x + 4 + size x (argsEnd x) + 4) (argsEnd x + 4 + size x (argsEnd x) + 4 + size x (argsEnd x + 4 + size x (argsEnd x))) (put [] 0))
           else serial (len' x) x (if p == 0 then c else sep x p) p p (argsEnd x + 4 + size x (argsEnd x) + 4) (argsEnd x + 4 + size x (argsEnd x) + 4 + size x (argsEnd x + 4 + size x (argsEnd x)))
             (serial (len' x) x (if p == 0 then c else sep x p) p p (argsEnd x + 4) (argsEnd x + 4 + size x (argsEnd x)) (put [] 0))) =
-        0 :: (if has 115 l then chain D D (lines f) ++ [10] ++ chain D D (lines g) ++ [10] else side (D.headD []) (lines f) (lines g)) := by
+        0 :: (if has 115 l then chain D D (lines f) ++ [10] ++ chain D D (lines g) ++ [10] else if a = [45] ∧ b = [45] then pairwise (D.headD []) (lines f) else side (D.headD []) (lines f) (lines g)) := by
       intro c p D hA hc
       have hA' : At x (if p == 0 then c else sep x p) p D p D := by
         rcases hA with ⟨p0, r⟩ | r
         · exact .inl ⟨p0, by simpa [p0] using r⟩
         · exact .inr r
-      rw [side_eq _ _ x hc _ _ _ _ _ f g _ p1 p2 (two_fit p1 p2), serial_eq x _ p D hA' _ p _ _ D f _ hA' p1 hfu, serial_eq x _ p D hA' _ p _ _ D g _ hA' p2 hgu]
+      rw [twos_eq _ _ x hc _ f _ _ _ p1 (Nat.le_of_lt hfu), side_eq _ _ x hc _ _ _ _ _ f g _ p1 p2 (two_fit p1 p2), serial_eq x _ p D hA' _ p _ _ D f _ hA' p1 hfu, serial_eq x _ p D hA' _ p _ _ D g _ hA' p2 hgu]
       unfold has; cases hv : valueOf 115 l with
-      | none => rw [if_pos (by simp [hs.2 hv])]; simp [put]
-      | some a => rw [if_neg (by simp [hs, hv])]; simp [put]
+      | none =>
+        rw [if_pos (by simp [hs.2 hv])]
+        by_cases q : a = [45] ∧ b = [45]
+        · simp [q, put]
+        · rw [if_neg (by simpa using q)]; simp [q, put]
+      | some w =>
+        rw [if_neg (by simp [hs, hv])]
+        simp [put]
     cases hv : valueOf 100 l with
     | none =>
       have := fin 9 0 [[9]] (.inl ⟨rfl, rfl, rfl, rfl, fun o => rfl⟩) (fun o => rfl)
