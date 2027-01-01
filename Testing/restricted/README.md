@@ -23,6 +23,10 @@ write rights changes, and the kernel never gives up.
 Not promised: that the disk ever succeeds, or how long anything takes.
 `./headline_pin.sh` fails if the text of these statements changes.
 
+## A second checker
+`DOPPIO=.../checker/bin/doppio second/check.sh Restricted.Kernel.safety Restricted.Kernel.serves ...`
+(about 2 min after `lake build`). See the head of `second/check.sh` for what a yes does not say.
+
 ## The pieces below them: one stay in User mode
 
 Model: the Sail RV64 model the repository pins (`../deps/sail-riscv-lean-435`). Not edited.
