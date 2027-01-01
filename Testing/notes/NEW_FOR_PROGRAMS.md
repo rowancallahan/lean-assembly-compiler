@@ -80,3 +80,12 @@ If the compiler itself refuses a program, the runner prints `nano: program refus
 * `getD`, `isSome`, `== none`, `if let`, `do`: write a `match`.
 * A type that contains itself (`inductive Tree | node (l r : Tree)`): how such values are kept in memory is not decided.
 * A constructor that leaves out a list which another constructor has, and `none : Option O` if `O` has a list (README, "Structures with buffers").
+* An operation of `UInt64` written by its name, to the left of an operand that contains a shift, in the same formula or comparison (accepted before 2027-01-01):
+
+  | refused | write |
+  |---|---|
+  | `UInt64.add a b + (b <<< 2)` | `(b <<< 2) + UInt64.add a b` or `a + b + (b <<< 2)` |
+  | `UInt64.xor a b + (b >>> 2)` | `(b >>> 2) + UInt64.xor a b` |
+  | `UInt64.shiftLeft a 1 + UInt64.shiftLeft b 2` | `let s := UInt64.shiftLeft a 1 ; s + UInt64.shiftLeft b 2` |
+
+  nano reads `UInt64.add A B` as `( A + B &&& 18446744073709551615 )`, and refuses a numeral to the left of a shift, as in `a + 1 + (b <<< 2)` (NUM_RULE.md). A `let` always helps.
