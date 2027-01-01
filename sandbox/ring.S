@@ -68,7 +68,8 @@ begin:
   xor eax, eax
   xor edx, edx
   wrmsr                             /* SYSENTER_CS = 0: `sysenter` in ring 3 is a fault */
-  /* and what no program here needs, where the processor has a switch for it. Writing a switch that is not there is a fault: so `cpuid` is asked first. switches.py tries this part with the answers of several processors */
+  /* and what no program here needs, where the processor has a switch for it. Writing a switch that is not there is a fault: so `cpuid` is asked first. switches.py tries this part with the answers of several processors.
+     Where the numbers stand: Intel's manual, volume 4, edition 093, table 2-2, pages 2-13 (E1), 2-14 (10A), 2-16 (10F, 122); for `cpuid` as a fault (CE, 140, and AMD's C0010015) Linux, arch/x86/include/asm/msr-index.h: MSR_PLATFORM_INFO_CPUID_FAULT, MSR_MISC_FEATURES_ENABLES_CPUID_FAULT, MSR_K7_HWCR_CPUID_USER_DIS */
   mov eax, 7
   xor ecx, ecx
   cpuid
