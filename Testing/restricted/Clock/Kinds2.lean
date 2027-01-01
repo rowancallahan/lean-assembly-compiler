@@ -45,12 +45,12 @@ theorem Ag.insert_loose {E m m'} (h : Ag E m m') (r : Register) (hr : r ∈ E) (
     exact c.imp_right (h.there q)
 
 theorem Agree.more {E E' s s'} (a : Agree E s s') (h : E ⊆ E') : Agree E' s s' :=
-  ⟨⟨fun r hr => a.regs.same r (fun x => hr (h x)), a.regs.there⟩, a.mem⟩
+  ⟨⟨fun r hr => a.regs.same r (fun x => hr (h x)), a.regs.there⟩, a.mem, a.rest⟩
 
 /-- a register that reads the same again is not loose any more -/
 theorem Agree.drop {E s s'} (a : Agree E s s') (r : Register) (e : s'.regs.get? r = s.regs.get? r) :
     Agree (E.filter (· != r)) s s' := by
-  refine ⟨⟨fun q hq => ?_, a.regs.there⟩, a.mem⟩
+  refine ⟨⟨fun q hq => ?_, a.regs.there⟩, a.mem, a.rest⟩
   by_cases h : q = r
   · subst h; exact e
   · exact a.regs.same q (fun x => hq (List.mem_filter.2 ⟨x, by simpa using h⟩))
@@ -61,7 +61,7 @@ theorem t1_both {E u u' i} (a : Agree E u u') (t1 : Register.x6 ∈ E) (v w : Bi
     (e' : execute i u' = .ok (.Retire_Success ()) { u' with regs := xset u'.regs 6 w }) :
     Both E i u u' := by
   have f := Write.xset 6 v
-  exact ⟨_, _, e, e', ⟨a.regs.insert_loose .x6 t1 v w, a.mem⟩, fun q hq => f.kept _ q hq,
+  exact ⟨_, _, e, e', ⟨a.regs.insert_loose .x6 t1 v w, a.mem, a.rest⟩, fun q hq => f.kept _ q hq,
     fun h => f.stays _ _ h⟩
 
 variable {E : List Register} {u u' : St} {m : BitVec 64} (a : Agree E u u') (sub : E ⊆ loose)
@@ -91,7 +91,7 @@ theorem sd_mtimecmp_both (imm : BitVec 12) (r2 r1 : BitVec 5)
     (a.pmpFree sub pm) old' now' ((a.fixed sub _ (by decide)).trans menv)
   have f : ∀ (v : BitVec 64) (y : BitVec 64), Write (fun r => (r.insert .mtimecmp v).insert .mip y) :=
     fun v y => (Write.insert .mip y (by decide)).comp (Write.insert .mtimecmp v (by decide))
-  refine ⟨_, _, e, e', ⟨?_, a.mem⟩, fun q hq => (f _ x).kept _ q hq, fun c => (f _ x).stays _ _ c⟩
+  refine ⟨_, _, e, e', ⟨?_, a.mem, a.rest⟩, fun q hq => (f _ x).kept _ q hq, fun c => (f _ x).stays _ _ c⟩
   have b : Agree (.mtimecmp :: .mip :: E) u u' :=
     a.more (fun r hr => List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hr))
   exact (b.regs.insert_loose .mtimecmp (List.mem_cons_self ..) _ _).insert_loose .mip
@@ -260,7 +260,7 @@ theorem mret_both [SilentCancel] (e : BitVec 64) (mpp : _get_Mstatus_MPP m = 0#2
       sail_eval [*, pp, user, lp, hartSupports, Functions.not]
       all_goals rfl
     case ag =>
-      refine ⟨?_, a.mem⟩
+      refine ⟨?_, a.mem, a.rest⟩
       repeat' apply Ag.insert
       exact a.regs
   obtain ⟨t, t', r1, r2, ag⟩ := two
@@ -286,7 +286,7 @@ theorem step_minstret {s s' : St} {pc w} (a : Agree E s s') (sub : E ⊆ loose) 
   let two := fun x : St => { next x pc with regs :=
     ((next x pc).regs.insert .minstret 0#64).insert .minstret_increment (false : Bool) }
   have after : Agree E (two s) (two s') :=
-    ⟨((a.next pc).regs.insert _ _).insert _ _, a.mem⟩
+    ⟨((a.next pc).regs.insert _ _).insert _ _, a.mem, a.rest⟩
   have hh : (((next s pc).regs.insert .minstret 0#64).insert .minstret_increment false).get?
       .hart_state = some (.HART_ACTIVE ()) := by
     rw [get_put _ _ _ _ (by decide), get_put _ _ _ _ (by decide)]
@@ -300,6 +300,6 @@ theorem step_minstret {s s' : St} {pc w} (a : Agree E s s') (sub : E ⊆ loose) 
   have st' := step_quiet (a.mach sub h) (a.code sub code) ((a.fixed sub _ (by decide)).trans hpc) decode
     plain e' ((after.fixed sub _ (by decide)).trans hh) ((after.fixed sub _ (by decide)).trans hn)
     ((after.fixed sub _ (by decide)).trans hi)
-  exact ⟨_, _, st, st', ⟨after.regs.insert _ _, after.mem⟩⟩
+  exact ⟨_, _, st, st', ⟨after.regs.insert _ _, after.mem, after.rest⟩⟩
 
 end ClockSteps

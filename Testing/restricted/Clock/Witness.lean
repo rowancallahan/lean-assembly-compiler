@@ -17,7 +17,7 @@ theorem agree_clocked (s : St) (t c p t' c' p' : BitVec 64) :
     Agree [.mtime, .mcycle, .mip] (clocked s t c p) (clocked s t' c' p') := by
   have same : Ag [.mtime, .mcycle, .mip] s.regs s.regs := ⟨fun _ _ => rfl, fun _ h => h⟩
   exact ⟨((same.insert_loose .mtime (by decide) t t').insert_loose .mcycle (by decide) c c').insert_loose
-    .mip (by decide) p p', rfl⟩
+    .mip (by decide) p p', rfl, rfl, rfl⟩
 
 theorem mach_clocked {s : St} {m} (h : Mach s m) (t c p : BitVec 64) : Mach (clocked s t c p) m := by
   unfold clocked

@@ -15,7 +15,7 @@ open Proven (xregs)
 theorem rel_agree {I x y} (r : Rel I x y) : Agree (.x6 :: loose) y.s x.s :=
   ⟨⟨fun q h => by
       simp only [List.mem_cons, not_or] at h
-      exact r.regs q h.2 h.1, fun q => r.there q⟩, r.mem⟩
+      exact r.regs q h.2 h.1, fun q => r.there q⟩, r.mem, r.rest⟩
 
 /-- where t1 is the same, the loose registers are enough -/
 theorem rel_agree_t1 {I x y} (r : Rel I x y) (t1 : x.s.regs.get? .x6 = y.s.regs.get? .x6) :
@@ -23,7 +23,7 @@ theorem rel_agree_t1 {I x y} (r : Rel I x y) (t1 : x.s.regs.get? .x6 = y.s.regs.
   ⟨⟨fun q h => by
       by_cases e : q = .x6
       · subst e; exact t1
-      · exact r.regs q h e, fun q => r.there q⟩, r.mem⟩
+      · exact r.regs q h e, fun q => r.there q⟩, r.mem, r.rest⟩
 
 theorem loose_sub : loose ⊆ ClockSteps.loose := by
   intro r h
@@ -33,7 +33,7 @@ theorem loose_sub : loose ⊆ ClockSteps.loose := by
 /-- the tick before a real step keeps the agreement -/
 theorem agree_tick {E s t} (a : Agree E s t) (sub : loose ⊆ E) (x y z : BitVec 64) :
     Agree E s (clocked t x y z) := by
-  refine ⟨⟨fun r h => ?_, fun r c => ?_⟩, a.mem⟩
+  refine ⟨⟨fun r h => ?_, fun r c => ?_⟩, a.mem, a.rest⟩
   · have ne : ∀ q : Register, q ∈ loose → q ≠ r := fun q m e => h (e ▸ sub m)
     show (((t.regs.insert .mtime x).insert .mcycle y).insert .mip z).get? r = _
     rw [get_put _ _ _ _ (ne .mip (by decide)), get_put _ _ _ _ (ne .mcycle (by decide)),
@@ -75,7 +75,7 @@ def put1 (from_ : St) (m : Proven.Regs) (r : Register) : Proven.Regs :=
   | none => m
 
 /-- today's state after a call: its own registers, but `moved` and memory as the real call left them -/
-def after (s t' : St) : St := { s with regs := moved.foldl (put1 t') s.regs, mem := t'.mem }
+def after (s t' : St) : St := { t' with regs := moved.foldl (put1 t') s.regs }
 
 theorem get_put1 (t : St) (m : Proven.Regs) (q r : Register) :
     (put1 t m q).get? r = if q = r then (t.regs.get? r).or (m.get? r) else m.get? r := by
@@ -215,7 +215,7 @@ theorem rel_next (kept : ∀ q ∈ moved, y.s.regs.contains q = true)
     have ne : q ≠ .x6 := fun e => h1 (e ▸ by decide)
     rw [kept_exact r f q h1 h2 h3 h4 h5, f.csr q h1 h2 h3 h4 h5 t, r.regs q h ne]
   have t1 : x'.s.regs.get? .x6 = (after y.s x'.s).regs.get? .x6 := same .x6 (by decide)
-  refine ⟨⟨rfl, rfl, rfl, rfl, fun q h _ => same q h, .inl t1, fun q c => ?_⟩, t1⟩
+  refine ⟨⟨rfl, rfl, rfl, rfl, ⟨rfl, rfl⟩, fun q h _ => same q h, .inl t1, fun q c => ?_⟩, t1⟩
   change (after y.s x'.s).regs.contains q = true at c
   rw [contains_after, Bool.or_eq_true, Bool.and_eq_true] at c
   rcases c with c | c

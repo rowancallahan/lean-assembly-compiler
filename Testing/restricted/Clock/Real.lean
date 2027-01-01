@@ -93,6 +93,8 @@ structure Rel (I : Image) (x y : Mc) : Prop where
   out : x.out = y.out
   round : x.round = y.round
   mem : x.s.mem = y.s.mem
+  /-- what else a state holds -/
+  rest : x.s.cycleCount = y.s.cycleCount ∧ x.s.sailOutput = y.s.sailOutput
   regs : ∀ r, r ∉ loose → r ≠ .x6 → x.s.regs.get? r = y.s.regs.get? r
   t1 : x.s.regs.get? .x6 = y.s.regs.get? .x6 ∨ Late I y.s
   there : ∀ r, y.s.regs.contains r = true → x.s.regs.contains r = true

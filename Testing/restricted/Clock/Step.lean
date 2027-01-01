@@ -19,6 +19,8 @@ structure Ag (E : List Register) (m m' : Proven.Regs) : Prop where
 structure Agree (E : List Register) (s s' : St) : Prop where
   regs : Ag E s.regs s'.regs
   mem : s'.mem = s.mem
+  /-- what else a state holds (`tags` and `choiceState` are `Unit`) -/
+  rest : s'.cycleCount = s.cycleCount ∧ s'.sailOutput = s.sailOutput
 
 /-- what an instruction does to the registers: the same thing whatever the loose ones hold -/
 structure Write (F : Proven.Regs → Proven.Regs) : Prop where
@@ -147,7 +149,7 @@ theorem Agree.code {E s s' pc w} (a : Agree E s s') (sub : E ⊆ loose) (c : Cod
     fun u x y => c.pmp u (x.trans (a.fixed sub _ (by decide))) (y.trans (a.fixed sub _ (by decide))), c.long⟩
 
 theorem Agree.next {E s s'} (a : Agree E s s') (pc : BitVec 64) : Agree E (next s pc) (next s' pc) :=
-  ⟨(a.regs.insert _ _).insert _ _, a.mem⟩
+  ⟨(a.regs.insert _ _).insert _ _, a.mem, a.rest⟩
 
 /-- the two states after an instruction that writes `F` and `M` -/
 def put (F : Proven.Regs → Proven.Regs) (M : Restricted.Bytes → Restricted.Bytes) (u : St) : St :=
@@ -155,7 +157,7 @@ def put (F : Proven.Regs → Proven.Regs) (M : Restricted.Bytes → Restricted.B
 
 theorem Agree.put {E s s'} (a : Agree E s s') {F} (f : Write F) (M) :
     Agree E (put F M s) (put F M s') :=
-  ⟨f.agree E _ _ a.regs, congrArg M a.mem⟩
+  ⟨f.agree E _ _ a.regs, congrArg M a.mem, a.rest⟩
 
 /-- `i` does the same on both states -/
 def Same (i : instruction) (u u' : St) : Prop :=
@@ -186,7 +188,7 @@ theorem step_of {E E' s s' t t' m pc w i} (a : Agree E s s') (sub : E ⊆ loose)
   have st' := step_way (a.mach sub h) (a.code sub code) ((a.fixed sub _ (by decide)).trans hpc) decode
     plain e' ((same' _ (by decide)).trans hh) ((same' _ (by decide)).trans hn)
     ((same' _ (by decide)).trans hm) ((same' _ (by decide)).trans hi)
-  exact ⟨_, _, st, st', ⟨(after.regs.insert _ _).insert _ _, after.mem⟩⟩
+  exact ⟨_, _, st, st', ⟨(after.regs.insert _ _).insert _ _, after.mem, after.rest⟩⟩
 
 /-- one step of our code from two states that agree -/
 theorem step {E s s' m pc w i} (a : Agree E s s') (sub : E ⊆ loose) (h : Mach s m) (code : Code s pc w)

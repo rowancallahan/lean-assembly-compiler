@@ -11,12 +11,12 @@ open Restricted.Kernel (pc reg)
 open Box (Setup encode)
 open ClockSteps (Agree)
 
-theorem agree_refl (s : St) : Agree moving s s := ⟨⟨fun _ _ => rfl, fun _ h => h⟩, rfl⟩
+theorem agree_refl (s : St) : Agree moving s s := ⟨⟨fun _ _ => rfl, fun _ h => h⟩, rfl, rfl, rfl⟩
 
 /-- Safety's time step keeps the agreement -/
 theorem agree_time {s t : St} (a : Agree moving s t) (x y z : BitVec 64) :
     Agree moving s (clocked t x y z) := by
-  refine ⟨⟨fun r hr => ?_, fun r c => ?_⟩, a.mem⟩
+  refine ⟨⟨fun r hr => ?_, fun r c => ?_⟩, a.mem, a.rest⟩
   · have n : Register.mtime ≠ r ∧ Register.mcycle ≠ r ∧ Register.mip ≠ r := by
       simp only [moving, List.mem_cons, List.not_mem_nil, or_false, not_or] at hr
       exact ⟨Ne.symm hr.1, Ne.symm hr.2.1, Ne.symm hr.2.2⟩
