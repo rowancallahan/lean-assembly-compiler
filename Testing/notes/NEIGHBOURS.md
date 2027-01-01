@@ -11,5 +11,5 @@
 
 **What follows, for "stay in your lane":**
 1. Ours alone: LeanBox, and a compiler that is itself proved and compiles itself. A wide Lean compiler with proofs: LeanLean is ahead, and growing.
-2. Before arrays, closures and large numbers are built into nano for lean-svg and lean-align, try how much of both LeanLean compiles. Its programs can run in LeanBox as any other machine code.
+2. Owner, 2027-01-01: the plan for nano stays as it is (large numbers, arrays, loops, functions as values, under the one proof). No trial with LeanLean first.
 3. To borrow with credit (Apache-2.0: nano's side, not the GPL branches): their corpus of 181 programs as a test set; their way of planting wrong chip descriptions (1,111 for x86-64); the rules for counting references.
