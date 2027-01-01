@@ -5,6 +5,7 @@ import X86K.M1Top
 
 namespace StartWitness
 open Proven.Top Proven.Top.Alloc X86K
+open Kraken.X64 hiding MachineState
 
 theorem copy_runs (input : List UInt8) (small : input.length ≤ maxInput) :
     ∃ (s finish : x86K.State) (call : Call), StartCorrect x86K s call m1 input ∧

@@ -5,6 +5,7 @@ import Common
 
 namespace StartWitness
 open Proven.Top Proven.Top.Alloc
+open Kraken.X64 hiding MachineState
 
 /-! the data memory of Kraken is a map over 64-bit addresses -/
 
