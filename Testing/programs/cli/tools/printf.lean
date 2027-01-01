@@ -1,9 +1,9 @@
 -- printf [--] FORMAT [ARG ..]: POSIX's printf without the floating conversions. %[n$][-+ #0][width][.precision] with s b c d i u o x X, %%, and \a \b \f \n \r \t \v \\ \" \ooo \c.
--- The format is used again as long as there are arguments. A number that is wrong or too large: it is printed as far as it goes, and status 1. A wrong format: status 1 at that place.
+-- The format is used again as long as there are arguments. A number that is wrong or too large: it is printed as far as it goes, and status 1. A wrong format: status 1 at that place. With status 1 a line on stderr.
 -- lib: Text Args Print Num Lit
 -- stdin: no
 -- args: count
--- status: last
+-- status: both
 def isDigit (b : UInt64) : UInt64 := if 48 ≤ b && b ≤ 57 then 1 else 0
 def oct (b : UInt64) : UInt64 := if 48 ≤ b && b ≤ 55 then 1 else 0
 -- what the letter b means after a backslash; 0: nothing
@@ -199,13 +199,27 @@ def once : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → S → S
     let u : UInt64 := if g.n == 0 then r.u + 1 else if r.u < g.n then g.n else r.u
     let s := convert x g (skipArgs 256 x k b) e { o := r.o, u := u, bad := r.bad, stop := 0 }
     if s.stop == 1 then s else once n x g.to b e s
+-- the up to 8 characters packed in s, the first one lowest
+def say : Nat → List UInt8 → UInt64 → Bytes → Bytes
+  | 0, x, s, o => o
+  | n + 1, x, s, o => if s == 0 then o else say n x (s >>> 8) (put o (s &&& 255))
+-- behind the output: a 0 byte, the line on stderr if something was wrong, and the status
+def closing (x : List UInt8) (o : Bytes) (bad : UInt64) : Bytes :=
+  let o := put o 0
+  if bad == 0 then put o 0 else
+  let o := say 8 x 0x203a66746e697270 o
+  let o := say 8 x 0x2064696c61766e69 o
+  let o := say 8 x 0x746e656d75677261 o
+  let o := say 8 x 0x6d726f6620726f20 o
+  let o := say 8 x 0xa7461 o
+  put o bad
 def rounds : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → Bytes → UInt64 → Bytes
-  | 0, x, f, b, e, o, bad => put o bad
+  | 0, x, f, b, e, o, bad => closing x o bad
   | n + 1, x, f, b, e, o, bad =>
     let r := once (len' x) x f b e { o := o, u := 0, bad := bad, stop := 0 }
     let next : UInt64 := skipArgs 256 x r.u b
-    if r.stop == 1 || r.u == 0 || !(next < e) then put r.o r.bad else rounds n x f next e r.o r.bad
+    if r.stop == 1 || r.u == 0 || !(next < e) then closing x r.o r.bad else rounds n x f next e r.o r.bad
 def m (x : List UInt8) : List UInt8 :=
   let e : UInt64 := argsEnd x
   let f : UInt64 := if 1 < e && isArg 8 x 1 0x2d2d == 1 then 4 else 1
-  if f < e then rounds 300 x f (argEnd (len' x) x f + 1) e [] 0 else put [] 1
+  if f < e then rounds 300 x f (argEnd (len' x) x f + 1) e [] 0 else closing x [] 1

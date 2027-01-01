@@ -51,7 +51,7 @@ Each of them equals the real program in the fuzzing (`tsort` and `diff`: as righ
 | `paste` | `-d -s`, `- -` | full | exactly two files |
 | `patch` | `-o - FILE`, the patch on stdin; `-n -u -s` | full, and it undoes `diff`: patch (a, diff a b) = b | see below |
 | `pathchk` | `-p -P` | full | without `-p` it would need the file system: status 1 |
-| `printf` | POSIX `printf` without floats: `%[n$]` flags, width, precision, `%s %b %c %d %i %u %o %x %X`, C constants | full | the status comes after the output; no diagnostics; width and precision at most 1000000; `\c` after an error still gives status 1 |
+| `printf` | POSIX `printf` without floats: `%[n$]` flags, width, precision, `%s %b %c %d %i %u %o %x %X`, C constants | full, stdout and stderr | one message for every fault; width and precision at most 1000000; `\c` after an error still gives status 1 |
 | `sed` | `SCRIPT [FILE ..]`, `-e SCRIPT ..`, `-n -E -r`; `d p q = h H g G x`, `#` comments, `#n` and `s/PATTERN/NEW/` with `g`, `p`, a number, `&`, `\1` to `\9`; in front `N`, `$`, `/PATTERN/`, two of them with a comma, `!` | full, from the text of the script to the output bytes | see below |
 | `sort` | `-r -u` | full: ordered, and the same lines | no keys, no `-n`; up to about 110,000 lines, then a clean stop with status 3 |
 | `strings` | `-a -n -t` | full | the place is written without the padding of the GNU one |

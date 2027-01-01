@@ -13,7 +13,7 @@ Theorem: `printf_correct`. XCU page read in full; XBD 5 NOT read (claims on flag
 
 ## Command line, errors
 - DONE 1.4: a first `--` is discarded. `printf_correct`
-- OPEN diagnostic on standard error: the launcher writes one only if nothing was written to stdout. `printf 'a%%q'`. small once stdout+stderr exist
+- DONE a line on standard error when the status is not 0, also after output. `printf_correct`
 - DONE exit 0 / >0; default signals.
 - PURPOSE C locale only.
 - PURPOSE width and precision above 1000000 are refused.
