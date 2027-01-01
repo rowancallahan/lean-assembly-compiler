@@ -39,5 +39,17 @@ How the second can fit (a proposal, not decided): `Spec` has **one contract** fo
 * If reference counts ever come: programs that need none pay nothing for them.
 * What closes one of these doors is asked first.
 
+## Where today's proofs are not open yet (found by MEMORY-SHARE, 2027-01-01; hardest first)
+Nothing in `Spec/` is in the way. The rule about 8 bytes per element above is a wish, **not true today**:
+* **The heap of the proofs holds 64-bit words** (`Hp.m`, Nano/Run/HeapEV.lean; 30 files use it). Packed bytes need a heap of bytes, or words with parts. The largest piece.
+* **A block is one whole list** (`AH`, HeapRel.lean). Nothing can point into the middle, so "lend a part" cannot be said.
+* **Contracts:** every def's contract says that a list not given for good is as before. "Lent for writing" changes that sentence and each proof that uses it.
+* **One heap grows up, one stack grows down**, and "no room" means that they meet. A second area, or a second source of memory, breaks this; `memoryNeeded` is the peak of nano's own allocator for the same reason.
+* **A run is a function of the start state.** What `malloc` answers is not: a request to the system needs a run with an unknown answer.
+* **The input is a thing of its own**, only read. Sharing memory between input and output needs a rule that nobody reads the input after the first write.
+
+Open questions: does the limit of 2^28 elements (status -105) stay with memory by hand? Who may give back which hand-made block (freed blocks are kept by size, with 16 bytes in front)?
+If something is prepared early, then the first two together: a block has a layout, and the layout gives its bytes and its value.
+
 ## Speed
 Memory is one part. The other: keeping values in registers, fewer checks of bounds, 16 bytes at a time, better division. The last comparison with `gcc -O2` (2026-12-04, RISC-V, instructions counted, the **first** compiler, small loops only; `archive/BENCH_FRONTX.md`): 2.7 to 6.7 times as many without the optimiser, about 1.0 to 1.5 times with it in most loops. **For nano itself there is no such table yet.** Not needed now (owner). When speed gets its turn: about ten programs (sum, copy, sort, search, hash, a table, a tree), nano against `gcc -O2`, time and memory, and for each the part that memory causes.
