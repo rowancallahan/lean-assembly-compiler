@@ -25,6 +25,9 @@ In the three theorems for RISC-V, ARM and x86-64 line 1 has no `NoCap`: there it
 
 **Beside it, proved for a named program** (Main/Side/NatWitness.lean): its numbers stay below 2^64 on exactly the inputs of at most 64 bytes; there it gives Lean's answer, on every longer input it stops with -75.
 
+**How the cost of 7 could go away later** (estimate, nothing built): the reading rules stay as they are, and the code generator leaves out `x &&& (2^64 - 1)` and the call of a def that only gives back its argument (`def @`). Both change
+no value, so it is an optimisation with a small proof of its own (`and_eq`, and one step of the meaning of a call), and no statement changes. It would take the whole cost away, for `let x : UInt64 := E` too. No program we have uses the ten names.
+
 **The owner's answers** (2027-01-01, given in the coordinating session and passed on from there)
 * 2 to 5, asked "May nano accept + - * / % on Nat, if a program stops with error -75 as soon as a number reaches 2^64?": "Yes accept them, but we might need to add big numbers soon so we can work and increase nat size". The plan for that: BIG_NAT.md.
 * 6 and 7: "Repair now, better later": the release before this one has the first form of 7, this branch the second.
