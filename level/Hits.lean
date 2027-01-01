@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import Line86
-import Lap
+import Returns
 /-! # A run without an end gets there
 `kraken_never` and its like speak of each state up to a point (`Until`), and do not say that the point comes. In a run without an end it does: `hits`, `flow_hits`. And what has gone wrong is counted along the run (`Hist`): `so m i` is what one could see between the steps `m` and `i`. -/
 set_option autoImplicit false
@@ -67,6 +67,21 @@ theorem reply_so {p : Nat → Real} {m i : Nat} (hm : m ≤ i) (g : pcOf (p i).c
   · exact ⟨i, hm, by omega, .inl ⟨g, ⟨k, f⟩, n⟩⟩
   · exact ⟨i, hm, by omega, .inr ⟨⟨g, l⟩, o.trans (by decide)⟩⟩
   · exact ⟨i, hm, by omega, l.imp (fun l => ⟨g, l⟩) (fun l => ⟨g, l⟩), fun q => n ⟨q.1, q.2⟩⟩
+/-- one instruction is one step -/
+theorem one_step (aw : Away C) {p : Nat → Real} (R : Endless C p) {i : Nat} {s' : X86KState} (e : x86K.step (p i).cpu = some s') : ((p (i + 1)).cpu = s') ∧ ((p (i + 1)).disks = (p i).disks) ∧ (pcOf (p i).cpu ≠ B.gate) := by
+  have N := R.next i; have c := R.code i; generalize hr : p (i + 1) = r' at N ⊢; generalize hs : p i = r at N c e ⊢
+  have no : ∀ {a : UInt64}, C a = none → pcOf r.cpu ≠ a := fun ha h => by have := no_step (by rw [h, c]; exact ha); rw [this] at e; cases e
+  refine ⟨?_, ?_, no aw.gate⟩
+  · cases N with
+    | instr e' => cases e.symm.trans e'; rfl
+    | gate q _ => exact absurd q (no aw.gate)
+    | enter q _ => exact absurd q (no aw.boss)
+    | begun q _ => exact absurd q (no aw.sixteen)
+  · cases N with
+    | instr _ => rfl
+    | gate q _ => exact absurd q (no aw.gate)
+    | enter q _ => exact absurd q (no aw.boss)
+    | begun q _ => exact absurd q (no aw.sixteen)
 /-- one instruction, and where it leads -/
 theorem goes_on (aw : Away C) {p : Nat → Real} (R : Endless C p) {i : Nat} {d : Disks} {s' : X86KState} (e : x86K.step (p i).cpu = some s') (ed : (p i).disks = d) : ∃ (j : Nat), (i ≤ j) ∧ ((p j).cpu = s') ∧ ((p j).disks = d) := by
   have g : Goes True (fun r => (r.cpu = s') ∧ (r.disks = d)) ⟨(p i).cpu, d⟩ := .instr e (.here ⟨rfl, rfl⟩)

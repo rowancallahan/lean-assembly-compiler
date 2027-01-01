@@ -206,7 +206,7 @@ theorem round_code (means : Box.X64.Means F fetch) {b t : Sys.State} (B : Sys.St
   | zero => intro d c o r p l h; omega
   | succ n ih =>
     intro d c o r p l h lg whole even A H pl
-    have dt : d = t.disk := Sand.quiet B (c := c) (o := o) (r := r) (p := p) ⟨R, whole, even, Sys.log_exec lg, A, H, pl⟩ f
+    have dt : d = t.disk := Sand.quiet_at B R ⟨o, r, whole, even, Sys.log_exec lg⟩ f
     rcases Classical.em (r.length < 16) with sh | l16
     · have even' : r.length % 16 = 0 := by
         obtain ⟨l, h, _⟩ := Sys.m_made t.next; have := congrArg List.length (h.symm.trans whole); rw [Sys.records_length, List.length_append] at this; omega
@@ -216,7 +216,7 @@ theorem round_code (means : Box.X64.Means F fetch) {b t : Sys.State} (B : Sys.St
       have lc : (r.take 16).length = 16 := by rw [List.length_take]; omega
       have rely := Sys.orders B.2.2.2 (show Sys.Real b = Sys.n8 b.mem 0x1300018 from rfl) B.2.2.1 (Sys.always R B) (show Sys.m t.next = o ++ (r.take 16 ++ r.drop 16) by rw [whole, List.take_append_drop]) even lc (Sys.log_exec lg)
       rw [Sand.field_nat r 3 (by decide), Sand.field_nat r 0 (by decide), Sand.field_nat r 1 (by decide), Sand.field_nat r 2 (by decide)] at rely
-      refine flows_on (went (x := t.next) means A H l16 rely (fun _ => trivial) fun k6 => no_order B R f _ _ (Sand.writes_order (c := c) (o := o) (r := r) (p := p) ⟨R, whole, even, Sys.log_exec lg, A, H, pl⟩ k6)) ?_
+      refine flows_on (went (x := t.next) means A H l16 rely (fun _ => trivial) fun k6 => no_order B R f _ _ (Sand.writes_at whole even k6)) ?_
       rintro d' l1 c' (u | ⟨rfl, H', ⟨A', g⟩ | ⟨e0, y, A', g⟩⟩)
       · exact .now (.inl ⟨u.1, u.2.trans dt⟩)
       · have lg := Sys.Log.snoc lg lc (by rw [Sand.field_nat r 3 (by decide), Sand.field_nat r 0 (by decide), Sand.field_nat r 1 (by decide), Sand.field_nat r 2 (by decide)]; exact g)

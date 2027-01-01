@@ -290,10 +290,9 @@ theorem till_part {s t : Sys.State} (b : Sys.Start s) (box : Boxed F) (r : Sys.R
         · exact .inl ⟨within_part b r f h' H', u', H', Sys.round_waits b (Sys.through_rounds r h) (.inl f3) x g⟩
         · exact .inr (ih _ _ _ _ _ _ h' g H')
 /-- in the rounds in which no process asks, no block changes -/
-theorem quiet {s t : Sys.State} (b : Sys.Start s) {o r : List UInt8} {p : Nat} (H : Head s d c t o r p) (f : Sys.phase t ≠ 8 ∧ Sys.phase t ≠ 12) : d = t.disk := by
-  have P : Sys.Part t ⟨view c.mem, d, t.next⟩ := ⟨o, r, H.whole, H.even, H.done⟩
+theorem quiet_at {s t : Sys.State} {m : Sys.Mem} {x : List UInt8} (b : Sys.Start s) (R : Sys.Rounds s t) (P : Sys.Part t ⟨m, d, x⟩) (f : Sys.phase t ≠ 8 ∧ Sys.phase t ≠ 12) : d = t.disk := by
   funext e q
-  cases Sys.always H.rounds b with
+  cases Sys.always R b with
   | begins G => exact Sys.part_disk G P e q (.inr (Sys.no_may q))
   | first d G => exact Sys.part_disk G P e q (.inr (Sys.no_may q))
   | tables d i _ G => exact Sys.part_disk G P e q (.inr (Sys.no_may q))
@@ -302,6 +301,7 @@ theorem quiet {s t : Sys.State} (b : Sys.Start s) {o r : List UInt8} {p : Nat} (
   | mark d G => exact Sys.part_disk G P e q (.inr (Sys.no_may q))
   | limits d G => exact Sys.part_disk G P e q (.inr (Sys.no_may q))
   | runs d L G => exact Sys.part_quiet G f P e q
+theorem quiet {s t : Sys.State} (b : Sys.Start s) {o r : List UInt8} {p : Nat} (H : Head s d c t o r p) (f : Sys.phase t ≠ 8 ∧ Sys.phase t ≠ 12) : d = t.disk := quiet_at b H.rounds ⟨o, r, H.whole, H.even, H.done⟩ f
 /-- **what holds at the head of the loop**, `s`: the state from which `sys` started.
 The disks have only changed where they themselves allow it. If a round begins in which the typed rights are given (state 17; `Sys.typed t.next` are these rights), then from now on, record after record up to the prompt, or to a stop, only blocks change that these rights allow, on a disk of ours. And in a round in which no process asks (all states but 8 and 12), no block changes, so also not between the prompt and state 17. -/
 structure Rule [Progs] [Firm] (s : Sys.State) (d : Disks) (c : Cpu) : Prop where

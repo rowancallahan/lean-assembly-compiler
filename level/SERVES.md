@@ -13,6 +13,8 @@ Both are statements so far (`One.lean`). Here is the way, in steps; what is done
    - `sprung` (proofs/Sprung.lean): when `sys` stands in phase 8, a process has come back out of ring 3, and its context is the one that it left. `settled_on`: our disk is one that was there, a whole one. Both go along with the machine (`Head`, proofs/March.lean).
 6. The time limit, Ctrl+C, and the end of a command: the rounds 11, 12, 19. Done on the run, too (`Believed.over`), from the same thirteen.
 
-Still open: the thirteen; `starts`; and that after each start of a process the machine comes back to `sys` at all: `serves` begins where `sys` stands at the head of a round with a process that has come back (`Stands`), and no promise says yet that a run gets from one to the other.
+7. **The way back. Done:** whatever process goes on, `sys` gets to it again (`Later` in One.lean, `returns` in proofs/Returns.lean). `serves` begins where `sys` stands at the head of a round with a process that has come back, and `starts` and `serves` both end with a process that goes on; without this nothing said that a run gets from one to the other.
+
+Still open: the thirteen, and `starts`.
 
 Then `promises : Believed .. → Promises ..` in One.lean, and the planted systems stay.

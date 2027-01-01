@@ -189,6 +189,76 @@ theorem run_sized (h14 : (g x 14).toNat ≤ 3) (f : running (g x 4).toNat) (came
     · exact (quit_z _ nil_z).more
     · exact asks_z h14 nil_z
   · rw [m_19 f]; exact (settled_z nil_z).more
+/-- **an output in which a process goes on is a `go`**: behind record 9 come only the four records with which `sys` has itself called again -/
+def Goes9 (L : Prop) (x out : List UInt8) : Prop := (Sized L x 0 out) ∨ (∃ (i : UInt64) (o : List UInt8), out = go x i o)
+theorem over_n (r : UInt64) (h : Sized L x 0 o) : Goes9 L x (over x r o) := by
+  unfold over; dsimp only; split
+  · split
+    · exact .inl (leave_z h)
+    · exact .inl (leave_z (say_z _ _ _ h))
+  · exact .inr ⟨_, _, rfl⟩
+theorem child_n : Goes9 L x (child x o) := by
+  delta child; extract_lets i c n p q; split
+  · exact .inr ⟨_, _, rfl⟩
+  · exact .inr ⟨_, _, rfl⟩
+theorem asks_n (h14 : (g x 14).toNat ≤ 3) (h : Sized L x 0 o) : Goes9 L x (asks x o) := by
+  unfold asks; dsimp only; split
+  · exact over_n _ h
+  split
+  · split <;> exact .inr ⟨_, _, rfl⟩
+  split
+  · split <;> exact .inr ⟨_, _, rfl⟩
+  split
+  · split <;> exact .inr ⟨_, _, rfl⟩
+  split
+  · split
+    · rename_i c; simp only [Bool.and_eq_true, decide_eq_true_eq, bne_iff_ne] at c; have p := spot_own h14 c.1
+      refine .inl (nxt_z _ (by num_) (by decide) (cp_z ?_ h)); unfold Copies
+      have b0 : (pRC x (g x 14) + 1296).toNat = 0x1330510 + 2048 * (g x 14).toNat := by unfold pRC; rw [UInt64.toNat_add, UInt64.toNat_add, UInt64.toNat_mul]; simp only [UInt64.reduceToNat]; omega
+      rw [b0]; simp only [UInt64.reduceToNat] at p ⊢; omega
+    · exact .inr ⟨_, _, rfl⟩
+  split
+  · split <;> exact .inr ⟨_, _, rfl⟩
+  · exact .inr ⟨_, _, rfl⟩
+theorem left_n (h14 : (g x 14).toNat ≤ 3) (came : Came x) (h : Sized L x 0 o) : Goes9 L x (left x o) := by
+  have q : Sized L x 0 (if g x 15 == 0 then ce x 15 (rg x 22) (ce x 16 (rg x 22) o) else o) := by
+    split
+    · exact ce_z _ (by decide) (ce_z _ (by decide) h)
+    · exact h
+  obtain ⟨c1, c2, c3, c4, c5⟩ := came
+  have ne : ∀ (v : UInt64), (rg x 18).toNat ≠ v.toNat → ¬ (rg x 18 = v) := fun v n e => n (congrArg UInt64.toNat e)
+  unfold left; dsimp only; split
+  · rename_i c; simp only [Bool.or_eq_true, beq_iff_eq, bne_iff_ne] at c; rcases c with ((c | c) | c) | c
+    · exact absurd (UInt64.toNat_inj.1 (by rw [UInt64.toNat_mod]; exact c1)) c
+    · exact absurd c (ne _ c5)
+    · exact absurd c (ne _ c4)
+    · exact absurd c (ne _ c3)
+  split
+  · exact .inr ⟨_, _, rfl⟩
+  split
+  · exact over_n _ (say_z _ _ _ h)
+  split
+  · refine .inl (quit_z _ ?_); split
+    · exact q
+    · exact trap_z c2 q
+  split
+  · exact .inl (nxt0_z _ (free_z (.inr (.inl rfl)) (trap_z c2 q)))
+  split
+  · exact .inl (nxt_z _ (by num_) (by decide) (free_z (.inr (.inl rfl)) (ce_z _ (by decide) q)))
+  · exact asks_n h14 q
+theorem resume_n (h : Sized L x 0 o) : Goes9 L x (resume x o) := by
+  unfold resume; split
+  · exact .inl (quit_z _ h)
+  · exact .inr ⟨_, _, rfl⟩
+theorem run_goes (h14 : (g x 14).toNat ≤ 3) (f : running (g x 4).toNat) (came : (g x 4).toNat = 8 → Came x) : Goes9 False x (m x) := by
+  rcases f with f | f | f | f | f
+  · rw [m_8 f]; exact left_n h14 (came f) nil_z
+  · rw [m_10 f]; exact child_n
+  · rw [m_11 f]; exact resume_n nil_z
+  · rw [m_12 f]; split
+    · exact .inl (quit_z _ nil_z)
+    · exact asks_n h14 nil_z
+  · rw [m_19 f]; exact .inl (settled_z nil_z)
 end
 end Takes
 end Sys

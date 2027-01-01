@@ -8,7 +8,7 @@ A command is a line such as `r:100-199 w:200-299 program`. Whatever bytes the pr
 2. **Typed.** From Enter until the prompt is back, only blocks change that were typed as `w:`. *Proved.*
 3. **Blind.** A program learns nothing of a block that was not typed as `r:`: if only such blocks were different, each step would be the same. Left out: blocks 0 and 1 and the first partition, where the programs lie. *Proved.*
 4. **Starts.** If the program that was typed is there (1 byte to 1 MiB, in the first directory of the first partition) and its rights lie within the limits, then it begins: with the bytes of its file, with the words of the line, with these rights, and **with 0 everywhere else**: in all of its 64 MiB and in all registers, but for those that say where its memory lies. So it finds nothing of a program before it. ***Not proved yet for the machine; for `sys` alone it is.***
-5. **Serves.** Each time a program comes back to us, it gets what it should. ***Proved for the machine (Serves.lean), if the single rounds of `sys` do what thirteen statements say (`Deal.Rounds`, proofs/Deal.lean); those are not proved yet.***
+5. **Serves.** Each time a program comes back to us, it gets what it should; and whichever program then goes on comes back to us, too. ***Proved for the machine (Serves.lean), if the single rounds of `sys` do what thirteen statements say (`Deal.Rounds`, proofs/Deal.lean); those are not proved yet.***
    * read, allowed: the 512 bytes of the block are in its memory, and the answer is 0;
    * write, allowed: the block holds its bytes, no other block has changed, the answer is 0;
    * not allowed: an error, and nothing has changed;
