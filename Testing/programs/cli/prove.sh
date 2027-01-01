@@ -10,6 +10,7 @@ text() { cat "$H/../../../Nano/Main/Prelude.lean"; local T="$H/tools/$1.lean"; [
   for l in $(sed -n 's/^-- lib: //p' "$T"); do cat "$H/lib/$l.lean"; done
   cat "$T"; for l in $(sed -n 's/^-- lib: //p' "$H/proofs/$1.lean"); do cat "$H/lib/$l.lean"; done  # pieces that only the proof speaks of
   cat "$H/proofs/Common.lean"; for u in $(uses "$H/proofs/$1.lean" | awk '!s[$0]++'); do cat "$H/proofs/$u.lean"; [ -z "${2:-}" ] || ! grep -q '^def spec ' "$H/proofs/$u.lean" || return 0; done; cat "$H/proofs/$1.lean"; }
+command -v lean >/dev/null || [ "${1:-}" = --text ] || [ "${1:-}" = --spec ] || { echo "prove.sh: no lean on PATH"; exit 1; }
 if [ "${1:-}" = --text ]; then text "$2"; exit; fi
 if [ "${1:-}" = --spec ]; then text "$2" spec; exit; fi
 # the files that the proof of TOOL is made of, from the headers
