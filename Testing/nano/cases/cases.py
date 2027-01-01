@@ -8,6 +8,7 @@ fields   as deep, always with a type that has two fields of the SAME type (plant
 names    every name of a pattern replaced by every name of the program, by constructors without a dot, types, nano's words
 muts     every token of 8 programs replaced by, or followed by, every other token of the list
 nest     a table inside a table: in an arm, with and without `( )`, in a `let` value, in a condition, in a scrutinee, in a call
+fixed    a few programs by hand, all of them run, for what the parts above do not make
 pairs    the new forms with every older feature and with each other, in the 8 ways of adv/pairs.py"""
 import collections, itertools, json, os, random, re, subprocess, sys
 from multiprocessing import Pool
@@ -155,6 +156,14 @@ def pairs():
         for g in NEW[j:] + FEATS:
             for w, t in enumerate(make(f, g)): P.setdefault(t, (g[0], f[0], w))
     return P
+def fixed():
+    """programs Lean refuses that the random parts did not make (planted.py: a pattern with arguments without ( ), a type's name as a variable): the rules must refuse them"""
+    def text(body): return DECL + "def f (n : UInt64) : UInt64 := match n with\n  | 0 => 1\n  | " + body + "\n" + "def m (i : List UInt8) : List UInt8 := put (put (put [] (f 0)) (f 1)) (f 7)\n"
+    P = {prog([t], [(p, e), ("_", "9")], 0): name for name, t, p, e in (("`.l .n x`", "B", ".l .n x", "x"), ("`.q .n x k`", "B", ".q .n x k", "x + k"), ("`some .n x`", "Option A", "some .n x", "x"))}
+    P[text("C => (let y : C := .red; match y with | .red => C | .green => 2)")] = "a variable named as the type C, then `: C`"
+    P[text("S => (let y : S := ⟨S, .z⟩; y.u)")] = "a variable named as the structure S, then `: S`"
+    assert len(P) == 5
+    return P
 def rules(a):
     k, T = a; d = f"{W}/c{os.getpid()}"; os.makedirs(d, exist_ok=True)
     for i, t in enumerate(T): open(f"{d}/{i}", "w").write(t)
@@ -164,7 +173,7 @@ def rules(a):
 def lean(a): return batch(a)
 if __name__ == "__main__":
     CHECK = os.path.abspath(sys.argv[1]); os.makedirs(W, exist_ok=True); bad = 0
-    for part in [sys.argv[2]] if sys.argv[2] != "all" else ["tables", "deep", "fields", "names", "muts", "nest", "pairs"]:
+    for part in [sys.argv[2]] if sys.argv[2] != "all" else ["fixed", "tables", "deep", "fields", "names", "muts", "nest", "pairs"]:
         P = globals()[part](); T = list(P)[::int((sys.argv[3:] + ["1"])[0])]
         with Pool(int(os.environ.get("J", 3))) as p:
             X = p.map(rules, [(k, T[k:k + 100]) for k in range(0, len(T), 100)], chunksize=1); N = [v for x, _ in X for v in x]; V = [v for _, x in X for v in x]
