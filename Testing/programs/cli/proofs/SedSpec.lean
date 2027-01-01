@@ -27,6 +27,9 @@ inductive Act where
   | g
   | gMore
   | x
+  | first
+  | ins (t : List UInt8)
+  | chg (t : List UInt8)
   | s (r : Subst)
 structure Cmd where
   a : Option Addr
@@ -129,10 +132,19 @@ def endAt (l : List UInt8) : Option (List UInt8) := match skipBlank l with
 /-- the commands without arguments; `q` takes no range -/
 def actOf (c : UInt8) (range : Bool) : Option Act :=
   if c = 100 then some .d else if c = 112 then some .p else if c = 61 then some .eq else if c = 104 then some .h else if c = 72 then some .hMore else
-  if c = 103 then some .g else if c = 71 then some .gMore else if c = 120 then some .x else if c = 113 ∧ !range then some .q else none
+  if c = 103 then some .g else if c = 71 then some .gMore else if c = 120 then some .x else if c = 80 then some .first else if c = 113 ∧ !range then some .q else none
+/-- the text of `i` and `c`, and what is behind it: it ends at a newline that has no backslash before it; a backslash is dropped and the character behind it taken as it is -/
+def textAt : List UInt8 → Option (List UInt8 × List UInt8)
+  | [] => some ([], [])
+  | [c] => if c = 10 then some ([], [c]) else if c = 92 then none else some ([c], [])
+  | c :: d :: l =>
+    if c = 10 then some ([], c :: d :: l) else if c = 92 then (textAt l).map (fun r => (d :: r.1, r.2)) else (textAt (d :: l)).map (fun r => (c :: r.1, r.2))
 def actAt (k : Kind) (range : Bool) : List UInt8 → Option (Act × List UInt8)
   | [] => none
-  | c :: l => if c = 115 then (substAt k l).map (fun r => (.s r.1, r.2)) else (actOf c range).map (·, l)
+  | c :: l => if c = 115 then (substAt k l).map (fun r => (.s r.1, r.2)) else
+    if c = 105 ∨ c = 99 then (match l with
+      | a :: b :: l => if a = 92 ∧ b = 10 then (textAt l).map (fun r => (if c = 105 then .ins r.1 else .chg r.1, r.2)) else none
+      | _ => none) else (actOf c range).map (·, l)
 /-- behind the addresses: a `!`, or not -/
 def negAt (l : List UInt8) : Bool × List UInt8 := match skipBlank l with
   | [] => (false, [])
@@ -255,6 +267,9 @@ def runLine (n : Nat) (last nl : Bool) : List (Cmd × Range) → List UInt8 → 
     | .g => go o.hold o
     | .gMore => if tooLong ≤ (w ++ 10 :: o.hold).length then ((c, r) :: cs, w, o, .long) else go (w ++ 10 :: o.hold) o
     | .x => go o.hold { o with hold := w }
+    | .first => go w (o.add (w.takeWhile (· ≠ 10)) (decide (10 ∈ w) || nl))
+    | .ins t => go w (o.add t true)
+    | .chg t => ((c, r) :: cs, w, if c.b.isSome ∧ c.neg = false ∧ r = .inside then o else o.add t true, .d)
     | .s s => if tooLong ≤ (s.apply w).1.length then ((c, r) :: cs, w, o, .long) else
       go (s.apply w).1 (if (s.apply w).2 && s.show' then o.add (s.apply w).1 nl else o)
 /-- all lines, from number `n` on; `ended`: the last one has a newline. Status 4: a line got too long -/

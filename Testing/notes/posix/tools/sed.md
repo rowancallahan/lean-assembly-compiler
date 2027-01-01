@@ -4,9 +4,12 @@ Theorem: `sed_correct`. Page read up to APPLICATION USAGE; XBD 9 NOT read. `unpr
 - DONE `-n -E -e`, file operands as one stream; line, `$`, `/re/`, `\cREc` addresses, ranges, `!`; `;` and blanks between commands. `sed_correct`
 - DONE `d p q =`; `s` with any delimiter, `&`, `\1`..`\9`, newline in the new text, flags `g p n`.
 - OPEN `{ }`. `sed '/a/{p;p}'`. middle
-- OPEN `a i c`. `sed 'a\<newline>x'`. middle
+- DONE `i\` and `c\` with text over several lines; a backslash in the text is dropped and the next character is literal (GNU the same, except that GNU also takes `i text` on one line, which is not POSIX and is refused here). `sed_correct`
+- OPEN `a`. `sed 'a\<newline>x'`. small
+- OPEN a text that goes on in the next `-e`. `sed -e 'a\' -e x`. small
 - DONE `h H g G x`; `#` comments; `#n` on the first line of the first script. `sed_correct`
-- OPEN `n N P D`. `sed 'N;P;D'`. middle
+- DONE `P`. `sed_correct`
+- OPEN `n N D`. `sed 'N;P;D'`. middle
 - OPEN `: b t`. `sed ':a;b'`. middle
 - OPEN `y/a/b/`. small
 - OPEN `l`. small

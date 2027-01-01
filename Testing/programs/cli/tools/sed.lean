@@ -1,4 +1,4 @@
--- sed [-nEr] SCRIPT [FILE ..], or -e SCRIPT once or more instead of SCRIPT. A script is commands with `;`, blanks or newlines between them: [ADDRESS[,ADDRESS]][!]COMMAND. ADDRESS: a line number, $, /PATTERN/ or \cPATTERNc. COMMAND: d p q = h H g G x and s/PATTERN/NEW/ with the flags g, p and a number. `#` starts a comment; a first line `#n` is -n.
+-- sed [-nEr] SCRIPT [FILE ..], or -e SCRIPT once or more instead of SCRIPT. A script is commands with `;`, blanks or newlines between them: [ADDRESS[,ADDRESS]][!]COMMAND. ADDRESS: a line number, $, /PATTERN/ or \cPATTERNc. COMMAND: d p q = h H g G x P, i and c (`i\`, newline, text; a backslash before a character of the text is dropped, and before a newline the text goes on) and s/PATTERN/NEW/ with the flags g, p and a number. `#` starts a comment; a first line `#n` is -n.
 -- lib: Text Args AllOpts Print Say Lit Class Files Pat First Groups Read
 -- stdin: no
 -- args: count
@@ -121,11 +121,26 @@ def ended (x : List UInt8) (i : UInt64) : UInt64 :=
   let j : UInt64 := blanks (len' x) x i
   if rd x j == 0 || rd x j == 10 || rd x j == 59 || rd x j == 35 then j else 0
 -- 1 for the letters of the commands that take nothing: d p = h H g G x, and q without a range
-def bare (l q : UInt64) : UInt64 := if l == 100 || l == 112 || l == 61 || l == 104 || l == 72 || l == 103 || l == 71 || l == 120 || l == 113 && q == 0 then 1 else 0
+def bare (l q : UInt64) : UInt64 := if l == 80 || l == 100 || l == 112 || l == 61 || l == 104 || l == 72 || l == 103 || l == 71 || l == 120 || l == 113 && q == 0 then 1 else 0
 -- the end of the line at i
 def toEnd : Nat → List UInt8 → UInt64 → UInt64
   | 0, x, i => i
   | n + 1, x, i => if rd x i == 0 || rd x i == 10 then i else toEnd n x (i + 1)
+-- where the text of i or c that starts at i ends: at the first newline without a backslash before it, or at the end; 0: a backslash ends the script
+def textEnd : Nat → List UInt8 → UInt64 → UInt64
+  | 0, x, i => 0
+  | n + 1, x, i =>
+    if rd x i == 0 || rd x i == 10 then i else
+    if rd x i == 92 then (if rd x (i + 1) == 0 then 0 else textEnd n x (i + 2)) else textEnd n x (i + 1)
+-- append the text i .. e - 1 of the script without its backslashes
+def textOut : Nat → List UInt8 → UInt64 → UInt64 → List UInt8 → List UInt8
+  | 0, x, i, e, o => o
+  | n + 1, x, i, e, o =>
+    if i < e then (if rd x i == 92 then textOut n x (i + 2) e (put o (rd x (i + 1))) else textOut n x (i + 1) e (put o (rd x i))) else o
+-- where the first newline of the line 0 .. e - 1 of s is, e if there is none
+def upToNl : Nat → List UInt8 → Buf → UInt64 → UInt64 → UInt64
+  | 0, x, s, p, e => p
+  | n + 1, x, s, p, e => if p < e then (if bget s p == 10 then p else upToNl n x s (p + 1) e) else e
 def command (x : List UInt8) (k i : UInt64) (b t : Buf) : Table :=
   let r := place x k i b
   let p := r.t
@@ -146,6 +161,10 @@ def command (x : List UInt8) (k i : UInt64) (b t : Buf) : Table :=
     let i3 := y.i
     { b := y.b, t := y.t, i := ended x i3 }
   else if bare l q == 1 then { b := r.b, t := row (row t p a q c g l) 0 0 0 0 0 0, i := ended x (j + 1) }
+  else if l == 105 || l == 99 then
+    if rd x (j + 1) != 92 || rd x (j + 2) != 10 then { b := r.b, t := t, i := 0 } else
+    let e : UInt64 := textEnd (len' x) x (j + 3)
+    { b := r.b, t := row (row t p a q c g l) (j + 3) e 0 0 0 0, i := e }
   else { b := r.b, t := t, i := 0 }
 -- all commands from i up to the end of the argument; i is 0 if one is wrong
 def script : Nat → List UInt8 → UInt64 → UInt64 → Buf → Buf → Table
@@ -289,6 +308,18 @@ def commands : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 �
         let f : UInt64 := e + 1 + he
         if !(f < 274877906944) then { b := y.b, t := t, s := s, r := r, k := hb, e := e, he := he, w := w, c := 3, o := o } else
         commands n x (j + 12) h last l f he w y.b t (carry 1099511627776 hb 0 he (e + 1) (write s e 10)) r hb o else
+      if c == 80 then
+        let u : UInt64 := upToNl 1099511627776 x s 0 e
+        let nl : UInt64 := if u < e then 1 else l
+        commands n x (j + 12) h last l e he (1 - nl) y.b t s r hb (line x s u nl w o) else
+      if c == 105 then
+        commands n x (j + 12) h last l e he 0 y.b t s r hb (put (textOut (len' x) x (bget t (j + 6)) (bget t (j + 7)) (if w == 1 then put o 10 else o)) 10) else
+      if c == 99 then
+        let q : UInt64 := bget t (j + 2)
+        let p : UInt64 := bget t j
+        let g : UInt64 := bget t (j + 4)
+        if q != 0 && g == 0 && 3 < p && p < 8 then { b := y.b, t := t, s := s, r := r, k := hb, e := e, he := he, w := w, c := 1, o := o } else
+        { b := y.b, t := t, s := s, r := r, k := hb, e := e, he := he, w := 0, c := 1, o := put (textOut (len' x) x (bget t (j + 6)) (bget t (j + 7)) (if w == 1 then put o 10 else o)) 10 } else
       let d := change 1099511627776 x (bget t (j + 6)) (bget t (j + 7)) (bget t (j + 8)) (bget t (j + 10)) e 0 0 (bget t (j + 9)) 0 0 y.b s r
       let f := d.e
       let u := d.y
