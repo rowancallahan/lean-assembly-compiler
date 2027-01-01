@@ -30,7 +30,7 @@ globs = ["Bridge.+"]
 [[lean_lib]]
 name = "Joint"
 srcDir = "."
-roots = ["Joint", "JointChecked", "JointLean"]
+roots = ["Joint", "JointChecked", "JointWitness", "JointLean"]
 
 # the companions for runs that stop (Main/CleanStop.lean): not part of `lake build Joint`, which most work rebuilds;
 # main_checks' joint step builds it and checks its axioms, its leanchecker step replays it

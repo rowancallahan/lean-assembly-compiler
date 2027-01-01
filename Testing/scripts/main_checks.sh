@@ -18,13 +18,9 @@
 #                Testing/nano/v2self/native_x86/test_jx86.sh (J -> x86-64 translator: examples, fixpoints, B2, divu/remu),
 #                the headline JointCloseX86.nano_theorem_x86 (3 standard axioms, leanchecker --fresh JointAcceptX86, which imports it)
 #                bridge/: standalone `lake build BridgeReal` (catches globs missing from bridge/lakefile.toml, which the
-#                Main/ build does not see), then `lake env lean ../Testing/denotes_real/CloseE2E.lean`: 17 fragments,
-#                every conjunct true, no `emit failed`, PreOk true for the prelude and for closePre
-#                prelude: Testing/denotes_real/check_prelude.sh (the ONE external prelude fact `Close.PreludeOk`: sha256 pins of
-#                tinyg.ndjson and PreludeX.lean, con-leche --verified accepts, PreOk true, constant count);
-#                prelude_reexport: the same with REEXPORT=1 (TinyG.lean re-exported with leanexport must reproduce the
-#                pinned tinyg.ndjson: catches ANY edit of the pinned prelude sources, renames included); SKIP without
-#                `leanexport` (lean4export v4.35.0-rc3) on PATH
+#                Main/ build does not see)
+#                prelude: Testing/denotes_real/check_preludeok437.sh (the one fact about the prelude, `Joint.PreludeOk`): its export has the
+#                pinned hash, con-leche accepts it and refuses one with a wrong proof, `preludeOkB` is true on it and false on two damaged ones
 #   2 selfhost   Testing/scripts/selfhost_gate.sh: B3 = B2 (qemu-system + shim), ARM fixpoints, cross matrix, subset, ast
 #   3 fuzz       LIGHT, fixed seed SEED (default 20261203): nano vs Lean (fuzz_syntax.py + lean_check.py, NV valid /
 #                NM mutants; prec_fuzz.py NP operator chains vs Lean's precedence; layout_probe.py: Lean's offside rules; widen_probe.py: the widenings vs Lean; letnl_probe.py: `let` without `;` vs Lean; match_probe.py: the `match` forms vs Lean; op_probe.py: the operator forms vs Lean; prop_probe.py: conditions with = ≠ ≤ ≥ ∧ ∨ ¬ vs Lean; fun_probe.py: defs written with `fun` or equations; lit_probe.py: literal-only operands vs Lean; kw_probe.py: keywords as names vs Lean), nano vs Sem on QEMU RV + ARM (qfuzz.py, NQ programs), variable shift amounts (Testing/nano/varshift: varshift_diff.py RISC-V = ARM = x86-64 = Sem = Lean = model, amount_probe.py amount forms vs Lean), J-level (fuzz_jarm.py NJ cases,
@@ -64,7 +60,7 @@
 # (the root package builds against ../deps/sail-riscv-lean-435); otherwise SKIP (slot 6). Root builds (steps rv, root) run
 # at LEAN_NUM_THREADS=ROOT_JOBS (default 4), except the ROOT_HEAVY modules (~12.7 GB each), which are built alone
 # (root_heavy below; as ARM_HEAVY in the arm step).
-# Needs: Lean 4.35.0-rc3 (elan), leanc, python3, riscv64/aarch64 gcc, qemu-{riscv64,aarch64}(-static), qemu-system-riscv64.
+# Needs: Lean 4.37.0 (elan), leanc, python3, riscv64/aarch64 gcc, qemu-{riscv64,aarch64}(-static), qemu-system-riscv64.
 set -uo pipefail
 R=$(cd "$(dirname "$0")/../.." && pwd); cd "$R"
 W=${1:-$(mktemp -d)}; mkdir -p "$W"; W=$(cd "$W" && pwd)
@@ -109,18 +105,18 @@ declare -A BG
 bg() { ( step "$1" "$2" ) > "$W/$1.line" 2>&1 & BG[$1]=$!; }
 join() { wait "${BG[$1]}"; cat "$W/$1.line"; grep -q -E "^(PASS|SKIP)  $1 " "$W/$1.line" || fail=1; }
 STD="[propext, Classical.choice, Quot.sound]"
-FINALS="Joint.nano_close Joint.nano_close_loaded Joint.nano_correct Joint.nano_correct_loaded Joint.nano_theorem Joint.nano_theorem_loaded Joint.nano_correct_lean Joint.ev_exists Joint.nano_stop_capacity Joint.nano_stop_memory Joint.nano_outcome Joint.nano_outcome_full ExprSpec.emitXs_of_accept ExprSpec.emitXs_of_compile Joint.nano_theorem_compiled Joint.nano_theorem_compiled_loaded"
+FINALS="Joint.nano_theorem Joint.nano_theorem_loaded Joint.nano_theorem_lean Joint.model_exists Joint.out_unique Joint.out_exists Joint.preludeOk_of_accepted Joint.wrong_out_refused Joint.same_out Joint.wrong_prelude_refused Joint.ev_exists Joint.nano_stop_capacity Joint.nano_stop_memory Joint.nano_outcome Joint.nano_outcome_full ExprSpec.emitXs_of_accept ExprSpec.emitXs_of_compile Joint.nano_theorem_compiled Joint.nano_theorem_compiled_loaded"
 STOPS="nano_stop_memory nano_outcome nano_outcome_full"   # the companions for runs that stop (Main/CleanStop.lean), per target with _rv/_dm/_x86 (no capacity stop there: no list can be full, Nano/Main/NeverFull.lean)
 
 # 1 headline
 s_joint() {
-  ( cd Main && lake build Joint JointLean CleanStop JointAccept JointTypes AcceptPin > "$W/joint.build" 2>&1 ) || { tail -20 "$W/joint.build"; exit 1; }
-  { echo "import Joint"; echo "import JointLean"; echo "import CleanStop"; echo "import JointAccept"; for t in $FINALS; do echo "#print axioms $t"; done; } > "$W/Ax.lean"
+  ( cd Main && lake build Joint JointLean JointChecked JointWitness CleanStop JointAccept JointTypes AcceptPin > "$W/joint.build" 2>&1 ) || { tail -20 "$W/joint.build"; exit 1; }
+  { echo "import JointLean"; echo "import JointChecked"; echo "import JointWitness"; echo "import CleanStop"; echo "import JointAccept"; for t in $FINALS; do echo "#print axioms $t"; done; } > "$W/Ax.lean"
   ( cd Main && lake env lean "$W/Ax.lean" ) | tr -d '\n' | grep -o "depends on axioms: \[[^]]*\]" | sort | uniq -c > "$W/ax.txt"
   cat "$W/ax.txt"
   [ "$(wc -l < "$W/ax.txt")" = 1 ] && grep -q "\[propext, Classical.choice, Quot.sound\]" "$W/ax.txt"
   grep -q " $(echo $FINALS | wc -w) depends" "$W/ax.txt"
-  ( cd Main && ../Testing/scripts/headline_pin.sh lake JointLean,CleanStop,JointAccept $FINALS )   # the statements: a new hypothesis is no axiom
+  ( cd Main && ../Testing/scripts/headline_pin.sh lake JointLean,JointChecked,JointWitness,CleanStop,JointAccept $FINALS )   # the statements: a new hypothesis is no axiom
   # JointTypes: a proposal (TYPE_REC.md), not pinned; the same axioms
   printf 'import JointTypes\n#print axioms Joint.nano_theorem_types\n' > "$W/Ax2.lean"; ( cd Main && lake env lean "$W/Ax2.lean" ) | tr -d '\n' > "$W/ax2.txt"
   grep -qF "'Joint.nano_theorem_types' depends on axioms: [propext, Classical.choice, Quot.sound]" "$W/ax2.txt" || { cat "$W/ax2.txt"; exit 1; }
@@ -171,32 +167,10 @@ s_bridge() {
   SCAN_DIR=bridge SCAN_ROOT=Bridge Testing/scripts/sorry_scan.sh BridgeReal   # a sorry is only a warning; the finals' axioms show one only if a final uses it
   echo "bridge/: lake build BridgeReal: exit 0; no sorry in it"
 }
-s_close_e2e() {
-  ( cd bridge && lake env lean ../Testing/denotes_real/CloseE2E.lean ) > "$W/close_e2e.out" 2>&1 || { tail -20 "$W/close_e2e.out"; exit 1; }
-  O="$W/close_e2e.out"
-  [ "$(grep -c '^\[[a-z0-9]*\] groups' "$O")" = 17 ] || { echo "expected 17 fragment lines"; exit 1; }
-  ! grep -q "emit failed" "$O" || exit 1
-  ! grep -q "false" "$O" || exit 1
-  [ "$(grep -o 'ProgCkN true; ProgCkE true' "$O" | wc -l)" = 17 ]
-  grep -q "^pre: .*PreOk true" "$O"
-  grep -q "^closePre: .*PreOk true" "$O"
-  echo "CloseE2E: 17/17 fragments all true; PreOk true (prelude, closePre)"
-}
-s_prelude() {  # after joint: check_prelude.sh runs `lake env lean` in Main/ (needs Main's Joint build and con-leche)
-  [ -d bridge/.lake/packages/con-leche ] || { echo "check_prelude.sh: needs con-leche in bridge/.lake/packages (fetched by the joint step's build); not present"; exit 77; }
-  REEXPORT= Testing/denotes_real/check_prelude.sh > "$W/prelude.out" 2>&1 || { tail -20 "$W/prelude.out"; exit 1; }
-  ! grep -q "FAIL" "$W/prelude.out" || exit 1
-  [ "$(grep -c '^sha256 ok: ' "$W/prelude.out")" = 2 ]
-  echo "check_prelude.sh: exit 0 (tinyg.ndjson + PreludeX.lean sha256 as pinned; $(tail -1 "$W/prelude.out"))"
-}
-s_prelude_reexport() {
-  [ -d bridge/.lake/packages/con-leche ] || { echo "REEXPORT=1 check_prelude.sh: needs con-leche in bridge/.lake/packages; not present"; exit 77; }
-  command -v leanexport >/dev/null || { echo "REEXPORT=1 check_prelude.sh (TinyG.lean re-export = pinned tinyg.ndjson): needs leanexport (lean4export v4.35.0-rc3) on PATH; not present"; exit 77; }
-  REEXPORT=1 Testing/denotes_real/check_prelude.sh > "$W/prelude_reexport.out" 2>&1 || { tail -20 "$W/prelude_reexport.out"; exit 1; }
-  ! grep -q "FAIL" "$W/prelude_reexport.out" || exit 1
-  grep -q "^re-export of TinyG.lean reproduces tinyg.ndjson" "$W/prelude_reexport.out"
-  [ "$(grep -c '^sha256 ok: ' "$W/prelude_reexport.out")" = 3 ]
-  echo "REEXPORT=1 check_prelude.sh: exit 0 (re-export of TinyG.lean reproduces the pinned tinyg.ndjson)"
+s_prelude() {  # the condition of the main theorem on the prelude (`Joint.PreludeOk`): con-leche accepts it, and `preludeOkB` is true on it and false on damaged ones
+  local T; T=$(lean --print-prefix)/bin   # leanexport and con-leche come with Lean
+  ( cd bridge && lake build Bridge.Close.PreludeOk > "$W/prelude.build" 2>&1 ) || { tail -20 "$W/prelude.build"; exit 1; }
+  Testing/denotes_real/check_preludeok437.sh "$T/con-leche" "$T/leanexport"
 }
 # the module with the certificate of C.g56 (13 GB alone): found by content, its number changes with every new def of C
 heavy_cert() {
@@ -535,9 +509,7 @@ step joint s_joint
 bg leanchecker s_leanchecker
 step nocap s_nocap
 step bridge s_bridge
-step close_e2e s_close_e2e
 step prelude s_prelude
-step prelude_reexport s_prelude_reexport
 join leanchecker   # before any heavy build (arm's ARM_HEAVY, rv/root's root_heavy): never beside one (memory)
 step arm s_arm
 step x86 s_x86

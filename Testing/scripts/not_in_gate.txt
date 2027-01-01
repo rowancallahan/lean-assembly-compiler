@@ -11,18 +11,15 @@ Testing/blockers/book_run.py | tool | measurement for FEATURE_BLOCKERS.md; needs
 Testing/blockers/book_sets.py | tool | measurement for FEATURE_BLOCKERS.md; needs the external book and lean-align checkouts
 Testing/blockers/stage.py | tool | measurement for FEATURE_BLOCKERS.md; needs the external book and lean-align checkouts
 Testing/blockers/table.py | tool | measurement for FEATURE_BLOCKERS.md; needs the external book and lean-align checkouts
-Testing/denotes_real/AccPreludeX.lean | tool | one-off check, passes (2,892 constants accepted); step prelude checks the same prelude
 Testing/denotes_real/CheckGenTabs.lean | tool | report on the prelude tables, no verdict of its own; step prelude checks the prelude as a whole
 Testing/denotes_real/CheckIteGen.lean | tool | one-off check of six statements against the export, passes; step prelude checks the prelude as a whole
 Testing/denotes_real/GenCF.lean | tool | generator: the compiler's own fragment for a by-hand con-leche run; not run in the audit
 Testing/denotes_real/GenLean.lean | tool | generator of Lean files for a by-hand con-leche run
 Testing/denotes_real/GenRoundTrip.lean | tool | one-off check of the export writer, passes (105 s)
-Testing/denotes_real/PreRoots.lean | tool | generator of Close/PreNames.preRoots
 Testing/denotes_real/check_theorem.sh | tool | by hand before a release: needs leanexport and the con-leche checker binary
 Testing/denotes_real/kdec/gen_kc.lean | tool | generators of the kernel-decided examples in kdec/
 Testing/denotes_real/kdec/gen_kdec.py | tool | generators of the kernel-decided examples in kdec/
 Testing/denotes_real/kdec/gen_kprog.py | tool | generators of the kernel-decided examples in kdec/
-Testing/denotes_real/probe_divxor.sh | tool | by hand before a release: needs leanexport and the con-leche checker binary
 Testing/denotes_real/selfcheck.sh | tool | by hand before a release: needs leanexport and the con-leche checker binary
 Testing/nano/expr/build_D.py | tool | by hand: the self-hosted decoder D.bin against its Lean definition; part of check_D.sh: 23 minutes, so in no step (GATERV.md)
 Testing/nano/expr/check_D.sh | tool | by hand: the self-hosted decoder D.bin against its Lean definition; 23 minutes, so in no step (GATERV.md); passes
