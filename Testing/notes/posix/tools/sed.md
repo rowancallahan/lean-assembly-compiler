@@ -1,5 +1,5 @@
 # sed (XCU sed; XCU 1.4; XBD 12)
-Theorem: `sed_correct`. Page read up to APPLICATION USAGE; XBD 9 read; see `REGEX_SPEC.md`. `unproved/sed2.lean` has most missing commands, without proof.
+Theorem: `sed_correct`. Page read up to APPLICATION USAGE; XBD 9 read; see `REGEX_SPEC.md`. All commands but `r w` are in the proved `tools/sed.lean`; `unproved/sed2.lean` is an older attempt it has passed.
 
 - DONE `-n -E -e`, file operands as one stream; line, `$`, `/re/`, `\cREc` addresses, ranges, `!`; `;` and blanks between commands. `sed_correct`
 - DONE `d p q =`; `s` with any delimiter, `&`, `\1`..`\9`, newline in the new text, flags `g p n`.
@@ -27,7 +27,7 @@ Theorem: `sed_correct`. Page read up to APPLICATION USAGE; XBD 9 read; see `REGE
 - DONE a group inside a repeated group forgets an earlier round (XBD 9.3.6; GNU keeps it). `sed_correct`
 - DONE a round of a repetition that is not needed does not match the empty string (XBD 9.3.6); GNU sometimes does: `echo aab | sed 's/^\(a*\)\{1,3\}b/<\1>/'` gives `<aa>`, GNU `<>`. `sed_correct`
 - DONE any byte but newline and backslash is a delimiter of `s` and `\cREc`. `sed_correct`
-- OPEN the delimiter written with a backslash inside the pattern or the new text, if it is a letter, digit, `_` or a sign that the backslash changes, is refused; POSIX: it is that character. `sed 's+a\++b+'`. small. Reason: the shared pattern reader does not know the delimiter
+- OPEN the delimiter written with a backslash inside the pattern or the new text, if it is a letter, digit, `_` or a sign that the backslash changes, is refused; POSIX: it is that character. `sed 's+a\++b+'`. Left open: the delimiter would have to be passed into the pattern reader shared with grep and through its proofs, for cases like `s1\(9\)1X\11`; daily use about nil
 - TEXT blanks before the flags of `s` (`s/b/x/ p`): the text puts the flags directly behind the last delimiter; refused (GNU takes the blank).
 - TEXT the empty expression: "If an RE is empty (that is, no pattern is specified) sed shall behave as if the last RE used in the last command applied (either as an address or as part of a substitute command) was specified."
 - TEXT `\1` in the new text with an expression that has no such group: not stated. The nearest sentence is about a group that exists: "If the corresponding back-reference expression does not match, then the characters "\n" shall be replaced by the empty string." Taken as undefined: with `//`, a script in which no expression has the group is refused, and otherwise `sed` stops with an error. No expression before `//`, and flags on an empty one: also not stated; error.

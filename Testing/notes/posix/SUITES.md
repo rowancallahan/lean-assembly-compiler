@@ -4,7 +4,7 @@
     Testing/programs/cli/build.sh OUT
     Testing/notes/posix/suites.py OUT WORK --write     # WORK outside the repository; makes this file
 
-Tools of commit 64be1f9c2. toybox 887dc6590e76 (0BSD), busybox 371fe9f71d44 (GPL-2.0): the runner fetches both; none of their files is here.
+Tools of commit 966fc255a. toybox 887dc6590e76 (0BSD), busybox 371fe9f71d44 (GPL-2.0): the runner fetches both; none of their files is here.
 Every case runs three times: ours, this machine's (Ubuntu 24.04), the suite's own (built from the same commit). All with `LC_ALL=C` and `USER=root`, without `POSIXLY_CORRECT`.
 "right" is the suite's own verdict: toybox compares stdout, busybox stdout or, for the one-file cases, the exit status. A case that passes can still differ from POSIX; no suite looks at it.
 
@@ -67,7 +67,7 @@ Tools built from a changed copy of the source, then the runner run as usual:
 | printf | toybox | 47 | 36 | 0 | 0 | 11 | 0 | 0 | 0 | 0 | 47 | 47 |
 | printf | busybox | 24 | 10 | 0 | 0 | 13 | 1 | 0 | 0 | 0 | 20 | 24 |
 | sed | toybox | 111 | 69 | 8 | 8 | 31 | 1 | 1 | 1 | 0 | 105 | 110 |
-| sed | busybox | 96 | 57 | 6 | 6 | 28 | 2 | 3 | 0 | 0 | 93 | 93 |
+| sed | busybox | 96 | 57 | 4 | 4 | 28 | 4 | 3 | 0 | 0 | 93 | 93 |
 | sort | toybox | 32 | 22 | 0 | 0 | 10 | 0 | 0 | 0 | 0 | 26 | 32 |
 | sort | busybox | 25 | 19 | 0 | 0 | 5 | 0 | 1 | 0 | 0 | 25 | 25 |
 | strings | toybox | 13 | 9 | 0 | 0 | 4 | 0 | 0 | 0 | 0 | 13 | 13 |
@@ -90,7 +90,7 @@ Tools built from a changed copy of the source, then the runner run as usual:
 | uuencode | busybox | 19 | 18 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 19 | 19 |
 | wc | toybox | 25 | 10 | 0 | 0 | 12 | 3 | 0 | 0 | 0 | 21 | 25 |
 | wc | busybox | 5 | 4 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 5 | 5 |
-| total |  | 1484 | 912 | 79 | 37 | 358 | 44 | 90 | 1 | 6 | 1366 | 1474 |
+| total |  | 1484 | 912 | 77 | 35 | 358 | 46 | 90 | 1 | 6 | 1366 | 1474 |
 
 ## The files counted
 Calls of a testing function in the text, against cases that ran (a loop gives more than one):
@@ -176,7 +176,6 @@ Calls of a testing function in the text, against cases that ran (a loop gives mo
 - awk: no functions of one's own: "The awk language also provides user-defined functions." — busybox/awk.tests:138, busybox/awk.tests:164, busybox/awk.tests:43, busybox/awk.tests:53, busybox/awk.tests:68
 - sed: a\ i\ c\ whose text comes in the next -e is refused: "Add the editing commands specified by the script option-argument to the end of the script of editing commands." — busybox/sed.tests:105, busybox/sed.tests:46, toybox/sed.test:124, toybox/sed.test:129, toybox/sed.test:66, toybox/sed.test:77, toybox/sed.test:79
 - sed: a letter, blank, digit or + as delimiter is refused: "c is any character other than <backslash> or <newline>" ("\cREc"; for s the same, "the escaped delimiter shall be treated as that literal character") — busybox/sed.tests:328, busybox/sed.tests:338, toybox/sed.test:41, toybox/sed.test:44, toybox/sed.test:56
-- sed: no n, N, P, D: "If no next line of input is available, the N command verb shall branch to the end of the script" — busybox/sed.tests:81, busybox/sed.tests:87
 - awk: no RS: "The first character of the string value of RS shall be the input record separator" ; "If RS is null, then records are separated by sequences consisting of a <newline> plus one or more blank lines" — toybox/awk.test:212, toybox/awk.test:217, toybox/awk.test:438, toybox/awk.test:439, toybox/awk.test:440, toybox/awk.test:441
 - awk: no getline: "getline function (see Input/Output and General Functions)" is part of the language — toybox/awk.test:275, toybox/awk.test:452
 - awk: a program of BEGIN only stops on a file operand that is not there: "awk shall exit without reading its input when the last statement in the last BEGIN action is executed." — toybox/awk.test:308
@@ -249,6 +248,7 @@ Calls of a testing function in the text, against cases that ran (a loop gives mo
 - nl: blanks before a line without number: "<empty> When line numbers are suppressed for a portion of the page; the <separator> is also suppressed." — busybox/nl.tests:19, busybox/nl.tests:29, toybox/nl.test:34, toybox/nl.test:36, toybox/nl.test:38
 - printf '"x' with more characters: they want no message and status 0, but the argument is not completely converted — busybox/printf.tests:32
 - sed 2,1p where line 2 never reaches the command: the range cannot begin — busybox/sed.tests:242, busybox/sed.tests:295
+- sed: N on the last line quits without writing: "If there is no next line of input, the N command verb shall branch to the end of the script and quit without starting a new cycle or copying the pattern space to standard output." — busybox/sed.tests:81, busybox/sed.tests:87
 - unexpand without -a converts blanks that do not lead the line — busybox/unexpand.tests:28, busybox/unexpand.tests:69
 - cut -d newline: fields are parts of a line: "Lines with no field delimiters shall be passed through intact" — toybox/cut.test:84
 - sed: "toyonly": toybox's own behaviour for the start of a range that n passed; "the inclusive range from the first pattern space that matches the first address" — toybox/sed.test:143

@@ -159,9 +159,9 @@ busybox/sed.tests:42 b sed: one-line a, i, c, or their text on the command's lin
 busybox/sed.tests:425 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
 busybox/sed.tests:46 a sed: a\ i\ c\ whose text comes in the next -e is refused: "Add the editing commands specified by the script option-argument to the end of the script of editing commands."
 busybox/sed.tests:73 b sed: ; after a label: "Editing commands other than a, b, c, i, r, t, w, :, and # can be followed by a <semicolon>"
-busybox/sed.tests:81 a sed: no n, N, P, D: "If no next line of input is available, the N command verb shall branch to the end of the script"
+busybox/sed.tests:81 c sed: N on the last line quits without writing: "If there is no next line of input, the N command verb shall branch to the end of the script and quit without starting a new cycle or copying the pattern space to standard output."
 busybox/sed.tests:84 b sed: ; after a label: "Editing commands other than a, b, c, i, r, t, w, :, and # can be followed by a <semicolon>"
-busybox/sed.tests:87 a sed: no n, N, P, D: "If no next line of input is available, the N command verb shall branch to the end of the script"
+busybox/sed.tests:87 c sed: N on the last line quits without writing: "If there is no next line of input, the N command verb shall branch to the end of the script and quit without starting a new cycle or copying the pattern space to standard output."
 busybox/sed.tests:90 b sed: one-line a, i, c, or their text on the command's line (POSIX: a\ and a newline)
 busybox/sort.tests:160 b sort -x -g -h -M -s -z, negative keys, x in a key, an option after an operand
 busybox/sort.tests:169 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
