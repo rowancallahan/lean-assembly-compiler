@@ -129,11 +129,18 @@ structure CPiece where
   other : List (UInt8 × Line)
 def changed (b : List (UInt8 × Line)) : Bool := b.any fun x => x.1 = 33
 def staying (b : List (UInt8 × Line)) : Nat := (b.filter fun x => x.1 = 32).length
+/-- a block as the other one has to see it: every line that stays, with whether a `!` stands before it (since the line that stayed last), and at the end whether one stands there -/
+def shape : List (UInt8 × Line) → Bool → List (Bool × Option Line)
+  | [], f => [(f, none)]
+  | (s, l) :: t, f => if s = 32 then (f, some l) :: shape t false else shape t (f || s == 33)
+/-- **what is required of the two blocks of a piece**, if both are written: the same lines stay, and every `!` of one has its place in the other -/
+def Agree (old new : List (UInt8 × Line)) : Prop := old ≠ [] → new ≠ [] → shape old false = shape new false
+instance (old new) : Decidable (Agree old new) := inferInstanceAs (Decidable (_ → _ → _))
 /-- the two ranges and blocks put together; with -R the new side is the file's -/
 def cPiece (back : Bool) (a n : Nat) (two : Bool) (old : List (UInt8 × Line)) (a' n' : Nat) (two' : Bool) (new : List (UInt8 × Line)) : Option CPiece :=
   let g := if old = [] then staying new else old.length
   let c := if new = [] then staying old else new.length
-  if new = [] ∧ changed old ∨ old = [] ∧ changed new ∨ g = 0 ∧ c = 0 ∨ ¬ Fit two n g ∨ ¬ Fit two' n' c then none else
+  if new = [] ∧ changed old ∨ old = [] ∧ changed new ∨ ¬ Agree old new ∨ g = 0 ∧ c = 0 ∨ ¬ Fit two n g ∨ ¬ Fit two' n' c then none else
   let at_ := if back then a' else a
   let gone := if back then c else g
   let come := if back then g else c

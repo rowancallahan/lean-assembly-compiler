@@ -269,6 +269,108 @@ def PieceIs (x : List UInt8) (e : UInt64) (bk : Bool) (h : Hunk) (R : List UInt8
   (h.ok = 0 ∧ r = none) ∨ ∃ pc R' ja jb, r = some (pc, joined (cuts R')) ∧ h.ok = 1 ∧ h.a.toNat = pc.before ∧ h.g.toNat = pc.gone ∧ h.c.toNat = pc.come ∧
     0 < h.p.toNat ∧ 0 < h.q.toNat ∧ Chain x e (if bk then 43 else 45) h.p pc.own ja ∧ Chain x e (if bk then 45 else 43) h.q pc.other jb ∧
     Seg x (if ja < jb then jb else ja) e R' ∧ cSize pc.own + cSize pc.other + R'.length < R.length ∧ pc.own.length ≤ cSize pc.own ∧ pc.other.length ≤ cSize pc.other ∧ pc.before ≤ 1099511627778 ∧ pc.own.length ≤ pc.gone ∧ pc.other.length ≤ pc.come
+theorem chain_sign {x e w p B j} (h : Chain x e w p B j) : mark x p e w.toUInt64 = (cSign B).toUInt64 := by
+  cases B with
+  | nil => exact h.2
+  | cons b B => exact h.1
+theorem paired_eq {x : List UInt8} {e : UInt64} (n : Nat) : ∀ (i j a b ji jj : UInt64) (P Q : List (UInt8 × Line)) (fa fb : Bool), Chain x e 45 i P ji → Chain x e 43 j Q jj → x.length < 2 ^ 32 →
+    (∀ p ∈ P, True) → a = (if fa then 1 else 0) → b = (if fb then 1 else 0) → P.length + Q.length < n → paired n x i j e a b = if shape P fa = shape Q fb then 1 else 0 := by
+  induction n with
+  | zero => intro i j a b ji jj P Q fa fb _ _ _ _ _ _ h; omega
+  | succ n ih =>
+    intro i j a b ji jj P Q fa fb cp cq xl _ ha hb hn
+    have u : ∀ v w : UInt8, (v.toUInt64 == w.toUInt64) = decide (v = w) := fun v w => by rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq]; exact u64_eq v w
+    have e0 : ∀ v : UInt8, (v.toUInt64 == 0) = decide (v = 0) := fun v => u v 0
+    have e32 : ∀ v : UInt8, (v.toUInt64 == 32) = decide (v = 32) := fun v => u v 32
+    have e33 : ∀ v : UInt8, (v.toUInt64 == 33) = decide (v = 33) := fun v => u v 33
+    have sg : ∀ {w p B k}, Chain x e w p B k → mark x p e w.toUInt64 = (cSign B).toUInt64 ∧ (cSign B = 0 ↔ B = []) := by
+      intro w p B k h
+      refine ⟨chain_sign h, ?_⟩
+      cases B with
+      | nil => exact ⟨fun _ => rfl, fun _ => rfl⟩
+      | cons c B => exact ⟨fun r => absurd ((u64_eq c.1 0).2 r) h.2.1, fun r => by cases r⟩
+    obtain ⟨s1, s2⟩ := sg cp
+    obtain ⟨t1, t2⟩ := sg cq
+    rw [paired, show (45 : UInt64) = (45 : UInt8).toUInt64 from rfl, show (43 : UInt64) = (43 : UInt8).toUInt64 from rfl, s1, t1]
+    simp only [e0, e32, e33]
+    -- a changed line in front of one of the blocks
+    have change : ∀ (B : List (UInt8 × Line)) (f : Bool), ¬ (cSign B = 0 ∨ cSign B = 32) → ∃ s l B', B = (s, l) :: B' ∧ s ≠ 32 ∧ cSign B = s ∧ shape B f = shape B' (f || s == 33) := by
+      intro B f h
+      cases B with
+      | nil => exact absurd (.inl rfl) h
+      | cons c B =>
+        have c32 : c.1 ≠ 32 := fun r => h (.inr r)
+        exact ⟨c.1, c.2, B, rfl, c32, rfl, by rw [shape, if_neg c32]⟩
+    have flag : ∀ (v : UInt64) (f : Bool) (s : UInt8), v = (if f then 1 else 0) → (if decide (s = 33) = true then 1 else v : UInt64) = (if (f || s == 33) = true then 1 else 0) := by
+      intro v f s hv
+      by_cases q : s = 33
+      · subst q; simp
+      · have : (s == 33) = false := by simpa using q
+        simp [q, this, hv]
+    have c1 : ∀ s : UInt8, (!(decide (s = 0) || decide (s = 32))) = decide (¬ (s = 0 ∨ s = 32)) := fun s => by rw [Bool.eq_iff_iff]; simp
+    simp only [c1, decide_eq_true_eq]
+    by_cases q1 : ¬ (cSign P = 0 ∨ cSign P = 32)
+    · rw [if_pos q1]
+      obtain ⟨s, l, P', rfl, n32, es, sh⟩ := change P fa q1
+      rw [sh, es]
+      have cp' : Chain x e 45 (row x i e).j P' ji := cp.2.2.2.2
+      have := flag a fa s ha
+      simp only [decide_eq_true_eq] at this
+      exact ih _ j _ b ji jj P' Q (fa || s == 33) fb cp' cq xl (fun _ _ => trivial) this hb (by simp at hn; omega)
+    rw [if_neg q1]
+    by_cases q2 : ¬ (cSign Q = 0 ∨ cSign Q = 32)
+    · rw [if_pos q2]
+      obtain ⟨s, l, Q', rfl, n32, es, sh⟩ := change Q fb q2
+      rw [sh, es]
+      have cq' : Chain x e 43 (row x j e).j Q' jj := cq.2.2.2.2
+      have := flag b fb s hb
+      simp only [decide_eq_true_eq] at this
+      exact ih i _ a _ ji jj P Q' fa (fb || s == 33) cp cq' xl (fun _ _ => trivial) ha this (by simp at hn; omega)
+    rw [if_neg q2]
+    have ab : (a != b) = decide (fa ≠ fb) := by rw [ha, hb]; cases fa <;> cases fb <;> rfl
+    rw [ab]; simp only [decide_eq_true_eq]
+    replace q1 : cSign P = 0 ∨ cSign P = 32 := Decidable.byContradiction q1
+    replace q2 : cSign Q = 0 ∨ cSign Q = 32 := Decidable.byContradiction q2
+    -- a block is at its end, or its next line stays
+    have form : ∀ {w p k} (B : List (UInt8 × Line)), Chain x e w p B k → (cSign B = 0 ∨ cSign B = 32) → B = [] ∨ ∃ l B', B = (32, l) :: B' := by
+      intro w p k B h q
+      cases B with
+      | nil => exact .inl rfl
+      | cons c B =>
+        have c32 : c.1 = 32 := by
+          rcases q with q | q
+          · exact absurd ((u64_eq c.1 0).2 q) h.2.1
+          · exact q
+        exact .inr ⟨c.2, B, by rw [← c32]⟩
+    rcases form P cp q1 with rfl | ⟨l, P', rfl⟩ <;> rcases form Q cq q2 with rfl | ⟨l', Q', rfl⟩
+    · have s0 : (cSign [] = 0 ∨ cSign [] = 0) := .inl rfl
+      by_cases q : fa = fb
+      · subst q; simp [shape, cSign]
+      · simp [shape, cSign, q]
+    · by_cases q : fa = fb
+      · simp [shape, cSign, q]
+      · simp [shape, cSign, q]
+    · by_cases q : fa = fb
+      · simp [shape, cSign, q]
+      · simp [shape, cSign, q]
+    · have n0 : ¬ (cSign ((32, l) :: P') = 0 ∨ cSign ((32, l') :: Q') = 0) := by simp [cSign]
+      have n1 : (decide (cSign ((32, l) :: P') = 0) || decide (cSign ((32, l') :: Q') = 0)) = false := by simp [cSign]
+      simp only [n1, Bool.false_eq_true, if_false]
+      rw [shape, shape, if_pos rfl, if_pos rfl]
+      rcases Decidable.em (fa = fb) with q | q
+      case inr => rw [if_pos q, if_neg (by simp [q])]
+      subst q
+      rw [if_neg (by simp)]
+      have v1 : Seg x (i + 2) (row x i e).z l := cp.2.2.1
+      have v2 : Seg x (j + 2) (row x j e).z l' := cq.2.2.1
+      have cp' : Chain x e 45 (row x i e).j P' ji := cp.2.2.2.2
+      have cq' : Chain x e 43 (row x j e).j Q' jj := cq.2.2.2.2
+      rw [same_seg v1 v2]
+      by_cases ql : l = l'
+      · subst ql
+        rw [if_pos rfl, if_neg (by decide), ih _ _ 0 0 ji jj P' Q' false false cp' cq' xl (fun _ _ => trivial) rfl rfl (by simp at hn; omega)]
+        simp
+      · rw [if_neg ql, if_pos (by rfl), if_neg (by simp [ql])]
 theorem piece_eq {m e rv : UInt64} {X : List UInt8} {bk : Bool} {R : List UInt8} (h : Seg X m e R) (h0 : 0 < m.toNat) (hR : R ≠ []) (hr : (rv == 1) = bk) :
     PieceIs X e bk (hunk X m e rv) R (readPiece bk (joined (cuts R))) := by
   have none' : ∀ i, PieceIs X e bk (noHunk i) R none := fun _ => .inl ⟨rfl, rfl⟩
@@ -383,15 +485,26 @@ theorem piece_eq {m e rv : UInt64} {X : List UInt8} {bk : Bool} {R : List UInt8}
   have : (decide (nB = []) && changed oB || decide (oB = []) && changed nB) = false := by
     rw [← Bool.not_eq_true]; simpa using k1
   rw [this]; simp only [Bool.false_eq_true, if_false]
+  have ag : (old.n != 0 && new.n != 0 && paired (len' X) X p q e 0 0 == 0) = decide (¬ Agree oB nB) := by
+    have p1 : (old.n != 0) = decide (oB ≠ []) := by rw [bne, on]; simp
+    have p2 : (new.n != 0) = decide (nB ≠ []) := by rw [bne, nn]; simp
+    have pe := paired_eq (x := X) (e := e) (len' X) p q 0 0 jO jN oB nB false false o5 n5 xl (fun _ _ => trivial) rfl rfl (by have := (short b2 p0).1; omega)
+    rw [p1, p2, pe, Bool.eq_iff_iff]
+    unfold Agree
+    by_cases u1 : oB = [] <;> by_cases u2 : nB = [] <;> by_cases u3 : shape oB false = shape nB false <;> simp [u1, u2, u3]
+  rw [ag]; simp only [decide_eq_true_eq]
+  by_cases k3 : ¬ Agree oB nB
+  · rw [if_pos k3, if_pos (.inr (.inr (.inl k3)))]; exact none' 0
+  rw [if_neg k3]
   by_cases k2 : g.toNat = 0 ∧ c.toNat = 0 ∨ ¬ Fit two n g.toNat ∨ ¬ Fit two' n' c.toNat
   · have : (decide (g.toNat = 0) && decide (c.toNat = 0) || decide (¬ Fit two n g.toNat) || decide (¬ Fit two' n' c.toNat)) = true := by
       simpa [or_assoc] using k2
-    rw [if_pos this, if_pos (.inr (.inr k2))]; exact none' 0
+    rw [if_pos this, if_pos (.inr (.inr (.inr k2)))]; exact none' 0
   have : (decide (g.toNat = 0) && decide (c.toNat = 0) || decide (¬ Fit two n g.toNat) || decide (¬ Fit two' n' c.toNat)) = false := by
     rw [← Bool.not_eq_true]; simpa [or_assoc] using k2
   rw [this]; simp only [Bool.false_eq_true, if_false]
-  rw [if_neg (show ¬ (nB = [] ∧ changed oB = true ∨ oB = [] ∧ changed nB = true ∨ g.toNat = 0 ∧ c.toNat = 0 ∨ ¬ Fit two n g.toNat ∨ ¬ Fit two' n' c.toNat) by
-    rintro (h | h | h | h | h); exact k1 (.inl h); exact k1 (.inr h); exact k2 (.inl h); exact k2 (.inr (.inl h)); exact k2 (.inr (.inr h)))]; simp only [hr]
+  rw [if_neg (show ¬ (nB = [] ∧ changed oB = true ∨ oB = [] ∧ changed nB = true ∨ ¬ Agree oB nB ∨ g.toNat = 0 ∧ c.toNat = 0 ∨ ¬ Fit two n g.toNat ∨ ¬ Fit two' n' c.toNat) by
+    rintro (h | h | h | h | h | h); exact k1 (.inl h); exact k1 (.inr h); exact k3 h; exact k2 (.inl h); exact k2 (.inr (.inl h)); exact k2 (.inr (.inr h)))]; simp only [hr]
   -- the sides
   have le1 := o5.le; have le2 := n5.le
   have far : (if jO < jN then jN else jO) = jN := by rw [if_pos (by rw [lt64]; omega)]
@@ -421,10 +534,6 @@ theorem piece_eq {m e rv : UInt64} {X : List UInt8} {bk : Bool} {R : List UInt8}
   · simp only [if_true]
     exact fin mm.a c g q p nB oB jN jO a' c.toNat g.toNat q3 rfl rfl q6 d3 p0 n5 o5 far' (by omega) n7 o7 uc ug
 /-! ### Through the pieces -/
-theorem chain_sign {x e w p B j} (h : Chain x e w p B j) : mark x p e w.toUInt64 = (cSign B).toUInt64 := by
-  cases B with
-  | nil => exact h.2
-  | cons b B => exact h.1
 theorem ctx_eq {x : List UInt8} {d e lf rv : UInt64} (lo bk : Bool) (hl : (lf == 1) = lo) (hr : (rv == 1) = bk) (n : Nat) :
     ∀ (f p q i g c ja jb : UInt64) (o F R : List UInt8) (P Q : List (UInt8 × Line)) (k m : Nat), Chain x e (if bk then 43 else 45) p P ja → Chain x e (if bk then 45 else 43) q Q jb →
     Seg x (if ja < jb then jb else ja) e R → Seg x f d F → 0 < (if ja < jb then jb else ja).toNat → 0 < f.toNat → P.length ≤ g.toNat → Q.length ≤ c.toNat →
@@ -789,3 +898,25 @@ theorem context_eq {x : List UInt8} {e rv : UInt64} (bk : Bool) (hr : (rv == 1) 
     rcases ih z.j P' r2 (by omega) (by omega) with h | ⟨Q, h1, h2, h3, h4, h5, h6⟩
     · exact .inl h
     · exact .inr ⟨Q, h1, h2, h3, h4, by omega, h6⟩
+theorem cPiece_agrees {back two two' : Bool} {a n a' n' : Nat} {old new : List (UInt8 × Line)} {c : CPiece} (h : cPiece back a n two old a' n' two' new = some c) : Agree c.own c.other := by
+  have sym : ∀ a b, Agree a b → Agree b a := fun a b h u v => (h v u).symm
+  unfold cPiece at h
+  simp only at h
+  rcases Decidable.em (Agree old new) with ag | ag
+  case inr => rw [if_pos (.inr (.inr (.inl ag)))] at h; cases h
+  have both : Agree (if back = true then new else old) (if back = true then old else new) := by
+    cases back
+    · exact ag
+    · exact sym _ _ ag
+  generalize (if back = true then new else old) = own at *
+  generalize (if back = true then old else new) = other at *
+  repeat' split at h
+  all_goals first | (cases h; done) | (cases h; exact both)
+/-- **what `patch` requires of a piece**: if both blocks are written, they agree -/
+theorem piece_agrees {back : Bool} {L rest : List Line} {p : CPiece} (h : readPiece back L = some (p, rest)) : Agree p.own p.other := by
+  unfold readPiece at h
+  repeat' split at h
+  all_goals try (cases h; done)
+  obtain ⟨c, h1, h2⟩ := Option.map_eq_some_iff.1 h
+  cases h2
+  exact cPiece_agrees h1

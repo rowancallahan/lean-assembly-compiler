@@ -152,6 +152,19 @@ def body : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UI
   | fuel + 1, x, i, e, w, n, k, z =>
     let t : UInt64 := mark x i e w
     if t == 0 then { n := n, k := k, w := z, j := i } else body fuel x (row x i e).j e w (n + 1) (if t == 32 then k + 1 else k) (if t == 33 then 1 else z)
+-- 1 if the two blocks from i and j agree: the same lines stay, in the same order, and before each of them (and at the end) both have a ! or neither. a, b: one was seen since the last line that stays
+def paired : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, x, i, j, e, a, b => 0
+  | n + 1, x, i, j, e, a, b =>
+    let s : UInt64 := mark x i e 45
+    let t : UInt64 := mark x j e 43
+    if !(s == 0 || s == 32) then paired n x (row x i e).j j e (if s == 33 then 1 else a) b else
+    if !(t == 0 || t == 32) then paired n x i (row x j e).j e a (if t == 33 then 1 else b) else
+    if a != b then 0 else
+    if s == 0 || t == 0 then (if s == t then 1 else 0) else
+    let v := row x i e
+    let w := row x j e
+    if same (len' x) x (i + 2) v.z (j + 2) w.z == 0 then 0 else paired n x v.j w.j e 0 0
 -- `*** 3,5 ****` or `--- 3 ----` at i (b: the four signs in front, t: the five behind): a is the first number, n the count of lines (2: one number, at most one line)
 structure Range where
   ok : UInt64
@@ -196,6 +209,7 @@ def hunk (x : List UInt8) (i e rv : UInt64) : Hunk :=
   let g : UInt64 := if old.n == 0 then new.k else old.n
   let c : UInt64 := if new.n == 0 then old.k else new.n
   if new.n == 0 && old.w == 1 || old.n == 0 && new.w == 1 then noHunk 0 else  -- a change needs both sides
+  if old.n != 0 && new.n != 0 && paired (len' x) x p q e 0 0 == 0 then noHunk 0 else  -- the two blocks disagree
   if g == 0 && c == 0 || fits r g == 0 || fits m c == 0 then noHunk 0 else
   let a : UInt64 := if rv == 1 then m.a else r.a
   let gone : UInt64 := if rv == 1 then c else g

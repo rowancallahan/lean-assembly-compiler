@@ -99,4 +99,10 @@ for k, bad in enumerate([edit_of("../out/x"), new_of("../out/new"), edit_of("OUT
 with tempfile.TemporaryDirectory() as d:  # a hard link to a file outside is not written through
     write(d, {"out": b"a\n"}); os.mkdir(os.path.join(d, "in")); os.link(os.path.join(d, "out"), os.path.join(d, "in", "x"))
     assert sh([P], os.path.join(d, "in"), edit_of("x").encode()).returncode == 0 and read(d) == {"out": b"a\n", "in/x": b"b\n"}
+# a piece of a context patch whose two blocks disagree: status 2, the file stays
+for new in ("  a\n! X\n  d\n", "  a\n  c\n! X\n", "  a\n+ X\n  c\n", "  a\n  b\n  c\n"):
+    with tempfile.TemporaryDirectory() as d:
+        write(d, {"f": b"a\nb\nc\nd\n"}); r = sh([P, "f"], d, ("***************\n*** 1,3 ****\n  a\n! b\n  c\n--- 1,3 ----\n" + new).encode())
+        assert r.returncode == 2 and read(d) == {"f": b"a\nb\nc\nd\n"}, (new, r)
+        counts["blocks disagree, refused"] = counts.get("blocks disagree, refused", 0) + 1
 print(counts)

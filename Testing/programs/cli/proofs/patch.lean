@@ -178,3 +178,5 @@ example : (asked [text "-u", text "a", text "b"]).map (·.2) = some (false, text
 theorem patch_args : options [110, 115, 117, 108, 82, 99] [111] [] [text "-o", text "-", text "a"] = some ([(111, [45])], [text "a"]) := by
   rw [show text "-o" = [45, 111] by decide, show text "a" = [97] by decide, show text "-" = [45] by decide]; simp [options, add]
 example : valueOf 111 [(111, [45])] = some [45] ∧ has 117 [(111, [45])] = false ∧ has 110 [(111, [45])] = false ∧ has 108 [(111, [45])] = false ∧ has 82 [(111, [45])] = false ∧ has 99 [(111, [45])] = false := by decide
+/-- **what is required of a piece of a context patch** (part of `spec`, so of `patch_correct`): if both blocks are written, the same lines stay in both, and every `!` of one has its place in the other. Otherwise the patch is broken: status 2, nothing written -/
+theorem patch_piece_agrees {back : Bool} {L rest : List Line} {p : CPiece} (h : readPiece back L = some (p, rest)) : Agree p.own p.other := piece_agrees h
