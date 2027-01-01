@@ -67,14 +67,13 @@ theorem boss_one {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) (e : B.boss + U
 def Brings (c : Cpu) : Prop := (∃ (a n : Nat), (c.reg 1 = UInt64.ofNat a + B.add) ∧ (c.reg 8 = UInt64.ofNat n) ∧ (B.Fixed (c.reg 2) n) ∧ (Shelf a n)) ∨
   (∃ (a b n : Nat), (c.reg 1 = B.boss + UInt64.ofNat b) ∧ (c.reg 2 = UInt64.ofNat (Code.W + a) + B.add) ∧ (c.reg 8 = UInt64.ofNat n) ∧ (a + n ≤ 0x12000000) ∧ (0x8000 ≤ b) ∧ (b + n ≤ 0xA000))
 /-- **each question has an answer** -/
-theorem gate_met (H : Fair B) {r : Real} (R : Room r.cpu) : ∃ (r' : Real), Gate r r' := by
-  obtain ⟨s, d⟩ := r; dsimp only at R
+theorem gate_same (H : Fair B) {s : X86KState} (R : Room s) : ∃ (s' : X86KState), ∀ (d : Disks), Gate ⟨s, d⟩ ⟨s', d⟩ := by
   -- all functions but CopyMem say 1; and so does CopyMem, if it brings nothing
-  have calm : (¬ Flushing (cpuOf s) → ((cpuOf s).reg 0 = B.copy) → ¬ Brings (cpuOf s)) → ∃ (r' : Real), Gate ⟨s, d⟩ r' := fun nb => by
+  have calm : (¬ Flushing (cpuOf s) → ((cpuOf s).reg 0 = B.copy) → ¬ Brings (cpuOf s)) → ∃ (s' : X86KState), ∀ (d : Disks), Gate ⟨s, d⟩ ⟨s', d⟩ := fun nb => by
     obtain ⟨s', h1, h2, h3⟩ := window_met R Code.REC [] 1 (Nat.le_refl _) (by decide)
     have m : (cpuOf s').mem = (cpuOf s).mem := by show memOf s' = memOf s; rw [h3]; exact write_nil _ _
     have z : ¬ (cpuOf s').reg 0 = 0 := by show ¬ rg s'.core.data 0 = 0; rw [h2]; decide
-    refine ⟨⟨s', d⟩, h1, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, fun _ => rfl⟩
+    refine ⟨s', fun d => ⟨h1, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, fun _ => rfl⟩⟩
     · exact fun _ _ _ _ => ⟨rfl, fun _ _ => by rw [m], fun h => absurd h z⟩
     · exact fun _ _ _ _ => ⟨m, fun _ _ _ => rfl, fun h => absurd h z, fun _ _ h => h⟩
     · exact fun _ _ _ _ => ⟨rfl, fun _ _ => by rw [m]⟩
@@ -112,7 +111,7 @@ theorem gate_met (H : Fair B) {r : Real} (R : Room r.cpu) : ∃ (r' : Real), Gat
       have one : ∀ (x k : Nat), (cpuOf s).reg 1 = UInt64.ofNat x + B.add → (cpuOf s).reg 8 = UInt64.ofNat k → x + k ≤ 2 ^ 63 → (x = a) ∧ (k = n) := fun x k e1 e8 l => ⟨real_one (by omega) (by omega) (e1.symm.trans h1), num_one (by omega) (by omega) (e8.symm.trans h8)⟩
       have off : ∀ (x k : Nat), (cpuOf s).reg 1 = UInt64.ofNat x + B.add → (cpuOf s).reg 8 = UInt64.ofNat k → Sand.Room x k → ∀ (y : Nat), (y < x ∨ x + k ≤ y) → (cpuOf s').mem y = (cpuOf s).mem y := fun x k e1 e8 rm y hy => by
         obtain ⟨rfl, rfl⟩ := one x k e1 e8 (by unfold Sand.Room at rm; nums at rm; omega); rw [m]; unfold Base.write; rw [if_neg (by rw [ln]; omega)]
-      refine ⟨⟨s', d⟩, k1, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, fun _ => rfl⟩
+      refine ⟨s', fun d => ⟨k1, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, fun _ => rfl⟩⟩
       · exact fun _ _ _ e => w1 e
       · exact fun _ _ _ e => w2 e
       · exact fun _ e => absurd e (f (B.fn 152) (by simp))
@@ -141,7 +140,7 @@ theorem gate_met (H : Fair B) {r : Real} (R : Room r.cpu) : ∃ (r' : Real), Gat
       have m : (cpuOf s').mem = Base.write (cpuOf s).mem (Code.W + Sys.BOS + b) (Base.slice (cpuOf s).mem (Code.W + a) n) := k3
       have nw : ∀ {A : Prop} {x : Nat}, x < LIMIT → (cpuOf s).reg 1 = UInt64.ofNat x + B.add → A := fun hx e => absurd (e.symm.trans h1) (H.apart _ b hx (by omega))
       have nr : ∀ {A : Prop} {x k : Nat}, Sand.Room x k → (cpuOf s).reg 1 = UInt64.ofNat x + B.add → A := fun rm e => nw (by unfold Sand.Room at rm; nums at rm ⊢; omega) e
-      refine ⟨⟨s', d⟩, k1, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, fun _ => rfl⟩
+      refine ⟨s', fun d => ⟨k1, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, fun _ => rfl⟩⟩
       · exact fun _ _ _ e => w1 e
       · exact fun _ _ _ e => w2 e
       · exact fun _ e => absurd e (f (B.fn 152) (by simp))
@@ -169,6 +168,7 @@ theorem gate_met (H : Fair B) {r : Real} (R : Room r.cpu) : ∃ (r' : Real), Gat
       · exact fun _ _ e => absurd e (f _ (by simp))
       · exact fun _ e => absurd e (f _ (by simp))
   · exact calm fun o h b => no ⟨o, h, b⟩
+theorem gate_met (H : Fair B) {r : Real} (R : Room r.cpu) : ∃ (r' : Real), Gate r r' := by obtain ⟨s', G⟩ := gate_same H R; exact ⟨_, G r.disks⟩
 /-- around.S, too: `begin` changes nothing, and `enter` if the process has done nothing -/
 theorem ring_met {s : X86KState} (R : Room s) (idle : ∀ (a b : Nat) (m : Sys.Mem), B.ring a b m m) : ∃ (s' : X86KState), (Begun s s') ∧ (Enter s s') := by
   obtain ⟨s', h1, _, h3⟩ := window_met R Code.REC [] 0 (Nat.le_refl _) (by decide)
