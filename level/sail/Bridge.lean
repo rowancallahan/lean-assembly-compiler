@@ -172,23 +172,24 @@ theorem slot_of (h : Shows t ip l) (o : Ours t l phys tlo thi free) (z : t.regs 
   have a7 : (x + 7#64).toNat = x.toNat + 7 := by rw [BitVec.toNat_add]; simp; omega
   refine ⟨c, (canon_iff _).2 (by rw [a7, canonical_near al (by omega)]; exact (canon_iff x).1 c), al, q, ⟨r, d, e, by simp [allowed, z], fun w => by cases w⟩, ?_⟩
   rw [← v]; simp
+theorem low_three (sel : BitVec 16) : (sel &&& 0xFFF8#16).toNat = sel.toNat / 8 * 8 := by
+  have c : ∀ j, j < 16 → (0xFFF8#16).getLsbD j = decide (3 ≤ j) := by decide
+  apply Nat.eq_of_testBit_eq; intro j
+  rw [show 8 = 2 ^ 3 from rfl, Nat.testBit_mul_two_pow, Nat.testBit_div_two_pow]
+  change (sel &&& 0xFFF8#16).getLsbD j = _
+  rw [BitVec.getLsbD_and]
+  by_cases h : j < 16
+  · rw [c j h]; by_cases a : 3 ≤ j
+    · simp only [a, decide_true, Bool.and_true, Bool.true_and, show j - 3 + 3 = j by omega]; rfl
+    · simp [a]
+  · rw [BitVec.getLsbD_of_ge sel j (by omega)]
+    have := BitVec.getLsbD_of_ge sel j (by omega)
+    by_cases a : 3 ≤ j
+    · simp only [a, decide_true, Bool.false_and, Bool.true_and, show j - 3 + 3 = j by omega]; exact this.symm
+    · simp [a]
 theorem line_of (h : Shows t ip l) (o : Ours t l phys tlo thi free) (sel : BitVec 16) (al : l.rights.gdt % 8 = 0) (n : Level.named l sel.toNat = true) (th : l.there (l.rights.gdt + sel.toNat / 8 * 8) 8 = true) :
     Line t.tables t sel (BitVec.ofNat 64 (Level.line l sel.toNat)) := by
-  have m : (sel &&& 0xFFF8#16).toNat = sel.toNat / 8 * 8 := by
-    have c : ∀ j, j < 16 → (0xFFF8#16).getLsbD j = decide (3 ≤ j) := by decide
-    apply Nat.eq_of_testBit_eq; intro j
-    rw [show 8 = 2 ^ 3 from rfl, Nat.testBit_mul_two_pow, Nat.testBit_div_two_pow]
-    change (sel &&& 0xFFF8#16).getLsbD j = _
-    rw [BitVec.getLsbD_and]
-    by_cases h : j < 16
-    · rw [c j h]; by_cases a : 3 ≤ j
-      · simp only [a, decide_true, Bool.and_true, Bool.true_and, show j - 3 + 3 = j by omega]; rfl
-      · simp [a]
-    · rw [BitVec.getLsbD_of_ge sel j (by omega)]
-      have := BitVec.getLsbD_of_ge sel j (by omega)
-      by_cases a : 3 ≤ j
-      · simp only [a, decide_true, Bool.false_and, Bool.true_and, show j - 3 + 3 = j by omega]; exact this.symm
-      · simp [a]
+  have m := low_three sel
   simp only [Level.named, Bool.decide_and, Bool.and_eq_true, decide_eq_true_eq] at n
   have b := there_low th (i := 7) (by omega)
   have e : (t.regs .GDTR_base + (sel &&& 0xFFF8#16).setWidth 64).toNat = l.rights.gdt + sel.toNat / 8 * 8 := by
@@ -286,6 +287,42 @@ theorem stays_of {g : Level.Seg} {i : Nat} (h : SegIs t i g) (f : g.sel / 4 ≠ 
 def St.after (t : St) (p : List ptc_entry) (ip sp fl : BitVec 64) (cs ss : BitVec 16) (c d : BitVec 64) : St := ((((t.set .ptc p).gone sp cs ss c d).flags fl).set .next_rip (some ip))
 theorem after_other (p : List ptc_entry) (ip sp fl : BitVec 64) (cs ss : BitVec 16) (c d : BitVec 64) (m : t.regs .cur_mode = .LongMode) (r : Register) (h : touched r = false) : (t.after p ip sp fl cs ss c d).regs r = t.regs r := by
   cases r <;> first | (exact absurd h (by decide)) | (simp [St.after, St.flags, St.gone, St.gpr]; done) | (simp [St.after, St.flags, St.gone, St.gpr]; exact m.symm)
+theorem line_nat (h : Shows t ip l) (o : Ours t l phys tlo thi free) (sel : BitVec 16) (ag : l.rights.gdt % 8 = 0) (a : l.there (l.rights.gdt + sel.toNat / 8 * 8) 8 = true) : (BitVec.ofNat 64 (Level.line l sel.toNat)).toNat = Level.line l sel.toNat := by
+  have b := there_low a (i := 7) (by omega)
+  have e : (BitVec.ofNat 64 (l.rights.gdt + sel.toNat / 8 * 8)).toNat = l.rights.gdt + sel.toNat / 8 * 8 := by rw [BitVec.toNat_ofNat]; omega
+  have := read_lt h o (BitVec.ofNat 64 (l.rights.gdt + sel.toNat / 8 * 8)) (by rw [e]; omega) (by rw [e]; exact a)
+  rw [e] at this; rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt this
+/-- the five numbers on the stack, in the model and in Level.lean -/
+theorem five (h : Shows t ip l) (o : Ours t l phys tlo thi free) (cp : t.regs .cur_cpl = 0) (al : l.at'.rsp % 8 = 0) (st : l.there l.at'.rsp 40 = true) : ∃ ip' cs fl sp ss : BitVec 64,
+    (Slot t.tables t (gpr t 4) ip') ∧ (Slot t.tables t (gpr t 4 + 8#64) cs) ∧ (Slot t.tables t (gpr t 4 + 16#64) fl) ∧ (Slot t.tables t (gpr t 4 + 24#64) sp) ∧ (Slot t.tables t (gpr t 4 + 32#64) ss) ∧
+    (ip'.toNat = (Level.frameAt l l.at'.rsp).rip) ∧ ((cs.setWidth 16).toNat = (Level.frameAt l l.at'.rsp).cs) ∧ (fl.toNat = (Level.frameAt l l.at'.rsp).flags) ∧ (sp.toNat = (Level.frameAt l l.at'.rsp).rsp) ∧ ((ss.setWidth 16).toNat = (Level.frameAt l l.at'.rsp).ss) := by
+  have rs := h.rsp
+  have lo (i : Nat) (hi : i < 40) := there_low st hi
+  -- the five numbers
+  have num (k : Nat) (hk : k < 5) : ((gpr t 4 + BitVec.ofNat 64 (8 * k)).toNat = l.at'.rsp + 8 * k) := by
+    have := lo (8 * k) (by omega)
+    rw [BitVec.toNat_add, ← rs, BitVec.toNat_ofNat]; omega
+  have at8 (k : Nat) (hk : k < 5) : (gpr t 4 + BitVec.ofNat 64 (8 * k)).toNat % 8 = 0 := by rw [num k hk]; omega
+  have th (k : Nat) (hk : k < 5) : l.there (gpr t 4 + BitVec.ofNat 64 (8 * k)).toNat 8 = true := by rw [num k hk]; exact there_part st (by omega)
+  have sl (k : Nat) (hk : k < 5) : Slot t.tables t (gpr t 4 + BitVec.ofNat 64 (8 * k)) (BitVec.ofNat 64 (l.read (l.at'.rsp + 8 * k))) := by
+    have := slot_of h o cp _ (at8 k hk) (th k hk); rwa [num k hk] at this
+  have lt (k : Nat) (hk : k < 5) : l.read (l.at'.rsp + 8 * k) < 2 ^ 64 := by
+    have := read_lt h o _ (at8 k hk) (th k hk); rwa [num k hk] at this
+  have val (k : Nat) (hk : k < 5) : (BitVec.ofNat 64 (l.read (l.at'.rsp + 8 * k))).toNat = l.read (l.at'.rsp + 8 * k) := by rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (lt k hk)
+  have f0 := sl 0 (by omega); have f1 := sl 1 (by omega); have f2 := sl 2 (by omega); have f3 := sl 3 (by omega); have f4 := sl 4 (by omega)
+  have v0 := val 0 (by omega); have v1 := val 1 (by omega); have v2 := val 2 (by omega); have v3 := val 3 (by omega); have v4 := val 4 (by omega)
+  simp only [Nat.mul_zero, Nat.add_zero, BitVec.add_zero, Nat.reduceMul] at f0 f1 f2 f3 f4 v0 v1 v2 v3 v4
+  generalize eip : BitVec.ofNat 64 (l.read l.at'.rsp) = ip' at *
+  generalize ecs : BitVec.ofNat 64 (l.read (l.at'.rsp + 8)) = cs at *
+  generalize efl : BitVec.ofNat 64 (l.read (l.at'.rsp + 16)) = fl at *
+  generalize esp : BitVec.ofNat 64 (l.read (l.at'.rsp + 24)) = sp at *
+  generalize ess : BitVec.ofNat 64 (l.read (l.at'.rsp + 32)) = ss at *
+  have wc : (cs.setWidth 16).toNat = (Level.frameAt l l.at'.rsp).cs := by rw [BitVec.toNat_setWidth, v1]; rfl
+  have ws : (ss.setWidth 16).toNat = (Level.frameAt l l.at'.rsp).ss := by rw [BitVec.toNat_setWidth, v4]; rfl
+  have wi : ip'.toNat = (Level.frameAt l l.at'.rsp).rip := v0
+  have wf : fl.toNat = (Level.frameAt l l.at'.rsp).flags := v2
+  have wp : sp.toNat = (Level.frameAt l l.at'.rsp).rsp := v3
+  exact ⟨ip', cs, fl, sp, ss, f0, f1, f2, f3, f4, wi, wc, wf, wp, ws⟩
 theorem after_new (t : St) (p : List ptc_entry) (ip sp fl : BitVec 64) (cs ss : BitVec 16) (c d : BitVec 64) : let u := t.after p ip sp fl cs ss c d
     (u.regs .next_rip = some ip) ∧ (gpr u 4 = sp) ∧ ((u.regs .SegReg)[1]! = cs) ∧ ((u.regs .SegReg)[2]! = ss) ∧ (u.regs .cur_cpl = (3 : Nat)) ∧
     (∀ i, (i ≠ 1 ∧ i ≠ 2) → ((u.regs .SegReg)[i]! = (t.regs .SegReg)[i]!) ∧ ((u.regs .SegCache)[i]! = (t.regs .SegCache)[i]!)) ∧ (u.rf = (fl &&& 0x3D7FD5#64) ||| 2#64) ∧ (u.mem = t.mem) := by
@@ -305,39 +342,10 @@ theorem iretq_agrees (h : Shows t ip l) (o : Ours t l phys tlo thi free) (al : l
     Runs (exec_iret 64) (fun _ u => ∃ ip', (u.regs .next_rip = some ip') ∧ (Shows u ip' l') ∧ (Ours u l' phys tlo thi free) ∧ (∀ r, touched r = false → u.regs r = t.regs r)) (fun _ _ => False) t := by
   have P := passed _ rfl three g
   have cp : t.regs .cur_cpl = 0 := by rw [h.ring]; exact P.ring
-  have rs := h.rsp
-  have lo (i : Nat) (hi : i < 40) := there_low P.stack hi
-  -- the five numbers
-  have num (k : Nat) (hk : k < 5) : ((gpr t 4 + BitVec.ofNat 64 (8 * k)).toNat = l.at'.rsp + 8 * k) := by
-    have := lo (8 * k) (by omega)
-    rw [BitVec.toNat_add, ← rs, BitVec.toNat_ofNat]; omega
-  have at8 (k : Nat) (hk : k < 5) : (gpr t 4 + BitVec.ofNat 64 (8 * k)).toNat % 8 = 0 := by rw [num k hk]; omega
-  have th (k : Nat) (hk : k < 5) : l.there (gpr t 4 + BitVec.ofNat 64 (8 * k)).toNat 8 = true := by rw [num k hk]; exact there_part P.stack (by omega)
-  have sl (k : Nat) (hk : k < 5) : Slot t.tables t (gpr t 4 + BitVec.ofNat 64 (8 * k)) (BitVec.ofNat 64 (l.read (l.at'.rsp + 8 * k))) := by
-    have := slot_of h o cp _ (at8 k hk) (th k hk); rwa [num k hk] at this
-  have lt (k : Nat) (hk : k < 5) : l.read (l.at'.rsp + 8 * k) < 2 ^ 64 := by
-    have := read_lt h o _ (at8 k hk) (th k hk); rwa [num k hk] at this
-  have val (k : Nat) (hk : k < 5) : (BitVec.ofNat 64 (l.read (l.at'.rsp + 8 * k))).toNat = l.read (l.at'.rsp + 8 * k) := by rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (lt k hk)
-  have f0 := sl 0 (by omega); have f1 := sl 1 (by omega); have f2 := sl 2 (by omega); have f3 := sl 3 (by omega); have f4 := sl 4 (by omega)
-  have v0 := val 0 (by omega); have v1 := val 1 (by omega); have v2 := val 2 (by omega); have v3 := val 3 (by omega); have v4 := val 4 (by omega)
-  simp only [Nat.mul_zero, Nat.add_zero, BitVec.add_zero, Nat.reduceMul] at f0 f1 f2 f3 f4 v0 v1 v2 v3 v4
-  generalize eip : BitVec.ofNat 64 (l.read l.at'.rsp) = ip' at *
-  generalize ecs : BitVec.ofNat 64 (l.read (l.at'.rsp + 8)) = cs at *
-  generalize efl : BitVec.ofNat 64 (l.read (l.at'.rsp + 16)) = fl at *
-  generalize esp : BitVec.ofNat 64 (l.read (l.at'.rsp + 24)) = sp at *
-  generalize ess : BitVec.ofNat 64 (l.read (l.at'.rsp + 32)) = ss at *
-  have wc : (cs.setWidth 16).toNat = (Level.frameAt l l.at'.rsp).cs := by rw [BitVec.toNat_setWidth, v1]; rfl
-  have ws : (ss.setWidth 16).toNat = (Level.frameAt l l.at'.rsp).ss := by rw [BitVec.toNat_setWidth, v4]; rfl
-  have wi : ip'.toNat = (Level.frameAt l l.at'.rsp).rip := v0
-  have wf : fl.toNat = (Level.frameAt l l.at'.rsp).flags := v2
-  have wp : sp.toNat = (Level.frameAt l l.at'.rsp).rsp := v3
+  obtain ⟨ip', cs, fl, sp, ss, f0, f1, f2, f3, f4, wi, wc, wf, wp, ws⟩ := five h o cp al P.stack
   generalize Level.frameAt l l.at'.rsp = f at *
   -- the two lines
-  have line_lt (sel : BitVec 16) (a : l.there (l.rights.gdt + sel.toNat / 8 * 8) 8 = true) : (BitVec.ofNat 64 (Level.line l sel.toNat)).toNat = Level.line l sel.toNat := by
-    have b := there_low a (i := 7) (by omega)
-    have e : (BitVec.ofNat 64 (l.rights.gdt + sel.toNat / 8 * 8)).toNat = l.rights.gdt + sel.toNat / 8 * 8 := by rw [BitVec.toNat_ofNat]; omega
-    have := read_lt h o (BitVec.ofNat 64 (l.rights.gdt + sel.toNat / 8 * 8)) (by rw [e]; omega) (by rw [e]; exact a)
-    rw [e] at this; rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt this
+  have line_lt := fun sel => line_nat h o sel ag
   have c2 := P.c2; have s2 := P.s2
   rw [← wc] at c2; rw [← ws] at s2
   have lc := line_of h o (cs.setWidth 16) ag (by rw [wc]; exact P.c1) c2
