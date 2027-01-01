@@ -44,17 +44,6 @@ Testing/nano/v2self/boot/cmp_prelude.py | tool | debugging aid for the bootstrap
 Testing/nano/v2self/cert/gen_selfin_S.lean | tool | updates Nano/Tests/SelfIn*.lean after a change of the defs; step root builds the result
 Testing/nano/v2self/cg_vertical.lean | tool | debugging aid
 Testing/nano/v2self/cg_whole.lean | tool | debugging aid
-Testing/nano/v2self/codelimit/estimate.py | tool | measurements and prototypes for CODE_LIMIT.md and CODE_SIZE_2.md
-Testing/nano/v2self/codelimit/grpcap.py | tool | measurements and prototypes for CODE_LIMIT.md and CODE_SIZE_2.md
-Testing/nano/v2self/codelimit/grpmem.py | tool | measurements and prototypes for CODE_LIMIT.md and CODE_SIZE_2.md
-Testing/nano/v2self/codelimit/kpad.py | tool | measurements and prototypes for CODE_LIMIT.md and CODE_SIZE_2.md
-Testing/nano/v2self/codelimit/ktime.py | tool | measurements and prototypes for CODE_LIMIT.md and CODE_SIZE_2.md
-Testing/nano/v2self/codelimit/memcheck.py | tool | measurements and prototypes for CODE_LIMIT.md and CODE_SIZE_2.md
-Testing/nano/v2self/codelimit/proto.py | tool | measurements and prototypes for CODE_LIMIT.md and CODE_SIZE_2.md
-Testing/nano/v2self/codelimit/proto2.py | tool | measurements and prototypes for CODE_LIMIT.md and CODE_SIZE_2.md
-Testing/nano/v2self/codelimit/proto2.sh | tool | measurements and prototypes for CODE_LIMIT.md and CODE_SIZE_2.md
-Testing/nano/v2self/codelimit/size_split.py | tool | measurements and prototypes for CODE_LIMIT.md and CODE_SIZE_2.md
-Testing/nano/v2self/codelimit/widecheck.py | tool | measurements and prototypes for CODE_LIMIT.md and CODE_SIZE_2.md
 Testing/nano/v2self/fuzz/arm_loop.sh | tool | runs a gate fuzzer for ever or on many branches
 Testing/nano/v2self/fuzz/feat_branches.sh | tool | runs a gate fuzzer for ever or on many branches
 Testing/nano/v2self/gen_layout.py | tool | rewrites the parser's memory layout when the def cap changes (DEF_CAP.md)
@@ -148,8 +137,11 @@ Testing/nano/arrays/arrplant.py | tool | planted mistakes for step 3 of ARRAYS.m
 Testing/comparator/challenge.py | part | makes Challenge.lean from the text shown to the owner, for wording_check.sh
 Testing/comparator/wording_check.sh | tool | the wording shown to the owner is the one proved, two others are refused; before a release, by hand: it needs `bwrap` and changes its checkout
 Testing/denotes_real/statement_words.lean | tool | lists con-leche's definitions under the main statement, for STATEMENT.md
-Testing/comparator/challenge.py | part | makes Challenge.lean from the text shown to the owner, for wording_check.sh
-Testing/comparator/wording_check.sh | tool | the wording shown to the owner is the one proved, two others are refused; before a release, by hand: it needs `bwrap` and changes its checkout
-Testing/denotes_real/statement_words.lean | tool | lists con-leche's definitions under the main statement, for STATEMENT.md
 Testing/nano/v2self/leandiff/two.py | tool | the same programs in two versions of Lean, for a move of Lean (LEAN_UPDATE.md): needs both toolchains; nano.py beside it is in step regress
 Testing/nano/v2self/leandiff/one.lean | part | what one version of Lean says, for two.py
+Testing/targets_svg/run.sh | tool | counts what lean-svg needs (TARGETS_SVG.md); needs network, no verdict
+Testing/targets_svg/base.py | tool | counts what lean-svg needs (TARGETS_SVG.md); needs network, no verdict
+Testing/targets_svg/main_path.py | tool | counts what lean-svg needs (TARGETS_SVG.md); needs network, no verdict
+Testing/targets_svg/ran.py | tool | counts what lean-svg needs (TARGETS_SVG.md); needs network, no verdict
+Testing/targets_svg/table.py | tool | counts what lean-svg needs (TARGETS_SVG.md); needs network, no verdict
+Testing/targets_svg/today.py | tool | counts what lean-svg needs (TARGETS_SVG.md); needs network, no verdict
