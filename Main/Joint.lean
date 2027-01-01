@@ -60,7 +60,7 @@ theorem nano_close_ckN (V : Type w) [SetTheory V] {machine : Machine} {compile :
         DenotesMainV M inp v :=
   by
   obtain ⟨M, hP, hδ, hden, henc, -⟩ := Close.close_prog V o hpre.acc hpre.ok hprog
-  exact ⟨M, hP, hδ, fun compiled inp v s call hc hin hcap hev hst hfit hmem =>
+  exact ⟨M, hP, hδ, fun compiled inp v s call hc hin hcap hbig hev hst hfit hmem =>
     ⟨entrySrc H hemit hc hin hcap (noBig_of hbig) hev hst hfit hmem, denotesMainV_of (hden inp v hev) (henc v)⟩⟩
 
 /-- **The end-to-end theorem at given fuels `K kf`, from the evaluable check `Close.ProgCkE`** (machine-generic;

@@ -17,7 +17,8 @@ theorem nano_theorem_compiled_x86 (V : Type w) [SetTheory V]
     ∃ o : List (String × X × X), (emitXs src = .ok o) ∧
       ∃ S : EmittedModel V envPre o,
         ∀ (input : List UInt8) (startState : Proven.Top.x86K.State) (call : Call),
-          ((StartCorrect Proven.Top.x86K startState call compiled.code input) ∧
+          ((UsesNat src = true → NoBig src input) ∧
+            (StartCorrect Proven.Top.x86K startState call compiled.code input) ∧
             (LoaderMaps Proven.Top.X86Executable Proven.Top.X86Writable startState call compiled.code) ∧
             (memoryNeeded compiled input ≤ call.workLength)) →
           ∃ out : List UInt8, (S.MainDenotes input out) ∧
@@ -25,7 +26,7 @@ theorem nano_theorem_compiled_x86 (V : Type w) [SetTheory V]
               (∃ finishState, Finishes Proven.Top.x86K startState call out finishState)) := by
   obtain ⟨o, ho, S, hS⟩ := nano_theorem_compiled_loaded V Proven.Top.x86K Proven.Top.X86Executable Proven.Top.X86Writable X86K.compileNanoX86
     X86K.C_correct_release_x86K accepts_x86 src compiled pre envPre h
-  exact ⟨o, ho, S, fun input s call a => hS input s call ⟨X86K.never_full_x86K src compiled input s call ⟨h.1, a.1, a.2.1, a.2.2⟩, a⟩⟩
+  exact ⟨o, ho, S, fun input s call a => hS input s call ⟨fun p hp => X86K.never_full_x86K src compiled input s call ⟨h.1, a.2.1, a.2.2.1, a.2.2.2⟩ p hp (noBig_of a.1 p hp), a⟩⟩
 
 #print axioms nano_theorem_compiled_x86
 

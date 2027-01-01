@@ -13,11 +13,12 @@ theorem nano_theorem_compiled_rv (V : Type w) [SetTheory V]
     ∃ o : List (String × X × X), (emitXs src = .ok o) ∧
       ∃ S : EmittedModel V envPre o,
         ∀ (input : List UInt8) (startState : Proven.Top.riscv.State) (call : Call),
-          ((StartCorrect Proven.Top.riscv startState call compiled.code input) ∧
+          ((UsesNat src = true → NoBig src input) ∧
+            (StartCorrect Proven.Top.riscv startState call compiled.code input) ∧
             (memoryNeeded compiled input ≤ call.workLength)) →
           ∃ out : List UInt8, (S.MainDenotes input out) ∧
             ((out.length ≤ call.outputLength) → (∃ finishState, Finishes Proven.Top.riscv startState call out finishState)) := by
   obtain ⟨o, ho, S, hS⟩ := nano_theorem_compiled V Proven.Top.riscv compileC C_correctLO accepts_C src compiled pre envPre h
-  exact ⟨o, ho, S, fun input s call a => hS input s call ⟨never_full_rv src compiled input s call ⟨h.1, a.1, trivial, a.2⟩, a⟩⟩
+  exact ⟨o, ho, S, fun input s call a => hS input s call ⟨fun p hp => never_full_rv src compiled input s call ⟨h.1, a.2.1, trivial, a.2.2⟩ p hp (noBig_of a.1 p hp), a⟩⟩
 
 end JointCloseRV
