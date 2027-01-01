@@ -79,16 +79,8 @@ theorem perform_alike (v : Driver) (good : v.Good) (u : Setup) (c : Call) (t : N
     · rw [good.write_only t a.disk blk _ n h, good.write_only t b.disk blk _ n h]
       exact disk n r
 
-/-- the machine holds the world `R`, after round `n`: at the top of the loop, or at `halt` where the
-run ends -/
-def Shows (halt : BitVec 64) (n : Nat) (R : World (List UInt64)) (z : Mc) : Prop :=
-  R.regs.length = 50 ∧ Holds z.s image.P.toNat (words R.regs) ∧ R.memory.length = winSize ∧
-    Holds z.s window R.memory ∧ z.disk = R.disk ∧ z.out = R.out ∧
-    (R.stopped = false ∧ atM z.s image.run ∨
-      R.stopped = true ∧ atM z.s halt) ∧ z.round = n
-
-theorem First.mono {v blocks} {P Q : Mc → Prop} {y : Mc} (h : First v blocks P y)
-    (k : ∀ z, P z → Q z) : First v blocks Q y := by
+theorem First.mono {I v blocks} {P Q : Mc → Prop} {y : Mc} (h : First I v blocks P y)
+    (k : ∀ z, P z → Q z) : First I v blocks Q y := by
   induction h with
   | here x a p => exact .here x a (k x p)
   | step x a n _ ih => exact .step x a n ih
@@ -111,17 +103,17 @@ theorem round_alike [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
     (cause : reg y.s 10 = reg y'.s 10) (out : y.out = y'.out) (round : y.round = y'.round)
     (disk : ∀ n, may u.read n → y.disk n = y'.disk n) :
     ∃ R R', SameSeen u R R' ∧
-      First v u.blocks (Shows (if reg y.s 10 = 8 then image.stop else image.killed) y.round R) y ∧
-      First v u.blocks
-        (Shows (if reg y.s 10 = 8 then image.stop else image.killed) y.round R') y' := by
+      First image v u.blocks (Shows image (if reg y.s 10 = 8 then image.stop else image.killed) y.round R) y ∧
+      First image v u.blocks
+        (Shows image (if reg y.s 10 = 8 then image.stop else image.killed) y.round R') y' := by
   let world : List UInt64 → Mc → World (List UInt64) := fun q m =>
     if reg m.s 10 = 8
       then perform answers v (m.round - 1) ⟨q, w, m.disk, m.out, false⟩ (decideCall u (callIn q))
       else ⟨q, w, m.disk, m.out, true⟩
   have half : ∀ (q : List UInt64), q.length = 50 → ∀ (program : List UInt8) (x y : Mc),
       Boot image u program x → Reach image v u.blocks x y → atM y.s afterDown →
-      Holds y.s image.P.toNat (words q) → Holds y.s window w → First v u.blocks
-        (Shows (if reg y.s 10 = 8 then image.stop else image.killed) y.round (world q y)) y := by
+      Holds y.s image.P.toNat (words q) → Holds y.s window w → First image v u.blocks
+        (Shows image (if reg y.s 10 = 8 then image.stop else image.killed) y.round (world q y)) y := by
     intro q hq program x y b r at_ regs win
     refine (one_round v good u program x y fit nano b r at_ answers rfl rfl q hq regs w wl
       win).mono (fun z h => ?_)

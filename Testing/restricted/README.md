@@ -1,5 +1,34 @@
 # The restricted level of RISC-V: a program in User mode cannot raise its own rights
 
+## The main promises (the linked system, `leanbox/`)
+
+**REST ON `NanoDoes`, WHICH IS NOT YET PROVED.** Until it is, treat both promises as unshown.
+
+Two main promises, stated together in `Restricted/Headline.lean`:
+
+**Safety** (`theorem safety`). Whatever the program does, at every moment: no block outside its
+write rights changes, and the kernel never gives up.
+
+**Serves** (`theorem serves`). Whenever the program comes back:
+1. Not by a system call (fault, breakpoint, illegal instruction, time limit): the run ends, nothing
+   changes.
+2. Exit: the run ends, nothing changes.
+3. Allowed read: the block is in the program's memory, answer 0. If the disk fails: EIO.
+4. Allowed write: the block holds the bytes, no other block changes, answer 0. If the disk fails:
+   EIO, and that block may hold anything.
+5. Refused (no right to the block): EACCES, nothing changes.
+6. Print: exactly those bytes reach the screen.
+7. Anything else: an error, nothing changes.
+
+Not promised: that the disk ever succeeds, or how long anything takes.
+`./headline_pin.sh` fails if the text of these statements changes.
+
+## A second checker
+`DOPPIO=.../checker/bin/doppio second/check.sh Restricted.Kernel.safety Restricted.Kernel.serves ...`
+(about 2 min after `lake build`). See the head of `second/check.sh` for what a yes does not say.
+
+## The pieces below them: one stay in User mode
+
 Model: the Sail RV64 model the repository pins (`../deps/sail-riscv-lean-435`). Not edited.
 
 Build (first time about 25 min after the model is built), then list the axioms:

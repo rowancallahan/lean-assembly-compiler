@@ -1,7 +1,7 @@
 /- SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only -/
-/- WHAT IS PROVED about leanbox/kernel.S, and what is not: the definitions. `Safety` is proved
-(KernelSafe.lean), and `one_round` (KernelOneRound.lean); `Alike` is not. The processor is the Sail model. The disk and the serial line are
-not in it, so a call of a driver is one step that is assumed to do what its contract says. -/
+/- THE WORDS of the statements about leanbox/kernel.S. The main statements are in Headline.lean.
+The processor is the Sail model. The disk and the serial line are not in it, so a call of a driver is
+one step that is assumed to do what its contract says. -/
 import Restricted.WayJoin
 import Box.Nano
 
@@ -180,44 +180,5 @@ def Arrived (I : Image) (s : St) : Prop := atM s I.run ∨ atM s I.stop ∨ atM 
 
 /-- the saved registers with the result in a0 (x10), and the pc (word 0) past the ecall -/
 def answerP (r : List UInt64) (v : UInt64) : List UInt64 := (r.set 10 v).set 0 (r.getD 0 0 + 4)
-
-/- For the linked image `I`, under the four assumptions about the Sail model that `box_trip` uses
-(README.md). `Safety` is proved; `Alike` is not yet. -/
-
-/-- nothing bad happens, at any moment -/
-structure Safety [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] (I : Image) : Prop where
-  /-- whatever the program does, at every moment: no block outside its rights is changed -/
-  changes_nothing : ∀ (v : Driver), v.Good → ∀ u program x y, Fits I u → NanoDoes I →
-    Boot I u program x → Reach I v u.blocks x y → ∀ b, ¬ may u.write b → y.disk b = x.disk b
-  /-- our own code never gives up -/
-  no_panic : ∀ (v : Driver), v.Good → ∀ u program x y, Fits I u → NanoDoes I →
-    Boot I u program x → Reach I v u.blocks x y → ¬ atM y.s I.panic
-  /-- the claims above are not true only because the machine stops in the model: in Machine mode
-  (our code, and the calls of the drivers and of nano's code) there is always a next step -/
-  not_stuck : ∀ (v : Driver), v.Good → ∀ u program x y, Fits I u → NanoDoes I →
-    Boot I u program x → Reach I v u.blocks x y →
-    y.s.regs.get? .cur_privilege = some .Machine → ∃ z, Step I v u.blocks y z
-  /-- the claims above are not about nothing: there is a start -/
-  boot_meetable : ∃ u program x, Fits I u ∧ Boot I u program x
-
-/- FALSE AS IT STANDS (the timer), see AlikeOld.lean; the statement to prove is AlikeStatement.lean. -/
-/-- it does what the abstract box does, and so two runs that differ only in what the program may
-not read look alike -/
-structure Alike [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] (I : Image) : Prop where
-  /-- it is the abstract box: every arrival at the top of the loop (`run`), and the arrival at
-  `stop` or `killed` where a run ends, is `Box.play` after as many rounds. (After that the kernel
-  only leaves QEMU.) The adapter depends only on the registers at reset (they hold the
-  clocks), not on memory or disk. So `Box.Promise` applies to two starts with the same registers. -/
-  is_the_box : ∃ a : (∀ r : Register, Option (RegisterType r)) → Adapter (List UInt64) St,
-    (∀ g, (a g).Good) ∧
-    ∀ (v : Driver), v.Good → ∀ u program x y (ended : Bool), Fits I u → NanoDoes I →
-    Boot I u program x → Reach I v u.blocks x y →
-    (ended = false ∧ atM y.s I.run) ∨
-      (ended = true ∧ (atM y.s I.stop ∨ atM y.s I.killed)) →
-    ∃ sys : Nat → St, ∀ regs : List UInt64, regs.length = 50 →
-      Holds y.s I.P.toNat (words regs) →
-      ∃ memory, memory.length = winSize ∧ Holds y.s window memory ∧
-        play (a x.s.regs.get?) v decideCall u sys ⟨regs0, program, x.disk, [], false⟩ y.round =
-          ⟨regs, memory, y.disk, y.out, ended⟩
 
 end Restricted.Kernel
