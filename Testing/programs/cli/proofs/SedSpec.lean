@@ -284,6 +284,14 @@ def Cmd.chosen (c : Cmd) (w : List UInt8) (n : Nat) (last : Bool) (r : Range) : 
       | .num m => (n ≤ m, if n < m then .inside else a.after)
       | b => (true, if b.means w n last then a.after else .inside))
     | .before => if a.starts w n last then (true, if b.passed n then a.after else .inside) else (false, r)
+/-- the address that is tried for a line, when the range stands as `r`: within a range only its end, before it only its start -/
+def Cmd.looked (c : Cmd) (r : Range) : Option Addr := match c.a, c.b with
+  | none, _ => none
+  | some a, none => some a
+  | some a, some b => match r with
+    | .over => none
+    | .inside => some b
+    | .before => some a
 /-! ### Running -/
 /-- the output; `owed`: the last line of the input came out without its newline because it has none; that newline is written if something follows. `hold`: the hold space, which stays from line to line -/
 structure Out where
@@ -294,9 +302,15 @@ structure Out where
   waiting : List UInt8
   /-- `s` has replaced something since a line was last read (`t` asks) -/
   subbed : Bool := false
+  /-- the last expression used, which the empty one stands for -/
+  lastRe : Option Pat := none
 def Out.close (o : Out) : List UInt8 := o.o ++ if o.owed then [10] else []
-def Out.add (o : Out) (l : List UInt8) (nl : Bool) : Out := ⟨o.close ++ l ++ (if nl then [10] else []), !nl, o.hold, o.waiting, o.subbed⟩
-def Out.flush (o : Out) : Out := if o.waiting = [] then o else ⟨o.close ++ o.waiting, false, o.hold, [], o.subbed⟩
+def Out.add (o : Out) (l : List UInt8) (nl : Bool) : Out := ⟨o.close ++ l ++ (if nl then [10] else []), !nl, o.hold, o.waiting, o.subbed, o.lastRe⟩
+def Out.flush (o : Out) : Out := if o.waiting = [] then o else ⟨o.close ++ o.waiting, false, o.hold, [], o.subbed, o.lastRe⟩
+/-- an expression has been used: as an address, or by `s` -/
+def Out.look (o : Out) : Option Addr → Out
+  | some (.fits p) => { o with lastRe := some p }
+  | _ => o
 /-- how the commands ended: at the last one, by `d`, by `q`, or because the line got too long -/
 inductive End where
   | on
@@ -336,6 +350,7 @@ def runLine (n : Nat) (last nl : Bool) : Nat → List (Cmd × Range) → List UI
   | _, [], w, o => ([], w, o, .on)
   | skip + 1, cr :: cs, w, o => let e := runLine n last nl skip cs w o; (cr :: e.1, e.2)
   | 0, (c, r) :: cs, w, o =>
+    let o := o.look (c.looked r)
     let (yes, r) := c.chosen w n last r
     let go := fun w o => let e := runLine n last nl 0 cs w o; ((c, r) :: e.1, e.2)
     if yes = c.neg then (match c.act with
@@ -363,7 +378,7 @@ def runLine (n : Nat) (last nl : Bool) : Nat → List (Cmd × Range) → List UI
     | .ins t => go w (o.add t true)
     | .chg t => ((c, r) :: cs, w, if c.b.isSome ∧ c.neg = false ∧ r = .inside ∧ (c.b.any Addr.isLast && last) = false then o else o.add t true, .d)
     | .s s => if tooLong ≤ (s.apply w).1.length then ((c, r) :: cs, w, o, .long) else
-      go (s.apply w).1 (let o := { o with subbed := o.subbed || (s.apply w).2 }; if (s.apply w).2 && s.show' then o.add (s.apply w).1 nl else o)
+      go (s.apply w).1 (let o := { o with subbed := o.subbed || (s.apply w).2, lastRe := some s.pat }; if (s.apply w).2 && s.show' then o.add (s.apply w).1 nl else o)
 /-- The line under work is `w`, its number `n`, and the lines `ws` follow it; the first `skip` commands are done. `ended`: the last line of the input has a newline; `d`: how often `D` may still start again.
 POSIX: `n` writes the line unless `-n`, and `N` adds the next one behind a newline. Without a next line both leave: `n` writes the line as at the end, `N` does not (GNU does). Status 4: a line got too long, or `D` went on too long -/
 def run (quiet ended : Bool) (d skip : Nat) (cs : List (Cmd × Range)) (n : Nat) (w : List UInt8) (ws : List (List UInt8)) (o : Out) : UInt8 × List UInt8 :=
@@ -407,4 +422,4 @@ def spec (args files : List (List UInt8)) (_inp : List UInt8) : UInt8 × List UI
     | some cs => if !labelsOk cs ∨ 65536 < (cs.map Cmd.room).sum + 4 then (1, []) else
       match files.flatMap lines with
       | [] => (0, [])
-      | w :: ws => run (has 110 l || quietLine ((scriptsOf l ops).getD [])) (files.flatten.getLast? = some 10) (2 ^ 32) 0 (cs.map (·, .before)) 1 w ws ⟨[], false, [], [], false⟩
+      | w :: ws => run (has 110 l || quietLine ((scriptsOf l ops).getD [])) (files.flatten.getLast? = some 10) (2 ^ 32) 0 (cs.map (·, .before)) 1 w ws ⟨[], false, [], [], false, none⟩
