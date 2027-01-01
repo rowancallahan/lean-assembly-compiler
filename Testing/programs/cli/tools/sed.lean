@@ -316,7 +316,7 @@ def chosen (j h last e : UInt64) (s b t : Buf) : Turn :=
     let k := r.ok
     { b := r.b, t := if k == 1 then bset t j over else t, ok := 1 } else
   if p == 1 then
-    if h < a || q == 1 && h != a && c < h then { b := b, t := t, ok := 0 } else { b := b, t := bset t j (if q == 1 && c ≤ h then 9 else 5), ok := 1 } else
+    if h != a then { b := b, t := t, ok := 0 } else { b := b, t := bset t j (if q == 1 && c ≤ h then 9 else 5), ok := 1 } else
   let r := meant p a h last e s b
   let k := r.ok
   { b := r.b, t := if k == 1 && !(q == 1 && c ≤ h) then bset t j (p + 4) else t, ok := k }

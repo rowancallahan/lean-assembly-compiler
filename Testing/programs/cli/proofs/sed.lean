@@ -257,5 +257,7 @@ example : spec [[36, 33, 78, 59, 80, 59, 68]] [[97, 10, 98, 10]] [] = (0, [97, 1
 example : spec [[121, 47, 97, 98, 47, 98, 97, 47]] [[97, 98, 99, 10]] [] = (0, [98, 97, 99, 10]) := by decide +kernel
 /-- `s/a/x/i`: "Match using case-insensitive" -/
 example : spec [[115, 47, 97, 47, 120, 47, 105]] [[65, 10]] [] = (0, [120, 10]) := by decide +kernel
+/-- `-e n -e 1,2s/b/c/`: a range goes "from the first pattern space that matches the first address"; `n` has passed line 1, so line 2 does not open it (GNU: it does) -/
+example : spec [[45, 101], [110], [45, 101], [49, 44, 50, 115, 47, 98, 47, 99, 47]] [[97, 10, 98, 10]] [] = (0, [97, 10, 98, 10]) := by decide +kernel
 /-- an error: `k` is no command; status above 0 and nothing written -/
 example : spec [[107]] [[97, 10]] [] = (1, []) := by decide +kernel
