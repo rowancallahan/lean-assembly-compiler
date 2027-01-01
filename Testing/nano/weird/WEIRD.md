@@ -46,19 +46,35 @@ against the real binary before being accepted here:
   must equal the statically expected type) before touching any field table — verified directly in the
   file.
 
-**Redo of the `DotSpec`/`PrjSpec` conversion audit, with controls, is in progress as this is written**:
-for every `(E).toUInt64`, `(E).toUInt8`, `(E).toNat` and bare-name form, on every type, in every
-position, a CONTROL (matching type) must be accepted before its mismatched sibling's refusal counts
-as a finding. Result to be added here once that redo reports.
+**Redone `DotSpec`/`PrjSpec` conversion audit, with controls**: for every `(E).toUInt64`,
+`(E).toUInt8`, `(E).toNat` and bare-name form, on every type/position, a CONTROL (matching type)
+had to be accepted before its mismatched sibling's refusal counted as a finding — 9 genuinely-tested
+control-accepted instances, ~29 mismatch runs, **0 wrong accepts, 0 wrong values**. Why the first
+(flawed-methodology) pass's negative result holds up anyway, for a different reason: `TypSpec`
+itself IS as coarse as the confirmed `OpSpec` bug (UInt64/UInt8/Nat/Buf/List-UInt8 all collapse to
+the same nominal code via `norm`), but `.toUInt8`/`.toUInt64` both funnel into primitive marks that a
+separate, LATER, stricter stage (`Nano/Parser/ParSpec.lean`'s `mark`, with its own provenance-tracked
+shape system `Sh`: `uw`/`b8`/`nt`/`bf`/`ls`/`big`) re-checks with no coercion at all — the real
+enforcement is there, independent of `TypSpec`'s looseness and independent of surface spelling
+(parenthesized or bare). `.toNat` has no special case anywhere in the desugaring and is confirmed
+entirely unsupported (0/8 accepted). Confirmed directly against real Lean 4.35.0-rc3: Lean itself
+refuses `UInt64.toUInt64`/`UInt8.toUInt8`/`Nat.toNat` (no such methods), while `UInt8.toUInt64`,
+`Nat.toUInt8`/`toUInt64`, and `Bool.toUInt8`/`toUInt64`/`toNat` all genuinely exist — nano is
+correctly strict on the self-conversions and over-strict (safe, not unsafe) on the Nat/Bool ones it
+refuses. One more instance of the already-disclosed `OpSpec` bug reproduced through this wrapper,
+not new: `(UInt64.add b c).toUInt64` with b,c real-typed UInt8 is accepted, value correct (3+5→8) —
+`mark` itself handles the `.toUInt64` correctly (a sound no-op widen on an already-b8-shaped value);
+the gap is still solely in `UInt64.add`'s own qualifier check.
 
 | | What | Shown by | Proposal |
 |---|---|---|---|
 | N6 | **Planted-mutation test confirms the struct-update safety gate is real and load-bearing, but defended by TWO independent, redundant checks, not one.** `TypSpec.opnd`'s `k = LW` case (`if want s ≠ c then none else`) and `TypSpec.done`'s generic `if want s ≠ 0 ∧ norm (want s) ≠ norm t then none else` each independently catch `let a : A := { b with x := v }` where `b : B` and `A`/`B` share a field name but differ elsewhere — removing either ONE alone leaves it correctly refused; both had to be removed together to produce a wrong accept. Once both are gone: `structure A {x,y:UInt64}`, `structure B {x,z:UInt64}`, `b : B := ⟨1,2⟩`, `a : A := {b with x := 99}`, `def readY (a:A) := a.y`, `readY a` — **wrongly accepted, returns `2`**, which is `b.z` read through the wrong field slot (`A`'s raw 2-word layout happens to coincide with `B`'s); real Lean rejects the construction outright ("Fields missing: `y`"), confirmed directly. A simpler version of the test (reading the mismatched field straight off `a` rather than through a separately-typed function argument) does NOT show the bug even with both checks removed, because nano's environment still tracks the update-expression's real type as `B` throughout, so a direct `a.y` naturally fails on `B`'s own row — the hole only appears once the mis-ascribed value crosses into a context with its own independent type expectation (here, a function parameter declared `A`) | `planted_typspec/` (`mismatched.src`, `control.src`, `lean_reference.lean`, `README.md` — full repro steps); both lines read directly in `Nano/Lexer/TypSpec.lean` | no repair to nano (both real checks are currently in place and both independently sufficient); keep `planted_typspec/` as a standing regression test so a future change that weakens either line is caught, since this round shows neither line is provably redundant from reading the code alone — it took an actual combined mutation to find out one wasn't |
 
-Overall so far: no new wrong-accept found beyond the single, now fully-characterized `UInt64.<method>`
+Overall: no new wrong-accept found beyond the single, now fully-characterized `UInt64.<method>`
 class (confirmed to generalize to 10 method names, never to a wrong value); the struct-update gate
-turned out to need both of its two checks, found only by deliberately breaking each. The redone
-`DotSpec`/`PrjSpec` conversion audit is still outstanding — to be added here once it reports.
+turned out to need both of its two checks, found only by deliberately breaking each; the conversion
+audit, redone with controls, confirms real enforcement one layer further down than `TypSpec`'s own
+(admittedly loose) type codes. Everywhere else in this rewrite-before-types class is clean.
 
 # Round twelve (the coordinator's "WEIRD round six"): Nat `+ - * / %`, before release of `keep_round1_nat4`
 
