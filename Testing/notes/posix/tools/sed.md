@@ -1,0 +1,21 @@
+# sed (XCU sed; XCU 1.4; XBD 12)
+Theorem: `sed_correct`. Page read up to APPLICATION USAGE; XBD 9 NOT read. `unproved/sed2.lean` has most missing commands, without proof.
+
+- DONE `-n -E -e`, file operands as one stream; line, `$`, `/re/`, `\cREc` addresses, ranges, `!`; `;` and blanks between commands. `sed_correct`
+- DONE `d p q =`; `s` with any delimiter, `&`, `\1`..`\9`, newline in the new text, flags `g p n`.
+- OPEN `{ }`. `sed '/a/{p;p}'`. middle
+- OPEN `a i c`. `sed 'a\<newline>x'`. middle
+- OPEN `h H g G x`. `sed 'h;G'`. small
+- OPEN `n N P D`. `sed 'N;P;D'`. middle
+- OPEN `: b t`, `#` comments and `#n`. `sed ':a;b'`. middle
+- OPEN `y/a/b/`. small
+- OPEN `l`. small
+- OPEN `s` flag `i`. `sed s/A/x/i`. small
+- OPEN empty expression means the last one used. `sed '/a/s//x/'`. middle
+- OPEN back-references in the pattern. `sed 's/\(a\)\1/x/'`. large
+- OPEN `-f script_file`. `sed -f s f`. small once the launcher gives the file
+- SYSTEM `r`, `w`, `s///w`: files named inside the script.
+- OPEN (launcher, SONNET-POSIX) a file that cannot be read: message, go on, >0. `sed p nofile f`
+- OPEN 1.4 STDERR: a diagnostic for a wrong script or option. `sed k f` is silent. small
+- OPEN (launcher, SONNET-POSIX) unreadable stdin: message, >0. `sed p <&-`
+- PURPOSE input up to 1 MiB; C locale.
