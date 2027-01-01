@@ -60,3 +60,8 @@ For now a C program such as `vi` gets its file **whole**: the C library reads it
 
 ## 8. Paths (talked about with the owner, 2027-01-01; a proposal)
 A path is looked up ONCE, when a program gets its rights; from then on the program has the file, not the path, so a renamed folder cannot lead it to another file. No links to other paths (symbolic links) in the first version. What a path means has to stand in the spec; today it is our proved FAT32 reader.
+
+## 9. Safe mode: a folder is a partition (the owner's idea, 2027-01-01)
+"lock certain folders to certain disk regions in "safe" mode"; "so the folder is a disk partition". Certain folders (system, private, downloads) are each a partition with a file system of its own. "May read this folder" is then "may read these blocks", which is what the core proves today: no file system has to be trusted for it, and each folder may have another kind.
+Price: fixed sizes; a move between two of them is a copy and a delete; the list of partitions is changed by nobody but the trusted part (today: the table that is written on another computer, `limit` in spec/Sandbox.lean).
+Open: how the list names them (a path → a partition, as mounting does on Linux), and who may make a new one.
