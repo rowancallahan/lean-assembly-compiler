@@ -21,10 +21,8 @@ globs = ["Link.+"]
 name = "NanoRef"
 srcDir = "../.."
 roots = ["Nano", "Spec"]
-globs = ["Nano.Base.Enum", "Spec.Riscv", "Nano.Base.Riscv.Steps.SailEval",
-  "Nano.Base.Riscv.Steps.Regs", "Nano.Base.Riscv.Steps.Step", "Nano.Base.Riscv.Steps.GenRegs",
-  "Nano.Base.Riscv.Steps.MemStep", "Nano.Base.Riscv.Direct.MemModel",
-  "Nano.Main.Prelude"]
+globs = ["Nano.+", "Spec.Riscv", "Spec.Alloc", "Spec.Top", "Spec.Machines", "Spec.RiscvMachine",
+  "Spec.Implements1", "Spec.Code", "Spec.Encode", "Spec.ArrCode", "Spec.Tree", "Spec.Ty", "Spec.Loader"]
 
 [[lean_lib]]
 name = "Box"
