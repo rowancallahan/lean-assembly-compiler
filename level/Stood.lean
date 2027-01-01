@@ -12,7 +12,7 @@ variable [Pr : Progs] [B : Boots] {X : Type _}
 variable {P : X → State MachineData → State MachineData} {phys : Nat} {src : Nat → List UInt8} {comp : Nat → CompiledA} {N : Nat → Real → Real → Prop} {s : X86KState} {d : Disks} {p : Nat → Real}
 /-- the reasons, along the run -/
 theorem reason_so (A : Believed P phys src comp N s) {m e : Nat} {t : Sys.State} {Z : Hist} {c : Cpu} {l : List _root_.Code.Ins} (le : Z.le (so p m e)) (I : Is (p e).cpu l c) (h : Because (Z := Z) t c.mem) : Reason src comp p m e t := by
-  rcases h with h | ⟨i, h⟩ | ⟨k, n, h1, h2, h3, h4⟩ | h
+  rcases h with h | ⟨i, h⟩ | ⟨k, n, h1, h2, h3, _, h4⟩ | h
   · exact .inl (le.1 h)
   · exact .inr (.inl ⟨i, le.2.1 i h⟩)
   · rw [← I.mem] at h3 h4; rcases h4 with h4 | ⟨h4, h5⟩

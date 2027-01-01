@@ -10,8 +10,10 @@ open _root_.Code (Ins)
 variable [P : Progs] [F : Firm]
 /-- **`sys` itself asks for something that the base does not do**: among the records of its round there is one that is no order (`sys` ends the machine with such a one, number 7), or one for a disk that is not there or is a partition, or for a place outside of its memory. This is a matter of `t` and of the list of disks alone -/
 def Refuses (t : Sys.State) : Prop := ∃ (o r : List UInt8), (Sys.m t.next = o ++ r) ∧ (o.length % 16 = 0) ∧ (r ≠ []) ∧ ((Odd r) ∨ (Ill (Z := ⟨False, fun _ => False, fun _ => False⟩) r) ∨ (∀ q ∈ Code.kinds, q.1 ≠ nat4 r 12))
+/-- in the round `t`, behind the records `o`, comes the one that runs program `k` on `n` bytes, and the memory is `m` then -/
+def Calls3 (t : Sys.State) (k n : Nat) (m : Sys.Mem) : Prop := ∃ (o r : List UInt8) (D : Disks), (Sys.m t.next = o ++ r) ∧ (o.length % 16 = 0) ∧ (nat4 r 12 = 3) ∧ (nat4 r 0 = k) ∧ (nat4 r 4 = n) ∧ (Sys.Exec o t ⟨m, D, t.next⟩)
 /-- why the machine has stopped in the round `t`; `m`: its memory then. The third: its last order was to run program `k` on `n` bytes, and the program gave up; or it gave nothing, which only the two that check the tables at the start can do -/
-def Because [Z : Hist] (t : Sys.State) (m : Mem) : Prop := (Z.sick) ∨ (∃ (i : Nat), Z.gone i) ∨ (∃ (k n : Nat), (k < 6) ∧ (n ≤ 1048576) ∧ (Order m k n) ∧ ((P.poor k (slice (view m) 0 n)) ∨ ((k = 4 ∨ k = 5) ∧ (P.sem k (slice (view m) 0 n) = [])))) ∨ (Refuses t)
+def Because [Z : Hist] (t : Sys.State) (m : Mem) : Prop := (Z.sick) ∨ (∃ (i : Nat), Z.gone i) ∨ (∃ (k n : Nat), (k < 6) ∧ (n ≤ 1048576) ∧ (Order m k n) ∧ (Calls3 t k n (view m)) ∧ ((P.poor k (slice (view m) 0 n)) ∨ ((k = 4 ∨ k = 5) ∧ (P.sem k (slice (view m) 0 n) = [])))) ∨ (Refuses t)
 variable {s t : Sys.State} {d : Disks} {c : Cpu} {o r : List UInt8} {p : Nat}
 theorem because [Z : Hist] {m' : Mem} (b : Sys.Start s) (h : Head s d c t o r p) (ne : r ≠ []) (e : Ends r c.mem m') : Because t m' := by
   have l16 : 16 ≤ r.length := by have := h.even'; have := List.length_pos_iff.2 ne; omega
@@ -21,7 +23,7 @@ theorem because [Z : Hist] {m' : Mem} (b : Sys.Start s) (h : Head s d c t o r p)
   · by_cases q : Odd r
     · exact no (.inl q)
     · have q' : ¬ (6 ≤ nat4 r 0 ∨ 1048576 < nat4 r 4) := fun w => q (.inr (.inr (.inr (.inr ⟨k3, w⟩))))
-      refine .inr (.inr (.inl ⟨nat4 r 0, nat4 r 4, by omega, by omega, u, ?_⟩)); rw [v]
+      refine .inr (.inr (.inl ⟨nat4 r 0, nat4 r 4, by omega, by omega, u, by rw [v]; exact ⟨o, r, d, h.whole, h.even, k3, rfl, rfl, h.done⟩, ?_⟩)); rw [v]
       rcases e with e | e
       · exact .inl e
       · refine .inr ⟨?_, e⟩

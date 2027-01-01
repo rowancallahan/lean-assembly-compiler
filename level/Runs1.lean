@@ -240,7 +240,7 @@ theorem opened_mine (q0 : Prop) {b t : Sys.State} (S : Sys.Start b) (pu : Put1 b
   ⟨fun _ _ => trivial, fun _ _ => trivial, fun {d c o r p j} H hj k9 Rt => by
     obtain ⟨a, b⟩ := H.cells S k9; exact ⟨j, hj, rfl, rfl, Rt, b.trans pu.2, a.trans pu.1⟩, fun {d c o r p} H k => no.elim id fun no => (no o r H.whole H.even k).elim⟩
 /-- the machine has stopped in the round `t`: its last order was to run program `k`, and that gave up, or gave nothing (only 4 and 5 can); or `sys` asked for what there is not. That the disk failed or went away is not among the reasons here -/
-def Halted (t : Sys.State) (r : Real) : Prop := (Stopped r) ∧ ((∃ (k n : Nat), (k < 6) ∧ (n ≤ 1048576) ∧ (Order (memOf r.cpu) k n) ∧ ((P.poor k (Base.slice (view (memOf r.cpu)) 0 n)) ∨ ((k = 4 ∨ k = 5) ∧ (P.sem k (Base.slice (view (memOf r.cpu)) 0 n) = [])))) ∨ (Refuses t))
+def Halted (t : Sys.State) (r : Real) : Prop := (Stopped r) ∧ ((∃ (k n : Nat), (k < 6) ∧ (n ≤ 1048576) ∧ (Order (memOf r.cpu) k n) ∧ (Calls3 t k n (view (memOf r.cpu))) ∧ ((P.poor k (Base.slice (view (memOf r.cpu)) 0 n)) ∨ ((k = 4 ∨ k = 5) ∧ (P.sem k (Base.slice (view (memOf r.cpu)) 0 n) = [])))) ∨ (Refuses t))
 theorem halted {t : Sys.State} {Z : Hist} {l : List Ins} {c : Cpu} (G : Goes1 (Puts (S := mine False)) K p m e) (le : Z.le (so p m e)) (o : Over l c) (I : Is (p e).cpu l c) (h : Because (Z := Z) t c.mem) : Halted t (p e) := by
   refine ⟨⟨l, c, o, I⟩, ?_⟩; rw [show memOf (p e).cpu = c.mem from I.mem]
   rcases h with h | ⟨i, h⟩ | h | h
