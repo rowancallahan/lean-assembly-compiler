@@ -114,6 +114,8 @@ theorem prog_word (m : Bytes) (P : BitVec 64) (x : Fin 32 → BitVec 64) (mepc m
 
 /-- What the state holds that `down` leaves, for whoever wants to run the program from it. -/
 structure Entered (t : St) (a : A) (B : Nat) (P lo hi pc0 : BitVec 64) : Prop where
+  /-- the registers that the system never writes are as they were before the way down -/
+  rest : ∀ r, Kept r → t.regs.get? r = a.rest r
   priv : t.regs.get? .cur_privilege = some .User
   hart : t.regs.get? .hart_state = some (.HART_ACTIVE ())
   misa : t.regs.get? .misa = some 0x800000000014112F#64
@@ -225,12 +227,17 @@ theorem box_trip_via [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s
             (off, val) ∈ progWords (xval w.regs) mepc cause mtval →
             Word a'.mem (P + BitVec.ofNat 64 off).toNat val) ∧
           (∀ x, (x < lo.toNat ∨ hi.toNat ≤ x) → (x < P.toNat ∨ P.toNat + 400 ≤ x) →
-            a'.mem[x]? = t.mem[x]?) := by
+            a'.mem[x]? = t.mem[x]?) ∧
+          /- exactly what the way back left: memory is the program's but for `P`, `a0` the cause -/
+          (∀ cause mepc mtval, w.regs.get? .mcause = some cause → w.regs.get? .mepc = some mepc →
+            w.regs.get? .mtval = some mtval →
+            a'.mem = saveProg w.mem P (xval w.regs) mepc cause mtval ∧ a'.x 10 = cause) ∧
+          (∀ r, Kept r → z.regs.get? r = w.regs.get? r) := by
   obtain ⟨t, sv, down, box, pc, regs, tvec, medeleg, mideleg, scratch, satp, senv, cmp, mem,
-    ⟨mt, mstat, sxlt, fs, vs, mtk⟩, here, ⟨mci, mic, pmar⟩, cfg, pa, menv, msec, misa, htif, ⟨ip, hip, mtip⟩, ⟨mi, hmi, mtie⟩, hart, elpt, hcau⟩ :=
+    ⟨mt, mstat, sxlt, fs, vs, mtk⟩, here, ⟨mci, mic, pmar⟩, cfg, pa, menv, msec, misa, htif, ⟨ip, hip, mtip⟩, ⟨mi, hmi, mtie⟩, hart, elpt, hcau, hkept⟩ :=
     down_via m
   have entered : Entered t a B P lo hi pc0 :=
-    { priv := box.user, hart := hart, misa := misa,
+    { rest := hkept, priv := box.user, hart := hart, misa := misa,
       mstatus := ⟨mt, mstat, box.noMPRV mt mstat, sxlt, fs, vs⟩, mideleg := mideleg,
       medeleg := medeleg, mip := ⟨ip, hip, mtip⟩, mie := ⟨mi, hmi, mtie⟩, here := here,
       mcountinhibit := mci, minstretcfg := mic, elp := elpt,
@@ -303,7 +310,8 @@ theorem box_trip_via [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s
       mscratch := P, mtvec := BitVec.ofNat 64 (B + 4 * 78), medeleg := 0#64, mideleg := 0#64,
       satp := 0#64, senvcfg := sv, mepc := mepc, mcause := cause, mtval := mtval,
       mtime := mtime, mtimecmp := a.mtime + a.x 13, cfg := openCfg8 a.cfg,
-      pa := openPa a.pa lo hi, tlb := tlb, mip := mip, mie := mie }
+      pa := openPa a.pa lo hi, tlb := tlb, mip := mip, mie := mie,
+      rest := fun r => w.regs.get? r }
   have rep : Rep w a' := by
     refine ⟨⟨⟨off.1.1, off.2, get _ (by simp [rightsRegs]) _ misa, hms, mie0, mprv0, sxl,
       get _ (by simp [rightsRegs]) _ mci, get _ (by simp [rightsRegs]) _ mic,
@@ -316,7 +324,7 @@ theorem box_trip_via [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s
       get _ (by simp [rightsRegs]) _ satp, get _ (by simp [rightsRegs]) _ senv, hmepc, hcause,
       hmtval, hmtime, cmpw, get _ (by simp [rightsRegs]) _ cfg,
       get _ (by simp [rightsRegs]) _ pa, get _ (by simp [rightsRegs]) _ menv, htlb, hmip, hmie,
-      held .mcounteren (by simp), held .nextPC (by simp)⟩, hpc⟩
+      held .mcounteren (by simp), held .nextPC (by simp), fun _ _ => rfl⟩, hpc⟩
   have off16 : ∀ i < 16, a.cfg[i]! = 0#8 := fun i h => m.off i (by omega)
   have lo4 := four m.lo4
   have hi4 := four m.hi4
@@ -378,7 +386,8 @@ theorem box_trip_via [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s
     exact hw
   refine ⟨z, _, noLoss, up, rz, rfl, ?_, rfl, mie0, msk, rz.1.mach.priv,
     closed, mpp,
-    ⟨cause, mepc, mtval, hcause, hmepc, hmtval, words⟩, fun x h1 h2 => ?_⟩
+    ⟨cause, mepc, mtval, hcause, hmepc, hmtval, words⟩, fun x h1 h2 => ?_,
+    fun c e t c1 e1 t1 => ?_, fun r kr => rz.1.rest r kr⟩
   · intro reg off h
     simp only [List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at h
     rcases h with ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ |
@@ -393,6 +402,12 @@ theorem box_trip_via [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s
     unfold saveProg
     simp (discharger := decide) only [outside]
     exact out x h1
+  · cases hcause.symm.trans c1
+    cases hmepc.symm.trans e1
+    cases hmtval.symm.trans t1
+    refine ⟨rfl, ?_⟩
+    simp [upRegs, upd]
+    rfl
 
 /-- (from `box_trip_via`) The whole trip. From `MStart`: 78 instructions into the box. Then, whenever the program's run
 leaves User mode (a trap or an
@@ -426,7 +441,7 @@ theorem box_trip [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s : S
     have d := UserRun.devices run box.noMPRV box.region box.away
     exact ⟨run.last, run.rights, c.2.1, c.2.2, c.1, run.present, UserRun.noLoss run,
       d _ (by simp [devRegs]), box.away.move d⟩
-  obtain ⟨z, a', _, up, rest⟩ := next u w ran one left
-  exact ⟨z, a', up.steps, rest⟩
+  obtain ⟨z, a', _, up, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, _⟩ := next u w ran one left
+  exact ⟨z, a', up.steps, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩
 
 end Restricted

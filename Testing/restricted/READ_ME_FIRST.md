@@ -1,31 +1,25 @@
 # Read me first
 
-**Treat as empty until NanoDoes is shown true** (`nano`'s side, branch `keep_round1_boxlink`).
-`NanoDoes` was false for the image (it did not give the register `pmpaddr_n`), so `safety`,
-`one_round` and the timer results said nothing. That premise is added; nothing yet shows that no
-other is missing.
+**REST ON `NanoDoes`, WHICH IS NOT YET PROVED.** Until it is, treat both promises as unshown.
 
-Proved: `theorem safety : Safety image` (`Restricted/KernelSafe.lean`). Whatever the program does,
-no block outside its write rights changes, the kernel never reaches `panic`, and in Machine mode
-there is always a next step. While the program runs, time may pass at any moment (`Step.time`:
-`mtime`, `mcycle`, `mip` take any values), so a run that the timer ends is covered. In Machine mode
-the clock still stands still.
+Two main promises, stated together in `Restricted/Headline.lean`:
 
-**In our own code the clock stands still in the statement.** Why that loses nothing (argued, not
-proved): that code reads the clock at one place (`down`'s load of `mtime`), never `mcycle` or `mip`,
-and runs with MIE = 0. So a real run has the same registers and memory as a run of the statement
-whose clock jumped earlier, in User mode or at boot (`Boot` leaves `mtime`, `mcycle`, `mip` free).
-`python3 check_clock.py` checks the two facts about the image.
+**Safety** (`theorem safety`). Whatever the program does, at every moment: no block outside its
+write rights changes, and the kernel never gives up.
 
-Also proved: `theorem timer_fires` (`Restricted/KernelTimer.lean`). After `down`, `mie.MTIE` is set
-and `mtimecmp = mtime + slice`; from then on a running program with the timer bit set traps at its
-next step and the processor comes back to the caller. `tick_alarm`: the model's `tick_clock` that
-reaches `mtimecmp` sets that bit.
+**Serves** (`theorem serves`). Whenever the program comes back:
+1. Not by a system call (fault, breakpoint, illegal instruction, time limit): the run ends, nothing
+   changes.
+2. Exit: the run ends, nothing changes.
+3. Allowed read: the block is in the program's memory, answer 0. If the disk fails: EIO.
+4. Allowed write: the block holds the bytes, no other block changes, answer 0. If the disk fails:
+   EIO, and that block may hold anything.
+5. Refused (no right to the block): EACCES, nothing changes.
+6. Print: exactly those bytes reach the screen.
+7. Anything else: an error, nothing changes.
 
-Not proved about the timer:
-- a program in `wrs` wait;
-- that user instructions leave `mtime` alone (so no bound in ticks);
-- `killed` itself (the kernel's half is `one_round`'s non-call-8 branch).
+Not promised: that the disk ever succeeds, or how long anything takes.
+`./headline_pin.sh` fails if the text of these statements changes.
 
 Also proved: `theorem one_round` (`Restricted/KernelOneRound.lean`). From the moment the program
 gives the processor back, every run gets to the top of the loop again or to the end, and the disk,
@@ -37,8 +31,9 @@ What is printed is not covered yet; `Alike` will.
 | file | lines | what |
 |---|---|---|
 | `Box/Interface.lean` | 124 | rights, requests, what the box should do (`Promise`, `Serves`) |
-| `Restricted/Kernel.lean` | 219 | driver contracts, `Step`, `NanoDoes`, `Boot`, `Fits`, `Safety` |
-| `Restricted/KernelOneRound.lean` | 60 lines to the end of `one_round`'s statement | `First`, `one_round` |
+| `Restricted/Headline.lean` | 122 | the main statements |
+| `Restricted/Kernel.lean` | 184 | driver contracts, `Step`, `NanoDoes`, `Boot`, `Fits` |
+| `Restricted/KernelOneRound.lean` | to the end of `one_round`'s statement | `one_round` |
 
 ## Assumed
 1. The Sail model is the processor: QEMU and any chip behave as it does, with one hart.

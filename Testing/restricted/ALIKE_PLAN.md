@@ -1,23 +1,28 @@
-# Plan for `Alike`. Steps 1 and 2 are done; `Alike` itself is not proved.
+# Plan for `Alike`. Not proved. The statement is being rewritten (SAMESTART).
 
-The adapter's `enter` is to be: take the registers at reset, the saved registers and the window;
-build the state at the program's first instruction; run until it leaves User mode. Steps:
+Old `Alike.is_the_box` is false: the timer can stop the program after any number of instructions,
+and the adapter is chosen before the run. The new statement compares two executions with the same
+schedule of time. Names: "what the program can see" is `Agree lo hi` (`Restricted/Keeps.lean`).
 
-1. **Contracts.** The drivers and `NanoDoes` must also leave the model's state that is not in a
-   register or in memory (`choiceState`, `tags`, `cycleCount`, `sailOutput`). Today they say nothing
-   of it, and the program's run could depend on it. A stronger assumption; true of the drivers.
-   DONE: `SameHidden` in `Returns` and `InitDoes`.
-2. **`UserSame`** (`Restricted/AlikePlan.lean`), the biggest lemma. `same_run` gives it for the
-   same arguments of `try_step`. New: other arguments. `wfi` is illegal from User, but `wrs` leaves
-   a User hart waiting, and the arguments decide when it wakes. So the two runs agree up to
-   waiting: compare the ends, not the step counts. Needs `LocalHooks`.
-   DONE: `userSame` (`Restricted/AlikeUser.lean`). With time passing: `sched_of`, `sched_same`
-   (`Restricted/AlikeTime.lean`): every run has a schedule (the clock values and where they come
-   between instructions), and two runs under the same schedule end alike.
-3. **The state at the program's first instruction** is a function of the reset registers and the
-   saved registers: a new clause "every other register is as at reset", carried through the kernel,
-   `decide` and the drivers, as the `Trapped` clause is.
-4. **The adapter**, by choice of a run; `Good.alike` and `Good.sized` from 2.
-5. **`is_the_box`**: induction over the rounds, with `one_round` for the kernel's half.
+| # | lemma | who | state |
+|---|---|---|---|
+| 1 | the headline, two executions with one schedule | SAMESTART | to be shown first |
+| 2 | `userSame`, `sched_of`, `sched_same`: states that agree, one schedule, ends agree | here | proved |
+| 3 | at the program's first instruction the two states agree (all registers, the window) | SAMESTART | open |
+| 4 | (dropped: both machines start with equal registers, and `same_step` keeps them equal) | | |
+| 5 | from ends that agree, `up` gives the premises of 6: same saved registers, window, `a0` | here | proved (`up_alike`, `AlikeUp.lean`) |
+| 6 | `round_alike`: one round of the kernel, two machines | here | proved |
+| 7 | up to the first round: both machines get to the top of the loop alike | SAMESTART | open |
+| 8 | induction over the rounds: `learns_of_turns` (`AlikeRounds.lean`), from `Turns` and a first path | here | proved |
+| 9 | paths: the states on the kernel's way are in Machine mode and end no round (`Path`) | to agree | open |
+| 10 | the kernel has `Turns`: `trap`, `again`, `halted`, from 3, 5, 6, 9 | here | open |
 
-2 and 3 are the work.
+`Turns.trap`, `.again`, `.halted` and the first path are what is left of the headline.
+
+3 needs the same registers at reset in both machines: `Agree` asks every register to be equal.
+All of it takes `NanoDoes`, not yet shown.
+
+Done before: the drivers need no stronger contract (`choiceState`, `tags` are `Unit`; `cycleCount`
+and `sailOutput` were taken out of `Agree`). Details of 2: `wrs` leaves a User hart waiting, and
+`try_step`'s arguments decide when it wakes, so ends are compared, not step counts. Needs
+`LocalHooks`.

@@ -161,7 +161,8 @@ theorem top_of_start {u program} {x c : Mc} (b : Boot image u program x) (fit : 
       q ≠ .minstret_increment ∧ q ≠ .mtvec) =>
     keep q c1.1 c1.2.1 c1.2.2.1 c1.2.2.2.1 c1.2.2.2.2.1 c1.2.2.2.2.2
   have rep : Rep c.s a' :=
-    ⟨{ mach := mh, x := fun _ => rfl, mem := rfl
+    ⟨{ rest := fun q kq => k q ⟨kq.not_x, (kq.ne .PC (by decide)), (kq.ne .nextPC (by decide)), (kq.ne .minstret (by decide)), (kq.ne .minstret_increment (by decide)), (kq.ne .mtvec (by decide))⟩ _ (r.1.rest q kq)
+       mach := mh, x := fun _ => rfl, mem := rfl
        mscratch := k _ (by decide) _ r.1.mscratch
        mtvec := h.mtvec
        medeleg := k _ (by decide) _ r.1.medeleg
