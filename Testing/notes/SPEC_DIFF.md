@@ -1,6 +1,6 @@
 # What changes in Spec: the whole difference
 
-Compared with `7c6dc6945` (keep_round1_lists): `Spec/`, `Testing/x86/Spec/`, the headline files in `Main/` and `headline_statements.txt`. Nothing else in them changes
+Compared with `7c6dc6945` (keep_round1_lists): `Spec/`, `Testing/x86/Spec/`, the headline files in `Main/`, `headline_statements.txt`, and `Nano/Expr/EntrySrc.lean` (the word `Finishes` of the headline). Nothing else in them changes
 (this file is made from `git diff`, and every changed line stands here once; only the check sums in `Spec/FROZEN.sha256` are left out).
 
 "Can be met" names a proved theorem that such a case exists. "Planted" names a proved theorem that a wrong version is refused.
@@ -43,7 +43,9 @@ The start condition now asks only that the return address lies in none of the ca
 +      KeptRegisters machine startState finishState ∧ machine.configured finishState
 -    ∃ finishState, Runs machine startState finishState ∧
 -      (machine.observe finishState).programCounter = call.returnAddress ∧
+-      (machine.observe finishState).register machine.mapping.status ≠ oomFlag ∧
 +    ∃ finishState, RunsTo machine call.returnAddress startState finishState ∧
++      (machine.observe finishState).register machine.mapping.status = 0 ∧
 -      KeptRegisters machine startState finishState ∧ machine.configured finishState ∧
 -      Halted machine finishState
 +      KeptRegisters machine startState finishState ∧ machine.configured finishState
@@ -53,7 +55,9 @@ The start condition now asks only that the return address lies in none of the ca
 # Spec/Loader.lean
 -    ∃ finishState, Runs machine startState finishState ∧
 -      (machine.observe finishState).programCounter = call.returnAddress ∧
+-      (machine.observe finishState).register machine.mapping.status ≠ oomFlag ∧
 +    ∃ finishState, RunsTo machine call.returnAddress startState finishState ∧
++      (machine.observe finishState).register machine.mapping.status = 0 ∧
 -      KeptRegisters machine startState finishState ∧ machine.configured finishState ∧
 -      Halted machine finishState
 +      KeptRegisters machine startState finishState ∧ machine.configured finishState
@@ -65,7 +69,7 @@ The start condition now asks only that the return address lies in none of the ca
 +      KeptRegisters machine startState finishState ∧ machine.configured finishState
 ```
 
-In the four statements, the one word `RunsTo` stands for three lines: it ran, it is at the return address, it cannot go on.
+In the four statements, the one word `RunsTo` stands for three lines: it ran, it is at the return address, it cannot go on. (The lines with `status` are section 5.)
 
 ```diff
 # Spec/Alloc.lean
@@ -76,7 +80,8 @@ In the four statements, the one word `RunsTo` stands for three lines: it ran, it
 -(5) the finish state is Halted -/
 +(5) the run ends when it arrives at the return address for the first time -/
 -the output block and the work block may change, (5) the finish state is Halted -/
-+the output block and the work block may change, (5) the run ends when it arrives at the return address for the first time -/
++the output block and the work block may change, (5) the run ends when it arrives at the return address for the first time,
++(6) the right output is reported as success: 0, also for an empty output -/
 ```
 
 Comment only. The two `Weak` statements keep their old wording: they are weaker on purpose and follow from the others.
@@ -292,7 +297,34 @@ The line above as Lean prints it, compared by every gate. It protects only the l
 * Can be met: those three theorems; `compileC_ends`, `compileNano_ends`, `compileNanoX86_ends` (each program really runs in that memory and ends with its answer).
 * Planted: `refuses_all_out`, `any_code_out` (the two empty compilers above), `..._wrong_refused` (a wrong meaning beside a text), `planted_copy` (a tenth of the memory per byte is not enough).
 
-## 5. The headline files
+## 5. A right answer reports success: status 0
+
+The owner, 2027-01-01: "yes a right answer must report success if it is able to do it with no issues". Until now a right answer could come with any number except the one for out of memory: with -34, say, or with the 1 that the compiler gave for an empty output. Now the status of a right answer is 0, also when the output is empty.
+
+The lines stand in section 1, in `CompileCorrect` and `CompileCorrectLoaded`: `status ≠ oomFlag` became `status = 0`, with the comment (6). The two `Weak` statements keep the old words and follow from the new ones.
+
+```diff
+# Nano/Expr/EntrySrc.lean
+-returns, without the out-of-memory flag, `v` in the output block and its length in the length register, every other
+-byte outside the output prefix and the work block unchanged, the kept registers kept, the machine configured, and halted (no step at the finish).
++returns, reports success (status 0), `v` in the output block and its length in the length register, every other
++byte outside the output prefix and the work block unchanged, the kept registers kept, the machine configured, for the first time.
+-  Runs machine startState finishState ∧
+-    (machine.observe finishState).programCounter = call.returnAddress ∧
+-    (machine.observe finishState).register machine.mapping.status ≠ oomFlag ∧
++  RunsTo machine call.returnAddress startState finishState ∧
++    (machine.observe finishState).register machine.mapping.status = 0 ∧
+-    KeptRegisters machine startState finishState ∧ machine.configured finishState ∧ Halted machine finishState
++    KeptRegisters machine startState finishState ∧ machine.configured finishState
+```
+
+`Finishes` is the word the headline uses for "the run ends with this output". **The headline's text does not change, but its meaning does, one level down**: the same two changes, `RunsTo` and status 0.
+
+* Can be met: `compileC_ends`, `compileNano_ends`, `compileNanoX86_ends` (section 4) say `status = 0`.
+* Planted: `compileC_right_must_say_0`, `compileNano_right_must_say_0`, `compileNanoX86_right_must_say_0`: "the right output with -34", "with -12" and "with 1" are false.
+* A consequence outside Spec: a compiler that refuses a program ends with status 0 and length 0. The runners for tests say `nano: program refused` there and exit with 4.
+
+## 6. The headline files
 
 ```diff
 # Main/CleanStop.lean
@@ -313,14 +345,19 @@ The line above as Lean prints it, compared by every gate. It protects only the l
 +    (h2 : RunsTo machine address startState end2) : end1 = end2 := h1.unique h2
 ```
 
-The end that a theorem gives is the end the caller sees: said with the first arrival, not with "cannot go on".
+The end that a theorem gives is the end the caller sees: said with the first arrival, not with "cannot go on". `endsWith_finishes` is shorter: `EndsWith` and `Finishes` now say the same.
 
 ```diff
 # Main/CleanStop.lean
+-    (Finishes machine startState call out finishState) ∧
+-      (((machine.observe finishState).register machine.mapping.status = 0) ∨
+-        ((machine.observe finishState).register machine.mapping.status = 1)) := by
 -  obtain ⟨r, pc, st, rest⟩ := h
 -  refine ⟨⟨r, pc, by rw [st]; exact ok_ne_oom out, rest⟩, ?_⟩
-+  obtain ⟨r, st, rest⟩ := h
-+  refine ⟨⟨r, by rw [st]; exact ok_ne_oom out, rest⟩, ?_⟩
+-  rw [st]; split
+-  · exact .inr rfl
+-  · exact .inl rfl
++    Finishes machine startState call out finishState := h
 ```
 
 A step of a proof; no statement changes.
@@ -342,7 +379,7 @@ Comment only.
 -* `nano_outcome_full`: the same as one list of ends, each with its state; an output longer than its block is a clean stop with status −3.
 +* `nano_outcome_full`: the same as one list of ends, each with its state; an output longer than its block is a clean stop with status −34.
 -/-- a normal end is what the headline calls `Finishes`; its status is 0 or 1, so none of −1, −2 and −3 -/
-+/-- a normal end is what the headline calls `Finishes`; its status is 0 or 1, so none of −12, −105 and −34 -/
++/-- a normal end is what the headline calls `Finishes`; its status is 0, so none of −12, −105 and −34 -/
 -semantics stops at the buffer capacity on this input (`NoCap` fails), then the run returns to the caller with status −2
 +semantics stops at the buffer capacity on this input (`NoCap` fails), then the run returns to the caller with status −105
 -returns to the caller with status −1 and output length 0. It changes no byte outside the work block, so the output
@@ -352,8 +389,10 @@ Comment only.
 +* it has too little work memory, and stops cleanly with status −12;
 +* it hits the buffer capacity, and stops cleanly with status −105;
 -  the run ends with `out` there and status 0 or 1 (`EndsWith`, `endsWith_finishes`). If not, it stops cleanly with status −3: the output block is as before.
-+  the run ends with `out` there and status 0 or 1 (`EndsWith`, `endsWith_finishes`). If not, it stops cleanly with status −34: the output block is as before.
++  the run ends with `out` there and status 0 (`EndsWith`, `endsWith_finishes`). If not, it stops cleanly with status −34: the output block is as before.
+-/-- **THE RIGHT ANSWER OR A VISIBLE STOP.** Every correctly started run returns to the caller, and either ends with the output that main denotes and status 0 or 1,
 -or stops cleanly with no output: with status −3 if the output is longer than its block, else with status −2 or −1. No case is left open. -/
++/-- **THE RIGHT ANSWER OR A VISIBLE STOP.** Every correctly started run returns to the caller, and either ends with the output that main denotes and status 0,
 +or stops cleanly with no output: with status −34 if the output is longer than its block, else with status −105 or −12. No case is left open. -/
 -/-- **every run, where no list can be full**: `nano_outcome` without the case of status −2 -/
 +/-- **every run, where no list can be full**: `nano_outcome` without the case of status −105 -/
@@ -401,7 +440,8 @@ Comments only: the new numbers.
 
 The headline theorems keep their words. The words `StartCorrect`, `Finishes`, `StopsWith` and `EndsWith` in them now have the new meaning: `RunsTo`, without `Halted`.
 
-## State when this was written (2027-01-01, 01:00 UTC)
+## State when this was written (2027-01-01, 03:45 UTC)
 
 * Everything here stands complete in a local commit; no file under Spec is changed on a pushed branch.
-* The long builds with the final lines are running. Before the new numbers and the wider section 3, sections 1, 2 and 4 and the narrower 3 were proved for the release compilers of all three machines, and `CompileServes` with its witnesses for RISC-V.
+* Proved with exactly these lines: the headline and the theorems about clean stops (`Main/`), x86-64, ARM.
+* Still running with exactly these lines: RISC-V, the root library, the start witnesses, and the theorems named above under "Can be met" and "Planted" that stand in `Testing/membound`.
