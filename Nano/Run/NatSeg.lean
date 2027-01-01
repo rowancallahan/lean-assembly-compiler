@@ -203,7 +203,7 @@ theorem nat_addi (S : A64SemN M X W) {K : LayW} {C : List J} {I : Img} {s0 : M.S
 /-- **the return to the host**: `br x30` -/
 theorem nat_ret (S : A64SemN M X W) {K : LayW} {C : List J} {I : Img} {s0 : M.State} {pc : Nat} {st : CallProbe.St}
     {s : M.State} (hl : (natTarget M X W NatV).lay K C I) (hR : (natTarget M X W NatV).Rel K C I s0 (pc, st) s)
-    (v0 : I.vis pc) (hc : C[pc]? = some (.jalr 0 1)) (_h4 : (st.x 1).toNat % 4 = 0) :
+    (v0 : I.vis pc) (hc : C[pc]? = some (.jalr 0 1)) (_h4 : (st.x 1).toNat % M.returnAlignment = 0) :
     ∃ s', Runs M s s' ∧ (M.observe s').programCounter = st.x 1 ∧
       (∀ r, (M.observe s').register r = (M.observe s).register r) ∧
       (M.observe s').memory = (M.observe s).memory ∧ M.configured s' := by

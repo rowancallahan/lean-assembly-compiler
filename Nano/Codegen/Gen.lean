@@ -6,7 +6,7 @@ base (read-only: [a2] = caller ra, [a2+8] = caller s0, heap from a2+16).  A def:
 then `jal ra`; the callee pushes ra, s0, sets s0, reserves the locals; slot k < npw at s0+16+8(npw-1-k), slot k ≥ npw at
 s0-8(k-npw+1); the result (nres words) is copied down over the args, t6 just below it.  Fuel loops: fuel = slot 0,
 `CONTINUE` = compute the whole new state, then commit, then jump to the head.  Word 0 jumps to the start code; words
-1–5 = out of memory (a0 = −1), 6–10 = capacity (a0 = −2).  Any unsupported form, frame over 250 words or jump beyond
+1–5 = out of memory (a0 = −12), 6–10 = capacity (a0 = −105).  Any unsupported form, frame over 250 words or jump beyond
 ±1 MiB ⇒ the EMPTY output. -/
 import Nano.Main.Chain
 set_option linter.unusedVariables false
@@ -30,8 +30,9 @@ def g_255 : UInt64 := 255
 def g_1023 : UInt64 := 1023
 def g_4095 : UInt64 := 4095
 def g_901 : UInt64 := g_0 - 1
-def g_902 : UInt64 := g_0 - 2
-def g_903 : UInt64 := g_0 - 3
+def g_912 : UInt64 := g_0 - 12
+def g_934 : UInt64 := g_0 - 34
+def g_9105 : UInt64 := g_0 - 105
 def g_908 : UInt64 := g_0 - 8
 def g_999 : UInt64 := 2097152
 /-- 2^63: the bias of the signed compare idiom `b + 2^63 < a + 2^63` (A2') -/
@@ -80,6 +81,9 @@ def g20 (r o : Buf) (p : UInt64) : Buf × Buf :=
 
 /-- push t0 on the expression stack -/
 def g21 (o : Buf) : Buf :=
+  g83 (g83 o (g10 31 31 g_908)) (g12 5 31 0)
+/-- the same with the question for room: only in the routine that takes a block -/
+def g84 (o : Buf) : Buf :=
   let h := bsize o;
   g83 (g83 (g83 (g83 o (g10 31 31 g_908)) (g4 7 31 30 8)) (g13 0 (h + 2) 1)) (g12 5 31 0)
 /-- li's pieces after the first: `slli d d 11; addi d d piece` for the 11-bit pieces of v below bit b, top first -/
@@ -146,16 +150,16 @@ def g31 (o : Buf) (p : UInt64) : Buf :=
   let o1 := g83 o w;
   let o2 := (if p == 9 then g83 (g83 (g83 o1 (g1 1 5 6 6 6)) (g1 0 5 6 6 6)) (g1 0 0 5 5 6) else o1);
   g83 o2 (g12 5 31 0)
-/-- `+` 11, `-` 12, `*` 13 on Nats: right operand to t1, left to t0, popped to one place.  A result of 2^64 or more: a0 = −4 and on to word 2, the exit's rest.
+/-- `+` 11, `-` 12, `*` 13 on Nats: right operand to t1, left to t0, popped to one place.  A result of 2^64 or more: a0 = −75 and on to word 2, the exit's rest.
 `+`: the wrapped sum is below t1; `-`: t0 := t1 first if t0 is below it; `*`: the wrapped product / t0 is below t1 (`/` by 0 gives 2^64 − 1).  The result is in t0, too, as after every operator -/
-def g85 (o : Buf) (p : UInt64) : Buf :=
+def g87 (o : Buf) (p : UInt64) : Buf :=
   let o1 := g30 o 8;
   if p == 12 then g83 (g83 (g83 (g83 o1 (g4 7 5 6 8)) (g10 5 6 0)) (g1 32 0 5 5 6)) (g12 5 31 0)
   else
     let o2 := (if p == 11 then g83 (g83 o1 (g1 0 0 5 5 6)) (g4 7 5 6 16)
       else g83 (g83 (g83 o1 (g1 1 0 7 5 6)) (g1 1 5 14 7 5)) (g4 7 14 6 16));
     let h := bsize o2;
-    let o3 := g83 (g83 (g83 o2 (g10 10 0 4)) (g1 32 0 10 0 10)) (g13 0 (h + 2) 2);
+    let o3 := g83 (g83 (g83 o2 (g10 10 0 75)) (g1 32 0 10 0 10)) (g13 0 (h + 2) 2);
     g83 (if p == 11 then o3 else g83 o3 (g10 5 7 0)) (g12 5 31 0)
 /-- the prims (ISIZE 1, RD 2, LEN 3, PUT 4, BNEW 5, BSIZE 6, BGET 7, BSET 8, BPUSH 9) -/
 def g32 (o : Buf) (p u : UInt64) : Buf :=
@@ -163,7 +167,7 @@ def g32 (o : Buf) (p u : UInt64) : Buf :=
   else if p == 2 then
     g83 (g83 (g83 (g83 (g83 (g83 o (g11 6 31 0)) (g10 5 0 0)) (g4 7 6 29 12)) (g1 0 0 5 28 6))
       (g2 g_3 4 5 5 0)) (g12 5 31 0)
-  else if 10 < p then g85 o p
+  else if 10 < p then g87 o p
   else if p == 5 then g83 o (g13 1 (bsize o) 25)
   else if p == 6 then g83 (g83 o (g11 5 5 0)) (g12 5 31 0)
   else if p == 7 then
@@ -184,9 +188,9 @@ def g33 (p : UInt64) : UInt64 :=
 
 /-- the first words: jump to start, the out-of-memory and capacity stubs -/
 def g34a (o : Buf) : Buf :=
-  let o1 := g83 (g83 (g83 (g83 (g83 (g83 o 0) (g10 10 0 g_901)) (g10 11 0 0)) (g11 1 12 0)) (g11 8 12 8))
+  let o1 := g83 (g83 (g83 (g83 (g83 (g83 o 0) (g10 10 0 g_912)) (g10 11 0 0)) (g11 1 12 0)) (g11 8 12 8))
     (g2 g_103 0 0 1 0);
-  g83 (g83 (g83 (g83 (g83 o1 (g10 10 0 g_902)) (g10 11 0 0)) (g11 1 12 0)) (g11 8 12 8)) (g2 g_103 0 0 1 0)
+  g83 (g83 (g83 (g83 (g83 o1 (g10 10 0 g_9105)) (g10 11 0 0)) (g11 1 12 0)) (g11 8 12 8)) (g2 g_103 0 0 1 0)
 
 /-- a4 = the heap's start, a5 = the head of the free blocks of the smallest size, t2 = their room, 4 -/
 def g34h (o : Buf) : Buf := g83 (g83 (g83 (g83 o (g11 14 30 g_908)) (g1 32 0 14 30 14)) (g10 15 14 0)) (g10 7 0 4)
@@ -204,9 +208,9 @@ pushed and in t0 -/
 def g34c (o : Buf) : Buf :=
   let o1 := g83 (g83 (g83 (g83 (g34h o) (g11 5 15 0)) (g4 0 5 0 28)) (g1 0 0 5 5 14)) (g11 6 5 0);
   let o2 := g83 (g83 (g83 (g83 o1 (g12 6 15 0)) (g12 0 5 0)) (g13 0 0 13)) (g13 0 0 0);
-  let o3 := g83 (g83 (g83 (g83 (g83 o2 (g2 g_19 1 6 7 3)) (g10 6 6 16)) (g1 0 0 6 6 30)) (g4 7 31 6 8)) (g13 0 41 1);
-  let o4 := g83 (g83 (g83 (g83 o3 (g10 5 30 g_908)) (g12 0 5 0)) (g12 7 5 8)) (g10 30 6 0);
-  g83 (g21 (g83 (g83 o4 (g1 32 0 6 6 14)) (g12 6 30 g_908))) (g2 g_103 0 0 1 0)
+  let o3 := g83 (g83 (g83 (g83 (g83 o2 (g2 g_19 1 6 7 3)) (g10 6 6 2016)) (g1 0 0 6 6 30)) (g4 7 31 6 8)) (g13 0 41 1);
+  let o4 := g83 (g83 (g83 (g83 o3 (g10 5 30 g_908)) (g12 0 5 0)) (g12 7 5 8)) (g10 30 6 (g_0 - 2000));
+  g83 (g84 (g83 (g83 o4 (g1 32 0 6 30 14)) (g12 6 30 g_908))) (g2 g_103 0 0 1 0)
 
 /-- one number from the block x14 to the block x15, `d` bytes behind their starts -/
 def g34f (o : Buf) (d : UInt64) : Buf := g83 (g83 o (g11 11 14 d)) (g12 11 15 d)
@@ -231,25 +235,25 @@ def g34d (o : Buf) : Buf :=
 /-- the code before the defs -/
 def g34 (o : Buf) (u : UInt64) : Buf := g34d (g34e (g34c (g34b (g34a o))))
 
-/-- the start code: the word below the top of the work block holds the length of the output block (a4); work under 248 bytes ⇒ a0 = −1 at once; save ra/s0, registers, the empty heap (`g34d`), call main (def `d` at word `w`);
-an output longer than the output block ⇒ a0 = −3 and nothing is copied; else copy the output buffer's low bytes -/
+/-- the start code: the word below the top of the work block holds the length of the output block (a4); work under 248 bytes ⇒ a0 = −12 at once; save ra/s0, registers, the empty heap (`g34d`), call main (def `d` at word `w`);
+an output longer than the output block ⇒ a0 = −34 and nothing is copied; else copy the output buffer's low bytes -/
 def g35 (r o : Buf) (w : UInt64) : Buf × Buf :=
   let o1 := g83 (g83 (g83 o (g10 30 12 240)) (g2 g_19 5 31 2 3)) (g2 g_19 1 31 31 3);
-  let o2 := g83 (g83 (g83 (g83 (g83 o1 (g10 31 31 g_908)) (g4 7 31 30 16)) (g10 10 0 g_901)) (g10 11 0 0)) (g2 g_103 0 0 1 0);
+  let o2 := g83 (g83 (g83 (g83 (g83 o1 (g10 31 31 g_908)) (g4 7 31 30 16)) (g10 10 0 g_912)) (g10 11 0 0)) (g2 g_103 0 0 1 0);
   let o9 := g83 (g83 (g83 (g83 (g83 o2 (g12 14 31 0)) (g12 1 12 0)) (g12 8 12 8)) (g10 28 10 0)) (g10 29 11 0);
   let (r1, o3) := g19 r (g83 o9 (g13 1 (bsize o9) 100)) 1 w;
   let o10 := g83 (g83 (g83 (g83 o3 (g11 5 31 0)) (g11 7 5 0)) (g11 30 31 8)) (g4 7 30 7 8);
   let h3 := bsize o10;
   let o4 := g83 (g83 o10 (g13 0 h3 (h3 + 19))) (g4 1 7 0 16);
   let h4 := bsize o4;
-  let o5 := g83 (g83 (g83 o4 (g10 10 0 1)) (g10 11 0 0)) (g13 0 (h4 + 2) (h4 + 14));
+  let o5 := g83 (g83 (g83 o4 (g10 10 0 0)) (g10 11 0 0)) (g13 0 (h4 + 2) (h4 + 14));
   let o6 := g83 (g83 (g83 o5 (g10 11 7 0)) (g10 6 5 16)) (g10 14 13 0);
   let o7 := g83 (g83 (g83 (g83 (g83 (g83 o6 (g4 0 7 0 28)) (g11 15 6 0)) (g3 0 15 14 0)) (g10 6 6 8))
     (g10 14 14 1)) (g10 7 7 g_901);
   let h7 := bsize o7;
   let o8 := g83 (g83 o7 (g13 0 h7 (h7 - 6))) (g10 10 0 0);
   let o11 := g83 (g83 (g83 o8 (g11 1 12 0)) (g11 8 12 8)) (g2 g_103 0 0 1 0);
-  (r1, g83 (g83 (g83 (g83 (g83 o11 (g10 10 0 g_903)) (g10 11 0 0)) (g11 1 12 0)) (g11 8 12 8)) (g2 g_103 0 0 1 0))
+  (r1, g83 (g83 (g83 (g83 (g83 o11 (g10 10 0 g_934)) (g10 11 0 0)) (g11 1 12 0)) (g11 8 12 8)) (g2 g_103 0 0 1 0))
 
 /-- 1 iff a slot range (slot `s`, width `w`) is empty or leaves the frame (`nslots` = r[7]) -/
 def g43 (r : Buf) (s w : UInt64) : UInt64 :=
@@ -301,8 +305,7 @@ def g78 (x r o k : Buf) (n c : UInt64) : Buf × (Buf × Buf) :=
   let (b, y) := g75 256 x r i c 240;
   let (j, a) := y;
   let d := (240 - b) <<< 3;
-  let h := bsize o;
-  let o1 := (if d == 0 then o else g83 (g83 (g83 o (g10 31 31 (g_0 - d))) (g4 7 31 30 8)) (g13 0 (h + 2) 1));
+  let o1 := (if d == 0 then o else g83 o (g10 31 31 (g_0 - d)));
   (g15 (g15 r 0 j) 6 (n + a), (g77 256 x p i d o1, g27 256 k n a))
 
 /-- A2' (signed compare): 1 when the IF at word i is `IF 4 2 (BIN 3 1 (LOCAL 2 s 1) (CONST 1 2^63)) (BIN 3 1 (LOCAL 2 s' 1) (CONST 1 2^63))`,
@@ -488,7 +491,7 @@ def g38 (x r o k t : Buf) : Buf × (Buf × (Buf × Buf)) :=
   let r1 := g15 (g15 (g15 (g15 (g15 r 0 (i + 6)) 1 p) 7 s) 2 q) 6 2;
   let h := bsize o;
   let j := (s - p) <<< 3;
-  let o1 := g83 (g83 (g83 o (g10 31 31 (g_0 - (j + 16)))) (g4 7 31 30 8)) (g13 0 (h + 2) 1);
+  let o1 := g83 (g83 (g83 (g83 o (g10 31 31 (g_0 - (j + 16)))) (g10 5 30 2000)) (g4 7 31 5 8)) (g13 0 (h + 3) 1);
   let o2 := g83 (g83 (g83 o1 (g12 1 31 (j + 8))) (g12 8 31 j)) (g10 8 31 j);
   (r1, (o2, (g18 (g18 k 0 12 0 0) 1 1 0 0, g83 t h)))
 
@@ -549,31 +552,35 @@ CONTINUE (e = npw − 1; counts as nres), def body = nres; a LOOP only as the de
 the epilogue, its head is r[3]).  State `s`: [0] cursor, [1] error, [2] npw, [3] nres,
 [4] frames, [5] done; frames of 4 words (tag, children left, width so far, aux) from word 8.  `d`: npw, nres per def. -/
 /-- field j of the top frame -/
-def g44 (s : Buf) (j : UInt64) : UInt64 := bget s (8 + 4 * (bget s 4 - 1) + j)
+def g44 (s : Buf) (j : UInt64) : UInt64 := bget s (8 + 5 * (bget s 4 - 1) + j)
 /-- set field j of the top frame -/
-def g46 (s : Buf) (j v : UInt64) : Buf := bset s (8 + 4 * (bget s 4 - 1) + j) v
+def g46 (s : Buf) (j v : UInt64) : Buf := bset s (8 + 5 * (bget s 4 - 1) + j) v
 /-- push a frame -/
 def g47 (s : Buf) (a b c e : UInt64) : Buf :=
   let n := bget s 4;
-  let y := 8 + 4 * n;
-  bset (g17 (g17 (g17 (g17 s y a) (y + 1) b) (y + 2) c) (y + 3) e) 4 (n + 1)
+  let y := 8 + 5 * n;
+  bset (g17 (g17 (g17 (g17 (g17 s y a) (y + 1) b) (y + 2) c) (y + 3) e) (y + 4) 0) 4 (n + 1)
 /-- the error flag -/
 def g48 (s : Buf) : Buf := bset s 1 1
-/-- deliver a child of width `c` to the top frame -/
-def g49 (s : Buf) (c : UInt64) : Buf :=
+/-- the larger one -/
+def g85 (a b : UInt64) : UInt64 := if a < b then b else a
+/-- deliver a child of width `c` that had at most `d` words open to the top frame -/
+def g49 (s : Buf) (c d : UInt64) : Buf :=
   let t := g44 s 0;
   let r := g44 s 1;
   let a := g44 s 2;
   let e := g44 s 3;
   let q := bget s 3;
-  let s1 := g46 s 1 (r - 1);
+  let b := (if t == 4 then (if r == 3 then g_1 else g_0) else if t == 5 then g_0 else if t == 10 then g_0 else a);
+  let m := g44 s 4;
+  let s1 := g46 (g46 s 1 (r - 1)) 4 (g85 m (b + d));
   let z := (if t == 3 then (if c == 1 then g_0 else g_1)
     else if t == 4 then (if 2 < r then (if c == 1 then g_0 else g_1) else if r == 2 then g_0 else if c == a then g_0 else g_1)
     else if t == 5 then (if r == 2 then (if c == e then g_0 else g_1) else g_0)
     else if t == 9 then (if c == 1 then g_0 else g_1)
     else if t == 10 then (if c == q then g_0 else g_1)
     else if t < 12 then g_0 else if t == 100 then g_0 else g_1);
-  let v := (if t == 6 then a + c else if t == 8 then a + c else c);
+  let v := (if t == 6 then a + c else if t == 8 then a + c else if t == 9 then a + c else if t == 3 then a + c else c);
   if z == 1 then g48 s1 else g46 s1 2 v
 /-- pop the completed top frame and deliver its width (`u`, `v` = npw, nres of a CALL's callee); the ROOT frame checks nres and the ENDDEF -/
 def g50 (x s : Buf) (u v : UInt64) : Buf :=
@@ -582,12 +589,13 @@ def g50 (x s : Buf) (u v : UInt64) : Buf :=
   let e := g44 s 3;
   let p := bget s 2;
   let q := bget s 3;
+  let m := g44 s 4;
   let s1 := bset s 4 (bget s 4 - 1);
   let i := bget s1 0;
-  if t == 100 then (if a == q then (if bget x i == 21 then bset s1 0 (i + 1) else g48 s1) else g48 s1) else
+  if t == 100 then (if 250 < m then g48 s1 else if a == q then (if bget x i == 21 then bset s1 0 (i + 1) else g48 s1) else g48 s1) else
   let w := (if t == 3 then g_1 else if t == 8 then v else if t == 9 then g_1 else if t == 10 then q else if t == 11 then q else a);
   let z := (if t == 8 then (if a == u then g_0 else g_1) else if t == 11 then (if a + 1 == p then g_0 else g_1) else g_0);
-  if z == 1 then g48 s1 else g49 s1 w
+  if z == 1 then g48 s1 else g49 s1 w (g85 m w)
 /-- one step of the width pre-pass -/
 def g51 (x d s : Buf) : Buf × Buf :=
   let i := bget s 0;
@@ -604,8 +612,8 @@ def g51 (x d s : Buf) : Buf × Buf :=
       if c == 20 then (g83 (g83 d p) q, g47 (bset (bset (bset s 0 (i + 6)) 2 p) 3 q) 100 1 0 0) else (d, g48 s)
     else (d, bset s 5 1)
   else if g44 s 1 == 0 then (d, g50 x s u v)
-  else if c == 1 then (d, g49 (bset s 0 (i + 2)) 1)
-  else if c == 2 then (d, g49 (bset s 0 (i + 3)) p)
+  else if c == 1 then (d, g49 (bset s 0 (i + 2)) 1 1)
+  else if c == 2 then (d, g49 (bset s 0 (i + 3)) p p)
   else if c == 3 then (d, g47 (bset s 0 (i + 2)) 3 2 0 0)
   else if c == 4 then (d, g47 (bset s 0 (i + 2)) 4 4 0 0)
   else if c == 5 then (d, g47 (bset s 0 (i + 3)) 5 2 0 p)

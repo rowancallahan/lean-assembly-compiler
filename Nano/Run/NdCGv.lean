@@ -30,7 +30,7 @@ theorem cgV_const (v : UInt64)  :
   obtain ⟨t0, sa1⟩ := sa.cons
   obtain ⟨t1, -⟩ := sa1.cons
   obtain ⟨rfl, rfl, rfl⟩ := inv_const hc t0
-  rw [t1, em_of (B := 2 ^ 32 - 21) (t := fun q => constT 1 q v) (fun o ho => const_exact o v (by omega)) (by omega)]
+  rw [t1, em_of (B := 2 ^ 32) (t := fun _ => constT v) (fun o _ => const_exact o v) (by omega)]
   simp only [Nd.ser, tm]
   exact ⟨by simp, Mt.plain _ _ _, by simp, by simp [OpV]⟩
 
@@ -53,15 +53,14 @@ theorem cgV_loc (hS : SK S K) (s : Nat) (w : Nat)  :
     simp only [UInt64.toNat_add, toU_lt s nb.1, toU_lt w nb.2] at nsw
     have : K.ns.toNat < 251 := this; omega
   have ep : K.p = (K.p.toNat).toUInt64 := by simp [Nat.toUInt64]
-  rw [ep, em_of (B := 2 ^ 32 - 5 * w - 4) (t := fun q => localT 1 K.p.toNat s q w)
-    (fun o ho => local_exact _ s w o (by have := hS.p251; rw [UInt64.lt_iff_toNat_lt] at this; exact this) hw hsw
-      (by omega)) (by omega)]
+  rw [ep, em_of (B := 2 ^ 32) (t := fun _ => localT K.p.toNat s w)
+    (fun o _ => local_exact _ s w o (by have := hS.p251; rw [UInt64.lt_iff_toNat_lt] at this; exact this) hw hsw) (by omega)]
   simp only [Nd.ser, tm, hS.p]
   exact ⟨by simp, Mt.plain _ _ _, by simp, by simp [OpV]⟩
 
 /-- A2': a one-word LOCAL load (the signed IF's operands): Gen's words are `localT`'s -/
 theorem loc1_code (hS : SK S K) {sl : Nat} (hsl : sl < 2 ^ 32) (so : SlotOk K sl.toUInt64 1) {h : Nat} (hh : h < 2 ^ 24) :
-    em (g25 256 K.p sl.toUInt64 1) h = (localT 1 S.p sl h 1).map encG := by
+    em (g25 256 K.p sl.toUInt64 1) h = (localT S.p sl 1).map encG := by
   obtain ⟨-, s251, -, nsw⟩ := so
   have hs := u_lt_of sl hsl 251 s251
   have hsw : sl + 1 < 251 := by
@@ -72,9 +71,8 @@ theorem loc1_code (hS : SK S K) {sl : Nat} (hsl : sl < 2 ^ 32) (so : SlotOk K sl
   have ep : K.p = (K.p.toNat).toUInt64 := by simp [Nat.toUInt64]
   rw [ep]
   show em (fun o => g25 256 K.p.toNat.toUInt64 sl.toUInt64 (Nat.toUInt64 1) o) h = _
-  rw [em_of (B := 2 ^ 32 - 5 * 1 - 4) (t := fun q => localT 1 K.p.toNat sl q 1)
-    (fun o ho => local_exact _ sl 1 o (by have := hS.p251; rw [UInt64.lt_iff_toNat_lt] at this; exact this) (by decide) hsw
-      (by omega)) (by omega), hS.p]
+  rw [em_of (B := 2 ^ 32) (t := fun _ => localT K.p.toNat sl 1)
+    (fun o _ => local_exact _ sl 1 o (by have := hS.p251; rw [UInt64.lt_iff_toNat_lt] at this; exact this) (by decide) hsw) (by omega), hS.p]
 
 /-- **the right operand** (Gen's item 13): a leaf's load to t1, or the node's own code and the two pops -/
 theorem cgR (hS : SK S K) {b : Nd} (IB : CGV S K b) {d i h z : Nat} {c : List UInt64} {i' : Nat} {E : List Nat}
@@ -203,10 +201,10 @@ theorem cgV_site (hS : SK S K) {cm : Nat} {a b t e : Nd} (IT : CGV S K t) (IE : 
   simp only [h5, h12] at hT hE hh ⊢
   simp only [List.length_append, List.length_cons, List.length_nil, ifHdS, ifHdM_length] at hh
   have eA := loc1_code hS ns so5 (h := h) (by omega)
-  have hlA : (List.map encG (localT 1 S.p s h 1)).length = 5 := by simp [localT_len]
+  have hlA : (List.map encG (localT S.p s 1)).length = 3 := by simp [localT_len]
   rw [eA, hlA] at hT hE hh ⊢
-  have eB := sB_code hS ns' so12 (h + 5) (localT 1 S.p s' (h + 5) 1)
-  have hlB : (List.map encG (rightT S.p (.loc s' 1) 16 (localT 1 S.p s' (h + 5) 1))).length = 2 := by simp [rightT, leafJ]
+  have eB := sB_code hS ns' so12 (h + 3) (localT S.p s' 1)
+  have hlB : (List.map encG (rightT S.p (.loc s' 1) 16 (localT S.p s' 1))).length = 2 := by simp [rightT, leafJ]
   rw [eB, hlB] at hT hE hh ⊢
   obtain ⟨saT, saE⟩ := saTE.app
   obtain ⟨e3, mT, eT, oT⟩ := IT (d + 3) (i + 16) _ ct i3 Et nt saT hT (by omega) (by omega)
@@ -216,25 +214,25 @@ theorem cgV_site (hS : SK S K) {cm : Nat} {a b t e : Nd} (IT : CGV S K t) (IE : 
   subst q3 q4
   have lT : ct.length = lnV S t := by rw [mT.len, tm_len]
   have lE : ce.length = lnV S e := by rw [mE.len, tm_len]
-  rw [show h + 5 + 2 + 2 + ct.length + 1 = h + 5 + 2 + 3 + ct.length by omega] at mE
+  rw [show h + 3 + 2 + 2 + ct.length + 1 = h + 3 + 2 + 3 + ct.length by omega] at mE
   refine ⟨by simp only [e4, Nd.ser, List.length_cons, List.length_append, List.length_nil]; omega, ?_, fun _ => by simp,
     by simp [OpV, oT, oE]⟩
   rw [ifHdS_enc]
   simp only [tm, sigS, brHd, List.nil_append, ite_true, and_self]
-  have m1 := Mt.app (Mt.plain (localT 1 S.p s h 1) h 0)
-    ((Mt.plain (rightT S.p (.loc s' 1) 16 (localT 1 S.p s' (h + 5) 1)) (h + 5) 0).at (by simp [localT_len]) rfl)
+  have m1 := Mt.app (Mt.plain (localT S.p s 1) h 0)
+    ((Mt.plain (rightT S.p (.loc s' 1) 16 (localT S.p s' 1)) (h + 3) 0).at (by simp [localT_len]) rfl)
   have m2 := Mt.app m1 (Mt.plain ([cmpJ 3]) _ 0)
-  have m3 := Mt.app m2 (Mt.jal1 (h + 5 + 2 + 1) (h + 5 + 2 + 2 + ct.length + 1) ((lnV S t : Int) + 2) (by omega)
+  have m3 := Mt.app m2 (Mt.jal1 (h + 3 + 2 + 1) (h + 3 + 2 + 2 + ct.length + 1) ((lnV S t : Int) + 2) (by omega)
     (by omega) (by omega) _ 0)
   have m4 := Mt.app m3 ((mT.retarget 0).at (by simp [localT_len, rightT_len]) rfl)
-  have m5 := Mt.app m4 (Mt.jal1 (h + 5 + 2 + 2 + ct.length) (h + 5 + 2 + 2 + ct.length + 1 + ce.length)
+  have m5 := Mt.app m4 (Mt.jal1 (h + 3 + 2 + 2 + ct.length) (h + 3 + 2 + 2 + ct.length + 1 + ce.length)
     ((lnV S e : Int) + 1) (by omega) (by omega) (by omega) _ 0)
   have m6 := Mt.app m5 ((mE.retarget 0).at (by simp [localT_len, rightT_len, tm_len]; omega) rfl)
   simp only [List.append_nil] at m6
-  have m7 := m6.retarget (h + (List.map encG (localT 1 S.p s h 1) ++ List.map encG (rightT S.p (.loc s' 1) 16 (localT 1 S.p s' (h + 5) 1)) ++
-      List.map encG ([cmpJ 3]) ++ [jw 0 (h + 5 + 2 + 1) (h + 5 + 2 + 2 + ct.length + 1)] ++ ct ++
-      [jw 0 (h + 5 + 2 + 2 + ct.length) (h + 5 + 2 + 2 + ct.length + 1 + ce.length)] ++ ce).length)
-  rw [show h + 7 + 2 = h + 5 + 2 + 2 by omega, show h + 7 + 3 + lnV S t = h + 5 + 2 + 3 + ct.length by omega]
+  have m7 := m6.retarget (h + (List.map encG (localT S.p s 1) ++ List.map encG (rightT S.p (.loc s' 1) 16 (localT S.p s' 1)) ++
+      List.map encG ([cmpJ 3]) ++ [jw 0 (h + 3 + 2 + 1) (h + 3 + 2 + 2 + ct.length + 1)] ++ ct ++
+      [jw 0 (h + 3 + 2 + 2 + ct.length) (h + 3 + 2 + 2 + ct.length + 1 + ce.length)] ++ ce).length)
+  rw [show h + 5 + 2 = h + 3 + 2 + 2 by omega, show h + 5 + 3 + lnV S t = h + 3 + 2 + 3 + ct.length by omega]
   simp only [lT, lE] at m7 ⊢
   simpa [List.append_assoc] using m7
 

@@ -342,7 +342,7 @@ theorem let_node {pr s w v b} (H : Hyp P cx cxe res k Kont N) (hv : Node P cx cx
           exact lt_bad hA
         | true =>
           simp only [ite_true] at he
-          rcases vsh with _ | _ | _ | _ | ⟨l, r⟩ <;> simp only at he
+          rcases vsh with _ | _ | _ | _ | _ | _ | ⟨l, r⟩ <;> simp only at he
           all_goals try cases he
           rcases heb : emit cxe ((s + l.width, .sh r) :: (s, .sh l) :: bs) exp b with _ | ⟨xb, sb⟩ <;>
             rw [heb] at he <;> simp only at he
@@ -376,7 +376,7 @@ theorem let_node {pr s w v b} (H : Hyp P cx cxe res k Kont N) (hv : Node P cx cx
     exact fun r => .lt ha.pev (use heb henv (hfu.frame hs hfr).push r)
   | true =>
     simp only [ite_true] at he
-    rcases vsh with _ | _ | _ | _ | ⟨l, r⟩ <;> simp only at he
+    rcases vsh with _ | _ | _ | _ | _ | _ | ⟨l, r⟩ <;> simp only at he
     all_goals try cases he
     rcases heb : emit cxe ((s + l.width, .sh r) :: (s, .sh l) :: bs) exp b with _ | ⟨xb, sb⟩ <;>
       rw [heb] at he <;> simp only at he
@@ -674,6 +674,30 @@ theorem cont_node {e} (H : Hyp P cx cxe res k Kont N) (he0 : Node P cx cxe k Kon
         exact fin hK hvs hA
     | _ => simp at he
 
+/-- one field stops where the field stops -/
+theorem cap_one {e : Nd} {env} (h : ev cx (.pair [e]) env = .error .cap) : ev cx e env = .error .cap := by
+  rcases cap_L (cap_pair h) with h | h
+  · exact h
+  · simp [evL] at h
+/-- a conversion between bytes and words stops where the value stops -/
+theorem con_node {b : Bool} {e : Na} (ih : Node P cx cxe k Kont N e) : Node P cx cxe k Kont N (.con b e) := by
+  intro bs exp x sh env venv he hr hfu hc
+  simp only [emit, bind, Option.bind] at he
+  rcases h1 : emit cxe bs (some .uw) e with _ | ⟨y, s⟩ <;> rw [h1] at he <;> simp only at he
+  · cases he
+  split at he
+  case isFalse => cases he
+  cases he
+  have hc' : callsLt N e.erase = true := by cases b <;> simpa [Na.erase, ParSpec.hide, callsLt, callsLtL] using hc
+  have ih := ih _ _ _ _ _ _ h1 hr hfu hc'
+  cases b with
+  | false =>
+    refine ⟨fun h => ih.1 (cap_one h), fun st h _ => ?_⟩
+    obtain ⟨_, _, h2⟩ := Cap.ev_one h; cases h2
+  | true =>
+    refine ⟨fun h => ih.1 (cap_one (cap_one (cap_one h))), fun st h _ => ?_⟩
+    obtain ⟨_, _, h2⟩ := Cap.ev_one h; cases h2
+
 theorem none_node {e : Na} (h : ∀ bs exp, emit cxe bs exp e = none) : Node P cx cxe k Kont N e := fun bs exp _ _ _ _ he => by rw [h bs exp] at he; cases he
 
 mutual
@@ -690,6 +714,7 @@ theorem node (H : Hyp P cx cxe res k Kont N) : ∀ e, Node P cx cxe k Kont N e
   | .call _ as => call_node H (nodeL H as)
   | .prim _ as => prim_node H (nodeL H as)
   | .blt _ as => blt_node H (nodeL H as)
+  | .con _ e => con_node (node H e)
   | .nil l => nil_node l
   | .loop _ _ => none_node fun _ _ => by unfold emit; rfl
   | .cont (.pair cs) => cont_node H (node H (.pair cs)) (fun cs' h => by cases h; exact nodeL H cs)
@@ -701,6 +726,7 @@ theorem node (H : Hyp P cx cxe res k Kont N) : ∀ e, Node P cx cxe k Kont N e
   | .cont (.call i as) => cont_node H (node H _) (fun _ h => by cases h)
   | .cont (.prim p as) => cont_node H (node H _) (fun _ h => by cases h)
   | .cont (.blt p as) => cont_node H (node H _) (fun _ h => by cases h)
+  | .cont (.con b e) => cont_node H (node H _) (fun _ h => by cases h)
   | .cont (.nil l) => cont_node H (node H _) (fun _ h => by cases h)
   | .cont (.loop z s) => cont_node H (node H _) (fun _ h => by cases h)
   | .cont (.cont e) => cont_node H (node H _) (fun _ h => by cases h)
@@ -960,6 +986,7 @@ theorem def_cap {P : Prog} {inp : List UInt8} {ms : List (List W → Except Stop
       unfold SelfOK at hself; rw [← hb] at hself
       cases b with
       | loop z s => exact absurd ⟨z, s, rfl⟩ hlp
+      | con h e => cases h <;> simpa [Na.erase, ParSpec.hide] using hself
       | blt p as =>
         rcases (by omega : p = 2 ∨ p = 3 ∨ (p ≠ 2 ∧ p ≠ 3)) with rfl | rfl | ⟨h2, h3⟩ <;> simp_all [Na.erase, bltNd]
       | _ => simpa [Na.erase] using hself

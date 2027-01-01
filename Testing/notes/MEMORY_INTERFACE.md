@@ -30,6 +30,7 @@ The whole file is `Nano/Tests/ByHand/Swap.lean`, 200 lines, most of them for the
 | field | says | rules to prove it with |
 |---|---|---|
 | `placed` | the instructions do what `run` says, in nano's calling convention; they use only registers that are free, and leave the stack above and all other memory alone | `Nano/Run/HandRules.lean`: one rule per instruction, `SStarX.take` and `.give` to call the allocator |
+| `keep` (in `run`) | the lists take no new memory, or 2,000 bytes stay free above them: the pushes of the caller ask for no room (PLAN_ROOM.md) | `Nano/Run/Open.lean`: `keep_take`, `keep_push`, `keep_give`; `Still` for a routine that takes none |
 | `does` | `run` gives the value of the def, and every list that was not given to the routine is as before | `Nano/Main/ByHandRules.lean`: `read_at`, `write_at`, `noStack_does`, `withBlock_does` |
 | `place` | `run` does the same wherever the heap lies | `noStack_place`, `withBlock_place` |
 
@@ -69,7 +70,7 @@ The whole file is `Nano/Tests/ByHand/Swap.lean`, 200 lines, most of them for the
 * `AHeap.take`: the block was nobody's, now it is an empty list, all others are as before.
 * `AHeap.give`: a list is given back; nobody has it any more, all others are as before.
 * `AHeap.push` (`PushOk.lean`): a push; a full list moves, its new block was nobody's, the old one is free.
-* `AHeap.room`: with 8 (r + 3) bytes between heap and stack there is a block for r numbers. `AHeap.take_fail`: a refusal means no room, never a broken heap.
+* `AHeap.room`: with 2,000 + 8 (r + 2) bytes between heap and stack there is a block for r numbers; 2,000 bytes stay free above every new block (PLAN_ROOM.md). `AHeap.take_fail`: a refusal means no room, never a broken heap.
 
 **Interface 2, the table** (`ByHand.lean`). The compiler proof uses one theorem, `hand_facts`: if `codeWith` gives code, every routine in it fits its def. From this come `with_correct` and `with_runs`.
 They are Spec's `CompileCorrect` and `CompileRuns`, for every target with a proved translator:

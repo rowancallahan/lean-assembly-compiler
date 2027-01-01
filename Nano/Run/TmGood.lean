@@ -41,8 +41,8 @@ theorem liT_good (d : Nat) (v : UInt64) (hd : d < 32) : GL (liT d v) := by
   · simp [GoodX, GoodW, hd]; omega
   · exact liQ_good d v.toNat hd _ i hi
 
-theorem push_good (r : Nat) (o : Int) (hr : r < 32) : GL (push r o) := by
-  intro i hi; simp [push] at hi; rcases hi with rfl | rfl | rfl | rfl <;> simp [GoodX, GoodW, hr]
+theorem push_good (r : Nat) (hr : r < 32) : GL (push r) := by
+  intro i hi; simp [push] at hi; rcases hi with rfl | rfl <;> simp [GoodX, GoodW, hr]
 
 theorem popG_good (p nl k0 : Nat) (hnl : nl < 251) (hp : p ≤ nl) : ∀ w d, k0 + w ≤ nl → d + w < 251 → GL (popG p k0 d w)
   | 0, _, _, _ => GL.nil
@@ -58,10 +58,10 @@ theorem popN_good (p nl k0 : Nat) (hnl : nl < 251) (hp : p ≤ nl) (w : Nat) (h 
   · intro i hi; simp at hi; subst hi; simp [GoodX, GoodW]; omega
   · intro i hi; simp at hi; subst hi; simp [GoodX, GoodW]; omega
 
-theorem localT_good (tgt p nl : Nat) (hnl : nl < 251) (hp : p ≤ nl) : ∀ k q w, k + w ≤ nl → GL (localT tgt p k q w)
-  | _, _, 0, _ => GL.nil
-  | k, q, w + 1, h => by
-    refine GL.app (GL.app ?_ (push_good 5 _ (by omega))) (localT_good tgt p nl hnl hp (k + 1) (q + 5) w (by omega))
+theorem localT_good (p nl : Nat) (hnl : nl < 251) (hp : p ≤ nl) : ∀ k w, k + w ≤ nl → GL (localT p k w)
+  | _, 0, _ => GL.nil
+  | k, w + 1, h => by
+    refine GL.app (GL.app ?_ (push_good 5 (by omega))) (localT_good p nl hnl hp (k + 1) w (by omega))
     have := offOf_rng (p := p) (k := k) (by omega) hnl hp
     intro i hi; simp at hi; subst hi; simp [GoodX, GoodW]; omega
 
@@ -89,7 +89,7 @@ theorem primT_good (K : SC) (pn q : Nat) : GL (primT K pn q) := by
   repeat' split
   all_goals try exact natT_good _ _
   all_goals first
-    | exact GL.app (a := [_]) (by intro i hi; simp at hi; subst hi; simp [GoodX, GoodW]) (push_good _ _ (by omega))
+    | exact GL.app (a := [_]) (by intro i hi; simp at hi; subst hi; simp [GoodX, GoodW]) (push_good _ (by omega))
     | (intro i hi; simp only [List.mem_singleton] at hi; subst hi; simp [GoodX, GoodW]; done)
     | (intro i hi; simp [rdT, bsizeT, bgetT, bsetT, bpushT] at hi
        rcases hi with h | h | h | h | h | h | h | h | h | h | h | h <;> subst h <;> simp [GoodX, GoodW])
@@ -145,8 +145,8 @@ theorem ldW_ok (K : SC) : ∀ (cs : List Nd) (b : Nat), ScL K cs → (ldW b cs).
       · exact slotsW_ok _ _ s1 w q
     · simp
 
-theorem grpT_good {p nl : Nat} (hnl : nl < 251) (hp : p ≤ nl) (ws : List PushW.PW) (h : Nat) (ok : ∀ w ∈ ws, pwOk nl w)
-    (hl : ws.length ≤ 250) : GL (grpT p ws h) := by
+theorem grpT_good {p nl : Nat} (hnl : nl < 251) (hp : p ≤ nl) (ws : List PushW.PW) (ok : ∀ w ∈ ws, pwOk nl w)
+    (hl : ws.length ≤ 250) : GL (grpT p ws) := by
   have hj : ∀ ws : List PushW.PW, (∀ w ∈ ws, pwOk nl w) → ws.length ≤ 250 → GL (grpJ p ws) := by
     intro ws; induction ws with
     | nil => exact fun _ _ => GL.nil
@@ -162,8 +162,8 @@ theorem grpT_good {p nl : Nat} (hnl : nl < 251) (hp : p ≤ nl) (ws : List PushW
       · intro i hi; simp at hi; subst hi; simp [GoodX, GoodW]; omega
   unfold grpT; split
   · exact GL.nil
-  · refine GL.app ?_ (hj ws ok hl)
-    intro i hi; simp at hi; rcases hi with rfl | rfl | rfl <;> simp [GoodX, GoodW] <;> omega
+  · refine GL.app (a := [_]) ?_ (hj ws ok hl)
+    intro i hi; simp at hi; subst hi; simp [GoodX, GoodW]; omega
 
 theorem jal0_good (o : Int) : GL [.jal 0 o] := by intro i hi; simp at hi; subst hi; simp [GoodX, GoodW]
 
@@ -183,9 +183,9 @@ mutual
 theorem tm_good (K : SC) (hnl : K.nl < 251) (hp : K.p ≤ K.nl) :
     ∀ (e : Nd) (h : Nat), ScV K e → OpV e → GL (tm K e h)
   | .const v, h, _, _ => by
-    simp only [tm, constT, pushA]; exact GL.app (liT_good 5 v (by omega)) (push_good 5 _ (by omega))
+    simp only [tm, constT]; exact GL.app (liT_good 5 v (by omega)) (push_good 5 (by omega))
   | .loc s w, h, sc, _ => by
-    simp only [tm]; simp only [ScV] at sc; exact localT_good 1 K.p K.nl hnl hp s h w sc
+    simp only [tm]; simp only [ScV] at sc; exact localT_good K.p K.nl hnl hp s w sc
   | .bin op a b, h, sc, op' => by
     simp only [ScV] at sc; simp only [OpV] at op'
     obtain ⟨⟨o1, o2⟩, oa, ob⟩ := op'
@@ -206,8 +206,8 @@ theorem tm_good (K : SC) (hnl : K.nl < 251) (hp : K.p ≤ K.nl) :
     next s s' hs =>
       obtain ⟨rfl, rfl, rfl⟩ := sigS_eq hs
       have sa := sc.1; have sb := sc.2.1; simp only [ScV] at sa sb
-      exact GL.app (GL.app (GL.app (GL.app (GL.app (localT_good 1 K.p K.nl hnl hp s h 1 sa.1)
-        (rightT_good K hnl hp (.loc s' 1) 16 (.inr rfl) _ (by simp only [ScV]; exact sb.1) (localT_good 1 K.p K.nl hnl hp s' _ 1 sb.1))) (brHd_good _ _)) (tm_good K hnl hp t _ sc.2.2.1 op'.2.2.1))
+      exact GL.app (GL.app (GL.app (GL.app (GL.app (localT_good K.p K.nl hnl hp s 1 sa.1)
+        (rightT_good K hnl hp (.loc s' 1) 16 (.inr rfl) _ (by simp only [ScV]; exact sb.1) (localT_good K.p K.nl hnl hp s' 1 sb.1))) (brHd_good _ _)) (tm_good K hnl hp t _ sc.2.2.1 op'.2.2.1))
         (jal0_good _)) (tm_good K hnl hp e _ sc.2.2.2.1 op'.2.2.2)
     next hs =>
     exact GL.app (GL.app (GL.app (GL.app (GL.app (tm_good K hnl hp a _ sc.1 op'.1) (rightT_good K hnl hp b 16 (.inr rfl) _ sc.2.1 (tm_good K hnl hp b _ sc.2.1 op'.2.1)))
@@ -220,16 +220,16 @@ theorem tm_good (K : SC) (hnl : K.nl < 251) (hp : K.p ≤ K.nl) :
   | .pair cs, h, sc, op' => by
     simp only [ScV] at sc; simp only [OpV] at op'
     have lw := ldW_ok K cs PushW.cap sc
-    simp only [tm]; exact GL.app (grpT_good hnl hp _ _ lw.2 (by have := lw.1; unfold PushW.cap at *; omega)) (tmR_good K hnl hp cs _ _ sc op')
+    simp only [tm]; exact GL.app (grpT_good hnl hp _ lw.2 (by have := lw.1; unfold PushW.cap at *; omega)) (tmR_good K hnl hp cs _ _ sc op')
   | .call id as, h, sc, op' => by
     simp only [ScV] at sc; simp only [OpV] at op'
     have lw := ldW_ok K as PushW.cap sc.1
-    simp only [tm]; exact GL.app (GL.app (grpT_good hnl hp _ _ lw.2 (by have := lw.1; unfold PushW.cap at *; omega)) (tmR_good K hnl hp as _ _ sc.1 op')) (by intro i hi; simp at hi; subst hi; simp [GoodX, GoodW])
+    simp only [tm]; exact GL.app (GL.app (grpT_good hnl hp _ lw.2 (by have := lw.1; unfold PushW.cap at *; omega)) (tmR_good K hnl hp as _ _ sc.1 op')) (by intro i hi; simp at hi; subst hi; simp [GoodX, GoodW])
   | .prim pn as, h, sc, op' => by
     simp only [ScV] at sc; simp only [OpV] at op'
     simp only [tm]
     have lw := ldW_ok K as PushW.cap sc
-    exact GL.app (GL.app (grpT_good hnl hp _ h lw.2 (by have := lw.1; unfold PushW.cap at *; omega))
+    exact GL.app (GL.app (grpT_good hnl hp _ lw.2 (by have := lw.1; unfold PushW.cap at *; omega))
       (tmR_good K hnl hp as (ldN PushW.cap as) (h + grpL (ldW PushW.cap as)) sc op'.2)) (primT_good K pn (h + lnL K as))
   | .loop z s, h, sc, op' => by
     simp only [ScV] at sc; simp only [OpV] at op'
@@ -248,8 +248,8 @@ theorem tmT_good (K : SC) (hnl : K.nl < 251) (hp : K.p ≤ K.nl) :
     next s s' hs =>
       obtain ⟨rfl, rfl, rfl⟩ := sigS_eq hs
       have sa := sc.1; have sb := sc.2.1; simp only [ScV] at sa sb
-      exact GL.app (GL.app (GL.app (GL.app (GL.app (localT_good 1 K.p K.nl hnl hp s h 1 sa.1)
-        (rightT_good K hnl hp (.loc s' 1) 16 (.inr rfl) _ (by simp only [ScV]; exact sb.1) (localT_good 1 K.p K.nl hnl hp s' _ 1 sb.1))) (brHd_good _ _)) (tmT_good K hnl hp t _ _ _ sc.2.2.1 op'.2.2.1))
+      exact GL.app (GL.app (GL.app (GL.app (GL.app (localT_good K.p K.nl hnl hp s 1 sa.1)
+        (rightT_good K hnl hp (.loc s' 1) 16 (.inr rfl) _ (by simp only [ScV]; exact sb.1) (localT_good K.p K.nl hnl hp s' 1 sb.1))) (brHd_good _ _)) (tmT_good K hnl hp t _ _ _ sc.2.2.1 op'.2.2.1))
         (jal0_good _)) (tmT_good K hnl hp e _ _ _ sc.2.2.2.1 op'.2.2.2)
     next hs =>
     exact GL.app (GL.app (GL.app (GL.app (GL.app (tm_good K hnl hp a _ sc.1 op'.1) (rightT_good K hnl hp b 16 (.inr rfl) _ sc.2.1 (tm_good K hnl hp b _ sc.2.1 op'.2.1)))
@@ -294,7 +294,7 @@ theorem defT_good (S : SC) (e : Nd) (f q : Nat) (hnl : S.nl < 251) (hp : S.p ≤
   unfold defT proA epi
   refine GL.app (GL.app ?_
     (tm_good S hnl hp e _ sc op')) (GL.app ?_ (GL.app (copyS_good S.p q (by omega) hq) ?_))
-  · intro i hi; simp at hi; rcases hi with rfl | rfl | rfl | rfl | rfl | rfl <;> simp [GoodX, GoodW] <;> omega
+  · intro i hi; simp at hi; rcases hi with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [GoodX, GoodW] <;> omega
   · intro i hi; simp at hi; rcases hi with rfl | rfl <;> simp [GoodX, GoodW]
   · intro i hi; simp at hi; rcases hi with rfl | rfl | rfl <;> simp [GoodX, GoodW] <;> omega
 

@@ -702,7 +702,7 @@ theorem ex_some {α : Type} {S : Nat → Hp → Option α} {H : Hp} (h : ∀ sp,
   ⟨0, fun sp _ _ => Option.ne_none_iff_exists'.1 (h sp)⟩
 
 theorem take_ex {hb κ i : Nat} (hi : i < nSizes) {H : Hp} {σ : AH} (hA : AHeap hb κ H σ) (env : Env) : Ex (one (fun _ => takeS hb i) env) H :=
-  ⟨8 * (capOf i + 2) + 8, fun sp a b => by obtain ⟨r, h⟩ := hA.room (sp := sp) hi (by omega) b; exact ⟨([r.1], r.2), by simp only [one, h, Option.map_some]⟩⟩
+  ⟨2000 + 8 * (capOf i + 2), fun sp a b => by obtain ⟨r, h⟩ := hA.room (sp := sp) hi (by omega) b; exact ⟨([r.1], r.2), by simp only [one, h, Option.map_some]⟩⟩
 
 /-- a PRIM's existence on `primS` -/
 theorem ex_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsX cx K oc D) (hX : CtxR cx K)
@@ -782,7 +782,7 @@ theorem ex_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsX 
         rcases Nat.lt_or_ge l.length cx.κ with h | h
         · rw [hX.κ]; exact h
         · exfalso; simp [primF, prim, push, Nat.not_lt.2 h] at hev
-      refine ⟨8 * (2 * l.length + 2) + 24, fun sp' q1 q2 => ?_⟩
+      refine ⟨2016 + 8 * (2 * l.length + 2), fun sp' q1 q2 => ?_⟩
       obtain ⟨r2, hp⟩ := hA1.push_room (v := xw) (sp := sp' - 16) hσ hlt (by omega) (by omega)
       exact ⟨([r2.1], r2.2), by simp (config := { decide := true }) only [hu, primF2, ite_false, hp, Option.map_some]⟩
     · simp (config := { decide := true }) only [primS, ite_true, ite_false]; exact take_ex ini_lt hA _
@@ -867,7 +867,7 @@ theorem ex_prim0 (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hW : RsX 
         rcases Nat.lt_or_ge l.length cx.κ with h | h
         · rw [hX.κ]; exact h
         · exfalso; simp [primF, prim, push, Nat.not_lt.2 h] at hev
-      refine ⟨8 * (2 * l.length + 2) + 24, fun sp' q1 q2 => ?_⟩
+      refine ⟨2016 + 8 * (2 * l.length + 2), fun sp' q1 q2 => ?_⟩
       obtain ⟨r2, hp⟩ := hA1.push_room (v := xw) (sp := sp' - 16) hσ hlt (by omega) (by omega)
       exact ⟨([r2.1], r2.2), by simp (config := { decide := true }) only [hu, primF2, ite_false, hp, Option.map_some]⟩
 
@@ -1232,7 +1232,7 @@ theorem loop_ex (cx : Ctx) (K : SC) (oc : OwnSpec.Cx) (D : List Sig) (hRs : RsOK
 theorem defS_ex {p nl : Nat} {Sb : SemW} {args : List UInt64} {H : Hp} (h : Ex (Sb (argEnv p args)) H) :
     Ex (defS p nl Sb args) H := by
   obtain ⟨N, hN⟩ := h
-  refine ⟨16 + 8 * (nl - p) + N, fun sp a b => ?_⟩
+  refine ⟨2016 + 8 * (nl - p) + N, fun sp a b => ?_⟩
   unfold defS; rw [ite_eq_left (by omega)]
   exact hN _ (by omega) (by omega)
 

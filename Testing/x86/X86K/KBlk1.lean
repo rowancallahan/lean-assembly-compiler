@@ -36,7 +36,7 @@ theorem obs_set (s s' : X86KState) (n d : Nat) (hd : d < 16) (vl : BitVec 64) (h
 
 theorem kMovI (s : X86KState) (d : Nat) (vl : UInt64) (hd : d < 16)
     (hB : BlockAt x86K X86Executable s (bs (C.e112 [] 199 0 d.toUInt64 vl))) :
-    GoesK x86K X86Executable X86Writable s (setRegX (x86K.observe s) 7 d (sx vl)) := by
+    GoesIn x86K X86Executable X86Writable (bs (C.e112 [] 199 0 d.toUInt64 vl)).length s (setRegX (x86K.observe s) 7 d (sx vl)) := by
   have hc := block_code hB
   have hf := fetch_app (code := s.code) (pc := UInt64.ofBitVec s.core.pc.toBitVec) (by simp [bs]) hc
   have hst : x86K.step s = some { s with core := ⟨s.core.data.setReg (x86R64 d) (imm32B vl).toBitVec,
@@ -45,7 +45,7 @@ theorem kMovI (s : X86KState) (d : Nat) (vl : UInt64) (hd : d < 16)
       (by rw [hf]; exact dec_movI 199 0 d (Or.inl ⟨rfl, rfl⟩) hd vl _ _)]
     simp [dW, x86Resolve, Instr.interp, Operation.interp, Operand.interp, MachineData.set, ConstExpr.interp!]
     rfl
-  refine ⟨_, runs_one hst, trivial, ?_, keep_of rfl (fun _ h => h)⟩
+  refine ⟨_, RunsIn.one (M := x86K) (by blen) hst, trivial, ?_, keep_of rfl (fun _ h => h)⟩
   rw [← imm32B_sx]
   exact obs_set s _ 7 d hd _ rfl rfl rfl (fun k hk => rg_setReg _ d k hd hk _)
 

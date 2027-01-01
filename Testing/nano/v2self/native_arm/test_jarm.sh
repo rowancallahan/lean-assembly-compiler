@@ -15,7 +15,7 @@ fail() { echo "FAIL: $*"; exit 1; }
 python3 "$D/build_jarm.py"
 Q "$V/B2.bin" < "$D/jarm_input.txt" > "$W/jarm_rv.bin"; [ -s "$W/jarm_rv.bin" ] || fail "B2 rejects the translator"
 Q "$V/B2.bin" < "$D/self_N_input.txt" > "$W/N_rv.bin"; [ -s "$W/N_rv.bin" ] || fail "B2 rejects self_N"
-n=0; full=0; FULL=$(printf 'shim_rv: status -2, 0 output bytes\n' | od -v -An -tx1 | tr -d ' \n')
+n=0; full=0; FULL=$(printf 'shim_rv: status -105, 0 output bytes\n' | od -v -An -tx1 | tr -d ' \n')
 for f in "$V"/examples/*.lean "$D"/edge/*.lean "$D"/edge_blt/*.lean "$V"/../memory/grow/programs/*.lean; do
   grep -v '^--' "$f" > "$W/p.src"; Q "$V/B2.bin" < "$W/p.src" > "$W/p.rv"; Q "$W/jarm_rv.bin" < "$W/p.rv" > "$W/p.ja"
   A "$D/GA_arm.bin" < "$W/p.src" > "$W/p.ga"; [ -s "$W/p.ja" ] || fail "translator rejects $f"
@@ -25,7 +25,7 @@ for f in "$V"/examples/*.lean "$D"/edge/*.lean "$D"/edge_blt/*.lean "$V"/../memo
     r3=$(printf '%s' "$x" | qemu-aarch64 "$W/shim_arm" "$W/p.ga" 2>&1 | od -v -An -tx1 | tr -d ' \n')
     r2=$(echo "$r2" | sed 's/7368696d5f61726d/7368696d5f7276/'); r3=$(echo "$r3" | sed 's/7368696d5f61726d/7368696d5f7276/')
     [ "$r1" = "$r2" ] || fail "run $f (translated)"; 
-    # GenArm's lists do not grow: at 2^21 numbers it stops, status -2 and no output.  Allowed for the growing lists only
+    # GenArm's lists do not grow: at 2^21 numbers it stops, status -105 and no output.  Allowed for the growing lists only
     case $f in */memory/grow/*) [ "$r3" = "$FULL" ] && { full=$((full + 1)); continue; };; esac
     [ "$r1" = "$r3" ] || fail "run $f (GenArm)"
   done; n=$((n + 1))

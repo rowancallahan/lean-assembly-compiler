@@ -18,6 +18,8 @@ structure Machine where
   mapping : RegisterMapping
   ramStart : Nat
   ramEnd : Nat
+  /-- a return address must be a multiple of this: the least the machine's instruction fetch asks for -/
+  returnAlignment : Nat
 
 /-- Zero or more successful steps. -/
 inductive Runs (machine : Machine) : machine.State → machine.State → Prop
@@ -25,8 +27,11 @@ inductive Runs (machine : Machine) : machine.State → machine.State → Prop
   | step {state next finish} : machine.step state = some next → Runs machine next finish →
       Runs machine state finish
 
-/-- The machine takes no step from this state: it stopped (or faulted). -/
-def Halted (machine : Machine) (state : machine.State) : Prop := machine.step state = none
+/-- the machine runs until its program counter is `address` for the first time -/
+inductive RunsTo (machine : Machine) (address : UInt64) : machine.State → machine.State → Prop
+  | stop {state} : (machine.observe state).programCounter = address → RunsTo machine address state state
+  | step {state next finish} : (machine.observe state).programCounter ≠ address → machine.step state = some next →
+      RunsTo machine address next finish → RunsTo machine address state finish
 
 /-- Source programs: bytes to bytes. -/
 class Program (P : Type) where
@@ -89,12 +94,13 @@ structure StartCorrect (machine : Machine) (state : machine.State) (call : Call)
   outputRegister : (machine.observe state).register machine.mapping.outputAddress = call.outputAddress
   outputRoomRegister : (machine.observe state).register machine.mapping.outputRoom = call.outputLength.toUInt64
   codeAligned : (machine.observe state).programCounter.toNat % 4 = 0
-  returnAligned : call.returnAddress.toNat % 4 = 0
+  returnAligned : call.returnAddress.toNat % machine.returnAlignment = 0
   workAligned : call.workAddress.toNat % 8 = 0
   returnOutsideCode : Apart (call.returnAddress, 4) ((machine.observe state).programCounter, code.length)
-  /-- the return address is in RAM, and no byte is loaded there: the machine cannot fetch an instruction at it -/
+  /-- the return address is in RAM -/
   returnInRam : machine.ramStart ≤ call.returnAddress.toNat ∧ call.returnAddress.toNat + 4 ≤ machine.ramEnd
-  returnAbsent : (machine.observe state).memory call.returnAddress = none
+  /-- the caller goes on at the return address: its byte lies outside the call's blocks; memory may exist there -/
+  returnOutside : ∀ block ∈ call.blocks (machine.observe state).programCounter code.length, Outside call.returnAddress block
   inRam : ∀ block ∈ call.blocks (machine.observe state).programCounter code.length,
     machine.ramStart ≤ block.1.toNat ∧ block.1.toNat + block.2 ≤ machine.ramEnd
   disjoint : (call.blocks (machine.observe state).programCounter code.length).Pairwise Apart

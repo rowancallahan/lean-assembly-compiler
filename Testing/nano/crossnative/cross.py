@@ -174,10 +174,11 @@ def text(r):
 INS = [[], [1, 2, 3], [3, 1, 63], [60, 255, 7], [200, 4, 0, 255], [9, 64, 100, 2]]
 def compiled(nr, F):
     """None: the compiler refuses; else the outputs of the code it makes"""
-    a0 = lambda p: re.search(r"a0 = ([01])\b", p.stderr)[1]; run = lambda *a: subprocess.run([nr, *a], capture_output=True, text=True)
-    if a0(run(B2, F + ".lean", F + ".bin", "1900")) == "1": return None
+    end = lambda p: "refused" if "nano: program refused" in p.stderr else re.search(r"status (-?\d+) ", p.stderr)[1]; run = lambda *a: subprocess.run([nr, *a], capture_output=True, text=True)
+    v = end(run(B2, F + ".lean", F + ".bin", "1900")); assert v in ("0", "refused"), (F, v)
+    if v == "refused": return None
     o = []
-    for j, i in enumerate(INS): open(F + ".i", "wb").write(bytes(i)); assert a0(run(F + ".bin", F + ".i", F + ".o")) == "0", F; o.append(" ".join(map(str, open(F + ".o", "rb").read())))
+    for j, i in enumerate(INS): open(F + ".i", "wb").write(bytes(i)); assert end(run(F + ".bin", F + ".i", F + ".o")) == "0", F; o.append(" ".join(map(str, open(F + ".o", "rb").read())))
     return o
 def job(z):
     check, nr, D, seed, k, n = z; P = [text(random.Random(f"{seed}/{i}")) for i in range(k, k + n)]; F = f"{D}/{k}"

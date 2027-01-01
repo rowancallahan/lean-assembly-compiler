@@ -32,6 +32,7 @@ def armDM : Machine where
   mapping := armMapping
   ramStart := 0x80000000
   ramEnd := 0xC0000000
+  returnAlignment := 4
 
 /-- Byte executable. -/
 def ArmDMExecutable (state : Arm64.State) (address : Nat) : Prop :=

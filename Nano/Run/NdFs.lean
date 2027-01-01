@@ -26,6 +26,23 @@ theorem wdL_fs : ∀ es, wdL { K with fs := g } es = wdL K es
 end
 
 mutual
+theorem Dp_fs : ∀ e, Dp { K with fs := g } e = Dp K e
+  | .const _ => rfl
+  | .loc _ _ => rfl
+  | .bin _ a b => by simp only [Dp, Dp_fs a, Dp_fs b]
+  | .ite _ a b t e => by simp only [Dp, Dp_fs a, Dp_fs b, Dp_fs t, Dp_fs e]
+  | .letE _ _ v b => by simp only [Dp, Dp_fs v, Dp_fs b]
+  | .pair cs => by simp only [Dp, DpL_fs cs]
+  | .call _ as => by simp only [Dp, DpL_fs as]
+  | .prim _ as => by simp only [Dp, DpL_fs as]
+  | .loop z s => by simp only [Dp, Dp_fs z, Dp_fs s]
+  | .cont e => by simp only [Dp, Dp_fs e]
+theorem DpL_fs : ∀ es, DpL { K with fs := g } es = DpL K es
+  | [] => rfl
+  | c :: cs => by simp only [DpL, Dp_fs c, DpL_fs cs, wd_fs]
+end
+
+mutual
 theorem lnV_fs : ∀ e, lnV { K with fs := g } e = lnV K e
   | .const _ => by first | rfl | simp only [lnV]
   | .loc _ _ => by first | rfl | simp only [lnV]

@@ -35,7 +35,7 @@ nf.R = R
 nf.WORK = WORK
 
 def status_of(err):
-    m = re.search(r'(?:a0 = |status )(-?\d+)', err)
+    m = re.search(r'status (-?\d+)', err)
     return int(m.group(1)) if m else None
 
 def edge_inputs():
@@ -54,7 +54,7 @@ def run_q(qemu, shim, code, inp_bytes, tag):
     with open(ip, 'wb') as f: f.write(inp_bytes)
     with open(ip, 'rb') as fi, open(op, 'wb') as fo:
         p = subprocess.run([*qemu, shim, code], stdin=fi, stdout=fo, stderr=subprocess.PIPE, text=True)
-    return status_of(p.stderr), (open(op, 'rb').read() if status_of(p.stderr) in (0, 1) else None)
+    return status_of(p.stderr), (open(op, 'rb').read() if status_of(p.stderr) == 0 else None)
 
 def nano_run(bn, inp_bytes, tag):
     ip = os.path.join(WORK, tag + '.in'); op = os.path.join(WORK, tag + '.out')
@@ -62,7 +62,7 @@ def nano_run(bn, inp_bytes, tag):
     # 1 GiB work memory, the same as shim_rv and shim_arm (run/shim, commit de0a30db)
     p = subprocess.run([os.path.join(WORK, 'nanorun'), bn, ip, op, '1024'], capture_output=True, text=True)
     st = status_of(p.stderr)
-    return st, (open(op, 'rb').read() if st in (0, 1) else None)
+    return st, (open(op, 'rb').read() if st == 0 else None)
 
 def main():
     shutil.rmtree(WORK, ignore_errors=True); os.makedirs(os.path.join(WORK, 'mismatch'))
@@ -103,7 +103,7 @@ def main():
         code = open(b2_out, 'rb').read() if os.path.exists(b2_out) else b''
         ab = os.path.join(WORK, name + '.armb2.bin')
         sa, armb2 = RC.run([*QA, SA, B2ARM], text.encode()); open(ab, 'wb').write(armb2)
-        assert sa in ((0, 1) if cs != 'oom' else (-1,)), (name, cs, sa)
+        assert sa in ((0,) if cs != 'oom' else (-12,)), (name, cs, sa)
         if armb2 == code: cnt['ARM-B2 == B2 code'] += 1
         else: record('ARM-B2 code', name, 'B2 vs ARM-B2 code differ', {'.src': text.encode(), '.b2.bin': code, '.armb2.bin': armb2})
         if not mutant: plain[cs == 'acc'] += 1
@@ -128,10 +128,10 @@ def main():
             refok = rst == 'OK'
             rs, ro = nano_run(b2_out, inp, f'{name}.n{k}')
             qs, qo = run_q(QR, SR, b2_out, inp, f'{name}.q{k}')
-            if refok and qs == -1 and (rs, ro) == (qs, qo):   # resource limit at 80 MiB: not compared to the reference
+            if refok and qs == -12 and (rs, ro) == (qs, qo):   # resource limit at 80 MiB: not compared to the reference
                 cnt['rv oom at 1 GiB (ref OK; nanorun agrees)'] += 1
                 continue
-            ok = (qs, qo) == (rs, ro) and ((refok and qs in (0, 1) and qo == rout) or (not refok and qs not in (0, 1)))
+            ok = (qs, qo) == (rs, ro) and ((refok and qs == 0 and qo == rout) or (not refok and qs != 0))
             if ok: cnt['rv qemu == ref'] += 1
             else: record('rv qemu vs ref', name, f'input {k} ({len(inp)} B): ref {rst}, qemu {qs}, nanorun {rs}', {'.bin': open(b2_out, 'rb').read(), f'.in{k}': inp})
         armbin = os.path.join(WORK, name + '.arm.bin')
@@ -151,13 +151,13 @@ def main():
             if len(inp) > 4096: continue
             j = [kk for kk, _ in short_of[name]].index(k)
             rst, rout = refs[(name, j)]
-            if rst == 'OK' and as_ == -1:
+            if rst == 'OK' and as_ == -12:
                 cnt['arm oom at 1 GiB (ref OK; rv agrees)'] += 1
                 continue
             if rst == 'OK':
-                ok = as_ in (0, 1) and ao == rout
+                ok = as_ == 0 and ao == rout
             else:
-                ok = as_ not in (0, 1)
+                ok = as_ != 0
             if ok: cnt['arm == ref'] += 1
             else: record('arm vs ref', name, f'input {k}: ref {rst}, arm {as_}', {'.arm.bin': open(armbin, 'rb').read(), f'.in{k}': inp})
     with open(os.path.join(WORK, 'summary.txt'), 'w') as f:

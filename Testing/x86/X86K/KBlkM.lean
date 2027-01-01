@@ -20,14 +20,14 @@ theorem kLd (s : X86KState) (d b : Nat) (f : UInt64) (a : Nat) (vl : UInt64) (hd
     (ha : a = ((x86K.observe s).register b + sx f).toNat) (h8 : a + 8 ≤ 2 ^ 64)
     (hW : ∀ k < 8, X86Writable s (a + k))
     (hm : ∀ k < 8, (x86K.observe s).memory (UInt64.ofNat (a + k)) = some (cbyte vl k)) :
-    GoesK x86K X86Executable X86Writable s (setRegX (x86K.observe s) 8 d vl) := by
+    GoesIn x86K X86Executable X86Writable (bs (C.e107 [] 139 d.toUInt64 b.toUInt64 f)).length s (setRegX (x86K.observe s) 8 d vl) := by
   have hc := block_code hB
   rw [reg_obs s hb] at ha
   have hm' : ∀ k < 8, s.core.data.dmem[(rg s.core.data b + sx f).toBitVec + BitVec.ofNat 64 k]? = some (cbyte vl k) := by
     intro k hk
     rw [addr_k _ a k ha (by omega), ← (wr_data (hW k hk)).2]; exact hm k hk
   obtain ⟨s1, h1, S1, R1⟩ := i_load s d b f vl hd hb hm' (fetch_at hc (P := []) (Q := []) (by simp) rfl (pc0 s) (by simp [bs]))
-  exact ⟨s1, runs_one h1, trivial, obs_setU s s1 8 d hd _ S1.code S1.pc S1.dmem R1, keep_dm S1.code S1.dmem⟩
+  exact ⟨s1, RunsIn.one (M := x86K) (by blen) h1, trivial, obs_setU s s1 8 d hd _ S1.code S1.pc S1.dmem R1, keep_dm S1.code S1.dmem⟩
 
 /-- the observation after a store of the `w` low bytes of `V` at `a` (Kraken's data memory `hdm`, no code there) -/
 theorem obs_store (s s' : X86KState) (n a w : Nat) (V : UInt64) (hc : s'.code = s.code)
@@ -67,7 +67,7 @@ theorem kSd (s : X86KState) (t b : Nat) (f : UInt64) (a : Nat) (ht : t < 16) (hb
     (hB : BlockAt x86K X86Executable s (bs (C.e107 [] 137 t.toUInt64 b.toUInt64 f)))
     (ha : a = ((x86K.observe s).register b + sx f).toNat) (h8 : a + 8 ≤ 2 ^ 64)
     (hW : ∀ k < 8, X86Writable s (a + k)) :
-    GoesK x86K X86Executable X86Writable s (storeX (x86K.observe s) 8 a 8 ((x86K.observe s).register t)) := by
+    GoesIn x86K X86Executable X86Writable (bs (C.e107 [] 137 t.toUInt64 b.toUInt64 f)).length s (storeX (x86K.observe s) 8 a 8 ((x86K.observe s).register t)) := by
   have hc := block_code hB
   rw [reg_obs s hb] at ha
   have hm : ∀ k < 8, (s.core.data.dmem[(rg s.core.data b).toBitVec + (sx f).toBitVec + BitVec.ofNat 64 k]?).isSome := by
@@ -78,7 +78,7 @@ theorem kSd (s : X86KState) (t b : Nat) (f : UInt64) (a : Nat) (ht : t < 16) (hb
   obtain ⟨s1, h1, c1, p1, r1, d1⟩ := i_store s t b f ht hb hm (fetch_at hc (P := []) (Q := []) (by simp) rfl (pc0 s) (by simp [bs]))
   have hA : (rg s.core.data b).toBitVec + (sx f).toBitVec = (UInt64.ofNat a).toBitVec := by
     rw [← UInt64.toBitVec_add]; have := addr_k _ a 0 ha (by omega); simpa using this
-  refine ⟨s1, runs_one h1, trivial, ?_, keep_of c1 (fun p h => ?_)⟩
+  refine ⟨s1, RunsIn.one (M := x86K) (by blen) h1, trivial, ?_, keep_of c1 (fun p h => ?_)⟩
   · rw [reg_obs s ht]
     exact obs_store s s1 8 a 8 _ c1 p1 r1 (fun p => by rw [d1, hA, store8_get]) (fun k hk => (hW k hk).2) h8 (by decide)
   · rw [d1, store8_get]; split
@@ -89,7 +89,7 @@ theorem kSd0 (s : X86KState) (b : Nat) (f : UInt64) (a : Nat) (hb : b < 16)
     (hB : BlockAt x86K X86Executable s (bs (C.e110 [] b.toUInt64 f)))
     (ha : a = ((x86K.observe s).register b + sx f).toNat) (h8 : a + 8 ≤ 2 ^ 64)
     (hW : ∀ k < 8, X86Writable s (a + k)) :
-    GoesK x86K X86Executable X86Writable s (storeX (x86K.observe s) 12 a 8 0) := by
+    GoesIn x86K X86Executable X86Writable (bs (C.e110 [] b.toUInt64 f)).length s (storeX (x86K.observe s) 12 a 8 0) := by
   have hc := block_code hB
   rw [reg_obs s hb] at ha
   have hm : ∀ k < 8, (s.core.data.dmem[(rg s.core.data b).toBitVec + (sx f).toBitVec + BitVec.ofNat 64 k]?).isSome := by
@@ -100,7 +100,7 @@ theorem kSd0 (s : X86KState) (b : Nat) (f : UInt64) (a : Nat) (hb : b < 16)
   obtain ⟨s1, h1, c1, p1, r1, d1⟩ := i_store0 s b f hb hm (fetch_at hc (P := []) (Q := []) (by simp) rfl (pc0 s) (by simp [bs]))
   have hA : (rg s.core.data b).toBitVec + (sx f).toBitVec = (UInt64.ofNat a).toBitVec := by
     rw [← UInt64.toBitVec_add]; have := addr_k _ a 0 ha (by omega); simpa using this
-  refine ⟨s1, runs_one h1, trivial, ?_, keep_of c1 (fun p h => ?_)⟩
+  refine ⟨s1, RunsIn.one (M := x86K) (by blen) h1, trivial, ?_, keep_of c1 (fun p h => ?_)⟩
   · exact obs_store s s1 12 a 8 _ c1 p1 r1 (fun p => by rw [d1, hA, store8_get]) (fun k hk => (hW k hk).2) h8 (by decide)
   · rw [d1, store8_get]; split
     · simp
@@ -109,7 +109,7 @@ theorem kSd0 (s : X86KState) (b : Nat) (f : UInt64) (a : Nat) (hb : b < 16)
 theorem kSb (s : X86KState) (t b : Nat) (f : UInt64) (a : Nat) (ht : t < 16) (hb : b < 16)
     (hB : BlockAt x86K X86Executable s (bs (C.e109 [] t.toUInt64 b.toUInt64 f)))
     (ha : a = ((x86K.observe s).register b + sx f).toNat) (hW : X86Writable s a) :
-    GoesK x86K X86Executable X86Writable s (storeX (x86K.observe s) 8 a 1 ((x86K.observe s).register t)) := by
+    GoesIn x86K X86Executable X86Writable (bs (C.e109 [] t.toUInt64 b.toUInt64 f)).length s (storeX (x86K.observe s) 8 a 1 ((x86K.observe s).register t)) := by
   have hc := block_code hB
   rw [reg_obs s hb] at ha
   have hA : (rg s.core.data b).toBitVec + (sx f).toBitVec = (UInt64.ofNat a).toBitVec := by
@@ -117,7 +117,7 @@ theorem kSb (s : X86KState) (t b : Nat) (f : UInt64) (a : Nat) (ht : t < 16) (hb
     simpa using this
   have hm : (s.core.data.dmem[(rg s.core.data b).toBitVec + (sx f).toBitVec]?).isSome := by rw [hA]; exact hW.1
   obtain ⟨s1, h1, c1, p1, r1, d1⟩ := i_stb s t b f ht hb hm (fetch_at hc (P := []) (Q := []) (by simp) rfl (pc0 s) (by simp [bs]))
-  refine ⟨s1, runs_one h1, trivial, ?_, keep_of c1 (fun p h => ?_)⟩
+  refine ⟨s1, RunsIn.one (M := x86K) (by blen) h1, trivial, ?_, keep_of c1 (fun p h => ?_)⟩
   · rw [reg_obs s ht]
     have ha64 : a + 1 ≤ 2 ^ 64 := by subst ha; have := (rg s.core.data b + sx f).toNat_lt; omega
     exact obs_store s s1 8 a 1 _ c1 p1 r1 (fun p => by rw [d1, hA, store1_get])
@@ -130,7 +130,7 @@ theorem kLbu (s : X86KState) (d b : Nat) (f : UInt64) (a : Nat) (y : UInt8) (hd 
     (hB : BlockAt x86K X86Executable s (bs (C.e108 [] d.toUInt64 b.toUInt64 f)))
     (ha : a = ((x86K.observe s).register b + sx f).toNat) (hW : X86Writable s a)
     (hy : (x86K.observe s).memory (UInt64.ofNat a) = some y) :
-    GoesK x86K X86Executable X86Writable s (setRegX (x86K.observe s) 9 d y.toUInt64) := by
+    GoesIn x86K X86Executable X86Writable (bs (C.e108 [] d.toUInt64 b.toUInt64 f)).length s (setRegX (x86K.observe s) 9 d y.toUInt64) := by
   have hc := block_code hB
   rw [reg_obs s hb] at ha
   have hA : (rg s.core.data b).toBitVec + (sx f).toBitVec = (UInt64.ofNat a).toBitVec := by
@@ -139,6 +139,6 @@ theorem kLbu (s : X86KState) (d b : Nat) (f : UInt64) (a : Nat) (y : UInt8) (hd 
   have hm : s.core.data.dmem[(rg s.core.data b).toBitVec + (sx f).toBitVec]? = some y := by
     rw [hA, ← (wr_data hW).2]; exact hy
   obtain ⟨s1, h1, S1, R1⟩ := i_movzx s d b f y hd hb hm (fetch_at hc (P := []) (Q := []) (by simp) rfl (pc0 s) (by simp [bs]))
-  exact ⟨s1, runs_one h1, trivial, obs_setU s s1 9 d hd _ S1.code S1.pc S1.dmem R1, keep_dm S1.code S1.dmem⟩
+  exact ⟨s1, RunsIn.one (M := x86K) (by blen) h1, trivial, obs_setU s s1 9 d hd _ S1.code S1.pc S1.dmem R1, keep_dm S1.code S1.dmem⟩
 
 end X86K

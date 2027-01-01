@@ -177,7 +177,7 @@ def one(seed, make=program):
                 assert out == l, ('WRONG ANSWER', seed, i, out, l)
                 assert not must, ('no stop although a number did not fit', seed, i); eq += 1
             else:
-                assert st == -1 and out is None, (seed, i, st)
+                assert st == -12 and out is None, (seed, i, st)
                 assert may, ('a stop without reason', seed, i)
                 if must: stop += 1
                 else: un += 1

@@ -137,9 +137,9 @@ theorem down_sh {H H' : Hp} (hH : HR δ hb H H') (hB : Bnd hb H) : DownOk (hb + 
 theorem newS_sh (i : Nat) (hδ : δ ≤ 2 ^ 32) {sp sp' : Nat} {H H' : Hp} (hH : HR δ hb H H') (hB : Bnd hb H) (h8 : 8 ≤ H.top) (hS : SpR δ H sp sp') :
     OptR (WR δ .b) δ hb H (newS hb i sp H) (newS (hb + δ) i sp' H') := by
   have hB0 := hB; unfold Bnd at hB0
-  have hr := room_iff (c := 8 * (capOf i + 2) + 8) hH.1 hS
+  have hr := room_iff (c := 2000 + 8 * (capOf i + 2)) hH.1 hS
   unfold newS
-  by_cases h : H.top + 8 * (capOf i + 2) + 8 ≤ sp ∧ sp < 2 ^ 62
+  by_cases h : H.top + 8 * (capOf i + 2) + 2000 ≤ sp ∧ sp < 2 ^ 62
   · have hlive : sp' = sp + δ ∧ sp ≤ 2 ^ 32 := by
       rcases hS with h' | ⟨h1, -⟩
       · exact h'

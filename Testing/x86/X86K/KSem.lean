@@ -7,7 +7,7 @@ namespace X86K
 open Proven.Top JT
 
 /-- **the x86-64 block facts hold on Kraken's x86-64 model** -/
-theorem x86Sem : X86Sem x86K X86Executable X86Writable where
+theorem x86SemI : X86SemG x86K X86Executable X86Writable (GoesIn x86K X86Executable X86Writable) where
   map := rfl
   ram := by decide
   movI := kMovI
@@ -32,5 +32,7 @@ theorem x86Sem : X86Sem x86K X86Executable X86Writable where
   jal := kJal
   jmpR := kJmpR
   div := kDiv
+
+theorem x86Sem : X86Sem x86K X86Executable X86Writable := x86SemI.mono fun _ _ _ h => h.k
 
 end X86K

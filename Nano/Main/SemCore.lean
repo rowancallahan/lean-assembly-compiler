@@ -15,7 +15,7 @@ the final output keeps the low byte, like Lean's `put` = push `b.toUInt8`) -/
 inductive W | w (x : UInt64) | b (l : List UInt64)
   deriving DecidableEq, Repr
 
-/-- why evaluation stopped: a buffer reached its capacity κ (the machine reports −2), a Nat reached 2^64 (`big`, −4), or the AST is ill-formed
+/-- why evaluation stopped: a buffer reached its capacity κ (the machine reports −105), a Nat reached 2^64 (`big`, −75), or the AST is ill-formed
 (never for a parsed program; see `Testing/notes/archive/NANO_V2_MAIN.md`) -/
 inductive Stop | cap | stuck | big
   deriving DecidableEq, Repr

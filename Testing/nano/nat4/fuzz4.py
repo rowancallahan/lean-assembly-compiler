@@ -160,14 +160,14 @@ def job(z):
     for i, (_, t) in enumerate(P): open(f"{T}.{i}.lean", "w").write(t)
     open(T + ".list", "w").write("".join(f"{T}.{i}.lean\n" for i in range(len(P))))
     R = [l.split(" ", 1)[1].replace(" CODE DIFFERS", "") for l in subprocess.run([check, T + ".list", T + ".ins"], capture_output=True, text=True, check=True).stdout.splitlines()]; assert len(R) == len(P)
-    if CODE:   # the compiler itself, and its machine code run: the same verdict and, per input, the same bytes or the stop with status -4
+    if CODE:   # the compiler itself, and its machine code run: the same verdict and, per input, the same bytes or the stop with status -75
         for i, (g, t) in enumerate(P):
             c = subprocess.run([f"{CODE}/shim", f"{CODE}/cur.x86"], input=t.encode(), capture_output=True).stdout
             if not c: assert not R[i].startswith("ok"), ("the compiler refuses, the rules accept", g); continue
             assert R[i].startswith("ok"), ("the compiler accepts, the rules refuse", R[i], g); open(T + ".c", "wb").write(c); v = []
             for x in INS:
                 open(T + ".x", "wb").write(bytes(x)); open(T + ".o", "wb").close(); r = subprocess.run([f"{CODE}/nanorun", T + ".c", T + ".x", T + ".o", "16"], capture_output=True, text=True).stderr
-                a = r.split("a0 = ")[1].split(" ")[0]; v.append("big" if a == "-4" else " ".join(map(str, open(T + ".o", "rb").read())) if a in ("0", "1") else "status " + a)
+                a = r.split("a0 = ")[1].split(" ")[0]; v.append("big" if a == "-75" else " ".join(map(str, open(T + ".o", "rb").read())) if a in ("0", "1") else "status " + a)
             assert R[i] == "ok = " + ";".join(v), ("code and rules differ", g, R[i], v)
     s = PRE; rng = []   # the helpers once, each program in its own namespace
     for i, (g, t) in enumerate(P):

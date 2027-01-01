@@ -46,7 +46,7 @@ theorem prog_runS {ds : List DefA} {C : List J} {S n : Nat} {T : Buf} {ov : Nat 
     (hov : ∀ k g KL IG E0, k < n → ov k = some g → Host KL C IG P.hb E0 → DefO KL C (P.T k) (dA ds k).npw (dA ds k).nres IG P.hb E0 (oD (g.run P.hb)) (g.run P.hb))
     (hopv : ∀ k, k < n → OpV (dA ds k).body)
     (hbd : ∀ j, j < n → (dA ds j).npw < 251 ∧ (dA ds j).nslots < 251 ∧ (dA ds j).nres < 251 ∧ (dA ds j).npw ≤ (dA ds j).nslots)
-    (hpk : ∀ k, k < n → ScV (scAt P ds k) (dA ds k).body → OkV (scAt P ds k) (dA ds k).body ∧ wd (scAt P ds k) (dA ds k).body = (dA ds k).nres)
+    (hpk : ∀ k, k < n → ScV (scAt P ds k) (dA ds k).body → OkV (scAt P ds k) (dA ds k).body ∧ wd (scAt P ds k) (dA ds k).body = (dA ds k).nres ∧ Dp (scAt P ds k) (dA ds k).body ≤ 250)
     (KL : SimW.LayW) (hpar : ∀ k, k < n → ScV (scAt P ds k) (dA ds k).body ∧ ∀ j, rd (dA ds k).body j → j < (dA ds k).npw)
     (E0 : Nat) (hE0 : ((s0.x 2 >>> 3) <<< 3).toNat = E0 + 8) (z0 : s0.x 0 = 0) (ha8 : (s0.x 12).toNat % 8 = 0) (h2k : 2048 ≤ (s0.x 12).toNat)
     (hroom : (s0.x 12).toNat + 240 ≤ E0) (hE62 : E0 < 2 ^ 62) (hcb : LinkOK C s0) (hin63 : (s0.x 10).toNat + (s0.x 11).toNat < 2 ^ 63)
@@ -60,7 +60,7 @@ theorem prog_runS {ds : List DefA} {C : List J} {S n : Nat} {T : Buf} {ov : Nat 
          ((s0.x 13).toNat + N.toNat ≤ (s0.x 12).toNat ∨ E0 ≤ (s0.x 13).toNat) →
          (∀ i, i < N.toNat → SimW.sok KL ((s0.x 13).toNat + i)) →
          ∃ s3, SimW.SStarX KL C (0, s0) (S + 37, s3) ∧ C[S + 37]? = some (.jalr 0 1) ∧ (∀ j, keepR j = true → s3.x j = s0.x j) ∧ s3.b = s0.b ∧ s3.x 1 = s0.x 1 ∧
-           s3.x 8 = s0.x 8 ∧ s3.x 10 = (if N = 0 then 1 else 0) ∧ s3.x 11 = N ∧
+           s3.x 8 = s0.x 8 ∧ s3.x 10 = 0 ∧ s3.x 11 = N ∧
            (∀ i, i < N.toNat → lbm s3.m ((s0.x 13).toNat + i) = bs i &&& 255)) ∧
          ((s0.x 14).toNat < N.toNat → StopAt KL C s0 (S + 38))) ∧
          (∀ fk, fk ≠ .stuck → semAtF P ds (n - 1) [] E0 (startH ((s0.x 12).toNat + 16)) = .error fk →
@@ -94,9 +94,9 @@ theorem prog_runS {ds : List DefA} {C : List J} {S n : Nat} {T : Buf} {ov : Nat 
     (fun k g hk ho => hov k g KL _ E0 hk (by rw [← hPo]; exact ho) hHo)
     (fun k hk => by
       obtain ⟨a3, a4⟩ := hpar k hk
-      obtain ⟨b1, b2⟩ := hpk k hk a3
+      obtain ⟨b1, b2, dp⟩ := hpk k hk a3
       obtain ⟨c1, c2, c3, c4⟩ := hbd k hk
-      exact ⟨by omega, c4, b1, b2, a4, hopv k hk, c2, c3⟩) (n - 1) (by omega)
+      exact ⟨by omega, c4, b1, b2, a4, hopv k hk, c2, c3, dp⟩) (n - 1) (by omega)
   have hM := hO.ok
   rw [np, nr] at hM
   refine ⟨fun vs H' hSd N bs hN hPb hPN hbs => ?_, fun fk hk hSd => ?_⟩
@@ -144,7 +144,7 @@ theorem gen_runS (c : List UInt8) (ds : List DefA) (hXl : (serialize ds).length 
          ((s0.x 13).toNat + N.toNat ≤ (s0.x 12).toNat ∨ E0 ≤ (s0.x 13).toNat) →
          (∀ i, i < N.toNat → SimW.sok KL ((s0.x 13).toNat + i)) →
          ∃ s3, SimW.SStarX KL C (0, s0) (stubN + D.length + 37, s3) ∧ C[stubN + D.length + 37]? = some (.jalr 0 1) ∧ (∀ j, keepR j = true → s3.x j = s0.x j) ∧ s3.b = s0.b ∧ s3.x 1 = s0.x 1 ∧
-           s3.x 8 = s0.x 8 ∧ s3.x 10 = (if N = 0 then 1 else 0) ∧ s3.x 11 = N ∧
+           s3.x 8 = s0.x 8 ∧ s3.x 10 = 0 ∧ s3.x 11 = N ∧
            (∀ i, i < N.toNat → lbm s3.m ((s0.x 13).toNat + i) = bs i &&& 255)) ∧
          ((s0.x 14).toNat < N.toNat → StopAt KL C s0 (stubN + D.length + 38))) ∧
          (∀ fk, fk ≠ .stuck → semAtF P ds (hs.length - 1) [] E0 (startH ((s0.x 12).toNat + 16)) = .error fk →

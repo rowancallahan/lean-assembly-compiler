@@ -1,6 +1,6 @@
-/- Nano/Run/NatOp: **`+ - *` on Nats** (prims 11, 12, 13; Gen's g85): the values (`natW`), the code (`natT`), and its two outcomes.
+/- Nano/Run/NatOp: **`+ - *` on Nats** (prims 11, 12, 13; Gen's g87): the values (`natW`), the code (`natT`), and its two outcomes.
 `fin2_nat`: a result below 2^64 is the value, exactly; `fin2_natK`: a result of 2^64 or more ends at word 2, the second word of the stub for missing memory,
-with a0 = 2^64 − 4 (−4). -/
+with a0 = 2^64 − 75 (−75). -/
 import Nano.Run.CapRun
 import Nano.Run.StarRules
 namespace Templates
@@ -27,8 +27,8 @@ theorem add_fits (a b : UInt64) : (b.toNat ≤ (aluf 1 a b).toNat) ↔ a.toNat +
   show b.toNat ≤ (a + b).toNat ↔ _
   rw [UInt64.toNat_add]; omega
 
-/-- −4 without a negative immediate -/
-theorem neg4 (z : UInt64) (h : z = 0) : aluf 2 z (UInt64.ofNat 4) = 18446744073709551612 := by subst h; decide
+/-- −75 without a negative immediate -/
+theorem neg75 (z : UInt64) (h : z = 0) : aluf 2 z (UInt64.ofNat 75) = 18446744073709551541 := by subst h; decide
 
 section
 variable {KL : LayW} {C : List J} {q hb E0 : Nat} {s : St} {H : Hp}
@@ -116,7 +116,7 @@ theorem fin2_nat {Inv : St → Prop} {pn : Nat} (h : pn = 11 ∨ pn = 12 ∨ pn 
     · simp only [put_x, ite_true, UInt64.ofNat_toNat]
     · intro r r5 r7 r14; simp [r5, r7, r14]
 
-/-- **a result of 2^64 or more**: the run ends at word 2 with −4 in a0 -/
+/-- **a result of 2^64 or more**: the run ends at word 2 with −75 in a0 -/
 theorem fin2_natK {Inv G : St → Prop} {p : Nat} {fk : Fail} {tg : Nat} {pn : Nat} (h : pn = 11 ∨ pn = 12 ∨ pn = 13) (hk : fk ≠ .stuck) (t2 : fk = .big → tg = 2)
     (hI : InvOKH hb p Inv) (hG : ∀ s, Inv s → G s) (h2 : 2 < C.length ∧ C.length < 2 ^ 18) (hC : At C q (natT pn q)) :
     Fin2Cap fk tg KL C q p Inv G hb E0 (fun a b _ H => ofO .big ((natW pn a b).map (·, H))) := by
@@ -133,7 +133,7 @@ theorem fin2_natK {Inv G : St → Prop} {p : Nat} {fk : Fail} {tg : Nat} {pn : N
   obtain rfl : Fail.big = fk := by injection hF
   obtain rfl := t2 rfl
   -- the stop, from the two words that set a0
-  have stop : ∀ (k : Nat) (s4 : St), SStarX KL C (q, s2) (k, s4) → C[k]? = some (.addi 10 0 4) → C[k + 1]? = some (.alu 2 10 0 10) →
+  have stop : ∀ (k : Nat) (s4 : St), SStarX KL C (q, s2) (k, s4) → C[k]? = some (.addi 10 0 75) → C[k + 1]? = some (.alu 2 10 0 10) →
       C[k + 2]? = some (.jal 0 (((2 : Nat) : Int) - ((k + 2 : Nat) : Int))) → s4.m = s2.m → (∀ r, r ≠ 5 → r ≠ 6 → r ≠ 7 → r ≠ 14 → r ≠ 31 → s4.x r = s2.x r) →
       ∃ s3 : St, SStarX KL C (q, s2) (2, s3) ∧ G s3 ∧ Z0 .big s3 := fun k s4 r4 d0 d1 d2 m4 x4 => by
     have z4 : s4.x 0 = 0 := by rw [x4 0 (by decide) (by decide) (by decide) (by decide) (by decide), z2]
@@ -143,7 +143,7 @@ theorem fin2_natK {Inv G : St → Prop} {p : Nat} {fk : Fail} {tg : Nat} {pn : N
     · simp [x4 28]
     · simp [x4 29]
     · simp [z4]
-    · simp only [put_x]; simp (decide := true) only [ite_true, ite_false]; exact neg4 _ z4
+    · simp only [put_x]; simp (decide := true) only [ite_true, ite_false]; exact neg75 _ z4
   rcases h with rfl | rfl | rfl
   · have c3 := at' 3 (by decide); have c4 := at' 4 (by decide); have c5 := at' 5 (by decide); have c6 := at' 6 (by decide); have c7 := at' 7 (by decide)
     simp [natT, popT] at c3 c4 c5 c6 c7

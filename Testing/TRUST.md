@@ -248,7 +248,7 @@ other numeric component occurs in the emitted names).
 >   - IF `out` fits the output block (`out.length ≤ call.outputLength`): the code compiled from `src` finishes with
 >     `out` there (`Finishes`: the full `CompileCorrect` conclusion: returns, no out-of-memory flag, output and its
 >     length, other memory unchanged, kept registers kept, halted). If `out` does not fit, the run stops
->     with status -3 (`nano_outcome_full`, below).
+>     with status −34 (`nano_outcome_full`, below).
 >
 > **Trusted:** Lean's kernel (checks all proofs; axioms propext, Classical.choice, Quot.sound); the statement's
 > definitions (`Spec/`, `emitXs` with `LaySpec.layOk` and the tables `OpTab` / `CmpTab`, `Sem` (inside `NoCap`),
@@ -262,14 +262,14 @@ other numeric component occurs in the emitted names).
 >
 > **Must be fixed:** `Nat`/`Int` are to stop at 64 bits while Lean's do not (Testing/notes/MUST_FIX_NAT_64BIT.md).
 >
-> **Not claimed:** anything when `emitXs` rejects the text or `compile` returns `none`; a return into mapped caller code
-> (`StartCorrect.returnAbsent`: the run ends at an unmapped return address).
+> **Not claimed:** anything when `emitXs` rejects the text or `compile` returns `none`; what the caller does after the return
+> (`RunsTo`: the statement ends when the run arrives at the return address for the first time; the caller's code may be there).
 >
 > **Runs that stop** (not in the headline; companion theorems in Main/CleanStop.lean, per target in
 > `Main/JointClose{RV,DM,X86}.lean`, Testing/notes/CLEAN_STOP.md): a correctly started run that hits the capacity
-> (`NoCap` fails; proved impossible on the three machines) returns with status -2, one that lacks work memory returns with status -1, one whose output is longer than its
-> block returns with status -3; all report output length 0, change only the work block and keep the kept registers. Every correctly
-> started run ends with the output main denotes and status 0 or 1, or stops in one of these ways
+> (`NoCap` fails; proved impossible on the three machines) returns with status -105, one that lacks work memory returns with status −12, one whose output is longer than its
+> block returns with status −34; all report output length 0, change only the work block and keep the kept registers. Every correctly
+> started run ends with the output main denotes and status 0, or stops in one of these ways
 > (`nano_outcome_full`). Trust, beyond the headline's: the definitions `StopsWith`, `EndsWith` (Nano/Main/CleanStop.lean).
 >
 > The older form (hypotheses `chkD o` and `ProgCkN K kf o`, statement `joint_close`) is in

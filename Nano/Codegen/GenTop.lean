@@ -159,8 +159,8 @@ theorem def_run {X u s i} (hB : Bnd X u s) (hr0 : bget s.r 0 = i.toUInt64) (hi :
   rw [kl1] at kl2
   generalize hK1 : g18 (g18 s.k (Nat.toUInt64 0) 12 0 0) (Nat.toUInt64 1) 1 0 0 = k1 at sk2 kl2
   have hk1 : g18 (g18 s.k 0 12 0 0) 1 1 0 0 = k1 := hK1
-  have hpl : (proW (tg X (i + 2)) (tg X (i + 3)) s.o).length = s.o.length + 6 := proW_len _ _ _
-  by_cases hbig : 2 ^ 24 ≤ s.o.length + 6
+  have hpl : (proW (tg X (i + 2)) (tg X (i + 3)) s.o).length = s.o.length + 7 := proW_len _ _ _
+  by_cases hbig : 2 ^ 24 ≤ s.o.length + 7
   · exact Run.toobig ⟨by dsimp only; omega, by dsimp only; have := hB.ol; omega⟩
   have hI : Inv (dK X u (g83 s.t (bsize s.o)) i) ⟨s.x, r1, proW (tg X (i + 2)) (tg X (i + 3)) s.o, k1,
       g83 s.t (bsize s.o), s.f⟩ ([(12, 0, 0)] ++ [(1, 0, 0)]) [] := {
@@ -257,38 +257,38 @@ def stT (o3 : Buf) : Buf :=
   let h3 := bsize o10;
   let o4 := g83 (g83 o10 (g13 0 h3 (h3 + 19))) (g4 1 7 0 16);
   let h4 := bsize o4;
-  let o5 := g83 (g83 (g83 o4 (g10 10 0 1)) (g10 11 0 0)) (g13 0 (h4 + 2) (h4 + 14));
+  let o5 := g83 (g83 (g83 o4 (g10 10 0 0)) (g10 11 0 0)) (g13 0 (h4 + 2) (h4 + 14));
   let o6 := g83 (g83 (g83 o5 (g10 11 7 0)) (g10 6 5 16)) (g10 14 13 0);
   let o7 := g83 (g83 (g83 (g83 (g83 (g83 o6 (g4 0 7 0 28)) (g11 15 6 0)) (g3 0 15 14 0)) (g10 6 6 8))
     (g10 14 14 1)) (g10 7 7 g_901);
   let h7 := bsize o7;
   let o8 := g83 (g83 o7 (g13 0 h7 (h7 - 6))) (g10 10 0 0);
   let o11 := g83 (g83 (g83 o8 (g11 1 12 0)) (g11 8 12 8)) (g2 g_103 0 0 1 0);
-  g83 (g83 (g83 (g83 (g83 o11 (g10 10 0 g_903)) (g10 11 0 0)) (g11 1 12 0)) (g11 8 12 8)) (g2 g_103 0 0 1 0)
+  g83 (g83 (g83 (g83 (g83 o11 (g10 10 0 g_934)) (g10 11 0 0)) (g11 1 12 0)) (g11 8 12 8)) (g2 g_103 0 0 1 0)
 def stH (o : Buf) : Buf :=
   let o1 := g83 (g83 (g83 o (g10 30 12 240)) (g2 g_19 5 31 2 3)) (g2 g_19 1 31 31 3);
-  let o2 := g83 (g83 (g83 (g83 (g83 o1 (g10 31 31 g_908)) (g4 7 31 30 16)) (g10 10 0 g_901)) (g10 11 0 0)) (g2 g_103 0 0 1 0);
+  let o2 := g83 (g83 (g83 (g83 (g83 o1 (g10 31 31 g_908)) (g4 7 31 30 16)) (g10 10 0 g_912)) (g10 11 0 0)) (g2 g_103 0 0 1 0);
   let o9 := g83 (g83 (g83 (g83 (g83 o2 (g12 14 31 0)) (g12 1 12 0)) (g12 8 12 8)) (g10 28 10 0)) (g10 29 11 0);
   g83 o9 (g13 1 (bsize o9) 100)
 
 set_option cleanup.letToHave false in
 theorem g35_fun : g35 = fun r o w =>
   let o1 := g83 (g83 (g83 o (g10 30 12 240)) (g2 g_19 5 31 2 3)) (g2 g_19 1 31 31 3);
-  let o2 := g83 (g83 (g83 (g83 (g83 o1 (g10 31 31 g_908)) (g4 7 31 30 16)) (g10 10 0 g_901)) (g10 11 0 0)) (g2 g_103 0 0 1 0);
+  let o2 := g83 (g83 (g83 (g83 (g83 o1 (g10 31 31 g_908)) (g4 7 31 30 16)) (g10 10 0 g_912)) (g10 11 0 0)) (g2 g_103 0 0 1 0);
   let o9 := g83 (g83 (g83 (g83 (g83 o2 (g12 14 31 0)) (g12 1 12 0)) (g12 8 12 8)) (g10 28 10 0)) (g10 29 11 0);
   let (r1, o3) := g19 r (g83 o9 (g13 1 (bsize o9) 100)) 1 w;
   let o10 := g83 (g83 (g83 (g83 o3 (g11 5 31 0)) (g11 7 5 0)) (g11 30 31 8)) (g4 7 30 7 8);
   let h3 := bsize o10;
   let o4 := g83 (g83 o10 (g13 0 h3 (h3 + 19))) (g4 1 7 0 16);
   let h4 := bsize o4;
-  let o5 := g83 (g83 (g83 o4 (g10 10 0 1)) (g10 11 0 0)) (g13 0 (h4 + 2) (h4 + 14));
+  let o5 := g83 (g83 (g83 o4 (g10 10 0 0)) (g10 11 0 0)) (g13 0 (h4 + 2) (h4 + 14));
   let o6 := g83 (g83 (g83 o5 (g10 11 7 0)) (g10 6 5 16)) (g10 14 13 0);
   let o7 := g83 (g83 (g83 (g83 (g83 (g83 o6 (g4 0 7 0 28)) (g11 15 6 0)) (g3 0 15 14 0)) (g10 6 6 8))
     (g10 14 14 1)) (g10 7 7 g_901);
   let h7 := bsize o7;
   let o8 := g83 (g83 o7 (g13 0 h7 (h7 - 6))) (g10 10 0 0);
   let o11 := g83 (g83 (g83 o8 (g11 1 12 0)) (g11 8 12 8)) (g2 g_103 0 0 1 0);
-  (r1, g83 (g83 (g83 (g83 (g83 o11 (g10 10 0 g_903)) (g10 11 0 0)) (g11 1 12 0)) (g11 8 12 8)) (g2 g_103 0 0 1 0)) := by
+  (r1, g83 (g83 (g83 (g83 (g83 o11 (g10 10 0 g_934)) (g10 11 0 0)) (g11 1 12 0)) (g11 8 12 8)) (g2 g_103 0 0 1 0)) := by
   delta g35
   generalize g19 = G
   revert G

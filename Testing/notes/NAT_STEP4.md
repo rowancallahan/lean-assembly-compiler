@@ -1,6 +1,6 @@
 # Step 4 of `Nat`: `+ - * / %`
 Branch `keep_round1_nat4`, on MEMORY-SHARE's batch d4be48ae2. **State 2026-12-31: rules, `Sem` and the compiler's code are written and run; the PROOFS ARE NOT ADAPTED, the project does not build as a whole.** B2.bin is not replaced yet.
-The stop: NAT_HEADLINE.md on keep_round1_attacks (owner's decision: wording C, status -4). MUST_FIX_NAT_64BIT.md stays open.
+The stop: NAT_HEADLINE.md on keep_round1_attacks (owner's decision: wording C, status -75). MUST_FIX_NAT_64BIT.md stays open.
 
 ## The rule
 - An operator with a `Nat` on one side needs a `Nat` or a plain number on the other; the result is a `Nat`. Never a `Nat` with a `UInt64`. No shifts, no `&&& ||| ^^^` on `Nat`.
@@ -15,7 +15,7 @@ The stop: NAT_HEADLINE.md on keep_round1_attacks (owner's decision: wording C, s
 | `/ %` | `.pair [.bin 9 ..]`, `.pair [.bin 10 ..]`: the operator of `UInt64` in a pair with one field, which no source text gives (the trick of `rd` and `len` on built lists) | as today |
 | `x.toNat`, `k.toUInt64` | comes next, with the words from LISTS's stage `SmlSpec`; the tests make both of loops | |
 
-**The stop needs no new code in front of the program:** the operation writes -4 into x10 and jumps to word 2, the second word of the exit for too little memory. No word number moves.
+**The stop needs no new code in front of the program:** the operation writes -75 into x10 and jumps to word 2, the second word of the exit for too little memory. No word number moves.
 Changed code: `Par1` (`v103`, new `v400`), `NumC` (`u35`, `u121`, `k8`), `Own` (`o10`, `o11`, the range of prims), `Gen` (`g85`, `g32`, `g36`). The compiler grows from 852,560 to 855,920 bytes and compiles itself to the same bytes.
 
 ## Found while testing

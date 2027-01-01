@@ -116,7 +116,6 @@ def PI (F : Buf → Buf) : Prop := ∀ o : Buf, F o = o ++ em F o.length
 
 theorem pi_bpush (v : UInt64) : PI (fun o => g83 o v) := by intro o; simp [em, g83, bpush]
 theorem pi_g21 : PI g21 := by intro o; simp [em, g21, g83, bpush, bsize]
-theorem pi_g22 (d) : PI (fun o => g22 o d) := by intro o; simp [em, g22, g83, bpush, bsize]
 theorem pi_g31 (p) : PI (fun o => g31 o p) := by
   intro o; unfold g31; by_cases h9 : p = 9 <;> simp [h9, em, g83, bpush]
 theorem g31_len (o : Buf) (p : UInt64) : (g31 o p).length ≤ o.length + 8 := by
@@ -144,9 +143,9 @@ theorem pi_g32 (p u : UInt64) : PI (fun o => g32 o p u) := by
   by_cases h6 : p = 6; · subst h6; simp [em, g32, g83, bpush]
   by_cases h7 : p = 7; · subst h7; simp [em, g32, g30, g83, bpush]
   by_cases h8 : p = 8; · subst h8; simp [em, g32, g83, bpush]
-  by_cases h11 : p = 11; · subst h11; simp [em, g32, g85, g30, g83, bpush, bsize]
-  by_cases h12 : p = 12; · subst h12; simp [em, g32, g85, g30, g83, bpush]
-  by_cases h10 : 10 < p; · simp [em, g32, g85, g30, g83, bpush, bsize, h1, h2, h3, h11, h12, h10]
+  by_cases h11 : p = 11; · subst h11; simp [em, g32, g87, g30, g83, bpush, bsize]
+  by_cases h12 : p = 12; · subst h12; simp [em, g32, g87, g30, g83, bpush]
+  by_cases h10 : 10 < p; · simp [em, g32, g87, g30, g83, bpush, bsize, h1, h2, h3, h11, h12, h10]
   simp [em, g32, g30, g83, bpush, bsize, h1, h2, h3, h5, h6, h7, h8, h10]
 
 theorem u3 (n j : Nat) (h : 3 * n + j < 2 ^ 64) : (n.toUInt64 * 3 + j.toUInt64).toNat = 3 * n + j := by
@@ -321,10 +320,10 @@ def pwB (p : UInt64) : PW → Buf → Buf
 def grpB (p : UInt64) (t : Nat) : List PW → Buf → Buf
   | [], o => o
   | w :: ws, o => grpB p t ws (g83 (pwB p w o) (g12 5 31 (8 * (ws.length + t)).toUInt64))
-/-- a group's code: the room check, then the stores -/
+/-- a group's code: the stack pointer moves once, then the stores -/
 def grpE (p : UInt64) (ws : List PW) (o : Buf) : Buf :=
   if ws = [] then o else
-  grpB p 0 ws (g83 (g83 (g83 o (g10 31 31 (g_0 - (8 * ws.length).toUInt64))) (g4 7 31 30 8)) (g13 0 (bsize o + 2) 1))
+  grpB p 0 ws (g83 o (g10 31 31 (g_0 - (8 * ws.length).toUInt64)))
 /-- the group code of the n operands at word i, at code word h -/
 def ldC (K : Cx) (i n h : Nat) : List UInt64 := em (grpE K.p (lead K n cap i).1) h
 
@@ -584,7 +583,7 @@ theorem g23_len (o : Buf) (d v : UInt64) : (g23 o d v).length ≤ o.length + 17 
   simp only [g83, bpush, List.length_append, List.length_singleton] at this
   unfold g23; simp only [g83, bpush]; omega
 
-theorem g21_len (o : Buf) : (g21 o).length = o.length + 4 := by simp [g21, g83, bpush]
+theorem g21_len (o : Buf) : (g21 o).length = o.length + 2 := by simp [g21, g83, bpush]
 
 theorem g25_len : ∀ (n : Nat) (p s w : UInt64) (o : Buf), (g25 n p s w o).length ≤ o.length + 5 * n
   | 0, p, s, w, o => by simp [g25]
@@ -616,9 +615,9 @@ theorem g32_len (o : Buf) (p u : UInt64) : (g32 o p u).length ≤ o.length + 64 
     by_cases h6 : p = 6; · subst h6; simp [g32, g83, bpush]
     by_cases h7 : p = 7; · subst h7; simp [g32, g83, bpush]
     by_cases h8 : p = 8; · subst h8; simp [g32, g83, bpush]
-    by_cases h11 : p = 11; · subst h11; simp [g32, g85, g30, g83, bpush, bsize]
-    by_cases h12 : p = 12; · subst h12; simp [g32, g85, g30, g83, bpush]
-    by_cases h10 : 10 < p; · simp [g32, g85, g30, g83, bpush, bsize, h1, h2, h3, h11, h12, h10]
+    by_cases h11 : p = 11; · subst h11; simp [g32, g87, g30, g83, bpush, bsize]
+    by_cases h12 : p = 12; · subst h12; simp [g32, g87, g30, g83, bpush]
+    by_cases h10 : 10 < p; · simp [g32, g87, g30, g83, bpush, bsize, h1, h2, h3, h11, h12, h10]
     simp [g32, g30, g83, bpush, bsize, h1, h2, h3, h5, h6, h7, h8, h10]
   rw [e]; simp; omega
 
@@ -2133,9 +2132,7 @@ theorem pi_grpB (p : UInt64) (t : Nat) : ∀ ws, PI (grpB p t ws)
 theorem pi_grpE (p : UInt64) (ws : List PW) : PI (grpE p ws) := by
   by_cases h : ws = []
   · subst h; intro o; simp [grpE, em]
-  · have hh : PI (fun o => g83 (g83 (g83 o (g10 31 31 (g_0 - (8 * ws.length).toUInt64))) (g4 7 31 30 8)) (g13 0 (bsize o + 2) 1)) := by
-      intro o; simp [em, g83, bpush, bsize]
-    have := pi_comp hh (pi_grpB p 0 ws)
+  · have := pi_comp (pi_bpush (g10 31 31 (g_0 - (8 * ws.length).toUInt64))) (pi_grpB p 0 ws)
     intro o; have e := this o; simp only [em, grpE, h, ite_false] at e ⊢; exact e
 theorem pwB_len (p : UInt64) (w : PW) (o : Buf) : (pwB p w o).length ≤ o.length + 17 := by
   cases w with
@@ -3700,13 +3697,13 @@ theorem g37_t12 (x r o k t f : Buf) (hc : bget k ((bget r 6 - 1) * 3) = 12) (f1 
   rw [hR']
 
 
-/-- the def prologue (g38): room for ra, s0 and the locals (one check), ra and s0 stored, s0 set -/
+/-- the def prologue (g38): room for ra, s0, the locals and 2,000 bytes more (one check), ra and s0 stored, s0 set -/
 def proW (p ns : UInt64) (o : Buf) : Buf :=
-  g83 (g83 (g83 (g83 (g83 (g83 o (g10 31 31 (g_0 - (((ns - p) <<< 3) + 16)))) (g4 7 31 30 8)) (g13 0 (bsize o + 2) 1))
+  g83 (g83 (g83 (g83 (g83 (g83 (g83 o (g10 31 31 (g_0 - (((ns - p) <<< 3) + 16)))) (g10 5 30 2000)) (g4 7 31 5 8)) (g13 0 (bsize o + 3) 1))
     (g12 1 31 (((ns - p) <<< 3) + 8))) (g12 8 31 ((ns - p) <<< 3))) (g10 8 31 ((ns - p) <<< 3))
 
 theorem pi_pro (p ns : UInt64) : PI (proW p ns) := by intro o; simp [em, proW, g83, bpush, bsize]
-theorem proW_len (p ns : UInt64) (o : Buf) : (proW p ns o).length = o.length + 6 := by simp [proW, g83, bpush]
+theorem proW_len (p ns : UInt64) (o : Buf) : (proW p ns o).length = o.length + 7 := by simp [proW, g83, bpush]
 
 /-- a def header DEF id npw nslots kind nres at AST word i, def number = |t| -/
 def HdOk (x t : Buf) (i : UInt64) : Prop :=

@@ -16,7 +16,8 @@ def run(code, inp, out):
     """nanorun; returns (status, output bytes)"""
     if os.path.exists(out): os.remove(out)
     p = subprocess.run([f"{W}/nanorun", code, inp, out], capture_output=True, text=True)
-    s = re.search(r"a0 = (-?\d+)", p.stderr)
+    if "nano: program refused" in p.stderr: return "refused", b""
+    s = re.search(r"status (-?\d+)", p.stderr)
     assert s, p.stderr
     return int(s[1]), (open(out, "rb").read() if os.path.exists(out) else b"")
 
@@ -64,7 +65,7 @@ def case(i):
     assert len(src) <= 2**20
     open(b + ".src", "w").write(src); open(b + ".in", "wb").write(b"A")
     st, code = run(f"{V}/B2.bin", b + ".src", b + ".bin")
-    if not acc: return name, st == 1 and code == b"", f"compiler status {st}, {len(code)} bytes (want 1, 0: rejected)"
+    if not acc: return name, st == "refused" and code == b"", f"compiler status {st}, {len(code)} bytes (want refused, 0)"
     if not code: return name, False, f"rejected, compiler status {st}"
     st, got = run(b + ".bin", b + ".in", b + ".out")
     return name, st == 0 and got == want, f"compiled ({len(code)} bytes), status {st}, output {'as expected' if got == want else 'WRONG'}"

@@ -126,15 +126,17 @@ def check (nn : Name) (bytes : List UInt8) (table : Expr) (thm : Name → Expr �
   unless left.isEmpty do throwError "nano_prove: a `;` position is not at a chunk's start"
   let d {α : Type} [ToExpr α] (s : String) (a : α) : MetaM Expr := do addD (nm s) (toTypeExpr α) (toExpr a); return mkConst (nm s)
   let hx := mkAppN (mkConst ``lex_ok) #[mkRawNatLit f, src, wE, H, ← mkEqRefl tt]
-  let tsE ← d "tokenWords" ts; let kE ← d "tokens" k; let dsE ← d "heads" ds; let asE ← d "bodies" as
+  let tsE ← d "tokenWords" ts; let kE ← d "tokens" k; let dsE ← d "heads" ds; let dwE ← d "headsInWords" (ds.map DefI.words); let asE ← d "bodies" as
   let hb ← byRun "balanced" (← mkAppM ``LexSpec.bal #[wE]) (toExpr bal)
   let w0E := wE; wE := if bal then wE else vE
   let hd ← byRun "desugars" (← mkAppM ``DsSpec.ds #[wE]) (← some' tsE)
   let ht ← byRun "tokenizes" (← mkAppM ``tokens #[tsE]) (← some' kE)
   let kl := k.length
   let hp ← byRun "parses" (← mkAppM ``pDefs #[mkNatLit (8 * kl + 8), mkNatLit (kl + 1), toExpr ([] : List DefI), kE]) (← some' (← mkAppM ``Prod.mk #[dsE, asE]))
+  -- a byte is the word that holds it
+  let hw ← byRun "headsAsWords" (← mkAppM ``List.map #[mkConst ``DefI.words, dsE]) dwE
   let hn ← byRun "numerals" (← mkAppM ``NumSpec.numOkP #[asE]) tt
-  let he ← byRun "emits" (← mkAppM ``emitAll #[dsE, mkNatLit 0, asE,
+  let he ← byRun "emits" (← mkAppM ``emitAll #[dwE, mkNatLit 0, asE,
     ← mkAppM ``Prod.mk #[← mkAppM ``sideLets #[kE], ← mkAppM ``sideNils #[kE]]]) (← some' table)
   -- the layout, chunk by chunk
   let NE ← d "srcNumber" N
@@ -167,5 +169,5 @@ def check (nn : Name) (bytes : List UInt8) (table : Expr) (thm : Name → Expr �
   let r ← mkEqRefl tt
   let hx := if bal then mkAppN (mkConst ``lexN_plain) #[src, w0E, hx, hb] else
     mkAppN (mkConst ``lexN_nl) #[nE fs, LE, src, w0E, wE, sE, hx, hb, mkAppN (mkConst ``sites_ok) #[src, NE, LE, toExpr found, hN, hL, hs.get!], hL, HS, r]
-  return mkAppN (mkConst ``reads_of) #[src, wE, tsE, kE, dsE, asE, table, hx, hd, ht, hp, r, hn, he, r, r, r, r, hl]
+  return mkAppN (mkConst ``reads_of) #[src, wE, tsE, kE, dsE, dwE, asE, table, hx, hd, ht, hp, hw, r, hn, he, r, r, r, r, hl]
 end TextCheck

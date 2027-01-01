@@ -1,6 +1,6 @@
 /* shim_min_rv: freestanding RISC-V Linux shim, no libc.  Usage: shim_min_rv CODE.bin IN OUT
    Build: riscv64-linux-gnu-gcc -O2 -static -nostdlib -ffreestanding -fno-builtin -fno-stack-protector shim_min_rv.c -o shim_min_rv
-   Same contract and exit codes as shim_rv.c (0 ok, 1 code reported -1/-2, 2 setup, 3 write failed). UNPROVEN GLUE. */
+   Same contract and exit codes as shim_rv.c (0 ok, 1 code reported -12/-105/-34, 2 setup, 3 write failed). UNPROVEN GLUE. */
 enum { CODE = 4 << 20, IN = 1 << 20, OUT = 1 << 27, WORK = 1 << 30, GUARD = 65536 };
 
 static long sys(long n, long a, long b, long c, long d, long e, long f) {
@@ -51,7 +51,7 @@ __attribute__((noreturn, used)) void cmain(long *sp) {
         : "ra", "s1", "t0", "t1", "t2", "t3", "t4", "t5", "t6", "a5", "a6", "a7", "memory");
 
     long status = a0, len = a1;              /* copy out: explicit register variables are only valid in the asm */
-    if ((status != 0 && status != 1) || len < 0 || len > OUT) die(1);
+    if (status != 0 || len < 0 || len > OUT) die(1);
     long fd = OPENAT(argv[3], 01 | 0100 | 01000 /* WRONLY|CREAT|TRUNC */, 0644), n = 0, r = 0;
     if (fd < 0) die(3);
     while (n < len && (r = WRITE(fd, out + n, len - n)) > 0) n += r;

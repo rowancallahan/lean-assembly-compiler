@@ -38,7 +38,7 @@ def NewAt (C : List J) (L : Nat) : Prop := At C L headT ∧ At C (L + 4) (takeT 
 theorem _root_.CallProbe.Routines.new {C : List J} (h : Routines C) : NewAt C 25 := ⟨h.head, h.take⟩
 
 theorem NewAt.lt {C : List J} {L : Nat} (h : NewAt C L) : L + 27 < C.length := by
-  have := (List.getElem?_eq_some_iff.1 (h.2.right.right.at 0 (by simp))).1; simp only [List.length_cons, List.length_nil, pushA_len] at this; omega
+  have := (List.getElem?_eq_some_iff.1 (h.2.right.right.at 0 (by simp))).1; simp only [List.length_cons, List.length_nil, pushR_len] at this; omega
 
 theorem new_HI {s : St} {H H' : Hp} {a : UInt64} (hC : NewAt C L) (hx0 : s.x 0 = 0) (hI : HI hb H s) (h0 : 0 < hb) (hsp : (s.x 31).toNat + 8 < 2 ^ 62)
     (ht : takeS hb 0 (s.x 31).toNat H = some (a, H')) (hw : Cells KL hb (s.x 31).toNat) (hC18 : C.length < 2 ^ 18) (al : H.top % 8 = 0)
@@ -96,15 +96,15 @@ theorem take_room {s : St} {H : Hp} (hC : At C L (takeT 1 L)) (hi : i < nSizes) 
     ∃ s', SStarX KL C (L, s) (1, s') ∧ (∀ r, r ≠ 5 → r ≠ 6 → r ≠ 7 → r ≠ 14 → r ≠ 15 → r ≠ 30 → r ≠ 31 → s'.x r = s.x r) ∧
       ∀ y, y < hb ∨ (s.x 31).toNat ≤ y → s'.m y = s.m y := by
   have l0 : L + 23 < C.length := by
-    have := (List.getElem?_eq_some_iff.1 (hC.right.right.at 0 (by simp))).1; simp only [List.length_cons, List.length_nil, pushA_len] at this; omega
+    have := (List.getElem?_eq_some_iff.1 (hC.right.right.at 0 (by simp))).1; simp only [List.length_cons, List.length_nil, pushR_len] at this; omega
   -- the block is taken, its address finds no room
-  have push : ∀ a H1, takeS hb i ((s.x 31).toNat + 8) H = some (a, H1) → (s.x 31).toNat < H1.top + 8 →
+  have push : ∀ a H1, takeS hb i ((s.x 31).toNat + 8) H = some (a, H1) → (hread hb H (hb + 8 * i) ≠ some 0) → (s.x 31).toNat < H1.top + 8 →
       ∃ s', SStarX KL C (L, s) (1, s') ∧ (∀ r, r ≠ 5 → r ≠ 6 → r ≠ 7 → r ≠ 14 → r ≠ 15 → r ≠ 30 → r ≠ 31 → s'.x r = s.x r) ∧
         ∀ y, y < hb ∨ (s.x 31).toNat ≤ y → s'.m y = s.m y := by
-    intro a H1 ht hf
-    obtain ⟨s1, e1, hp, hi1, -, h31, regs, mem⟩ := take_pre (KL := KL) hC hi hS hx0 hI h0 hsp.2 ht cl hC18 al A0
+    intro a H1 ht hn hf
+    obtain ⟨s1, e1, hp, hi1, -, h31, regs, mem⟩ := take_pre (KL := KL) hC hi hS hx0 hI h0 hsp.2 ht (fun h => absurd h hn) cl hC18 al A0
     have t1 := takeS_top ht al A0
-    have r9 := push_oom_srun (K := KL) (s := s1) (tgt := 1) (by have := hp.left; unfold pushA at this; exact this) (by rw [h31]; omega) (by rw [h31, hi1.1]; exact hf) (by omega) hC18 (by omega)
+    have r9 := pushR_oom_srun (K := KL) (s := s1) (tgt := 1) hp.left (by rw [h31]; omega) (by rw [h31, hi1.1]; exact hf) (by omega) hC18 (by omega)
     exact ⟨_, e1.trans r9, fun r q5 q6 q7 q14 q15 q30 q31 => (upd_ne _ _ q31).trans (regs r q5 q6 q7 q14 q15 q30 q31), fun y hy => mem y (by omega)⟩
   unfold takeF at hF; split at hF
   case isFalse => cases hF
@@ -118,14 +118,10 @@ theorem take_room {s : St} {H : Hp} (hC : At C L (takeT 1 L)) (hi : i < nSizes) 
     cases e : takeS hb i (s.x 31).toNat H with
     | some _ => rw [e] at hF; cases hF
     | none =>
-      have hno : ¬ (H.top + 8 * (capOf i + 2) + 8 ≤ (s.x 31).toNat) := fun hc => by
+      have hno : ¬ (H.top + 8 * (capOf i + 2) + 2000 ≤ (s.x 31).toNat) := fun hc => by
         simp only [takeS, hD, h, Option.bind_some, ite_true, newS] at e; rw [ite_eq_left ⟨hc, by omega⟩] at e; cases e
-      by_cases hfit : H.top + 8 * (capOf i + 2) ≤ (s.x 31).toNat
-      · obtain ⟨a, H1, ht, hT⟩ : ∃ a H1, takeS hb i ((s.x 31).toNat + 8) H = some (a, H1) ∧ H1.top = H.top + 8 * (capOf i + 2) := by
-          refine ⟨_, _, by simp only [takeS, hD, h, Option.bind_some, ite_true, newS]; rw [ite_eq_left ⟨by omega, by omega⟩], rfl⟩
-        exact push a H1 ht (by omega)
-      · obtain ⟨s', r, hm, hx⟩ := take_full (KL := KL) hC hi hS hx0 hI (by omega) al (fun a h1 h2 h3 => cl a h1 (by omega) h3) A0 h (by omega) (by omega) hC18
-        exact ⟨s', r, fun r q5 q6 _ _ _ _ _ => hx r q5 q6, fun y _ => by rw [hm]⟩
+      obtain ⟨s', r, hm, hx⟩ := take_full (KL := KL) hC hi hS hx0 hI (by omega) al (fun a h1 h2 h3 => cl a h1 (by omega) h3) A0 h (by omega) (by omega) hC18
+      exact ⟨s', r, fun r q5 q6 _ _ _ _ _ => hx r q5 q6, fun y _ => by rw [hm]⟩
   · rename_i hd0
     cases hn : hread hb H (hb + d.toNat) with
     | none => rw [hn] at hF; cases hF
@@ -135,7 +131,7 @@ theorem take_room {s : St} {H : Hp} (hC : At C L (takeT 1 L)) (hi : i < nSizes) 
         simp only [takeS, hD, h, Option.bind_some, hd0, hc, hn, ite_false, ite_true, Option.map_some] at hF; cases hF
       have ht : takeS hb i ((s.x 31).toNat + 8) H = some (UInt64.ofNat (hb + d.toNat), ⟨H.top, fun a => if a = hb + d.toNat then some 0 else if a = hb + 8 * i then some n else H.m a⟩) := by
         simp only [takeS, hD, h, Option.bind_some, ite_true, hd0, ite_false, show H.top + 8 ≤ (s.x 31).toNat + 8 by omega, hn, Option.map_some]
-      exact push _ _ ht (by simp only; omega)
+      exact push _ _ ht (by rw [h]; simpa using hd0) (by simp only; omega)
 
 theorem takeF_down {i sp : Nat} {H : Hp} (h : takeF hb i sp H = .error .room) : DownOk hb H := by unfold takeF at h; split at h; assumption; cases h
 
@@ -313,14 +309,17 @@ theorem ex_takeX : ∃ s', SStarX exK evC (0, evS 4096) (1, s') ∧ (s'.x 31).to
   rw [h] at p v
   exact ⟨s', r, p, v 0 (by decide)⟩
 
-/-- **no room**, for the block (`sp` = 296) or only for its address (`sp` = 336): the stub at word 1 is reached -/
-theorem ex_takeRoom {sp : Nat} (hs : sp = 296 ∨ sp = 336) : ∃ s', SStarX exK evC (0, evS sp) (1, s') := by
+/-- **no room**, for the block (`sp` = 296) or, by eight bytes, for the 2,000 bytes behind it (`sp` = 2328): the stub at word 1 is reached -/
+theorem ex_takeRoom {sp : Nat} (hs : sp = 296 ∨ sp = 2328) : ∃ s', SStarX exK evC (0, evS sp) (1, s') := by
   obtain ⟨a, b, c, d, e, f, g, h⟩ := ev_start (sp := sp) (by omega) (by omega) (by omega)
   have hr : takeF 16 0 sp evH = .error .room := by
     have hD : DownOk 16 evH := by decide +kernel
     have h0 : hread 16 evH (16 + 8 * 0) = some 0 := by decide +kernel
-    simp only [takeF, takeS, hD, h0, ofO, Except.bind, Option.bind_some, ite_true, newS]
-    rw [ite_eq_right (by simp only [evH, capOf]; omega)]
+    have hN : newS 16 0 sp evH = none := by
+      have c0 : capOf 0 = 4 := rfl
+      have t0 : evH.top = 288 := rfl
+      unfold newS; rw [ite_eq_right (by rw [c0, t0]; omega)]
+    unfold takeF takeS; simp only [hD, h0, ofO, Except.bind, Option.bind_some, ite_true, hN]
   obtain ⟨s', r, -⟩ := (takeRoom (KL := exK) (pc := 0) (L := 5) (nl := 2) (R := fun _ => False) (G := evI) (E0 := sp + 32)
     ev_inv (fun _ h => h) rfl ev_take (by decide)).cap (evS sp) evE evH a b c d e f g (by rw [h]; simp only [oneF, hr]; rfl)
   exact ⟨s', r⟩

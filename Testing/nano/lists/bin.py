@@ -10,8 +10,8 @@ def cap(): resource.setrlimit(resource.RLIMIT_AS, (6 << 30, 6 << 30))
 def nano(p, t): r = subprocess.run([F + "/" + p], input=t.encode(), capture_output=True, preexec_fn=cap); assert r.returncode == 0, (p, r.returncode, r.stderr[-300:]); return r.stdout
 def run(code, inp, out, mb):
     if os.path.exists(out): os.remove(out)
-    e = subprocess.run([F + "/nanorun", code, inp, out, str(mb)], capture_output=True, text=True, timeout=300).stderr; m = re.search(r"a0 = (-?\d+)", e); assert m, (code, e)
-    return m[1], open(out, "rb").read() if m[1] in "01" else b""
+    e = subprocess.run([F + "/nanorun", code, inp, out, str(mb)], capture_output=True, text=True, timeout=300).stderr; m = re.search(r"status (-?\d+) ", e); assert m, (code, e)
+    return m[1], open(out, "rb").read() if m[1] == "0" else b""
 def comp(i, t):
     c = nano("new", t)
     if c and nano("strict", t) != c: C["COMPILED WITHOUT FREES"] += 1; BAD.append(("COMPILED WITHOUT FREES", i))
@@ -38,7 +38,7 @@ def big():
         for n in (0, 1, 2, 9, 1000, 2 ** 20):
             a = run(f"{W}/{k}.bin", f"{W}/in{n}", f"{W}/{k}.out", 1024); w = MODEL[k](open(f"{W}/in{n}", "rb").read())
             if n <= 1000: l = subprocess.run([W + "/big", k, f"{W}/in{n}"], capture_output=True); assert l.returncode == 0 and l.stdout == w, (k, n, "Lean and the model", l.stdout[:20], w[:20])
-            res.append("same" if a[0] in "01" and a[1] == w else "OUT OF MEMORY" if a[0] == "-1" else "WRONG VALUE")
+            res.append("same" if a[0] == "0" and a[1] == w else "OUT OF MEMORY" if a[0] == "-12" else "WRONG VALUE")
             if res[-1] != "same": BAD.append((res[-1], k, n, a[0], a[1][:20], w[:20]))
         return res
     with ThreadPoolExecutor(3) as e:
@@ -52,7 +52,7 @@ def small(name, T):
     with ThreadPoolExecutor(4) as e: A = list(e.map(one, enumerate(T)))
     for i, (a, (b, _)) in enumerate(zip(A, both.lean(f"{W}/{name}", T))):
         v = a and ";".join(" ".join(map(str, o)) for _, o in a)
-        s = "both refuse" if a is None and b is None else "refused, valid" if a is None else "WRONG ACCEPT" if b is None else "OUT OF MEMORY" if any(q == "-1" for q, _ in a) else "same" if v == b else "WRONG VALUE"
+        s = "both refuse" if a is None and b is None else "refused, valid" if a is None else "WRONG ACCEPT" if b is None else "OUT OF MEMORY" if any(q == "-12" for q, _ in a) else "same" if v == b else "WRONG VALUE"
         C[name + ": " + s] += 1
         if s.isupper(): open(f"{W}/{name}{i}.lean", "w").write(T[i]); BAD.append((s, f"{W}/{name}{i}.lean", v and v[:60], b and b[:60]))
 if __name__ == "__main__":

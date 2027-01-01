@@ -4,7 +4,7 @@
 2. One mistake planted in a program that B2.bin accepts: the line is in the declaration with the mistake; and how often it is exactly the line (`first`: the first line that Lean would name).
 3. cases.txt: `=== TEXT`, then a program for which `why` must write exactly TEXT.
 4. why.sh: the texts for a program that is accepted, one that is refused, 60 of each kind of declaration, too large ones, and when the work memory runs out (a small program with a list that grows until the memory is full stands in for `why`: since lists are freed no short program is known that takes `why` there).
-PLANT=line|owner|places: a wrong `why` that this test must find.  N: number of planted mistakes (2000), SEED"""
+PLANT=line|owner|places|open: a wrong `why` that this test must find.  N: number of planted mistakes (2000), SEED"""
 import collections, os, random, re, subprocess, sys
 from multiprocessing import Pool
 from pathlib import Path
@@ -16,6 +16,7 @@ KINDS = collections.Counter()
 def native(code, data):
     env = {k: x for k, x in os.environ.items() if code == "B2.x86" or k != "NANO_ACCEPTED"}      # only the compiler accepts programs: `why` has an output for the refused ones
     p = subprocess.run([O / "sx", O / code], input=data, capture_output=True, timeout=600, env=env)
+    if p.returncode == 4: assert (code, p.stderr, p.stdout) == ("B2.x86", b"nano: program refused\n", b""), (code, p.stderr[-200:]); return 0, b""      # only the compiler refuses
     m = re.search(rb"status (-?\d+), (\d+) output", p.stderr); assert m, (code, p.stderr[-200:])
     return int(m[1]), p.stdout
 
@@ -30,7 +31,7 @@ def build():
     t = (O / "why.lean").read_text(); pl = os.environ.get("PLANT")
     if pl:
         a, b = {"line": ("e14 (x : List UInt8) (j : UInt64) : UInt64 := e13 1073741824 x 0 j 1", "e14 (x : List UInt8) (j : UInt64) : UInt64 := e13 1073741824 x 0 j 9"),
-                "places": ("let q := if 250 < p then", "let q := if 251 < p then"), "owner": ("if bsize o == 0 then 22 else", "if bsize o == 0 then 0 else")}[pl]
+                "places": ("let q := if 250 < p then", "let q := if 251 < p then"), "open": ("if e105 o == 0 then 0 else 23", "0"), "owner": ("if bsize o == 0 then 22 else", "if bsize o == 0 then 0 else")}[pl]
         assert t.count(a) == 1, pl; t = t.replace(a, b)
     s, c = native("B2.x86", t.encode()); assert c, "nano refuses why.lean"
     (O / "why.bin").write_bytes(c); (O / "why.x86").write_bytes(native("jx.x86", c)[1])
@@ -85,9 +86,11 @@ if __name__ == "__main__":
     lets = lambda n, f="f": f"def {f} (x0 : UInt64) : UInt64 :=\n" + "".join(f"  let x{i} : UInt64 := x{i - 1} + 1\n" for i in range(1, n + 1)) + f"  x{n}\n"; mf = "def m (x : List UInt8) : List UInt8 := put [] (f 1)\n"
     st = "structure P where\n" + "".join(f"  {c} : UInt64\n" for c in "abcde") + "def g (x : UInt64) : P := { a := x, b := x, c := x, d := x, e := x }\n"; sl = lambda n: st + "def f (x : UInt64) : UInt64 :=\n  let p := g x\n" + "  let p := g p.a\n" * n + "  p.a\n" + mf
     tx = 'def t (o : Bytes) : List UInt8 := puts o "abc"\ninductive C where\n  | r | b\n'; tt = lambda n: f'def m (x : List UInt8) : List UInt8 :=\n  puts [] "{"a" * n}"\n'; w = lambda l, f, n: f"line {l}: `{f}` needs {n} places for its variables, "
+    deep = lambda n, f="f": f"def {f} (a : UInt64) : UInt64 := " + "(a + " * (n - 1) + "a" + ")" * (n - 1) + "\n"
     long = lambda n: "".join(f"def f{i} (a : UInt64) : UInt64 := " + "+".join(["a"] * 800) + "\n" for i in range(n)) + "def f (a : UInt64) : UInt64 := a\n" + mf
     for k, w, p in [("249 lets", "accepted", lets(249) + mf), ("250 lets", w(1, "f", 251), lets(250) + mf), ("12 structures", "accepted", sl(12)), ("13 structures", w(8, "f", 267), sl(13)), ("texts in front", w(11, "f", 267), tx + sl(13)),
                     ("scopes", w(6, "f", 251), "namespace A1\n" + tx + "\n" + lets(250) + mf + "end A1\n"), ("the second def", w(252, "k", 301), lets(249) + lets(300, "k") + mf), ("text", "accepted", tt(7600)), ("too much text", "line 2: the constant texts of this program are too long", tt(8000)),
+                    ("250 values at once", "accepted", deep(250) + mf), ("251 values at once", "line 1: `f` holds 251 values at once in one expression, ", deep(251) + mf), ("251 at once in the third def", "line 5: `k` holds 251 values at once in one expression, ", mf.replace("def m", "def m0").replace("(f 1)", "1") + lets(1) + deep(251, "k") + mf),
                     ("code", "accepted", long(20)), ("too much code", "the code of this program is longer than 262,143 instructions", long(200))]:
         (O / "sh.lean").write_text(p); g = subprocess.run([H / "why.sh", O, O / "sh.lean"], capture_output=True, text=True); y = verdict(p.encode())
         if not g.stdout.startswith(w) or (k != "too much code" and y[1] != (y[3] == "accepted")): wrong.append((w, g)); print(f"  why.sh, {k}: {g}")

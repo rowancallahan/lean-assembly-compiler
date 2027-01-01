@@ -60,7 +60,7 @@ def loopGoF (p : Nat) (SZ SS : SemTX) (sp : Nat) : Nat → Env → Hp → Except
         | .inr st => loopGoF p SZ SS sp n (setW (decE env) 1 (p - 1) st) r.2
 def loopF (p : Nat) (SZ SS : SemTX) : SemWX := fun env sp H => loopGoF p SZ SS sp (env 0).toNat env H
 def defSF (p nl : Nat) (Sb : SemWX) : SemDX :=
-  fun args sp H => if H.top + 16 + 8 * (nl - p) ≤ sp then Sb (argEnv p args) (sp - 16 - 8 * (nl - p)) H else .error .room
+  fun args sp H => if H.top + 16 + 8 * (nl - p) + 2000 ≤ sp then Sb (argEnv p args) (sp - 16 - 8 * (nl - p)) H else .error .room
 def callF (pa : Nat) (SA : SemWX) (Sd : SemDX) : SemWX :=
   fun env sp H => (SA env sp H).bind fun r => Sd r.1 (sp - 8 * pa) r.2
 

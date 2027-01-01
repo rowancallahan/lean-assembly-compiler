@@ -163,21 +163,17 @@ theorem grpB_exact {p : Nat} (hp : p < 251) : ∀ (ws : List PW) (o : Buf), (∀
     simp [grpJ, encG, g83, bpush]
 
 theorem grpE_exact {p : Nat} (hp : p < 251) (ws : List PW) (o : Buf) (ok : ∀ w ∈ ws, pwOk 251 w) (hl : ws.length < 256)
-    (ho : o.length + 6 < 2 ^ 32) : grpE p.toUInt64 ws o = o ++ (grpT p ws o.length).map encG := by
+ :
+    grpE p.toUInt64 ws o = o ++ (grpT p ws).map encG := by
   unfold grpE grpT
   by_cases h : ws = []
   · simp [h]
   rw [ite_eq_right h, ite_eq_right h, grpB_exact hp ws _ ok hl]
-  have ju := jal_off o.length (by omega)
-  have jw : g13 0 (bsize o + 2) 1 = encG (.jal 0 ((1 : Int) - ((o.length : Int) + 2))) := by
-    simp only [g13, encG]; rw [show (1 : Int) = ((1 : Nat) : Int) from rfl, ← ju]; rfl
   have en : g_0 - (8 * ws.length).toUInt64 = iu (-(8 * (ws.length : Int))) := by
     apply UInt64.toNat.inj; rw [iu_toNat]
     have hsz : UInt64.size = 18446744073709551616 := rfl
     simp [g_0, Nat.toUInt64, hsz]; omega
-  have i8 : iu 8 = 8 := by decide
-  rw [en, jw]
-  simp [encG, g83, bpush, i8]
+  rw [en]; simp [encG, g83, bpush]
 
 theorem slotsW_ok {n : Nat} : ∀ (w k : Nat), k + w ≤ n → ∀ x ∈ slotsW k w, pwOk n x
   | 0, _, _, x, hx => by simp [slotsW] at hx
@@ -260,16 +256,16 @@ theorem cgL_of (hS : SK S K) (cs : List Nd) (IR : CGO S K cs) : CGL S K cs := by
   have hp : K.p.toNat < 251 := by have := hS.p251; rw [UInt64.lt_iff_toNat_lt] at this; exact this
   have ep : K.p = (K.p.toNat).toUInt64 := by simp [Nat.toUInt64]
   simp only [List.length_append] at hh
-  have hE : ldC K i cs.length h = (grpT S.p (ldW cap cs) h).map encG := by
+  have hE : ldC K i cs.length h = (grpT S.p (ldW cap cs)).map encG := by
     unfold ldC; rw [e, hS.p, show grpE K.p = grpE K.p.toNat.toUInt64 by rw [← ep]]
-    exact em_of (h := h) (B := 2 ^ 32 - 6) (t := fun q => grpT K.p.toNat (ldW cap cs) q)
-      (fun (o : Buf) (ho : o.length < 2 ^ 32 - 6) => grpE_exact hp (ldW cap cs) o ok (by unfold cap at hl ⊢; omega) (by omega)) (by omega)
+    exact em_of (h := h) (B := 2 ^ 32) (t := fun _ => grpT K.p.toNat (ldW cap cs))
+      (fun (o : Buf) _ => grpE_exact hp (ldW cap cs) o ok (by unfold cap at hl ⊢; omega)) (by omega)
   have lE : (ldC K i cs.length h).length = grpL (ldW cap cs) := by rw [hE, List.length_map, grpT_len]
   rw [e] at hs
   obtain ⟨e2, m2, eE2, o2⟩ := IR (ldN cap cs) d j _ _ c2 i' E nb rfl sj hs hd (by omega)
   refine ⟨by rw [e2]; exact el.symm, ?_, eE2, op o2⟩
   rw [hE, lE] at *
-  have := Mt.app (Mt.plain (grpT S.p (ldW cap cs) h) h (h + ((grpT S.p (ldW cap cs) h).map encG ++ c2).length))
+  have := Mt.app (Mt.plain (grpT S.p (ldW cap cs)) h (h + ((grpT S.p (ldW cap cs)).map encG ++ c2).length))
     (m2.at (by rw [grpT_len]) (by simp [grpT_len]; omega))
   simpa [tmL] using this
 

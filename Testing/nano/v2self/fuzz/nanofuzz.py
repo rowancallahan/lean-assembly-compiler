@@ -61,14 +61,14 @@ def mutate(t):
 
 def run(exe, args):
     p = subprocess.run([exe] + args, capture_output=True, text=True)
-    m = re.search(r'a0 = (-?\d+)', p.stderr)
+    m = re.search(r'status (-?\d+)', p.stderr)
     return p.returncode, (int(m.group(1)) if m else None)
 
 def b2_compile(name, text):
     src = os.path.join(WORK, name + '.lean'); bn = os.path.join(WORK, name + '.bin')
     with open(src, 'w') as f: f.write(text)
     st, code = RC.nanorun(os.path.join(WORK, 'nanorun'), B2, src, bn)
-    if st == -1: return 'oom', None
+    if st == -12: return 'oom', None
     return ('acc' if RC.verdict(st, code, src) else 'rej'), bn
 
 def b2_run(name, bn, inputs, work=None):
@@ -79,7 +79,7 @@ def b2_run(name, bn, inputs, work=None):
         args = [bn, ip, op] + ([str(work)] if work else [])
         rc, a0 = run(os.path.join(WORK, 'nanorun'), args)
         if rc == 3 or a0 is None: out.append(('trap', None)); continue
-        st = {0: 'ok', 1: 'ok', -1: 'oom', -2: 'cap'}.get(a0, f'a0={a0}')
+        st = {0: 'ok', -12: 'oom', -105: 'cap'}.get(a0, f'a0={a0}')
         out.append((st, open(op, 'rb').read() if st == 'ok' else None))
     return out
 
@@ -280,6 +280,7 @@ def main():
             print(f'{nm}: {cat} -> minimized to {len(small.splitlines())} lines')
             with open(os.path.join(WORK, 'alarms', nm + '.min.lean'), 'w') as f: f.write(small)
             minimized[nm] = small
+    gap = sum(k for c, k in cnt.items() if c.startswith('GAP')); assert gap <= len(items) // 4, f'nano refuses {gap} programs that the rules accept: the test covers little'
     nacc, nruns, lfails = lean_accept_check(info, [nm for nm, _, _ in items])
     for nm, c, d in lfails:
         print(f'FAIL lean accept-side {nm}: {c}: {d}')

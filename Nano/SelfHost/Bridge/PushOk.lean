@@ -144,7 +144,7 @@ theorem push_cap (h : AHeap hb κ H σ) {b : UInt64} (hb' : σ b.toNat = some l)
   rw [ite_eq_right (by omega), ite_eq_left (by omega)]
 
 /-- **how much memory is enough**: a block for twice the numbers, and 24 bytes -/
-theorem push_room (h : AHeap hb κ H σ) {b v : UInt64} {sp : Nat} (hb' : σ b.toNat = some l) (hl : l.length < κ) (h1 : H.top + 8 * (2 * l.length + 2) + 8 ≤ sp) (h2 : sp < 2 ^ 62) :
+theorem push_room (h : AHeap hb κ H σ) {b v : UInt64} {sp : Nat} (hb' : σ b.toNat = some l) (hl : l.length < κ) (h1 : H.top + 8 * (2 * l.length + 2) + 2000 ≤ sp) (h2 : sp < 2 ^ 62) :
     ∃ r, bpushF hb b v sp H = some r := by
   obtain ⟨hκ, i, hi, hr, hl', B⟩ := h.info hb'
   have hcl := capOf_lt hi

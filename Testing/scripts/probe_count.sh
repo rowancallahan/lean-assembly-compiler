@@ -54,7 +54,7 @@ def one(a):
     i, (b, n, path) = a; d = f"{O}/w/{i}"; os.makedirs(d)
     src = open(path, newline="").read()
     c = subprocess.run([NR, B2, path, f"{d}/code.bin", WORK], capture_output=True, text=True, timeout=1800)
-    assert c.returncode == 0, (path, c.returncode, c.stderr)      # the compiler itself never traps or runs out of memory
+    assert c.returncode in (0, 4), (path, c.returncode, c.stderr)  # 4: refused; the compiler never traps or runs out of memory
     acc = os.path.getsize(f"{d}/code.bin") > 0
     open(f"{d}/plain.lean", "w", newline="").write(PRE + "\n" + src)
     if not acc:

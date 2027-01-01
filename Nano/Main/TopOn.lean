@@ -13,7 +13,7 @@ work bound `Msp` and `ShiftInv` are stated for work blocks there). -/
 import Nano.Run.HostOom
 import Nano.Run.GUniform
 import Nano.Main.ParCapBnd
-import Nano.Main.HaltFrame
+import Nano.Run.ReturnTo
 import Nano.SelfHost.Bridge.MainShift4
 namespace NanoMain
 open Proven.Top Proven.Top.Alloc ParSpec Templates JT
@@ -97,8 +97,7 @@ theorem src_ast_len {x : List UInt8} (hne : mC x ≠ []) (hx : x.length ≤ 2 ^ 
   obtain ⟨_, _, p', -, -, -, -, hS, -, ho, -⟩ := compiler_correctG (fun _ _ => Templates.parsed_bnd) x hx hne
   rw [ho]; exact hS.len
 
-theorem ok_ne_oom (y : List UInt8) : (if y = [] then (1 : UInt64) else 0) ≠ oomFlag := by
-  split <;> decide
+theorem ok_ne_oom : (0 : UInt64) ≠ oomFlag := by decide
 
 variable {T : GTarget}
 
@@ -115,7 +114,7 @@ def CompileCorrectP {P : Type} [Program P] (machine : Machine) (ld : machine.Sta
     memoryNeeded compiled (encodeInput argument) ≤ call.workLength →
     ∃ finishState, Runs machine startState finishState ∧
       (machine.observe finishState).programCounter = call.returnAddress ∧
-      (machine.observe finishState).register machine.mapping.status ≠ oomFlag ∧
+      (machine.observe finishState).register machine.mapping.status = 0 ∧
       readMemory (machine.observe finishState) call.outputAddress (encodeOutput (f argument)).length
         = some (encodeOutput (f argument)) ∧
       (machine.observe finishState).register machine.mapping.outputLength = (encodeOutput (f argument)).length.toUInt64 ∧
@@ -143,26 +142,25 @@ def CompileRunsP {P : Type} [Program P] (machine : Machine) (ld : machine.State 
         OutOfMemory compiled (encodeInput argument) call.workLength) ∧
       KeptRegisters machine startState finishState ∧ machine.configured finishState
 
-theorem cc_of_P {P : Type} [Program P] {machine : Machine} {compile : P → Option CompiledA}
-    (hH : HaltsAbsent machine) (h : CompileCorrectP machine (fun _ _ _ _ => True) compile) :
-    CompileCorrect machine compile := by
-  intro α β program compiled f eI eO a s call h1 h2 h3 h4 h5
-  obtain ⟨fs, hr, hpc, hst, hrd, hlen, hfr, hk, hc⟩ := h program compiled f eI eO a s call h1 h2 h3 trivial h4 h5
-  exact ⟨fs, hr, hpc, hst, hrd, hlen, hfr, hk, hc, halted_of hH h3 h4 hpc hfr hc⟩
+/-- **from the masked machines to the real one** (Nano/Run/ReturnTo): there `Runs` and the program counter, here the first arrival -/
+theorem correct_of_masked {P : Type} [Program P] {machine : Machine} {compile : P → Option CompiledA} (hr : machine.ramEnd ≤ 2 ^ 64)
+    (h : ∀ ret b, CompileCorrectP (masked machine ret b) (fun _ _ _ _ => True) compile) : CompileCorrect machine compile := by
+  intro α β program compiled f ei eo arg s call h1 h2 sc h4 h5
+  obtain ⟨t, r, a0, a1, a2, a3, a4, a5, a6⟩ := h call.returnAddress _ program compiled f ei eo arg s call h1 h2 (sc.masked hr) trivial h4 h5
+  exact ⟨t, runsTo_of_masked r a0, a1, read_unmasked (machine := machine) t a2, a3, fun a o1 o2 => frame_unmasked rfl a6.2 (a4 a o1 o2), a5, a6.1⟩
 
-theorem cr_of_P {P : Type} [Program P] {machine : Machine} {compile : P → Option CompiledA}
-    (hH : HaltsAbsent machine) (h : CompileRunsP machine (fun _ _ _ _ => True) compile) :
-    CompileRuns machine compile := by
-  intro α β program compiled f eI eO a s call h1 h2 h3 h4
-  obtain ⟨fs, hr, hpc, hfr, hoom, hk, hc⟩ := h program compiled f eI eO a s call h1 h2 h3 trivial h4
-  exact ⟨fs, hr, hpc, hfr, hoom, hk, hc, halted_of hH h3 h4 hpc hfr hc⟩
+theorem runs_of_masked {P : Type} [Program P] {machine : Machine} {compile : P → Option CompiledA} (hr : machine.ramEnd ≤ 2 ^ 64)
+    (h : ∀ ret b, CompileRunsP (masked machine ret b) (fun _ _ _ _ => True) compile) : CompileRuns machine compile := by
+  intro α β program compiled f ei eo arg s call h1 h2 sc h4
+  obtain ⟨t, r, a0, a4, a1, a5, a6⟩ := h call.returnAddress _ program compiled f ei eo arg s call h1 h2 (sc.masked hr) trivial h4
+  exact ⟨t, runsTo_of_masked r a0, fun a o1 o2 => frame_unmasked rfl a6.2 (a4 a o1 o2), a1, a5, a6.1⟩
 
 /-- the normal return when the work block holds at least `Msp` bytes -/
 theorem code_ok (L : T.Laws) (hwin : 2 ^ 31 ≤ T.M.ramStart) {ov : Nat → Option HandRun} {p : List DefA} {I : Img} (hC : HasCode ov p fun Cj => T.valid Cj I)
     (hP : GenP p) (hv : OvOK ov p) {s : T.M.State} {call : Call} {x y : List UInt8} (sc : StartCorrect T.M s call I.code x) (hld : T.loader s call I.code x) (hSem : SemF κC p x = .ok y) (hy : y.length ≤ call.outputLength)
     (hmem : max 16 (MspV ov p x) ≤ call.workLength) :
     ∃ s', Runs T.M s s' ∧ (T.M.observe s').programCounter = call.returnAddress ∧
-      (T.M.observe s').register T.M.mapping.status = (if y = [] then 1 else 0) ∧
+      (T.M.observe s').register T.M.mapping.status = 0 ∧
       readMemory (T.M.observe s') call.outputAddress y.length = some y ∧
       (T.M.observe s').register T.M.mapping.outputLength = y.length.toUInt64 ∧
       (∀ a, Outside a (call.outputAddress, y.length) → Outside a (call.workAddress, call.workLength) →
@@ -182,12 +180,12 @@ theorem code_ok (L : T.Laws) (hwin : 2 ^ 31 ≤ T.M.ramStart) {ov : Nat → Opti
   · rw [hSem] at hS'; cases hS'
   · omega
 
-/-- the return with status −3 when the work block holds at least `Msp` bytes and the output is longer than its block -/
+/-- the return with status −34 when the work block holds at least `Msp` bytes and the output is longer than its block -/
 theorem code_full (L : T.Laws) (hwin : 2 ^ 31 ≤ T.M.ramStart) {ov : Nat → Option HandRun} {p : List DefA} {I : Img} (hC : HasCode ov p fun Cj => T.valid Cj I)
     (hP : GenP p) (hv : OvOK ov p) {s : T.M.State} {call : Call} {x y : List UInt8} (sc : StartCorrect T.M s call I.code x) (hld : T.loader s call I.code x) (hSem : SemF κC p x = .ok y) (hy : call.outputLength < y.length)
     (hmem : max 16 (MspV ov p x) ≤ call.workLength) :
     ∃ s', Runs T.M s s' ∧ (T.M.observe s').programCounter = call.returnAddress ∧
-      (T.M.observe s').register T.M.mapping.status = UInt64.ofInt (-3) ∧
+      (T.M.observe s').register T.M.mapping.status = UInt64.ofInt (-34) ∧
       (T.M.observe s').register T.M.mapping.outputLength = 0 ∧
       (∀ a, Outside a (call.workAddress, call.workLength) → (T.M.observe s').memory a = (T.M.observe s).memory a) ∧
       KeptRegisters T.M s s' ∧ T.M.configured s' := by
@@ -241,7 +239,7 @@ theorem run_ok (L : T.Laws) {gen : List UInt8 → List UInt8} (hE : GenOKG T gen
     (hne : gen src ≠ []) (hlen : src.length ≤ 2 ^ 20) (sc : StartCorrect T.M s call (gen src) x) (hld : T.loader s call (gen src) x) (hSem : SemF κC p x = .ok y) (hy : y.length ≤ call.outputLength)
     (hmem : max 16 (Msp p x) ≤ call.workLength) :
     ∃ s', Runs T.M s s' ∧ (T.M.observe s').programCounter = call.returnAddress ∧
-      (T.M.observe s').register T.M.mapping.status = (if y = [] then 1 else 0) ∧
+      (T.M.observe s').register T.M.mapping.status = 0 ∧
       readMemory (T.M.observe s') call.outputAddress y.length = some y ∧
       (T.M.observe s').register T.M.mapping.outputLength = y.length.toUInt64 ∧
       (∀ a, Outside a (call.outputAddress, y.length) → Outside a (call.workAddress, call.workLength) →
@@ -251,13 +249,13 @@ theorem run_ok (L : T.Laws) {gen : List UInt8 → List UInt8} (hE : GenOKG T gen
   rw [← hI] at sc hld
   exact code_ok L hwin hC hG.gen (OvOK.none hG.gen hG.lin) sc hld hSem hy hmem
 
-/-- the return with status −3 when the work block holds at least `Msp` bytes and the output is longer than its block -/
+/-- the return with status −34 when the work block holds at least `Msp` bytes and the output is longer than its block -/
 theorem run_full (L : T.Laws) {gen : List UInt8 → List UInt8} (hE : GenOKG T gen) (hwin : 2 ^ 31 ≤ T.M.ramStart)
     {src : List UInt8} {p : List DefA} (hG : GenFacts (mC src) p) {s : T.M.State} {call : Call} {x y : List UInt8}
     (hne : gen src ≠ []) (hlen : src.length ≤ 2 ^ 20) (sc : StartCorrect T.M s call (gen src) x) (hld : T.loader s call (gen src) x) (hSem : SemF κC p x = .ok y) (hy : call.outputLength < y.length)
     (hmem : max 16 (Msp p x) ≤ call.workLength) :
     ∃ s', Runs T.M s s' ∧ (T.M.observe s').programCounter = call.returnAddress ∧
-      (T.M.observe s').register T.M.mapping.status = UInt64.ofInt (-3) ∧
+      (T.M.observe s').register T.M.mapping.status = UInt64.ofInt (-34) ∧
       (T.M.observe s').register T.M.mapping.outputLength = 0 ∧
       (∀ a, Outside a (call.workAddress, call.workLength) → (T.M.observe s').memory a = (T.M.observe s).memory a) ∧
       KeptRegisters T.M s s' ∧ T.M.configured s' := by
@@ -293,7 +291,7 @@ theorem C_correct_g (L : T.Laws) (gen : List UInt8 → List UInt8) (hE : GenOKG 
     have hmem : max 16 (Msp p (encodeInput argument)) ≤ call.workLength := by
       have := enough; simp only [memoryNeeded, peak, inUse, hsp] at this; simpa using this
     obtain ⟨s', r, pc, st, rest⟩ := run_ok L hE hwin hG hc.1 hc.2 startsRight loads hSem outputFits hmem
-    exact ⟨s', r, pc, by rw [st]; exact ok_ne_oom _, rest⟩
+    exact ⟨s', r, pc, st, rest⟩
   · cases compiles
 
 /-- **C runs correctly on any general target, with any work block** (owner's `CompileRuns`) -/
@@ -316,7 +314,7 @@ theorem C_runs_g (L : T.Laws) (gen : List UInt8 → List UInt8) (hE : GenOKG T g
       exact ⟨s', r, pc, fun a _ hw => fr a hw, ⟨fun _ => hlt, fun _ => st⟩, kp, cf⟩
     · -- at or above the bound: the normal return
       obtain ⟨s', r, pc, st, -, -, fr, kp, cf⟩ := run_ok L hE hwin hG hc.1 hc.2 startsRight loads hSem outputFits (by omega)
-      exact ⟨s', r, pc, fr, ⟨fun h => absurd h (by rw [st]; exact ok_ne_oom _), fun h => absurd h hlt⟩, kp, cf⟩
+      exact ⟨s', r, pc, fr, ⟨fun h => absurd h (by rw [st]; exact ok_ne_oom), fun h => absurd h hlt⟩, kp, cf⟩
   · cases compiles
 
 /-- **C is correct on any uniform target** (owner's `CompileCorrect`): `C_correct_g` through `toG` -/

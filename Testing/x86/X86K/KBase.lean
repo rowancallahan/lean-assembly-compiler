@@ -26,16 +26,10 @@ theorem rg_setReg (d : MachineData) (t n : Nat) (ht : t < 16) (hn : n < 16) (vl 
   · subst e; simp
   · rw [ite_eq_right (fun q => e (x86Reg_inj n hn t ht q.symm)), ite_eq_right e]
 
-theorem obs_pc (s : X86KState) : (x86K.observe s).programCounter = UInt64.ofBitVec s.core.pc.toBitVec := rfl
-
 theorem obs_rg (s : X86KState) (n : Nat) : (x86K.observe s).register n = if n < 16 then rg s.core.data n else 0 := rfl
 
 theorem obs_mem (s : X86KState) (a : UInt64) :
     (x86K.observe s).memory a = match s.code a with | some b => some b | none => s.core.data.dmem[a.toBitVec]? := rfl
-
-/-- the pc as a 64-bit number after `n` bytes -/
-theorem pcU_add (pc : Int64) (n : Nat) :
-    UInt64.ofBitVec (pc + Int64.ofNat n).toBitVec = UInt64.ofBitVec pc.toBitVec + n.toUInt64 := ofBitVec_add pc n
 
 /-- **the block's bytes are in the code map** -/
 theorem block_code {s : X86KState} {B : List UInt8} (h : BlockAt x86K X86Executable s B) :
@@ -71,5 +65,12 @@ theorem keep_of {s s' : X86KState} (hc : s'.code = s.code)
     Keep (M := x86K) X86Executable X86Writable s s' :=
   ⟨fun a h => by simp only [X86Executable] at h ⊢; rw [hc]; exact h,
    fun a h => by simp only [X86Writable] at h ⊢; rw [hc]; exact ⟨hd _ h.1, h.2⟩⟩
+
+theorem in_two {s s1 s2 : X86KState} {B : List UInt8} {n : Nat} (hB : BlockAt x86K X86Executable s B) (h1 : x86K.step s = some s1) (p : s1.core.pc = s.core.pc + Int64.ofNat n)
+    (hn : n < B.length) (h2 : x86K.step s1 = some s2) : RunsIn x86K (x86K.observe s).programCounter.toNat B.length s s2 :=
+  .step ⟨Nat.le_refl _, by omega⟩ h1 (.step (in_block hB.2.2.2 p hn) h2 .stop)
+
+/-- the length of a block -/
+macro "blen" : tactic => `(tactic| simp [bs, C.e103, C.e106, C.e107, C.e108, C.e109, C.e110, C.e111, C.e112, C.e113, C.e114, C.e116, C.e130, C.e132, C.e133, C.e135, bpush])
 
 end X86K

@@ -37,7 +37,7 @@ def ExprCorrect (machine : Machine) (compile : SrcC → Option CompiledA) : Prop
     pOf x = some p → emitAll ds 0 p st = some o → (o.map (·.1)).Nodup →
     ds[p.length - 1]? = some dm → dm.name = [109] → dm.params = [.inp] → dm.res = .ls →
     (encodeInput a).length < 2 ^ 64 →
-    ∃ finishState, Runs machine startState finishState ∧
+    ∃ finishState, RunsTo machine call.returnAddress startState finishState ∧
       readMemory (machine.observe finishState) call.outputAddress (f a).length = some (f a) ∧
       Ev (progOf o) [.l (encodeInput a)] mainX (.l (f a))
 
@@ -53,7 +53,7 @@ def ExprCorrectLoaded (machine : Machine) (Xp Wp : machine.State → Nat → Pro
     pOf x = some p → emitAll ds 0 p st = some o → (o.map (·.1)).Nodup →
     ds[p.length - 1]? = some dm → dm.name = [109] → dm.params = [.inp] → dm.res = .ls →
     (encodeInput a).length < 2 ^ 64 →
-    ∃ finishState, Runs machine startState finishState ∧
+    ∃ finishState, RunsTo machine call.returnAddress startState finishState ∧
       readMemory (machine.observe finishState) call.outputAddress (f a).length = some (f a) ∧
       Ev (progOf o) [.l (encodeInput a)] mainX (.l (f a))
 
@@ -61,7 +61,7 @@ theorem correct_expr {machine : Machine} {compile : SrcC → Option CompiledA} (
     ExprCorrect machine compile := by
   intro α x p ds st o dm f encodeInput compiled a startState call compiles hc startsRight outputFits enough
     hp he hnd hm hmn hmp hmr hin
-  obtain ⟨fs, hrun, -, -, hmem, -⟩ :=
+  obtain ⟨fs, hrun, -, hmem, -⟩ :=
     H (β := List UInt8) ⟨x⟩ compiled f encodeInput id a startState call compiles hc startsRight outputFits enough
   exact ⟨fs, hrun, hmem, computes_expr hc hp he hnd hm hmn hmp hmr a hin⟩
 
@@ -70,7 +70,7 @@ theorem correct_expr_loaded {machine : Machine} {Xp Wp : machine.State → Nat �
     ExprCorrectLoaded machine Xp Wp compile := by
   intro α x p ds st o dm f encodeInput compiled a startState call compiles hc startsRight loaded outputFits enough
     hp he hnd hm hmn hmp hmr hin
-  obtain ⟨fs, hrun, -, -, hmem, -⟩ :=
+  obtain ⟨fs, hrun, -, hmem, -⟩ :=
     H (β := List UInt8) ⟨x⟩ compiled f encodeInput id a startState call compiles hc startsRight loaded outputFits enough
   exact ⟨fs, hrun, hmem, computes_expr hc hp he hnd hm hmn hmp hmr a hin⟩
 

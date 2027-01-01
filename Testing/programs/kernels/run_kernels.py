@@ -7,7 +7,7 @@ For every kernel ./NAME.lean (optionally only the NAMEs given) and every `-- cas
   x86   B2's RISC-V code translated by the J -> x86-64 translator (JX86, itself compiled by B2), run natively
   lean  the same source under Lean: `#eval m IN` on Nano/Main/Prelude.lean (+ Nano/Lib/Math.lean) + the program
   OUT   the committed expectation (ref.py checks it against an independent Python model)
-All must be equal; a run must end with status 0 (or 1 = empty output). A difference between a compiled run and Lean is
+All must be equal; a run must end with status 0. A difference between a compiled run and Lean is
 a MISCOMPILE. The compilers get the file as it is, comments included; `-- lib: math` prepends Nano/Lib/Math.lean.
 Then natural/*.lean, the spellings one would write first (`-- of: NAME` takes NAME's cases): Lean must accept them and
 give OUT; nano's verdict is recorded, and where B2 accepts one it is compiled and compared like a kernel.
@@ -121,7 +121,7 @@ def check(name, k, cases, codes, lo):  # -> number of differing cases
         vals = {'expect': e, 'lean': lo[j]}
         for t in TARGETS:
             st, o = run(t, codes[t], i)
-            assert st in (0, 1), 'run_kernels: %s case %d on %s: status %d' % (name, j, t, st)
+            assert st == 0, 'run_kernels: %s case %d on %s: status %d' % (name, j, t, st)
             vals[t] = o
         if len(set(vals.values())) != 1:
             bad += 1

@@ -8,7 +8,7 @@
 set -euo pipefail
 P=check; case $1 in --pin) P=pin; shift;; --pin-defs) P=defs; shift;; esac
 H=$(cd "$(dirname "$0")" && pwd); L=$1 M=$2; shift 2; [ $# -gt 0 ] || { echo "headline_pin: no theorem given"; exit 1; }
-case $M in *RV) G=R;; *DM) G=D;; *X86) G=X;; *) G=J;; esac   # the target: a definition's line says which targets reach it
+case $M in OnRv) G=r;; OnArm) G=d;; OnX86) G=x;; *RV) G=R;; *DM) G=D;; *X86) G=X;; *) G=J;; esac   # the target: a definition's line says which targets reach it
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 { echo "import Lean.Elab.Command"; for m in ${M//,/ }; do echo "import $m"; done
   for o in "pp.fullNames true" "pp.funBinderTypes true" "pp.piBinderTypes true" "pp.deepTerms true" "pp.maxSteps 1000000"; do echo "set_option $o"; done
@@ -55,7 +55,7 @@ for l in (open(D).read().split("\n")[1:-1] if os.path.exists(D) else []): k, h, 
 if mode != "check":
     rec = {k: g.replace(G, "") for k, g in rec.items()}
     for k in d.items(): rec[k] = "".join(sorted(rec.get(k, "") + G))
-    open(D, "w").write("definitions under the headline statements: name, hash, targets that reach it (J joint, R RISC-V, D ARM, X x86-64); headline_pin.sh --pin-defs\n" + "".join(f"{k} {h} {g}\n" for (k, h), g in sorted(rec.items()) if g))
+    open(D, "w").write("definitions under the headline statements: name, hash, targets that reach it (J joint, R RISC-V, D ARM, X x86-64; r d x: Testing/membound); headline_pin.sh --pin-defs\n" + "".join(f"{k} {h} {g}\n" for (k, h), g in sorted(rec.items()) if g))
     print(f"recorded {len(d)} definitions"); sys.exit()
 bad = [k for k in names if o.get(k) != n[k]]
 for k in bad: print(f"STATEMENT CHANGED {k}\n--- pinned\n{o.get(k, '(none)')}\n--- now\n{n[k]}")
