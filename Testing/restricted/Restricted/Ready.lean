@@ -88,7 +88,9 @@ inductive Ready (E : List Register) (u : St) (m : BitVec 64) : instruction → L
       Ready E u m (.Make_instruction_L (.LOAD (imm, reg r1, reg rd, false, 8))) E
   /-- box.S reads the clock into t1 -/
   | ld_mtime (imm r1) (hx : xval u.regs r1.toFin + imm.signExtend 64 = 0x200BFF8#64) (o : Rd E r1.toFin)
-      (pm : PmpFree u 0x200BFF8#64 8 (.Load .Data)) (ht : ∃ t, u.regs.get? .mtime = some t) :
+      (pm : PmpFree u 0x200BFF8#64 8 (.Load .Data)) (ht : ∃ t, u.regs.get? .mtime = some t)
+      /- through t0: the reload of t1 at box.S's word 51 is not this -/
+      (t0 : r1 = 5#5) :
       Ready E u m (.Make_instruction_L (.LOAD (imm, reg r1, reg 6#5, false, 8))) (.x6 :: E)
   | lbu (imm r1 rd x b) (hx : xval u.regs r1.toFin + imm.signExtend 64 = x) (d : Byte1 u x (.Load .Data))
       (b0 : u.mem[x.toNat]? = some b) (o : Rd E r1.toFin) :

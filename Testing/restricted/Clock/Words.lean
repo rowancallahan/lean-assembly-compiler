@@ -59,7 +59,7 @@ theorem ready_both {E E' : List Register} {u u' : St} {m i} (r : Ready E u m i E
   | sb imm r2 r1 x hx d o1 o2 => exact keep (sb_same a sub h imm r2 r1 x hx d o1 o2)
   | sw_exit imm r2 r1 hx free o1 o2 => exact keep (sw_exit_same a sub h imm r2 r1 hx free o1 o2)
   | ld imm r1 rd x v hx d word o => exact keep (ld_same a sub h imm r1 rd x v hx d word o)
-  | ld_mtime imm r1 hx o pm ht =>
+  | ld_mtime imm r1 hx o pm ht _ =>
     obtain ⟨t, ht⟩ := ht
     have c : u'.regs.contains .mtime = true := by
       refine a.regs.there .mtime ?_

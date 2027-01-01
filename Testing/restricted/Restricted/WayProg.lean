@@ -136,11 +136,11 @@ theorem run_ld_mtime (imm : BitVec 12) (r1 rd : BitVec 5)
     (hx : a.x r1.toFin + imm.signExtend 64 = 0x200BFF8#64)
     (away : 0x200C000 ≤ 4 * b.toNat ∨ 4 * e.toNat ≤ 0x200BFF8)
     (hi : i = .Make_instruction_L (.LOAD (imm, reg r1, reg rd, false, 8)))
-    (t1reg : rd = 6#5 := by rfl) :
+    (t1reg : rd = 6#5 := by rfl) (t0reg : r1 = 5#5 := by rfl) :
     ∃ s', Did B s s' ∧ Rep s' (a.set rd a.mtime) := by
   have rdy : RdyAt i a := fun E t1 u h _ _ => by rw [hi, t1reg]; exact ⟨_, .ld_mtime imm r1
     (by rw [h.x]; exact hx) (.inr t1) (gate_free g _ 8 _ (by decide) (by simp; omega) u h.cfg h.pa)
-    ⟨_, h.mtime⟩⟩
+    ⟨_, h.mtime⟩ t0reg⟩
   refine run_gpr r c dec plain rd _ (fun u h _ => ?_) rdy
   rw [hi]
   exact exec_ld_mtime h.mach imm r1 rd a.mtime (by rw [h.x]; exact hx)
