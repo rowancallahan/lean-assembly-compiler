@@ -4,7 +4,7 @@ import Bridge.GenOps
 import Bridge.Real.NanoADen
 
 namespace Bridge.GenPrims
-open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine
 open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm Bridge.GenR Bridge.GenCases Bridge.GenOps
 open Bridge.Real.NanoDen
 open Bridge.Real.NanoRDen (u8ofC)

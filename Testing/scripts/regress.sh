@@ -19,6 +19,7 @@ cg_map | . | (cd "${REFPKG:-$PWD}" && lake env lean "$OLDPWD/$V/cg_map.lean") &&
 examples | . | (cd "${REFPKG:-$PWD}" && "$OLDPWD/$V/examples/run_examples.sh")
 x86_input | ^PASS padded | $V/fuzz/scalar_free_regress.sh $W/scalar_free && $V/parcap/self_x_pad.sh $W/self_x_pad
 def_cap | OK$ | python3 $V/parcap/def_cap.py $W/def_cap
+leandiff | , 0 bad$ | python3 $V/leandiff/nano.py $W/bin $W/leandiff
 nn_extra | 0 GAP | python3 Testing/notes/nn_triage/extra_probe.py $W/bin $W/nn_extra
 validate | ^ALL OK | python3 $V/run/validate.py
 syntax_regress | , 0 failures | python3 $V/fuzz/syntax_regress.py

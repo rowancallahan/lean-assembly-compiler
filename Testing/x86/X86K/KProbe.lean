@@ -3,6 +3,8 @@ import X86K.KDec
 set_option autoImplicit false
 namespace X86K
 open Proven.Top
+open Kraken (Labels)
+open Kraken.X64 hiding MachineState
 
 theorem k_movrr (s : X86KState) (b d : Nat) (hb : b < 16) (hd : d < 16) (rest : List UInt8)
     (hf : x86Fetch s.code (UInt64.ofBitVec s.core.pc.toBitVec) = bs (C.e106 [] 137 b.toUInt64 d.toUInt64) ++ rest) :

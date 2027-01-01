@@ -46,7 +46,7 @@ theorem step_safe {fetch : Fetch} {c : Choice} {s t : Sys} (hl : Loaded p s.real
   unfold step at h; split at h; cases h
   rename_i l i n _; obtain ⟨m, hm, rfl⟩ := Option.map_eq_some_iff.1 h
   have near := resolve_near _ _ _ _ _ _ _ (@instr_ok l i _ { s.cpu with dmem := view s.real p.tables } ⟨s.pc, s.pc + n⟩ (s.pc + n) rfl) (fun _ k => k.elim) hm
-  show back _ _ _ q = _; unfold back; split
+  dsimp only; unfold back; split
   · rename_i k; obtain ⟨a, ha, y, hy, u, rfl, hb⟩ := k.choose_spec
     have y' := hy; rw [box_tables p hp g _ hl a ha] at y'
     have : ¬ may s.real p.tables .write a := by
@@ -90,7 +90,7 @@ theorem step_alike {fetch : Fetch} {c : Choice} {s t : Sys} (h : Alike p s t) : 
     | some m' =>
       have e0 : step p.tables fetch c s = some ⟨{ m'.data with dmem := ∅ }, m'.pc, back s.real p.tables m'.data.dmem⟩ := by unfold step; rw [V, M, h.cpu, h.pc, f]; dsimp only; rw [m]; rfl
       have e1 : step p.tables fetch c t = some ⟨{ m'.data with dmem := ∅ }, m'.pc, back t.real p.tables m'.data.dmem⟩ := by unfold step; rw [f]; dsimp only; rw [m]; rfl
-      exact .inr ⟨_, _, e0, e1, rfl, rfl, B _, step_loaded hp g h.left e0, step_loaded hp g h.right e1⟩
+      exact .inr ⟨_, _, e0, e1, rfl, rfl, fun q k => by dsimp only; exact B _ q k, step_loaded hp g h.left e0, step_loaded hp g h.right e1⟩
 /-- **Nothing outside the four areas can be noticed:** two machines that differ only there do the same in every step. -/
 theorem box_blind (fetch : Fetch) (c : Nat → Choice) (n : Nat) : ∀ s t : Sys, Alike p s t → Alike p (run p.tables fetch c n s) (run p.tables fetch c n t) := by
   induction n with

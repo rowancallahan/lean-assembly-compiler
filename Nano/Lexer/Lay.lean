@@ -30,27 +30,6 @@ def l3 : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt
       else l3 n x (i + 1) d (c + l2 (rd x i)) w
     else (i, (c, w))
 
--- after a doc opener: Lean's whitespace, dash-dash lines and plain block comments: (body start, (column, newline seen))
-def l4 : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 × (UInt64 × UInt64)
-  | 0, x, i, c, w => (i, (c, w))
-  | n + 1, x, i, c, w =>
-    if i < len x then
-      if rd x i == 32 then l4 n x (i + 1) (c + 1) w
-      else if rd x i == 13 then l4 n x (i + 1) (c + 1) w
-      else if rd x i == 10 then l4 n x (i + 1) 0 1
-      else if rd x i == 45 then (if rd x (i + 1) == 45 then l4 n x (s12 (len' x) x (i + 2) 10) c w else (i, (c, w)))
-      else if rd x i == 47 then
-        if rd x (i + 1) == 45 then
-          if rd x (i + 2) == 45 then (i, (c, w))
-          else if rd x (i + 2) == 33 then (i, (c, w))
-          else
-            let (j, z) := l3 (len' x) x (i + 2) 0 (c + 2) w;
-            let (c1, w1) := z;
-            l4 n x j c1 w1
-        else (i, (c, w))
-      else (i, (c, w))
-    else (i, (c, w))
-
 -- 1 + rightmost column saved at depth d (the top positions of that depth)
 def l5 (h : Buf) (d : UInt64) : UInt64 :=
   let s := bget h 8;
@@ -264,15 +243,11 @@ def l9 : Nat → List UInt8 → Buf → UInt64 → Buf → Buf
       else if c == 47 then
         if rd x (i + 1) == 45 then
           if rd x (i + 2) == 45 then
-            let (p, z) := l4 (len' x) x (i + 3) (k + 3) 0;
-            let (c1, w1) := z;
-            let (j, z2) := l3 (len' x) x p 0 c1 w1;
+            let (j, z2) := l3 (len' x) x (i + 3) 0 (k + 3) 0;
             let (c2, w2) := z2;
             l9 n x o j (l14 h c2)
           else if rd x (i + 2) == 33 then
-            let (p, z) := l4 (len' x) x (i + 3) (k + 3) 0;
-            let (c1, w1) := z;
-            let (j, z2) := l3 (len' x) x p 0 c1 w1;
+            let (j, z2) := l3 (len' x) x (i + 3) 0 (k + 3) 0;
             let (c2, w2) := z2;
             let b := if w2 == 1 then 1 else bget h 1;
             l9 n x o j (bset (bset (bset h 0 c2) 1 b) 3 0)

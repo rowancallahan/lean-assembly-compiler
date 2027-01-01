@@ -3,7 +3,7 @@ import Bridge.Gen.EmitScope
 import Bridge.Gen.ShapeB
 
 namespace Bridge.Close
-open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine
 open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm
 open Bridge.Gen.EmitScope Bridge.Gen.XshProg
 
@@ -93,7 +93,7 @@ theorem allC_binX (op : Nat) (hop : OpTab.OpOk op) {a b : X} (ha : allC P a = tr
   have hh_q0 : P "Std.PreorderPackage.toBEq" = true := hc "Std.PreorderPackage.toBEq" (by decide)
   have hh_q1 : P "Std.LinearPreorderPackage.toPreorderPackage" = true := hc "Std.LinearPreorderPackage.toPreorderPackage" (by decide)
   have hh_q2 : P "Std.LinearOrderPackage.toLinearPreorderPackage" = true := hc "Std.LinearOrderPackage.toLinearPreorderPackage" (by decide)
-  have hh_q3 : P "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" = true := hc "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" (by decide)
+  have hh_q3 : P "instLinearOrderPackageUInt64" = true := hc "instLinearOrderPackageUInt64" (by decide)
   have hh_Prod_casesOn : P "Prod.casesOn" = true := hc "Prod.casesOn" (by decide)
   have hh_Prod_mk : P "Prod.mk" = true := hc "Prod.mk" (by decide)
   have hh_List_nil : P "List.nil" = true := hc "List.nil" (by decide)
@@ -215,7 +215,7 @@ theorem allC_iteC (r : Sh) (n : Bool) (cmp : Nat) {a b t e : X} (ha : allC P a =
   have hh_q0 : P "Std.PreorderPackage.toBEq" = true := hc "Std.PreorderPackage.toBEq" (by decide)
   have hh_q1 : P "Std.LinearPreorderPackage.toPreorderPackage" = true := hc "Std.LinearPreorderPackage.toPreorderPackage" (by decide)
   have hh_q2 : P "Std.LinearOrderPackage.toLinearPreorderPackage" = true := hc "Std.LinearOrderPackage.toLinearPreorderPackage" (by decide)
-  have hh_q3 : P "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" = true := hc "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" (by decide)
+  have hh_q3 : P "instLinearOrderPackageUInt64" = true := hc "instLinearOrderPackageUInt64" (by decide)
   have hh_Prod_casesOn : P "Prod.casesOn" = true := hc "Prod.casesOn" (by decide)
   have hh_Prod_mk : P "Prod.mk" = true := hc "Prod.mk" (by decide)
   have hh_List_nil : P "List.nil" = true := hc "List.nil" (by decide)
@@ -919,7 +919,7 @@ theorem sk_binX (op : Nat) (hop : OpTab.OpOk op) {a b : X} {d : Nat} (ha : selfO
   have hh_q0 : ("Std.PreorderPackage.toBEq" != nS) = true := hN "Std.PreorderPackage.toBEq" (by decide)
   have hh_q1 : ("Std.LinearPreorderPackage.toPreorderPackage" != nS) = true := hN "Std.LinearPreorderPackage.toPreorderPackage" (by decide)
   have hh_q2 : ("Std.LinearOrderPackage.toLinearPreorderPackage" != nS) = true := hN "Std.LinearOrderPackage.toLinearPreorderPackage" (by decide)
-  have hh_q3 : ("_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" != nS) = true := hN "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" (by decide)
+  have hh_q3 : ("instLinearOrderPackageUInt64" != nS) = true := hN "instLinearOrderPackageUInt64" (by decide)
   have hh_Prod_casesOn : ("Prod.casesOn" != nS) = true := hN "Prod.casesOn" (by decide)
   have hh_Prod_mk : ("Prod.mk" != nS) = true := hN "Prod.mk" (by decide)
   have hh_List_nil : ("List.nil" != nS) = true := hN "List.nil" (by decide)
@@ -1013,7 +1013,7 @@ theorem sk_iteC (r : Sh) (n : Bool) (cmp : Nat) {a b t e : X} {d : Nat} (ha : se
   have hh_q0 : ("Std.PreorderPackage.toBEq" != nS) = true := hN "Std.PreorderPackage.toBEq" (by decide)
   have hh_q1 : ("Std.LinearPreorderPackage.toPreorderPackage" != nS) = true := hN "Std.LinearPreorderPackage.toPreorderPackage" (by decide)
   have hh_q2 : ("Std.LinearOrderPackage.toLinearPreorderPackage" != nS) = true := hN "Std.LinearOrderPackage.toLinearPreorderPackage" (by decide)
-  have hh_q3 : ("_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" != nS) = true := hN "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" (by decide)
+  have hh_q3 : ("instLinearOrderPackageUInt64" != nS) = true := hN "instLinearOrderPackageUInt64" (by decide)
   have hh_Prod_casesOn : ("Prod.casesOn" != nS) = true := hN "Prod.casesOn" (by decide)
   have hh_Prod_mk : ("Prod.mk" != nS) = true := hN "Prod.mk" (by decide)
   have hh_List_nil : ("List.nil" != nS) = true := hN "List.nil" (by decide)

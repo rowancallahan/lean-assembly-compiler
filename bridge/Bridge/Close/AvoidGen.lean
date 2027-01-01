@@ -29,7 +29,7 @@ theorem AvoidP.mono {L L' : Name → Bool} (h : ∀ n, L n = true → L' n = tru
 theorem avoidC_or {L1 L2 : Name → Bool} : ∀ {e : Expr}, avoidC L1 e = true → avoidC L2 e = true →
     avoidC (fun n => L1 n || L2 n) e = true
   | .const n _, h1, h2 => by simp_all [avoidC]
-  | .app f a, h1, h2 | .lam f a _, h1, h2 | .forallE f a _, h1, h2 => by
+  | .app f a, h1, h2 | .lam f a, h1, h2 | .forallE f a, h1, h2 => by
     simp only [avoidC, Bool.and_eq_true] at h1 h2 ⊢; exact ⟨avoidC_or h1.1 h2.1, avoidC_or h1.2 h2.2⟩
   | .bvar _, _, _ | .fvar _ _, _, _ | .sort _, _, _ | .letE .., _, _ | .lit _, _, _ | .proj .., _, _ => rfl
 

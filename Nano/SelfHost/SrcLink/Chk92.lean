@@ -5,29 +5,29 @@ open ParSpec SrcLink
 
 set_option maxRecDepth 100000
 
+theorem lex670 : lexAll (x670.length + 1) x670 = some w670 := by decide +kernel
+theorem tok670 : tokens w670 = some S670 := by decide +kernel
+theorem nl670 : piece x670 = true := by decide +kernel
+theorem chk670 : chkDef (pDef F D670 T670) di670 d670 T671 = true := by decide +kernel
 theorem lex671 : lexAll (x671.length + 1) x671 = some w671 := by decide +kernel
 theorem tok671 : tokens w671 = some S671 := by decide +kernel
-theorem nl671 : x671.getLast? = some 10 := by decide +kernel
+theorem nl671 : piece x671 = true := by decide +kernel
 theorem chk671 : chkDef (pDef F D671 T671) di671 d671 T672 = true := by decide +kernel
 theorem lex672 : lexAll (x672.length + 1) x672 = some w672 := by decide +kernel
 theorem tok672 : tokens w672 = some S672 := by decide +kernel
-theorem nl672 : x672.getLast? = some 10 := by decide +kernel
+theorem nl672 : piece x672 = true := by decide +kernel
 theorem chk672 : chkDef (pDef F D672 T672) di672 d672 T673 = true := by decide +kernel
 theorem lex673 : lexAll (x673.length + 1) x673 = some w673 := by decide +kernel
 theorem tok673 : tokens w673 = some S673 := by decide +kernel
-theorem nl673 : x673.getLast? = some 10 := by decide +kernel
+theorem nl673 : piece x673 = true := by decide +kernel
 theorem chk673 : chkDef (pDef F D673 T673) di673 d673 T674 = true := by decide +kernel
 theorem lex674 : lexAll (x674.length + 1) x674 = some w674 := by decide +kernel
 theorem tok674 : tokens w674 = some S674 := by decide +kernel
-theorem nl674 : x674.getLast? = some 10 := by decide +kernel
+theorem nl674 : piece x674 = true := by decide +kernel
 theorem chk674 : chkDef (pDef F D674 T674) di674 d674 T675 = true := by decide +kernel
 theorem lex675 : lexAll (x675.length + 1) x675 = some w675 := by decide +kernel
 theorem tok675 : tokens w675 = some S675 := by decide +kernel
-theorem nl675 : x675.getLast? = some 10 := by decide +kernel
+theorem nl675 : piece x675 = true := by decide +kernel
 theorem chk675 : chkDef (pDef F D675 T675) di675 d675 T676 = true := by decide +kernel
-theorem lex676 : lexAll (x676.length + 1) x676 = some w676 := by decide +kernel
-theorem tok676 : tokens w676 = some S676 := by decide +kernel
-theorem nl676 : x676.getLast? = some 10 := by decide +kernel
-theorem chk676 : chkDef (pDef F D676 T676) di676 d676 T677 = true := by decide +kernel
 
 end SrcGen

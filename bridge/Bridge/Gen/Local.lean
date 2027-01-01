@@ -8,8 +8,8 @@ open ConLeche Bridge Bridge.Real Bridge.Real.Engine Bridge.Gen
 def consts : Expr → List Name
   | .const n _ => [n]
   | .app f a => consts f ++ consts a
-  | .lam t b _ => consts t ++ consts b
-  | .forallE t b _ => consts t ++ consts b
+  | .lam t b => consts t ++ consts b
+  | .forallE t b => consts t ++ consts b
   | .letE t v b => consts t ++ consts v ++ consts b
   | .proj _ _ e => consts e
   | .fvar _ t => consts t
@@ -25,7 +25,7 @@ theorem spine_consts : ∀ (e : Expr) (n : Name),
     · exact .inl (spine_consts f n (.inr ⟨b, hb, hn⟩))
     · subst hb; exact .inr hn
   | .bvar _, n, h | .sort _, n, h | .const _ _, n, h | .lit _, n, h
-  | .lam _ _ _, n, h | .forallE _ _ _, n, h | .letE _ _ _, n, h | .proj _ _ _, n, h | .fvar _ _, n, h => by
+  | .lam _ _, n, h | .forallE _ _, n, h | .letE _ _ _, n, h | .proj _ _ _, n, h | .fvar _ _, n, h => by
     simpa [Engine.spine] using h
 
 section

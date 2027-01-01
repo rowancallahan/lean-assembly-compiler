@@ -104,7 +104,7 @@ def main (args : List String) : IO Unit := do
     for i in [a:b] do
       s := s ++ s!"theorem lex{i} : lexAll (x{i}.length + 1) x{i} = some w{i} := by decide +kernel\n"
       s := s ++ s!"theorem tok{i} : tokens w{i} = some S{i} := by decide +kernel\n"
-      if i + 1 < n then s := s ++ s!"theorem nl{i} : x{i}.getLast? = some 10 := by decide +kernel\n"
+      if i + 1 < n then s := s ++ s!"theorem nl{i} : piece x{i} = true := by decide +kernel\n"
       s := s ++ s!"theorem chk{i} : chkDef (pDef F D{i} T{i}) di{i} d{i} T{i+1} = true := by decide +kernel\n"
     IO.FS.writeFile s!"{out}/Chk{gi}.lean" (s ++ "\nend SrcGen\n")
   -- top module

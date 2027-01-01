@@ -7,7 +7,7 @@ import Bridge.GenLenN
 import Bridge.GenIte
 
 namespace Bridge.Close
-open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine
 open Bridge.Real.NanoDen (nm nm2)
 open Bridge.Real.NanoLDen (boolTy boolC)
 
@@ -45,7 +45,7 @@ theorem plug_den {M : Model V env} {φ ρ} {e₁ e₂ : Expr} {X : V} (d₁ : De
     simp only [plug] at h ⊢
     obtain ⟨F, A, dF, dA, rfl⟩ := app_inv h
     exact .app (plug_den d₁ d₂ f dF) (plug_den d₁ d₂ a dA)
-  | .bvar (_ + 1), _, h | .sort _, _, h | .const _ _, _, h | .lam _ _ _, _, h | .forallE _ _ _, _, h
+  | .bvar (_ + 1), _, h | .sort _, _, h | .const _ _, _, h | .lam _ _, _, h | .forallE _ _, _, h
   | .letE _ _ _, _, h | .fvar _ _, _, h | .lit _, _, h | .proj _ _ _, _, h => by simpa [plug] using h
 
 theorem SameDen.plug {M : Model V env} {φ ρ} {e₁ e₂ : Expr} (h : SameDen M φ ρ e₁ e₂) (C : Expr)
@@ -62,7 +62,7 @@ include hP hnat htab heqs
 /-- **`false` and `true` denote different sets** in a model storing `bool_sep` -/
 theorem bool_ne (hbool : HasTy tab eqs [] boolTy (.sort L1))
     (hf : HasTy tab eqs [] (boolC false) boolTy) (ht : HasTy tab eqs [] (boolC true) boolTy)
-    {c : ConstantInfo} (fc : env.find? (nm "bool_sep") = some c) (tc : c.toConstantVal.type.resetMeta = boolSepStmt)
+    {c : ConstantInfo} (fc : env.find? (nm "bool_sep") = some c) (tc : c.toConstantVal.type = boolSepStmt)
     (φ : LevelParam → Nat) (ρ : BVarIdx → V) {X Y : V}
     (dX : Denotes M.cval env φ ρ (boolC false) X) (dY : Denotes M.cval env φ ρ (boolC true) Y) : X ≠ Y := by
   intro hXY
@@ -76,16 +76,9 @@ theorem bool_ne (hbool : HasTy tab eqs [] boolTy (.sort L1))
   obtain rfl := Denotes_functional dX' dX
   obtain rfl := Denotes_functional dY' dY
   -- the stored statement is `∀ _ : false = true, False`
-  obtain ⟨ms, hms, ec⟩ := Bridge.Real.piD_inv [eqT L1 boolTy (boolC false) (boolC true)] (b := falseC)
-    (fun T hT => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hT; subst hT
-      simp [BF, eqT, Engine.apps, boolTy, boolC]) trivial tc
-  obtain ⟨m, rfl⟩ : ∃ m, ms = [m] := by
-    match ms, hms with
-    | [a], _ => exact ⟨a, rfl⟩
-  obtain ⟨T, dT, mT⟩ := M.mem c (find?_mem fc) φ ρ
-  rw [ec] at dT
-  obtain ⟨A, B, dA, dB, h0, rfl⟩ := pi_inv dT
+  obtain ⟨T, dT, mT⟩ := M.mem c (find_mem fc) φ ρ
+  rw [tc] at dT
+  obtain ⟨A, B, dA, dB, rfl⟩ := pi_inv dT
   -- the domain is `eqv X Y`, inhabited since `X = Y`
   obtain ⟨F2, R, d2, dR, rfl⟩ := app_inv dA
   obtain ⟨F1, L, d1, dL, rfl⟩ := app_inv d2
@@ -98,8 +91,8 @@ theorem bool_ne (hbool : HasTy tab eqs [] boolTy (.sort L1))
     rw [M.eq_equality L1 φ ρ E S L R dE hBo1 hX hY, hXY]; exact pt_mem_eqv_self R
   -- the codomain is `⟦False⟧ = ∅`
   have hB : ∀ x, x ∈ˢ app (app (app E S) L) R → B x = empty := fun x hx =>
-    M.false_empty φ _ _ (by simpa [piN, falseC, falseName, nm] using dB x hx)
-  have hm := app_mem_piR mT hpt (fun hr x hx => univ_zero (V := V) ▸ h0 hr x hx)
+    M.false_empty φ _ _ (by simpa [falseC, falseName, nm] using dB x hx)
+  have hm := app_mem_piV mT hpt
   rw [hB _ hpt] at hm
   exact not_mem_empty _ hm
 
@@ -117,7 +110,7 @@ variable {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported env = tru
   (htabG : ∀ n hd, GenTabs.tabG n = some hd → tab n = some hd) (hGall : ∀ t ∈ GenTabs.thmsAll, t ∈ thms)
   (heqsE : ∀ p ∈ NanoLDen.eqs, p ∈ eqs) (hBuf : tab (nm "Buf") = some ⟨[], [], .sort AddOne.L1⟩)
   (hmS : ∀ t ∈ iteThms .nt, t ∈ thms)
-  {c : ConstantInfo} (fc : env.find? (nm "bool_sep") = some c) (tc : c.toConstantVal.type.resetMeta = boolSepStmt)
+  {c : ConstantInfo} (fc : env.find? (nm "bool_sep") = some c) (tc : c.toConstantVal.type = boolSepStmt)
   (φ : LevelParam → Nat) (ρ : BVarIdx → V)
 include hP hnat acc htab heqs hthms htabG hGall heqsE hBuf hmS fc tc
 

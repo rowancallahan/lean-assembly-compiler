@@ -151,7 +151,7 @@ theorem case_ite {ph Γ} {ls : List Nat} {T c dd t f : X} {s : Sh} {d : Name} {i
         rw [show ExprSpec.beqInstU = ExprSpec.apps (.c "Std.PreorderPackage.toBEq" [0]) [U,
             ExprSpec.apps (.c "Std.LinearPreorderPackage.toPreorderPackage" [0]) [U,
               ExprSpec.apps (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0]) [U,
-                .c "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" []]]] from rfl]
+                .c "instLinearOrderPackageUInt64" []]]] from rfl]
         rw [N_spine (by decide) _ (.c "Std.PreorderPackage.toBEq" [0]) rfl]
         simp only [List.map_cons, List.map_nil, spArgs, List.length_cons, List.length_nil, GenIte.N_c, U]
         rw [N_spine (by decide) _ (.c "Std.LinearPreorderPackage.toPreorderPackage" [0]) rfl]

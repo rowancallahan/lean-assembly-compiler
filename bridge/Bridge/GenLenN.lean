@@ -7,7 +7,7 @@ input list, with two stored equations about nano's prelude `len'`, each TRUE in 
 import Bridge.GenRd
 
 namespace Bridge.GenLenN
-open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine
 open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm Bridge.GenR Bridge.GenCases Bridge.GenOps Bridge.GenPrims
 open Bridge.Real.NanoDen
 open Bridge.Real.NanoLDen

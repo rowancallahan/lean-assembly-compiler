@@ -18,8 +18,8 @@ open Bridge.Real.Tiny (natC succC)
 
 def L1 : Level := .succ .zero
 def T1 : Expr := .sort L1
-def pi (t b : Expr) : Expr := .forallE t b ⟨.never⟩
-def lam (t b : Expr) : Expr := .lam t b ⟨.never⟩
+def pi (t b : Expr) : Expr := .forallE t b
+def lam (t b : Expr) : Expr := .lam t b
 def eqT (u : Level) (S a b : Expr) : Expr := Engine.apps (.const (nm "Eq") [u]) [S, a, b]
 def reflT (u : Level) (S a : Expr) : Expr := Engine.apps (.const Gen.eqNameE [u]) [S, a]
 def prodT (A B : Expr) : Expr := Engine.apps (.const (nm "Prod") [.zero, .zero]) [A, B]

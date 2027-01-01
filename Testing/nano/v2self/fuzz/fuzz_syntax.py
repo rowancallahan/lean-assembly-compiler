@@ -236,9 +236,9 @@ def render_new(rng, prog, ns, rate):
         if isec and rng.random() < 0.3: lines.append("end"); isec -= 1
         if rng.random() < 0.15: lines.append("section"); isec += 1
         mods = []
-        if rng.random() < 0.3:   # docstrings; Lean skips whitespace, `--` lines and plain block comments after the opener
+        if rng.random() < 0.3:   # docstrings: the text begins directly after the opener (Lean 4.37), so a comment in it does not hide the closer
             w = rng.choice([x for x in WORDS if "-" not in x and "/" not in x])
-            mods.append(rng.choice(["/-- " + w + " -/", "/-- -- " + w + " -/\n " + w + " -/", "/-- /- " + w + " -/ -- -/\n -/",
+            mods.append(rng.choice(["/-- " + w + " -/", "/-- -- " + w + " -/", "/-- /- " + w + " -/ -- -/",
                                     "/--\n -- " + w + "\n " + w + " /- " + w + " -/ -/", "/---/", "/-- " + w + " -- -/"]))
         if rng.random() < 0.3: mods.append(rng.choice(["@[inline]", "@[inline, noinline]", "@[noinline]",
             "@[specialize]", "@[specialize, inline]", "@[specialize, noinline, inline]", "@[ noinline , inline , specialize , specialize ]"]))
@@ -333,7 +333,7 @@ def mutate(rng, prog, ns):
             else:
                 text.insert(j, rng.choice(["/-- d -/ /-- e -/", "@[inline] @[reducible]", "private @[inline]", "@[inline] /-- d -/",
                     "private private", "/-- d -/ /-! m -/", "@[noinline]", "@[simp]", "@[inline,]", "@[ inline , reducible ]",
-                    "/-- -- x -/", "/-- -- x -/\n y -/", "/-- --/", "/--/ x -/", "/-! /- a -/ -- b -/\n c -/",
+                    "/-- -- x -/", "/-- -- x -/\n y -/", "/-- --/", "/-- /- x -/ -- -/\n -/", "/--/ x -/", "/-! /- a -/ -- b -/\n c -/",
                     "/-- /--/ -/ -/", "/-- /-! q -/ -/", "/- /-- x -/ -/", "open Nat in", "open Nat -- c", "open Nat.Foo",
                     "namespace A.B", "@[inline -- ]\n]", "@[x.y]", "@[simp, inline]", "@[ inline ]", "/-- \r\n-- x -/\n y -/",
                     "@[reducible, reducible]", "@[reducible , inline , reducible]", "@[inline, inline]", "@[inline, reducible, inline]",

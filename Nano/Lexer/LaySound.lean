@@ -113,57 +113,45 @@ theorem blk_C (hx' : x.length < 2 ^ 32) (p c : Nat) (w : Bool) (hp : p ≤ x.len
     u64_of p (by omega), u64_of c (by omega)]
   simp only [UInt64.reduceToNat]; cases w <;> rfl
 
-/-- a doc comment (slash-dash-dash): a declaration modifier; Lean's whitespace skip (`pre`), then its body -/
+/-- a doc comment (slash-dash-dash): a declaration modifier -/
 theorem step_doc (K : Next n x) (A : At x i h s) (d45 : (byte x (i.toNat + 1) == 45) = true)
     (e45 : (byte x (i.toNat + 2) == 45) = true) :
-    (let p := l4 (len' x) x (i + 3) (s.col + 3).toUInt64 0
-     let r := l3 (len' x) x p.1 0 p.2.1 p.2.2
+    (let r := l3 (len' x) x (i + 3) 0 (s.col + 3).toUInt64 0
      l9 n x o r.1 (l14 h r.2.1)) =
-      fin o (let p := pre x.length x (i.toNat + 3) (s.col + 3) false
-          let r := blk x.length x p.1 0 p.2.1 p.2.2
+      fin o (let r := blk x.length x (i.toNat + 3) 0 (s.col + 3) false
           go n x r.1 (hdrTok s r.2.1)) := by
   at_facts
   have hl1 : i.toNat + 1 < x.length := byte_pos (by simp at d45; omega)
   have hl2 : i.toNat + 2 < x.length := byte_pos (by simp at e45; omega)
   dsimp only
-  rw [show len' x = x.length from rfl, l4_eq x.length x (i + 3) (s.col + 3).toUInt64 0 hx' (by omega)
-    (by rw [i3, u64_of _ (by omega)]; omega) (Or.inl rfl), i3, u64_of _ (show s.col + 3 < 2 ^ 64 by omega),
-    show ((0 : UInt64) == 1) = false from rfl]
-  have pb := pre_bnd x.length x (i.toNat + 3) (s.col + 3) false (by omega) (by omega)
-  rcases hp : pre x.length x (i.toNat + 3) (s.col + 3) false with ⟨q1, q2, q3⟩
-  rw [hp] at pb; simp only at pb
-  simp only [tri]
-  obtain ⟨cb, bb⟩ := blk_C hx' q1 q2 q3 (by omega) (by omega)
+  rw [show len' x = x.length from rfl, show i + 3 = (i.toNat + 3).toUInt64 from
+      UInt64.toNat_inj.1 (by rw [i3, u64_of _ (by omega)])]
+  obtain ⟨cb, bb⟩ := blk_C hx' (i.toNat + 3) (s.col + 3) false (by omega) (by omega)
+  simp only [show (if false = true then (1 : UInt64) else 0) = 0 from rfl] at cb
   simp only [cb]
-  rcases hr : blk x.length x q1 0 q2 q3 with ⟨r1, r2, r3⟩
+  rcases hr : blk x.length x (i.toNat + 3) 0 (s.col + 3) false with ⟨r1, r2, r3⟩
   rw [hr] at bb; simp only at bb
   simp only [tri]
   exact K o _ _ _ _ (u64_of r1 (by omega)) (by omega) (l14_eq E (Bm r1 (by omega) (by omega)) r2)
     (Bnd_hdr (Bm r1 (by omega) (by omega)) (by omega)) (by rw [len_l14]; omega)
 
-/-- a module doc (slash-dash-bang): trivia; the same skip and body -/
+/-- a module doc (slash-dash-bang): trivia -/
 theorem step_mdoc (K : Next n x) (A : At x i h s) (d45 : (byte x (i.toNat + 1) == 45) = true)
     (e33 : (byte x (i.toNat + 2) == 33) = true) :
-    (let p := l4 (len' x) x (i + 3) (s.col + 3).toUInt64 0
-     let r := l3 (len' x) x p.1 0 p.2.1 p.2.2
+    (let r := l3 (len' x) x (i + 3) 0 (s.col + 3).toUInt64 0
      l9 n x o r.1 (bset (bset (bset h 0 r.2.1) 1 (if (r.2.2 == 1) = true then 1 else bv s.bol)) 3 0)) =
-      fin o (let p := pre x.length x (i.toNat + 3) (s.col + 3) false
-          let r := blk x.length x p.1 0 p.2.1 p.2.2
+      fin o (let r := blk x.length x (i.toNat + 3) 0 (s.col + 3) false
           go n x r.1 { s with col := r.2.1, bol := r.2.2 || s.bol, adj := false }) := by
   at_facts
   have hl1 : i.toNat + 1 < x.length := byte_pos (by simp at d45; omega)
   have hl2 : i.toNat + 2 < x.length := byte_pos (by simp at e33; omega)
   dsimp only
-  rw [show len' x = x.length from rfl, l4_eq x.length x (i + 3) (s.col + 3).toUInt64 0 hx' (by omega)
-    (by rw [i3, u64_of _ (by omega)]; omega) (Or.inl rfl), i3, u64_of _ (show s.col + 3 < 2 ^ 64 by omega),
-    show ((0 : UInt64) == 1) = false from rfl]
-  have pb := pre_bnd x.length x (i.toNat + 3) (s.col + 3) false (by omega) (by omega)
-  rcases hp : pre x.length x (i.toNat + 3) (s.col + 3) false with ⟨q1, q2, q3⟩
-  rw [hp] at pb; simp only at pb
-  simp only [tri]
-  obtain ⟨cb, bb⟩ := blk_C hx' q1 q2 q3 (by omega) (by omega)
+  rw [show len' x = x.length from rfl, show i + 3 = (i.toNat + 3).toUInt64 from
+      UInt64.toNat_inj.1 (by rw [i3, u64_of _ (by omega)])]
+  obtain ⟨cb, bb⟩ := blk_C hx' (i.toNat + 3) (s.col + 3) false (by omega) (by omega)
+  simp only [show (if false = true then (1 : UInt64) else 0) = 0 from rfl] at cb
   simp only [cb]
-  rcases hr : blk x.length x q1 0 q2 q3 with ⟨r1, r2, r3⟩
+  rcases hr : blk x.length x (i.toNat + 3) 0 (s.col + 3) false with ⟨r1, r2, r3⟩
   rw [hr] at bb; simp only at bb
   simp only [tri]
   exact K o _ _ _ _ (u64_of r1 (by omega)) (by omega) (Enc_ws' E r2 (r3 || s.bol) _ (by cases r3 <;> rfl))

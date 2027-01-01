@@ -8,24 +8,21 @@ The shape checker `xsh` fixes the fragment (hypotheses `hm`, `ProgOk`; `Gen/XshP
 the condition's operands so the emitter's `dropHead` is accepted, and `==` on UInt64/Nat, where the instance becomes the
 stored monomorphic `deq.u64`/`deq.nat`. `GenNorm.decOf` does both.
 
-For ANY emitted program `o` that passes those checks: if con-leche accepts a stream `ds` that stores the generator's
-equations, then every run `Ev (progOf o) [.l inp] mainX (.l out)` is the con-leche denotation of `m` at the input
-(`general_frag` below). The hypotheses are about the stream and the program only; `Gen/Frag.lean`'s Bool check
+For ANY emitted program `o` that passes those checks, in a model of an `env` that stores the generator's equations, every run `Ev (progOf o) [.l inp] mainX (.l out)` is the con-leche denotation of `m` at the input
+(`general_frag_M` below). The hypotheses are about the stream and the program only; `Gen/Frag.lean`'s Bool check
 `GenOkF` gives them. -/
 import Bridge.GenTabs
 import Bridge.GenLen
 import Bridge.GenLenN
 import Bridge.GenBits
 import Bridge.Real.NanoDen
-import Bridge.Real.NatPin
-import Bridge.Real.NatLit
 import Bridge.Real.NanoRDen
 import Bridge.Real.IndHeads
 import Bridge.Real.NanoLDen
 import Bridge.Real.NanoADen
 
 namespace Bridge.GenMain
-open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine
 open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm Bridge.GenR Bridge.GenCases Bridge.GenOps Bridge.GenPrims
 open Bridge.GenIte (hty_flat hG2)
 open Bridge.GenBuf (LU64C encBuf henc_buf)
@@ -175,30 +172,5 @@ theorem general_frag_M {V : Type w} [SetTheory V] (o : List (String × X × X))
     (GenTabs.hGN_of hGall) (GenTabs.htabB_of htabG) (GenTabs.hGB_of hGall)
     (henc_buf (GenTabs.htabE_of htabG) heqsE hbuf) hlev (GenTabs.htabU_of htabG) (GenBuf.heqsU_of heqsE hbuf hbuf2)
     (GenTabs.hGU_of hGall) rfl) hm hev ρ
-
-/-- **THE GENERAL THEOREM, for the fragment.**  Any emitted program `o`; any stream `ds` that con-leche accepts;
-hypotheses about the stream and the program only (tables, stored equations, shape checks: the generator's checks).
-Conclusion: every run of `m` is the con-leche denotation of `m` at the input. -/
-theorem general_frag (V : Type w) [SetTheory V] (o : List (String × X × X))
-    {pins : List NatOpPinSet} {ds : Array Declaration} {env : Env}
-    (accepted : Cached.checkDecls .verified pins ds = .ok env) (hpin : natPin ds = true)
-    {tab : Tab} {thms : List Thm} {kf : Nat}
-    {eqs : List (Expr × Expr)} (hsem : ∀ M : Model V env, CvalParams M → TabOk M tab ∧ EqsOk M eqs)
-    (hthms : ThmsOk ds tab eqs thms)
-    (hsf : sigFlatB o = true) (hprog : ProgOk o kf thms)
-    (htabG : ∀ n hd, GenTabs.tabG n = some hd → tab n = some hd) (heqsG : ∀ p ∈ GenTabs.eqsG, p ∈ eqs)
-    (hGall : ∀ t ∈ GenTabs.thmsAll, t ∈ thms) (hK : GenIte.KbHeads tab thms)
-    (hm : xsh (sigOf o) kf [.ls] NanoTiny.mainX = some .ls) :
-    ∃ M : Model V env, CvalParams M ∧
-      ∀ (inp out : List UInt8), Ev (progOf o) [.l inp] NanoTiny.mainX (.l out) →
-        ∀ (φ : LevelParam → Nat) (ρ : BVarIdx → V), ∃ x,
-          Denotes M.cval env φ ρ (encL inp) x ∧
-          ∀ Y, Denotes M.cval env φ ρ (encL out) Y → Denotes M.cval env φ (push x ρ) (tr NanoTiny.mainX) Y := by
-  obtain ⟨b, nP, hb, hpin'⟩ := natPin_of hpin
-  have hnat : natLitSupported env = true := NatLit.natLit_of_accepted V accepted hb hpin'
-  obtain ⟨M, hP⟩ := model_exists' V pins ds env accepted
-  obtain ⟨htab, heqs⟩ := hsem M hP
-  exact ⟨M, hP, general_frag_M o (stores_of_accepted V accepted) hP hnat htab heqs hthms hsf hprog htabG heqsG hGall
-    hK hm⟩
 
 end Bridge.GenMain

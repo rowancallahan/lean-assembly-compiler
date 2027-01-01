@@ -1,7 +1,7 @@
 import Bridge.Close.ItTab
 import Bridge.Close.Gen
 namespace Bridge.Close.P
-open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine
 open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm
 open Bridge.Real.NanoDen (nm nm2)
 open Bridge.Gen.InferN (consts)

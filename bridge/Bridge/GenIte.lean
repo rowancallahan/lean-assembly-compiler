@@ -7,7 +7,7 @@ monomorphic instances of DENOTES-4's `ite_lt_gen`/`cond_t_gen`/`cond_f_gen` (Tes
 import Bridge.GenRd
 
 namespace Bridge.GenIte
-open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine
 open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm Bridge.GenR Bridge.GenCases Bridge.GenOps Bridge.GenPrims
 open Bridge.Real.NanoDen
 open Bridge.Real.NanoLDen
@@ -30,7 +30,7 @@ def prodMkHead : Head := ⟨[nm "u", nm "v"], [.sort (.succ (.param (nm "u"))), 
 def lu1 : Name := nm "u_1"
 
 def headsEq : List (Name × Head) :=
-  [(nm "Eq", ⟨[lu], [.sort pu, .bvar 0, .bvar 1], .sort .zero⟩),
+  [(nm "Eq", ⟨[nm "u_1"], [.sort (.param (nm "u_1")), .bvar 0, .bvar 1], .sort .zero⟩),
    (nm "DecidableEq", ⟨[lu], [.sort pu], .sort (.max (.succ .zero) pu)⟩),
    (nm2 "BEq" "beq", ⟨[lu], [.sort (.succ pu), .app (.const (nm "BEq") [pu]) (.bvar 0), .bvar 1, .bvar 2], boolTy⟩),
    (nm "instBEqOfDecidableEq", ⟨[lu1], [.sort (.succ (.param lu1)), .app (.const (nm "DecidableEq") [.succ (.param lu1)]) (.bvar 0)],
@@ -44,7 +44,7 @@ def headsEq : List (Name × Head) :=
       .app (.const (trName "Std.LinearPreorderPackage") [pu]) (.bvar 0)], .app (.const (trName "Std.PreorderPackage") [pu]) (.bvar 1)⟩),
    (trName "Std.LinearOrderPackage.toLinearPreorderPackage", ⟨[lu], [.sort (.succ pu),
       .app (.const (trName "Std.LinearOrderPackage") [pu]) (.bvar 0)], .app (.const (trName "Std.LinearPreorderPackage") [pu]) (.bvar 1)⟩),
-   (trName "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64", ⟨[], [],
+   (trName "instLinearOrderPackageUInt64", ⟨[], [],
       .app (.const (trName "Std.LinearOrderPackage") [.zero]) u64C⟩),
    (nm2 "Nat" "beq", ⟨[], [natC, natC], boolTy⟩),
    (nm2 "deq" "u64", ⟨[], [u64C, u64C], .app (.const (nm "Decidable") []) (eqBC (beqUC (.bvar 1) (.bvar 0)))⟩),
@@ -727,7 +727,7 @@ theorem case_ite (bb : Bool) {vs : List ExprSpec.V} {ls : List Nat} {T c d t e :
       rw [show ExprSpec.beqInstU = ExprSpec.apps (.c "Std.PreorderPackage.toBEq" [0]) [U,
           ExprSpec.apps (.c "Std.LinearPreorderPackage.toPreorderPackage" [0]) [U,
             ExprSpec.apps (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0]) [U,
-              .c "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" []]]] from rfl]
+              .c "instLinearOrderPackageUInt64" []]]] from rfl]
       rw [N_spine (n := "Std.PreorderPackage.toBEq") ⟨by decide, by decide⟩ _ (.c "Std.PreorderPackage.toBEq" [0]) rfl]
       simp only [List.map_cons, List.map_nil, N_c, U, spArgs, size, List.length_cons, List.length_nil]
       rw [N_spine (n := "Std.LinearPreorderPackage.toPreorderPackage") ⟨by decide, by decide⟩ _

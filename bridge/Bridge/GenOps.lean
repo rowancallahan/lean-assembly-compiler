@@ -4,7 +4,7 @@ import Bridge.GenCases
 import Bridge.Real.TabMono
 
 namespace Bridge.GenOps
-open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine
 open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm Bridge.GenR Bridge.GenCases
 open Bridge.Real.NanoDen
 open Bridge.Real.Tiny (natC)

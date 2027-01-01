@@ -3,6 +3,7 @@
 a canonical Intel form that objdump_check.py also derives from `objdump -d -M intel`. -/
 import Spec.X86.Kraken
 open Proven.Top
+open Kraken.X64 hiding MachineState
 
 def r64 : Reg64 → String
   | .rax => "rax" | .rcx => "rcx" | .rdx => "rdx" | .rbx => "rbx" | .rsp => "rsp" | .rbp => "rbp" | .rsi => "rsi"

@@ -9,7 +9,7 @@ import Bridge.Real.NanoR
 import Bridge.Real.EngineAdd
 
 namespace Bridge.Real.NanoRDen
-open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.ModelExists2 Bridge.Real.Engine
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine
 open Bridge.Real.NanoDen
 open Bridge.Real.Tiny (natC succC natV)
 

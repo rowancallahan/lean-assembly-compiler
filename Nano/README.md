@@ -1,6 +1,6 @@
 # Nano
 
-The self-hosted nano compiler C and everything it is built and proved on (Lean 4.35.0-rc3). One folder per compiler
+The self-hosted nano compiler C and everything it is built and proved on (Lean 4.37.0). One folder per compiler
 stage, code and proof together. Start at `Main/REVIEW.lean` (RISC-V + self-hosting theorems) and `../Main/Joint.lean`
 (the headline).
 

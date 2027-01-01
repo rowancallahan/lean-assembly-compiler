@@ -1,21 +1,20 @@
 /- Bridge.Close.Extend (CLOSE-B): extending a con-leche `Model` by one fresh constant, with no checker run.
 
-`Model` (ConLeche/Denotes.lean) has four fields: `cval`, `mem`, `false_empty` and `eq_equality`. Adding a fresh
+`Model` (Bridge/Sem.lean) has four fields: `cval`, `mem`, `false_empty` and `eq_equality`. Adding a fresh
 constant `c`, which is not a projection table, keeps every old `Denotes` derivation, so the old fields carry over.
 The new obligation is only `mem` at `c`: some `X φ` in what `c`'s type denotes. This works for definitions
 (`X` = the value's denotation, giving a δ-faithful model) and for theorems (`X` = the proof point of a true
 statement). `cval c = X` is returned, so a caller can carry δ-faithfulness. -/
-import ConLeche.Denotes
-import Bridge.ModelExists2
+import Bridge.Sem
 
 namespace Bridge.Close
-open ConLeche SetTheory Bridge.ModelExists2
+open ConLeche SetTheory
 
 universe w
 variable {V : Type w} [SetTheory V]
 
 /-- `env` with `c` pushed in front (as con-leche's fold stores it) -/
-def ext (env : Env) (c : ConstantInfo) : Env := ⟨c :: env.consts⟩
+def ext (env : Env) (c : ConstantInfo) : Env := ⟨c :: env.consts, env.tables⟩
 
 /-- the updated valuation -/
 noncomputable def upd (cval : Name → (LevelParam → Nat) → V) (n₀ : Name) (X : (LevelParam → Nat) → V) :
@@ -38,22 +37,9 @@ theorem ne_of_find {env : Env} {c : ConstantInfo} (hfresh : env.find? c.name = n
     {ci : ConstantInfo} (hf : env.find? n = some ci) : n ≠ c.name := by
   rintro rfl; rw [hfresh] at hf; cases hf
 
-/-- a non-table constant does not change any projection lookup -/
-theorem findProj_ext {env : Env} {c : ConstantInfo} (hfresh : env.find? c.name = none)
-    (hnp : ∀ tbl, c ≠ .projInfo tbl) (T : Name) (i : Nat) :
-    (ext env c).findProj? T i = env.findProj? T i := by
-  unfold Env.findProj?
-  by_cases hn : projTableName T = c.name
-  · have h1 : (ext env c).find? (projTableName T) = some c := by rw [find_ext]; simp [hn]
-    rw [h1, hn, hfresh]
-    cases c with
-    | projInfo tbl => exact absurd rfl (hnp tbl)
-    | _ => rfl
-  · rw [find_ext_ne hn]
-
 /-- **every old denotation survives** the extension, at the updated valuation -/
 theorem den_ext {cval : Name → (LevelParam → Nat) → V} {env : Env} {c : ConstantInfo}
-    (hfresh : env.find? c.name = none) (hnp : ∀ tbl, c ≠ .projInfo tbl) (X : (LevelParam → Nat) → V)
+    (hfresh : env.find? c.name = none) (X : (LevelParam → Nat) → V)
     {φ : LevelParam → Nat} {ρ : BVarIdx → V} {e : Expr} {v : V}
     (h : Denotes cval env φ ρ e v) : Denotes (upd cval c.name X) (ext env c) φ ρ e v := by
   induction h with
@@ -67,13 +53,11 @@ theorem den_ext {cval : Name → (LevelParam → Nat) → V} {env : Env} {c : Co
     rw [← hv]
     exact .const (by rw [find_ext_ne hne]; exact hf) hlen
   | app _ _ ihf iha => exact .app ihf iha
-  | lam _ _ hP ihA ihF => exact .lam ihA ihF hP
-  | pi _ _ hP ihA ihB => exact .pi ihA ihB hP
-  | proj_table ht _ ih => exact .proj_table (by rw [findProj_ext hfresh hnp]; exact ht) ih
-  | proj_fst ht _ ih => exact .proj_fst (by rw [findProj_ext hfresh hnp]; exact ht) ih
-  | proj_snd ht _ ih => exact .proj_snd (by rw [findProj_ext hfresh hnp]; exact ht) ih
+  | lam _ _ ihA ihF => exact .lam ihA ihF
+  | pi _ _ ihA ihB => exact .pi ihA ihB
+  | letE _ _ iha ihb => exact .letE iha ihb
+  | proj _ ih => exact .proj ih
   | natLit _ ih => exact .natLit ih
-  | strLit _ ih => exact .strLit ih
 
 /-- a constant other than `c`, read in the extension, is read as before -/
 theorem den_const_back {cval : Name → (LevelParam → Nat) → V} {env : Env} {c : ConstantInfo}
@@ -86,11 +70,11 @@ theorem den_const_back {cval : Name → (LevelParam → Nat) → V} {env : Env} 
     simp only [upd, this, Bool.false_eq_true, ite_false]
     exact .const (by rw [← find_ext_ne hne]; exact hf) hlen
 
-/-- **the extension lemma**: a model of `env`, a fresh non-table constant `c` that is neither `False` nor `Eq`,
+/-- **the extension lemma**: a model of `env`, a fresh constant `c` that is neither `False` nor `Eq`,
 and a member `X φ` of what `c`'s type denotes give a model of `c :: env` with `cval c = X` and every other
 constant's value unchanged -/
 noncomputable def Model.extend {env : Env} (M : Model V env) (c : ConstantInfo)
-    (hfresh : env.find? c.name = none) (hnp : ∀ tbl, c ≠ .projInfo tbl)
+    (hfresh : env.find? c.name = none)
     (hF : c.name ≠ falseName) (hE : c.name ≠ eqName) (X : (LevelParam → Nat) → V)
     (hX : ∀ φ ρ, ∃ T, Denotes (upd M.cval c.name X) (ext env c) φ ρ c.toConstantVal.type T ∧ X φ ∈ˢ T) :
     Model V (ext env c) where
@@ -102,7 +86,7 @@ noncomputable def Model.extend {env : Env} (M : Model V env) (c : ConstantInfo)
       refine ⟨T, hT, ?_⟩
       simpa [upd] using hm
     · obtain ⟨T, hT, hm⟩ := M.mem c' hc φ ρ
-      refine ⟨T, den_ext hfresh hnp X hT, ?_⟩
+      refine ⟨T, den_ext hfresh X hT, ?_⟩
       have hne : c'.name ≠ c.name := by
         intro h
         have h0 := hfresh
@@ -116,17 +100,17 @@ noncomputable def Model.extend {env : Env} (M : Model V env) (c : ConstantInfo)
 end Bridge.Close
 
 namespace Bridge.Close
-open ConLeche SetTheory Bridge.ModelExists2
+open ConLeche SetTheory
 variable {V : Type w} [SetTheory V]
 
-theorem Model.extend_cval {env : Env} (M : Model V env) (c : ConstantInfo) hfresh hnp hF hE X hX :
-    (Model.extend M c hfresh hnp hF hE X hX).cval = upd M.cval c.name X := rfl
+theorem Model.extend_cval {env : Env} (M : Model V env) (c : ConstantInfo) hfresh hF hE X hX :
+    (Model.extend M c hfresh hF hE X hX).cval = upd M.cval c.name X := rfl
 
 /-- `CvalParams` survives when the new value reads only `c`'s own level parameters -/
-theorem Model.extend_params {env : Env} (M : Model V env) (hP : CvalParams M) (c : ConstantInfo) hfresh hnp hF hE
+theorem Model.extend_params {env : Env} (M : Model V env) (hP : CvalParams M) (c : ConstantInfo) hfresh hF hE
     (X : (LevelParam → Nat) → V) hX
     (hXp : ∀ ψ₁ ψ₂ : Name → Nat, (∀ p ∈ c.toConstantVal.levelParams, ψ₁ p = ψ₂ p) → X ψ₁ = X ψ₂) :
-    CvalParams (Model.extend M c hfresh hnp hF hE X hX) := by
+    CvalParams (Model.extend M c hfresh hF hE X hX) := by
   intro n ci hf ψ₁ ψ₂ hp
   simp only [Model.extend_cval, upd]
   by_cases hn : n = c.name

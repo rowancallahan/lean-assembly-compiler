@@ -96,7 +96,7 @@ private in `Init.Data.UInt.Package`, its name has a numeric component); `Nat` ke
 def beqInstU : X :=
   apps (.c "Std.PreorderPackage.toBEq" [0]) [U, apps (.c "Std.LinearPreorderPackage.toPreorderPackage" [0]) [U,
     apps (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0]) [U,
-      .c "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" []]]]
+      .c "instLinearOrderPackageUInt64" []]]]
 
 /-- for `<`, Lean's `UInt64.decLt` instance takes the operands with their LEADING unused `have`s dropped (observed on fuzz
 programs with `let` inside a condition); for `==` the `instDecidableEqBool` instance keeps them as they are -/
@@ -400,7 +400,7 @@ def emitDef (defs : List DefI) (di : DefI) (b : Na) : Option (X × X) := do
 def reserved (n : String) : Bool :=
   n.toList.any (· == '.') || n ∈ ["ite", "rd", "len", "len'", "put", "bnew", "bsize", "bget", "bset", "bpush",
     "Nat", "instOfNatNat", "cond", "instHMod", "instHAdd", "instAddNat", "outParam", "instHMul", "instMulUInt64", "instAddUInt64", "instMulNat", "instHSub", "instSubUInt64", "instSubNat", "List", "UInt8", "UInt64", "Bool", "instHAndOfAndOp", "instAndOpUInt64", "instHOrOfOrOp", "instOrOpUInt64", "instHShiftLeftOfShiftLeft", "instShiftLeftUInt64", "instHShiftRightOfShiftRight", "instShiftRightUInt64", "instHDiv",
-    "instHXorOfXorOp", "instXorOpUInt64", "instDivUInt64", "instModUInt64", "Eq", "DecidableEq", "instBEqOfDecidableEq", "instDecidableEqUInt64", "instDecidableEqNat", "Prod", "instLTNat", "instLTUInt64", "Buf", "bgetN", "bsetN", "instHAppendOfAppend", "instDecidableEqBool"]
+    "instHXorOfXorOp", "instXorOpUInt64", "instDivUInt64", "instModUInt64", "Eq", "DecidableEq", "instBEqOfDecidableEq", "instDecidableEqUInt64", "instDecidableEqNat", "Prod", "instLTNat", "instLTUInt64", "Buf", "bgetN", "bsetN", "instHAppendOfAppend", "instDecidableEqBool", "instLinearOrderPackageUInt64"]
 
 /-- the Exprs of a parsed program (defs `ds`, bodies `as` from position `i`, side flags `st`): (name, type, value)
 per def; def `i` must have id `i` -/

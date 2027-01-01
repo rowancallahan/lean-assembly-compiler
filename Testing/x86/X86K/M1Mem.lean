@@ -2,6 +2,8 @@
 import X86K.M1
 namespace X86K
 open Proven.Top
+open Kraken (Labels)
+open Kraken.X64 hiding MachineState
 
 theorem get_storeInt1 (m : DataMem) (a k : BitVec 64) (v : Int) :
     (Mem.storeInt m a 1 v)[k]? = if k = a then some ((v % 2 ^ 8).toNat.toUInt8) else m[k]? := by

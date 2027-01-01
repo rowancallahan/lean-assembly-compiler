@@ -1,7 +1,9 @@
 -- M1: one `x86K` step per instruction form of the hand-written copy loop (`t_cmp`, `t_load`, `t_store`, ...), `cmpFlags`.
-import X86K.Step
+import X86K.KLoad
 namespace X86K
 open Proven.Top
+open Kraken (Labels require_access)
+open Kraken.X64 hiding MachineState
 
 @[simp] theorem resolve_req_read (o : Nat → UInt64) (a : BitVec 64) (n : UInt64) (ok : Unit → Effects) (t : Nat) :
     x86Resolve o (require_access require_read_access a n ok) t = x86Resolve o (ok ()) t := by
@@ -42,7 +44,7 @@ theorem t_load (s : X86KState) (rest : List UInt8) (b : UInt8)
     (hm : s.core.data.dmem[s.core.data.regs.rax.toBitVec]? = some b) :
     x86K.step s = some { s with core := ⟨s.core.data.setReg (.low .r9 .W64) (BitVec.setWidth 64 b.toBitVec), s.core.pc + 9⟩ } := by
   rw [step_of (d := ⟨.regular .W64 .W64 (.movzx (w' := .W8) (.reg (.low .r9 .W64)) (.mem (x86Mem 0 0))), 9, 0⟩) (by rw [hf]; rfl)]
-  simp [x86Resolve, Instr.interp, Operation.interp, Operand.interp, RegOrMem.interp, MachineData.load, x86Mem, x86Reg,
+  simp [x86Resolve, Instr.interp, Operation.interp, Operand.interp, RegOrMem.interp, load_eq, x86Mem, x86Reg,
     AddrExpr.interp, Mem.loadInt, Mem.loadBytes, ConstExpr.interp!, BitVec.toAddressSize, BitVec.take, BitVec.signed,
     Reg64s.get64, hm, Int.ofBytes, MachineData.set, x86Resolve]
   rfl
@@ -55,7 +57,7 @@ theorem t_store (s : X86KState) (rest : List UInt8)
     (b : UInt8) (hm : s.core.data.dmem[s.core.data.regs.rax.toBitVec]? = some b) :
     x86K.step s = some { s with core := ⟨{ s.core.data with dmem := stB s.core.data.dmem s.core.data.regs.rax.toBitVec s.core.data.regs }, s.core.pc + 8⟩ } := by
   rw [step_of (d := ⟨.regular .W64 .W8 (.mov (.mem (x86Mem 0 0)) (.reg (.low .r9 .W8))), 8, 0⟩) (by rw [hf]; rfl)]
-  simp [x86Resolve, Instr.interp, Operation.interp, Operand.interp, RegOrMem.interp, MachineData.store, MachineData.set,
+  simp [x86Resolve, Instr.interp, Operation.interp, Operand.interp, RegOrMem.interp, store_eq, MachineData.set,
     x86Mem, x86Reg, AddrExpr.interp, Mem.loadInt, Mem.loadBytes, ConstExpr.interp!, BitVec.toAddressSize, BitVec.take, BitVec.signed,
     Reg64s.get64, hm, Int.ofBytes, MachineData.set, x86Resolve]
   rfl

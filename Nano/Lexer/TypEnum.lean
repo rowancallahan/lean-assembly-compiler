@@ -491,7 +491,7 @@ theorem t313_ok (ht : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {h
 /-! ### the test of an arm -/
 /-- `t383`: the number of the scrutinee's constructor -/
 theorem t383_ok (ht : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {c : Nat} {p : UInt64} (h : TyR P c p) (hM : isM ss c = true) (o : W) : t383 t u p o = o ++ tagW ss c := by
-  have pk : ∀ o : W, t260 3 9437710 o = o ++ [14, 1, 36] := fun o => by simp [t260, bpush]; decide
+  have pk : ∀ o : W, t260 3 9437710 o = o ++ [14, 1, 36] := fun o => by simp [t260, bpush]
   obtain ⟨s, hP, e, r, -⟩ := h.en Wd (isM_lt hM)
   obtain ⟨q, x, A, x0, N⟩ := Wd.nam _ _ _ hP e
   have x1 : bget u (p + 1) = x := A.rd hu 1 (by simp)

@@ -372,7 +372,7 @@ theorem t324_ok (L : t.length < 16777216) {k : UInt64} (k0 : k ≠ 0) (k6 : k �
 /-- `t385`: the name of the identity on a type -/
 theorem t385_ok (ht : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {cn : Nat} {c : UInt64} (h : TyR P cn c) (h4 : 5 ≤ cn) (o : W) : t385 t u c o = o ++ tid ss cn := by
   have L := ht.1
-  have pk : ∀ o : W, t260 5 3985880646158 o = o ++ [14, 1, 64, 1, 58] := fun o => by simp [t260, bpush]; decide
+  have pk : ∀ o : W, t260 5 3985880646158 o = o ++ [14, 1, 64, 1, 58] := fun o => by simp [t260, bpush]
   -- the name of a type at its row
   have nm : ∀ {cn : Nat} {c : UInt64}, TyR P cn c → 5 ≤ cn → c ≠ 0 ∧ ∀ o : W, bpush (t207 16777216 t (bget u (c + 1)) o) 0 = o ++ (match row ss cn with | some s => s.name.drop 1 | none => [0]) := fun {cn c} h h4 => by
     obtain ⟨s, hP, e, r, -⟩ := h.en Wd h4

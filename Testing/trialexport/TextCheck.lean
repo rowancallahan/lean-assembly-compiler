@@ -142,7 +142,7 @@ def check (nn : Name) (bytes : List UInt8) (table : Expr) (thm : Name → Expr �
   let NE ← d "srcNumber" N
   let hN ← byRun "srcNumber_eq" (← mkAppM ``num #[src]) NE
   let hL ← byRun "src_length" (← mkAppM ``List.length #[src]) LE
-  let mut p := s0; let mut pE := mkConst ``s0; let mut i := 0; let mut hr : Option Expr := none
+  let mut p := s0; let mut pE := mkConst ``s0; let mut i := 0; let mut hr : Option Expr := none; let mut hc : Option Expr := none
   let natL := mkApp (mkConst ``List [0]) (mkConst ``Nat); let mut hs : Option Expr := none; let mut found : List Nat := []
   while i < L do
     let c := min layChunk (L - i)
@@ -154,6 +154,12 @@ def check (nn : Name) (bytes : List UInt8) (table : Expr) (thm : Name → Expr �
       thm (nm s!"scans_{i}") ty (mkAppN (mkConst ``run_step) #[NE, LE, mkRawNatLit i, mkRawNatLit c, mkRawNatLit (i + c), mkConst ``s0, pE, qE, h0, h, ← mkEqRefl (mkRawNatLit (i + c))])
       hr := some (mkConst (nm s!"scans_{i}"))
     else hr := some h
+    let cr (n i : Nat) := mkAppN (mkConst ``crN) #[NE, nE n, nE i]
+    let h2 ← byRun s!"crlf_{i}" (cr c i) tt
+    if let some h0 := hc then
+      thm (nm s!"crlfs_{i}") (← mkEq (cr (i + c) 0) tt) (mkAppN (mkConst ``crN_step) #[NE, nE i, nE c, nE (i + c), h0, h2, ← mkEqRefl (nE (i + c))])
+      hc := some (mkConst (nm s!"crlfs_{i}"))
+    else hc := some h2
     if !bal then
       let s' := sitL N L c p; let sit (c : Nat) (p : Expr) := mkAppN (mkConst ``sitL) #[NE, LE, nE c, p]
       let h1 ← byRun s!"inserts_{i}" (sit c pE) (toExpr s')
@@ -165,7 +171,7 @@ def check (nn : Name) (bytes : List UInt8) (table : Expr) (thm : Name → Expr �
       else found := s'; hs := some h1
     p := q; pE := qE; i := i + c
   let some hrF := hr | throwError "nano_prove: empty text"
-  let hl := mkAppN (mkConst ``lay_ok) #[src, NE, LE, nE (L.log2 + 1), pE, hN, hL, hrF, ← mkEqRefl tt, ← mkEqRefl tt, ← mkEqRefl tt]
+  let hl := mkAppN (mkConst ``lay_ok) #[src, NE, LE, pE, hN, hL, hc.get!, hrF, ← mkEqRefl tt]
   let r ← mkEqRefl tt
   let hx := if bal then mkAppN (mkConst ``lexN_plain) #[src, w0E, hx, hb] else
     mkAppN (mkConst ``lexN_nl) #[nE fs, LE, src, w0E, wE, sE, hx, hb, mkAppN (mkConst ``sites_ok) #[src, NE, LE, toExpr found, hN, hL, hs.get!], hL, HS, r]

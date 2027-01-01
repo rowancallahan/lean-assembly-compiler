@@ -1,0 +1,201 @@
+# function | part | the first thing that stops it | everything that stops it (table.py; names of classify.py)
+LeanSvg.Bytes.at' | reading the file and its XML | ByteArray | ByteArray
+LeanSvg.Bytes.isWs | reading the file and its XML | nothing | 
+LeanSvg.Bytes.isDigit | reading the file and its XML | nothing | 
+LeanSvg.Bytes.isAlpha | reading the file and its XML | nothing | 
+LeanSvg.Bytes.isNameChar | reading the file and its XML | nothing | 
+LeanSvg.Bytes.toLower | reading the file and its XML | nothing | 
+LeanSvg.Bytes.skipWhile | reading the file and its XML | ByteArray | ByteArray, `Nat` arithmetic, `for`, `let mut`, function parameters
+writeNewFile | reading the file and its XML | IO | ByteArray, IO, type parameters
+LeanSvg.Bytes.skipWs | reading the file and its XML | ByteArray | ByteArray, function parameters
+LeanSvg.Bytes.skipWsComma | reading the file and its XML | ByteArray | ByteArray, function parameters
+main | reading the file and its XML | List of other things | Array of arrays/strings, ByteArray, Except, State, own monads, IO, List of other things, String/Char, UInt32, UInt16, `Int`, type parameters
+LeanSvg.Bytes.findByte | reading the file and its XML | ByteArray | ByteArray, `Nat` arithmetic, `for`, `let mut`
+LeanSvg.Bytes.startsWith | reading the file and its XML | ByteArray | ByteArray, String/Char, `Nat` arithmetic, `for`, `let mut`
+LeanSvg.Bytes.findSeq | reading the file and its XML | ByteArray | ByteArray, String/Char, `Nat` arithmetic, `for`, `let mut`
+LeanSvg.Bytes.eqAscii | reading the file and its XML | ByteArray | ByteArray, String/Char, `for`, `let mut`
+LeanSvg.Xml.splitQName | reading the file and its XML | String/Char | ByteArray, String/Char, `Nat` arithmetic
+LeanSvg.Xml.nsLookup | reading the file and its XML | Array of structures or pairs | Array of structures or pairs, String/Char, `Nat` arithmetic, `for`, `let mut`
+LeanSvg.Bytes.trim | reading the file and its XML | ByteArray | ByteArray, `Nat` arithmetic, `for`, `let mut`
+LeanSvg.Bytes.lower | reading the file and its XML | ByteArray | ByteArray, `for`, `let mut`
+LeanSvg.Xml.resolveNs | reading the file and its XML | Array of structures or pairs | Array of arrays/strings, Array of structures or pairs, ByteArray, Except, State, own monads, String/Char, `for`, `let mut`
+LeanSvg.Bytes.splitTrim | reading the file and its XML | ByteArray | Array of arrays/strings, ByteArray, `Nat` arithmetic, `for`, `let mut`
+LeanSvg.Bytes.toStr | reading the file and its XML | ByteArray | ByteArray, String/Char
+LeanSvg.Xml.decodeValue | reading the file and its XML | ByteArray | ByteArray, Except, State, own monads, String/Char, `Nat` arithmetic, `for`, `let mut`
+LeanSvg.Xml.decodeText | reading the file and its XML | ByteArray | ByteArray, Except, State, own monads, String/Char, `Nat` arithmetic, `for`, `let mut`
+LeanSvg.Xml.parse | reading the file and its XML | ByteArray | Array of arrays/strings, Array of numbers, Array of structures or pairs, ByteArray, Except, State, own monads, String/Char, `Nat` arithmetic, `for`, `let mut`, function parameters
+LeanSvg.RootFit.needsRefit | what the elements say (styles, groups, colours) | `Int` | `Int`, local functions
+LeanSvg.RootFit.apply | what the elements say (styles, groups, colours) | `Int` | Array of arrays/strings, Array of numbers, Array of structures or pairs, ByteArray, String/Char, `Int`, recursive types
+LeanSvg.SvgImage.stats | what the elements say (styles, groups, colours) | Array of arrays/strings | Array of arrays/strings, ByteArray, String/Char, `Nat` arithmetic, `for`, `let mut`
+LeanSvg.Viewport.posOff | what the elements say (styles, groups, colours) | `Int` | `Int`
+LeanSvg.Viewport.viewBoxTransform | what the elements say (styles, groups, colours) | `Int` | `Int`
+LeanSvg.Units.parseAt | what the elements say (styles, groups, colours) | ByteArray | Array of arrays/strings, Array of structures or pairs, ByteArray, String/Char, `Int`, `Nat` arithmetic, `for`, `let mut`
+LeanSvg.Css.stripComments | what the elements say (styles, groups, colours) | ByteArray | ByteArray, String/Char, `Nat` arithmetic, `for`, `let mut`
+LeanSvg.Use.expand | what the elements say (styles, groups, colours) | Array of arrays/strings | Array of arrays/strings, Array of numbers, Array of structures or pairs, ByteArray, Except, State, own monads, HashMap, String/Char, `Int`, `Nat` arithmetic, `for`, `let mut`, `fun` to map, foldl, ..
+LeanSvg.Css.parseStylesheet | what the elements say (styles, groups, colours) | ByteArray | Array of arrays/strings, Array of structures or pairs, ByteArray, String/Char, `Nat` arithmetic, `for`, `let mut`, `fun` to map, foldl, .., function parameters, local functions
+LeanSvg.Css.matchingDeclsSplit | what the elements say (styles, groups, colours) | Array of arrays/strings | Array of arrays/strings, Array of structures or pairs, ByteArray, String/Char, `for`, `let mut`
+LeanSvg.Css.buildElemInfo | what the elements say (styles, groups, colours) | String/Char | Array of arrays/strings, Array of structures or pairs, String/Char, `fun` to map, foldl, ..
+LeanSvg.Svg.hexVal | what the elements say (styles, groups, colours) | `Nat` arithmetic | `Nat` arithmetic
+LeanSvg.Svg.parseHexColor | what the elements say (styles, groups, colours) | ByteArray | Array of numbers, ByteArray, `Nat` arithmetic, `for`, `let mut`, local functions
+LeanSvg.Svg.parseSolidColor | what the elements say (styles, groups, colours) | ByteArray | ByteArray, List of other things, String/Char, `Nat` arithmetic, `fun` to map, foldl, ..
+LeanSvg.Svg.parsePaint | what the elements say (styles, groups, colours) | ByteArray | ByteArray, String/Char, `fun` to map, foldl, ..
+LeanSvg.Svg.parseOpacity | what the elements say (styles, groups, colours) | ByteArray | ByteArray, `Int`, `Nat` arithmetic
+LeanSvg.Svg.opacityToU8 | what the elements say (styles, groups, colours) | `Nat` arithmetic | `Nat` arithmetic, numbers above 64 bits
+LeanSvg.Svg.parseTransform | what the elements say (styles, groups, colours) | ByteArray | Array of numbers, ByteArray, String/Char, `Int`, `Nat` arithmetic, `for`, `let mut`, function parameters, local functions
+LeanSvg.Svg.parsePathDataJ | what the elements say (styles, groups, colours) | ByteArray | Array of numbers, Array of structures or pairs, ByteArray, `Int`, `Nat` arithmetic, `for`, `let mut`, local functions
+LeanSvg.Svg.parsePathData | what the elements say (styles, groups, colours) | ByteArray | Array of numbers, Array of structures or pairs, ByteArray, `Int`
+LeanSvg.Svg.ellipsePath | what the elements say (styles, groups, colours) | `Int` | Array of structures or pairs, `Int`
+LeanSvg.Svg.rectPath | what the elements say (styles, groups, colours) | `Int` | Array of structures or pairs, `Int`
+LeanSvg.Svg.attr | what the elements say (styles, groups, colours) | Array of arrays/strings | Array of arrays/strings, ByteArray, String/Char, `fun` to map, foldl, ..
+LeanSvg.Svg.parseLenPctAt | what the elements say (styles, groups, colours) | ByteArray | ByteArray, `Int`, `Nat` arithmetic
+LeanSvg.Svg.parseLengthOrPercent | what the elements say (styles, groups, colours) | ByteArray | ByteArray, `Int`
+LeanSvg.Svg.resolvePct | what the elements say (styles, groups, colours) | `Int` | `Int`
+LeanSvg.Svg.resolveRootSize | what the elements say (styles, groups, colours) | `Int` | `Int`, match on two values
+LeanSvg.Svg.parseRoot | what the elements say (styles, groups, colours) | Array of arrays/strings | Array of arrays/strings, Array of numbers, ByteArray, String/Char, `Int`, `fun` to map, foldl, ..
+LeanSvg.Svg.resolvePaint | what the elements say (styles, groups, colours) | recursive types | Array of arrays/strings, Array of numbers, Array of structures or pairs, ByteArray, String/Char, `Int`, recursive types
+LeanSvg.Svg.ctxSlotOf | what the elements say (styles, groups, colours) | recursive types | Array of arrays/strings, Array of numbers, Array of structures or pairs, ByteArray, String/Char, `Int`, recursive types
+LeanSvg.Svg.markerCtxKind | what the elements say (styles, groups, colours) | recursive types | Array of arrays/strings, Array of numbers, Array of structures or pairs, ByteArray, String/Char, `Int`, recursive types
+LeanSvg.Svg.viewportDiag | what the elements say (styles, groups, colours) | `Int` | `Int`
+LeanSvg.Svg.parseTextLen | what the elements say (styles, groups, colours) | `Int` | ByteArray, String/Char, `Int`, `Nat` arithmetic
+LeanSvg.Svg.parseTextLenAll | what the elements say (styles, groups, colours) | `Int` | ByteArray, `Int`
+LeanSvg.Svg.isCssOnlyProp | what the elements say (styles, groups, colours) | String/Char | String/Char
+LeanSvg.Svg.Box.nonZero | what the elements say (styles, groups, colours) | `Int` | `Int`
+LeanSvg.Svg.cmdsBox | what the elements say (styles, groups, colours) | Array of structures or pairs | Array of arrays/strings, Array of structures or pairs, `Int`, `for`, `let mut`
+LeanSvg.Svg.addClipUse | what the elements say (styles, groups, colours) | recursive types | Array of arrays/strings, Array of numbers, Array of structures or pairs, ByteArray, String/Char, `Int`, function fields, recursive types
+LeanSvg.Svg.applyProp | what the elements say (styles, groups, colours) | recursive types | Array of arrays/strings, Array of numbers, Array of structures or pairs, ByteArray, String/Char, `Int`, `fun` to map, foldl, .., local functions, recursive types
+LeanSvg.Svg.parseStyleDecls | what the elements say (styles, groups, colours) | ByteArray | Array of arrays/strings, Array of structures or pairs, ByteArray, String/Char, `Nat` arithmetic, `fun` to map, foldl, ..
+LeanSvg.Svg.isDisplayNone | what the elements say (styles, groups, colours) | Array of arrays/strings | Array of arrays/strings, Array of structures or pairs, ByteArray, String/Char, `fun` to map, foldl, ..
+LeanSvg.Svg.resolveRxRy | what the elements say (styles, groups, colours) | Array of arrays/strings | Array of arrays/strings, ByteArray, String/Char, `Int`, `fun` to map, foldl, .., match on two values
+LeanSvg.Svg.shapeCmds | what the elements say (styles, groups, colours) | String/Char | Array of arrays/strings, Array of numbers, Array of structures or pairs, ByteArray, String/Char, `Int`, `fun` to map, foldl, .., local functions
+LeanSvg.Svg.isShape | what the elements say (styles, groups, colours) | String/Char | String/Char
+LeanSvg.Svg.passesConditions | what the elements say (styles, groups, colours) | Array of arrays/strings | Array of arrays/strings, ByteArray, List of other things, String/Char, `Nat` arithmetic, `for`, `let mut`, `fun` to map, foldl, ..
+LeanSvg.Svg.attrOrStyle | what the elements say (styles, groups, colours) | Array of arrays/strings | Array of arrays/strings, Array of structures or pairs, ByteArray, String/Char, `fun` to map, foldl, ..
+LeanSvg.Svg.defsScan | what the elements say (styles, groups, colours) | Array of arrays/strings | Array of arrays/strings, Array of structures or pairs, ByteArray, String/Char, `Int`, `Nat` arithmetic, `for`, `let mut`, `fun` to map, foldl, ..
+LeanSvg.Svg.textPathTables | what the elements say (styles, groups, colours) | Array of arrays/strings | Array of arrays/strings, Array of numbers, Array of structures or pairs, ByteArray, HashMap, String/Char, `Int`, `for`, `let mut`
+LeanSvg.Svg.fixRecursivePatterns | what the elements say (styles, groups, colours) | Array of structures or pairs | Array of arrays/strings, Array of numbers, Array of structures or pairs, ByteArray, String/Char, `Int`, `for`, `let mut`, `fun` to map, foldl, .., function parameters, local functions, recursive types
+LeanSvg.Svg.ClipMode.inner | what the elements say (styles, groups, colours) | nothing | 
+LeanSvg.Svg.ClipMode.isRender | what the elements say (styles, groups, colours) | nothing | 
+LeanSvg.Svg.strokeShapeUse | what the elements say (styles, groups, colours) | Array of arrays/strings | Array of arrays/strings, Array of structures or pairs, String/Char, `Int`
+LeanSvg.Svg.rootViewport | what the elements say (styles, groups, colours) | Array of arrays/strings | Array of arrays/strings, ByteArray, String/Char, `Int`, `fun` to map, foldl, ..
+LeanSvg.Svg.addMaskUse | what the elements say (styles, groups, colours) | String/Char | Array of arrays/strings, Array of numbers, Array of structures or pairs, String/Char, `Int`, `fun` to map, foldl, ..
+LeanSvg.Svg.fixRecursiveMaskLinks | what the elements say (styles, groups, colours) | Array of arrays/strings | Array of arrays/strings, Array of numbers, Array of structures or pairs, ByteArray, String/Char, `Int`, `Nat` arithmetic, `for`, `let mut`, `fun` to map, foldl, .., local functions, recursive types
+LeanSvg.Svg.rootBackground | what the elements say (styles, groups, colours) | Array of arrays/strings | Array of arrays/strings, Array of numbers, Array of structures or pairs, ByteArray, String/Char, `Int`, `fun` to map, foldl, .., local functions, recursive types
+LeanSvg.Svg.interpretWith | what the elements say (styles, groups, colours) | Array of arrays/strings | Array of arrays/strings, Array of numbers, Array of structures or pairs, ByteArray, Except, State, own monads, HashMap, List of other things, String/Char, `Int`, `Nat` arithmetic, `for`, `let mut`, `fun` to map, foldl, .., function fields, local functions, match on two values, recursive types
+LeanSvg.Fx.inRange | paths, transforms, curves | `Int` | `Int`
+LeanSvg.degToRad16 | paths, transforms, curves | `Int` | `Int`
+LeanSvg.sinCos16 | paths, transforms, curves | `Int` | `Int`
+LeanSvg.Fx.floor | paths, transforms, curves | `Int` | `Int`
+LeanSvg.Fx.ceil | paths, transforms, curves | `Int` | `Int`
+LeanSvg.Fx.round | paths, transforms, curves | `Int` | `Int`
+LeanSvg.Fx.abs | paths, transforms, curves | `Int` | `Int`
+LeanSvg.Fx.min | paths, transforms, curves | `Int` | `Int`
+LeanSvg.Fx.max | paths, transforms, curves | `Int` | `Int`
+LeanSvg.Fx.hypot | paths, transforms, curves | `Int` | `Int`, `Nat` arithmetic
+LeanSvg.Fx.scale16 | paths, transforms, curves | `Int` | `Int`
+LeanSvg.scaleDecimal | paths, transforms, curves | `Int` | `Int`, `Nat` arithmetic
+LeanSvg.parseDecimal | paths, transforms, curves | ByteArray | ByteArray, `Int`, `Nat` arithmetic, `for`, `let mut`
+LeanSvg.Mat.linInRange | paths, transforms, curves | `Int` | `Int`
+LeanSvg.Mat.apply | paths, transforms, curves | `Int` | USize, Int64, Int32, `Int`
+LeanSvg.Mat.mul | paths, transforms, curves | `Int` | `Int`
+LeanSvg.Mat.translate | paths, transforms, curves | `Int` | `Int`
+LeanSvg.Mat.scale16 | paths, transforms, curves | `Int` | `Int`
+LeanSvg.Mat.rotate | paths, transforms, curves | `Int` | `Int`
+LeanSvg.Mat.skewX | paths, transforms, curves | `Int` | `Int`
+LeanSvg.parseNumber | paths, transforms, curves | ByteArray | ByteArray, `Int`
+LeanSvg.parseNumber16 | paths, transforms, curves | ByteArray | ByteArray, `Int`
+LeanSvg.cubicDeltaFromLine | paths, transforms, curves | `Int` | `Int`
+LeanSvg.parseLength | paths, transforms, curves | ByteArray | ByteArray, String/Char, `Int`, `Nat` arithmetic
+LeanSvg.cheapDistance | paths, transforms, curves | `Int` | `Int`
+LeanSvg.bitLength | paths, transforms, curves | `for`, `let mut` | `Nat` arithmetic, `for`, `let mut`
+LeanSvg.diffToShift | paths, transforms, curves | `Int` | `Int`, `Nat` arithmetic
+LeanSvg.parseNumberList | paths, transforms, curves | ByteArray | Array of numbers, ByteArray, `Int`, `Nat` arithmetic, `for`, `let mut`
+LeanSvg.segCount | paths, transforms, curves | `Int` | `Int`, `Nat` arithmetic
+LeanSvg.parseNumberList16 | paths, transforms, curves | ByteArray | Array of numbers, ByteArray, `Int`, `Nat` arithmetic, `for`, `let mut`
+LeanSvg.quadDeltaFromLine | paths, transforms, curves | `Int` | `Int`
+LeanSvg.segCountQuad | paths, transforms, curves | `Int` | `Int`, `Nat` arithmetic
+LeanSvg.quadAt | paths, transforms, curves | `Int` | `Int`, `Nat` arithmetic
+LeanSvg.cubicAt | paths, transforms, curves | `Int` | `Int`, `Nat` arithmetic
+LeanSvg.flatten | paths, transforms, curves | `Int` | Array of arrays/strings, Array of structures or pairs, `Int`, `Nat` arithmetic, `for`, `let mut`
+LeanSvg.Box.cover | paths, transforms, curves | `Int` | `Int`
+LeanSvg.Box.meets | paths, transforms, curves | `Int` | `Int`
+LeanSvg.ctrlBoxMeets | paths, transforms, curves | `Int` | Array of structures or pairs, `Int`, `for`, `let mut`
+LeanSvg.ctrlBox | paths, transforms, curves | `Int` | Array of structures or pairs, `Int`, `for`, `let mut`
+LeanSvg.Raster.insideW | filling | `Int` | `Int`
+LeanSvg.Raster.addAlpha | filling | Array of numbers | Array of numbers, `Nat` arithmetic
+LeanSvg.Raster.blitSpan | filling | Array of numbers | Array of numbers, `Nat` arithmetic, `for`, `let mut`
+LeanSvg.Raster.mkEdge | filling | `Int` | `Int`, `Nat` arithmetic
+LeanSvg.Raster.rasterize | filling | Array of arrays/strings | Array of arrays/strings, Array of numbers, Array of structures or pairs, `Int`, `Nat` arithmetic, `for`, `let mut`
+LeanSvg.Grad.Defs.build | filling | Array of arrays/strings | Array of arrays/strings, Array of numbers, Array of structures or pairs, String/Char, `Int`, `for`, `let mut`, `fun` to map, foldl, .., function parameters, local functions
+LeanSvg.Canvas.div255 | pixels | `Nat` arithmetic | `Nat` arithmetic
+LeanSvg.Canvas.premul | pixels | `Nat` arithmetic | `Nat` arithmetic
+LeanSvg.Canvas.unpremul | pixels | `Nat` arithmetic | `Nat` arithmetic
+LeanSvg.Canvas.pack | pixels | `Nat` arithmetic | `Nat` arithmetic
+LeanSvg.Canvas.new | pixels | Array of numbers | Array of numbers, `Nat` arithmetic
+LeanSvg.Canvas.blendLerp | pixels | `Nat` arithmetic | `Nat` arithmetic
+LeanSvg.Canvas.blendOver | pixels | `Nat` arithmetic | `Nat` arithmetic
+LeanSvg.Canvas.div65025 | pixels | `Nat` arithmetic | `Nat` arithmetic
+LeanSvg.Canvas.storeQ | pixels | `Nat` arithmetic | `Nat` arithmetic
+LeanSvg.Canvas.fillMask | pixels | Array of numbers | Array of numbers, `Nat` arithmetic, `for`, `let mut`
+LeanSvg.Canvas.toRgbaBytes | pixels | Array of numbers | Array of numbers, ByteArray, `Nat` arithmetic, `for`, `let mut`
+LeanSvg.F32.p2 | pixels | Array of numbers | Array of numbers
+LeanSvg.F32.mant | pixels | `Nat` arithmetic | `Nat` arithmetic
+LeanSvg.F32.expo | pixels | `Nat` arithmetic | `Nat` arithmetic
+LeanSvg.F32.isNeg | pixels | `Nat` arithmetic | `Nat` arithmetic
+LeanSvg.F32.neg | pixels | `Nat` arithmetic | `Nat` arithmetic
+LeanSvg.F32.add | pixels | `Nat` arithmetic | `Nat` arithmetic
+LeanSvg.F32.sub | pixels | nothing | 
+LeanSvg.F32.lt | pixels | match on two values | `Nat` arithmetic, match on two values
+LeanSvg.F32.toU8 | pixels | `Nat` arithmetic | `Nat` arithmetic
+LeanSvg.Canvas.isTie | pixels | `Nat` arithmetic | `Nat` arithmetic
+LeanSvg.Canvas.tieChan | pixels | nothing | 
+LeanSvg.Canvas.blendOverScaledT | pixels | `Nat` arithmetic | `Nat` arithmetic, local functions
+LeanSvg.Canvas.compositeNormal | pixels | Array of numbers | Array of numbers, `Nat` arithmetic, `for`, `let mut`
+LeanSvg.Canvas.compositeLayer | pixels | Array of numbers | Array of numbers
+LeanSvg.Render.clipMask | the whole picture | `Int` | Array of numbers, `Int`, `Nat` arithmetic, `for`, `let mut`
+LeanSvg.Render.canvasSetup | the whole picture | `Int` | Except, State, own monads, String/Char, `Int`, `Nat` arithmetic, match on two values
+LeanSvg.Render.shapeSlack | the whole picture | `Int` | Array of arrays/strings, Array of numbers, Array of structures or pairs, ByteArray, String/Char, `Int`, recursive types
+LeanSvg.Render.shapeOnCanvas | the whole picture | `Int` | Array of arrays/strings, Array of numbers, Array of structures or pairs, ByteArray, String/Char, `Int`, `Nat` arithmetic, recursive types
+LeanSvg.Render.shiftMask | the whole picture | `Int` | Array of numbers, `Int`, `Nat` arithmetic
+LeanSvg.Render.drawShape | the whole picture | `Int` | Array of arrays/strings, Array of numbers, Array of structures or pairs, ByteArray, HashMap, String/Char, `Int`, `Nat` arithmetic, `fun` to map, foldl, .., local functions, recursive types
+LeanSvg.Render.nodeBox | the whole picture | `Int` | Array of arrays/strings, Array of numbers, Array of structures or pairs, ByteArray, String/Char, `Int`, `Nat` arithmetic, `for`, `let mut`, recursive types
+LeanSvg.Render.opacityF32 | the whole picture | nothing | 
+LeanSvg.Render.opacityQ | the whole picture | `Nat` arithmetic | `Nat` arithmetic, numbers above 64 bits
+LeanSvg.Render.renderNodes | the whole picture | `Int` | Array of arrays/strings, Array of numbers, Array of structures or pairs, ByteArray, Except, State, own monads, HashMap, String/Char, `Int`, `Nat` arithmetic, `for`, `let mut`, `fun` to map, foldl, .., local functions, match on two values, recursive types
+LeanSvg.Render.renderRgba | the whole picture | `Int` | Array of arrays/strings, Array of numbers, Array of structures or pairs, ByteArray, Except, State, own monads, HashMap, String/Char, `Int`, `Nat` arithmetic, recursive types
+LeanSvg.Render.bandCount | the whole picture | `Nat` arithmetic | `Nat` arithmetic
+LeanSvg.Render.outSize | the whole picture | Array of arrays/strings | Array of arrays/strings, ByteArray, Except, State, own monads, String/Char, `Int`, `fun` to map, foldl, ..
+LeanSvg.renderWithWarnings | the whole picture | `Int` | Array of arrays/strings, Array of numbers, Array of structures or pairs, ByteArray, Except, State, own monads, String/Char, `Int`, `Nat` arithmetic, recursive types
+LeanSvg.Png.crcBytes | writing PNG | ByteArray | Array of numbers, ByteArray, UInt32, UInt16, `Nat` arithmetic, `fun` to map, foldl, ..
+LeanSvg.Png.crcRun4 | writing PNG | ByteArray | Array of numbers, ByteArray, UInt32, UInt16, `Nat` arithmetic
+LeanSvg.Png.crc32Range | writing PNG | ByteArray | ByteArray, UInt32, UInt16, `Nat` arithmetic
+LeanSvg.Png.crc32 | writing PNG | ByteArray | ByteArray
+LeanSvg.Png.adlerChunk | writing PNG | ByteArray | ByteArray, `Nat` arithmetic
+LeanSvg.Png.adlerChunk4 | writing PNG | ByteArray | ByteArray, `Nat` arithmetic
+LeanSvg.Png.adler32Rows | writing PNG | ByteArray | ByteArray, `Nat` arithmetic, `for`, `let mut`
+LeanSvg.Png.be32 | writing PNG | ByteArray | ByteArray, `Nat` arithmetic
+LeanSvg.Png.chunk | writing PNG | String/Char | ByteArray, String/Char
+LeanSvg.Png.zlibLen | writing PNG | `Nat` arithmetic | `Nat` arithmetic
+LeanSvg.Png.blockHeader | writing PNG | ByteArray | ByteArray, `Nat` arithmetic
+LeanSvg.Png.storedPieces | writing PNG | ByteArray | ByteArray, `Nat` arithmetic
+LeanSvg.Png.storedRows | writing PNG | ByteArray | ByteArray, `Nat` arithmetic
+LeanSvg.Png.zlibStoredRows | writing PNG | ByteArray | ByteArray, `Nat` arithmetic
+LeanSvg.Png.encode | writing PNG | ByteArray | Array of numbers, ByteArray, String/Char, `Nat` arithmetic, `for`, `let mut`
+LeanSvg.Warn.text | others that run in every picture | Array of arrays/strings | Array of arrays/strings, ByteArray, List of other things, String/Char, `fun` to map, foldl, ..
+LeanSvg.FeImage.attr | others that run in every picture | Array of arrays/strings | Array of arrays/strings, ByteArray, String/Char, `fun` to map, foldl, ..
+LeanSvg.Clip.div255 | others that run in every picture | `Nat` arithmetic | `Nat` arithmetic
+LeanSvg.Clip.Mask.at | others that run in every picture | Array of numbers | Array of numbers, `Nat` arithmetic
+LeanSvg.Clip.cov8 | others that run in every picture | `Nat` arithmetic | `Nat` arithmetic
+LeanSvg.Clip.cov16 | others that run in every picture | `Nat` arithmetic | `Nat` arithmetic
+LeanSvg.Clip.applyChain | others that run in every picture | Array of arrays/strings | Array of arrays/strings, Array of numbers, `Nat` arithmetic, `for`, `let mut`
+LeanSvg.Clip.applyToCanvas | others that run in every picture | Array of arrays/strings | Array of arrays/strings, Array of numbers, `Nat` arithmetic, `for`, `let mut`
+LeanSvg.FeImage.fixRecursive | others that run in every picture | Array of arrays/strings | Array of arrays/strings, Array of structures or pairs, ByteArray, HashMap, String/Char, `for`, `let mut`, `fun` to map, foldl, .., function parameters, match on two values
+LeanSvg.Clip.chainBox | others that run in every picture | Array of arrays/strings | Array of arrays/strings, Array of numbers, `Nat` arithmetic, `for`, `let mut`
+LeanSvg.FontFace.scan | others that run in every picture | ByteArray | Array of arrays/strings, Array of numbers, Array of structures or pairs, ByteArray, String/Char, `Int`, `Nat` arithmetic, `for`, `let mut`, `fun` to map, foldl, .., match on two values
+LeanSvg.Pat.Defs.build | others that run in every picture | Array of arrays/strings | Array of arrays/strings, Array of numbers, Array of structures or pairs, String/Char, `Int`, `for`, `let mut`, `fun` to map, foldl, .., function parameters, local functions
+LeanSvg.Filter.attr | others that run in every picture | Array of arrays/strings | Array of arrays/strings, ByteArray, String/Char, `fun` to map, foldl, ..
+LeanSvg.Filter.prop | others that run in every picture | Array of arrays/strings | Array of arrays/strings, ByteArray, String/Char, `Nat` arithmetic, `for`, `let mut`
+LeanSvg.Filter.scan | others that run in every picture | function fields | Array of arrays/strings, Array of structures or pairs, ByteArray, HashMap, String/Char, `Nat` arithmetic, `for`, `let mut`, `fun` to map, foldl, .., function fields, local functions
+LeanSvg.Clip.resolve | others that run in every picture | `Int` | Array of arrays/strings, Array of numbers, Array of structures or pairs, ByteArray, HashMap, String/Char, `Int`, `for`, `let mut`, recursive types
+LeanSvg.ForeignObject.isHtml | others that run in every picture | String/Char | String/Char
+LeanSvg.ForeignObject.rewrite | others that run in every picture | Array of arrays/strings | Array of arrays/strings, Array of numbers, Array of structures or pairs, ByteArray, Except, State, own monads, List of other things, String/Char, `Int`, `Nat` arithmetic, `for`, `let mut`, `fun` to map, foldl, ..
+LeanSvg.Marker.expand | others that run in every picture | `Int` | Array of arrays/strings, Array of numbers, Array of structures or pairs, ByteArray, HashMap, String/Char, `Int`, recursive types

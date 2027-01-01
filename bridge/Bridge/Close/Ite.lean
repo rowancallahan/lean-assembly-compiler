@@ -15,7 +15,7 @@ import Bridge.GenIte
 import Bridge.Real.TySubst
 
 namespace Bridge.Close
-open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine
 open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm
 open Bridge.Real.NanoDen (nm nm2 u64C ofNatNatC)
 open Bridge.Real.Tiny (natC)
@@ -25,11 +25,10 @@ universe w
 variable {V : Type w} [SetTheory V] {env : Env}
 
 /-- a fixed stream stays stored along a checker-free extension -/
-theorem stores_keep {ds : Array Declaration} (hst : Stores ds env) {c : ConstantInfo}
-    (hfresh : env.find? c.name = none) : Stores ds (ext env c) := by
-  intro pd hmem cv hcv
-  obtain ⟨c', hf, hlp, han⟩ := hst pd hmem cv hcv
-  exact ⟨c', by rw [find_ext_ne (ne_of_find hfresh hf)]; exact hf, hlp, han⟩
+theorem stores_keep {ds : Array Declaration} (hst : Stores ds env) {c : ConstantInfo} (hf : env.find? c.name = none) :
+    Stores ds (ext env c) := fun pd hm d hd =>
+  let ⟨c', hf', e⟩ := hst pd hm d hd
+  ⟨c', by rw [find_ext_ne (ne_of_find hf hf')]; exact hf', e⟩
 
 /-! ## 1. the `==` instance -/
 
@@ -217,18 +216,17 @@ theorem thm_step {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported e
       (∀ φ ρ e x, Denotes M.cval env φ ρ e x → Denotes M2.cval (ext env (.thmInfo ⟨n, [], stmt⟩)) φ ρ e x) := by
   let cT : ConstantInfo := .thmInfo ⟨n, [], stmt⟩
   have hnT : cT.name = n := rfl
-  have hnpT : ∀ tbl, cT ≠ .projInfo tbl := fun _ h => nomatch h
   let ρ0 : BVarIdx → V := fun _ => empty
   let φ0 : LevelParam → Nat := fun _ => 0
   obtain ⟨P0, dP0, y, hy⟩ := hi φ0 ρ0
   have mv1 : ∀ φ ρ, Denotes M.cval env φ ρ stmt P0 := fun φ ρ =>
     den_phi hP (EngineLam.den_move hwS (fun i hi => absurd hi (Nat.not_lt_zero i)) dP0) heS
   have hXt : ∀ φ ρ, ∃ P, Denotes (upd M.cval cT.name (fun _ => y)) (ext env cT) φ ρ cT.toConstantVal.type P ∧
-      y ∈ˢ P := fun φ ρ => ⟨P0, den_ext hfn hnpT _ (mv1 φ ρ), hy⟩
-  let M2 := Model.extend M cT hfn hnpT hnF hnE (fun _ => y) hXt
-  refine ⟨M2, Model.extend_params M hP cT hfn hnpT hnF hnE _ hXt (fun _ _ _ => rfl),
-    natLit_ext (c := cT) hfn hnat, tabOk_ext M cT hfn hnpT hnF hnE _ hXt htab,
-    eqsOk_ext M cT hfn hnpT hnF hnE _ hXt hnat heqs hnoC, fun m h1 => ?_, fun φ ρ e x h => den_ext hfn hnpT _ h⟩
+      y ∈ˢ P := fun φ ρ => ⟨P0, den_ext hfn _ (mv1 φ ρ), hy⟩
+  let M2 := Model.extend M cT hfn hnF hnE (fun _ => y) hXt
+  refine ⟨M2, Model.extend_params M hP cT hfn hnF hnE _ hXt (fun _ _ _ => rfl),
+    natLit_ext (c := cT) hfn hnat, tabOk_ext M cT hfn hnF hnE _ hXt htab,
+    eqsOk_ext M cT hfn hnF hnE _ hXt hnat heqs hnoC, fun m h1 => ?_, fun φ ρ e x h => den_ext hfn _ h⟩
   have b1 : (m == n) = false := by simpa [beq_iff_eq] using h1
   show upd M.cval cT.name (fun _ => y) m = M.cval m
   rw [hnT]; simp [upd, b1]
@@ -305,12 +303,12 @@ def condFGen : Expr := gen2Stmt (condL (.bvar 2) false) (.bvar 0)
 
 /-- the six generic theorems are stored (prelude records; kept by `find_ext_ne` along extensions) -/
 structure GenStored (env : Env) : Prop where
-  lt : ∃ c, env.find? (nm "ite_lt_gen") = some c ∧ c.toConstantVal.type.resetMeta = iteLtGen
-  ltN : ∃ c, env.find? (nm "ite_ltN_gen") = some c ∧ c.toConstantVal.type.resetMeta = iteLtNGen
-  beq : ∃ c, env.find? (nm "ite_beq_gen") = some c ∧ c.toConstantVal.type.resetMeta = iteBeqGen
-  beqN : ∃ c, env.find? (nm "ite_beqN_gen") = some c ∧ c.toConstantVal.type.resetMeta = iteBeqNGen
-  ct : ∃ c, env.find? (nm "cond_t_gen") = some c ∧ c.toConstantVal.type.resetMeta = condTGen
-  cf : ∃ c, env.find? (nm "cond_f_gen") = some c ∧ c.toConstantVal.type.resetMeta = condFGen
+  lt : ∃ c, env.find? (nm "ite_lt_gen") = some c ∧ c.toConstantVal.type = iteLtGen
+  ltN : ∃ c, env.find? (nm "ite_ltN_gen") = some c ∧ c.toConstantVal.type = iteLtNGen
+  beq : ∃ c, env.find? (nm "ite_beq_gen") = some c ∧ c.toConstantVal.type = iteBeqGen
+  beqN : ∃ c, env.find? (nm "ite_beqN_gen") = some c ∧ c.toConstantVal.type = iteBeqNGen
+  ct : ∃ c, env.find? (nm "cond_t_gen") = some c ∧ c.toConstantVal.type = condTGen
+  cf : ∃ c, env.find? (nm "cond_f_gen") = some c ∧ c.toConstantVal.type = condFGen
 
 theorem dT1 {M : Model V env} (φ : LevelParam → Nat) (ρ : BVarIdx → V) : Denotes M.cval env φ ρ T1 (univ 1) := by
   have := Denotes.sort (cval := M.cval) (env := env) (φ := φ) (ρ := ρ) (u := L1)
@@ -318,26 +316,13 @@ theorem dT1 {M : Model V env} (φ : LevelParam → Nat) (ρ : BVarIdx → V) : D
 
 /-- **a 4-binder generic at `α := S`**: the instance's body is inhabited at every point of the binders -/
 theorem gen4_at (M : Model V env) {g : Name} {c : ConstantInfo} (hf : env.find? g = some c) {l r : Expr}
-    (hrm : c.toConstantVal.type.resetMeta = gen4Stmt l r) (hl : sc 5 l = true) (hr : sc 5 r = true)
+    (hrm : c.toConstantVal.type = gen4Stmt l r) (hl : sc 5 l = true) (hr : sc 5 r = true)
     (φ : LevelParam → Nat) (ρ : BVarIdx → V) {S : Expr} {SV : V} (hS : ∀ ρ', Denotes M.cval env φ ρ' S SV)
     (hSU : SV ∈ˢ univ 1) : ∀ {xs : List V}, MemL M φ [natC, natC, S, S] xs →
       Inhab M φ (pushAll xs.reverse ρ) (EngineLam.substD [S] 4 (eqT L1 (.bvar 4) l r))
   | _, .cons (x := a) hN1 ha (.cons (x := b) hN2 hb (.cons (x := t) hS3 ht (.cons (x := e) hS4 he .nil))) => by
     obtain ⟨T, dT, hm⟩ := const_mem M hf φ ρ
-    obtain ⟨t1, r1, m1, e1, h1, hr1⟩ := rm_fa hrm
-    obtain ⟨t2, r2, m2, e2, h2, hr2⟩ := rm_fa hr1
-    obtain ⟨t3, r3, m3, e3, h3, hr3⟩ := rm_fa hr2
-    obtain ⟨t4, r4, m4, e4, h4, hr4⟩ := rm_fa hr3
-    obtain ⟨t5, r5, m5, e5, h5, hr5⟩ := rm_fa hr4
-    obtain rfl := (bf_sort _).inv h1
-    obtain rfl := (show BF natC from trivial).inv h2
-    obtain rfl := (show BF natC from trivial).inv h3
-    obtain rfl := (show BF (.bvar 2) from trivial).inv h4
-    obtain rfl := (show BF (.bvar 3) from trivial).inv h5
-    have hB : BF (eqT L1 (.bvar 4) l r) := ⟨⟨⟨trivial, trivial⟩, sc_BF hl⟩, sc_BF hr⟩
-    obtain rfl := hB.inv hr5
-    rw [e1] at dT
-    subst e2 e3 e4 e5
+    rw [hrm] at dT
     rw [Denotes_functional (hS3 ρ) (hS ρ)] at ht
     rw [Denotes_functional (hS4 ρ) (hS ρ)] at he
     obtain ⟨Q1, d1, q1⟩ := mem_app dT hm (dT1 φ ρ) hSU
@@ -361,22 +346,13 @@ theorem gen4_at (M : Model V env) {g : Name} {c : ConstantInfo} (hf : env.find? 
 
 /-- **a 2-binder generic at `α := S`** -/
 theorem gen2_at (M : Model V env) {g : Name} {c : ConstantInfo} (hf : env.find? g = some c) {l r : Expr}
-    (hrm : c.toConstantVal.type.resetMeta = gen2Stmt l r) (hl : sc 3 l = true) (hr : sc 3 r = true)
+    (hrm : c.toConstantVal.type = gen2Stmt l r) (hl : sc 3 l = true) (hr : sc 3 r = true)
     (φ : LevelParam → Nat) (ρ : BVarIdx → V) {S : Expr} {SV : V} (hS : ∀ ρ', Denotes M.cval env φ ρ' S SV)
     (hSU : SV ∈ˢ univ 1) : ∀ {xs : List V}, MemL M φ [S, S] xs →
       Inhab M φ (pushAll xs.reverse ρ) (EngineLam.substD [S] 2 (eqT L1 (.bvar 2) l r))
   | _, .cons (x := t) hS3 ht (.cons (x := e) hS4 he .nil) => by
     obtain ⟨T, dT, hm⟩ := const_mem M hf φ ρ
-    obtain ⟨t1, r1, m1, e1, h1, hr1⟩ := rm_fa hrm
-    obtain ⟨t2, r2, m2, e2, h2, hr2⟩ := rm_fa hr1
-    obtain ⟨t3, r3, m3, e3, h3, hr3⟩ := rm_fa hr2
-    obtain rfl := (bf_sort _).inv h1
-    obtain rfl := (show BF (.bvar 0) from trivial).inv h2
-    obtain rfl := (show BF (.bvar 1) from trivial).inv h3
-    have hB : BF (eqT L1 (.bvar 2) l r) := ⟨⟨⟨trivial, trivial⟩, sc_BF hl⟩, sc_BF hr⟩
-    obtain rfl := hB.inv hr3
-    rw [e1] at dT
-    subst e2 e3
+    rw [hrm] at dT
     rw [Denotes_functional (hS3 ρ) (hS ρ)] at ht
     rw [Denotes_functional (hS4 ρ) (hS ρ)] at he
     obtain ⟨Q1, d1, q1⟩ := mem_app dT hm (dT1 φ ρ) hSU

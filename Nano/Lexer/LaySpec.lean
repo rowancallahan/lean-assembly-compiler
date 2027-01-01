@@ -83,26 +83,6 @@ def blk : Nat → List UInt8 → Nat → Nat → Nat → Bool → Nat × Nat × 
       else blk f x (i + 1) d (c + cw (byte x i)) nl
     else (i, c, nl)
 
-/-- after a doc opener, Lean skips whitespace, `--` lines and plain block comments before the body (`LexSpec.docWs`) -/
-def pre : Nat → List UInt8 → Nat → Nat → Bool → Nat × Nat × Bool
-  | 0, _, i, c, nl => (i, c, nl)
-  | f + 1, x, i, c, nl =>
-    if i < x.length then
-      if byte x i == 32 then pre f x (i + 1) (c + 1) nl
-      else if byte x i == 13 then pre f x (i + 1) (c + 1) nl
-      else if byte x i == 10 then pre f x (i + 1) 0 true
-      else if byte x i == 45 then (if byte x (i + 1) == 45 then pre f x (findB x.length x (i + 2) 10) c nl else (i, c, nl))
-      else if byte x i == 47 then
-        if byte x (i + 1) == 45 then
-          if byte x (i + 2) == 45 then (i, c, nl)
-          else if byte x (i + 2) == 33 then (i, c, nl)
-          else
-            let r := blk x.length x (i + 2) 0 (c + 2) nl
-            pre f x r.1 r.2.1 r.2.2
-        else (i, c, nl)
-      else (i, c, nl)
-    else (i, c, nl)
-
 /-- a saved position: paren depth, kind (0: a match before its first `|`, 1: a match at its first `|`'s column,
 2: an open `let` at its column, 3: a list of fields at the first one's column), column -/
 abbrev Pos := Nat × Nat × Nat
@@ -326,14 +306,12 @@ def go : Nat → List UInt8 → Nat → St → Bool × List Nat
       else if c == 47 then
         if byte x (i + 1) == 45 then
           if byte x (i + 2) == 45 then
-            -- a doc comment: a declaration modifier; Lean's whitespace skip, then its body
-            let p := pre x.length x (i + 3) (s.col + 3) false
-            let r := blk x.length x p.1 0 p.2.1 p.2.2
+            -- a doc comment: a declaration modifier
+            let r := blk x.length x (i + 3) 0 (s.col + 3) false
             go f x r.1 (hdrTok s r.2.1)
           else if byte x (i + 2) == 33 then
             -- a module doc: trivia
-            let p := pre x.length x (i + 3) (s.col + 3) false
-            let r := blk x.length x p.1 0 p.2.1 p.2.2
+            let r := blk x.length x (i + 3) 0 (s.col + 3) false
             go f x r.1 { s with col := r.2.1, bol := r.2.2 || s.bol, adj := false }
           else
             let r := blk x.length x (i + 2) 0 (s.col + 2) false

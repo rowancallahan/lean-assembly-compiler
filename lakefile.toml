@@ -36,8 +36,8 @@ path = "../deps/sail-riscv-lean-435"   # rv-regen435 @dc3e7a5e (owner decision 2
 # con-leche (the same pin as bridge/ and Main/), only for the RISC-V headline below; not a default target
 [[require]]
 name = "con-leche"
-git = "https://github.com/dwijayuda/con-leche"
-rev = "3b37939f0d9d37bfd86299dc92d9a97fbacba29e"
+git = "https://github.com/leanprover/con-leche"
+rev = "80cb2127a8f3c8682cf2e6df4715a0b0052b3506"
 
 # the RISC-V headline `JointCloseRV.nano_theorem_rv` (Main/JointCloseRV.lean): `Joint.nano_theorem` on `riscv` with
 # `compileC` and `H := NanoMain.C_correctLO`, in ONE environment with the Sail RV model. Not a default target:

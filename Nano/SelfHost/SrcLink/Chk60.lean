@@ -5,25 +5,25 @@ open ParSpec SrcLink
 
 set_option maxRecDepth 100000
 
+theorem lex450 : lexAll (x450.length + 1) x450 = some w450 := by decide +kernel
+theorem tok450 : tokens w450 = some S450 := by decide +kernel
+theorem nl450 : piece x450 = true := by decide +kernel
+theorem chk450 : chkDef (pDef F D450 T450) di450 d450 T451 = true := by decide +kernel
 theorem lex451 : lexAll (x451.length + 1) x451 = some w451 := by decide +kernel
 theorem tok451 : tokens w451 = some S451 := by decide +kernel
-theorem nl451 : x451.getLast? = some 10 := by decide +kernel
+theorem nl451 : piece x451 = true := by decide +kernel
 theorem chk451 : chkDef (pDef F D451 T451) di451 d451 T452 = true := by decide +kernel
 theorem lex452 : lexAll (x452.length + 1) x452 = some w452 := by decide +kernel
 theorem tok452 : tokens w452 = some S452 := by decide +kernel
-theorem nl452 : x452.getLast? = some 10 := by decide +kernel
+theorem nl452 : piece x452 = true := by decide +kernel
 theorem chk452 : chkDef (pDef F D452 T452) di452 d452 T453 = true := by decide +kernel
 theorem lex453 : lexAll (x453.length + 1) x453 = some w453 := by decide +kernel
 theorem tok453 : tokens w453 = some S453 := by decide +kernel
-theorem nl453 : x453.getLast? = some 10 := by decide +kernel
+theorem nl453 : piece x453 = true := by decide +kernel
 theorem chk453 : chkDef (pDef F D453 T453) di453 d453 T454 = true := by decide +kernel
 theorem lex454 : lexAll (x454.length + 1) x454 = some w454 := by decide +kernel
 theorem tok454 : tokens w454 = some S454 := by decide +kernel
-theorem nl454 : x454.getLast? = some 10 := by decide +kernel
+theorem nl454 : piece x454 = true := by decide +kernel
 theorem chk454 : chkDef (pDef F D454 T454) di454 d454 T455 = true := by decide +kernel
-theorem lex455 : lexAll (x455.length + 1) x455 = some w455 := by decide +kernel
-theorem tok455 : tokens w455 = some S455 := by decide +kernel
-theorem nl455 : x455.getLast? = some 10 := by decide +kernel
-theorem chk455 : chkDef (pDef F D455 T455) di455 d455 T456 = true := by decide +kernel
 
 end SrcGen

@@ -281,7 +281,7 @@ theorem avoidC_mono {L L' : Name → Bool} (h : ∀ n, L n = true → L' n = tru
     cases hn : L n
     · rfl
     · rw [h n hn] at he; cases he
-  | .app f a, he | .lam f a _, he | .forallE f a _, he => by
+  | .app f a, he | .lam f a, he | .forallE f a, he => by
     simp only [avoidC, Bool.and_eq_true] at he ⊢; exact ⟨avoidC_mono h he.1, avoidC_mono h he.2⟩
   | .bvar _, _ | .fvar _ _, _ | .sort _, _ | .letE .., _ | .lit _, _ | .proj .., _ => rfl
 

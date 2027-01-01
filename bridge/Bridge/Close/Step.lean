@@ -9,7 +9,7 @@ stored value denotes `k`'s `cval`. No checker run. The equation's truth is `aux_
 import Bridge.Close.Phi
 
 namespace Bridge.Close
-open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine
 
 universe w
 variable {V : Type w} [SetTheory V] {env : Env}
@@ -46,8 +46,6 @@ theorem aux_step {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported e
   let cT := auxThmC t
   have hnK : cK.name = k := rfl
   have hnT : cT.name = t.n := rfl
-  have hnpK : ∀ tbl, cK ≠ .projInfo tbl := fun _ h => nomatch h
-  have hnpT : ∀ tbl, cT ≠ .projInfo tbl := fun _ h => nomatch h
   let ρ0 : BVarIdx → V := fun _ => empty
   let φ0 : LevelParam → Nat := fun _ => 0
   -- step 1: the definition, valued by its value's denotation (chosen once: φ-independent)
@@ -57,12 +55,12 @@ theorem aux_step {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported e
       Denotes M.cval env φ0 ρ0 e Y → ∀ φ ρ, Denotes M.cval env φ ρ e Y := fun hw he h φ ρ =>
     den_phi hP (EngineLam.den_move hw (fun i hi => absurd hi (Nat.not_lt_zero i)) h) he
   have hXk : ∀ φ ρ, ∃ T, Denotes (upd M.cval cK.name (fun _ => X)) (ext env cK) φ ρ cK.toConstantVal.type T ∧
-      X ∈ˢ T := fun φ ρ => ⟨A, den_ext hfk hnpK _ (mv hwT heT dA φ ρ), hXA⟩
-  let M1 := Model.extend M cK hfk hnpK hkF hkE (fun _ => X) hXk
-  have hP1 : CvalParams M1 := Model.extend_params M hP cK hfk hnpK hkF hkE _ hXk (fun _ _ _ => rfl)
+      X ∈ˢ T := fun φ ρ => ⟨A, den_ext hfk _ (mv hwT heT dA φ ρ), hXA⟩
+  let M1 := Model.extend M cK hfk hkF hkE (fun _ => X) hXk
+  have hP1 : CvalParams M1 := Model.extend_params M hP cK hfk hkF hkE _ hXk (fun _ _ _ => rfl)
   have hnat1 := natLit_ext (c := cK) hfk hnat
-  have htab1 : TabOk M1 tab := tabOk_ext M cK hfk hnpK hkF hkE _ hXk htab
-  have heqs1 : EqsOk M1 eqs := eqsOk_ext M cK hfk hnpK hkF hkE _ hXk hnat heqs fun p hp => (hnoC p hp).1
+  have htab1 : TabOk M1 tab := tabOk_ext M cK hfk hkF hkE _ hXk htab
+  have heqs1 : EqsOk M1 eqs := eqsOk_ext M cK hfk hkF hkE _ hXk hnat heqs fun p hp => (hnoC p hp).1
   have hk1v : ∀ ψ, M1.cval k ψ = X := fun ψ => by
     show upd M.cval cK.name (fun _ => X) k ψ = X
     rw [hnK]; simp [upd]
@@ -72,9 +70,9 @@ theorem aux_step {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported e
       (show (ext env cK).find? k = some cK by rw [find_ext, hnK]; simp) rfl
     rw [hk1v] at this; rw [hk1v]; exact this
   have hv1 : ∀ φ ρ, Denotes M1.cval (ext env cK) φ ρ (Gen.lamV t.Ts t.rhs) (M1.cval k φ) := fun φ ρ => by
-    rw [hk1v]; exact den_ext hfk hnpK _ (mv hw he dX φ ρ)
+    rw [hk1v]; exact den_ext hfk _ (mv hw he dX φ ρ)
   have hEq1 : ∀ φ ρ, ∃ E, Denotes M1.cval (ext env cK) φ ρ (.const eqName [t.u]) E := fun φ ρ =>
-    (hEq φ ρ).elim fun E h => ⟨E, den_ext hfk hnpK _ h⟩
+    (hEq φ ρ).elim fun E h => ⟨E, den_ext hfk _ h⟩
   -- step 2: the equation is true there
   have hi := aux_eq_true hP1 hnat1 htab1 heqs1 t k (M1.cval k) hk1 hv1 hlhs hTs hTy hS hr hEq1
   -- step 3: the theorem, valued by a witness chosen once
@@ -84,13 +82,13 @@ theorem aux_step {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported e
   have mv1 : ∀ φ ρ, Denotes M1.cval (ext env cK) φ ρ t.stmt P0 := fun φ ρ =>
     den_phi hP1 (EngineLam.den_move hwS (fun i hi => absurd hi (Nat.not_lt_zero i)) dP0) heS
   have hXt : ∀ φ ρ, ∃ T, Denotes (upd M1.cval cT.name (fun _ => y)) (ext (ext env cK) cT) φ ρ
-      cT.toConstantVal.type T ∧ y ∈ˢ T := fun φ ρ => ⟨P0, den_ext hft1 hnpT _ (mv1 φ ρ), hy⟩
-  let M2 := Model.extend M1 cT hft1 hnpT htF htE (fun _ => y) hXt
+      cT.toConstantVal.type T ∧ y ∈ˢ T := fun φ ρ => ⟨P0, den_ext hft1 _ (mv1 φ ρ), hy⟩
+  let M2 := Model.extend M1 cT hft1 htF htE (fun _ => y) hXt
   have hb : (k == t.n) = false := by simpa [beq_iff_eq] using Ne.symm hkt
-  refine ⟨M2, Model.extend_params M1 hP1 cT hft1 hnpT htF htE _ hXt (fun _ _ _ => rfl),
-    natLit_ext (c := cT) hft1 hnat1, tabOk_ext M1 cT hft1 hnpT htF htE _ hXt htab1,
-    eqsOk_ext M1 cT hft1 hnpT htF htE _ hXt hnat1 heqs1 fun p hp => (hnoC p hp).2, fun n h1 h2 => ?_,
-    fun φ ρ e v h => den_ext hft1 hnpT _ (den_ext hfk hnpK _ h), fun φ ρ => ?_⟩
+  refine ⟨M2, Model.extend_params M1 hP1 cT hft1 htF htE _ hXt (fun _ _ _ => rfl),
+    natLit_ext (c := cT) hft1 hnat1, tabOk_ext M1 cT hft1 htF htE _ hXt htab1,
+    eqsOk_ext M1 cT hft1 htF htE _ hXt hnat1 heqs1 fun p hp => (hnoC p hp).2, fun n h1 h2 => ?_,
+    fun φ ρ e v h => den_ext hft1 _ (den_ext hfk _ h), fun φ ρ => ?_⟩
   · have b1 : (n == t.n) = false := by simpa [beq_iff_eq] using h2
     have b2 : (n == k) = false := by simpa [beq_iff_eq] using h1
     show upd (upd M.cval cK.name (fun _ => X)) cT.name (fun _ => y) n = M.cval n
@@ -98,6 +96,6 @@ theorem aux_step {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported e
   · have e : M2.cval k = M1.cval k := by
       show upd M1.cval cT.name (fun _ => y) k = M1.cval k
       rw [hnT]; simp [upd, hb]
-    rw [e]; exact den_ext hft1 hnpT _ (hv1 φ ρ)
+    rw [e]; exact den_ext hft1 _ (hv1 φ ρ)
 
 end Bridge.Close

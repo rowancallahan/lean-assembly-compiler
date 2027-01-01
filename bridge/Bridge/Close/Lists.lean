@@ -42,20 +42,13 @@ theorem recDs_mem : ∀ {L : List (List Ent)} {ds : Array Declaration} {g : List
     · exact recDs_mem_ds (mem_pushG he)
     · exact recDs_mem h he
 
-/-- a name the prelude does not install is not found in the accepted env -/
-theorem find_none_of_skel {pins : List NatOpPinSet} {pre : Array Declaration} {env : Env}
-    (acc : Cached.checkDecls .verified pins pre = .ok env) {n : Name}
-    (h : ((Cached.streamSkels pre.toList).map Cached.skelName).contains n = false) : env.find? n = none := by
-  have hs := Cached.checkDecls_skels acc
-  cases hf : env.find? n with
+/-- a name that the prelude does not declare is not found -/
+theorem find_none_of_names {pre : Array Declaration} {n : Name}
+    (h : ((constantsOf pre.toList).map (·.name)).contains n = false) : (envOf pre).find? n = none := by
+  cases hf : (envOf pre).find? n with
   | none => rfl
   | some c =>
-    exfalso
-    have hc := List.mem_of_find?_eq_some hf
-    have hn : c.name = n := by simpa using List.find?_some hf
-    have : n ∈ (Cached.envSkels env).map Cached.skelName :=
-      List.mem_map.mpr ⟨Cached.ciSkel c, List.mem_map.mpr ⟨c, hc, rfl⟩, by simp [hn]⟩
-    rw [hs] at this
-    simp [this] at h
+    have := List.contains_iff_mem.mpr (List.mem_map.mpr ⟨c, find_mem hf, find_name hf⟩)
+    rw [show ((envOf pre).consts.map ConstantInfo.name).contains n = false from h] at this; cases this
 
 end Bridge.Close

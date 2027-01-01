@@ -5,6 +5,8 @@ import Spec.Loader
 
 namespace X86K
 open Proven.Top
+open Kraken (Labels)
+open Kraken.X64 hiding MachineState
 
 /-- the code map holds `bs` from `b` on -/
 def CodeAt (s : X86KState) (b : UInt64) (bs : List UInt8) : Prop :=

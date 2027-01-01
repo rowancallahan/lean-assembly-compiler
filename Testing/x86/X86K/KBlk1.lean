@@ -3,6 +3,8 @@ import X86K.KBase
 set_option autoImplicit false
 namespace X86K
 open Proven.Top JT
+open Kraken (Labels)
+open Kraken.X64 hiding MachineState
 
 /-- the decoder's imm32 field, as the 64-bit value Kraken computes, is `sx` -/
 theorem imm32B_sx (vl : UInt64) : UInt64.ofBitVec (imm32B vl).toBitVec = sx vl := by

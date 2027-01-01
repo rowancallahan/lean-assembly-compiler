@@ -4,7 +4,7 @@ import Bridge.Close.Kinds
 import Bridge.Gen.XshOk
 
 namespace Bridge.Close
-open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine
 open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm
 open Bridge.Real.NanoDen (nm nm2)
 
@@ -17,10 +17,10 @@ theorem GP_bvar (i : Nat) : GP (.bvar i) := by simp [GP, ecl, lf, letFree]
 theorem GP_lit (k : Nat) : GP (.lit (.natVal k)) := by simp [GP, ecl, lf, letFree]
 theorem GP_const {n : Name} {us : List Level} : GP (.const n us) ↔ us.all lcl = true := by
   simp [GP, ecl, lf, letFree]
-theorem GP_lam {t b : Expr} : GP (.lam t b ⟨.never⟩) ↔ GP t ∧ GP b := by
-  simp only [GP, ecl, lf, letFree, Bool.and_eq_true]; simp; grind
-theorem GP_pi {t b : Expr} : GP (.forallE t b ⟨.never⟩) ↔ GP t ∧ GP b := by
-  simp only [GP, ecl, lf, letFree, Bool.and_eq_true]; simp; grind
+theorem GP_lam {t b : Expr} : GP (.lam t b) ↔ GP t ∧ GP b := by
+  simp only [GP, ecl, lf, letFree, Bool.and_eq_true]; grind
+theorem GP_pi {t b : Expr} : GP (.forallE t b) ↔ GP t ∧ GP b := by
+  simp only [GP, ecl, lf, letFree, Bool.and_eq_true]; grind
 
 theorem lcl_trLevel : ∀ k, lcl (trLevel k) = true
   | 0 => rfl
@@ -61,17 +61,17 @@ theorem GP_apps : ∀ (as : List Expr) (f : Expr), GP (Engine.apps f as) ↔ GP 
     simp; grind
 
 theorem GP_piV : ∀ (Ts : List Expr) (B : Expr), GP (piV Ts B) ↔ (∀ T ∈ Ts, GP T) ∧ GP B
-  | [], B => by simp [piV, piN, nev]
+  | [], B => by simp [Engine.piV, piN]
   | T :: Ts, B => by
     have := GP_piV Ts B
-    have e : piV (T :: Ts) B = .forallE T (piV Ts B) ⟨.never⟩ := rfl
+    have e : piV (T :: Ts) B = .forallE T (piV Ts B) := rfl
     rw [e, GP_pi, this]; simp; grind
 
 theorem GP_lamV : ∀ (Ts : List Expr) (B : Expr), GP (Gen.lamV Ts B) ↔ (∀ T ∈ Ts, GP T) ∧ GP B
   | [], B => by simp [Gen.lamV]
   | T :: Ts, B => by
     have := GP_lamV Ts B
-    rw [show Gen.lamV (T :: Ts) B = .lam T (Gen.lamV Ts B) ⟨.never⟩ from rfl, GP_lam, this]; simp; grind
+    rw [show Gen.lamV (T :: Ts) B = .lam T (Gen.lamV Ts B) from rfl, GP_lam, this]; simp; grind
 
 theorem GP_bvarsE : ∀ n, ∀ e ∈ bvarsE n, GP e
   | 0, e, h => by simp [bvarsE] at h

@@ -7,7 +7,7 @@ An identifier that Lean would not accept (s84: it starts with ' or is a Lean key
 keyword table (s85-s88), s82/s81 the word's bytes packed 8 to a word): output empty.
 Internal kinds: 0 reject (also the word `open`), 90 skip, 91 end; trivia (SYNTAX_EXP.md): 92 namespace, 97 end, 98 section
 (s23; the line: s13 spaces, the name, s22/s20 its form; emitted as the scope markers 48/49 + identifier, 50/51), 93 private,
-94 dash-dash, 95 slash-dash (nested, to the matching dash-slash; after a doc opener s15 first skips Lean's whitespace),
+94 dash-dash, 95 slash-dash (nested, to the matching dash-slash; after a doc opener s15 checks Lean's whitespace),
 96 `@[` (Lean's attribute grammar, names inline/noinline/specialize (s16), to the `]`: s14); after a doc comment, an attribute, `private`: s17 (after Lean's whitespace, `@[`/`private`/`def`); after a
 module doc: s24 (a command; s25 the scope words). Tags 39-47: len' rd len put bnew bsize bget bset bpush (= IR prim id + 38). -/
 import Nano.Main.Chain
@@ -391,7 +391,8 @@ def s85 (d a b c f : UInt64) : UInt64 :=
     (if a == 126939460038261 then 1 else 0) +
     (if a == 111490396024437 then 1 else 0) +
     (if a == 119165569691253 then 1 else 0) +
-    (if a == 104953690419807 then 1 else 0)
+    (if a == 104953690419807 then 1 else 0) +
+    (if a == 126956808071284 then 1 else 0)
   else if d == 7 then
     (if a == 27691665902762338 then 1 else 0) +
     (if a == 28548202775017573 then 1 else 0) +
@@ -536,6 +537,10 @@ def s88 (d a b c f : UInt64) : UInt64 :=
     (if a == 6874026169006777700 then if b == 6874027303063808354 then if c == 8026936759884738153 then if f == 1936549234 then 1 else 0 else 0 else 0 else 0)
   else if d == 29 then
     (if a == 6874026169006777700 then if b == 6874027303063808354 then if c == 7307218348732737909 then if f == 495756604015 then 1 else 0 else 0 else 0 else 0)
+  else if d == 33 then
+    (if a == 6874026169006777700 then if b == 7809911787706606948 then if c == 8462650128479117157 then if f == 8243110581548379745 then 1 else 0 else 0 else 0 else 0)
+  else if d == 34 then
+    (if a == 6874026169006777700 then if b == 7809911787706606948 then if c == 8169376266637893477 then if f == 7307484473496330613 then 1 else 0 else 0 else 0 else 0)
   else 0
 
 def s83 (d a b c f : UInt64) : UInt64 := s85 d a b c f + s86 d a b c f + s87 d a b c f + s88 d a b c f
@@ -619,7 +624,7 @@ def s9 : Nat → List UInt8 → UInt64 → Buf → Buf → UInt64 → Buf
       else bnew
     else if k == 93 then if s17 x (s5 x p k) 0 == 1 then s9 n x (s5 x p k) o w j else bnew
     else if k == 95 then
-      let b := if rd x (p + 2) == 45 then s15 (len' x) x (p + 3) else if rd x (p + 2) == 33 then s15 (len' x) x (p + 3) else p + 3;
+      let b := if rd x (p + 2) == 45 then (if s15 (len' x) x (p + 3) == 0 then 0 else p + 3) else if rd x (p + 2) == 33 then (if s15 (len' x) x (p + 3) == 0 then 0 else p + 3) else p + 3;
       if b == 0 then bnew else if s11 (len' x) x b 0 == 0 then bnew
       else if rd x (p + 2) == 45 then if s17 x (s11 (len' x) x b 0) 2 == 1 then s9 n x (s11 (len' x) x b 0) o w j else bnew
       else if rd x (p + 2) == 33 then if s24 x (s11 (len' x) x b 0) == 1 then s9 n x (s11 (len' x) x b 0) o w j else bnew

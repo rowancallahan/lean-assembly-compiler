@@ -16,7 +16,7 @@ def pk (w : List UInt8) (i : Nat) : UInt64 :=
     (g8 w (i + 4) <<< 32) ||| (g8 w (i + 5) <<< 40) ||| (g8 w (i + 6) <<< 48) ||| (g8 w (i + 7) <<< 56)
 
 set_option maxRecDepth 100000 in
-/-- C's table holds every keyword (kernel evaluation over the 167 words) -/
+/-- C's table holds every keyword (kernel evaluation over the 176 words) -/
 theorem s83_all : resWords.all (fun w => s83 w.length.toUInt64 (pk w 0) (pk w 8) (pk w 16) (pk w 24) == 1) = true := by
   decide +kernel
 

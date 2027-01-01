@@ -1,6 +1,6 @@
 # Numbers (`Nat` with + - * / %): every changed line of the statements
 
-Compared with 197694670. `-` is the old line, `+` the new one. **No file in `Spec/` changes.**
+Compared with the Lean 4.37 version 9c6ccba35 (keep_round1_memory, whose headline wording the owner has approved). `-` is the old line, `+` the new one. **No file in `Spec/` changes.**
 
 ## 1. The headline theorem: one line more
 
@@ -11,15 +11,15 @@ Compared with 197694670. `-` is the old line, `+` the new one. **No file in `Spe
 +          (UsesNat src = true → NoBig src input) ∧
            (StartCorrect machine startState call compiled.code input) ∧
            (memoryNeeded compiled input ≤ call.workLength)) →
-         ∃ out : List UInt8, (S.MainDenotes input out) ∧
+         ∃ out : List UInt8, (∀ model : Name → List Nat → V, IsModel V model (Consts pre o) → MainIs model input out) ∧
 ```
 
 In words: if the program adds or multiplies `Nat`s, then no number gets to 2^64 on this input. For every other program the line is true by itself.
 
 The same line, and only it, comes into:
 `nano_theorem_loaded`, `nano_theorem_rv`, `nano_theorem_dm`, `nano_theorem_x86`,
-`nano_correct`, `nano_correct_loaded`, `nano_correct_lean`, `nano_close` and its helpers (`_ck`, `_ckN`, `_loaded`),
-`nano_theorem_compiled`, `_loaded`, `_rv`, `_dm`, `_x86`, and the same statement in `JointTypes` and `AcceptPin`.
+`nano_theorem_lean`, the three older forms with `NoCap` (`_rv_noCap`, `_dm_noCap`, `_x86_noCap`),
+`nano_theorem_compiled`, `_loaded`, `_rv`, `_dm`, `_x86`, and the same statement in `JointTypes` and `AcceptPin`. `ev_exists` and `out_exists` (an output exists) get `NoBig src inp` itself.
 
 The two new words (Nano/Expr/Entry.lean, Nano/Main/NatStop.lean):
 
@@ -98,6 +98,18 @@ The value of these terms (Nano/Expr/Eval.lean, Correct.lean): Lean's own operato
 
 In words: an operator between two `Nat`s was refused; now `+ - * / %` are accepted. `UInt64.toNat`, `.toUInt64` and `.size` as `Nat` are NOT in this step.
 
+**A fault found on the way, and corrected** (`OpSpec`, how nano reads `-a` and `UInt64.add a b`; M is 2^64 - 1):
+
+```diff
+-    `- E`            is  `( E * M )`
++    `- E`            is  `( E - 1 ^^^ M )`
+-    `UInt64.add A B`  is  `( A + B )`
++    `UInt64.add A B`  is  `( A + B &&& M )`
+```
+
+The values are the same (`neg_eq`, `and_eq`). The old form was also a product or a sum of `Nat`s, so nano accepted `-n` and `UInt64.add n 3` for a `Nat` `n`, which Lean refuses; for `UInt8` it
+accepted `UInt64.add b b` even before this step. `^^^` and `&&&` with M exist only for `UInt64`, so all of these are refused now.
+
 ## 5. When the meaning stops (`Sem`)
 
 ```diff
@@ -112,7 +124,7 @@ So the stop comes exactly when the sum or the product is 2^64 or more, never ear
 
 ## 6. The stored prelude
 
-Three theorems more in the prelude that con-leche checks (Testing/denotes_real/TinyG.lean), each proved by Lean there. The last two are for the next step.
+Three theorems more in the prelude that con-leche checks (Testing/denotes_real/NanoPrelude.lean), each proved by Lean there. The last two are for the next step.
 
 ```diff
 +theorem br_subn : ∀ a b : Nat, a - b = Nat.sub a b

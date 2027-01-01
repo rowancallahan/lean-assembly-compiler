@@ -8,7 +8,7 @@ the input list and the index, with three stored equations about nano's prelude `
 import Bridge.GenPrims
 
 namespace Bridge.GenRd
-open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine
 open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm Bridge.GenR Bridge.GenCases Bridge.GenOps Bridge.GenPrims
 open Bridge.Real.NanoDen
 open Bridge.Real.NanoRDen (u8ofC)

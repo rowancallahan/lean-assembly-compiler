@@ -8,15 +8,15 @@
 > **Removed pieces** (compiler #1, Sail ARM, `Legacy/`, spikes, generated dumps) and how to recover each:
 > [Testing/notes/ARCHIVE.md](Testing/notes/ARCHIVE.md).
 
-**nano**: a strict subset of Lean 4 (toolchain 4.35.0-rc3), and C, a compiler for it written in that subset, which
+**nano**: a strict subset of Lean 4 (toolchain 4.37.0), and C, a compiler for it written in that subset, which
 compiles itself (B2 = B3 byte for byte). C is proved correct against Sail RISC-V (RV64) and DeepMind AArch64, and, as an
-opt-in build, a native x86-64 back end against Kraken's x86-64 model (`nano_theorem_x86`); the emitted program is given a meaning in con-leche's set-theoretic model of Lean (`Denotes`).
+opt-in build, a native x86-64 back end against Kraken's x86-64 model (`nano_theorem_x86`); the emitted program is given a meaning in con-leche's set-theoretic models of Lean: in every one of them (`IsModel`) the program means this output.
 
 | Folder | Contents |
 |---|---|
 | `Spec/` | what is proved: byte encodings, machines, `CompileCorrect` / `CompileRuns` (frozen: `Spec/FROZEN.sha256`) |
 | `Nano/` | the compiler C (one folder per stage, source and proof together) and the support it builds on; `Nano/README.md` |
-| `bridge/` | separate Lake package: nano's `Ev` ↔ con-leche's `Denotes` (the model side of the headline); `bridge/README.md` |
+| `bridge/` | separate Lake package: nano's `Ev` ↔ con-leche's sets (the model side of the headline); `bridge/README.md` |
 | `Arm/` | AArch64 on DeepMind's model (`apc/`); `Arm/README.md` |
 | `Main/` | the headline theorems (`Joint.lean`, `JointLean.lean`, `JointCloseDM.lean`, `JointCloseRV.lean` (built by the root package), opt-in `JointCloseX86.lean`); `Main/README.md` |
 | `Testing/` | gates and scripts (`scripts/main_checks.sh`), the self-compile fixpoint (`nano/v2self/`), notes, the opt-in x86-64 proofs and proposed Spec file (`x86/`) |
@@ -33,15 +33,16 @@ What the statement does not give by itself:
 * The machine's correctness is the hypothesis `H : CompileCorrect machine compile`. Lean files apply the theorem to ARM
   (`JointCloseDM.nano_theorem_dm`) and x86-64 (`JointCloseX86.nano_theorem_x86`). For RISC-V, `C_correctLO` is proved in
   the root package and `nano_theorem` in `Main/`; no Lean file applies one to the other (the reader joins them).
-* `Close.PreludeOk` is a hypothesis, not a Lean theorem: it is established by running
-  `Testing/denotes_real/check_prelude.sh` (con-leche on the fixed prelude).
+* `PreludeOk` (the prelude has a model, and a test on it says yes) is a hypothesis, not a Lean theorem: it is established by
+  running `Testing/denotes_real/check_preludeok437.sh` (con-leche accepts the fixed prelude; `preludeOk_of_accepted`).
 * `V` is any `[SetTheory V]`; no instance exists in con-leche or here, so no headline is instantiated at a concrete `V`.
 * The statement ends when the run arrives at the return address for the first time (`RunsTo`, Spec/Top.lean). The caller's code may
   be there (`returnOutside`: the address lies in none of the call's blocks); what it does next is the caller's business.
 
 1. **Statement words.** `Spec/` (machines, `StartCorrect`, `CompileCorrect`, `memoryNeeded`); `Nano/Expr/ExprSpec.lean`
    (`emitXs`), `Nano/Expr/Entry.lean` (`NoCap` → `Nano/Main/SemCore.lean` `Sem`), `Nano/Expr/EntrySrc.lean`
-   (`Finishes`); `bridge/Bridge/Close/Final.lean` (`PreludeOk`, `envClose`); `Main/Joint.lean` (`EmittedModel`).
+   (`Finishes`); `bridge/Bridge/Close/Every.lean` (`progDecls`); `Main/Joint.lean` (`Consts`, `MainIs`, `PreludeOk`).
+   Old and new wording side by side, and what to read in con-leche: Testing/notes/conleche/STATEMENT.md.
    Full list with file:line: Testing/notes/TRUST.md.
 2. **Front end, source → Expr → `Ev`.** `Nano/Lexer` → `Nano/Parser` (`ParSpec`, layers ParRun/ParInv) →
    `Nano/Ownership` → `Nano/Expr` (`emitXs`, `Ev`, `eval_emit`: the emitted Expr evaluates as `Sem` says).
@@ -50,7 +51,7 @@ What the statement does not give by itself:
    root package with the Sail RV model). ARM: `Arm/apc/Blocks/ArmDMRelease.lean` `C_correct_native_release_armDM`,
    plugged in by `Main/JointCloseDM.lean`. x86-64 (opt-in, Kraken): translator `Testing/x86/X86K/JX86.lean`, release theorem
    `X86K.C_correct_release_x86K` (`Testing/x86/X86K/XRelease.lean`), plugged in by `Main/JointCloseX86.lean`.
-4. **Model side, `Ev` → `Denotes`.** `bridge/Bridge/Real` (`tr`, `encL`, the typing engine) → `bridge/Bridge/Gen`
+4. **Model side, `Ev` → the value in a model.** `bridge/Bridge/Real` (`tr`, `encL`, the typing engine) → `bridge/Bridge/Gen`
    (records of a program) → `bridge/Bridge/Close` (`close_prog`: one prelude acceptance, no per-program checker run).
 5. **Self-hosting.** `Nano/SelfHost` (generated certificate `Cert.sem_C` + source link), `Nano/Main/REVIEW.lean` (the
    RISC-V and self-compilation theorems, axioms pinned by `Testing/scripts/review_axioms.txt`).

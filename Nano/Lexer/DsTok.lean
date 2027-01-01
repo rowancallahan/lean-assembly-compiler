@@ -5,6 +5,8 @@ import Nano.Lexer.CmpSound
 import Nano.Lexer.HoleSound
 import Nano.Lexer.ValTok
 import Nano.Lexer.MainTokWF
+-- Lean 4.37 would decide `∀ c ∈ list` over all 2^64 numbers (`UInt64.instDecidableForall`): the list's elements first
+attribute [local instance 2000] List.decidableBAll
 namespace DsSpec
 open ParSpec NanoMain
 
@@ -933,10 +935,14 @@ theorem close_frag (c : Nat) : FragO (OpSpec.close c) := fun r h => by
   have h7 : TokLG (7 :: r) := .kw 7 (by decide) (by decide) (by decide) h
   have h5 : TokLG ([5, 255, 255, 255, 255, 255, 255, 255, 255, 7] ++ r) :=
     TokLQ.num [255, 255, 255, 255, 255, 255, 255, 255] rfl (by decide) h7
-  unfold OpSpec.close OpSpec.uop
+  have h2 : TokLG ([if c = 3 then 26 else 22, 5, 255, 255, 255, 255, 255, 255, 255, 255, 7] ++ r) := by
+    split
+    · exact .kw 26 (by decide) (by decide) (by decide) h5
+    · exact .kw 22 (by decide) (by decide) (by decide) h5
+  unfold OpSpec.close
   split
-  · exact .kw 12 (by decide) (by decide) (by decide) h5
-  · exact .kw 22 (by decide) (by decide) (by decide) h5
+  · exact .kw 11 (by decide) (by decide) (by decide) (TokLQ.num [1, 0, 0, 0, 0, 0, 0, 0] rfl (by decide) h2)
+  · exact h2
 
 theorem oppop_frag (s : Bool) : ∀ cs : List Nat, FragO (OpSpec.pop s cs).1
   | [] => fragO_nil
@@ -1721,7 +1727,7 @@ theorem ogo_frag : ∀ (f : Nat) (ts : List UInt64) (cs : List Nat) (q : Nat) (o
     · -- an argument ended
       rcases NanoMain.if_some h with ⟨-, h⟩ | ⟨c3, h⟩
       · obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
-        exact fragO_app h7 (ogo_frag f ts _ _ _ ht (cellF_tail hc) h1)
+        exact fragO_app (close_frag 3) (ogo_frag f ts _ _ _ ht (cellF_tail hc) h1)
       rcases NanoMain.if_some h with ⟨-, h⟩ | ⟨h3, h⟩
       · cases h
       · obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h

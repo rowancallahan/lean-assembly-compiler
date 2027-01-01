@@ -9,7 +9,7 @@ unverified C compiler — but their details are not guaranteed and should be tak
 |---|---|---|---|
 | RISC-V | official Sail RISC-V (sail-riscv) | Sail's Lean backend | backend marked **HIGHLY EXPERIMENTAL** by Sail (0.19/0.20); not a tagged release (commits in MODEL_PROVENANCE.md) |
 | ARM (DeepMind) | DeepMind arm64 Lean model (google-deepmind/code-verification @ b0f729a, not vendored) | written in Lean by its authors | third-party model, not Arm's; coverage of what we use only; has page permissions (loader contract `LoaderMaps`) |
-| x86-64 (opt-in build) | Kraken's x86-64 semantics (AeneasVerif/kraken @ 120924f9, MIT, not vendored) | written in Lean by its authors | third-party model; the machine `x86K` and its fixed-length decoder are the PROPOSED file `Testing/x86/Spec/X86/Kraken.lean`, not under `Spec/`, pending owner review (X86_STATUS.md) |
+| x86-64 (opt-in build) | Kraken's x86-64 semantics (AeneasVerif/kraken @ 0ed346cb, MIT, not vendored) | written in Lean by its authors | third-party model; the machine `x86K` and its fixed-length decoder are the PROPOSED file `Testing/x86/Spec/X86/Kraken.lean`, not under `Spec/`, pending owner review (X86_STATUS.md) |
 | ARM (Sail) | not a target | — | removed from the main line 2026-12-04 (ARCHIVE.md); `Spec/ARM/Sail.lean` is kept and hash-pinned but built by nothing |
 
 How the per-machine theorems are built (affects trust):
@@ -42,7 +42,7 @@ outside what we checked.
 
 ## The main theorem: where its trust statement is
 
-`Testing/TRUST.md` (outside this folder) is the trust statement of `Joint.nano_close` / `nano_correct` / `nano_theorem`:
+`Testing/TRUST.md` (outside this folder) is the trust statement of `Joint.nano_theorem`:
 the 2×2 checks (Lean kernel / con-leche on prelude / theorem), the one external check (`check_prelude.sh`), the
 trusted tools, the policy (ARM proved on DeepMind only), what of the layout check and the operator tables is in the
 statement, the rc3 axioms note,
@@ -53,9 +53,9 @@ repeated here.
 
 | statement(s) | file | pinned by |
 |---|---|---|
-| `Joint.nano_theorem`, `nano_correct`, `nano_close` (+ `_loaded`; helpers `joint_gen*`, `joint_close`, `nano_close_ck*`) | Main/Joint.lean | Testing/TRUST.md; `main_checks.sh` axiom step |
-| `Joint.nano_correct_lean` | Main/JointLean.lean | same |
-| `JointCloseDM.nano_theorem_dm`, `nano_correct_dm`, `joint_close_dm` | Main/JointCloseDM.lean | Main/lakefile-arm.toml roots |
+| `Joint.nano_theorem` (+ `_loaded`) | Main/Joint.lean | Testing/TRUST.md; `main_checks.sh` axiom step |
+| `Joint.nano_theorem_lean` | Main/JointLean.lean | same |
+| `JointCloseDM.nano_theorem_dm` | Main/JointCloseDM.lean | Main/lakefile-arm.toml roots |
 | `JointCloseX86.nano_theorem_x86` (opt-in) | Main/JointCloseX86.lean | Main/lakefile-x86.toml; `X86=1` step of main_checks.sh; machine not in `Spec/` |
 | `JointCloseSail.*` (Sail ARM) | removed from the main line 2026-12-04 (owner F2); ARCHIVE.md | gated last at keep_round1_backend-divxor @ 051035f0 |
 | `NanoMain.C_correctLO`, `C_runsO`, `C_runs`, `self_correct_C`, `self_runs_C`, `shiftInv`, `Cert.sem_C`, `AuditSpace.spaceC_ex1_eq` | Nano/Main/REVIEW.lean (imports RvTop, SelfC, RunsTopO, Cert.All, MainShift4, Tests.AuditSpace) | Testing/scripts/review_axioms.txt |
@@ -85,18 +85,17 @@ first measured on keep_round1_cruft @ 8726251. Sizes of import closures: CONSOLI
 | `Sem`, `means`, `defMeanR`, `defMeanX`, `depthOf`, `κC`, `prim` | Nano/Main/SemCore.lean:186, 180, 160, 177, 166, 195, 44 | ~40 | reference semantics (G5 extension, TRUST) |
 | `OpTab.row`, `OpOk`; `CmpTab.sem`, `CmpOk` | Nano/Base/OpTab.lean, Nano/Base/CmpTab.lean | 127 + 132 (whole files) | the operator / comparison tables: read by `Sem` (SemCore.lean:37-38 `binop`, :80 `ev`) and by `emitXs` (ExprSpec.lean `binX`, `emit`); columns `lean` / `sem` are statement-level. Not listed in TRUST_READ.md (measured before the tables existed) |
 | `Finishes` | Nano/Expr/EntrySrc.lean:12 | 10 | copy of `CompileCorrect`'s conclusion |
-| `Ev`, `EvB`, `EvL`, `progOf` | Nano/Expr/Correct.lean:11, 31, 40, 1260 | 20, 9, 3, 1 | in `nano_close`, `joint_close_dm` |
+| `Ev`, `EvB`, `EvL`, `progOf` | Nano/Expr/Correct.lean:11, 31, 40, 1260 | 20, 9, 3, 1 | in `out_exists`; in no headline |
 | `binV`, `prim` (Expr) | Nano/Expr/Eval.lean:17, 25 | 5, 11 | used by `Ev` |
 | `mainX` | Nano/Expr/MachExpr.lean:15 | 1 | `NanoTiny.mainX` (bridge/Bridge/Real/NanoTiny.lean:23) is a verbatim copy, `Joint.mainX_eq` |
-| `EmittedModel`, `DenotesMainV`, `MainDenotes` | Main/Joint.lean:214, 27, 228 | 12, 3, 2 | the conclusion's shape |
-| `Close.envClose` (→ `groupsOf`, `genClose`, …) | bridge/Bridge/Close/Final.lean:25; Close/Gen.lean:81, 83 | 1 + several hundred | the model's environment (largest trusted definition outside con-leche) |
+| `Consts`, `MainIs` | Main/Joint.lean:27, 31 | 1, 2 | the conclusion's shape: the constants of prelude and program; "`m input` and `out` are the same set" |
+| `Close.progDecls` | bridge/Bridge/Close/Every.lean:25 | 2 | the program as con-leche definitions (with `renameProg`, `tr`, `genDef`) |
 | `Close.renameProg` | bridge/Bridge/Close/Rename.lean:33 | 2 (+ `renN`/`renX`/`renDom`, 13) | |
-| `Close.PreludeOk`, `PreOk` | bridge/Bridge/Close/Final.lean:349; Close/Gen.lean:152 | 3, 6 | the one external check |
-| `Close.ProgCkN` | bridge/Bridge/Close/Gen.lean:198 | 2 | `nano_close_ckN` only |
+| `Joint.PreludeOk`; `Close.preludeOkB` | Main/Joint.lean:36; bridge/Bridge/Close/PreludeOk.lean:33 | 3, 935 with its helpers | the condition on the prelude: it has a model, and the test on it says yes (`check_preludeok437.sh`) |
 | `tr`, `trName`, `trComp`, `splitDots`, `rootStr` | bridge/Bridge/Real/Tr.lean:38, 31, 28, 12, 18 | 8, 2, 2, 4, 5 | Expr → con-leche term (rc3 change, TRUST) |
 | `encL` | bridge/Bridge/Real/NanoDen.lean:35 | 3 (+ ~15) | byte list → con-leche term |
 | `Gen.genDef` | bridge/Bridge/Gen/Prog.lean:59 | 33 | δ clause |
-| `FrontEndOk`, `DeclsMatch`, `normF`, `findDefn`, `leanVal`, `eqDefRhs`, `isMatcherName`, `unfoldM`, `betaF` | Main/JointLean.lean:91, 83, 78, 24, 42, 36, 47, 52, 67 | 3, 3, 2, 4, 4, 4, 3, 13, 9 | `nano_correct_lean` only |
+| `FrontEndOk`, `DeclsMatch`, `normF`, `findDefn`, `leanVal`, `eqDefRhs`, `isMatcherName`, `unfoldM`, `betaF` | Main/JointLean.lean:91, 83, 78, 24, 42, 36, 47, 52, 67 | 3, 3, 2, 4, 4, 4, 3, 13, 9 | `nano_theorem_lean` only |
 | `Ref` | Nano/SelfHost/Cert/Rules.lean:12 | 1 | `Cert.sem_C` |
 | `PC.all`, `Sh.mLean` | Nano/SelfHost/Cert/PC.lean (generated), Cert/OutSpec.lean:37 (generated) | — | `Cert.sem_C`: C's parsed source and its Lean function |
-| con-leche `Denotes`, `Model`, `Env`, `Declaration`, `CvalParams`, `checkDecls`, `SetTheory`, `push` | dependency (con-leche @ 3b37939f) | — | trusted as con-leche's |
+| con-leche `Expr.eval`, `IsModel`, `constantsOf`, `Declaration`, `SetTheory`, … | dependency (con-leche @ 80cb2127); what to read, with lines: conleche/STATEMENT.md | 1410 | trusted as con-leche's |

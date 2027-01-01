@@ -5,6 +5,8 @@ import X86K.M1Prog
 import X86K.Read
 namespace X86K
 open Proven.Top Proven.Top.Alloc JT
+open Kraken (Labels)
+open Kraken.X64 hiding MachineState
 
 /-- M1's source language: one program, the identity on bytes -/
 structure CopyP where

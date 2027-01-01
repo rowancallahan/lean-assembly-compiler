@@ -284,7 +284,7 @@ theorem name_eq {n : List Nat} (hn : ∀ c ∈ n, c < 256) {s : String} (h : nam
 
 def fixedNames : List String := ["ite", "rd", "len", "len'", "put", "bnew", "bsize", "bget", "bset", "bpush",
     "Nat", "instOfNatNat", "cond", "instHMod", "instHAdd", "instAddNat", "outParam", "instHMul", "instMulUInt64", "instAddUInt64", "instMulNat", "instHSub", "instSubUInt64", "instSubNat", "List", "UInt8", "UInt64", "Bool", "instHAndOfAndOp", "instAndOpUInt64", "instHOrOfOrOp", "instOrOpUInt64", "instHShiftLeftOfShiftLeft", "instShiftLeftUInt64", "instHShiftRightOfShiftRight", "instShiftRightUInt64", "instHDiv",
-    "instHXorOfXorOp", "instXorOpUInt64", "instDivUInt64", "instModUInt64", "Eq", "DecidableEq", "instBEqOfDecidableEq", "instDecidableEqUInt64", "instDecidableEqNat", "Prod", "instLTNat", "instLTUInt64", "Buf", "bgetN", "bsetN", "instHAppendOfAppend", "instDecidableEqBool"]
+    "instHXorOfXorOp", "instXorOpUInt64", "instDivUInt64", "instModUInt64", "Eq", "DecidableEq", "instBEqOfDecidableEq", "instDecidableEqUInt64", "instDecidableEqNat", "Prod", "instLTNat", "instLTUInt64", "Buf", "bgetN", "bsetN", "instHAppendOfAppend", "instDecidableEqBool", "instLinearOrderPackageUInt64"]
 
 /-- every name the emitter keeps for itself is a prelude word, a listed name, or has a dot -/
 theorem fixed_bad : ∀ s ∈ fixedNames ++ fragNames, 46 ∈ lettersOf s ∨ lettersOf s ∈ preW.map (·.map UInt8.toNat) ∨ lettersOf s ∈ NameSpec.rootNames := by decide +kernel

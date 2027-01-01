@@ -563,7 +563,7 @@ theorem hcall_def {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md : Nat} {ks : List
         rw [List.map_cons, cntOk_of (hvt.kids _ (by rw [hr'.1, ← hkd]; exact ParSpec.fr_mem.2 (List.mem_of_getElem? hvj))) (by rw [hr'.1]; simpa using h1)]; simp
 
   have htn : (RN.mk 8 j' vs.length dR.res false kids).toNd = .call j' (dropInp di.params (kids.map RN.toNd)) := by
-    rw [← toNdL_dropInp hinp]; simp [RN.toNd]
+    rw [← toNdL_dropInp hinp]; rfl
   have henv : findEnv cx.env x = none := by rw [hc.env x, hb]; rfl
   have hself : ∀ sn sps, cx.self = some (sn, sps) → sn ≠ x := by
     intro sn sps hs e; subst e

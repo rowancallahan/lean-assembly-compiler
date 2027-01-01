@@ -1,6 +1,8 @@
 /- Nano/Lexer/LstTok: the list stage gives whole tokens (`lst_tokWF`). -/
 import Nano.Lexer.DsTok
 import Nano.Lexer.LstTop
+-- Lean 4.37 would decide `∀ c ∈ list` over all 2^64 numbers (`UInt64.instDecidableForall`): the list's elements first
+attribute [local instance 2000] List.decidableBAll
 namespace LstSpec
 open DsSpec FunSpec CtrSpec NanoMain
 
