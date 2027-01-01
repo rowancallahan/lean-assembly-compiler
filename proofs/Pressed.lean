@@ -36,7 +36,7 @@ theorem poll_ok {c1 : Cpu} (A : At (r.drop 16) (p + 16) c) (M : view c.mem = vie
     have h3 : Same c.mem c3.mem := fun a ha => by rw [m3 a (by omega), m2]; exact h a ha
     have fin : ∀ (c4 : Cpu) (x : UInt64), c4.mem = write c3.mem 2401239056 (word x) → Leads (Asked r p m d' d') (behind Code.loop) c4 := fun c4 x m4 => by
       have fr : ∀ (a : Nat), (a < Code.V + 96 ∨ (Code.V + 112 ≤ a ∧ a < Code.W + 0x1200010) ∨ Code.W + 0x1200018 ≤ a) → c4.mem a = c.mem a := fun a ha => by nums at ha; rw [m4, write_off _ _ _ _ (by rw [word_len]; omega)]; exact h3 a (by nums; omega)
-      refine .now (.inr (.inr ⟨rfl, ?_, H.keep fun a ha => fr a (by nums at ha ⊢; rw [num_DEV] at ha; omega), fun x => .inr (.inr (.inr (.inr (.inr (.inl ⟨k, rfl, rfl, fun i hi => ?_⟩))))), fun e => by omega, fun e => by omega, fun e => by omega⟩))
+      refine .now (.inr (.inr ⟨rfl, ?_, H.keep fun a ha => fr a (by nums at ha ⊢; rw [num_DEV] at ha; omega), fun x => .inr (.inr (.inr (.inr (.inr (.inl ⟨k, rfl, rfl, fun i hi => ?_⟩))))), fun e => by omega, fun e => by omega, fun e => by omega, fun e => by omega⟩))
       · exact A.spared fun a ha => fr a (by unfold Spared at ha; nums at ha ⊢; omega)
       · show c4.mem (Code.W + i) = view m i; rw [← M]; unfold Sys.CEL at hi; exact fr _ (by nums; omega)
     refine .code (U := Asked r p m d' d') ?_ fun _ _ h => .now h
@@ -98,7 +98,7 @@ theorem print_ok (h : Got r p m c) (H : Home c.mem) (k : nat4 r 12 = 8) : Flow (
       have fr : ∀ (a : Nat), (a < Code.V + 184 ∨ Code.V + 192 ≤ a) → c5.mem a = c.mem a := fun a ha => by rw [m5, m4, m3]; exact m2 a ha
       refine .code (U := Asked r p m d'' d'') ?_ fun _ _ h => .now h
       rw [at_213]; apply does; unfold code213; walk []
-      refine ⟨by decide +kernel, .now (.inr (.inr ⟨rfl, ?_, ?_, fun x => .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨.inl k, ?_⟩))))))), fun e => by omega, fun e => by omega, fun e => by omega⟩))⟩
+      refine ⟨by decide +kernel, .now (.inr (.inr ⟨rfl, ?_, ?_, fun x => .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨.inl k, ?_⟩))))))), fun e => by omega, fun e => by omega, fun e => by omega, fun e => by omega⟩))⟩
       · exact h.at'.spared fun a ha => fr a (by unfold Spared at ha; nums at ha ⊢; omega)
       · exact H.keep fun a ha => fr a (by nums at ha ⊢; rw [num_DEV] at ha; omega)
       · congr 1; rw [← h.mem]; funext i; exact fr _ (by nums; omega)
@@ -126,7 +126,7 @@ theorem forward_ok (h : Got r p m c) (H : Home c.mem) (k : nat4 r 12 = 10) : Flo
     refine .code (U := Asked r p m d' d') ?_ fun _ _ h => .now h
     rw [at_214]; apply does; unfold code214; walk []
     have e : c3.mem = c.mem := m3.trans m2
-    refine ⟨by decide +kernel, .now (.inr (.inr ⟨rfl, h.at'.spared fun a _ => congrFun e a, H.keep fun a _ => congrFun e a, fun x => .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨.inr (.inl k), ?_⟩))))))), fun e => by omega, fun e => by omega, fun e => by omega⟩))⟩
+    refine ⟨by decide +kernel, .now (.inr (.inr ⟨rfl, h.at'.spared fun a _ => congrFun e a, H.keep fun a _ => congrFun e a, fun x => .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨.inr (.inl k), ?_⟩))))))), fun e => by omega, fun e => by omega, fun e => by omega, fun e => by omega⟩))⟩
     rw [e, h.mem]
 /-- **from the head of the loop on**: a record of kind 5, 12, 8 or 10 does what `Obey` says, or the machine stops -/
 theorem does_keys (h : At r p c) (H : Home c.mem) (k : nat4 r 12 = 5 ∨ nat4 r 12 = 12 ∨ nat4 r 12 = 8 ∨ nat4 r 12 = 10) : Flow (Asked r p c.mem d) d (behind Code.loop) c := by

@@ -86,12 +86,12 @@ structure Told14 (r : List UInt8) (p : Nat) (m : Mem) (c : Cpu) : Prop where
 variable {r : List UInt8} {p : Nat} {m : Mem} {d : Disks} {c : Cpu}
 theorem Inv.home {m' : Mem} (h : Inv c m') (H : Home c.mem) : Home m' := H.keep fun a ha => h.same a (by nums at ha; rw [num_DEV] at ha; omega)
 theorem Told14.gate (T : Told14 r p m c) {m' : Mem} (h : Inv c m') : ld8 m' 2159018016 = F.gate := by have g := (h.home T.home).gate; nums at g; exact g
-theorem tell14 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Leads (Asked r p m d d) (behind 233) c1 := by
+theorem tell14 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) (z5 : c1.reg 0 = 0 ∨ c1.reg 0 = 0xFFFFFFFFFFFFFFFB) : Leads (Asked r p m d d) (behind 233) c1 := by
   refine tell_ok fun c2 m2 => ?_
   have fr : ∀ (a : Nat), (a < 2159018168 ∨ (2159018176 ≤ a ∧ a < 2159030272) ∨ (2159031808 ≤ a ∧ a < Code.W + 0x1200018) ∨ Code.W + 0x1200020 ≤ a) → c2.mem a = c.mem a := fun a ha => by
     nums at ha; rw [m2, write_off _ _ _ _ (by rw [word_len]; nums; omega)]; exact h.same a (by omega)
   have k := T.kind
-  refine .now (.inr (.inr ⟨rfl, T.at'.spared fun a ha => fr a (by unfold Spared at ha; nums at ha ⊢; omega), T.home.keep fun a ha => fr a (by nums at ha ⊢; rw [num_DEV] at ha; omega), fun x => .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨k, rfl, rfl, fun i hi => ?_⟩))))))))), fun e => by omega, fun e => by omega, fun e => by omega⟩))
+  refine .now (.inr (.inr ⟨rfl, T.at'.spared fun a ha => fr a (by unfold Spared at ha; nums at ha ⊢; omega), T.home.keep fun a ha => fr a (by nums at ha ⊢; rw [num_DEV] at ha; omega), fun x => .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨k, rfl, rfl, fun i hi => ?_⟩))))))))), fun e => by omega, fun e => by omega, fun e => by omega, fun _ => by rw [m2, ld_same]; exact z5⟩))
   show c2.mem (Code.W + i) = view m i; rw [← T.mem]; unfold Sys.CEL at hi; exact fr _ (by nums; omega)
 /-- how a piece ends: the record is done; a call of the firmware, at label `n`; or one of the pieces `ex` is next. `Y`, `Z`: what more is known of the memory then -/
 def Out (r : List UInt8) (p : Nat) (m : Mem) (d : Disks) (c : Cpu) (n : Option Nat) (ex : List Nat) (Y Z : Mem → Prop) (l : List Ins) (c2 : Cpu) : Prop := (Asked r p m d d l c2) ∨
@@ -101,10 +101,10 @@ section
 variable {n : Option Nat} {ex : List Nat} {Y Z : Mem → Prop} {c1 : Cpu}
 theorem out_sad (T : Told14 r p m c) (h : Inv c c1.mem) : Leads (Out r p m d c n ex Y Z) (behind Code.sad) c1 := by
   refine Leads.mono (T := Asked r p m d d) ?_ fun _ _ h => .inl h
-  rw [at_sad]; apply does; walk []; exact ⟨by decide +kernel, tell14 T (by exact h)⟩
+  rw [at_sad]; apply does; walk []; exact ⟨by decide +kernel, tell14 T (by exact h) (.inr rfl)⟩
 theorem out_glad (T : Told14 r p m c) (h : Inv c c1.mem) : Leads (Out r p m d c n ex Y Z) (behind Code.glad) c1 := by
   refine Leads.mono (T := Asked r p m d d) ?_ fun _ _ h => .inl h
-  rw [at_glad]; apply does; walk []; exact tell14 T (by exact h)
+  rw [at_glad]; apply does; walk []; exact tell14 T (by exact h) (.inl rfl)
 theorem out_stop (T : Told14 r p m c) (h : Inv c c1.mem) (no : F.disks ≤ nat4 r 0) : Leads (Out r p m d c n ex Y Z) (behind Code.stop) c1 := .now (.inl (.inl ⟨rfl, rfl, h.home T.home, .inr (.inl ⟨.inr (.inr (.inr T.kind)), .inl no⟩)⟩))
 theorem out_exit {x : Nat} (hx : x ∈ ex) (g : c1.reg 11 = 2159017984) (h : Inv c c1.mem) (z : Z c1.mem) : Leads (Out r p m d c n ex Y Z) (behind x) c1 := .now (.inr (.inr ⟨x, hx, rfl, g, h, z⟩))
 theorem out_call {k : Nat} (g : c1.reg 14 = F.gate) (g' : c1.reg 15 = place k) (h : Inv c c1.mem) (q : Command k c1.mem) (y : Y c1.mem) : Leads (Out r p m d c (some k) ex Y Z) (.jr 14 :: (.lab k :: behind k)) c1 := .now (.inr (.inl ⟨k, rfl, rfl, g, g', h, q, y⟩))
