@@ -11,7 +11,9 @@ build the state at the program's first instruction; run until it leaves User mod
    same arguments of `try_step`. New: other arguments. `wfi` is illegal from User, but `wrs` leaves
    a User hart waiting, and the arguments decide when it wakes. So the two runs agree up to
    waiting: compare the ends, not the step counts. Needs `LocalHooks`.
-   DONE: `userSame` (`Restricted/AlikeUser.lean`).
+   DONE: `userSame` (`Restricted/AlikeUser.lean`). With time passing: `sched_of`, `sched_same`
+   (`Restricted/AlikeTime.lean`): every run has a schedule (the clock values and where they come
+   between instructions), and two runs under the same schedule end alike.
 3. **The state at the program's first instruction** is a function of the reset registers and the
    saved registers: a new clause "every other register is as at reset", carried through the kernel,
    `decide` and the drivers, as the `Trapped` clause is.
