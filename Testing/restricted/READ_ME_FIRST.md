@@ -79,7 +79,9 @@ Each line: the claim | how you would notice if it were false.
    runs do not.
 
 ## "Learns nothing" with a moving clock (`Link/LearnsReal.lean`, in work)
-Assumes `Second` (the second run exists): NOT PROVED. What it says less than one might think:
+`shows_same_real` (proved): the two machines show the same bytes and end rounds alike. It does
+NOT say that the second machine can get there: a leak by stopping would pass. That needs `Second`,
+NOT PROVED. What it says less than one might think:
 * The two runs see the same clock values and the same alarms before each program step. What a
   program can learn from the clock is not covered.
 * How long a program idles may differ between the two machines.

@@ -9,7 +9,7 @@ steps are not logged.
 HOW LONG A PROGRAM IDLES MAY DIFFER between the two machines: a log may hold clock values that no
 instruction saw (`skip`).
 
-CONDITIONAL on `Second` below. `Logged` is proved (Link/LearnsProved.lean, from Clock/Induct.lean).
+`ShowsSameReal` is proved. `LearnsNothingReal` is CONDITIONAL on `Second` below. `Logged` is proved (Link/LearnsProved.lean, from Clock/Induct.lean).
 `ClockReal.Simulates` alone would not be enough: it does not keep the log. -/
 import Clock.Real
 import Restricted.AlikeStatement
@@ -97,8 +97,9 @@ structure TwoStartsReal (I : Image) (u : Setup) (program : List UInt8) (x x' : M
   mcycle : x.s.regs.contains .mcycle = true
   mcycle' : x'.s.regs.contains .mcycle = true
 
-/-- `LearnsNothing` with `RanReal` and `TwoStartsReal` -/
-structure LearnsNothingReal (I : Image) : Prop where
+/-- `printed` and `ends` of `LearnsNothing`, with `RanReal` and `TwoStartsReal`. WITHOUT `both`: a
+machine whose second run cannot go on would pass (a leak by stopping). -/
+structure ShowsSameReal (I : Image) : Prop where
   printed : ∀ (v : Driver), v.Good → ∀ u program x x' l y y', Fits I u →
     TwoStartsReal I u program x x' →
     RanReal I v u.blocks x l y → RanReal I v u.blocks x' l y' →
@@ -107,6 +108,9 @@ structure LearnsNothingReal (I : Image) : Prop where
     TwoStartsReal I u program x x' →
     RanReal I v u.blocks x l y → RanReal I v u.blocks x' l y' →
     atM y.s (p.addr I) → atM y'.s (p'.addr I) → p = p' ∧ SameEnd I u p y y'
+
+/-- `LearnsNothing` with `RanReal` and `TwoStartsReal` -/
+structure LearnsNothingReal (I : Image) : Prop extends ShowsSameReal I where
   both : ∀ (v : Driver), v.Good → ∀ u program x x' l y (p : Place), Fits I u →
     TwoStartsReal I u program x x' → RanReal I v u.blocks x l y → atM y.s (p.addr I) →
     ∃ y', RanReal I v u.blocks x' l y' ∧ atM y'.s (p.addr I)
@@ -130,7 +134,12 @@ enough:
     shown that `x'` idles exactly where `x` did (lockstep, as `sched_same` does for `Step`);
  4. the log holds `x`'s alarms. The second run must produce the same ones, so it must choose the
     `mtime` that box.S reads on the way down. A still clock (`step_back`) does not do that: it
-    needs a walk of box.S under `StepReal` with a chosen `mtime`. -/
+    needs a walk of box.S under `StepReal` with a chosen `mtime`. The walk is there now
+    (`pair_machine`, `slice_words`, `alarm_43`), but:
+ 5. which `mtime` to choose must be known when box.S reads it: the alarm of the NEXT stretch of
+    the program in `x`'s log. The log does not mark where stretches begin, and `m'` is only known
+    to have the same log, not the same stretches. That is the lockstep inside `learns`
+    (AlikeRounds.lean), which its statement does not give out. -/
 def Second (I : Image) : Prop :=
   ∀ (v : Driver), v.Good → ∀ u program x x' l y m' (p : Place), Fits I u →
     TwoStartsReal I u program x x' → RanReal I v u.blocks x l y → atM y.s (p.addr I) →
@@ -149,12 +158,12 @@ theorem rel_at {I : Image} {y m : Mc} (r : Rel I y m) (a : BitVec 64) : atM y.s 
   unfold atM Restricted.Kernel.pc
   rw [r.regs .PC (by decide) (by decide), r.regs .cur_privilege (by decide) (by decide)]
 
-theorem learns_real {I : Image} (sim : Logged I) (second : Second I)
-    (safe : LearnsNothing I (Step I)) : LearnsNothingReal I := by
+theorem shows_same {I : Image} (sim : Logged I) (safe : LearnsNothing I (Step I)) :
+    ShowsSameReal I := by
   have two : ∀ u program x x', TwoStartsReal I u program x x' →
       TwoStarts I u program (noClock x) (noClock x') := fun u program x x' t =>
     ⟨sim.start _ _ _ t.boot, sim.start _ _ _ t.boot', t.regs, t.disk⟩
-  refine ⟨?_, ?_, ?_⟩
+  refine ⟨?_, ?_⟩
   · intro v good u program x x' l y y' fit t r r'
     obtain ⟨m, rm, s⟩ := sim.down v good u program x l y fit t.boot t.mcycle r
     obtain ⟨m', rm', s'⟩ := sim.down v good u program x' l y' fit t.boot' t.mcycle' r'
@@ -171,9 +180,15 @@ theorem learns_real {I : Image} (sim : Logged I) (second : Second I)
     · rw [s.mem, s'.mem]; exact same.saved
     · rw [s.mem, s'.mem]; exact same.window
     · rw [s.disk, s'.disk]; exact same.disk
+
+theorem learns_real {I : Image} (sim : Logged I) (second : Second I)
+    (safe : LearnsNothing I (Step I)) : LearnsNothingReal I := by
+  refine ⟨shows_same sim safe, ?_⟩
   · intro v good u program x x' l y p fit t r a
     obtain ⟨m, rm, s⟩ := sim.down v good u program x l y fit t.boot t.mcycle r
-    obtain ⟨m', rm', a'⟩ := safe.both v good u program _ _ l m p fit (two _ _ _ _ t) rm
+    have two : TwoStarts I u program (noClock x) (noClock x') :=
+      ⟨sim.start _ _ _ t.boot, sim.start _ _ _ t.boot', t.regs, t.disk⟩
+    obtain ⟨m', rm', a'⟩ := safe.both v good u program _ _ l m p fit two rm
       ((rel_at s _).1 a)
     exact second v good u program x x' l y m' p fit t r a rm' a'
 

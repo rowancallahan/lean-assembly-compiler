@@ -8,6 +8,7 @@ import Restricted.AlikeKernel
 import Link.Proved
 import Link.Learns
 import Link.Witness2
+import Link.LearnsProved
 namespace OpenValues
 noncomputable def v0 : type_of% @cancel_reservation := by intros; first | exact pure () | exact pure 0 | exact default | exact false
 noncomputable def v1 : type_of% @get_16_random_bits := by intros; first | exact pure () | exact pure 0 | exact default | exact false
