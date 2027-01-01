@@ -72,7 +72,8 @@ theorem timer_step (t : St) (ip mi ms pc vec : BitVec 64)
     (mepc : ∃ c, t.regs.get? .mepc = some c) (next : ∃ c, t.regs.get? .nextPC = some c)
     (hpc : t.regs.get? .PC = some pc) (mtvec : t.regs.get? .mtvec = some vec)
     (direct : ∀ c, tvec_addr vec c = some vec) :
-    ∃ w, try_step 0 false t = .ok false w ∧ w.regs.get? .cur_privilege = some .Machine := by
+    ∃ w, try_step 0 false t = .ok false w ∧ w.regs.get? .cur_privilege = some .Machine ∧
+      ∃ c, w.regs.get? .mcause = some c ∧ c.getLsbD 63 = true := by
   obtain ⟨r, hr⟩ := ret; obtain ⟨c, hc⟩ := mcause; obtain ⟨tv, htv⟩ := mtval
   obtain ⟨ep, hep⟩ := mepc; obtain ⟨np, hnp⟩ := next; obtain ⟨el, hel⟩ := elp
   have d : ∀ u : St, u.regs.get? .cur_privilege = some .User →
@@ -93,6 +94,10 @@ theorem timer_step (t : St) (ip mi ms pc vec : BitVec 64)
     sail_eval frozen[LeanRV64D.Functions.dispatchInterrupt]
       [*, direct, hartSupports, Functions.not]
     all_goals rfl
-  case facts => simp [Std.ExtDHashMap.get?_insert]
+  case facts =>
+    refine ⟨by simp [Std.ExtDHashMap.get?_insert], ?_⟩
+    simp [Std.ExtDHashMap.get?_insert]
+    simp [Sail.BitVec.updateSubrange, Sail.BitVec.updateSubrange', trapCause_is_interrupt,
+      bool_to_bit, bool_bit_forwards, BitVec.getLsbD_or, BitVec.getLsbD_and]
 
 end Restricted

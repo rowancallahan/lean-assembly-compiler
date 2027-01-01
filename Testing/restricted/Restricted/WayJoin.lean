@@ -142,6 +142,8 @@ structure Entered (t : St) (a : A) (B : Nat) (P lo hi pc0 : BitVec 64) : Prop wh
   cfg : t.regs.get? .pmpcfg_n = some (openCfg8 a.cfg)
   pa : t.regs.get? .pmpaddr_n = some (openPa a.pa lo hi)
   mem : t.mem = saveOurs a.mem P a.x
+  /-- the alarm: `a.mtime` is what `down` read, `a.x 13` the slice -/
+  timecmp : t.regs.get? .mtimecmp = some (a.mtime + a.x 13)
 
 theorem Entered.held {t : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec 64}
     (e : Entered t a B P lo hi pc0)
@@ -161,7 +163,7 @@ theorem Entered.timer {t : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec 64}
     rw [mtip, z, BitVec.add_zero]
     simp [zopz0zIzJ_u, bool_to_bit]
     rfl)
-  obtain ⟨w, step, mach⟩ := timer_step t ip mi mt pc0 (BitVec.ofNat 64 (B + 4 * 78)) due
+  obtain ⟨w, step, mach, _⟩ := timer_step t ip mi mt pc0 (BitVec.ofNat 64 (B + 4 * 78)) due
     (bit7 mi mtie) e.priv e.hart e.misa mstat e.mideleg hip hmi (e.held _ (by simp))
     (e.held _ (by simp)) e.mcountinhibit e.minstretcfg (e.held _ (by simp)) ⟨_, e.elp⟩ e.mcause
     (e.held _ (by simp)) (e.held _ (by simp)) (e.held _ (by simp)) e.pc e.mtvec
@@ -234,7 +236,7 @@ theorem box_trip_via [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s
       mcountinhibit := mci, minstretcfg := mic, elp := elpt,
       mcause := Option.ne_none_iff_exists'.1 hcau, pc := pc, mtvec := tvec, satp := satp,
       senvcfg := ⟨sv, senv⟩, menvcfg := menv, mseccfg := msec, htif := htif, pma := pmar,
-      cfg := cfg, pa := pa, mem := mem }
+      cfg := cfg, pa := pa, mem := mem, timecmp := cmp }
   refine ⟨t, down, box, pc, regs, entered, ⟨box.away, box.noMPRV, box.region⟩,
     fun u w run one left => ?_⟩
   have rights : Rights t u := run.rights

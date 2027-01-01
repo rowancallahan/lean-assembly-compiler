@@ -52,5 +52,8 @@ processor back.
 `../planted_safety.sh` plants two one-register mistakes in the kernel; the proof then fails to
 build. That shows the proof reads those instructions, not that the claim is false for them.
 
+In our own code the clock stands still in the statement; why that loses nothing: see
+`../READ_ME_FIRST.md`; argued, not proved.
+
 Before every run of the program `minstret`, `mcause` and `mtval` are set to fixed values
 (`predown` in `kernel.S`), so that the program gets nothing of what ran before it.

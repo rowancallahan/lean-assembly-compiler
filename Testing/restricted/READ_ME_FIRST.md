@@ -4,8 +4,19 @@ Proved: `theorem safety : Safety image` (`Restricted/KernelSafe.lean`). Whatever
 no block outside its write rights changes, the kernel never reaches `panic`, and in Machine mode
 there is always a next step. While the program runs, time may pass at any moment (`Step.time`:
 `mtime`, `mcycle`, `mip` take any values), so a run that the timer ends is covered. In Machine mode
-the clock still stands still: our kernel's and `nano`'s instructions are not covered with ticks
-between them.
+the clock still stands still.
+
+**In our own code the clock stands still in the statement.** Why that loses nothing (argued, not
+proved): that code reads the clock at one place (`down`'s load of `mtime`), never `mcycle` or `mip`,
+and runs with MIE = 0. So a real run has the same registers and memory as a run of the statement
+whose clock jumped earlier, in User mode or at boot (`Boot` leaves `mtime`, `mcycle`, `mip` free).
+`python3 check_clock.py` checks the two facts about the image.
+
+Also proved: `theorem timer_fires` (`Restricted/KernelTimer.lean`). After `down`, `mie.MTIE` is set
+and `mtimecmp = mtime + slice`; from then on a running program with the timer bit set traps at its
+next step and the processor comes back to the caller. `tick_alarm`: the model's `tick_clock` that
+reaches `mtimecmp` sets that bit. Not proved: a program waiting in `wrs`; that `mtime` is unchanged
+by the program's instructions, so no bound in ticks is stated.
 
 Also proved: `theorem one_round` (`Restricted/KernelOneRound.lean`). From the moment the program
 gives the processor back, every run gets to the top of the loop again or to the end, and the disk,
