@@ -35,29 +35,52 @@ def bootMem (program : List UInt8) : Bytes :=
   load (load (load ∅ 0x80400000 (program.map UInt8.toBitVec)) 0x80100000 inputBytes)
     0x80000000 textBytes
 
+def bootA (program : List UInt8) : A := { startA with mem := bootMem program }
+
 def bootState (program : List UInt8) : St :=
-  { (default : St) with regs := startRegs, mem := bootMem program }
+  { (default : St) with regs := startRegs.insert .mhartid 0#64, mem := bootMem program }
+
+theorem boot_rep (program : List UInt8) : Rep (bootState program) (bootA program) := by
+  have h := start_rep.1
+  have g : ∀ q : Register, Register.mhartid ≠ q →
+      (bootState program).regs.get? q = startState.regs.get? q :=
+    fun q ne => get_put startRegs .mhartid q 0#64 ne
+  have ok : ∀ {q : Register} {v : Option (RegisterType q)}, Register.mhartid ≠ q →
+      startState.regs.get? q = v → (bootState program).regs.get? q = v :=
+    fun ne e => (g _ ne).trans e
+  refine ⟨⟨⟨ok (by decide) h.mach.priv, ok (by decide) h.mach.hart, ok (by decide) h.mach.misa,
+    ok (by decide) h.mach.mstatus, h.mach.mie0, h.mach.mprv, h.mach.sxl,
+    ok (by decide) h.mach.mcountinhibit, ok (by decide) h.mach.minstretcfg,
+    still (g _ (by decide)) h.mach.minstret, still (g _ (by decide)) h.mach.mideleg,
+    still (g _ (by decide)) h.mach.mip, still (g _ (by decide)) h.mach.mie,
+    still (g _ (by decide)) h.mach.sig_meip, still (g _ (by decide)) h.mach.sig_seip,
+    ok (by decide) h.mach.elp, ok (by decide) h.mach.mseccfg, ok (by decide) h.mach.htif,
+    ok (by decide) h.mach.pma, Proven.xpresent_insert h.mach.xs⟩, ?_, rfl,
+    ok (by decide) h.mscratch, ok (by decide) h.mtvec, ok (by decide) h.medeleg,
+    ok (by decide) h.mideleg, ok (by decide) h.satp, ok (by decide) h.senvcfg,
+    ok (by decide) h.mepc, ok (by decide) h.mcause, ok (by decide) h.mtval,
+    ok (by decide) h.mtime, ok (by decide) h.mtimecmp, ok (by decide) h.cfg, ok (by decide) h.pa,
+    ok (by decide) h.menvcfg, ok (by decide) h.tlb, ok (by decide) h.mip, ok (by decide) h.mie,
+    still (g _ (by decide)) h.mcounteren, still (g _ (by decide)) h.nextPC⟩,
+    ok (by decide) start_rep.2⟩
+  intro i
+  exact (Proven.xval_insert_other (m := startRegs) (v := (0#64 : BitVec 64)) (r := .mhartid)
+    (by decide) i).trans (h.x i)
 
 theorem boot_witness (program : List UInt8) (len : program.length = winSize) :
     Fits kernelSetup ∧ Boot image kernelSetup program ⟨bootState program, fun _ =>
       Vector.replicate 512 0, [], 0⟩ := by
   have t := text_small
   have i := input_small
-  have h := start_rep.1.mach
+  have h := (boot_rep program).1.mach
   refine ⟨⟨⟨rfl, rfl⟩, by decide⟩, ?_⟩
   refine
-    { machine := ⟨startM, ⟨h.priv, h.hart, h.misa, h.mstatus, h.mie0, h.mprv, h.sxl,
-        h.mcountinhibit, h.minstretcfg, h.minstret, h.mideleg, h.mip, h.mie, h.sig_meip,
-        h.sig_seip, h.elp, h.mseccfg, h.htif, h.pma, h.xs⟩⟩
-      pmp_off := ⟨Vector.replicate 64 0#8, by
-        show startRegs.get? .pmpcfg_n = _
-        unfold startRegs
-        simp [Std.ExtDHashMap.get?_insert], fun j hj => by
-          rw [getElem!_pos _ j hj]; simp⟩
+    { machine := ⟨bootA program, boot_rep program, start_witness.off, start_witness.mpp⟩
+      hart0 := by
+        show (startRegs.insert .mhartid 0#64).get? .mhartid = some 0#64
+        simp [Std.ExtDHashMap.get?_insert]
       at_start := by
-        show startRegs.get? .PC = some at_start
-        unfold startRegs
-        simp [Std.ExtDHashMap.get?_insert, at_start]
+        exact (boot_rep program).2
       code := ?_
       input := ?_
       window := ⟨len, ?_⟩

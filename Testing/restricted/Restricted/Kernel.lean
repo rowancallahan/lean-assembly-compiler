@@ -121,8 +121,10 @@ def regs0 : List UInt64 :=
 
 /-- the state after a reset, with the system and a program loaded -/
 structure Boot (I : Image) (u : Setup) (program : List UInt8) (x : Mc) : Prop where
-  machine : ∃ mst, Mach x.s mst
-  pmp_off : ∃ c, x.s.regs.get? .pmpcfg_n = some c ∧ ∀ i < 64, c[i]! = 0#8
+  /-- Machine mode, the registers that box.S needs are there (`Rep`), hart 0, MPP a legal mode -/
+  machine : ∃ a, Rep x.s a ∧ (∀ i < 64, a.cfg[i]! = 0#8) ∧
+    _get_Mstatus_MPP (a.m &&& 18446744073709551607#64) ≠ 2#2
+  hart0 : x.s.regs.get? .mhartid = some 0#64
   at_start : pc x.s = some I.start
   code : ∀ c ∈ I.code, x.s.mem[c.1]? = some c.2
   input : Holds x.s I.inbuf.toNat (encode { u with blocks := 0 } regs0)
@@ -135,8 +137,9 @@ structure Fits (u : Setup) : Prop where
   window : u.start = Kernel.window.toUInt64 ∧ u.length = winSize.toUInt64
   few : u.read.length + u.write.length ≤ 128
 
-/-- TO BE PROVED, for the linked image `I`. -/
-structure Claim (I : Image) : Prop where
+/-- TO BE PROVED, for the linked image `I`, under the four assumptions about the Sail model that
+`box_trip` uses (README.md). -/
+structure Claim [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] (I : Image) : Prop where
   /-- whatever the program does, at every moment: no block outside its rights is changed -/
   changes_nothing : ∀ (v : Driver), v.Good → ∀ u program x y, Fits u → NanoDoes I →
     Boot I u program x → Reach I v u.blocks x y → ∀ b, ¬ may u.write b → y.disk b = x.disk b
