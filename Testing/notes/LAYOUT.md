@@ -18,7 +18,7 @@ subset the positions are: the declaration's first token (doc comment, `@[`, `pri
 | W | `argument` = `checkWsBefore`: whitespace (or a comment) before an argument | an argument start does not touch a preceding identifier, number, `)` or `]` |
 Keywords (`if then else let match with`), operators, `:=`, `=>`, `,` are never arguments, so `else`, `+ b`, a let
 value or a def body on the position's column are Lean-valid and accepted. Columns count codepoints; comments are
-trivia (doc comments with Lean's whitespace skip after the opener, as `LexSpec.docWs`).
+trivia (a doc comment's text begins directly after its opener).
 
 ## Code and proof (all below Spec/)
 | file | what |

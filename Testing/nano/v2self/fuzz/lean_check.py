@@ -36,24 +36,13 @@ def block_end(s, j):
     return None
 
 def strip(s):
-    """blank out comments as the S lexer (= Lean) sees them: dash-dash lines; nested block comments; after a doc
-    opener (slash-dash-dash, slash-dash-bang) Lean's whitespace, dash-dash lines and plain block comments are
-    skipped before the nested body (LexSpec.docWs); columns kept"""
+    """blank out comments as the S lexer (= Lean) sees them: dash-dash lines and nested block comments (a doc comment too: its text begins directly after the opener); columns kept"""
     o, i = [], 0
     while i < len(s):
         if s.startswith("--", i):
             j = s.find("\n", i); j = len(s) if j < 0 else j; o.append(" " * (j - i)); i = j
         elif s.startswith("/-", i):
             j = i + 2
-            if s[j:j + 1] in ("-", "!"):
-                j += 1
-                while j < len(s):
-                    if s[j] in " \n" or s.startswith("\r\n", j): j += 1
-                    elif s.startswith("--", j):
-                        k = s.find("\n", j); j = len(s) if k < 0 else k
-                    elif s.startswith("/-", j) and s[j + 2:j + 3] not in ("-", "!"):
-                        k = block_end(s, j + 2); j = len(s) if k is None else k
-                    else: break
             k = block_end(s, j); j = len(s) if k is None else k
             o.append("".join(c if c == "\n" else " " for c in s[i:j])); i = j
         else: o.append(s[i]); i += 1

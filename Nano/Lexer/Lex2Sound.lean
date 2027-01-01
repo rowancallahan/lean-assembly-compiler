@@ -906,7 +906,7 @@ theorem kind_spec (c : UInt8) (r : List UInt8) :
     (kind (c :: r) = 94 ∧ c = 45 ∧ r.head? = some 45 ∧ step (c :: r) = some ([], r.tail.dropWhile (· != 10))) ∨
     (kind (c :: r) = 99 ∧ c = 45 ∧ r.head? = some 62 ∧ step (c :: r) = some ([17], r.tail)) ∨
     (kind (c :: r) = 95 ∧ c = 47 ∧ r.head? = some 45 ∧ step (c :: r) =
-      (if r.tail.head? == some 45 || r.tail.head? == some 33 then (docWs r.length r.tail.tail).bind (blockEnd 0)
+      (if r.tail.head? == some 45 || r.tail.head? == some 33 then (docWs r.length r.tail.tail).bind fun _ => blockEnd 0 r.tail.tail
        else blockEnd 0 r.tail.tail).bind fun t => if r.tail.head? == some 45 && !declNext 2 t then none
          else if r.tail.head? == some 33 && !cmdNext t then none else some ([], t)) ∨
     (kind (c :: r) = 96 ∧ c = 64 ∧ r.head? = some 91 ∧
@@ -2872,8 +2872,12 @@ theorem s9_sound : ∀ (n : Nat) (x : List UInt8) (p : UInt64) (o t : Buf) (sq :
             have hp3 : (p + 3).toNat = p.toNat + 3 := by rw [UInt64.toNat_add]; simp; omega
             have hr3 : x.drop (p.toNat + 3) = r.tail.tail := by
               rw [show p.toNat + 3 = p.toNat + 2 + 1 by omega, ← List.tail_drop, hr2]
-            obtain ⟨q1, q2⟩ := s15_sound _ x (p + 3) hx (by omega) hne
-            obtain ⟨w1, w2⟩ := s11_sound _ x _ 0 hx q1 (by simp) hne2
+            split at h
+            · exact absurd (by simpa [bnew] using h.symm) ht
+            rename_i hne3
+            obtain ⟨-, q2⟩ := s15_sound _ x (p + 3) hx (by omega) hne
+            obtain ⟨w1, w2⟩ := s11_sound _ x (p + 3) 0 hx (by omega) (by simp) hne3
+            rw [hp3, hr3] at w2
             have hd := q2 r.length (by rw [hp3]; omega)
             rw [hp3, hr3] at hd
             split at h
@@ -2902,8 +2906,12 @@ theorem s9_sound : ∀ (n : Nat) (x : List UInt8) (p : UInt64) (o t : Buf) (sq :
             have hp3 : (p + 3).toNat = p.toNat + 3 := by rw [UInt64.toNat_add]; simp; omega
             have hr3 : x.drop (p.toNat + 3) = r.tail.tail := by
               rw [show p.toNat + 3 = p.toNat + 2 + 1 by omega, ← List.tail_drop, hr2]
-            obtain ⟨q1, q2⟩ := s15_sound _ x (p + 3) hx (by omega) hne
-            obtain ⟨w1, w2⟩ := s11_sound _ x _ 0 hx q1 (by simp) hne2
+            split at h
+            · exact absurd (by simpa [bnew] using h.symm) ht
+            rename_i hne3
+            obtain ⟨-, q2⟩ := s15_sound _ x (p + 3) hx (by omega) hne
+            obtain ⟨w1, w2⟩ := s11_sound _ x (p + 3) 0 hx (by omega) (by simp) hne3
+            rw [hp3, hr3] at w2
             have hd := q2 r.length (by rw [hp3]; omega)
             rw [hp3, hr3] at hd
             split at h

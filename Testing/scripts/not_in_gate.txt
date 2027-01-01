@@ -144,3 +144,6 @@ Testing/nano/arrays/hand.py | tool | step 3 of ARRAYS.md, arrays by hand and the
 Testing/nano/arrays/band_target.lean | part | the first target of ARRAYS.md, unchanged text, read by hand.py; goes into a gate step with step 3
 Testing/nano/arrays/fuzz.py | tool | step 3 of ARRAYS.md, random array programs: tests of rules that are not in the compiler yet; goes into a gate step with them
 Testing/nano/arrays/arrplant.py | tool | planted mistakes for step 3 of ARRAYS.md: rules that are not in the compiler yet; goes into a gate step with them
+Testing/comparator/challenge.py | part | makes Challenge.lean from the text shown to the owner, for wording_check.sh
+Testing/comparator/wording_check.sh | tool | the wording shown to the owner is the one proved, two others are refused; before a release, by hand: it needs `bwrap` and changes its checkout
+Testing/denotes_real/statement_words.lean | tool | lists con-leche's definitions under the main statement, for STATEMENT.md

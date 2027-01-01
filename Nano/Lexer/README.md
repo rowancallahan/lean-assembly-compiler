@@ -101,7 +101,7 @@ Check: `lake build Nano.Lexer.Lex2Sound Nano.Lexer.DsTok Nano.Lexer.LaySound` (`
 Adding a token, a numeral form or a layout rule: the checklist in Testing/notes/FE_SPEED.md.
 
 Trivia (Testing/notes/archive/SYNTAX_EXP.md "Reject rules"): dash-dash lines; nested block comments; doc comments with
-Lean's whitespace skip after the opener (`docWs`); `@[inline|noinline|specialize, …]` (`attrEnd`, `attrNames`); `private`; each modifier only
+their text directly after the opener (Lean 4.37; Lean's whitespace there, `docWs`, must be free of errors); `@[inline|noinline|specialize, …]` (`attrEnd`, `attrNames`); `private`; each modifier only
 where Lean's `declModifiers` allows it (`declNext`), a module doc only before a command (`cmdNext`). Scope lines
 `namespace N`/`section`/`end [N]` (`scopeLine`, `nsName`) become marker tokens (48-51) that `DsSpec.frame` (stage `t10`,
 Nano/Lexer/Dsg.lean `t16`/`t19`) allows around the whole program; an unnamed `section` … `end` also between two definitions (`DsSpec.bnd`: the next

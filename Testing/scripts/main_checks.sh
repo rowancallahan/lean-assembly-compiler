@@ -391,6 +391,7 @@ s_fuzz_feat() {  # opt-in (FEAT=1): the round-1 features vs Lean, generated prog
 s_numrule() {  # the number rule vs Lean: dense and order modes, attacks, must-reject list; each mode must find its planted mistake (Testing/notes/NUM_RULE.md)
   $V/numrule/run.sh "$W/numrule" "$SEED" "${NR:-600}" | tee "$W/numrule.out"
   grep -q '^numrule: OK$' "$W/numrule.out"
+  python3 $V/fuzz/doc_probe.py "$W/numrule/rule/.lake/build/bin/check" "$W/doc_probe"   # where a doc comment ends: 14,287 short texts vs Lean, verdicts and values
 }
 s_stages() {  # every must-reject program is refused by the stage it was written for (Testing/notes/TEST_AUDIT.md, section 6)
   local k=""; [ ! -d "$W/numrule/rule/.lake" ] || k="$W/numrule/rule/.lake"
