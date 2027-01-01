@@ -4,7 +4,7 @@
 set -e
 cd "$(dirname "$0")"
 f=Restricted/BoxCode.lean
-keep=$(mktemp); cp $f $keep
+keep=$(mktemp); cp $f $keep   # if killed outright: git checkout $f
 trap 'cp $keep $f; rm -f $keep' EXIT
 lake build Restricted.KernelTimer >/dev/null
 plant() { # old new what
