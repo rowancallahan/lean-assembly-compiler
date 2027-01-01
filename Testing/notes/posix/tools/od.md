@@ -7,6 +7,6 @@ Theorem: `od_correct`. Page read in full except the table of names for `-t a`.
 - DONE `-j skip` (0x, 0, b k m; too short input: status 1) and `-N count`. `od_correct`
 - DONE any bytes on stdin; diagnostic for an error and unreadable stdin (launcher, not proved).
 - OPEN `-t f` (4, 8, long double). `od -t fF`. large (exact decimal printing of floats)
-- OPEN XSI offset operand `[+]offset[.][b]`. `od f +8`. small (launcher)
+- DONE XSI offset operand `[+]offset[.][b]` when none of `-A -j -N -t -v` is there (launcher: it becomes `-j`; not proved). GNU does not know the `.`.
 - DONE getopt of the file operands knows `j:N:bcdosxv` (launcher; check.py `od -j 1 a`).
 - PURPOSE input up to 1 MiB. C locale only.

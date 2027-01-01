@@ -48,7 +48,7 @@ third column: the theorem allows nothing but the one answer its `spec` gives, re
 | more † | open: over 255 files; to a terminal: nothing | - | only tested |
 | ngettext | open: message catalogues (`.mo` files, need the file system) | - | only tested |
 | nl † | complete | a `pBRE` that takes too much room is refused (in `spec`) | only tested |
-| od † | open: `-t f`, the `+offset` operand | - | only tested |
+| od † | open: `-t f` | - | only tested |
 | paste | complete | - | only tested |
 | patch | open: fuzzy placing, `-c`, `-e`, `-R`, `-N`, `-l`, `-D`, `-i`, several patches, indented patches, diagnostics | only the patch forms it names | only tested |
 | pathchk | system: checks against the file system (without `-p`, and `-P` alone) | - | only tested |

@@ -313,6 +313,7 @@ def _():
     a += some("-v") + (val("-A", R.choice("doxn" + "q" * (R.random() < .05))) if R.random() < .4 else [])
     if R.random() < .25: a += val("-j", od_num())
     if R.random() < .25: a += val("-N", od_num())
+    if R.random() < .1: a = some("-b", "-c", "-v", "-x") + ["+" + R.choice(["7", "10", "31", "40"]) + R.choice(["", "", "b"])]  # XSI offset; not `.` (decimal): GNU does not know it
     i = data(); return bad(a, ["-Q"]), [], R.choice([i, i, bytes(R.choice([0, 15, 16, 31, 32, 33, 48, 100, 3000, 64 if SMALL else 100000])), b"ab" * R.choice([8, 16, 20]) + i[:40], bytes(R.getrandbits(8) for _ in range(R.choice([1, 7, 17, 40])))])
 def table(c):
     f = lambda: "".join(R.choices("ab" + ("" if R.random() < .8 else "\t :"), k=R.randint(0, 2)))

@@ -77,6 +77,22 @@ static int from_file(char **argv) {
     else argv[optind - 2] = o, argv[optind - 1] = (char *)t;
     return !empty;
 }
+// XSI `od [FILE] [+]OFFSET[.][b]`, when none of -A -j -N -t -v is there: the operand becomes -j. Octal, `.` decimal, `b` 512
+static void od_offset(int *ac, char **av) {
+    char order[] = "+A:j:N:t:vbcdosx"; int c, other = 0; opterr = 0, optind = 1;
+    while ((c = getopt(*ac, av, order)) != -1) other |= !!strchr("AjNtv?", c);
+    int ops = *ac - optind;
+    if (other || ops < 1 || ops > 2) return;
+    char *w = av[*ac - 1], *p = w + (*w == '+');
+    if (*w != '+' && !(ops == 2 && *w >= '0' && *w <= '9')) return;
+    size_t n = strspn(p, "0123456789");
+    int decimal = p[n] == '.', blocks = p[n + decimal] == 'b';
+    if (!n || p[n + decimal + blocks] || (!decimal && strspn(p, "01234567") != n)) return;
+    while (decimal && n > 1 && *p == '0') p++, n--;
+    char *j = malloc(n + 5); assert(j);
+    sprintf(j, "-j%s%.*s%s", decimal ? "" : "0", (int)n, p, blocks ? "b" : "");
+    memmove(av + 2, av + 1, (*ac - 2) * sizeof *av), av[1] = j;   // the operand was the last one
+}
 // how many of the last arguments are files; -1 for a wrong option: the program sees it too
 static int after(int argc, char **argv, const char *rest, char *seen) {
     const char *list = strchr(rest, ' ') + 1; char order[80] = "+"; int c, skip = rest[0] != '=';   // `=`: every operand is a file
@@ -105,6 +121,7 @@ int main(int argc, char **argv) {
     if (one_of(tool, " true false ")) ac = 1;   // POSIX: whatever the arguments
     while (!strcmp(tool, "cat") && ac > 1 && av[1][0] == '-' && av[1][1] == 'u' && strspn(av[1] + 1, "u") == strlen(av[1] + 1)) memmove(av + 1, av + 2, (--ac - 1) * sizeof *av);   // -u: everything is written at once anyway
     if (one_of(tool, " basename dirname cat ") && ac > 1 && !strcmp(av[1], "--")) memmove(av + 1, av + 2, (--ac - 1) * sizeof *av);
+    if (!strcmp(tool, "od")) od_offset(&ac, av);
     // MORE: its words are options in front of the ones written
     for (char *v = !strcmp(tool, "more") && getenv("MORE") ? strdup(getenv("MORE")) : 0, *w = v ? strtok(v, " \t\n") : 0; w; w = strtok(0, " \t\n")) {
         static int at = 1;
