@@ -32,7 +32,7 @@ inductive Tok | k (t : Nat) | num (v : Nat) | id (n : List Nat)
 def okTag (t : Nat) : Bool :=
   (t = 1 || t = 2 || t = 3 || t = 4 || (6 ≤ t && t ≤ 13) || (15 ≤ t && t ≤ 20) || t = 22 || t = 23 || t = 24 || t = 25 || (26 ≤ t && t ≤ 47) || t = 60)
 /-- the parser also takes 21, a `def` whose first list is written `Bytes` (`BytSpec`), and the conversions 129, 130, 131 (`mark`); no word of a source text gives them -/
-def okTagM (t : Nat) : Bool := okTag t || t == 21 || t == 96 || (129 ≤ t && t ≤ 150) || t == 97 || t == 98
+def okTagM (t : Nat) : Bool := okTag t || t == 21 || t == 96 || (129 ≤ t && t ≤ 134)
 
 def idn : List Nat → Option (List Nat × List Nat)
   | 0 :: r => some ([], r)
@@ -56,18 +56,10 @@ def detok (f : Nat) (l : List Nat) : Option (List Tok) := detokA f l []
 def tokens (ts : List UInt64) : Option (List Tok) := detok (ts.length + 1) (ts.map UInt64.toNat)
 
 /-! ## shapes, types, resolved nodes -/
-/-- the elements of an array: a type, `ba` those of a `ByteArray`, and of `#[..]` before its type is known: `no` none, `lt`, `bg`, `hg` numbers below 256, below 2^32, larger -/
-inductive El | uw | w32 | b8 | ba | no | lt | bg | hg deriving DecidableEq, Repr
-def El.real : El → Bool | .uw | .w32 | .b8 | .ba => true | _ => false
-/-- numbers `j` can be elements of an array of `k` -/
-def El.fit : El → El → Bool
-  | k, j => k == j || (match k, j with
-    | .uw, .no | .uw, .lt | .uw, .bg | .uw, .hg | .w32, .no | .w32, .lt | .w32, .bg | .b8, .no | .b8, .lt | .lt, .no | .bg, .no | .bg, .lt | .hg, .no | .hg, .lt | .hg, .bg => true
-    | _, _ => false)
 /-- leaves: `uw` UInt64, `bf` Buf, `ls` List UInt8 (as a value), `nt` Nat (fuel only: numerals and `len'`), `b8` UInt8 (the word that holds it, below 256); `big`: no type that
 a text can write, but a plain number from 256 on, which is no `UInt8`; `w32` UInt32, below 2^32; `huge`: a number from 2^32 on
-(`OpSpec` relies on both: 2^64 - 1 beside a `UInt8` or `UInt32` must be refused, or `UInt64.add b b` for a `UInt8` `b` is accepted; test: type_place.py); `arr` an array; `ix`: a `Nat` that is known to be below 2^64 (`w.toNat`, `a.size`) -/
-inductive Sh | ix | arr (k : El) | uw | bf | ls | nt | b8 | big | w32 | huge | p (a b : Sh) deriving DecidableEq, Repr
+(`OpSpec` relies on both: 2^64 - 1 beside a `UInt8` or `UInt32` must be refused, or `UInt64.add b b` for a `UInt8` `b` is accepted; test: type_place.py) -/
+inductive Sh | uw | bf | ls | nt | b8 | big | w32 | huge | p (a b : Sh) deriving DecidableEq, Repr
 def Sh.width : Sh → Nat | .p a b => a.width + b.width | _ => 1
 
 /-- binding / parameter kinds -/
@@ -92,22 +84,13 @@ def Ty.join : Ty → Ty → Option Ty
   | .s .huge, .s .uw | .s .uw, .s .huge => some (.s .uw)
   | .s .huge, .s .nt | .s .nt, .s .huge => some (.s .nt)
   | .lit, .s .huge | .s .huge, .lit | .s .big, .s .huge | .s .huge, .s .big => some (.s .huge)
-  | .s (.arr j), .s (.arr k) => if j.fit k then some (.s (.arr j)) else if k.fit j then some (.s (.arr k)) else none
-  | .lit, .s .ix | .s .ix, .lit | .s .big, .s .ix | .s .ix, .s .big | .s .huge, .s .ix | .s .ix, .s .huge => some (.s .ix)
   | a, b => if a = b then some a else none
-/-- a value of shape `t` can stand where `s` is asked for: the same, or `#[..]` for a type of array, in a tuple too -/
-def Sh.fit : Sh → Sh → Bool
-  | .arr k, .arr j => k.fit j
-  | .p a b, .p c d => a.fit c && b.fit d
-  | s, t => s == t
-/-- no `#[..]` without a type in it -/
-def Sh.real : Sh → Bool | .arr k => k.real | .p a b => a.real && b.real | _ => true
 /-- a plain number -/
 def numTy (v : Nat) : Ty := if v < 256 then .lit else if v < 2 ^ 32 then .s .big else .s .huge
 /-- a UInt64 operand -/
 def isU : Ty → Bool | .s .uw => true | .lit => true | .s .big => true | .s .huge => true | _ => false
 /-- an operand of a comparison: a UInt64 or a Nat -/
-def isNum : Ty → Bool | .s .nt => true | .s .b8 => true | .s .w32 => true | .s .ix => true | t => isU t
+def isNum : Ty → Bool | .s .nt => true | .s .b8 => true | .s .w32 => true | t => isU t
 /-- the shape of a tuple field of this type (a plain number: only where the tuple's type is known, `NumSpec`) -/
 def tyShape : Ty → Option Sh
   | .s .big | .s .huge => some .uw
@@ -116,7 +99,7 @@ def tyShape : Ty → Option Sh
   | _ => none
 
 /-- the shape a `let` gives its variable: a plain number is a Nat, for good (Lean decides at the `let`) -/
-def tyLet : Ty → Option Sh | .lit => some .nt | .s .big | .s .huge => some .nt | t => (tyShape t).filter Sh.real
+def tyLet : Ty → Option Sh | .lit => some .nt | .s .big | .s .huge => some .nt | t => tyShape t
 
 inductive Nd
   | const (v : UInt64) | loc (slot w : Nat) | bin (op : Nat) (a b : Nd) | ite (cmp : Nat) (a b t e : Nd)
@@ -174,47 +157,9 @@ def binTy (op : Nat) (a : Nd) (ta : Ty) (b : Nd) (tb : Ty) : Option (Nd × Ty) :
 outside from what is in it, as Lean does (`NumSpec.ty`); three deep, or around an operator, it is no `bltNd` -/
 def hide (a : Nd) : Nd := .pair [.pair [.pair [a]]]
 def mark (c : Nat) (a : Nd) (t : Ty) : Option (Nd × Ty) :=
-  if t = .s .ix ∧ c = 133 then some (hide a, .s .uw) else if t = .s .ix ∧ c = 132 then some (.pair [.bin 4 a (.const 4294967295)], .s .w32) else if t = .s .ix ∧ c = 130 then some (.pair [.bin 4 a (.const 255)], .s .b8)
-  else if c = 129 ∧ t = .s .uw then some (hide a, .s .b8) else if c = 130 ∧ (t = .s .uw ∨ t = .s .w32) then some (.pair [.bin 4 a (.const 255)], .s .b8)
+  if c = 129 ∧ t = .s .uw then some (hide a, .s .b8) else if c = 130 ∧ (t = .s .uw ∨ t = .s .w32) then some (.pair [.bin 4 a (.const 255)], .s .b8)
   else if (c = 131 ∧ t = .s .b8) ∨ (c = 133 ∧ (t = .s .b8 ∨ t = .s .w32)) then some (hide a, .s .uw)
   else if c = 132 ∧ t = .s .uw then some (.pair [.bin 4 a (.const 4294967295)], .s .w32) else if c = 132 ∧ t = .s .b8 then some (hide a, .s .w32) else none
-
-/-- the type of an element; the kind of array that a value of this type is an element of -/
-def elTy : El → Ty | .uw => .s .uw | .w32 => .s .w32 | .b8 | .ba => .s .b8 | _ => .bot
-def elOf : Ty → Option El | .s .uw => some .uw | .s .w32 => some .w32 | .s .b8 => some .b8 | .lit => some .lt | .s .big => some .bg | .s .huge => some .hg | _ => none
-/-- an index: a `Nat` -/
-def isIx : Ty → Bool | .s .ix | .lit | .s .big | .s .huge => true | _ => false
-/-- a value of type `t` can be stored in an array of `k` -/
-def stores (k : El) (t : Ty) : Bool := k.real && ((elOf t).any fun j => (if k = .ba then El.b8 else k).fit j)
-/-- a name or `w.toNat` of a name -/
-def plainIx : Nd → Bool | .loc _ _ => true | .pair [.pair [.pair [.loc _ _]]] => true | _ => false
-def simpIx : Nd → Bool | .const _ => true | n => plainIx n
-/-- how many operands an array mark has -/
-def arrN (t : Nat) : Nat := if t = 141 ∨ t = 146 then 0 else if t = 136 ∨ t = 140 ∨ t = 150 then 3 else if t ∈ [135, 137, 142, 143, 147] then 2 else 1
-/-- **an array mark on its operands**.  `a[i]!` (135) is hidden by a tuple of four (`NumSpec.ev`): Lean finds its type late; with an index that is a name, or `i.toNat`, of three.
-`rp`: the def behind `Array.replicate` -/
-def arrOp (t : Nat) (rp : Option Nat) : List (Nd × Ty) → Option (Nd × Ty)
-  | [] => if t = 141 then some (.prim 5 [], .s (.arr .no)) else if t = 146 then some (.prim 5 [], .s (.arr .ba)) else none
-  | [(a, .s (.arr k))] =>
-    if t = 138 then some (hide (.prim 6 [a]), .s .ix) else if t = 144 ∧ (k = .b8 ∨ k = .ba) then some (a, .s .bf) else if t = 149 ∧ k = .ba then some (a, .s (.arr .b8)) else none
-  | [(a, ta)] => if t = 139 ∧ (ta = .s .uw ∨ ta = .s .w32 ∨ ta = .s .b8) then some (hide a, .s .ix) else if t = 145 ∧ ta = .s .bf then some (a, .s (.arr .ba)) else if t = 148 ∧ ta = .s .bf then some (a, .s (.arr .b8)) else none
-  | [(a, .s (.arr k)), (i, ti)] =>
-    if t = 135 ∧ k.real ∧ isIx ti then some (if plainIx i then hide (.prim 7 [a, i]) else hide (.pair [.prim 7 [a, i]]), elTy k)
-    else if t = 147 ∧ k = .ba ∧ isIx ti then some (hide (.prim 7 [a, i]), .s .b8)
-    else if t = 137 ∧ stores k ti then some (.prim 9 [a, i], .s (.arr k))
-    else if t = 142 ∨ (t = 137 ∧ k.real = false) then (elOf ti).bind fun j => if k.fit j then some (.prim 9 [a, hide i], .s (.arr k)) else if j.fit k then some (.prim 9 [a, hide i], .s (.arr j)) else none
-    else none
-  | [(n, tn), (v, tv)] => if t = 143 ∧ isIx tn then (elOf tv).bind fun j => rp.map fun d => (.call d [n, hide v], .s (.arr j)) else none
-  | [(a, .s (.arr k)), (i, ti), (v, tv)] =>
-    if (t = 136 ∨ (t = 150 ∧ k ≠ .ba)) ∧ isIx ti ∧ stores k tv then some (.prim 8 [a, i, v], .s (.arr k))
-    else if (t = 136 ∨ t = 150) ∧ k.real = false ∧ isIx ti then (elOf tv).bind fun j => if k.fit j then some (.prim 8 [a, i, hide v], .s (.arr k)) else if j.fit k then some (.prim 8 [a, i, hide v], .s (.arr j)) else none
-    else if t = 140 ∧ k.real ∧ k ≠ .ba ∧ isIx ti ∧ stores k tv then
-      match v, a with
-      | .const 0, _ => some (hide (.prim 7 [a, i]), elTy k)
-      | _, .loc _ _ => if simpIx i then some (.pair [.pair [.pair [.ite 2 i (.prim 6 [a]) (.prim 7 [a, i]) v]]], elTy k) else none
-      | _, _ => none
-    else none
-  | _ => none
 
 abbrev Res := Option (Nd × Ty × List Tok × Nat)
 
@@ -243,8 +188,7 @@ def tyMatch : Ps → Ty → Bool
   | .sh .w32, .s .big | .sh .w32, .lit | .sh .huge, .lit | .sh .huge, .s .big => true
   | .fuel, .s .big => true
   | .inp, .inp => true
-  | .fuel, .s .ix | .sh .nt, .s .ix => true
-  | .sh s, .s t => s.fit t
+  | .sh s, .s t => s == t
   | .sh .uw, .lit => true
   | .sh .nt, .lit => true
   | .sh .b8, .lit => true
@@ -344,13 +288,7 @@ def pApp : Nat → Cx → Bool → List Tok → Nat → Res
   | 0, _, _, _, _ => none
   | f + 1, cx, tl, .k t :: r, nx =>
     if 128 < t ∧ t < 134 then (pAtom f cx false r nx).bind fun (a, ta, r1, nx1) => (mark t a ta).map fun (n, t') => (n, t', r1, nx1) else
-    if 134 < t ∧ t < 151 then
-      let rp := cx.defs.findIdx? fun d => d.name == [37, 91, 81]
-      let fin (as : List (Nd × Ty)) (r : List Tok) (nx : Nat) : Res := (arrOp t rp as).map fun (n, t') => (n, t', r, nx)
-      if arrN t = 0 then fin [] r nx else (pAtom f cx false r nx).bind fun (a, ta, r, nx) => if arrN t = 1 then fin [(a, ta)] r nx else
-      (pAtom f cx false r nx).bind fun (b, tb, r, nx) => if arrN t = 2 then fin [(a, ta), (b, tb)] r nx else
-      (pAtom f cx false r nx).bind fun (c, tc, r, nx) => fin [(a, ta), (b, tb), (c, tc)] r nx
-    else if t = 134 then ((pArgs f cx [.sh .ls, .sh .uw] r nx).or ((pArgs f cx [.sh .ls, .sh .w32] r nx).or (pArgs f cx [.sh .ls, .sh .ix] r nx))).map fun (as, r1, nx1) => (.prim 4 (as.map (·.1)), .s .ls, r1, nx1) else
+    if t = 134 then ((pArgs f cx [.sh .ls, .sh .uw] r nx).or (pArgs f cx [.sh .ls, .sh .w32] r nx)).map fun (as, r1, nx1) => (.prim 4 (as.map (·.1)), .s .ls, r1, nx1) else
     match primSig t with
     | some (pid, ps, rs) =>
       match pArgs f cx ps r nx with
@@ -461,10 +399,6 @@ def pTyAtom : Nat → List Tok → Option (TyR × List Tok)
   | _ + 1, .k 36 :: r => some (.sh .bf, r)
   | _ + 1, .k 38 :: r => some (.sh .b8, r)
   | _ + 1, .k 96 :: r => some (.sh .w32, r)
-  | _ + 1, .k 98 :: r => some (.sh (.arr .ba), r)
-  | _ + 1, .k 97 :: .k 3 :: r => some (.sh (.arr .uw), r)
-  | _ + 1, .k 97 :: .k 96 :: r => some (.sh (.arr .w32), r)
-  | _ + 1, .k 97 :: .k 38 :: r => some (.sh (.arr .b8), r)
   | _ + 1, .k 35 :: r => some (.sh .nt, r)
   | _ + 1, .k 37 :: .k 38 :: r => some (.lst, r)
   | f + 1, .k 6 :: r => (pTy f r).bind fun (t, r1) => match r1 with | .k 7 :: r2 => some (t, r2) | _ => none
@@ -566,7 +500,7 @@ def mkEnv (start : Nat) : List Ps → List (List Nat) → Option (List (List Nat
   | p :: ps, n :: ns => (mkEnv (start + p.width) ps ns).map fun e => (n, start, p) :: e
   | _, _ => none
 
-def tyOk (res : Sh) (t : Ty) : Bool := match t with  | .s .big => res == .uw || res == .nt || res == .big || res == .w32 || res == .huge | .s .huge => res == .uw || res == .nt || res == .huge | .s s => res.fit s | .lit => res == .uw || res == .nt || res == .b8 || res == .big || res == .w32 || res == .huge | _ => false
+def tyOk (res : Sh) (t : Ty) : Bool := match t with | .s .big => res == .uw || res == .nt || res == .big || res == .w32 || res == .huge | .s .huge => res == .uw || res == .nt || res == .huge | .s s => s == res | .lit => res == .uw || res == .nt || res == .b8 || res == .big || res == .w32 || res == .huge | _ => false
 
 /-- the two tokens that start a def pass the check of the first token -/
 theorem defTok_ok (u : Bool) : (((if u then 21 else 1 : Nat) != 1) && !u) = false := by cases u <;> rfl

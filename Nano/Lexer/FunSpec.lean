@@ -21,7 +21,7 @@ namespace FunSpec
 open DsSpec
 
 /-- a word of a type: `UInt64` `(` `)` `×` `→` `Nat` `Buf` `List` `UInt8` -/
-def isTy (k : UInt64) : Bool := k == 3 || k == 4 || k == 6 || k == 7 || k == 16 || k == 17 || k == 35 || k == 36 || k == 37 || k == 38 || k == 96 || k == 97 || k == 98
+def isTy (k : UInt64) : Bool := k == 3 || k == 4 || k == 6 || k == 7 || k == 16 || k == 17 || k == 35 || k == 36 || k == 37 || k == 38 || k == 96
 
 /-- the words after a type -/
 def aft (r : List UInt64) : List UInt64 := r.dropWhile isTy

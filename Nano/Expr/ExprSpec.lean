@@ -30,10 +30,10 @@ def apps (f : X) : List X → X := List.foldl X.app f
 def U : X := .c "UInt64" []
 
 def shTy : Sh → X
-  | .uw => U | .b8 | .big | .w32 | .huge | .ix => U | .arr _ => .c "Buf" [] | .bf => .c "Buf" [] | .ls => .app (.c "List" [0]) (.c "UInt8" []) | .nt => .c "Nat" []
+  | .uw => U | .b8 | .big | .w32 | .huge => U | .bf => .c "Buf" [] | .ls => .app (.c "List" [0]) (.c "UInt8" []) | .nt => .c "Nat" []
   | .p a b => apps (.c "Prod" [0, 0]) [shTy a, shTy b]
 /-- a byte is the `UInt64` that holds it -/
-def wSh : Sh → Sh | .b8 => .uw | .big => .uw | .w32 => .uw | .huge => .uw | .ix => .uw | .arr _ => .bf | .p a b => .p (wSh a) (wSh b) | s => s
+def wSh : Sh → Sh | .b8 => .uw | .big => .uw | .w32 => .uw | .huge => .uw | .p a b => .p (wSh a) (wSh b) | s => s
 def wPs : Ps → Ps | .sh s => .sh (wSh s) | p => p
 def DefI.words (d : DefI) : DefI := { d with params := d.params.map wPs, res := wSh d.res }
 def psSh : Ps → Sh | .inp => .ls | .fuel => .nt | .sh s => s
@@ -127,7 +127,7 @@ def sideLets : List Tok → List Bool
   | [] => []
 def sideNils : List Tok → List Bool
   | .k 30 :: .k 31 :: r => true :: sideNils r
-  | .k 43 :: r | .k 141 :: r | .k 146 :: r => false :: sideNils r
+  | .k 43 :: r => false :: sideNils r
   | _ :: r => sideNils r
   | [] => []
 
@@ -163,7 +163,6 @@ def annot : Nd → Sd → Option (Na × Sd)
   | .pair [.bin 10 a b], st => do let (a', st) ← annot a st; let (b', st) ← annot b st; pure (.nat 10 a' b', st)
   | .pair [.bin op a b], st => do let (e, st) ← annot (.bin op a b) st; pure (.con false e, st)
   | .pair [.pair [.prim 6 as]], st => do let (as', st) ← annotL as st; pure (.blt 1 as', st)
-  | .pair [.prim 7 as], st => do let (as', st) ← annotL as st; pure (.con false (.prim 7 as'), st)   -- `a[0]!`
   | .pair [.prim 6 as], st => do let (as', st) ← annotL as st; pure (.blt 3 as', st)
   | .prim 11 [a, b], st => do let (a', st) ← annot a st; let (b', st) ← annot b st; pure (.nat 1 a' b', st)
   | .prim 12 [a, b], st => do let (a', st) ← annot a st; let (b', st) ← annot b st; pure (.nat 2 a' b', st)
@@ -356,8 +355,6 @@ def args (cx : Cx) (bs : Bs) : List Ps → List Na → Option (List X)
     | (n, p :: ps') => do
       let ix ← if n = 0 then some (.bv 0) else inpX bs
       let (x, sx) ← emit cx bs (some (psSh p)) a
-      -- a `Nat` below 2^64 (`a.size`, `w.toNat`) for a `Nat` parameter: the word that holds it, made a `Nat`
-      if psSh p = .nt ∧ sx = some .uw then some (List.replicate n ix ++ .app (.c "UInt64.toNat" []) x :: (← args cx bs ps' as)) else
       if sx ≠ some (psSh p) then none else
       some (List.replicate n ix ++ x :: (← args cx bs ps' as))
     | (_, []) => none

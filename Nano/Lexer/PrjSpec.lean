@@ -55,7 +55,7 @@ def pdef (T x U : W) : W := [1] ++ pn T x ++ [6, 14, 1, 36, 0, 8] ++ T ++ [7, 8]
 
 /-- a field's type: one word or name, or two: `List UInt8`, `Option T` -/
 def fty (ts : W) : Option (W × W) :=
-  (splitTok ts).bind fun (a, r) => if a = [37] ∨ a = [121] ∨ a = [97] then (splitTok r).map fun (b, r1) => (a ++ b, r1) else some (a, r)
+  (splitTok ts).bind fun (a, r) => if a = [37] ∨ a = [121] then (splitTok r).map fun (b, r1) => (a ++ b, r1) else some (a, r)
 /-- the fields `x : U` of a declaration: their words, their defs, the rest -/
 def flds (T : W) : Nat → W → W × W × W
   | 0, ts => ([], [], ts)

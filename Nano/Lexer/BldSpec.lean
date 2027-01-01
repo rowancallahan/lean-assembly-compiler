@@ -308,8 +308,6 @@ def elms (ts : W) : Option W := if has 0 (ts.length + 1) ts = false then some ts
 
 /-- `.toUInt64` -/
 def TOU64 : W := [1, 46, 1, 116, 1, 111, 1, 85, 1, 73, 1, 110, 1, 116, 1, 54, 1, 52, 0]
-/-- the array words `%[c` (`SmlSpec`) and their marks -/
-def arrM : List (UInt64 × UInt64) := [(103, 135), (115, 136), (112, 137), (122, 138), (110, 139), (100, 140), (101, 141), (113, 142), (114, 143), (118, 144), (98, 145), (69, 146), (71, 147), (116, 148), (119, 149), (83, 150)]
 def TOU32 : W := [1, 46, 1, 116, 1, 111, 1, 85, 1, 73, 1, 110, 1, 116, 1, 51, 1, 50, 0]
 /-- `%64`, `%32`: the user's `( e ).toUInt64`, `( e ).toUInt32` (`PrjSpec`) -/
 def M64 : W := [14, 1, 37, 1, 54, 1, 52, 0]
@@ -323,5 +321,5 @@ def dot8 : Nat → W → W
     | some (a, r) => (if a.head? = some 14 ∧ TOU8.isSuffixOf a ∧ 18 < a.length ∧ RES.contains (a.take (a.length - 17) ++ [0]) = false then [6, 130] ++ a.take (a.length - 17) ++ [0, 7]
       else if a.head? = some 14 ∧ TOU64.isSuffixOf a ∧ 20 < a.length ∧ RES.contains (a.take (a.length - 19) ++ [0]) = false then [6, 133] ++ a.take (a.length - 19) ++ [0, 7]
       else if a.head? = some 14 ∧ TOU32.isSuffixOf a ∧ 20 < a.length ∧ RES.contains (a.take (a.length - 19) ++ [0]) = false then [6, 132] ++ a.take (a.length - 19) ++ [0, 7]
-      else if a = B then [129] else if a = C then [130] else if a = D then [131] else if a = M64 then [133] else if a = M32 then [132] else match a with | [14, 1, 37, 1, 91, 1, c, 0] => (match arrM.lookup c with | some k => [k] | none => a) | _ => a) ++ dot8 f r
+      else if a = B then [129] else if a = C then [130] else if a = D then [131] else if a = M64 then [133] else if a = M32 then [132] else a) ++ dot8 f r
 end BldSpec
