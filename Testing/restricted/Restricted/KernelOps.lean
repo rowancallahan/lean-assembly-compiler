@@ -8,7 +8,7 @@ set_option maxRecDepth 1000000
 set_option maxHeartbeats 0
 
 namespace Restricted
-open Proven (xval xset)
+open Proven (xval xset storeBytes)
 
 theorem exec_andi {u : St} {m} (h : Mach u m) (i : BitVec 12) (r1 rd : BitVec 5) :
     execute (.Make_instruction_I (.ITYPE (i, reg r1, reg rd, .ANDI))) u = .ok (.Retire_Success ())
@@ -175,5 +175,54 @@ theorem exec_fencei {u : St} {m} (h : Mach u m) (i : BitVec 12) (r1 rd : BitVec 
   have := h.priv; have := h.misa; have := h.mstatus
   have hx := h.xs
   unfold reg; op_eval
+
+/-- the PMP is as after a reset: reading its first settings gives 0 -/
+theorem exec_csrr_pmpcfg {u : St} {m} (h : Mach u m) (rd : BitVec 5) (csr : BitVec 12)
+    (hc : csr = 0x3A0#12 ∨ csr = 0x3A2#12)
+    (off : u.regs.get? .pmpcfg_n = some (Vector.replicate 64 0#8)) :
+    execute (.Make_instruction_C (.CSRReg (csr, reg 0#5, reg rd, .CSRRS))) u =
+      .ok (.Retire_Success ()) { u with regs := xset u.regs rd.toFin 0#64 } := by
+  have := h.priv; have := h.misa; have := h.mstatus
+  have hx := h.xs
+  rcases hc with rfl | rfl <;> (unfold reg; op_eval)
+
+/-- the one word store of the kernel: to QEMU's exit device. In the model that is plain memory. -/
+theorem exec_sw_exit {u : St} {m} (h : Mach u m) (imm : BitVec 12) (r2 r1 : BitVec 5)
+    (ha : xval u.regs r1.toFin + imm.signExtend 64 = 0x100000#64)
+    (free : PmpFree u 0x100000#64 4 (.Store .Data)) :
+    execute (.Make_instruction_S (.STORE (imm, reg r2, reg r1, 4))) u = .ok (.Retire_Success ())
+      { u with mem := storeBytes u.mem 0x100000 [(xval u.regs r2.toFin).extractLsb' 0 8,
+          (xval u.regs r2.toFin).extractLsb' 8 8, (xval u.regs r2.toFin).extractLsb' 16 8,
+          (xval u.regs r2.toFin).extractLsb' 24 8] } := by
+  have rs : range_subset 0x100000#64 4#64 0#64 0x100000000#64 = true := in_low (by decide) (by decide)
+  have addr : xval u.regs r1.toFin + sign_extend (m := 64) imm = 0x100000#64 := ha
+  have pg : split_on_page_boundary (bits_of_virtaddr (pm_transform_PA (.Virtaddr 0x100000#64) 0))
+      4 u = .ok ((4 : Int), (0 : Int)) u := by
+    simp only [Proven.pm_transform_PA_0, Proven.bits_of_virtaddr_mk]
+    rfl
+  have pg' : split_on_page_boundary 0x100000#64 4 u = .ok ((4 : Int), (0 : Int)) u := by rfl
+  have pm' : pmpCheck (.Physaddr 0x100000#64) 4 (.Store .Data) .Machine u = .ok none u :=
+    free u rfl rfl
+  have av : is_aligned_vaddr (.Virtaddr 0x100000#64) 4 = true := by rfl
+  have ap : is_aligned_paddr (.Physaddr 0x100000#64) 4 = true := by rfl
+  have pm : pmpCheck (.Physaddr (BitVec.addInt (bits_of_physaddr (.Physaddr (zero_extend
+      (bits_of_virtaddr (pm_transform_PA (.Virtaddr 0x100000#64) 0))))) 0)) 4 (.Store .Data)
+      .Machine u = .ok none u := by
+    simp only [Proven.pm_transform_PA_0, Proven.bits_of_virtaddr_mk, Proven.zero_extend_64,
+      Proven.bits_of_physaddr_mk, Proven.addInt_zero]
+    exact free u rfl rfl
+  have := h.priv; have := h.misa; have := h.mstatus; have := h.mprv; have := h.pma
+  have := h.htif; have := h.mseccfg
+  have hx := h.xs
+  unfold reg
+  sail_eval frozen[LeanRV64D.Functions.pmpCheck, LeanRV64D.Functions.range_subset,
+      LeanRV64D.Functions.rX_bits, LeanRV64D.Functions.split_on_page_boundary]
+    [*, addr, Proven.rX_bits_ok, av, ap, pg, pg', rs, pm, pm', ram, hartSupports, matching_pma_region,
+      matching_pma_region_bits_range, override_PMA, Functions.not]
+  have b : ∀ (x : BitVec 64) (k : Nat), k + 8 ≤ 32 →
+      (BitVec.setWidth 32 x).extractLsb' k 8 = x.extractLsb' k 8 := by
+    intro x k hk; ext l hl; simp; omega
+  all_goals (simp only [b _ 0 (by decide), b _ 8 (by decide), b _ 16 (by decide),
+    b _ 24 (by decide)]; rfl)
 
 end Restricted
