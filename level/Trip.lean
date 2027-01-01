@@ -40,7 +40,7 @@ theorem Good.keep2 {U : Type} {o : Ours} {s t : State U} (G : Good o s) (r : t.r
   have g1 := fun q (h1 : o.gdtAt ≤ q) h2 => same q (.inr (.inl ⟨h1, h2⟩)); have g2 := fun q (h1 : o.idtAt ≤ q) h2 => same q (.inr (.inr (.inl ⟨h1, h2⟩))); have g3 := fun q (h1 : o.tssAt ≤ q) h2 => same q (.inr (.inr (.inr ⟨h1, h2⟩)))
   have ln : ∀ {sel : Nat}, sel / 8 * 8 + 8 ≤ 56 → line t sel = line s sel := fun h => by unfold line; rw [r]; exact rd G.gdt g1 h
   refine ⟨⟨by rw [r]; exact closed_same tab _ _ _ G.closed, by rw [r]; exact G.gdt.keep e, by rw [r]; exact G.idt.keep e, by rw [r]; exact G.tss.keep e, G.stack.keep e, fun i hi => by rw [e]; exact G.pieces i hi, fun n hn => ?_, by rw [ln (by decide)]; exact G.code, by rw [ln (by decide)]; exact G.data3, by rw [ln (by decide)]; exact G.code3,
-    by rw [r, rd G.tss g3 (by decide)]; exact G.task, by rw [r]; exact G.ends, by rw [r]; exact G.switches, G.round, G.inside, G.apart⟩, e⟩
+    by rw [r, rd G.tss g3 (by decide)]; exact G.task, by rw [r]; exact G.ends, by rw [r]; exact G.switches, G.round, G.inside, G.apart, by have := G.pen; unfold State.writable at this ⊢; simp only [e]; exact this⟩, e⟩
   rw [← G.gates n hn]; unfold gate; rw [r, rd G.idt g2 (k := 16 * n) (by omega), Nat.add_assoc, rd G.idt g2 (k := 16 * n + 8) (by omega)]
 /-- after a step the address and rsp are numbers of 64 bits -/
 theorem steps0_small {fetch : Fetch} {c : Nat → Choice × Bool} {t : State MachineData} (h1 : t.at'.rip < 2 ^ 64) (h2 : t.at'.rsp < 2 ^ 64) : ∀ {n : Nat} {u : State MachineData}, steps0 fetch c n t = some u → (u.at'.rip < 2 ^ 64) ∧ (u.at'.rsp < 2 ^ 64) := by

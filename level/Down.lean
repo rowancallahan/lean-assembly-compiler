@@ -41,6 +41,7 @@ structure Good (o : Ours) (s : State U) : Prop where
   round : (o.stack % 16 = 0) ∧ (48 ≤ o.stack) ∧ (o.stack ≤ 2 ^ 64) ∧ (o.stubs + 4096 ≤ 2 ^ 47)
   inside : (o.lo ≤ o.gdtAt) ∧ (o.gdtAt + 56 ≤ o.hi) ∧ (o.lo ≤ o.idtAt) ∧ (o.idtAt + 4096 ≤ o.hi) ∧ (o.lo ≤ o.tssAt) ∧ (o.tssAt + 104 ≤ o.hi) ∧ (o.lo ≤ o.stackAt) ∧ (o.stackAt + 48 ≤ o.hi) ∧ (o.lo ≤ o.stubsAt) ∧ (o.stubsAt + 4096 ≤ o.hi)
   apart : (o.stackAt + 48 ≤ o.tlo ∨ o.thi ≤ o.stackAt) ∧ (o.stackAt + 48 ≤ o.gdtAt ∨ o.gdtAt + 56 ≤ o.stackAt) ∧ (o.stackAt + 48 ≤ o.stubsAt ∨ o.stubsAt + 4096 ≤ o.stackAt)
+  pen : s.writable (o.stack - 48) 48 = true
 /-! ## The statements -/
 /-- the machine is in our code: ring 0, at the piece for some number, interrupts off, on our stack -/
 def Landed (o : Ours) (t : State U) : Prop := (t.at'.cs = 8) ∧ (∃ n, (n < 256) ∧ (t.at'.rip = o.stubs + 16 * n)) ∧ (bit 9 t.at'.flags = false) ∧ (t.at'.rsp = o.stack - 40 ∨ t.at'.rsp = o.stack - 48)
@@ -159,7 +160,7 @@ theorem Good.keep {s t : State U} (G : Good o s) (r : t.rights = s.rights) (same
     rw [F.read l, (F.keep e).read l]; exact word_congr fun i hi => same _ (.inl ⟨by omega, by omega⟩)
   have ln : ∀ {sel : Nat}, sel / 8 * 8 + 8 ≤ 56 → line t sel = line s sel := fun h => by unfold line; rw [r]; exact rd G.gdt i3 i4 h
   refine ⟨⟨by rw [r]; exact closed_same tab _ _ _ G.closed, by rw [r]; exact G.gdt.keep e, by rw [r]; exact G.idt.keep e, by rw [r]; exact G.tss.keep e, G.stack.keep e, fun i hi => by rw [e]; exact G.pieces i hi, fun n hn => ?_, by rw [ln (by decide)]; exact G.code, by rw [ln (by decide)]; exact G.data3, by rw [ln (by decide)]; exact G.code3,
-    by rw [r, rd G.tss i7 i8 (by decide)]; exact G.task, by rw [r]; exact G.ends, by rw [r]; exact G.switches, G.round, G.inside, G.apart⟩, e⟩
+    by rw [r, rd G.tss i7 i8 (by decide)]; exact G.task, by rw [r]; exact G.ends, by rw [r]; exact G.switches, G.round, G.inside, G.apart, by have := G.pen; unfold State.writable at this ⊢; simp only [e]; exact this⟩, e⟩
   rw [← G.gates n hn]; unfold gate; rw [r, rd G.idt i5 i6 (k := 16 * n) (by omega), Nat.add_assoc, rd G.idt i5 i6 (k := 16 * n + 8) (by omega)]
 /-- an instruction of ring 3 changes nothing that is ours -/
 theorem Good.own {P : X → State U → State U} (k : Own P) {s : State U} (G : Good o s) (r : s.ring = 3) (x : X) : (Good o (P x s)) ∧ (∀ (a : Nat), translate (P x s).mem (P x s).rights.cr3 a = translate s.mem s.rights.cr3 a) :=
@@ -180,7 +181,7 @@ theorem trap_good {s : State U} (G : Good o s) (r : s.ring = 3) (why : Cause) (n
   have t1 : s.there (s.rights.idt + 16 * n) 16 = true := G.idt.there (by omega)
   have t2 : s.there (s.rights.gdt + 8) 8 = true := G.gdt.there (by decide)
   have t3 : s.there (s.rights.tss + 4) 8 = true := G.tss.there (by decide)
-  have t4 : s.there (o.stack - 48) 48 = true := G.stack.there (k := 0) (by decide)
+  have t4 := G.pen
   have t5 := G.task
   unfold trap; simp only [G.gates n hn, e2, t1, G.code, nm, c1, c2, c3, c4, c5, c6, r, can]
   rw [ite_eq_right (by omega)]; simp only [Nat.reduceMul, Nat.reduceDiv, Nat.reduceAdd, ne_eq, reduceCtorEq, not_true_eq_false, not_false_eq_true, Bool.not_true, Bool.false_eq_true, ite_false, false_and, and_false, or_false, false_or, ite_eq_right ga, t2]

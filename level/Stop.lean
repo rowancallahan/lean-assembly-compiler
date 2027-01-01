@@ -49,9 +49,9 @@ theorem trap_ring0 (M : Moment W o s) {n rip : Nat} {code : Option Nat} (hn : n 
   have can : canonical (o.stubs + 16 * n) = true := by unfold canonical; simp; omega
   have t1 : s.there (s.rights.idt + 16 * n) 16 = true := G.idt.there (by omega)
   have t2 : s.there (s.rights.gdt + 8) 8 = true := G.gdt.there (by decide)
-  have t4 : s.there (s.at'.rsp / 16 * 16 - 48) 48 = true := by
-    unfold State.there; refine List.all_eq_true.2 fun i hi => ?_; have hi := List.mem_range.1 hi
-    obtain ⟨p, p1, _⟩ := M.ready.ident.here _ (b3.2 (s.at'.rsp / 16 * 16 - 48 + i) (by omega) (by omega)).1; rw [p1]; rfl
+  have t4 : s.writable (s.at'.rsp / 16 * 16 - 48) 48 = true := by
+    unfold State.writable; refine List.all_eq_true.2 fun i hi => ?_; have hi := List.mem_range.1 hi
+    obtain ⟨p, p1, _, p3, _⟩ := M.ready.ident.here _ (b3.2 (s.at'.rsp / 16 * 16 - 48 + i) (by omega) (by omega)).1; rw [p1]; exact p3
   unfold trap; simp only [G.gates n hn, e2, t1, G.code, nm, c1, c2, c3, c4, c5, c6, M.ring, can]
   rw [ite_eq_right (by omega)]; simp only [Nat.reduceMul, Nat.reduceDiv, Nat.reduceAdd, ne_eq, reduceCtorEq, not_true_eq_false, not_false_eq_true, Bool.not_true, Bool.false_eq_true, ite_false, false_and, and_false, or_false, false_or, t2]
   have five : 1 + (1 + (1 + (1 + (1 + code.toList.length)))) = 5 + code.toList.length := by omega

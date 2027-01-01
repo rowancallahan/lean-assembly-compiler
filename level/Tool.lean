@@ -157,7 +157,7 @@ theorem tool_good {s : State U} (T : Tables p s.mem) (Gs : Gates w s.mem) (R : P
   have fi : Flat s w.idt 4096 w.idt := FL i3 i4
   have ft : Flat s w.tss 104 w.tss := FL i5 i6
   have seg : ∀ (i : Nat), 1 ≤ i → i < 5 → s.read (w.gdt + i * 8) = used (Gat.ent w i) := fun i h1 h2 => by rw [fg.read (by omega), g1 i h1 h2]; exact congrArg used (Gat.seg_word hs L i (by omega))
-  refine ⟨?_, by rw [r2]; exact fg, by rw [r4]; exact fi, by rw [r6]; exact ft, FL (by show _ ≤ w.stack - 48; omega) (by show w.stack - 48 + 48 ≤ _; omega), fun i hi => ?_, fun n hn => ?_, ?_, ?_, ?_, ?_, ⟨r3, r5, r7⟩, r8, ?_, ?_, ?_⟩
+  refine ⟨?_, by rw [r2]; exact fg, by rw [r4]; exact fi, by rw [r6]; exact ft, FL (by show _ ≤ w.stack - 48; omega) (by show w.stack - 48 + 48 ≤ _; omega), fun i hi => ?_, fun n hn => ?_, ?_, ?_, ?_, ?_, ⟨r3, r5, r7⟩, r8, ?_, ?_, ?_, List.all_eq_true.2 fun i hi => by have hi := List.mem_range.1 hi; show (translate s.mem s.rights.cr3 (w.stack - 48 + i)).any (·.write) = true; rw [r1, boss_page F T (a := w.stack - 48 + i) (by omega) (by omega)]; rfl⟩
   · rw [r1]; exact tables_closed F T
   · rw [r1]; exact ⟨_, boss_page F T (a := w.stubs + i) (by omega) (by omega), rfl, rfl⟩
   · have e : ∀ (k : Nat), k + 8 ≤ 4096 → s.read (w.idt + k) = word m' (w.idt + k) := fun k h => by rw [fi.read h]; exact word_congr (a := w.idt + k) (b := w.idt + k) fun i hi => by rw [Nat.add_assoc]; exact g3 (k + i) (by omega)

@@ -67,8 +67,10 @@ structure State (U : Type) where
 variable {U : Type}
 /-- the ring: the two low bits of the code segment's number (3A, 6.5) -/
 def State.ring (s : State U) : Nat := s.at'.cs % 4
-/-- `size` bytes at `a`, read or written by ring 0: all of them must be in the page tables -/
+/-- `size` bytes at `a`, read by ring 0: all of them must be in the page tables -/
 def State.there (s : State U) (a size : Nat) : Bool := (List.range size).all fun i => (translate s.mem s.rights.cr3 (a + i)).isSome
+/-- the same, and ring 0 may write there: with WP in cr0 (ours is on) it may not write to a page that the page tables do not let it write -/
+def State.writable (s : State U) (a size : Nat) : Bool := (List.range size).all fun i => (translate s.mem s.rights.cr3 (a + i)).any (·.write)
 /-- 8 bytes at the address `a`, seen through the page tables -/
 def State.read (s : State U) (a : Nat) : Nat := word (fun i => ((translate s.mem s.rights.cr3 i).map fun p => s.mem p.place).getD 0) a
 /-- the bytes `l` are written at the address `a` and up -/
@@ -221,7 +223,7 @@ deriving DecidableEq
 def gate (s : State U) (n : Nat) : Gate :=
   let a := s.read (s.rights.idt + 16 * n); let b := s.read (s.rights.idt + 16 * n + 8)
   ⟨bits 0 16 a + bits 48 16 a * 2 ^ 16 + bits 0 32 b * 2 ^ 32, bits 16 16 a, bits 32 3 a, bits 40 5 a, bits 45 2 a, bit 47 a⟩
-/-- **what the processor does at trap `n`**: `rip`: where the program goes on (behind `int n`, or at the instruction that failed); `code`: the error code, for the faults that have one -/
+/-- **what the processor does at trap `n`**. RF (bit 16) in the flags of `s` is the one that it puts on the stack: for most faults it is 1 there, whatever it was in the program (3B, 20.3.1.1), so that the instruction is not stopped twice at a breakpoint; `rip`: where the program goes on (behind `int n`, or at the instruction that failed); `code`: the error code, for the faults that have one -/
 def trap (s : State U) (why : Cause) (n rip : Nat) (code : Option Nat) : Answer U :=
   let g := gate s n; let c := line s g.cs; let new := ringOf c
   let ext := if why = .asked then 0 else 1                                        -- EXT, bit 0 of the codes below: the program has not asked for this trap (3A, 7.13)
@@ -246,7 +248,7 @@ def trap (s : State U) (why : Cause) (n rip : Nat) (code : Option Nat) : Answer 
     else
       let top := (if changed then s.read (s.rights.tss + k) else s.at'.rsp) / 16 * 16
       let l := [s.at'.ss, s.at'.rsp, s.at'.flags, s.at'.cs, rip] ++ code.toList
-      if top < 48 ∨ !s.there (top - 48) 48 then .unsaid
+      if top < 48 ∨ !s.writable (top - 48) 48 then .unsaid
       else
         let t := s.write (top - 8 * l.length) (l.reverse.flatMap bytes)      -- each number lies 8 bytes below the one before it
         .goes { t with at' := ⟨g.place, g.cs / 4 * 4, entered s.at'.flags, top - 8 * l.length, if s.ring = 0 then s.at'.ss else 0⟩ }
