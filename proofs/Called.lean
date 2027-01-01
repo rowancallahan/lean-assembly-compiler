@@ -17,7 +17,7 @@ theorem at_203 : behind 203 = code203 ++ (behind 203).drop code203.length := by 
 theorem at_back : behind Code.back = backCode ++ (behind Code.back).drop backCode.length := by decide +kernel
 theorem at_204 : behind 204 = code204 ++ (behind 204).drop code204.length := by decide +kernel
 /-- **why the base stops behind a program**: it may fail on this input (`poor`), or it gives nothing (proofs/Gives.lean: only the one for the page tables can do that, and it runs at the start) -/
-def Fails [P : Progs] (r : List UInt8) (m : Mem) : Prop := (P.poor (nat4 r 0) (slice (view m) 0 (nat4 r 4))) ∨ (P.sem (nat4 r 0) (slice (view m) 0 (nat4 r 4)) = [])
+def Fails [P : Progs] (r : List UInt8) (m : Mem) : Prop := (nat4 r 12 = 3) ∧ ((P.poor (nat4 r 0) (slice (view m) 0 (nat4 r 4))) ∨ (P.sem (nat4 r 0) (slice (view m) 0 (nat4 r 4)) = []))
 /-- what is to show for one record of kind 3: as `Done`; or it was `sys` that ran, and the records of its output come next -/
 def Did (r : List UInt8) (p : Nat) (m : Mem) (l : List Ins) (c : Cpu) : Prop := (Done r p m l c) ∨ ((l = behind Code.stop) ∧ (Own m c.mem) ∧ (Fails r m)) ∨
   ((l = behind Code.loop) ∧ (nat4 r 0 = 0) ∧ (At (Sys.m (slice (view m) 0 (nat4 r 4))) Code.REC c) ∧ (Own m c.mem) ∧
@@ -47,7 +47,7 @@ theorem back_ok {r p m c c'} (h : Got r p m c) (k : nat4 r 12 = 3) (lt : nat4 r 
   by_cases st : c'.reg 7 = 0
   case neg =>
     have o : Own m c'.mem := fun i hi => by nums at hi; rw [(R.1 st).2 i (by rw [num_WORK]; omega), ek i (by nums; omega)]; exact O i (by nums; omega)
-    have w : Fails r m := by unfold Fails; rw [← inp]; exact (R.1 st).1
+    have w : Fails r m := by unfold Fails; rw [← inp]; exact ⟨k, (R.1 st).1⟩
     walk [st]; refine ⟨fun _ => ⟨by decide +kernel, ?_⟩, fun _ => ⟨by decide +kernel, fails o w⟩⟩
     rw [at_204]; apply does; unfold code204; walk [st]; exact ⟨by decide +kernel, fails o w⟩
   obtain ⟨sm, n6, mm⟩ := R.2 st; rw [inp] at sm n6 mm
@@ -67,7 +67,7 @@ theorem back_ok {r p m c c'} (h : Got r p m c) (k : nat4 r 12 = 3) (lt : nat4 r 
     walk [st, h8, z8, z]; refine ⟨by decide +kernel, ?_⟩
     rw [at_204]; apply does; unfold code204; walk [st]
     have new : ∀ (v : UInt64) (i : Nat), (i < 2159017984 ∨ (2159017992 ≤ i ∧ i < 2159018200) ∨ 2159018208 ≤ i) → write (write c'.mem 2159017984 (word 2155872256)) 2159018200 (word v) i = c'.mem i := fun v i hi => by rw [write_off _ _ _ _ (by rw [word_len]; omega), write_off _ _ _ _ (by rw [word_len]; omega)]
-    refine ⟨fun e0 => ⟨by decide +kernel, fails (fun i hi => by nums at hi; rw [← O i (by nums; omega)]; dsimp only; rw [mm i (by omega), write_off _ _ _ _ (by omega), ek i (by nums; omega)]) (.inr ?_)⟩, fun _ => ⟨by decide +kernel, .now (.inr (.inr ⟨rfl, z, ⟨?_, ?_, Nat.le_refl _, ?_, ?_, fun q hq => ?_⟩, fun i hi => ?_, fun d x => .inr (.inr (.inl ⟨k, z, rfl, ?_, rfl⟩))⟩))⟩⟩
+    refine ⟨fun e0 => ⟨by decide +kernel, fails (fun i hi => by nums at hi; rw [← O i (by nums; omega)]; dsimp only; rw [mm i (by omega), write_off _ _ _ _ (by omega), ek i (by nums; omega)]) ⟨k, .inr ?_⟩⟩, fun _ => ⟨by decide +kernel, .now (.inr (.inr ⟨rfl, z, ⟨?_, ?_, Nat.le_refl _, ?_, ?_, fun q hq => ?_⟩, fun i hi => ?_, fun d x => .inr (.inr (.inl ⟨k, z, rfl, ?_, rfl⟩))⟩))⟩⟩
     · rw [ho]; have e0 : c'.reg 6 = 0 := e0
       rw [n6] at e0; have e0 := congrArg UInt64.toNat e0; simp at e0; exact List.eq_nil_of_length_eq_zero (by omega)
     all_goals try dsimp only
