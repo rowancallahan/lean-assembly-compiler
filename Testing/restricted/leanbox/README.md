@@ -25,3 +25,5 @@ program.
 
 How a run ends is the exit status of QEMU: the code of the program, 100 + the cause if it was
 stopped (107: it stored outside its window), 99 if the code of the system gave up.
+
+The number of ranges (one to read, one to write) is fixed when the system is built.

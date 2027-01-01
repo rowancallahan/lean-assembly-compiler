@@ -13,6 +13,8 @@ structure Image where
   (start run decide decideEnd blkInit blkIo putn stop killed panic : BitVec 64)
   (inbuf outbuf blockbuf P work workTop queue queueEnd : BitVec 64)
   code : List (Nat × BitVec 8)
+  /-- how many ranges the system was built with, to read and to write together -/
+  ranges : Nat
 
 /-- the processor and memory, the disk, what the serial line has shown, and how often the loop
 has entered the box (the time that the disk's contract is given) -/
@@ -150,10 +152,10 @@ structure Boot (I : Image) (u : Setup) (program : List UInt8) (x : Mc) : Prop wh
   ram : Present x.s 0x80000000 0x82000000
 
 /-- what the rights must be for this kernel -/
-structure Fits (u : Setup) : Prop where
+structure Fits (I : Image) (u : Setup) : Prop where
   window : u.start = Kernel.window.toUInt64 ∧ u.length = winSize.toUInt64
-  /-- as many ranges as kernel.S has room for: it passes `decide` an input of a fixed length -/
-  two : u.read.length + u.write.length = 2
+  /-- as many ranges as the system was built with: it passes `decide` an input of that length -/
+  count : u.read.length + u.write.length = I.ranges
 
 /- TO BE PROVED, for the linked image `I`, under the four assumptions about the Sail model that
 `box_trip` uses (README.md). `Safety` first; `Alike` after it. -/
@@ -161,18 +163,18 @@ structure Fits (u : Setup) : Prop where
 /-- nothing bad happens, at any moment -/
 structure Safety [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] (I : Image) : Prop where
   /-- whatever the program does, at every moment: no block outside its rights is changed -/
-  changes_nothing : ∀ (v : Driver), v.Good → ∀ u program x y, Fits u → NanoDoes I →
+  changes_nothing : ∀ (v : Driver), v.Good → ∀ u program x y, Fits I u → NanoDoes I →
     Boot I u program x → Reach I v u.blocks x y → ∀ b, ¬ may u.write b → y.disk b = x.disk b
   /-- our own code never gives up -/
-  no_panic : ∀ (v : Driver), v.Good → ∀ u program x y, Fits u → NanoDoes I →
+  no_panic : ∀ (v : Driver), v.Good → ∀ u program x y, Fits I u → NanoDoes I →
     Boot I u program x → Reach I v u.blocks x y → ¬ atM y.s I.panic
   /-- the claims above are not true only because the machine stops in the model: in Machine mode
   (our code, and the calls of the drivers and of nano's code) there is always a next step -/
-  not_stuck : ∀ (v : Driver), v.Good → ∀ u program x y, Fits u → NanoDoes I →
+  not_stuck : ∀ (v : Driver), v.Good → ∀ u program x y, Fits I u → NanoDoes I →
     Boot I u program x → Reach I v u.blocks x y →
     y.s.regs.get? .cur_privilege = some .Machine → ∃ z, Step I v u.blocks y z
   /-- the claims above are not about nothing: there is a start -/
-  boot_meetable : ∃ u program x, Fits u ∧ Boot I u program x
+  boot_meetable : ∃ u program x, Fits I u ∧ Boot I u program x
 
 /-- it does what the abstract box does, and so two runs that differ only in what the program may
 not read look alike -/
@@ -183,7 +185,7 @@ structure Alike [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] (I : Im
   clocks), not on memory or disk. So `Box.Promise` applies to two starts with the same registers. -/
   is_the_box : ∃ a : (∀ r : Register, Option (RegisterType r)) → Adapter (List UInt64) St,
     (∀ g, (a g).Good) ∧
-    ∀ (v : Driver), v.Good → ∀ u program x y (ended : Bool), Fits u → NanoDoes I →
+    ∀ (v : Driver), v.Good → ∀ u program x y (ended : Bool), Fits I u → NanoDoes I →
     Boot I u program x → Reach I v u.blocks x y →
     (ended = false ∧ atM y.s I.run) ∨
       (ended = true ∧ (atM y.s I.stop ∨ atM y.s I.killed)) →

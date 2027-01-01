@@ -17,7 +17,7 @@ def image : Image :=
     killed := at_killed, panic := at_panic, inbuf := at_inbuf, outbuf := at_outbuf,
     blockbuf := at_blockbuf, P := at_P, work := 0x81000000, workTop := 0x82000000,
     queue := at_queue, queueEnd := at_queueEnd,
-    code := textBytes.mapIdx fun i b => (0x80000000 + i, b) }
+    code := textBytes.mapIdx fun i b => (0x80000000 + i, b), ranges := 2 }
 
 /-- the rights that kernel.S has built in: read blocks 0..7, write blocks 4 and 5 -/
 def kernelSetup : Setup := ⟨[⟨0, 8⟩], [⟨4, 2⟩], 0, 0x80400000, 65536⟩
@@ -94,7 +94,7 @@ theorem boot_rep (program : List UInt8) : Rep (bootState program) (bootA program
     (by decide) i).trans (h.x i)
 
 theorem boot_witness (program : List UInt8) (len : program.length = winSize) :
-    Fits kernelSetup ∧ Boot image kernelSetup program ⟨bootState program, fun _ =>
+    Fits image kernelSetup ∧ Boot image kernelSetup program ⟨bootState program, fun _ =>
       Vector.replicate 512 0, [], 0⟩ := by
   have t := text_small
   have i := input_small
@@ -134,7 +134,7 @@ theorem boot_witness (program : List UInt8) (len : program.length = winSize) :
     rw [load_above _ _ _ _ (by omega), load_above _ _ _ _ (by omega), load_get _ _ _ _ hk']
     simp
 
-theorem boot_meetable : ∃ u program x, Fits u ∧ Boot image u program x :=
+theorem boot_meetable : ∃ u program x, Fits image u ∧ Boot image u program x :=
   ⟨kernelSetup, List.replicate winSize 0, _, boot_witness _ List.length_replicate⟩
 
 end Restricted.Kernel

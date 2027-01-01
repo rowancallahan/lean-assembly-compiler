@@ -67,9 +67,9 @@ theorem reg_word {s : St} {u : Setup} {p : List UInt64} (hp : p.length = 50)
   rw [e, show 0x80100000 + 8 * (5 + i) = 0x80100028 + 8 * i by omega] at w
   exact w
 
-theorem encode_length (u : Setup) (p : List UInt64) (hp : p.length = 50) (fit : Fits u) :
+theorem encode_length (u : Setup) (p : List UInt64) (hp : p.length = 50) (fit : Fits image u) :
     (encode u p).length = 472 := by
-  have := fit.two
+  have : u.read.length + u.write.length = 2 := fit.count
   rw [encode_words, words_length]
   simp [inWords, pairs_length, hp]; omega
 
@@ -95,13 +95,13 @@ theorem encode_blocks (u : Setup) (b : UInt64) (p : List UInt64) (i : Nat) (h : 
   exact middle _ _ _ _ i (by rw [l2, l2]) (by rw [l1, l2]; omega)
 
 /-- the block count, once the start code has stored it, completes the input -/
-theorem input_stored {s t : St} {u : Setup} {p : List UInt64} (hp : p.length = 50) (fit : Fits u)
+theorem input_stored {s t : St} {u : Setup} {p : List UInt64} (hp : p.length = 50) (fit : Fits image u)
     (old : Holds s 0x80100000 (encode { u with blocks := 0 } p)) (bl : Blocks u.blocks t)
     (same : ∀ a, 0x80100000 ≤ a → a < 0x801001d8 → ¬ (0x80100010 ≤ a ∧ a < 0x80100018) →
       t.mem[a]? = s.mem[a]?) : Holds t 0x80100000 (encode u p) := by
   intro i hi
   have len := encode_length u p hp fit
-  have len0 := encode_length { u with blocks := 0 } p hp ⟨fit.window, fit.two⟩
+  have len0 := encode_length { u with blocks := 0 } p hp ⟨fit.window, fit.count⟩
   by_cases h : 16 ≤ i ∧ i < 24
   · obtain ⟨j, rfl⟩ : ∃ j, i = 16 + j := ⟨i - 16, by omega⟩
     have hj : j < 8 := by omega
@@ -141,7 +141,7 @@ theorem code_below {p : Nat × BitVec 8} (h : p ∈ image.code) : p.1 < 0x801000
   have := text_small
   subst e; show 0x80000000 + k < _; omega
 
-theorem top_of_start {u program} {x c : Mc} (b : Boot image u program x) (fit : Fits u)
+theorem top_of_start {u program} {x c : Mc} (b : Boot image u program x) (fit : Fits image u)
     (h : AtRun x.s c.s) (bl : Blocks u.blocks c.s) (disk : c.disk = x.disk) :
     Top u x.disk c := by
   obtain ⟨a, r, cfg, mpp⟩ := b.machine
