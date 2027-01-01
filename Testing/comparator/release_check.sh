@@ -20,7 +20,7 @@ python3 - <<'P'
 s = open("Main/Challenge.lean").read(); a = "(compile (SrcC.mk src) = some compiled) ∧ (NoCap src input) ∧"; assert a in s; open("Main/Challenge.lean", "w").write(s.replace(a, "(compile (SrcC.mk src) = some compiled) ∧"))
 P
 if lake comparator > plant.log 2>&1; then echo "BAD  a changed wording was accepted"; exit 1; fi; grep -q "statement do not match: 'Joint.nano_theorem" plant.log; echo "ok   a changed wording is refused"
-lake env "$T/leanexport" Joint -- $(printf 'Joint.%s ' $W) > joint.ndjson
+lake env "$T/leanexport" Joint -- $(printf 'Joint.%s ' $W) > joint.ndjson; python3 "$H/names.py" joint.ndjson $(printf 'Joint.%s ' $W)
 .lake/packages/con-leche/.lake/build/bin/con-leche --verified joint.ndjson > leche.log 2>&1; grep accepted leche.log      # the pinned one; the one in Lean's toolchain is older and declines ConLeche.Rules.Red
 printf '{"export_file_path":"joint.ndjson","use_stdin":false,"permitted_axioms":["propext","Classical.choice","Quot.sound"],"unpermitted_axiom_hard_error":true,"num_threads":1,"nat_extension":true,"string_extension":true}' > nanoda.json
 (ulimit -s 8000000; "$T/nanoda_bin" nanoda.json); echo "ok   nanoda"      # one thread: the others have a stack that is too small
