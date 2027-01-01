@@ -1,5 +1,5 @@
 /- `Bridge.Close.preludeOkB` on the export of NanoPrelude.lean, by #eval (a test, not a proof), and what the names start with.
-From bridge/, after `git apply ../Testing/denotes_real/instance_name437.patch` (the public name of an instance in Lean 4.37; it also has to be a reserved name, which comes with the new names table):
+From bridge/:
 P=p.ndjson lake env lean --load-dynlib=CONLECHE/.lake/build/lib/libcon_x2dleche_ConLecheNative.so ../Testing/denotes_real/PreOk437.lean. A check that is false makes it fail. -/
 import Bridge.Close.PreludeOk
 import ConLeche.Frontend.ExportC

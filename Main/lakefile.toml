@@ -1,5 +1,5 @@
 # The joint end-to-end statement: back-end entry (Ev -> machine) + bridge (Ev -> con-leche Denotes), in ONE Lean
-# environment on con-leche's toolchain (4.35.0-rc3). This lakefile builds nano's sources (NanoSrc, from ../Nano and
+# environment on con-leche's toolchain (4.37.0). This lakefile builds nano's sources (NanoSrc, from ../Nano and
 # ../Spec) and the bridge's (BridgeSrc); the closure of Joint is machine-generic (no machine model). The RISC-V instance is in the root package;
 # the ARM and x86-64 instances are built by lakefile-arm.toml / lakefile-x86.toml (see Main/README.md).
 name = "nano-main"
@@ -10,8 +10,8 @@ packagesDir = "../bridge/.lake/packages"
 
 [[require]]
 name = "con-leche"
-git = "https://github.com/dwijayuda/con-leche"
-rev = "3b37939f0d9d37bfd86299dc92d9a97fbacba29e"
+git = "https://github.com/leanprover/con-leche"
+rev = "80cb2127a8f3c8682cf2e6df4715a0b0052b3506"
 
 # nano's sources (one copy): the entry closure and the Expr modules the bridge imports
 [[lean_lib]]
@@ -30,7 +30,7 @@ globs = ["Bridge.+"]
 [[lean_lib]]
 name = "Joint"
 srcDir = "."
-roots = ["Joint", "JointLean"]
+roots = ["Joint", "JointChecked", "JointLean"]
 
 # the companions for runs that stop (Main/CleanStop.lean): not part of `lake build Joint`, which most work rebuilds;
 # main_checks' joint step builds it and checks its axioms, its leanchecker step replays it

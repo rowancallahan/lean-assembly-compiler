@@ -1,6 +1,9 @@
 name = "proven"
 defaultTargets = ["Spec", "NanoBase", "NanoSelf", "NanoLib"]  # everything live; Legacy is not built
 moreLeanArgs = ["--tstack=400000", "--threads=2"]
+# share con-leche's checkout and build with Main/ and bridge/ (same rev, same toolchain; as Main/lakefile.toml): the
+# root build (JointCloseRV) no longer builds a second copy of con-leche (Testing/notes/BUILD_SPEED.md)
+packagesDir = "bridge/.lake/packages"
 
 # Module names follow the folders; no lib root files (globs only).
 [[lean_lib]]
@@ -30,8 +33,25 @@ globs = ["Nano.Lib.+"]
 name = "Lean_RV64D"
 path = "../deps/sail-riscv-lean-435"   # rv-regen435 @dc3e7a5e (owner decision 2026-12-02; Sail 8fa3dcdcc, sail-riscv b7d1357)
 
-# Lean 4.37 branch: without con-leche, whose old version is for Lean 4.35 (Testing/notes/conleche/PLAN.md, step 1).  So the libs
-# BridgeRV and JointRV (the RISC-V headline) are missing here; they come back with con-leche's version for 4.37.
+# con-leche (the same pin as bridge/ and Main/), only for the RISC-V headline below; not a default target
+[[require]]
+name = "con-leche"
+git = "https://github.com/leanprover/con-leche"
+rev = "80cb2127a8f3c8682cf2e6df4715a0b0052b3506"
+
+# the RISC-V headline `JointCloseRV.nano_theorem_rv` (Main/JointCloseRV.lean): `Joint.nano_theorem` on `riscv` with
+# `compileC` and `H := NanoMain.C_correctLO`, in ONE environment with the Sail RV model. Not a default target:
+# `lake build JointCloseRV` (main_checks.sh step `rv`, ROOT=1). BridgeRV = the bridge's sources, as Main/lakefile.toml.
+[[lean_lib]]
+name = "BridgeRV"
+srcDir = "bridge"
+roots = ["Bridge.Gen.Frag"]
+globs = ["Bridge.+"]
+
+[[lean_lib]]
+name = "JointRV"
+srcDir = "Main"
+roots = ["Joint", "CleanStop", "JointCloseRV", "JointAccept", "JointTypes", "JointAcceptRV"]
 
 # all of Nano (= NanoSelf + NanoBase), for `lake build Nano.<module>`
 [[lean_lib]]
