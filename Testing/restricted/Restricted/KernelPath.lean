@@ -75,11 +75,33 @@ theorem priv_of_own {s : St} (own : Own s) : s.regs.get? .cur_privilege = some .
   obtain ⟨m, mh⟩ := own.mach
   exact mh.priv
 
+/-- the addresses at which our code runs: kernel.S, nano's `decide`, box.S, the three driver
+entries, `predown` -/
+def Known (a : BitVec 64) : Prop :=
+  (0x80000000 ≤ a.toNat ∧ a.toNat < 0x800017a0) ∨ a.toNat = 0x800017a0 ∨ a.toNat = 0x800017cc ∨
+    a.toNat = 0x800018a8 ∨ (0x800019ac ≤ a.toNat ∧ a.toNat < 0x800019bc)
+
+instance (a : BitVec 64) : Decidable (Known a) := by unfold Known; infer_instance
+
+/-- `decide` and box.S: there `Mach` is not recorded here (their own proofs have it) -/
+def Theirs (a : BitVec 64) : Prop := 0x80000210 ≤ a.toNat ∧ a.toNat < 0x800017a0
+
+instance (a : BitVec 64) : Decidable (Theirs a) := by unfold Theirs; infer_instance
+
+/-- what every state on the system's way is like -/
+structure Here (s : St) : Prop where
+  priv : s.regs.get? .cur_privilege = some .Machine
+  pc : ∃ a, s.regs.get? .PC = some a ∧ Known a ∧ (¬ Theirs a → ∃ m, Mach s m)
+
+theorem here_own {s : St} {a : BitVec 64} (own : Own s) (pc : s.regs.get? .PC = some a)
+    (k : Known a) : Here s :=
+  ⟨priv_of_own own, a, pc, k, fun _ => own.mach⟩
+
 /-- every path from `x` is safe, until one where `P` holds (there `P` has to give it). On the way
-the processor is in Machine mode: the program does not run. -/
+the processor is in Machine mode, at an address of our code (`Here`): the program does not run. -/
 inductive Until (I : Image) (v : Driver) (blocks : UInt64) (Safe P : Mc → Prop) : Mc → Prop where
   | here (x : Mc) : P x → Until I v blocks Safe P x
-  | step (x : Mc) : Safe x → x.s.regs.get? .cur_privilege = some .Machine → (∀ y, Step I v blocks x y → Until I v blocks Safe P y) →
+  | step (x : Mc) : Safe x → Here x.s → (∀ y, Step I v blocks x y → Until I v blocks Safe P y) →
       Until I v blocks Safe P x
 
 theorem Until.then_ {I v blocks Safe P Q x} (h : Until I v blocks Safe P x)
@@ -100,7 +122,7 @@ theorem quiet_at {s : St} {a : BitVec 64} (here : s.regs.get? .PC = some a)
 /-- a claim about states that holds of a state if it is good, is not at an arrival, can step, and
 the claim holds of every next state. Both "safe from here" and "the round ends so" are such. -/
 def Closed (v : Driver) (blocks : UInt64) (u : Setup) (d0 : Disk) (G : Mc → Prop) : Prop :=
-  ∀ c, Good image v blocks u d0 c → c.s.regs.get? .cur_privilege = some .Machine →
+  ∀ c, Good image v blocks u d0 c → Here c.s →
     ¬ Arrived image c.s → (∃ y, Step image v blocks c y) →
     (∀ y, Step image v blocks c y → G y) → G c
 

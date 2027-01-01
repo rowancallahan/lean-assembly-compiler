@@ -21,7 +21,7 @@ Why not change `Step.time` itself: free time steps in Machine mode can repeat fo
 ## What the simulation needs
 | need | who | guess |
 |---|---|---|
-| every reachable Machine state: PC is a known word, `Mach` holds (premise added to `Until.step`) | RESTRICTED | 1-2 h |
+| every reachable Machine state: PC is a known word (`here_of_reach`, KernelSafe.lean) | RESTRICTED | done |
 | each word: same result from states that differ in the clocks (253 words done, nano's `decide` done) | BOXLINK | done |
 | box.S down (reads mtime) and up, the drivers' returns, boot | BOXLINK | BOXLINK says |
 | the simulation and `StepReal`, new files | BOXLINK | BOXLINK says |

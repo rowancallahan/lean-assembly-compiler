@@ -47,7 +47,7 @@ variable [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {v : Driver} {
 
 theorem closed_path {Q : Mc → Prop} :
     Closed v blocks u d0 (Path image (Step image v blocks) Q) :=
-  fun c _ priv na ex n => .step c (not_user_of_priv priv) na ex n
+  fun c _ priv na ex n => .step c (not_user_of_priv priv.priv) na ex n
 
 /-- two facts about the ends of the same paths: one from a `Path` whose ends are arrivals, one from
 `First` -/

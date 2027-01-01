@@ -28,7 +28,8 @@ theorem adv_mark {v blocks u d0} {G : Mc → Prop} (hG : Closed v blocks u d0 G)
       p ≠ image.stop ∧ p ≠ image.killed)
     (mark : atM x.s (ip 27) → Trapped u x.s)
     (disk : ∀ n, ¬ may u.write n → x.disk n = d0 n)
-    (k : G { x with s := t }) : G x := by
+    (k : G { x with s := t })
+    (known : Known p := by decide +kernel) : G x := by
   have no : ∀ d, p ≠ d → ¬ atM x.s d := fun d n h => by
     have e : x.s.regs.get? .PC = some d := h.1
     rw [here] at e; exact n (Option.some.inj e)
@@ -40,7 +41,7 @@ theorem adv_mark {v blocks u d0} {G : Mc → Prop} (hG : Closed v blocks u d0 G)
     · exact no _ ne.2.2.1
   have next : ∃ y, Step image v blocks x y := ⟨_, Step.cpu x t ⟨0, false, b, st⟩ nd x.round
     (fun h => absurd h (no _ ne.2.2.2.1)) (fun _ => rfl)⟩
-  refine hG x ⟨disk, no _ ne.2.2.2.2.1, fun _ => next, mark⟩ (priv_of_own own)
+  refine hG x ⟨disk, no _ ne.2.2.2.2.1, fun _ => next, mark⟩ (here_own own here known)
     (quiet_at here ⟨ne.2.2.2.1, ne.2.2.2.2.2.1, ne.2.2.2.2.2.2⟩) next (fun y h => ?_)
   obtain ⟨round, e, _, keeps⟩ := only_next own st nd h
   rw [keeps (no _ ne.2.2.2.1)] at e
@@ -55,9 +56,10 @@ theorem adv {v blocks u d0} {G : Mc → Prop} (hG : Closed v blocks u d0 G) {x :
     (ne : p ≠ image.blkInit ∧ p ≠ image.blkIo ∧ p ≠ image.putn ∧ p ≠ image.run ∧ p ≠ image.panic ∧
       p ≠ ip 27 ∧ p ≠ image.stop ∧ p ≠ image.killed)
     (disk : ∀ n, ¬ may u.write n → x.disk n = d0 n)
-    (k : G { x with s := t }) : G x :=
+    (k : G { x with s := t })
+    (known : Known p := by decide +kernel) : G x :=
   adv_mark hG own here st ⟨ne.1, ne.2.1, ne.2.2.1, ne.2.2.2.1, ne.2.2.2.2.1, ne.2.2.2.2.2.2⟩
-    (not_back here ne.2.2.2.2.2.1) disk k
+    (not_back here ne.2.2.2.2.2.1) disk k known
 
 theorem pc_plus (k : Nat) (h : k < 0x100000) : BitVec.addInt (ip k) 4 = ip (k + 1) := by
   apply BitVec.eq_of_toNat_eq
@@ -403,7 +405,7 @@ theorem start_run_gen {v : Driver} {blocks : UInt64} {u program} {x : Mc} (b : B
     exact ⟨_, Step.init c _ at_.here (init_can blocks c at_.own)⟩
   have more : ∃ y, Step image v blocks c y :=
     ⟨_, Step.init c _ at_.here (init_can blocks c at_.own)⟩
-  refine hG c s0 (priv_of_own at_.own) (quiet_at at_.here.1 (by decide +kernel)) more
+  refine hG c s0 (here_own at_.own at_.here.1 (by decide +kernel)) (quiet_at at_.here.1 (by decide +kernel)) more
     (fun y h => ?_)
   cases h with
   | cpu s' _ nd => exact absurd at_.here (nd _ (by simp))

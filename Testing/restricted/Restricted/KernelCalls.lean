@@ -116,7 +116,13 @@ theorem nano_until {v blocks u d0} {G : Mc → Prop} (hG : Closed v blocks u d0 
       have arrive : c ≠ image.run ∧ c ≠ image.stop ∧ c ≠ image.killed := by
         refine ⟨?_, ?_, ?_⟩ <;> intro e <;> rw [e] at lo <;> omega
       refine hG _ ⟨disk, no _ (by decide +kernel), fun _ => next,
-        not_back here (fun e => by rw [e] at lo; omega)⟩ machine (quiet_at here arrive) next fun y h => ?_
+        not_back here (fun e => by rw [e] at lo; omega)⟩
+        ⟨machine, c, here, by
+          have e : image.decideEnd.toNat = 0x80001580 := by decide +kernel
+          unfold Known; omega, fun n => absurd (by
+          have e : image.decideEnd.toNat = 0x80001580 := by decide +kernel
+          unfold Theirs; omega) n⟩
+        (quiet_at here arrive) next fun y h => ?_
       cases h with
       | cpu s2 h2 _ round _ keeps =>
         obtain ⟨n2, w2, b2, e2⟩ := h2
