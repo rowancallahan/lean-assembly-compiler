@@ -44,7 +44,7 @@ theorem one {s t : St} {m : BitVec 64} {pc n : BitVec 64} {w : BitVec 32} {i : i
     (exec : execute i (next s pc) = .ok (.Retire_Success ()) t)
     (frame : ∀ r, r ∉ xregs → r ≠ .nextPC → t.regs.get? r = (next s pc).regs.get? r)
     (hn : t.regs.get? .nextPC = some n) (present : Proven.xpresent t.regs) :
-    ∃ t', StepTo s t' ∧ After s t' n (xval t.regs) t.mem := by
+    ∃ t', try_step 0 false s = .ok false t' ∧ After s t' n (xval t.regs) t.mem := by
   have keep : ∀ r, r ∉ xregs → r ≠ .nextPC → r ≠ .minstret_increment →
       t.regs.get? r = s.regs.get? r := fun r h1 h2 h3 => by
     rw [frame r h1 h2]
@@ -61,7 +61,7 @@ theorem one {s t : St} {m : BitVec 64} {pc n : BitVec 64} {w : BitVec 32} {i : i
     unfold next
     simp [Std.ExtDHashMap.get?_insert]
   have st := step_way h c hpc decode plain exec hh hn hm hi
-  refine ⟨_, ⟨0, false, _, st⟩, ?_⟩
+  refine ⟨_, st, ?_⟩
   have fr : ∀ q, q ∉ xregs → q ≠ .PC → q ≠ .nextPC → q ≠ .minstret → q ≠ .minstret_increment →
       ((t.regs.insert .PC n).insert .minstret (r + 1)).get? q = s.regs.get? q :=
     fun q h1 h2 h3 h4 h5 => by
@@ -156,7 +156,7 @@ structure At (s : St) (pc : BitVec 64) (w : BitVec 32) (i : instruction) : Prop 
 theorem step_reg {s : St} {pc w i} (own : Own s) (a : At s pc w i) (rd : Fin 32) (v : BitVec 64)
     (exec : ∀ u m, Mach u m → u = next s pc →
       execute i u = .ok (.Retire_Success ()) { u with regs := xset u.regs rd v }) :
-    ∃ t, StepTo s t ∧ After s t (BitVec.addInt pc 4) (set (xval s.regs) rd v) s.mem := by
+    ∃ t, try_step 0 false s = .ok false t ∧ After s t (BitVec.addInt pc 4) (set (xval s.regs) rd v) s.mem := by
   obtain ⟨m, h⟩ := own.mach
   have hu := mach_next h pc
   obtain ⟨t, st, af⟩ := one own h a.code a.here (a.decode m) a.plain (exec _ m hu rfl)
@@ -174,7 +174,7 @@ theorem step_reg {s : St} {pc w i} (own : Own s) (a : At s pc w i) (rd : Fin 32)
 theorem step_mem {s : St} {pc w i} (own : Own s) (a : At s pc w i) (mem : Bytes)
     (exec : ∀ u m, Mach u m → u = next s pc →
       execute i u = .ok (.Retire_Success ()) { u with mem := mem }) :
-    ∃ t, StepTo s t ∧ After s t (BitVec.addInt pc 4) (xval s.regs) mem := by
+    ∃ t, try_step 0 false s = .ok false t ∧ After s t (BitVec.addInt pc 4) (xval s.regs) mem := by
   obtain ⟨m, h⟩ := own.mach
   have hu := mach_next h pc
   obtain ⟨t, st, af⟩ := one own h a.code a.here (a.decode m) a.plain (exec _ m hu rfl)
@@ -185,7 +185,7 @@ theorem step_mem {s : St} {pc w i} (own : Own s) (a : At s pc w i) (mem : Bytes)
 theorem step_jump {s : St} {pc w i} (own : Own s) (a : At s pc w i) (to_ : BitVec 64) (rd : Fin 32)
     (v : BitVec 64) (exec : ∀ u m, Mach u m → u = next s pc →
       execute i u = .ok (.Retire_Success ()) { u with regs := xset (u.regs.insert .nextPC to_) rd v }) :
-    ∃ t, StepTo s t ∧ After s t to_ (set (xval s.regs) rd v) s.mem := by
+    ∃ t, try_step 0 false s = .ok false t ∧ After s t to_ (set (xval s.regs) rd v) s.mem := by
   obtain ⟨m, h⟩ := own.mach
   have hu := mach_next h pc
   obtain ⟨t, st, af⟩ := one own h a.code a.here (a.decode m) a.plain (exec _ m hu rfl)

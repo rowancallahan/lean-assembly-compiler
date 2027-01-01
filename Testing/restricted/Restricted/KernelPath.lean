@@ -1,0 +1,90 @@
+/- SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only -/
+/- How "at every reachable moment" is proved: segment by segment. -/
+import Restricted.KernelStep
+open LeanRV64D LeanRV64D.Functions Sail Sail.ConcurrencyInterfaceV1
+
+namespace Restricted.Kernel
+open Box
+
+theorem bind_ok {α β : Type} (x : SailM α) (f : α → SailM β) (s s' : St) (a : α)
+    (h : x s = .ok a s') : (x >>= f) s = f a s' := by
+  show EStateM.bind x f s = _
+  unfold EStateM.bind
+  rw [h]
+
+/-- for a running hart the numbers that `try_step` is given make no difference -/
+theorem try_step_any (s : St) (m : BitVec 64) (h : Mach s m) (n : Nat) (w : Bool) :
+    try_step n w s = try_step 0 false s := by
+  have r : run_hart_active n = run_hart_active 0 := by
+    unfold run_hart_active
+    rfl
+  have p : (readReg .cur_privilege : SailM Privilege) s = .ok .Machine s := by
+    have := h.priv; sail_eval [*]
+  have q : should_inc_minstret .Machine s = .ok true s := by
+    have := h.mcountinhibit; have := h.minstretcfg
+    sail_eval [*]
+    all_goals rfl
+  have wr : (writeReg .minstret_increment true : SailM Unit) s =
+      .ok () { s with regs := s.regs.insert .minstret_increment true } := by rfl
+  have hs : (readReg .hart_state : SailM HartState)
+      { s with regs := s.regs.insert .minstret_increment true } =
+      .ok (.HART_ACTIVE ()) { s with regs := s.regs.insert .minstret_increment true } := by
+    have : (s.regs.insert .minstret_increment true).get? .hart_state = some (.HART_ACTIVE ()) :=
+      (get_put _ _ _ _ (by decide)).trans h.hart
+    sail_eval [this]
+  unfold try_step
+  simp only [bind_ok _ _ _ _ _ p, bind_ok _ _ _ _ _ q, bind_ok _ _ _ _ _ wr, bind_assoc,
+    bind_ok _ _ _ _ _ hs, r]
+
+/-- so from such a state, not at a driver, there is only one next state -/
+theorem only_next {I v blocks} {x y : Mc} {t : St} {b : Bool} (own : Own x.s)
+    (st : try_step 0 false x.s = .ok b t)
+    (not_driver : ∀ d ∈ [I.blkInit, I.blkIo, I.putn], pc x.s ≠ some d)
+    (h : Step I v blocks x y) :
+    y = { x with s := t, round := if pc x.s = some I.run then x.round + 1 else x.round } := by
+  cases h with
+  | cpu s' h' _ =>
+    obtain ⟨m, mh⟩ := own.mach
+    obtain ⟨n, w, b', e⟩ := h'
+    rw [try_step_any x.s m mh n w, st] at e
+    cases e
+    rfl
+  | init _ at_ _ => exact absurd at_ (not_driver _ (by simp))
+  | io _ at_ _ => exact absurd at_ (not_driver _ (by simp))
+  | put _ at_ _ => exact absurd at_ (not_driver _ (by simp))
+
+/-- every path from `x` is safe, until one where `P` holds -/
+inductive Until (I : Image) (v : Driver) (blocks : UInt64) (Safe P : Mc → Prop) : Mc → Prop where
+  | here (x : Mc) : Safe x → P x → Until I v blocks Safe P x
+  | step (x : Mc) : Safe x → (∀ y, Step I v blocks x y → Until I v blocks Safe P y) →
+      Until I v blocks Safe P x
+
+theorem Until.then_ {I v blocks Safe P Q x} (h : Until I v blocks Safe P x)
+    (k : ∀ c, Safe c → P c → Until I v blocks Safe Q c) : Until I v blocks Safe Q x := by
+  induction h with
+  | here x s p => exact k x s p
+  | step x s _ ih => exact .step x s ih
+
+/-- The loop: if from every checkpoint every step leads safely to a checkpoint again, then every
+state that can be reached from a checkpoint is safe. -/
+theorem safe_for_ever {I v blocks} {Safe C : Mc → Prop}
+    (again : ∀ c, C c → Safe c ∧ ∀ y, Step I v blocks c y → Until I v blocks Safe C y)
+    {c y : Mc} (hc : C c) (r : Reach I v blocks c y) : Safe y := by
+  have key : Until I v blocks Safe C y ∨ C y := by
+    induction r with
+    | here => exact .inr hc
+    | more y z _ st ih =>
+      left
+      have from_c : C y → Until I v blocks Safe C z := fun h => (again y h).2 z st
+      rcases ih with h | h
+      · cases h with
+        | here _ _ p => exact from_c p
+        | step _ _ next => exact next z st
+      · exact from_c h
+  rcases key with h | h
+  · cases h with
+    | here _ s _ => exact s
+    | step _ s _ => exact s
+  · exact (again y h).1
+
+end Restricted.Kernel
