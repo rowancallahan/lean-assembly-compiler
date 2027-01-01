@@ -87,11 +87,13 @@ theorem xshApp_flat {sig : String → Option (List Sh × Sh)} (hsig : SigFlat si
     have hn : n ∉ outside := by simpa [noNC] using hh
     cases hbi : binInst n with
     | some q =>
-      obtain ⟨i, j⟩ := q
       rw [hbi] at hx; dsimp only at hx
       split at hx
       · split at hx
-        · cases hx; rfl
+        · rename_i ho
+          split at hx
+          · cases hx; rcases opSh_cases ho with ⟨-, rfl, -⟩ | ⟨-, rfl, -⟩ <;> rfl
+          · cases hx
         · cases hx
       · cases hx
     | none =>
@@ -209,8 +211,10 @@ structure Cases : Prop where
   lt {vs nd t v b a r} : Ev P vs v a → R' vs v a → R' (a :: vs) b r → R' vs (.lt nd t v b) r
   litU {vs ls k i} : R' vs (ExprSpec.apps (.c "OfNat.ofNat" ls) [.c "UInt64" [], .nat k, i]) (.w (UInt64.ofNat k))
   litN {vs ls k i} : R' vs (ExprSpec.apps (.c "OfNat.ofNat" ls) [.c "Nat" [], .nat k, i]) (.n k)
-  bin {vs n ls t1 t2 t3 i a b x y z} : binV n x y = some z → R' vs a (.w x) → R' vs b (.w y) →
+  bin {vs n ls t1 t2 t3 i a b x y z} : binV n x y = some z → Ev P vs a (.w x) → R' vs a (.w x) → R' vs b (.w y) →
     R' vs (ExprSpec.apps (.c n ls) [t1, t2, t3, i, a, b]) (.w z)
+  binN {vs n ls t1 t2 t3 i a b x y z} : binNV n x y = some z → Ev P vs a (.n x) → R' vs a (.n x) → R' vs b (.n y) →
+    R' vs (ExprSpec.apps (.c n ls) [t1, t2, t3, i, a, b]) (.n z)
   iteT {vs ls T c d t e r} : EvB P vs c true → RB' vs c true → R' vs t r → R' vs (ExprSpec.apps (.c "ite" ls) [T, c, d, t, e]) r
   iteF {vs ls T c d t e r} : EvB P vs c false → RB' vs c false → R' vs e r → R' vs (ExprSpec.apps (.c "ite" ls) [T, c, d, t, e]) r
   pmk {vs ls A B a b x y} : Ev P vs a x → Ev P vs b y → R' vs a x → R' vs b y → R' vs (ExprSpec.apps (.c "Prod.mk" ls) [A, B, a, b]) (.p x y)
@@ -237,7 +241,8 @@ theorem ev_R (h : Cases M φ encB o kf thms) :
   | _, _, _, .lt h1 h2 => h.lt h1 (ev_R h h1) (ev_R h h2)
   | _, _, _, .litU => h.litU
   | _, _, _, .litN => h.litN
-  | _, _, _, .bin hb h1 h2 => h.bin hb (ev_R h h1) (ev_R h h2)
+  | _, _, _, .bin hb h1 h2 => h.bin hb h1 (ev_R h h1) (ev_R h h2)
+  | _, _, _, .binN hb h1 h2 => h.binN hb h1 (ev_R h h1) (ev_R h h2)
   | _, _, _, .iteT hc ht => h.iteT hc (evB_R h hc) (ev_R h ht)
   | _, _, _, .iteF hc he => h.iteF hc (evB_R h hc) (ev_R h he)
   | _, _, _, .mk h1 h2 => h.pmk h1 h2 (ev_R h h1) (ev_R h h2)

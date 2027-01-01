@@ -9,9 +9,9 @@
 set -e
 # NOTE: run on a CLEAN lake build (see Testing/TRUST.md); a stale incremental olean once failed leanchecker/con-leche.
 H=$(cd "$(dirname "$0")" && pwd); cd $H/../../Main
-EXP_TINYG=f5f477aa0732be0b6623e716844462dedbbc2bccbd5a1a09bd19ccbbf293235d
+EXP_TINYG=b3d8d7fac49d10b0d8abc72c09653db311ffb5b95ef5c233337d5a370f372f5e
 EXP_PRELUDEX=${EXP_PRELUDEX:-569db36c265bfb614d663bbdd7a69dbf37670ff068f67dbbeb0dea6b5d9323a8}
-export EXPECTED_CONSTS=${EXPECTED_CONSTS:-2892}
+export EXPECTED_CONSTS=${EXPECTED_CONSTS:-2895}
 chk() { [ "$(sha256sum "$1" | cut -d' ' -f1)" = "$2" ] || { echo "FAIL: sha256 mismatch for $1 (got $(sha256sum "$1" | cut -d' ' -f1))"; exit 1; }; echo "sha256 ok: $1"; }
 chk $H/tinyg.ndjson $EXP_TINYG
 chk ../bridge/Bridge/Close/PreludeX.lean $EXP_PRELUDEX

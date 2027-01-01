@@ -49,6 +49,10 @@ theorem binV_mem {n : String} {a b z : UInt64} (h : binV n a b = some z) : n ∈
   unfold binV at h
   split at h <;> simp_all [builtins]
 
+theorem binNV_mem {n : String} {a b z : Nat} (h : binNV n a b = some z) : n ∈ builtins := by
+  unfold binNV at h
+  split at h <;> simp_all [builtins]
+
 theorem strip_renX (D : List String) : ∀ (k : Nat) (b : X), strip k (renX D b) = (strip k b).map (renX D)
   | 0, _ => rfl
   | k + 1, .lam _ b => strip_renX D k b
@@ -140,6 +144,9 @@ theorem ev_ren : ∀ {env : List V} {e : X} {v : V}, Ev (progOf o) env e v →
   | _, _, _, .bin hz ha hb' => by
     rw [renX_apps]; simp only [renX, List.map_cons, List.map_nil]
     rw [renN_builtin o hb (binV_mem hz)]; exact .bin hz (ev_ren ha) (ev_ren hb')
+  | _, _, _, .binN hz ha hb' => by
+    rw [renX_apps]; simp only [renX, List.map_cons, List.map_nil]
+    rw [renN_builtin o hb (binNV_mem hz)]; exact .binN hz (ev_ren ha) (ev_ren hb')
   | _, _, _, .iteT hc ht => by
     rw [renX_apps]; simp only [renX, List.map_cons, List.map_nil]
     rw [renN_builtin o hb (by simp [builtins])]; exact .iteT (evb_ren hc) (ev_ren ht)

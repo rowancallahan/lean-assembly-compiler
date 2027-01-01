@@ -13,6 +13,7 @@ mutual
 def noCont : Na → Bool
   | .const _ | .loc _ _ | .nil _ => true
   | .bin _ a b => noCont a && noCont b
+  | .nat _ a b => noCont a && noCont b
   | .ite _ a b t e => noCont a && noCont b && noCont t && noCont e
   | .letE _ _ _ v b => noCont v && noCont b
   | .pair cs => noContL cs
@@ -41,6 +42,7 @@ def ncs (cx : ExprSpec.Cx) : Na → Bool
   | .const _ | .nil _ => true
   | .loc s _ => s != 0
   | .bin _ a b => ncs cx a && ncs cx b
+  | .nat _ a b => ncs cx a && ncs cx b
   | .ite _ a b t e => ncs cx a && ncs cx b && ncs cx t && ncs cx e
   | .letE _ _ _ v b => ncs cx v && ncs cx b
   | .pair cs => ncsL cx cs
@@ -113,6 +115,15 @@ theorem OK_lit (j : Nat) (s : Sh) (k : Nat) : OK j (lit s k) := by
 theorem OK_binX (j op : Nat) {a b : X} (ha : OK j a) (hb : OK j b) : OK j (binX op a b) := by
   unfold binX
   split <;>
+  exact OK_apps (OK_c _ _ _) (by
+    intro y hy; simp only [List.mem_cons, List.not_mem_nil, or_false] at hy
+    rcases hy with rfl | rfl | rfl | rfl | rfl | rfl <;>
+      first | exact OK_c _ _ _ | assumption | exact OK_apps (OK_c _ _ _) (by
+        intro y hy; simp only [List.mem_cons, List.not_mem_nil, or_false] at hy
+        rcases hy with rfl | rfl <;> exact OK_c _ _ _))
+
+theorem OK_binN (j op : Nat) {a b : X} (ha : OK j a) (hb : OK j b) : OK j (binN op a b) := by
+  unfold binN
   exact OK_apps (OK_c _ _ _) (by
     intro y hy; simp only [List.mem_cons, List.not_mem_nil, or_false] at hy
     rcases hy with rfl | rfl | rfl | rfl | rfl | rfl <;>
@@ -357,6 +368,10 @@ theorem emit_cl : EmitCl cx (NM cx) (NA cx) where
     intro bs exp op a b x y _ _ _ na nb j hg
     have hg' : GD j bs (ncs cx a && ncs cx b) := by simpa [ncs, ncsL] using hg
     exact OK_binX _ _ (na j (GD_mono hg' (by simp_all))) (nb j (GD_mono hg' (by simp_all)))
+  nat := by
+    intro bs exp op a b x y _ _ _ na nb j hg
+    have hg' : GD j bs (ncs cx a && ncs cx b) := by simpa [ncs, ncsL] using hg
+    exact OK_binN _ _ (na j (GD_mono hg' (by simp_all))) (nb j (GD_mono hg' (by simp_all)))
   ite := by
     intro bs exp cmp a b t e n x y tx ex ts es r _ _ _ _ _ _ _ _ _ na nb nt ne j hg
     have hg' : GD j bs (ncs cx a && ncs cx b && ncs cx t && ncs cx e) := by simpa [ncs, ncsL] using hg

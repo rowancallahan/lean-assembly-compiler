@@ -27,7 +27,7 @@ Earlier: 555b8bcf (clean) `nano_close` 38,117 / `nano_close_loaded` 38,118 accep
 
 ## THE ONE CHECK
 `check_prelude.sh` checks `Close.PreludeOk pre envPre` for `pre := closePre tinyg`: con-leche `.verified` with `closePins` accepts `pre` (acc) and `PreOk pre = true` (ok).
-It exits nonzero on any failure, on a sha256 mismatch (tinyg.ndjson `f5f477aa…`, PreludeX.lean) or if the constant count is not 2892 (2889 before the rc3 `==` instance; 2837 before the A3/A4 `^^^` `/` `%` lemmas; 2836 before `bool_sep : (false = true) → False` joined `preludeX`, Testing/notes/archive/SEPARATION.md); `REEXPORT=1` also re-exports TinyG.lean with leanexport and checks it reproduces the committed tinyg.ndjson. con-leche's soundness then gives the model in which `Denotes` is defined.
+It exits nonzero on any failure, on a sha256 mismatch (tinyg.ndjson `b3d8d7fa…`, PreludeX.lean) or if the constant count is not 2895 (2892 before the three `Nat` lines `br_subn`, `br_toNat`, `br_toU64`; 2889 before the rc3 `==` instance; 2837 before the A3/A4 `^^^` `/` `%` lemmas; 2836 before `bool_sep : (false = true) → False` joined `preludeX`, Testing/notes/archive/SEPARATION.md); `REEXPORT=1` also re-exports TinyG.lean with leanexport and checks it reproduces the committed tinyg.ndjson. con-leche's soundness then gives the model in which `Denotes` is defined.
 It prints the con-leche commit and sha256 of `tinyg.ndjson`, `PreludeX.lean`, `Prelude.lean`.
 
 ## What Lean's kernel checks
@@ -258,7 +258,7 @@ other numeric component occurs in the emitted names).
 > what Lean means by it (the link to Lean is at the level of the emitted expressions; fuzzed, not proved).
 >
 > **The one external check:** `Testing/denotes_real/check_prelude.sh` evaluates, on `closePre` of `tinyg.ndjson`
-> (sha256 `f5f477aa…`; `0836705b…` before rc3, `42c7672b…` before A3/A4), that con-leche accepts it and `PreOk` holds. This is a run, not a kernel proof.
+> (sha256 `b3d8d7fa…`; `f5f477aa…` before the `Nat` operators, `0836705b…` before rc3, `42c7672b…` before A3/A4), that con-leche accepts it and `PreOk` holds. This is a run, not a kernel proof.
 >
 > **Must be fixed:** `Nat`/`Int` are to stop at 64 bits while Lean's do not (Testing/notes/MUST_FIX_NAT_64BIT.md).
 >

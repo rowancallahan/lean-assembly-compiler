@@ -35,6 +35,32 @@ def binInst : String → Option (String × String)
 theorem binInst_none {n : String} (h : n ∉ binNames) : binInst n = none := by
   unfold binInst; split <;> simp_all [binNames]
 
+/-- the same operators on `Nat`s (`binN`) -/
+def natInst : String → Option (String × String)
+  | "HAdd.hAdd" => some ("instHAdd", "instAddNat")
+  | "HSub.hSub" => some ("instHSub", "instSubNat")
+  | "HMul.hMul" => some ("instHMul", "instMulNat")
+  | "HDiv.hDiv" => some ("instHDiv", "Nat.instDiv")
+  | "HMod.hMod" => some ("instHMod", "Nat.instMod")
+  | _ => none
+
+/-- the shape and the instance of an operator at the type `t`: `UInt64` or `Nat` -/
+def opSh (n : String) (t : X) : Option (Sh × String × String) :=
+  if t = U then (binInst n).map (Sh.uw, ·) else if t = .c "Nat" [] then (natInst n).map (Sh.nt, ·) else none
+
+theorem opSh_cases {n : String} {t : X} {s : Sh} {i j : String} (h : opSh n t = some (s, i, j)) :
+    (t = U ∧ s = .uw ∧ binInst n = some (i, j)) ∨ (t = .c "Nat" [] ∧ s = .nt ∧ natInst n = some (i, j)) := by
+  unfold opSh at h
+  split at h
+  · rename_i e; obtain ⟨_, h1, h2⟩ := Option.map_eq_some_iff.1 h; cases h2; exact .inl ⟨e, rfl, h1⟩
+  split at h
+  · rename_i e; obtain ⟨_, h1, h2⟩ := Option.map_eq_some_iff.1 h; cases h2; exact .inr ⟨e, rfl, h1⟩
+  · cases h
+theorem natInst_names {n i j : String} (h : natInst n = some (i, j)) :
+    i ≠ "ite" ∧ i ≠ "Prod.casesOn" ∧ j ≠ "ite" ∧ j ≠ "Prod.casesOn" := by
+  unfold natInst at h
+  split at h <;> first | (simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h; decide) | (cases h)
+
 /-- the primitives' signatures -/
 def primSig : String → Option (List Sh × Sh)
   | "rd" => some ([.ls, .uw], .uw)
@@ -126,10 +152,13 @@ def xshApp (sig : String → Option (List Sh × Sh)) (rec : List Sh → X → Op
   | (.c "List.nil" ls, [T]) => if ls = [0] ∧ T = .c "UInt8" [] then some .ls else none
   | (.c n ls, as) =>
     match binInst n with
-    | some (i, j) => match as with
+    | some _ => match as with
       | [t1, t2, t3, inst, a, b] =>
-        if ls = [0, 0, 0] ∧ t1 = U ∧ t2 = U ∧ t3 = U ∧ inst = apps (.c i [0]) [U, .c j []] ∧
-            rec Γ a = some .uw ∧ rec Γ b = some .uw then some .uw else none
+        match opSh n t1 with
+        | some (s, i, j) =>
+          if ls = [0, 0, 0] ∧ t2 = t1 ∧ t3 = t1 ∧ inst = apps (.c i [0]) [t1, .c j []] ∧
+            rec Γ a = some s ∧ rec Γ b = some s then some s else none
+        | none => none
       | _ => none
     | none =>
       if ls = [] then
@@ -257,18 +286,17 @@ theorem xshApp_mono {sig : String → Option (List Sh × Sh)} {rec rec' : List S
     | (rename_i _ n ls as _ _ _ _ _ _ _
        cases hbi : binInst n with
        | some q =>
-         obtain ⟨i, j⟩ := q
          rw [hbi] at hx; dsimp only at hx ⊢
          rcases as with _ | ⟨t1, _ | ⟨t2, _ | ⟨t3, _ | ⟨inst, _ | ⟨a, _ | ⟨b, _ | ⟨_, _⟩⟩⟩⟩⟩⟩⟩ <;>
            (try (dsimp only at hx; cases hx; done))
          dsimp only at hx ⊢
-         by_cases hc : ls = [0, 0, 0] ∧ t1 = U ∧ t2 = U ∧ t3 = U ∧ inst = apps (.c i [0]) [U, .c j []] ∧
-             rec Γ a = some .uw ∧ rec Γ b = some .uw
-         · rw [ite_eq_left hc] at hx
-           rw [ite_eq_left ⟨hc.1, hc.2.1, hc.2.2.1, hc.2.2.2.1, hc.2.2.2.2.1, h _ _ _ hc.2.2.2.2.2.1,
-             h _ _ _ hc.2.2.2.2.2.2⟩]
-           exact hx
-         · rw [ite_eq_right hc] at hx; cases hx
+         split at hx
+         · split at hx
+           · rename_i hc
+             rw [ite_eq_left ⟨hc.1, hc.2.1, hc.2.2.1, hc.2.2.2.1, h _ _ _ hc.2.2.2.2.1, h _ _ _ hc.2.2.2.2.2⟩]
+             exact hx
+           · cases hx
+         · cases hx
        | none =>
          rw [hbi] at hx; dsimp only at hx ⊢
          by_cases hl : ls = []
@@ -292,6 +320,44 @@ theorem xshApp_mono {sig : String → Option (List Sh × Sh)} {rec rec' : List S
              | none => rw [hp] at hx; cases hx
          · rw [ite_eq_right hl] at hx; cases hx
        done)
+
+/-- an operator that the checker accepts: its type, `UInt64` or `Nat`, is that of its operands -/
+theorem xshApp_bin {sig : String → Option (List Sh × Sh)} {rec : List Sh → X → Option Sh} {Γ : List Sh} {n : String} {ls : List Nat}
+    {t1 t2 t3 ins a b : X} {s : Sh} (hn : n ∈ binNames) (hx : xshApp sig rec Γ (apps (.c n ls) [t1, t2, t3, ins, a, b]) = some s) :
+    ∃ i j, opSh n t1 = some (s, i, j) ∧ ls = [0, 0, 0] ∧ t2 = t1 ∧ t3 = t1 ∧ ins = apps (.c i [0]) [t1, .c j []] ∧ rec Γ a = some s ∧ rec Γ b = some s := by
+  simp only [binNames, List.mem_cons, List.not_mem_nil, or_false] at hn
+  rcases hn with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  all_goals
+    simp only [xshApp, spine_c, binInst] at hx
+    split at hx
+    · rename_i s' i j ho
+      split at hx
+      · rename_i hc; cases hx; exact ⟨i, j, ho, hc⟩
+      · cases hx
+    · cases hx
+
+/-- on operands that are words -/
+theorem xsh_binU {sig : String → Option (List Sh × Sh)} {k : Nat} {Γ : List Sh} {n : String} {ls : List Nat} {t1 t2 t3 ins a b : X} {s : Sh}
+    (hn : n ∈ binNames) (hx : xsh sig (k + 1) Γ (apps (.c n ls) [t1, t2, t3, ins, a, b]) = some s) (hw : ∀ s, xsh sig k Γ a = some s → s = .uw) :
+    ∃ i j, binInst n = some (i, j) ∧ ls = [0, 0, 0] ∧ t1 = U ∧ t2 = U ∧ t3 = U ∧ ins = apps (.c i [0]) [U, .c j []] ∧
+      xsh sig k Γ a = some .uw ∧ xsh sig k Γ b = some .uw := by
+  rw [xsh_apps] at hx
+  obtain ⟨i, j, ho, h1, h2, h3, h4, h5, h6⟩ := xshApp_bin hn hx
+  obtain rfl := hw s h5
+  rcases opSh_cases ho with ⟨rfl, -, h⟩ | ⟨-, h, -⟩
+  · exact ⟨i, j, h, h1, rfl, h2, h3, h4, h5, h6⟩
+  · cases h
+/-- on operands that are `Nat`s -/
+theorem xsh_binN {sig : String → Option (List Sh × Sh)} {k : Nat} {Γ : List Sh} {n : String} {ls : List Nat} {t1 t2 t3 ins a b : X} {s : Sh}
+    (hn : n ∈ binNames) (hx : xsh sig (k + 1) Γ (apps (.c n ls) [t1, t2, t3, ins, a, b]) = some s) (hw : ∀ s, xsh sig k Γ a = some s → s = .nt) :
+    ∃ i j, natInst n = some (i, j) ∧ ls = [0, 0, 0] ∧ t1 = .c "Nat" [] ∧ t2 = .c "Nat" [] ∧ t3 = .c "Nat" [] ∧ ins = apps (.c i [0]) [.c "Nat" [], .c j []] ∧
+      xsh sig k Γ a = some .nt ∧ xsh sig k Γ b = some .nt := by
+  rw [xsh_apps] at hx
+  obtain ⟨i, j, ho, h1, h2, h3, h4, h5, h6⟩ := xshApp_bin hn hx
+  obtain rfl := hw s h5
+  rcases opSh_cases ho with ⟨-, h, -⟩ | ⟨rfl, -, h⟩
+  · cases h
+  · exact ⟨i, j, h, h1, rfl, h2, h3, h4, h5, h6⟩
 
 /-- more fuel never changes a successful check -/
 theorem xsh_mono {sig : String → Option (List Sh × Sh)} :
@@ -362,22 +428,22 @@ theorem ev_sh : ∀ {env : List V} {e : X} {r : V}, Ev P env e r →
     cases k with
     | zero => simp [xsh] at hx
     | succ k => rw [xsh_apps] at hx; simp [xshApp, spine_c] at hx; simp [valSh, hx]
-  | _, _, _, .bin (n := n) hb _ _, k, s, hx => by
+  | _, _, _, .bin (n := n) hb h1 _, k, s, hx => by
     cases k with
     | zero => simp [xsh] at hx
     | succ k =>
       rw [xsh_apps] at hx
-      unfold binV at hb
-      have r1 := (hP.noRes "HSub.hSub" (by decide)).2
-      have r2 := (hP.noRes "HAnd.hAnd" (by decide)).2
-      have r3 := (hP.noRes "HOr.hOr" (by decide)).2
-      have r4 := (hP.noRes "HShiftLeft.hShiftLeft" (by decide)).2
-      have r5 := (hP.noRes "HShiftRight.hShiftRight" (by decide)).2
-      have r6 := (hP.noRes "HXor.hXor" (by decide)).2
-      have r7 := (hP.noRes "HDiv.hDiv" (by decide)).2
-      have r8 := (hP.noRes "HMod.hMod" (by decide)).2
-      split at hb <;> (try simp at hb) <;> simp [xshApp, spine_c, binInst] at hx <;>
-        simp [valSh, hx]
+      have hn : n ∈ binNames := by unfold binV at hb; split at hb <;> first | decide | cases hb
+      obtain ⟨_, _, -, -, -, -, -, h5, -⟩ := xshApp_bin hn hx
+      exact ev_sh h1 k s h5
+  | _, _, _, .binN (n := n) hb h1 _, k, s, hx => by
+    cases k with
+    | zero => simp [xsh] at hx
+    | succ k =>
+      rw [xsh_apps] at hx
+      have hn : n ∈ binNames := by unfold binNV at hb; split at hb <;> first | decide | cases hb
+      obtain ⟨_, _, -, -, -, -, -, h5, -⟩ := xshApp_bin hn hx
+      exact ev_sh h1 k s h5
   | _, _, _, .iteT _ ht, k, s, hx => by
     cases k with
     | zero => simp [xsh] at hx

@@ -81,6 +81,9 @@ theorem pAll (f : Nat) :
   case L.bin =>
     intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ nb nl hs ha
     exact nl hs (by simp [ncN, ha, nb hs])
+  case L.nat =>
+    intro cx minp a ta t r nx op p b tb r' nx2 c e ty rr nxr _ _ _ _ _ _ hc _ nb nl hs ha
+    exact nl hs (by rcases natNd_cases hc with ⟨-, rfl⟩ | ⟨-, rfl⟩ <;> simp [ncN, ncNL, ha, nb hs])
   case L.bin8 =>
     intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ nb nl hs ha
     exact nl hs (by unfold byteOp; (repeat' split) <;> simp [ncN, ncNL, ha, nb hs])
@@ -192,6 +195,9 @@ theorem no0_all (f : Nat) :
   case L.bin =>
     intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ hb _ _ nb nl hs ha
     exact nl (hs.mono (mB hb)) (by simp [no0, ha, nb hs])
+  case L.nat =>
+    intro cx minp a ta t r nx op p b tb r' nx2 c e ty rr nxr _ _ _ hb _ _ hc _ nb nl hs ha
+    exact nl (hs.mono (mB hb)) (by rcases natNd_cases hc with ⟨-, rfl⟩ | ⟨-, rfl⟩ <;> simp [no0, no0L, ha, nb hs])
   case L.bin8 =>
     intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ hb _ nb nl hs ha
     exact nl (hs.mono (mB hb)) (by unfold byteOp; (repeat' split) <;> simp [no0, no0L, ha, nb hs])
@@ -257,6 +263,7 @@ theorem noCont_erase : ∀ b : Na, noCont b = ncN b.erase
   | .loc _ _ => rfl
   | .nil _ => rfl
   | .bin _ a b => by simp [noCont, Na.erase, ncN, noCont_erase a, noCont_erase b]
+  | .nat _ a b => by simp only [noCont, Na.erase]; split <;> simp [ncN, ncNL, noCont_erase a, noCont_erase b]
   | .ite _ a b t e => by simp [noCont, Na.erase, ncN, noCont_erase a, noCont_erase b, noCont_erase t, noCont_erase e]
   | .letE _ _ _ v b => by simp [noCont, Na.erase, ncN, noCont_erase v, noCont_erase b]
   | .pair cs => by simp [noCont, Na.erase, ncN, noContL_erase cs]
@@ -291,6 +298,13 @@ theorem ncs_of {cx : ExprSpec.Cx} {k : Nat}
   | .nil _, _, _, _ => by simp [ncs]
   | .bin _ a b, h, h', h0 => by
     simp only [noCont, Na.erase, NanoMain.callsLt, no0, Bool.and_eq_true] at h h' h0
+    simp [ncs, ncs_of hnm a h.1 h'.1 h0.1, ncs_of hnm b h.2 h'.2 h0.2]
+  | .nat _ a b, h, h', h0 => by
+    have h' : NanoMain.callsLt k a.erase = true ∧ NanoMain.callsLt k b.erase = true := by
+      simp only [Na.erase] at h'; split at h' <;> simpa [NanoMain.callsLt, NanoMain.callsLtL] using h'
+    have h0 : no0 a.erase = true ∧ no0 b.erase = true := by
+      simp only [Na.erase] at h0; split at h0 <;> simpa [no0, no0L] using h0
+    simp only [noCont, Bool.and_eq_true] at h
     simp [ncs, ncs_of hnm a h.1 h'.1 h0.1, ncs_of hnm b h.2 h'.2 h0.2]
   | .ite _ a b t e, h, h', h0 => by
     simp only [noCont, Na.erase, NanoMain.callsLt, no0, Bool.and_eq_true] at h h' h0

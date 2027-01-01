@@ -146,10 +146,23 @@ theorem bin_ok (sig : String → Option (List Sh × Sh)) {Γ : List Sh} {op : Na
   refine ⟨⟨max ka kb + 1, fun k' hk => ?_⟩, ?_, ?_⟩
   · obtain ⟨k, rfl⟩ : ∃ k, k' = k + 1 := ⟨k' - 1, by omega⟩
     have e1 := hka k (by omega); have e2 := hkb k (by omega)
-    rcases hop with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [binX, xsh_apps, xshApp, spine_c, binInst, e1, e2]
+    rcases hop with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [binX, xsh_apps, xshApp, spine_c, binInst, opSh, e1, e2]
   · rcases hop with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [binX, noNC_apps, noNC, outside, U, na, nb]
   · rcases hop with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
       simp [binX, N_spine (Γ := Γ) ⟨by decide, by decide⟩ _ _ rfl, N, sc, U, sa, sb, ExprSpec.apps, List.foldl]
+
+/-- an operator between two `Nat`s -/
+theorem binN_ok (sig : String → Option (List Sh × Sh)) {Γ : List Sh} {op : Nat} {a b : X}
+    (hop : NatOp op) (ha : XOK sig Γ a .nt) (hb : XOK sig Γ b .nt) : XOK sig Γ (binN op a b) .nt := by
+  obtain ⟨⟨ka, hka⟩, na, sa⟩ := ha
+  obtain ⟨⟨kb, hkb⟩, nb, sb⟩ := hb
+  refine ⟨⟨max ka kb + 1, fun k' hk => ?_⟩, ?_, ?_⟩
+  · obtain ⟨k, rfl⟩ : ∃ k, k' = k + 1 := ⟨k' - 1, by omega⟩
+    have e1 := hka k (by omega); have e2 := hkb k (by omega)
+    rcases hop with rfl | rfl | rfl | rfl | rfl <;> simp [binN, binName, xsh_apps, xshApp, spine_c, binInst, natInst, opSh, U, e1, e2]
+  · rcases hop with rfl | rfl | rfl | rfl | rfl <;> simp [binN, binName, noNC_apps, noNC, outside, na, nb]
+  · rcases hop with rfl | rfl | rfl | rfl | rfl <;>
+      simp [binN, binName, N_spine (Γ := Γ) ⟨by decide, by decide⟩ _ _ rfl, N, sc, sa, sb, ExprSpec.apps, List.foldl]
 
 /-! ## calls -/
 
@@ -495,6 +508,7 @@ theorem emit_cl : EmitCl cx (XM sig cx) (XA sig) where
     split <;> simp
   loc := by intro bs exp s w i sh h1 _; exact ⟨bv_ok sig (findSlot_ctx h1), by simp⟩
   bin := by intro bs exp op a b x y _ _ hok na nb; exact ⟨bin_ok sig hok na.1 nb.1, by simp⟩
+  nat := by intro bs exp op a b x y _ _ hok na nb; exact ⟨binN_ok sig hok na.1 nb.1, by simp⟩
   ite := by
     intro bs exp cmp a b t e n x y tx ex ts es r _ _ _ _ _ hr hcmp hat hae na nb nt ne
     have ha := na.1; have hb := nb.1

@@ -73,4 +73,24 @@ theorem case_bin {ph : List (Name × Head)} {d : Name} {p : Nat} {Γ : List Sh} 
    refine chk_consE hb rfl ?_
    exact chk_nil)
 
+set_option maxRecDepth 100000 in
+set_option maxHeartbeats 4000000 in
+theorem case_binN {ph : List (Name × Head)} {d : Name} {p : Nat} {Γ : List Sh} {n i j : String} (hn : natInst n = some (i, j)) {a b : X}
+    (ha : IH ph d (p + 2 + size (ExprSpec.apps (.c n [0, 0, 0]) [.c "Nat" [], .c "Nat" [], .c "Nat" [], ExprSpec.apps (.c i [0]) [.c "Nat" [], .c j []]])) Γ a .nt)
+    (hb : IH ph d (p + 1 + size (ExprSpec.apps (.c n [0, 0, 0]) [.c "Nat" [], .c "Nat" [], .c "Nat" [], ExprSpec.apps (.c i [0]) [.c "Nat" [], .c j []], a])) Γ b .nt) :
+    IH ph d p Γ (ExprSpec.apps (.c n [0, 0, 0]) [.c "Nat" [], .c "Nat" [], .c "Nat" [], ExprSpec.apps (.c i [0]) [.c "Nat" [], .c j []], a, b]) .nt := by
+  unfold IH at ha hb ⊢
+  unfold natInst at hn
+  split at hn <;> simp only [Option.some.injEq, Prod.mk.injEq, reduceCtorEq] at hn <;>
+  (try obtain ⟨rfl, rfl⟩ := hn) <;>
+  (rw [N_spine (by decide) _ _ rfl]
+   refine inf_apps (h := _) rfl rfl ?_ rfl
+   refine chk_consE (.of (k := 10) rfl) rfl ?_
+   refine chk_consE (.of (k := 10) rfl) rfl ?_
+   refine chk_consB (.of (k := 10) rfl) rfl ?_
+   refine chk_consE (.of (k := 10) rfl) rfl ?_
+   refine chk_consE ha rfl ?_
+   refine chk_consE hb rfl ?_
+   exact chk_nil)
+
 end Bridge.Gen.InferN

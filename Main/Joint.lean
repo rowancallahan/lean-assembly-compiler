@@ -69,7 +69,7 @@ theorem nano_close_ckN (V : Type w) [SetTheory V] {machine : Machine} {compile :
 * **The one prelude fact** `hpre : Close.PreludeOk pre envPre`: con-leche (`.verified`, `Close.closePins`) accepts the
   prelude declaration list `pre` as `envPre`, and `pre` contains the required definitions (`Close.PreOk`). Any such
   list will do. Testing/denotes_real/check_prelude.sh checks it (a run, not a kernel proof) on `Close.closePre` of
-  tinyg.ndjson in that folder (sha256 f5f477aa0732be0b…).
+  tinyg.ndjson in that folder (sha256 b3d8d7fac49d10b0…).
 * The program: the compiler accepts the source, `emitXs src = .ok o`: the only program hypothesis of the machine
   half (`entrySrc`: emitXs runs the slice check, `emitXs_slice`; no decoder, no `chkD`). In the
   generated env the program's defs live in the namespace `nanoProg` (`Close.renameProg o`; the entry `m` keeps its

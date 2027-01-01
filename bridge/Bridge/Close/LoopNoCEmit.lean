@@ -114,6 +114,21 @@ theorem allC_binX (op : Nat) (hop : OpTab.OpOk op) {a b : X} (ha : allC P a = tr
   have hh_Prod : P "Prod" = true := hc "Prod" (by decide)
   have hh_UInt64 : P "UInt64" = true := hc "UInt64" (by decide)
   op_cases hop <;> simp [binX, allC_apps, allC, *]
+
+theorem allC_binN (op : Nat) (hop : NatOp op) {a b : X} (ha : allC P a = true) (hb : allC P b = true) :
+    allC P (binN op a b) = true := by
+  have hN : P "Nat" = true := hc "Nat" (by decide)
+  have a1 : P "HAdd.hAdd" = true := hc _ (by decide); have a2 : P "instHAdd" = true := hc _ (by decide)
+  have a3 : P "instAddNat" = true := hc _ (by decide)
+  have b1 : P "HSub.hSub" = true := hc _ (by decide); have b2 : P "instHSub" = true := hc _ (by decide)
+  have b3 : P "instSubNat" = true := hc _ (by decide)
+  have c1 : P "HMul.hMul" = true := hc _ (by decide); have c2 : P "instHMul" = true := hc _ (by decide)
+  have c3 : P "instMulNat" = true := hc _ (by decide)
+  have d1 : P "HDiv.hDiv" = true := hc _ (by decide); have d2 : P "instHDiv" = true := hc _ (by decide)
+  have d3 : P "Nat.instDiv" = true := hc _ (by decide)
+  have e1 : P "HMod.hMod" = true := hc _ (by decide); have e2 : P "instHMod" = true := hc _ (by decide)
+  have e3 : P "Nat.instMod" = true := hc _ (by decide)
+  rcases hop with rfl | rfl | rfl | rfl | rfl <;> simp [binN, binName, allC_apps, allC, *]
 end
 
 theorem allC_inst {P : String → Bool} (v : X) (hv : allC P v = true) :
@@ -297,6 +312,18 @@ theorem bin_case_c {op : Nat} {a b : Na} (iha : EPc cx a) (ihb : EPc cx b) : EPc
   split at h
   · rename_i hc; cases h
     exact allC_binX (CQ_consts cx) _ hc.2.2 (iha _ _ _ _ h1) (ihb _ _ _ _ h2)
+  · cases h
+
+theorem nat_case_c {op : Nat} {a b : Na} (iha : EPc cx a) (ihb : EPc cx b) : EPc cx (.nat op a b) := by
+  intro bs exp x os h
+  simp only [emit, bind, Option.bind] at h
+  rcases h1 : emit cx bs (some .nt) a with _ | ⟨xa, sa⟩ <;> rw [h1] at h <;> simp only at h
+  · cases h
+  rcases h2 : emit cx bs (some .nt) b with _ | ⟨xb, sb⟩ <;> rw [h2] at h <;> simp only at h
+  · cases h
+  split at h
+  · rename_i hc; cases h
+    exact allC_binN (CQ_consts cx) _ hc.2.2 (iha _ _ _ _ h1) (ihb _ _ _ _ h2)
   · cases h
 
 theorem ite_case_c {c : Nat} {a b t e : Na} (iha : EPc cx a) (ihb : EPc cx b) (iht : EPc cx t)
@@ -545,6 +572,7 @@ theorem emit_cq : ∀ e : Na, EPc cx e
   | .const v => const_case_c v
   | .loc sl w => loc_case_c sl w
   | .bin _ a b => bin_case_c (emit_cq a) (emit_cq b)
+  | .nat _ a b => nat_case_c (emit_cq a) (emit_cq b)
   | .ite _ a b t e => ite_case_c (emit_cq a) (emit_cq b) (emit_cq t) (emit_cq e)
   | .letE _ _ _ v b => let_case_c (emit_cq v) (emit_cq b)
   | .pair [a, b] => pair_case_c (emit_cq a) (emit_cq b)
@@ -561,6 +589,7 @@ theorem emit_cq : ∀ e : Na, EPc cx e
   | .cont (.const v) => cont_case_c (emit_cq _) (fun _ h => by cases h)
   | .cont (.loc s w) => cont_case_c (emit_cq _) (fun _ h => by cases h)
   | .cont (.bin o a b) => cont_case_c (emit_cq _) (fun _ h => by cases h)
+  | .cont (.nat o a b) => cont_case_c (emit_cq _) (fun _ h => by cases h)
   | .cont (.ite c a b t e) => cont_case_c (emit_cq _) (fun _ h => by cases h)
   | .cont (.letE pr s w v b) => cont_case_c (emit_cq _) (fun _ h => by cases h)
   | .cont (.call i as) => cont_case_c (emit_cq _) (fun _ h => by cases h)
@@ -782,6 +811,7 @@ def nsc (cx : ExprSpec.Cx) : Na → Bool
   | .const _ => true
   | .loc _ _ => true
   | .bin _ a b => nsc cx a && nsc cx b
+  | .nat _ a b => nsc cx a && nsc cx b
   | .ite _ a b t e => nsc cx a && nsc cx b && nsc cx t && nsc cx e
   | .letE _ _ _ v b => nsc cx v && nsc cx b
   | .pair cs => nscL cx cs
@@ -913,6 +943,22 @@ theorem sk_binX (op : Nat) (hop : OpTab.OpOk op) {a b : X} {d : Nat} (ha : selfO
   have hh_instOfNatNat : ("instOfNatNat" != nS) = true := hN "instOfNatNat" (by decide)
   have hh_UInt64_instOfNat : ("UInt64.instOfNat" != nS) = true := hN "UInt64.instOfNat" (by decide)
   op_cases hop <;> simp (maxDischargeDepth := 60) [binX, ExprSpec.apps, selfOk_app, selfOk_c, *]
+
+theorem sk_binN (op : Nat) (hop : NatOp op) {a b : X} {d : Nat} (ha : selfOk nS cj a d = true) (hb : selfOk nS cj b d = true) :
+    selfOk nS cj (binN op a b) d = true := by
+  have hN1 : ("Nat" != nS) = true := hN _ (by decide)
+  have a1 : ("HAdd.hAdd" != nS) = true := hN _ (by decide); have a2 : ("instHAdd" != nS) = true := hN _ (by decide)
+  have a3 : ("instAddNat" != nS) = true := hN _ (by decide)
+  have b1 : ("HSub.hSub" != nS) = true := hN _ (by decide); have b2 : ("instHSub" != nS) = true := hN _ (by decide)
+  have b3 : ("instSubNat" != nS) = true := hN _ (by decide)
+  have c1 : ("HMul.hMul" != nS) = true := hN _ (by decide); have c2 : ("instHMul" != nS) = true := hN _ (by decide)
+  have c3 : ("instMulNat" != nS) = true := hN _ (by decide)
+  have d1 : ("HDiv.hDiv" != nS) = true := hN _ (by decide); have d2 : ("instHDiv" != nS) = true := hN _ (by decide)
+  have d3 : ("Nat.instDiv" != nS) = true := hN _ (by decide)
+  have e1 : ("HMod.hMod" != nS) = true := hN _ (by decide); have e2 : ("instHMod" != nS) = true := hN _ (by decide)
+  have e3 : ("Nat.instMod" != nS) = true := hN _ (by decide)
+  rcases hop with rfl | rfl | rfl | rfl | rfl <;>
+    simp (maxDischargeDepth := 60) [binN, binName, ExprSpec.apps, selfOk_app, selfOk_c, *]
 
 theorem sk_iteC (r : Sh) (n : Bool) (cmp : Nat) {a b t e : X} {d : Nat} (ha : selfOk nS cj a d = true)
     (hb : selfOk nS cj b d = true) (ht : selfOk nS cj t d = true) (he : selfOk nS cj e d = true) :
@@ -1119,6 +1165,19 @@ theorem bin_case_s {op : Nat} {a b : Na} (iha : EPs cx a) (ihb : EPs cx b) : EPs
   split at h
   · rename_i hc; cases h
     exact sk_binX hN _ hc.2.2 (iha hn.1 _ _ _ _ _ hbs h1) (ihb hn.2 _ _ _ _ _ hbs h2)
+  · cases h
+
+theorem nat_case_s {op : Nat} {a b : Na} (iha : EPs cx a) (ihb : EPs cx b) : EPs cx (.nat op a b) := by
+  intro hn bs d exp x os hbs h
+  simp only [nsc, Bool.and_eq_true] at hn
+  simp only [emit, bind, Option.bind] at h
+  rcases h1 : emit cx bs (some .nt) a with _ | ⟨xa, sa⟩ <;> rw [h1] at h <;> simp only at h
+  · cases h
+  rcases h2 : emit cx bs (some .nt) b with _ | ⟨xb, sb⟩ <;> rw [h2] at h <;> simp only at h
+  · cases h
+  split at h
+  · rename_i hc; cases h
+    exact sk_binN hN _ hc.2.2 (iha hn.1 _ _ _ _ _ hbs h1) (ihb hn.2 _ _ _ _ _ hbs h2)
   · cases h
 
 theorem ite_case_s {c : Nat} {a b t e : Na} (iha : EPs cx a) (ihb : EPs cx b) (iht : EPs cx t)
@@ -1409,6 +1468,7 @@ theorem emit_sk : ∀ e : Na, EPs cx e
   | .const v => const_case_s hN v
   | .loc sl w => loc_case_s sl w
   | .bin _ a b => bin_case_s hN (emit_sk a) (emit_sk b)
+  | .nat _ a b => nat_case_s hN (emit_sk a) (emit_sk b)
   | .ite _ a b t e => ite_case_s hN (emit_sk a) (emit_sk b) (emit_sk t) (emit_sk e)
   | .letE _ _ _ v b => let_case_s hN (emit_sk v) (emit_sk b)
   | .pair [a, b] => pair_case_s hN (emit_sk a) (emit_sk b)
@@ -1425,6 +1485,7 @@ theorem emit_sk : ∀ e : Na, EPs cx e
   | .cont (.const v) => cont_case_s (emit_sk _) (fun _ h => by cases h)
   | .cont (.loc s w) => cont_case_s (emit_sk _) (fun _ h => by cases h)
   | .cont (.bin o a b) => cont_case_s (emit_sk _) (fun _ h => by cases h)
+  | .cont (.nat o a b) => cont_case_s (emit_sk _) (fun _ h => by cases h)
   | .cont (.ite c a b t e) => cont_case_s (emit_sk _) (fun _ h => by cases h)
   | .cont (.letE pr s w v b) => cont_case_s (emit_sk _) (fun _ h => by cases h)
   | .cont (.call i as) => cont_case_s (emit_sk _) (fun _ h => by cases h)

@@ -115,15 +115,16 @@ theorem lift {a b T : Expr} (c : Conv NanoLDen.tab NanoLDen.eqs thmsG [] a b T) 
   TabMono.conv_mono2 htabE heqsE (Conv.mono hG c)
 
 theorem bin_add {vs : List ExprSpec.V} {ls : List Nat} {t1 t2 t3 i a b : X} {x y : UInt64}
-    (ha : GenR.R M φ encB o kf thms vs a (.w x)) (hb' : GenR.R M φ encB o kf thms vs b (.w y)) :
+    (ha : GenR.R M φ encB o kf thms vs a (.w x)) (hb' : GenR.R M φ encB o kf thms vs b (.w y))
+    (hw : ∀ k s, xsh (sigOf o) k (vs.map valSh) a = some s → s = .uw) :
     GenR.R M φ encB o kf thms vs (ExprSpec.apps (.c "HAdd.hAdd" ls) [t1, t2, t3, i, a, b]) (.w (x + y)) := by
   refine R_spine_intro (by decide) (fun hfl sh hnc hx d j haux ρ => ?_)
   cases kf with
   | zero => simp [xsh] at hx
   | succ k =>
-    rw [xsh_apps] at hx
-    simp [xshApp, Bridge.Real.NanoTiny.spine_c, binInst] at hx
-    obtain ⟨⟨rfl, rfl, rfl, rfl, rfl, hax, hbx⟩, -⟩ := hx
+    obtain ⟨i1, j1, hij, e1, e2, e3, e4, e5, hax, hbx⟩ := xsh_binU (by decide) hx (hw k)
+    simp only [binInst, Option.some.injEq, Prod.mk.injEq] at hij
+    obtain ⟨rfl, rfl⟩ := hij; subst e1 e2 e3 e4 e5
     simp [ExprSpec.apps, noNC, U, outside] at hnc
     obtain ⟨q1, q2, q3, q4, pa, pb, hsp⟩ : ∃ q1 q2 q3 q4 pa pb, spArgs j (.c "HAdd.hAdd" [0, 0, 0]) [U, U, U, ExprSpec.apps (.c "instHAdd" [0]) [U, .c "instAddUInt64" []], a, b] =
         [(U, q1), (U, q2), (U, q3), (ExprSpec.apps (.c "instHAdd" [0]) [U, .c "instAddUInt64" []], q4), (a, pa), (b, pb)] := ⟨_, _, _, _, _, _, rfl⟩
@@ -158,15 +159,16 @@ theorem bin_add {vs : List ExprSpec.V} {ls : List Nat} {t1 t2 t3 i a b : X} {x y
       simpa [encV, hz] using d2
 
 theorem bin_mul {vs : List ExprSpec.V} {ls : List Nat} {t1 t2 t3 i a b : X} {x y : UInt64}
-    (ha : GenR.R M φ encB o kf thms vs a (.w x)) (hb' : GenR.R M φ encB o kf thms vs b (.w y)) :
+    (ha : GenR.R M φ encB o kf thms vs a (.w x)) (hb' : GenR.R M φ encB o kf thms vs b (.w y))
+    (hw : ∀ k s, xsh (sigOf o) k (vs.map valSh) a = some s → s = .uw) :
     GenR.R M φ encB o kf thms vs (ExprSpec.apps (.c "HMul.hMul" ls) [t1, t2, t3, i, a, b]) (.w (x * y)) := by
   refine R_spine_intro (by decide) (fun hfl sh hnc hx d j haux ρ => ?_)
   cases kf with
   | zero => simp [xsh] at hx
   | succ k =>
-    rw [xsh_apps] at hx
-    simp [xshApp, Bridge.Real.NanoTiny.spine_c, binInst] at hx
-    obtain ⟨⟨rfl, rfl, rfl, rfl, rfl, hax, hbx⟩, -⟩ := hx
+    obtain ⟨i1, j1, hij, e1, e2, e3, e4, e5, hax, hbx⟩ := xsh_binU (by decide) hx (hw k)
+    simp only [binInst, Option.some.injEq, Prod.mk.injEq] at hij
+    obtain ⟨rfl, rfl⟩ := hij; subst e1 e2 e3 e4 e5
     simp [ExprSpec.apps, noNC, U, outside] at hnc
     obtain ⟨q1, q2, q3, q4, pa, pb, hsp⟩ : ∃ q1 q2 q3 q4 pa pb, spArgs j (.c "HMul.hMul" [0, 0, 0]) [U, U, U, ExprSpec.apps (.c "instHMul" [0]) [U, .c "instMulUInt64" []], a, b] =
         [(U, q1), (U, q2), (U, q3), (ExprSpec.apps (.c "instHMul" [0]) [U, .c "instMulUInt64" []], q4), (a, pa), (b, pb)] := ⟨_, _, _, _, _, _, rfl⟩
@@ -201,15 +203,16 @@ theorem bin_mul {vs : List ExprSpec.V} {ls : List Nat} {t1 t2 t3 i a b : X} {x y
       simpa [encV, hz] using d2
 
 theorem bin_sub {vs : List ExprSpec.V} {ls : List Nat} {t1 t2 t3 i a b : X} {x y : UInt64}
-    (ha : GenR.R M φ encB o kf thms vs a (.w x)) (hb' : GenR.R M φ encB o kf thms vs b (.w y)) :
+    (ha : GenR.R M φ encB o kf thms vs a (.w x)) (hb' : GenR.R M φ encB o kf thms vs b (.w y))
+    (hw : ∀ k s, xsh (sigOf o) k (vs.map valSh) a = some s → s = .uw) :
     GenR.R M φ encB o kf thms vs (ExprSpec.apps (.c "HSub.hSub" ls) [t1, t2, t3, i, a, b]) (.w (x - y)) := by
   refine R_spine_intro (by decide) (fun hfl sh hnc hx d j haux ρ => ?_)
   cases kf with
   | zero => simp [xsh] at hx
   | succ k =>
-    rw [xsh_apps] at hx
-    simp [xshApp, Bridge.Real.NanoTiny.spine_c, binInst] at hx
-    obtain ⟨⟨rfl, rfl, rfl, rfl, rfl, hax, hbx⟩, -⟩ := hx
+    obtain ⟨i1, j1, hij, e1, e2, e3, e4, e5, hax, hbx⟩ := xsh_binU (by decide) hx (hw k)
+    simp only [binInst, Option.some.injEq, Prod.mk.injEq] at hij
+    obtain ⟨rfl, rfl⟩ := hij; subst e1 e2 e3 e4 e5
     simp [ExprSpec.apps, noNC, U, outside] at hnc
     obtain ⟨q1, q2, q3, q4, pa, pb, hsp⟩ : ∃ q1 q2 q3 q4 pa pb, spArgs j (.c "HSub.hSub" [0, 0, 0]) [U, U, U, ExprSpec.apps (.c "instHSub" [0]) [U, .c "instSubUInt64" []], a, b] =
         [(U, q1), (U, q2), (U, q3), (ExprSpec.apps (.c "instHSub" [0]) [U, .c "instSubUInt64" []], q4), (a, pa), (b, pb)] := ⟨_, _, _, _, _, _, rfl⟩

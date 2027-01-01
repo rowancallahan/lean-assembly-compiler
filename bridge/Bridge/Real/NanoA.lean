@@ -18,14 +18,20 @@ def outA (inp : List UInt8) : UInt8 := ((inp.getD 0 0).toUInt64 * 3 + 7).toUInt8
 /-- a six-argument spine at a level-polymorphic head can only be a `bin` -/
 theorem ev_bin6 {P : Prog} {env : List V} {n : String} {ls : List Nat} (hls : ls ≠ []) {t1 t2 t3 i a b : X} {r : V}
     (h : Ev P env (apps (.c n ls) [t1, t2, t3, i, a, b]) r) :
-    ∃ x y z, binV n x y = some z ∧ Ev P env a (.w x) ∧ Ev P env b (.w y) ∧ r = .w z := by
+    (∃ x y z, binV n x y = some z ∧ Ev P env a (.w x) ∧ Ev P env b (.w y) ∧ r = .w z) ∨
+    (∃ x y z, binNV n x y = some z ∧ Ev P env a (.n x) ∧ Ev P env b (.n y) ∧ r = .n z) := by
   generalize he : apps (.c n ls) [t1, t2, t3, i, a, b] = e at h
   cases h with
   | bin hb ha hc =>
     obtain ⟨rfl, -, h3⟩ := apps_c_inj he
     simp only [List.cons.injEq] at h3
     obtain ⟨-, -, -, -, rfl, rfl, -⟩ := h3
-    exact ⟨_, _, _, hb, ha, hc, rfl⟩
+    exact .inl ⟨_, _, _, hb, ha, hc, rfl⟩
+  | binN hb ha hc =>
+    obtain ⟨rfl, -, h3⟩ := apps_c_inj he
+    simp only [List.cons.injEq] at h3
+    obtain ⟨-, -, -, -, rfl, rfl, -⟩ := h3
+    exact .inr ⟨_, _, _, hb, ha, hc, rfl⟩
   | prim => exact absurd (apps_c_inj he).2.1 hls
   | call => exact absurd (apps_c_inj he).2.1 hls
   | nil => cases he
@@ -46,8 +52,10 @@ theorem lookup_rd : (progOf oA).lookup "rd" = none := by
 
 theorem ev_add {inp : List UInt8} {r : V} (h : Ev (progOf oA) [.l inp] addX r) :
     r = .w ((inp.getD 0 0).toUInt64 * 3 + 7) := by
-  obtain ⟨x, y, z, hb, ha, hc, rfl⟩ := ev_bin6 (by simp) h
-  obtain ⟨x', y', z', hb', ha', hc', hx⟩ := ev_bin6 (by simp) ha
+  rcases ev_bin6 (by simp) h with ⟨x, y, z, hb, ha, hc, rfl⟩ | ⟨x, y, z, -, -, hc, -⟩
+  rotate_left; · exact absurd (ev_litU 7 hc) (by simp)
+  rcases ev_bin6 (by simp) ha with ⟨x', y', z', hb', ha', hc', hx⟩ | ⟨x', y', z', -, -, hc', -⟩
+  rotate_left; · exact absurd (ev_litU 3 hc') (by simp)
   have e1 := ev_rdG lookup_rd ha'; have e2 := ev_litU 3 hc'; have e3 := ev_litU 7 hc
   simp only [V.w.injEq] at e1 e2 e3 hx; subst e1 e2 e3 hx
   simp [binV] at hb hb'; rw [← hb, ← hb']; rfl

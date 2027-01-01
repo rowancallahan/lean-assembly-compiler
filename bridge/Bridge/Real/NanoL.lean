@@ -39,6 +39,7 @@ theorem ev_rdG {P : Prog} (hP : P.lookup "rd" = none) {inp : List UInt8} {r : V}
   | litU => rw [hk] at he; exact absurd (apps_c_inj he).1 (by simp)
   | litN => rw [hk] at he; exact absurd (apps_c_inj he).1 (by simp)
   | bin => rw [hk] at he; exact absurd (apps_c_inj he).2.2 (by simp)
+  | binN => rw [hk] at he; exact absurd (apps_c_inj he).2.2 (by simp)
   | iteT => rw [hk] at he; exact absurd (apps_c_inj he).1 (by simp)
   | iteF => rw [hk] at he; exact absurd (apps_c_inj he).1 (by simp)
   | mk => rw [hk] at he; exact absurd (apps_c_inj he).1 (by simp)

@@ -358,30 +358,36 @@ theorem sc_N_key (sig : String → Option (List Sh × Sh)) (hsig : sig "ite" = n
       exact ih d j Γ x sx hsx (ha x hx)
     cases hbi : binInst n with
     | some q =>
-      obtain ⟨i, j⟩ := q
       rw [hbi] at hx; dsimp only at hx
       have hne : n ≠ "Prod.casesOn" ∧ n ≠ "ite" :=
         ⟨fun h => by subst h; simp [binInst] at hbi, fun h => by subst h; simp [binInst] at hbi⟩
       rcases as with _ | ⟨t1, _ | ⟨t2, _ | ⟨t3, _ | ⟨inst, _ | ⟨a, _ | ⟨b, _ | ⟨_, _⟩⟩⟩⟩⟩⟩⟩ <;>
         (try (dsimp only at hx; cases hx; done))
       dsimp only at hx
-      by_cases hc : ls = [0, 0, 0] ∧ t1 = U ∧ t2 = U ∧ t3 = U ∧ inst = ExprSpec.apps (.c i [0]) [U, .c j []] ∧
-          xsh sig k Γ a = some .uw ∧ xsh sig k Γ b = some .uw
+      split at hx
+      rotate_left; · cases hx
+      rename_i s' i j ho
+      have hty : ∀ i, sc Γ.length (N d i Γ t1) = true := fun i => by
+        rcases opSh_cases ho with ⟨rfl, -, -⟩ | ⟨rfl, -, -⟩ <;> simp [N, sc, ExprSpec.U]
+      by_cases hc : ls = [0, 0, 0] ∧ t2 = t1 ∧ t3 = t1 ∧ inst = ExprSpec.apps (.c i [0]) [t1, .c j []] ∧
+          xsh sig k Γ a = some s' ∧ xsh sig k Γ b = some s'
       · intro j0
         refine sc_N_apps d Γ _ _ _ 6 _ rfl (.inr hne) ?_ j0
         intro x hx' j'
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hx'
         rcases hx' with rfl | rfl | rfl | rfl | rfl | rfl
-        · rw [hc.2.1]; simp [N, sc, ExprSpec.U]
-        · rw [hc.2.2.1]; simp [N, sc, ExprSpec.U]
-        · rw [hc.2.2.2.1]; simp [N, sc, ExprSpec.U]
-        · rw [hc.2.2.2.2.1]
+        · exact hty _
+        · rw [hc.2.1]; exact hty _
+        · rw [hc.2.2.1]; exact hty _
+        · rw [hc.2.2.2.1]
           refine sc_N_apps d Γ _ _ _ 2 _ rfl (.inl (by simp)) ?_ j'
           intro y hy j''
           simp only [List.mem_cons, List.not_mem_nil, or_false] at hy
-          rcases hy with rfl | rfl <;> simp [N, sc, ExprSpec.U]
-        · exact ih d j' Γ _ _ hc.2.2.2.2.2.1 (ha _ (by simp))
-        · exact ih d j' Γ _ _ hc.2.2.2.2.2.2 (ha _ (by simp))
+          rcases hy with rfl | rfl
+          · exact hty _
+          · simp [N, sc]
+        · exact ih d j' Γ _ _ hc.2.2.2.2.1 (ha _ (by simp))
+        · exact ih d j' Γ _ _ hc.2.2.2.2.2 (ha _ (by simp))
       · rw [ite_eq_right hc] at hx; cases hx
     | none =>
       rw [hbi] at hx; dsimp only at hx

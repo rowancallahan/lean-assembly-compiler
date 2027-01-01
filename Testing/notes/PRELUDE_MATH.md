@@ -17,7 +17,7 @@ There are two preludes, and only the first is visible to programs.
    uses must be one of its own defs. There is no import or include mechanism: a program is one list of defs.
 2. **The model prelude** `Testing/denotes_real/tinyg.ndjson`: lean4export of `TinyG.lean`, 2,892 constants (the
    Lean core closure of the nano prelude, plus the equations the bridge evaluates with: `br_add64`, `ite_lt_gen`,
-   …). `check_prelude.sh` pins its sha256 (`f5f477aa…`) and the count 2892, and runs `CheckPrelude.lean`: con-leche
+   …). `check_prelude.sh` pins its sha256 (`b3d8d7fa…`) and the count 2895, and runs `CheckPrelude.lean`: con-leche
    `.verified` accepts `closePre tinyg` (`PreludeOk.acc`) and `PreOk pre = true` (`PreludeOk.ok`). That is the
    one external run behind the headline (Testing/TRUST.md "THE ONE CHECK").
    * `Close.PreludeOk` (bridge/Bridge/Close/Final.lean:349) = `acc` ∧ `ok`; a hypothesis of `Joint.nano_theorem`.
