@@ -48,7 +48,7 @@ def skipBlank : List UInt8 → List UInt8
   | c :: l => if c = 32 ∨ c = 9 then skipBlank l else c :: l
   | [] => []
 /-- what can stand around a pattern, as `/` does -/
-def fenceC (c : UInt8) : Bool := !wordC c && 32 < c && c != 92
+def fenceC (c : UInt8) : Bool := c != 0 && c != 10 && c != 92
 /-- before these a backslash changes the meaning in a pattern: ( ) { } | * + ? < > . [ ] ^ $ and the two quotes -/
 def magicC (c : UInt8) : Bool := [40, 41, 42, 43, 123, 124, 125, 63, 60, 62, 46, 91, 93, 94, 36, 39, 96].contains c
 /-- a place in a pattern: outside of `[ ]`, at its start, in it, in a `[: :]`, `[. .]` or `[= =]` with this sign -/
@@ -66,7 +66,7 @@ def upTo (z : UInt8) : Spot → List UInt8 → Option (List UInt8 × List UInt8)
   | .out, c :: d :: l =>
     if c = 10 then none else
     if c = z then some ([], d :: l) else
-    if c = 92 then (if d = z ∧ magicC z then none else keep [c, d] (upTo z .out l)) else
+    if c = 92 then (if d = z ∧ (magicC z ∨ wordC z) then none else keep [c, d] (upTo z .out l)) else
     if c = 91 then (if d = 94 then keep [c, d] (upTo z .start l) else keep [c] (upTo z .start (d :: l))) else keep [c] (upTo z .out (d :: l))
   | .name e, c :: d :: l =>
     if c = 10 then none else if c = e ∧ d = 93 then keep [c, d] (upTo z .set l) else keep [c] (upTo z (.name e) (d :: l))
@@ -108,7 +108,7 @@ def newAt (z : UInt8) : List UInt8 → Option (List New × List UInt8)
     if c = 10 then none else if c = z then some ([], l) else
     if c = 92 then (match l with
       | [] => none
-      | d :: l => if groupC d then (newAt z l).map fun r => (.group (d.toNat - 48) :: r.1, r.2) else match plainC d with
+      | d :: l => if d = z ∧ wordC z then none else if groupC d then (newAt z l).map fun r => (.group (d.toNat - 48) :: r.1, r.2) else match plainC d with
         | none => none
         | some b => (newAt z l).map fun r => (.byte b :: r.1, r.2)) else
     (newAt z l).map fun r => ((if c = 38 then .whole else .byte c) :: r.1, r.2)

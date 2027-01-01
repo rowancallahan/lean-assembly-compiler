@@ -29,6 +29,7 @@ theorem blanks_at {x j i l} (h : At x j i l) : At x j (blanks (len' x) x i) (ski
 theorem fence_eq (c : UInt8) : (fence c.toUInt64 == 0) = !fenceC c := by revert c; exact allBytes (by decide)
 theorem magic_eq (c : UInt8) : (magic c.toUInt64 == 1) = magicC c := by revert c; exact allBytes (by decide)
 /-! ### Up to the next `z` -/
+theorem wordByte1_eq (c : UInt8) : (wordByte c.toUInt64 == 1) = wordC c := by revert c; exact allBytes (by decide)
 def Spot.code : Spot → UInt64
   | .out => 0
   | .start => 1
@@ -80,7 +81,7 @@ theorem patEnd_eq {x j} (z : UInt8) (hz : fenceC z = true) (n : Nat) : ∀ (s : 
       have two := fun s hs => (ih s (i + 2) l k2 (by simp at hn; omega) hs).keep (i := i) (p := [c, d]) k5
       have hc0 : (c.toUInt64 == 0) = false := ne0 h3
       have hd0 : (d.toUInt64 == 0) = false := ne0 k3
-      simp only [patEnd, h1, k1, hc0, hd0, Bool.false_or, magic_eq, is8 10 10 rfl, is8 92 92 rfl, is8 91 91 rfl, is8 94 94 rfl, is8 93 93 rfl, is8 47 47 rfl, is8 46 46 rfl, is8 58 58 rfl, is8 61 61 rfl, is8 z.toUInt64 z rfl, bne]
+      simp only [patEnd, h1, k1, hc0, hd0, Bool.false_or, magic_eq, wordByte1_eq, is8 10 10 rfl, is8 92 92 rfl, is8 91 91 rfl, is8 94 94 rfl, is8 93 93 rfl, is8 47 47 rfl, is8 46 46 rfl, is8 58 58 rfl, is8 61 61 rfl, is8 z.toUInt64 z rfl, bne]
       by_cases q : c = 10
       · subst q; rw [if_pos (by decide)]; cases s <;> exact rfl
       · rw [if_neg (by simpa using q)]
@@ -92,7 +93,7 @@ theorem patEnd_eq {x j} (z : UInt8) (hz : fenceC z = true) (n : Nat) : ∀ (s : 
           · rw [if_neg (by simpa using q1), if_neg q1]
             by_cases q2 : c = 92
             · rw [if_pos (by simpa using q2), if_pos q2]
-              by_cases q3 : d = z ∧ magicC z = true
+              by_cases q3 : d = z ∧ (magicC z = true ∨ wordC z = true)
               · rw [if_pos (by simpa using q3), if_pos q3]; exact rfl
               · rw [if_neg (by simpa using q3), if_neg q3]; exact two .out trivial
             · rw [if_neg (by simpa using q2), if_neg q2]
@@ -385,7 +386,12 @@ theorem newEnd_eq {x j} (z : UInt8) (hz : fenceC z = true) (n : Nat) : ∀ (i : 
           obtain ⟨p1, p2⟩ := plain_eq d
           obtain ⟨u1, u2⟩ := group_sign d
           have := ih (i + 2) l k2 (by simp at hn; omega)
-          simp only [k1, p1, u1]
+          have esc : (d.toUInt64 == z.toUInt64 && wordByte z.toUInt64 == 1) = decide (d = z ∧ wordC z = true) := by
+            rw [is8 z.toUInt64 z rfl, wordByte1_eq, Bool.decide_and, Bool.decide_eq_true]
+          simp only [k1, p1, u1, esc]
+          by_cases qz : d = z ∧ wordC z = true
+          · simp only [if_pos qz, decide_eq_true qz, Bool.or_true, if_true]
+          simp only [if_neg qz, decide_eq_false qz, Bool.or_false]
           cases gd : groupC d with
           | true =>
             simp only [if_true, show (oneIf true == 0) = false from rfl, Bool.false_and, Bool.false_eq_true, if_false]

@@ -9,8 +9,8 @@ def flag (x : List UInt8) (c : UInt64) (b : Buf) : UInt64 := flagIn (len' x) c 0
 def blanks : Nat → List UInt8 → UInt64 → UInt64
   | 0, x, i => i
   | n + 1, x, i => if rd x i == 32 || rd x i == 9 then blanks n x (i + 1) else i
--- 1 if c can stand around a pattern: no letter, digit, `_`, blank, newline or backslash
-def fence (c : UInt64) : UInt64 := if wordByte c == 1 || c < 33 || c == 92 then 0 else 1
+-- 1 if c can stand around a pattern: any byte but a newline or a backslash
+def fence (c : UInt64) : UInt64 := if c == 0 || c == 10 || c == 92 then 0 else 1
 -- 1 if a backslash before c changes what c means in a pattern: ( ) { } | + ? < > . * [ ] ^ $ ' and the other quote
 def magic (c : UInt64) : UInt64 := if 40 ≤ c && c ≤ 43 || 123 ≤ c && c ≤ 125 || c == 63 || c == 60 || c == 62 || c == 46 || c == 91 || c == 93 || c == 94 || c == 36 || c == 39 || c == 96 then 1 else 0
 -- where the next z is that ends a pattern, 0 if there is none. s: 0 outside of [ ], 1 at its start, 2 in it, else in [. .], [= =] or [: :] with this sign
@@ -22,7 +22,7 @@ def patEnd : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
     let d : UInt64 := rd x (i + 1)
     if s == 0 then
       if c == z then i else
-      if c == 92 then (if d == 0 || d == z && magic z == 1 then 0 else patEnd n x z 0 (i + 2)) else
+      if c == 92 then (if d == 0 || d == z && (magic z == 1 || wordByte z == 1) then 0 else patEnd n x z 0 (i + 2)) else
       if c == 91 then (if d == 94 then patEnd n x z 1 (i + 2) else patEnd n x z 1 (i + 1)) else patEnd n x z 0 (i + 1)
     else if 2 < s then (if c == s && d == 93 then patEnd n x z 2 (i + 2) else patEnd n x z s (i + 1))
     else if c == 93 && s == 2 then patEnd n x z 0 (i + 1)
@@ -73,7 +73,7 @@ def newEnd : Nat → List UInt8 → UInt64 → UInt64 → UInt64
   | n + 1, x, z, i =>
     let c : UInt64 := rd x i
     if c == 0 || c == 10 then 0 else if c == z then i else
-    if c == 92 then (if groupSign (rd x (i + 1)) == 0 && plainOf (rd x (i + 1)) == 256 then 0 else newEnd n x z (i + 2)) else newEnd n x z (i + 1)
+    if c == 92 then (if groupSign (rd x (i + 1)) == 0 && plainOf (rd x (i + 1)) == 256 || rd x (i + 1) == z && wordByte z == 1 then 0 else newEnd n x z (i + 2)) else newEnd n x z (i + 1)
 -- 1 if the pattern that ends before h has all groups that the new text i .. e - 1 speaks of
 def groupsThere : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → Buf → UInt64
   | 0, x, h, i, e, b => 0
