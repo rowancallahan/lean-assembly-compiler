@@ -4,7 +4,7 @@
     Testing/programs/cli/build.sh OUT
     Testing/notes/posix/suites.py OUT WORK --write     # WORK outside the repository; makes this file
 
-Tools of commit a0ada9d32. toybox 887dc6590e76 (0BSD), busybox 371fe9f71d44 (GPL-2.0): the runner fetches both; none of their files is here.
+Tools of commit 64be1f9c2. toybox 887dc6590e76 (0BSD), busybox 371fe9f71d44 (GPL-2.0): the runner fetches both; none of their files is here.
 Every case runs three times: ours, this machine's (Ubuntu 24.04), the suite's own (built from the same commit). All with `LC_ALL=C` and `USER=root`, without `POSIXLY_CORRECT`.
 "right" is the suite's own verdict: toybox compares stdout, busybox stdout or, for the one-file cases, the exit status. A case that passes can still differ from POSIX; no suite looks at it.
 
@@ -67,7 +67,7 @@ Tools built from a changed copy of the source, then the runner run as usual:
 | printf | toybox | 47 | 36 | 0 | 0 | 11 | 0 | 0 | 0 | 0 | 47 | 47 |
 | printf | busybox | 24 | 10 | 0 | 0 | 13 | 1 | 0 | 0 | 0 | 20 | 24 |
 | sed | toybox | 111 | 69 | 8 | 8 | 31 | 1 | 1 | 1 | 0 | 105 | 110 |
-| sed | busybox | 96 | 57 | 7 | 6 | 27 | 2 | 3 | 0 | 0 | 93 | 93 |
+| sed | busybox | 96 | 57 | 6 | 6 | 28 | 2 | 3 | 0 | 0 | 93 | 93 |
 | sort | toybox | 32 | 22 | 0 | 0 | 10 | 0 | 0 | 0 | 0 | 26 | 32 |
 | sort | busybox | 25 | 19 | 0 | 0 | 5 | 0 | 1 | 0 | 0 | 25 | 25 |
 | strings | toybox | 13 | 9 | 0 | 0 | 4 | 0 | 0 | 0 | 0 | 13 | 13 |
@@ -90,7 +90,7 @@ Tools built from a changed copy of the source, then the runner run as usual:
 | uuencode | busybox | 19 | 18 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 19 | 19 |
 | wc | toybox | 25 | 10 | 0 | 0 | 12 | 3 | 0 | 0 | 0 | 21 | 25 |
 | wc | busybox | 5 | 4 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 5 | 5 |
-| total |  | 1484 | 912 | 80 | 37 | 357 | 44 | 90 | 1 | 6 | 1366 | 1474 |
+| total |  | 1484 | 912 | 79 | 37 | 358 | 44 | 90 | 1 | 6 | 1366 | 1474 |
 
 ## The files counted
 Calls of a testing function in the text, against cases that ran (a loop gives more than one):
@@ -191,8 +191,7 @@ Calls of a testing function in the text, against cases that ran (a loop gives mo
 
 - awk: no -f: "Specify the pathname of the file progfile containing an awk program." (these pass when the program is given as an argument) — busybox/awk.tests:373, toybox/awk.test:159, toybox/awk.test:164, toybox/awk.test:169, toybox/awk.test:182, toybox/awk.test:188, toybox/awk.test:192, toybox/awk.test:196, toybox/awk.test:200, toybox/awk.test:206, toybox/awk.test:209, toybox/awk.test:221, toybox/awk.test:224, toybox/awk.test:228, toybox/awk.test:236, toybox/awk.test:239, toybox/awk.test:243, toybox/awk.test:247, toybox/awk.test:250, toybox/awk.test:255, toybox/awk.test:279, toybox/awk.test:283, toybox/awk.test:291, toybox/awk.test:294, toybox/awk.test:300, toybox/awk.test:312, toybox/awk.test:316, toybox/awk.test:325, toybox/awk.test:331, toybox/awk.test:334, toybox/awk.test:337, toybox/awk.test:340, toybox/awk.test:345, toybox/awk.test:358, toybox/awk.test:361, toybox/awk.test:366, toybox/awk.test:403, toybox/awk.test:410
 - awk: whole numbers only: "All arithmetic shall follow the semantics of floating-point arithmetic" — busybox/awk.tests:484, toybox/awk.test:270, toybox/awk.test:349
-- sed: no -f: "Add the editing commands in the file script_file to the end of the script of editing commands." — busybox/sed.tests:117
-- grep: no -f: "Read one or more patterns from the file named by the pathname pattern_file." — toybox/grep.test:234
+- grep: 10332 patterns from -f are more than the room for patterns: refused — toybox/grep.test:234
 
 ## (b) their extension, or left open by POSIX
 
@@ -214,6 +213,7 @@ Calls of a testing function in the text, against cases that ran (a loop gives mo
 - printf %f %g: "The a, A, e, E, f, F, g, and G conversion specifiers need not be supported." — busybox/printf.tests:111, busybox/printf.tests:42, busybox/printf.tests:47, busybox/printf.tests:52, busybox/printf.tests:57, busybox/printf.tests:62, toybox/printf.test:52, toybox/printf.test:60
 - printf: the case wants the wording of their own messages — busybox/printf.tests:128, busybox/printf.tests:136, busybox/printf.tests:141
 - printf: length modifiers and * (not in the format notation of POSIX) — busybox/printf.tests:146, busybox/printf.tests:67, busybox/printf.tests:72, busybox/printf.tests:77
+- sed: a NUL byte in a script file is refused (POSIX: a script is a text file) — busybox/sed.tests:117
 - sed: one-line a, i, c, or their text on the command's line (POSIX: a\ and a newline) — busybox/sed.tests:134, busybox/sed.tests:136, busybox/sed.tests:140, busybox/sed.tests:155, busybox/sed.tests:254, busybox/sed.tests:264, busybox/sed.tests:276, busybox/sed.tests:285, busybox/sed.tests:42, busybox/sed.tests:90, toybox/sed.test:108, toybox/sed.test:112, toybox/sed.test:119, toybox/sed.test:139, toybox/sed.test:154, toybox/sed.test:67, toybox/sed.test:73, toybox/sed.test:75, toybox/sed.test:81, toybox/sed.test:82
 - sed -i -s -z --version, T, addr,+N, flags i and x, \0 — busybox/sed.tests:138, busybox/sed.tests:182, busybox/sed.tests:189, busybox/sed.tests:200, busybox/sed.tests:203, busybox/sed.tests:249, busybox/sed.tests:299, busybox/sed.tests:307, busybox/sed.tests:373, busybox/sed.tests:379, busybox/sed.tests:385, busybox/sed.tests:392, busybox/sed.tests:399, toybox/sed.test:144, toybox/sed.test:146, toybox/sed.test:148, toybox/sed.test:152, toybox/sed.test:161, toybox/sed.test:162, toybox/sed.test:163, toybox/sed.test:164, toybox/sed.test:165, toybox/sed.test:166, toybox/sed.test:167, toybox/sed.test:168, toybox/sed.test:169, toybox/sed.test:181, toybox/sed.test:198, toybox/sed.test:199
 - sed: a last line without newline (an input file that is no text file: left open) — busybox/sed.tests:152, toybox/sed.test:151, toybox/sed.test:35

@@ -125,7 +125,7 @@ busybox/printf.tests:67 b printf: length modifiers and * (not in the format nota
 busybox/printf.tests:72 b printf: length modifiers and * (not in the format notation of POSIX)
 busybox/printf.tests:77 b printf: length modifiers and * (not in the format notation of POSIX)
 busybox/sed.tests:105 a sed: a\ i\ c\ whose text comes in the next -e is refused: "Add the editing commands specified by the script option-argument to the end of the script of editing commands."
-busybox/sed.tests:117 a-old sed: no -f: "Add the editing commands in the file script_file to the end of the script of editing commands."
+busybox/sed.tests:117 b sed: a NUL byte in a script file is refused (POSIX: a script is a text file)
 busybox/sed.tests:134 b sed: one-line a, i, c, or their text on the command's line (POSIX: a\ and a newline)
 busybox/sed.tests:136 b sed: one-line a, i, c, or their text on the command's line (POSIX: a\ and a newline)
 busybox/sed.tests:138 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
@@ -398,7 +398,7 @@ toybox/grep.test:221 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclud
 toybox/grep.test:222 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
 toybox/grep.test:228 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
 toybox/grep.test:230 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
-toybox/grep.test:234 a-old grep: no -f: "Read one or more patterns from the file named by the pathname pattern_file."
+toybox/grep.test:234 a-old grep: 10332 patterns from -f are more than the room for patterns: refused
 toybox/grep.test:246 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
 toybox/grep.test:248 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
 toybox/grep.test:254 b grep -r -R -o -b -L -A -B -C -a -z -Z -m --color --exclude-dir
