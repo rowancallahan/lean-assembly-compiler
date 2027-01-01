@@ -55,6 +55,16 @@ What is printed is not covered yet; `Alike` will.
 12. The program's memory is the window, and the number of ranges is the one the system was built with (`Fits`).
 13. `Restricted/KernelImage.lean` is the linked system: a script checks this, not Lean (`python3 gen_kernel.py --check`).
 
+## Can the assumptions be met?
+An assumption that nothing meets makes a theorem empty.
+- 2, 3, 4 (driver contracts): `not_stuck` builds a return of each call the kernel makes. That proof
+  itself takes `NanoDoes`.
+- 5 (`Driver.Good`): `driver_meetable`, and `spray_refused` refuses a bad one (`KernelWitness.lean`).
+- 6 (`NanoDoes`): NOT shown. Being proved on `keep_round1_boxlink`.
+- 7 to 10 (the four hooks): `hooks_meetable`: they all hold if the model's four unknown functions
+  do nothing and give fixed bits. That the real ones behave is assumed.
+- 11, 12 (`Boot`, `Fits`): `boot_meetable`.
+
 ## Nobody has to read
 Every other file in `Restricted/`, the proofs in `KernelOneRound.lean`, `Box/Decide.lean`,
 `Box/Proof.lean`: Lean checks them.
