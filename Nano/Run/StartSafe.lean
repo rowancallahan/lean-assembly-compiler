@@ -159,7 +159,7 @@ theorem start_tailX {KL : LayW} {C : List J} {S w : Nat} (hS : At C S (startJ S 
       sok KL ((s2.x 13).toNat + i)) :
     ∃ s3, SStarX KL C (S + 15, s2) (S + 37, s3) ∧ C[S + 37]? = some (.jalr 0 1) ∧ s3.b = s2.b ∧
       s3.x 1 = s2.m (s2.x 12).toNat ∧ s3.x 8 = s2.m ((s2.x 12).toNat + 8) ∧ s3.x 2 = s2.x 2 ∧
-      s3.x 10 = (if s2.m (s2.m (s2.x 31).toNat).toNat = 0 then 1 else 0) ∧
+      s3.x 10 = 0 ∧
       s3.x 11 = s2.m (s2.m (s2.x 31).toNat).toNat ∧
       (∀ i, i < (s2.m (s2.m (s2.x 31).toNat).toNat).toNat →
         lbm s3.m ((s2.x 13).toNat + i) = s2.m ((s2.m (s2.x 31).toNat).toNat + 16 + 8 * i) &&& 255) := by
@@ -168,7 +168,7 @@ theorem start_tailX {KL : LayW} {C : List J} {S w : Nat} (hS : At C S (startJ S 
   have cR : C[S + 17]? = some (.ld 30 31 8) := (At.at hS 17 (by rw [startJ_len]; decide)).trans rfl
   have cB : C[S + 18]? = some (.bgeu 30 7 2) := (At.at hS 18 (by rw [startJ_len]; decide)).trans rfl
   have c14 : C[S + 20]? = some (.bne 7 0 4) := (At.at hS 20 (by rw [startJ_len]; decide)).trans rfl
-  have c15 : C[S + 21]? = some (.addi 10 0 1) := (At.at hS 21 (by rw [startJ_len]; decide)).trans rfl
+  have c15 : C[S + 21]? = some (.addi 10 0 0) := (At.at hS 21 (by rw [startJ_len]; decide)).trans rfl
   have c16 : C[S + 22]? = some (.addi 11 0 0) := (At.at hS 22 (by rw [startJ_len]; decide)).trans rfl
   have c17 : C[S + 23]? = some (.jal 0 12) := (At.at hS 23 (by rw [startJ_len]; decide)).trans rfl
   have c18 : C[S + 24]? = some (.addi 11 7 0) := (At.at hS 24 (by rw [startJ_len]; decide)).trans rfl
@@ -211,7 +211,7 @@ theorem start_tailX {KL : LayW} {C : List J} {S w : Nat} (hS : At C S (startJ S 
         (fun q => by exfalso; simp [put, CallProbe.upd, hPd, hNd, hRd] at q; omega)))), by simp [put, sa, hPd, hNd, hRd]⟩
   subst eX
   by_cases hN : N = 0
-  · let sb : St := ⟨upd (upd sa.x 10 1) 11 0, s2.m, s2.b, s2.ly⟩
+  · let sb : St := ⟨upd (upd sa.x 10 0) 11 0, s2.m, s2.b, s2.ly⟩
     have bn : step C (S + 20, sa) = some (S + 21, sa) := by simp [step, c14, sa, upd_same, upd_other, z0, hN]
     obtain ⟨sY, hY, eY⟩ : ∃ sY, SStarX KL C (S + 20, sa) (S + 35, sY) ∧ sY = sb := by
       refine ⟨_, hd ?_ bn (hd ?_ (s_addi (by simpa using c15))
@@ -226,7 +226,7 @@ theorem start_tailX {KL : LayW} {C : List J} {S w : Nat} (hS : At C S (startJ S 
     obtain ⟨s3, h3, b3, x1, x8, -, xk⟩ := ex sb rfl (by simp [sb, sa, upd, z0]) (by simp [sb, sa, upd]) rfl rfl
     refine ⟨s3, hX.trans (hY.trans h3), c31, b3, x1, x8, ?_, ?_, ?_, fun i hi => ?_⟩
     · rw [xk 2 (by omega) (by omega)]; simp [sb, sa, upd]
-    · rw [xk 10 (by omega) (by omega), ite_eq_left hN]; simp [sb, upd]
+    · rw [xk 10 (by omega) (by omega)]; simp [sb, upd]
     · rw [xk 11 (by omega) (by omega), hN]; simp [sb, upd]
     · subst hN; simp at hi
   · let sc : St := ⟨upd (upd (upd sa.x 11 N) 6 (P + 16)) 14 (s2.x 13), s2.m, s2.b, s2.ly⟩
@@ -261,12 +261,12 @@ theorem start_tailX {KL : LayW} {C : List J} {S w : Nat} (hS : At C S (startJ S 
     refine ⟨s3, hX.trans (hY.trans (hD.trans (hd s28 a28 h3))), c31, b3, x1, x8, ?_, ?_, ?_, fun i hi => ?_⟩
     · rw [xk 2 (by omega) (by omega)]; simp [CallProbe.wr, upd]; rw [xd 2 (by omega) (by omega) (by omega) (by omega)]; simp [sc, sa, upd]
     · have x0 : sd.x 0 = 0 := by rw [xd 0 (by omega) (by omega) (by omega) (by omega)]; simp [sc, sa, upd, z0]
-      rw [xk 10 (by omega) (by omega), ite_eq_right hN]; simp [CallProbe.wr, upd, ea, x0]
+      rw [xk 10 (by omega) (by omega)]; simp [CallProbe.wr, upd, ea, x0]
     · rw [xk 11 (by omega) (by omega)]; simp [CallProbe.wr, upd]; rw [xd 11 (by omega) (by omega) (by omega) (by omega)]; simp [sc, upd]
     · rw [m3]; simp only [CallProbe.wr, ite_eq_right (show (10 : Nat) ≠ 0 by omega)]
       have := byd i hi; rw [t14, t6] at this; exact this
 
-/-- **the output does not fit**: the check in front of the copy loop leads to the stop with status -3 -/
+/-- **the output does not fit**: the check in front of the copy loop leads to the stop with status −34 -/
 theorem start_fullX {KL : LayW} {C : List J} {S w : Nat} (hS : At C S (startJ S w)) (s2 : St)
     (hlong : (s2.m ((s2.x 31).toNat + 8)).toNat < (s2.m (s2.m (s2.x 31).toNat).toNat).toNat)
     (hCl : S + 43 ≤ C.length) (hC18 : C.length < 2 ^ 18) (hw31 : wok KL (s2.x 31).toNat) (hwR : wok KL ((s2.x 31).toNat + 8)) (hwP : wok KL (s2.m (s2.x 31).toNat).toNat) :

@@ -48,14 +48,15 @@ theorem emitDef_plain_noNC {sig : String → Option (List Sh × Sh)} {ds : List 
 
 
 theorem emitXs_body_facts {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) :
-    ∀ e0 ∈ o, ∃ (di : DefI) (bx : X), e0.2.1 = piX (mv di.cj di.params) (shTy di.res) ∧ e0.2.2 = lamX (mv di.cj di.params) bx ∧
+    ∀ e0 ∈ o, ∃ (di : DefI) (bx : X), e0.2.1 = piX (mv di.cj di.params) (shTy di.res) ∧ e0.2.2 = lamX (mv di.cj di.params) bx ∧ WDef di ∧
       EngineLam.wfk di.params.length (tr bx) = true ∧
       (noNC bx = true ∨ ∃ zx sx, bx = ExprSpec.apps (.c "Nat.casesOn" [1]) [.lam (.c "Nat" []) (shTy di.res),
           .bv (di.params.length - 1 - di.cj), zx, .lam (.c "Nat" []) sx] ∧
         mentions (di.params.length - 1 - di.cj) zx = false ∧ mentions (di.params.length - 1 - di.cj + 1) sx = false) := by
-  obtain ⟨_t0, _ts, toks, ds, as, _h1, _h0, _h2, hpd, _hn, he, hnd, hres, hlen, _⟩ := Bridge.Gen.XshProg.emitXs_inv h
+  obtain ⟨_t0, _ts, toks, ds, as, _h1, _h0, _h2, ⟨ds0, hpd, hds⟩, _hn, he, hnd, hres, hlen, _⟩ := Bridge.Gen.XshProg.emitXs_inv h
   have he' : emitAll ds 0 as (sideLets toks, sideNils toks)
       = some o := he
+  have hw : WD ds := hds ▸ WD_words _
   obtain ⟨hol, hspec⟩ := emitAll_spec he'
   have hD : ∀ (i : Nat) (d : DefI), ds[i]? = some d →
       nameS d.name ∉ resNames ∧ sigOf o (nameS d.name) = some ((mv d.cj d.params).map psSh, d.res) := by
@@ -66,7 +67,7 @@ theorem emitXs_body_facts {src : List UInt8} {o : List (String × X × X)} (h : 
     rw [hi] at e1; cases e1
     have hm : (nameS d.name, ty, v) ∈ o := List.mem_of_getElem? e2
     refine ⟨reserved_res (hres _ hm), ?_⟩
-    simp [sigOf, lookup_nodup hnd hm, emitDef_ty e3, sigTy_piX]
+    simp [sigOf, lookup_nodup hnd hm, emitDef_ty e3, sigTy_def (hw _ (List.mem_of_getElem? hi))]
   have hP : ∀ n, VType.primSig n ≠ none → sigOf o n = none := by
     intro n hn
     rcases hl : o.lookup n with _ | ⟨ty, v⟩
@@ -79,9 +80,10 @@ theorem emitXs_body_facts {src : List UInt8} {o : List (String × X × X)} (h : 
   simp only [Option.some.injEq] at e2
   obtain ⟨-, rfl, rfl⟩ := e2
   have hty := emitDef_ty e3
+  have hwd : WDef di := hw _ (List.mem_of_getElem? e1)
   obtain ⟨bx, hv, hw, -⟩ := emitDef_scope e3
   have hbl : (srcV di.cj (binders 0 di.params [])).length = di.params.length := src_len _ _
-  refine ⟨di, bx, hty, hv, hw, ?_⟩
+  refine ⟨di, bx, hty, hv, hwd, hw, ?_⟩
   by_cases hl : ∀ z s, b ≠ .loop z s
   · obtain ⟨bx', hv', hn⟩ := emitDef_plain_noNC hD (hD _ _ e1) hP hl e3
     rw [hv] at hv'
@@ -124,11 +126,11 @@ theorem loop_minor_scope {o : List (String × X × X)} {kf : Nat} {e : String ×
   have hD : ∀ n ∈ renDom o, reserved n = false := fun n hn => by
     obtain ⟨e, he, rfl⟩ := List.mem_map.1 (List.mem_filter.1 hn).1
     exact (Bridge.Gen.ProgAll.emitXs_names hsrc).2 e he
-  obtain ⟨di, bx, hty, hv, hw, hcs⟩ := emitXs_body_facts hsrc e0 he0
+  obtain ⟨di, bx, hty, hv, hwd, hw, hcs⟩ := emitXs_body_facts hsrc e0 he0
   have hsig := hc.sig
   have hbody := hc.body
   simp only [hty, hv] at hsig hbody
-  rw [piX_eq, renX_piX' hD, renX_shTy hD, sigTy_piX'] at hsig
+  rw [piX_eq, renX_piX' hD, renX_shTy hD, sigTy_piX' _ _ (clean_mv hwd)] at hsig
   simp only [Option.some.injEq, Prod.mk.injEq] at hsig
   obtain ⟨rfl, rfl⟩ := hsig
   rw [lamX_eq, renX_lamX' hD] at hbody

@@ -9,7 +9,7 @@ import Bridge.Close.Restrict
 import Bridge.Close.Stores
 
 namespace Bridge.Close
-open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine
 
 universe w
 variable {V : Type w} [SetTheory V]
@@ -57,10 +57,10 @@ def recNames (L : List (List Ent)) : List Name := L.flatMap gNames
 /-- the table before the groups `L` are added -/
 def tabB (tabF : Tab) (L : List (List Ent)) : Tab := tabOff tabF fun n => (recNames L).contains n
 
-/-- a let-free term is its own `zeta` -/
+/-- no `let` -/
 def letFree : Expr → Bool
   | .app f a => letFree f && letFree a
-  | .lam t b _ | .forallE t b _ => letFree t && letFree b
+  | .lam t b | .forallE t b => letFree t && letFree b
   | .letE .. => false
   | .proj _ _ e => letFree e
   | _ => true
@@ -70,20 +70,6 @@ def hdB (tabF : Tab) (e : Ent) : Bool :=
   letFree e.ty && match e with
     | .d k T _ _ => (match tabF k with | some h => h.ps.isEmpty && piV h.Ts h.B == T && headSc h | none => true)
     | .t n _ _ => tabF n == none
-
-theorem zeta_of_letFree : ∀ e : Expr, letFree e = true → e.zeta = e
-  | .app f a, h => by
-    simp only [letFree, Bool.and_eq_true] at h; simp [Expr.zeta, zeta_of_letFree f h.1, zeta_of_letFree a h.2]
-  | .lam t b _, h => by
-    simp only [letFree, Bool.and_eq_true] at h; simp [Expr.zeta, zeta_of_letFree t h.1, zeta_of_letFree b h.2]
-  | .forallE t b _, h => by
-    simp only [letFree, Bool.and_eq_true] at h; simp [Expr.zeta, zeta_of_letFree t h.1, zeta_of_letFree b h.2]
-  | .proj _ _ e, h => by simp only [letFree] at h; simp [Expr.zeta, zeta_of_letFree e h]
-  | .letE .., h => by simp [letFree] at h
-  | .bvar _, _ | .fvar _ _, _ | .sort _, _ | .const _ _, _ | .lit _, _ => rfl
-
-theorem annotOf_self {e : Expr} (h : letFree e = true) : AnnotOf e e := by
-  simp [AnnotOf, zeta_of_letFree e h]
 
 theorem find_extG_ne {env : Env} : ∀ {g : List Ent} {m : Name}, m ∉ gNames g → (extG env g).find? m = env.find? m
   | [], _, _ => rfl
@@ -99,15 +85,7 @@ theorem stores_extG : ∀ {g : List Ent} {ds : Array Declaration} {env : Env}, S
   | e :: es, ds, env, hst, hfr, hnd, hl => by
     simp only [gNames, List.map_cons, List.nodup_cons] at hnd
     have hf : env.find? e.ci.name = none := by rw [Ent.ci_name]; exact hfr _ List.mem_cons_self
-    have h1 : Stores (ds.push e.decl) (ext env e.ci) := stores_ext hst hf (pd := e.decl) (fun cv hcv => by
-      have hle := hl e List.mem_cons_self
-      cases e with
-      | d k T v hint =>
-        simp only [Ent.decl, Cached.Declaration.Declares] at hcv; subst hcv
-        exact ⟨rfl, rfl, annotOf_self hle⟩
-      | t n s pf =>
-        simp only [Ent.decl, Cached.Declaration.Declares] at hcv; subst hcv
-        exact ⟨rfl, rfl, annotOf_self hle⟩)
+    have h1 : Stores (ds.push e.decl) (ext env e.ci) := stores_ext hst hf (pd := e.decl) (by cases e <;> rfl)
     show Stores (pushG (ds.push e.decl) es) (extG (ext env e.ci) es)
     refine stores_extG (g := es) h1 (fun n hn => ?_) hnd.2 (fun x hx => hl x (List.mem_cons_of_mem _ hx))
     have hne : n ≠ e.ci.name := by rw [Ent.ci_name]; exact fun h => hnd.1 (h ▸ hn)

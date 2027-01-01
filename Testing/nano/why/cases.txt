@@ -75,7 +75,7 @@ def m (x : List UInt8) : List UInt8 :=
   match x with
   | [] => []
   | a :: b => b
-=== line 4: this type is not supported, or a field or constructor does not fit it
+=== line 4: a type, a field or a conversion (`.toNat`, `.toUInt8`) that nano does not have here
 structure P where
   a : UInt64
   b : UInt64
@@ -150,7 +150,7 @@ structure P where
   l : Buf
 def f (p : Option P) : UInt64 := 1
 def m (x : List UInt8) : List UInt8 := put [] (f none)
-=== line 4: this does not fit together: another type, or more or fewer arguments, or a word is missing
+=== line 4: `x` does not fit here: this must be a `UInt64`. For a `UInt8` write `.toUInt64` behind it
 def f (a : UInt64) : Bool := a == 1
 def m (x : List UInt8) : List UInt8 := 
   if f (rd x 0) then put [] 1
@@ -286,7 +286,7 @@ def f : List UInt8 → List UInt8 → List UInt8
   | [], a => a
   | b :: t, a => f t (b :: a)
 def m (x : List UInt8) : List UInt8 := f x []
-=== line 3: a list is built only where the result stands, from bytes, names, calls, `::`, `++` and `[a, b]`. For `let r := f t; e :: r` write `e :: f t`; a list that grows along in a call, as in `f t (b :: a)`, is not supported: write `f t ++ [b]`
+=== line 3: a type, a field or a conversion (`.toNat`, `.toUInt8`) that nano does not have here
 def m (x : List UInt8) : List UInt8 :=
   let y := 3 :: x;
   put.toUInt8 :: y
@@ -312,3 +312,20 @@ def g (y : Bytes) : List UInt8 :=
   let r := [] ++ y ++ [11];
   r ++ y
 def m (x : List UInt8) : List UInt8 := g [1]
+=== line 1: `300` stands for a `UInt8`: nano takes only numbers up to 255 there
+def f (b : UInt8) : UInt8 := b + 300
+def m (x : List UInt8) : List UInt8 := [f (rd x 0).toUInt8]
+=== line 3: `c` does not fit here: this must be a `UInt8`. For a `UInt64` write `.toUInt8` behind it
+def f (b : UInt8) : UInt8 :=
+  let c : UInt64 := 5
+  b + c
+def m (x : List UInt8) : List UInt8 := [f (rd x 0).toUInt8]
+=== line 1: `b` does not fit here: this must be a `UInt64`. For a `UInt8` write `.toUInt64` behind it
+def f (b : UInt8) : UInt8 := b.toUInt8
+def m (x : List UInt8) : List UInt8 := [f (rd x 0).toUInt8]
+=== line 1: a type, a field or a conversion (`.toNat`, `.toUInt8`) that nano does not have here
+def f (b : UInt8) : UInt8 := rd.toUInt8
+def m (x : List UInt8) : List UInt8 := [f (rd x 0).toUInt8]
+=== accepted
+def f (b : UInt8) : UInt8 := (b + 3) * b
+def m (x : List UInt8) : List UInt8 := [f (rd x 0).toUInt8]

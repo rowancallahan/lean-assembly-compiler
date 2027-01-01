@@ -4,7 +4,7 @@ names' freshness in the env built so far. -/
 import Bridge.Close.LamTy
 
 namespace Bridge.Close
-open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine
 
 universe w
 variable {V : Type w} [SetTheory V] {env : Env}
@@ -61,7 +61,7 @@ theorem aux_stepB {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported 
       simp only [beq_iff_eq] at hEqT
       exact ⟨_, (htab _ h hq).den φ ρ [t.u] (by simp [hEqT])⟩
   exact aux_step hP hnat htab heqs t k hint hlhs hfk hft hkt hkF hkE htF htE (List.all_eq_true.mpr hTs0) hTy hS hr
-    (aux_hval t hS0 hT hTy hr) hw (wfk_piV t.Ts hT hS0) hwS he heT heS hEq
+    (aux_hval t hS hS0 hT hTy hr) hw (wfk_piV t.Ts hT hS0) hwS he heT heS hEq
     hno
 
 end Bridge.Close

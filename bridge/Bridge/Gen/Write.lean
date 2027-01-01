@@ -2,7 +2,7 @@
 prelude stream. UNTRUSTED: the generator's output is read back by con-leche's own parser, and `GenOkF` compares the
 parsed records with the expected ones, so nothing here is relied on. Fails loudly (`throw`) on any form it does not
 write (fvar, letE, proj, strVal, other declaration kinds). -/
-import ConLeche.MainTheorem
+import Bridge.Sem
 import Lean.Data.Json
 
 namespace Bridge.Gen
@@ -68,10 +68,10 @@ partial def wExpr (e : Expr) : W Nat := do
       let f ← wExpr f
       let a ← wExpr a
       pure ("app", Json.mkObj [("arg", a), ("fn", f)])
-    | .lam t b _ => do
+    | .lam t b => do
       let t ← wExpr t; let b ← wExpr b; let x ← wName binderName
       pure ("lam", Json.mkObj [("binderInfo", "default"), ("body", b), ("name", x), ("type", t)])
-    | .forallE t b _ => do
+    | .forallE t b => do
       let t ← wExpr t; let b ← wExpr b; let x ← wName binderName
       pure ("forallE", Json.mkObj [("binderInfo", "default"), ("body", b), ("name", x), ("type", t)])
     | .lit (.natVal k) => pure ("natVal", Json.str (toString k))
@@ -81,6 +81,7 @@ partial def wExpr (e : Expr) : W Nat := do
     | .proj s i a => do
       let s ← wName s; let a ← wExpr a
       pure ("proj", Json.mkObj [("idx", i), ("struct", a), ("typeName", s)])
+    | .lit (.byteArrayVal _) => throw "wExpr: byte array"
     | .lit (.strVal str) => pure ("strVal", Json.str str)
     | .fvar .. => throw s!"wExpr: fvar"
   let s ← get

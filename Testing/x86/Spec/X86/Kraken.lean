@@ -3,7 +3,7 @@ Kept out of Spec/ and out of every root glob until the owner approves it (Testin
 module name is already `Spec.X86.Kraken`, so moving it to Spec/X86/Kraken.lean is a pure rename.
 Built only by Main/lakefile-x86.toml (lib X86Spec, srcDir ../Testing/x86).
 
-Kraken's x86-64 semantics (AeneasVerif/kraken @ 120924f9, MIT; cloned next to the repo, NOT vendored, never edited;
+Kraken's x86-64 semantics (AeneasVerif/kraken @ 0ed346cb, MIT; cloned next to the repo, NOT vendored, never edited;
 nothing below is copied from it) as a `Machine`:
 * a state is a Kraken `MachineState` (registers, flags, data memory `dmem`, pc), the CODE bytes (a separate partial map:
   Kraken keeps code out of `dmem`), and an ORACLE for Kraken's `undefined` choices (flags after shifts, `imul`, ...);
@@ -25,6 +25,8 @@ import Spec.Machines
 import Kraken.X64.Semantics
 
 namespace Proven.Top
+open Kraken (Labels NondetSupportingType)
+open Kraken.X64 hiding MachineState
 
 /-! ## the register map -/
 
@@ -220,7 +222,7 @@ where
 
 /-- Kraken's state, the code bytes, and the oracle with its position -/
 structure X86KState where
-  core : _root_.MachineState
+  core : Kraken.X64.MachineState
   code : UInt64 → Option UInt8
   oracle : Nat → UInt64
   tick : Nat
@@ -231,9 +233,9 @@ def x86Fetch (code : UInt64 → Option UInt8) (pc : UInt64) : List UInt8 :=
 
 /-- resolve an effect tree along the oracle: undefined values from the oracle, access checks pass, every other
 effect (fault, load/store outside `dmem`, unimplemented) has no successor -/
-def x86Resolve (oracle : Nat → UInt64) : Effects → Nat → Option (_root_.MachineState × Nat)
+def x86Resolve (oracle : Nat → UInt64) : Effects → Nat → Option (Kraken.X64.MachineState × Nat)
   | .done a, t => some (a, t)
-  | @Effects.undefined _ _ cont, t => x86Resolve oracle (cont (NondetSupportingType.from_hash (oracle t))) (t + 1)
+  | @Kraken.Effects.undefined _ _ _ cont, t => x86Resolve oracle (cont (NondetSupportingType.from_hash (oracle t))) (t + 1)
   | .require_read_access _ ok, t => x86Resolve oracle (ok ()) t
   | .require_write_access _ ok, t => x86Resolve oracle (ok ()) t
   | .require_exec_access _ ok, t => x86Resolve oracle (ok ()) t
@@ -267,6 +269,7 @@ def x86K : Machine where
   mapping := x86Mapping
   ramStart := 0x80000000
   ramEnd := 0xC0000000
+  returnAlignment := 1
 
 /-- byte loaded as code (fetchable) -/
 def X86Executable (state : X86KState) (address : Nat) : Prop :=

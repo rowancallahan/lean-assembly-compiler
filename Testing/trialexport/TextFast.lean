@@ -508,15 +508,15 @@ theorem lexN_plain {x : List UInt8} {w : List UInt64} (h0 : lexAll (x.length + 1
 
 /-! ## `emitXs` from its stages -/
 open ExprSpec ParSpec
-theorem reads_of {src : List UInt8} {w ts : List UInt64} {k : List Tok} {ds : List DefI} {as : List DefA} {o : List (String × X × X)}
+theorem reads_of {src : List UInt8} {w ts : List UInt64} {k : List Tok} {ds dw : List DefI} {as : List DefA} {o : List (String × X × X)}
     (hx' : lexN src = some w) (hd : DsSpec.ds w = some ts) (ht : tokens ts = some k)
-    (hp : pDefs (8 * k.length + 8) (k.length + 1) [] k = some (ds, as))
-    (hm : (match ds.getLast? with | some d => isMain d | none => false) = true) (hn : NumSpec.numOkP as = true)
-    (he : emitAll ds 0 as (sideLets k, sideNils k) = some o)
+    (hp : pDefs (8 * k.length + 8) (k.length + 1) [] k = some (ds, as)) (hw : ds.map DefI.words = dw)
+    (hm : (match dw.getLast? with | some d => isMain d | none => false) = true) (hn : NumSpec.numOkP as = true)
+    (he : emitAll dw 0 as (sideLets k, sideNils k) = some o)
     (hs : (Nat.beq (o.map (·.1)).eraseDups.length (o.map (·.1)).length && !(o.map (·.1)).any reserved) = true) (hf : namesB o = true)
-    (hg : ((ds[as.length - 1]?.map fun d => (d.name, d.params, d.res)) == some ([109], [.inp], .ls)) = true)
+    (hg : ((dw[as.length - 1]?.map fun d => (d.name, d.params, d.res)) == some ([109], [.inp], .ls)) = true)
     (ha : (o.all fun e => ddAllB e.2.2) = true) (hl : LaySpec.layOk src = true) : emitXs src = .ok o := by
-  simp only [Bool.and_eq_true, Bool.not_eq_true'] at hs
+  subst hw; simp only [Bool.and_eq_true, Bool.not_eq_true'] at hs
   have h1 := Nat.eq_of_beq_eq_true hs.1
   unfold emitXs
   simp only [hx', hd, ht, hp, hn, he, hf, hg, ha, hl, h1, hs.2, ne_eq, not_true_eq_false, Bool.false_eq_true, or_self, Bool.not_true, ite_false, ite_true]

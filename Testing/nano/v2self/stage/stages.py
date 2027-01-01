@@ -55,11 +55,11 @@ def compiler_stages(W, P):
     def run(code, i, o):
         if os.path.exists(o): os.remove(o)
         env = {k: x for k, x in os.environ.items() if code.endswith("/B2.bin") or k != "NANO_ACCEPTED"}      # the driver d.bin has an output for refused programs too
-        r = subprocess.run([f"{W}/nanorun", code, i, o, "1024"], capture_output=True, text=True, env=env); st = int(re.search(r"a0 = (-?\d+)", r.stderr)[1])
+        r = subprocess.run([f"{W}/nanorun", code, i, o, "1024"], capture_output=True, text=True, env=env); st = "refused" if "nano: program refused" in r.stderr else int(re.search(r"status (-?\d+)", r.stderr)[1])
         return st, open(o, "rb").read() if os.path.exists(o) else b""
     assert run(f"{V}/B2.bin", f"{W}/d.src", f"{W}/d.bin") [1], "the driver does not compile"
     def one(a):
-        i, n = a; f = f"{W}/c{i}"; open(f, "wb").write(P[n]); st, code = run(f"{V}/B2.bin", f, f + ".o"); assert st in (0, 1), (n, st)
+        i, n = a; f = f"{W}/c{i}"; open(f, "wb").write(P[n]); st, code = run(f"{V}/B2.bin", f, f + ".o"); assert st in (0, "refused"), (n, st)
         if code: return n, "ok"
         st, b = run(f"{W}/d.bin", f, f + ".s"); assert st == 0 and len(b) == 6, (n, st, b)
         return n, ["c-layout", "c-lexer", "c-desugar", "c-parser", "c-number", "c-owner", "c-codegen"][(list(b) + [0]).index(0)]

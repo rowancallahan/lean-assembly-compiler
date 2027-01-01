@@ -5,29 +5,69 @@ open ParSpec SrcLink
 
 set_option maxRecDepth 100000
 
+theorem lex739 : lexAll (x739.length + 1) x739 = some w739 := by decide +kernel
+theorem tok739 : tokens w739 = some S739 := by decide +kernel
+theorem nl739 : piece x739 = true := by decide +kernel
+theorem chk739 : chkDef (pDef F D739 T739) di739 d739 T740 = true := by decide +kernel
+theorem lex740 : lexAll (x740.length + 1) x740 = some w740 := by decide +kernel
+theorem tok740 : tokens w740 = some S740 := by decide +kernel
+theorem nl740 : piece x740 = true := by decide +kernel
+theorem chk740 : chkDef (pDef F D740 T740) di740 d740 T741 = true := by decide +kernel
+theorem lex741 : lexAll (x741.length + 1) x741 = some w741 := by decide +kernel
+theorem tok741 : tokens w741 = some S741 := by decide +kernel
+theorem nl741 : piece x741 = true := by decide +kernel
+theorem chk741 : chkDef (pDef F D741 T741) di741 d741 T742 = true := by decide +kernel
+theorem lex742 : lexAll (x742.length + 1) x742 = some w742 := by decide +kernel
+theorem tok742 : tokens w742 = some S742 := by decide +kernel
+theorem nl742 : piece x742 = true := by decide +kernel
+theorem chk742 : chkDef (pDef F D742 T742) di742 d742 T743 = true := by decide +kernel
+theorem lex743 : lexAll (x743.length + 1) x743 = some w743 := by decide +kernel
+theorem tok743 : tokens w743 = some S743 := by decide +kernel
+theorem nl743 : piece x743 = true := by decide +kernel
+theorem chk743 : chkDef (pDef F D743 T743) di743 d743 T744 = true := by decide +kernel
+theorem lex744 : lexAll (x744.length + 1) x744 = some w744 := by decide +kernel
+theorem tok744 : tokens w744 = some S744 := by decide +kernel
+theorem nl744 : piece x744 = true := by decide +kernel
+theorem chk744 : chkDef (pDef F D744 T744) di744 d744 T745 = true := by decide +kernel
+theorem lex745 : lexAll (x745.length + 1) x745 = some w745 := by decide +kernel
+theorem tok745 : tokens w745 = some S745 := by decide +kernel
+theorem nl745 : piece x745 = true := by decide +kernel
+theorem chk745 : chkDef (pDef F D745 T745) di745 d745 T746 = true := by decide +kernel
+theorem lex746 : lexAll (x746.length + 1) x746 = some w746 := by decide +kernel
+theorem tok746 : tokens w746 = some S746 := by decide +kernel
+theorem nl746 : piece x746 = true := by decide +kernel
+theorem chk746 : chkDef (pDef F D746 T746) di746 d746 T747 = true := by decide +kernel
+theorem lex747 : lexAll (x747.length + 1) x747 = some w747 := by decide +kernel
+theorem tok747 : tokens w747 = some S747 := by decide +kernel
+theorem nl747 : piece x747 = true := by decide +kernel
+theorem chk747 : chkDef (pDef F D747 T747) di747 d747 T748 = true := by decide +kernel
+theorem lex748 : lexAll (x748.length + 1) x748 = some w748 := by decide +kernel
+theorem tok748 : tokens w748 = some S748 := by decide +kernel
+theorem nl748 : piece x748 = true := by decide +kernel
+theorem chk748 : chkDef (pDef F D748 T748) di748 d748 T749 = true := by decide +kernel
+theorem lex749 : lexAll (x749.length + 1) x749 = some w749 := by decide +kernel
+theorem tok749 : tokens w749 = some S749 := by decide +kernel
+theorem nl749 : piece x749 = true := by decide +kernel
+theorem chk749 : chkDef (pDef F D749 T749) di749 d749 T750 = true := by decide +kernel
+theorem lex750 : lexAll (x750.length + 1) x750 = some w750 := by decide +kernel
+theorem tok750 : tokens w750 = some S750 := by decide +kernel
+theorem nl750 : piece x750 = true := by decide +kernel
+theorem chk750 : chkDef (pDef F D750 T750) di750 d750 T751 = true := by decide +kernel
 theorem lex751 : lexAll (x751.length + 1) x751 = some w751 := by decide +kernel
 theorem tok751 : tokens w751 = some S751 := by decide +kernel
-theorem nl751 : x751.getLast? = some 10 := by decide +kernel
+theorem nl751 : piece x751 = true := by decide +kernel
 theorem chk751 : chkDef (pDef F D751 T751) di751 d751 T752 = true := by decide +kernel
 theorem lex752 : lexAll (x752.length + 1) x752 = some w752 := by decide +kernel
 theorem tok752 : tokens w752 = some S752 := by decide +kernel
-theorem nl752 : x752.getLast? = some 10 := by decide +kernel
+theorem nl752 : piece x752 = true := by decide +kernel
 theorem chk752 : chkDef (pDef F D752 T752) di752 d752 T753 = true := by decide +kernel
 theorem lex753 : lexAll (x753.length + 1) x753 = some w753 := by decide +kernel
 theorem tok753 : tokens w753 = some S753 := by decide +kernel
-theorem nl753 : x753.getLast? = some 10 := by decide +kernel
+theorem nl753 : piece x753 = true := by decide +kernel
 theorem chk753 : chkDef (pDef F D753 T753) di753 d753 T754 = true := by decide +kernel
 theorem lex754 : lexAll (x754.length + 1) x754 = some w754 := by decide +kernel
 theorem tok754 : tokens w754 = some S754 := by decide +kernel
-theorem nl754 : x754.getLast? = some 10 := by decide +kernel
+theorem nl754 : piece x754 = true := by decide +kernel
 theorem chk754 : chkDef (pDef F D754 T754) di754 d754 T755 = true := by decide +kernel
-theorem lex755 : lexAll (x755.length + 1) x755 = some w755 := by decide +kernel
-theorem tok755 : tokens w755 = some S755 := by decide +kernel
-theorem nl755 : x755.getLast? = some 10 := by decide +kernel
-theorem chk755 : chkDef (pDef F D755 T755) di755 d755 T756 = true := by decide +kernel
-theorem lex756 : lexAll (x756.length + 1) x756 = some w756 := by decide +kernel
-theorem tok756 : tokens w756 = some S756 := by decide +kernel
-theorem nl756 : x756.getLast? = some 10 := by decide +kernel
-theorem chk756 : chkDef (pDef F D756 T756) di756 d756 T757 = true := by decide +kernel
 
 end SrcGen

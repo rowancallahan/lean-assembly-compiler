@@ -253,6 +253,22 @@ theorem u8_at (L : t.length < 16777216) {i : UInt64} (hi : i.toNat < t.length) (
   · intro h
     have : U8 <+: t.drop i.toNat := by rw [h]; unfold slice; exact List.take_prefix _ _
     rw [dr, ← ch] at this; exact (List.cons_prefix_cons.1 this).2
+theorem u64_at (L : t.length < 16777216) {i : UInt64} (hi : i.toNat < t.length) (h14 : bget t i = 14) (h0 : t0 t i ≠ 0) :
+    (t284 8 t (i + 1) 3762322555740188532 == 1) = true ↔ U64 = slice t i.toNat (t0 t i).toNat := by
+  have a := FunSpec.at_tok t i L hi h0
+  have e1 : (i + 1).toNat = i.toNat + 1 := add1 (by omega)
+  have ch : (14 : UInt64) :: LstSpec.chars 8 3762322555740188532 = U64 := by decide
+  have dr : t.drop i.toNat = 14 :: t.drop (i + 1).toNat := by rw [drop_cons' hi, ← BufL.bget_eq_getD, h14, e1]
+  rw [LstSpec.t284_eq L 8 (i + 1) _ (by omega), List.isPrefixOf_iff_prefix]
+  constructor
+  · rintro ⟨r, hr⟩
+    have : t.drop i.toNat = U64 ++ r := by rw [dr, ← hr, ← ch]; rfl
+    have sp := a.sp; rw [this] at sp
+    have : splitTok (U64 ++ r) = some (U64, r) := by simp [splitTok, identTok, U64]
+    rw [this] at sp; injection sp with sp; injection sp
+  · intro h
+    have : U64 <+: t.drop i.toNat := by rw [h]; unfold slice; exact List.take_prefix _ _
+    rw [dr, ← ch] at this; exact (List.cons_prefix_cons.1 this).2
 
 /-- `t168`: the name `@T@x` -/
 theorem t168_ok (L : t.length < 16777216) {i j : UInt64} {w x : W} (hi : NameAt t i w) (hj : NameAt t j x) (o : W) : t168 t i j o = o ++ pn w x := by
@@ -267,8 +283,8 @@ theorem t168_ok (L : t.length < 16777216) {i j : UInt64} {w x : W} (hi : NameAt 
   simp only [List.tail_cons, hp, List.headD_cons, E3, List.cons_append, List.drop_succ_cons, List.drop_zero, List.dropLast_concat, bpush, List.append_assoc]
   rw [ident_last j7]; simp
 
-theorem t260_1 (o : W) : t260 6 281479808818182 o = o ++ [6, 14, 1, 36, 0, 8] := by simp [t260, bpush]; decide
-theorem t260_2 (o : W) : t260 6 1618554667670537 o = o ++ [9, 14, 1, 36, 1, 46] := by simp [t260, bpush]; decide
+theorem t260_1 (o : W) : t260 6 281479808818182 o = o ++ [6, 14, 1, 36, 0, 8] := by simp [t260, bpush]
+theorem t260_2 (o : W) : t260 6 1618554667670537 o = o ++ [9, 14, 1, 36, 1, 46] := by simp [t260, bpush]
 theorem ident_last' {l m r : W} (h : identTok l = some (m, r)) (w : W) : m.dropLast ++ 0 :: w = m ++ w := by
   have := ident_last h; conv => rhs; rw [← this]
   simp
@@ -465,6 +481,19 @@ theorem t169_ok (L : t.length < 16777216) : ∀ (n f : Nat) (i : UInt64) (o : W)
                   rw [g2, LstSpec.t280_eq]; simp only [bpush, List.append_assoc, List.cons_append, List.nil_append]
               have hx : x ≠ U8 := fun c => hU (beq_iff_eq.1 (cU.2 (by rw [← c]; exact N.2.2.2.2.2.1)))
               rw [ite_eq_right hU] at h ⊢
+              have cV : (t284 8 t (e + 2) 3762322555740188532 == 1) = true ↔ U64 = slice t (e + 1).toNat (t0 t (e + 1)).toNat := by
+                have u := u64_at L (i := e + 1) (pos_lt (by rw [x14]; decide)) x14 x0
+                rwa [show e + 1 + 1 = e + 2 by rw [UInt64.add_assoc]; rfl] at u
+              by_cases hV : t284 8 t (e + 2) 3762322555740188532 = 1
+              · have hy : x = U64 := by rw [N.2.2.2.2.2.1]; exact (cV.1 (beq_iff_eq.2 hV)).symm
+                rw [ite_eq_left hV] at h ⊢
+                obtain ⟨r, g1, g2⟩ := ih _ _ (Nat.le_refl _) a2 h
+                refine ⟨[6, 14, 1, 37, 1, 100, 0, 6] ++ r, ?_, ?_⟩
+                · simp only [Option.bind_some, ite_eq_right hx, ite_eq_left hy, g1, Option.map_some]
+                · generalize t169 n t (t0 t i) _ = Z at g2 ⊢
+                  rw [g2, LstSpec.t280_eq]; simp only [bpush, List.append_assoc, List.cons_append, List.nil_append]
+              have hy : x ≠ U64 := fun c => hV (beq_iff_eq.1 (cV.2 (by rw [← c]; exact N.2.2.2.2.2.1)))
+              rw [ite_eq_right hV] at h ⊢
               by_cases p0 : t167 t (t0 t i) = 0
               · rw [ite_eq_left p0] at h; exact absurd h nb
               rw [ite_eq_right p0] at h ⊢
@@ -474,7 +503,7 @@ theorem t169_ok (L : t.length < 16777216) : ∀ (n f : Nat) (i : UInt64) (o : W)
                 rw [e4] at G; simp only at G
                 rw [t168_ok L G.2 N] at h ⊢
                 obtain ⟨r, g1, g2⟩ := ih _ _ (Nat.le_refl _) a2 h
-                exact ⟨[6] ++ pn T x ++ [6] ++ r, by simp only [Option.bind_some, ite_eq_right hx, g1, Option.map_some], by rw [g2]; simp [bpush]⟩
+                exact ⟨[6] ++ pn T x ++ [6] ++ r, by simp only [Option.bind_some, ite_eq_right hx, ite_eq_right hy, g1, Option.map_some], by rw [g2]; simp [bpush]⟩
           · simp only [h55, ite_false] at h ⊢
             have : ∀ r', t.drop e.toNat ≠ 55 :: r' := fun r' h => h55 (head55.1 (by rw [h]; rfl))
             split
@@ -605,6 +634,10 @@ theorem go_len (tx : W) (L : tx.length ≤ 16777216) : ∀ (f : Nat) (ts o : W),
       · rename_i r1 hc
         obtain ⟨⟨x, r2⟩, h2, h⟩ := Option.bind_eq_some_iff.1 h
         dsimp only at h
+        split at h
+        · obtain ⟨o', h3, rfl⟩ := Option.map_eq_some_iff.1 h
+          have := go_len tx L f _ _ (by omega) h3
+          rw [ha] at l1; simp at l1 ⊢; omega
         split at h
         · obtain ⟨o', h3, rfl⟩ := Option.map_eq_some_iff.1 h
           have := go_len tx L f _ _ (by omega) h3

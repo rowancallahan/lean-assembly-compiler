@@ -41,5 +41,6 @@ noncomputable def riscv : Machine where
   mapping := riscvMapping
   ramStart := 0x80000000
   ramEnd := 0x100000000
+  returnAlignment := 2
 
 end Proven.Top

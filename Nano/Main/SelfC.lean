@@ -17,8 +17,8 @@ open Proven.Top Proven.Top.Alloc ParSpec
 /-- C's text means its certified AST: it lexes, its words desugar to themselves (no `match`), and they parse -/
 theorem hsrc_C : ∃ ts, DsSpec.LexesD SrcGen.X0 ts ∧ ParsesProgram ts Cert.PC.all ∧ NumSpec.numOkP Cert.PC.all := by
   obtain ⟨hl, hp⟩ := SrcGen.link_pc
-  have ht := tokL_of_tokensS (lexes_tokWF hl) SrcGen.tk0
-  exact ⟨_, ⟨_, LexSpec.lexesN_bal hl SrcFacts.bal, DsSpec.ds_id ht SrcFacts.noMatch SrcFacts.len SrcFacts.noNil SrcFacts.noRw SrcFacts.noSwap SrcFacts.noWild SrcFacts.noVal SrcFacts.noOp SrcFacts.noFun SrcFacts.noOpt SrcFacts.noBld SrcFacts.noAsc SrcFacts.names SrcFacts.noTy SrcFacts.start SrcFacts.noByt SrcFacts.noTxt⟩, hp, SrcFacts.num⟩
+  have ht := DsSpec.tokS_of_noTy (tokL_of_tokensS (lexes_tokWF hl) SrcGen.tk0) _ SrcFacts.noTy
+  exact ⟨_, ⟨_, LexSpec.lexesN_bal hl SrcFacts.bal, DsSpec.ds_id ht SrcFacts.noMatch SrcFacts.len SrcFacts.noNil SrcFacts.noRw SrcFacts.noSwap SrcFacts.noWild SrcFacts.noVal SrcFacts.noOp SrcFacts.noFun SrcFacts.noOpt SrcFacts.noBld SrcFacts.noAsc SrcFacts.noDot8 SrcFacts.names SrcFacts.noTy SrcFacts.start SrcFacts.noByt SrcFacts.noTxt⟩, hp, SrcFacts.num⟩
 
 /-- **C's text means `mC`**: for every input shorter than 2^64 bytes, the meaning of C's source text is `mC inp`,
 except on inputs where the meaning hits Gen's buffer capacity (2^19 words): there, and only there, it has no result. -/
@@ -36,22 +36,20 @@ theorem self_computes_C : Computes (⟨SrcGen.X0⟩ : SrcC) (fun a : SelfIn => m
 then for every input `a` that does not hit the 2^19-word capacity, the emitted RISC-V code, started per the calling
 convention with room for the output and at least `memoryNeeded` work bytes, returns to the caller with `mC a` in the
 output block, its length in the length register, memory outside the output and work blocks and the callee-saved
-registers unchanged, the machine still configured, and halted (it takes no step at the finish: the return address holds no loaded byte, `StartCorrect.returnAbsent`). -/
+registers unchanged, the machine still configured, and it is the first time that the run is there. -/
 theorem self_correct_C (compiled : CompiledA) (a : SelfIn) (startState : riscv.State) (call : Call)
     (compiles : compileC ⟨SrcGen.X0⟩ = some compiled)
     (startsRight : StartCorrect riscv startState call compiled.code a.1)
     (outputFits : (mC a.1).length ≤ call.outputLength)
     (enough : memoryNeeded compiled a.1 ≤ call.workLength) :
-    ∃ finishState, Runs riscv startState finishState ∧
-      (riscv.observe finishState).programCounter = call.returnAddress ∧
-      (riscv.observe finishState).register riscv.mapping.status ≠ oomFlag ∧
+    ∃ finishState, RunsTo riscv call.returnAddress startState finishState ∧
+      (riscv.observe finishState).register riscv.mapping.status = 0 ∧
       readMemory (riscv.observe finishState) call.outputAddress (mC a.1).length = some (mC a.1) ∧
       (riscv.observe finishState).register riscv.mapping.outputLength = (mC a.1).length.toUInt64 ∧
       (∀ address, Outside address (call.outputAddress, (mC a.1).length) →
         Outside address (call.workAddress, call.workLength) →
         (riscv.observe finishState).memory address = (riscv.observe startState).memory address) ∧
-      KeptRegisters riscv startState finishState ∧ riscv.configured finishState ∧
-      Halted riscv finishState :=
+      KeptRegisters riscv startState finishState ∧ riscv.configured finishState :=
   self_correct _ hsrc_C compiled a startState call compiles startsRight outputFits enough
 
 end NanoMain

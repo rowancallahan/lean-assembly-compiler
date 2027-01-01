@@ -370,6 +370,6 @@ theorem uclz_eq (v : UInt64) : uclz v = UInt64.ofBitVec v.toBitVec.clz := by
   apply UInt64.toNat_inj.mp
   have := uclzl_toNat v 63 0 (by omega) rfl
   simp only [show 63 - 63 = 0 by rfl, show (UInt64.ofNat 0) = 0 from rfl, UInt64.shiftLeft_zero] at this
-  rw [uclz, this, UInt64.toNat_ofBitVec]; rfl
+  rw [uclz, this, UInt64.toNat_ofBitVec, BitVec.clz_eq_clzAuxRec]
 
 end NanoLib

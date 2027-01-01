@@ -1,0 +1,150 @@
+# hand-made programs, `## NAME | answer of 4.35.0-rc3 | answer of 4.37.0` (two.py); ␉ a tab, ␍ a carriage return
+
+## doc comment, a line comment after its opener | [[67], [67], [67]] | [[66], [66], [66]]
+/-- -- -/ def k (a : UInt64) : UInt64 := a + 65 /- /-
+ -/ def k (a : UInt64) : UInt64 := a + 66 -- -/
+def m (x : List UInt8) : List UInt8 := put [] (k 1)
+
+## module doc, a line comment after its opener | [[67], [67], [67]] | [[66], [66], [66]]
+/-! -- -/ def k (a : UInt64) : UInt64 := a + 65 /- /-
+ -/ def k (a : UInt64) : UInt64 := a + 66 -- -/
+def m (x : List UInt8) : List UInt8 := put [] (k 1)
+
+## doc comment, a block comment after its opener | [[67], [67], [67]] | [[67], [67], [67]]
+/-- /- x -/ def k (a : UInt64) : UInt64 := a + 65 -/ def k (a : UInt64) : UInt64 := a + 66
+def m (x : List UInt8) : List UInt8 := put [] (k 1)
+
+## doc comment that ends in its first line | error | [[2], [2], [2]]
+/-- -- x -/
+def k (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (k 1)
+
+## doc comment, a tab after its opener | error | error
+/--␉x -/
+def k (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (k 1)
+
+## doc comment, a tab behind a comment | error | error
+/-- -- x
+␉-/
+def k (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (k 1)
+
+## doc comment that holds `/--` | error | error
+/-- /--/ -/ -/
+def k (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (k 1)
+
+## plain block comment, nested | [[2], [2], [2]] | [[2], [2], [2]]
+/- /- x -/ -- -/ def k (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (k 1)
+
+## parameter `throws` | [[2], [2], [2]] | error
+def k (throws : UInt64) : UInt64 := throws + 1
+def m (x : List UInt8) : List UInt8 := put [] (k 1)
+
+## `let throws` | [[2], [2], [2]] | [[2], [2], [2]]
+def k (a : UInt64) : UInt64 := let throws := a; throws + 1
+def m (x : List UInt8) : List UInt8 := put [] (k 1)
+
+## parameter `ensures` | error | error
+def k (ensures : UInt64) : UInt64 := ensures + 1
+def m (x : List UInt8) : List UInt8 := put [] (k 1)
+
+## `let declare_decidable_int_quantifiers` | [[2], [2], [2]] | error
+def k (a : UInt64) : UInt64 := let declare_decidable_int_quantifiers := a; declare_decidable_int_quantifiers + 1
+def m (x : List UInt8) : List UInt8 := put [] (k 1)
+
+## def `mixHash32` | [[1], [1], [1]] | error
+def mixHash32 (a : UInt64) : UInt64 := a
+def k (a : UInt64) : UInt64 := mixHash32 a
+def m (x : List UInt8) : List UInt8 := put [] (k 1)
+
+## def `enumToBitVec` | error | [[1], [1], [1]]
+def enumToBitVec (a : UInt64) : UInt64 := a
+def k (a : UInt64) : UInt64 := enumToBitVec a
+def m (x : List UInt8) : List UInt8 := put [] (k 1)
+
+## escape `\x41` in a text | [[1], [1], [1]] | [[1], [1], [1]]
+def k (a : UInt64) : UInt64 := a
+def t (x : List UInt8) : List UInt8 := puts [] "a\x41\n\t\"\\"
+def m (x : List UInt8) : List UInt8 := put [] (k 1)
+
+## gap in a text | [[1], [1], [1]] | [[1], [1], [1]]
+def k (a : UInt64) : UInt64 := a
+def t (x : List UInt8) : List UInt8 := puts [] "ab\
+     c"
+def m (x : List UInt8) : List UInt8 := put [] (k 1)
+
+## character | [[99], [99], [99]] | [[99], [99], [99]]
+def k (a : UInt64) : UInt64 := 'b'.toNat.toUInt64 + a
+def m (x : List UInt8) : List UInt8 := put [] (k 1)
+
+## hexadecimal, binary, underscore | [[13], [13], [13]] | [[13], [13], [13]]
+def k (a : UInt64) : UInt64 := 0xfF + 0b11 + 1_0 + a
+def m (x : List UInt8) : List UInt8 := put [] (k 1)
+
+## number of a plain `let` | [[46], [46], [46]] | [[46], [46], [46]]
+def k (a : UInt64) : UInt64 := let n := 300; if a < 2 then n.toUInt64 + 2 else 0
+def m (x : List UInt8) : List UInt8 := put [] (k 1)
+
+## minus and precedence | [[251], [251], [251]] | [[251], [251], [251]]
+def k (a : UInt64) : UInt64 := a - 3 * 2 + a / 2 % 5
+def m (x : List UInt8) : List UInt8 := put [] (k 1)
+
+## `%` after a name | [[1], [1], [1]] | [[1], [1], [1]]
+def k (size1 : UInt64) : UInt64 := size1%8
+def m (x : List UInt8) : List UInt8 := put [] (k 1)
+
+## nested `match`, the bars | [[7], [7], [7]] | [[7], [7], [7]]
+def k (a : UInt64) : UInt64 := match a with
+  | 0 => 1
+  | 1 => match a + 1 with
+    | 2 => 7
+    | _ => 8
+  | _ => 9
+def m (x : List UInt8) : List UInt8 := put [] (k 1)
+
+## or-pattern | [[4], [4], [4]] | [[4], [4], [4]]
+def k (a : UInt64) : UInt64 := match a with | 0 | 1 => 4 | _ => 5
+def m (x : List UInt8) : List UInt8 := put [] (k 1)
+
+## `if` with `∧` | [[5], [5], [5]] | [[5], [5], [5]]
+def k (a : UInt64) : UInt64 := if 0 < a ∧ a < 3 then 5 else 6
+def m (x : List UInt8) : List UInt8 := put [] (k 1)
+
+## argument in a column to the left | [[13], [13], [13]] | [[13], [13], [13]]
+def g (a b : UInt64) : UInt64 := a * 10 + b
+def k (a : UInt64) : UInt64 := g a
+ 3
+def m (x : List UInt8) : List UInt8 := put [] (k 1)
+
+## CR LF | [[2], [2], [2]] | [[2], [2], [2]]
+-- c␍
+def k (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (k 1)
+
+## isolated CR | error | error
+-- c␍
+ ␍ def k (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (k 1)
+
+## list literal of 3 elements | [[0, 1, 2], [0, 1, 2], [0, 1, 2]] | [[0, 1, 2], [0, 1, 2], [0, 1, 2]]
+def k (a : UInt64) : UInt64 := a
+def m (x : List UInt8) : List UInt8 := [0, 1, 2]
+
+## list literal of 9 elements | [[0, 1, 2, 3, 4, 5, 6, 7, 8], [0, 1, 2, 3, 4, 5, 6, 7, 8], [0, 1, 2, 3, 4, 5, 6, 7, 8]] | [[0, 1, 2, 3, 4, 5, 6, 7, 8], [0, 1, 2, 3, 4, 5, 6, 7, 8], [0, 1, 2, 3, 4, 5, 6, 7, 8]]
+def k (a : UInt64) : UInt64 := a
+def m (x : List UInt8) : List UInt8 := [0, 1, 2, 3, 4, 5, 6, 7, 8]
+
+## list literal of 70 elements | [[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31,  32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60,  61, 62, 63, 64, 65, 66, 67, 68, 69], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31,  32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60,  61, 62, 63, 64, 65, 66, 67, 68, 69], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31,  32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60,  61, 62, 63, 64, 65, 66, 67, 68, 69]] | [[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31,  32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60,  61, 62, 63, 64, 65, 66, 67, 68, 69], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31,  32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60,  61, 62, 63, 64, 65, 66, 67, 68, 69], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31,  32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60,  61, 62, 63, 64, 65, 66, 67, 68, 69]]
+def k (a : UInt64) : UInt64 := a
+def m (x : List UInt8) : List UInt8 := [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69]
+
+## number with the type from the other side | [[7], [7], [7]] | [[7], [7], [7]]
+def k (a : UInt64) : UInt64 := if 3 < a then 1 else if 2 + 3 == a + 4 then 7 else 9
+def m (x : List UInt8) : List UInt8 := put [] (k 1)
+
+## number compared with a number | [[1], [1], [1]] | [[1], [1], [1]]
+def k (a : UInt64) : UInt64 := if 3 - 5 < 1 then a else 9
+def m (x : List UInt8) : List UInt8 := put [] (k 1)

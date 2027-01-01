@@ -83,6 +83,11 @@ structure StepLawsR {σ ι : Type} (Run : σ → σ → Prop) (P : ι → LayW �
   /-- the signed branch (A2'), Gen's `blt a, b, +2` -/
   blt : ∀ a b off, StepAtR Run P R (.blt a b off)
 
+theorem StepLawsR.mono {σ ι : Type} {Run Run' : σ → σ → Prop} {P : ι → LayW → List J → Prop} {R : ι → LayW → List J → Nat × CallProbe.St → σ → Prop}
+    (hr : ∀ s t, Run s t → Run' s t) (h : StepLawsR Run P R) : StepLawsR Run' P R := by
+  have m : ∀ j, StepAtR Run P R j → StepAtR Run' P R j := fun j H _ _ _ _ _ _ _ a1 a2 a3 a4 a5 => let ⟨t, r, q⟩ := H a1 a2 a3 a4 a5; ⟨t, hr _ _ r, q⟩
+  exact ⟨fun rd rs imm => m _ (h.addi rd rs imm), fun rd rs off => m _ (h.ld rd rs off), fun rs2 rs1 off => m _ (h.sd rs2 rs1 off), fun rd off => m _ (h.jal rd off), fun rd rs => m _ (h.jalr rd rs), fun a b off => m _ (h.bgeu a b off), fun op rd a b => m _ (h.alu op rd a b), fun rd rs sh => m _ (h.slli rd rs sh), fun rd rs off => m _ (h.lbu rd rs off), fun a b off => m _ (h.beq a b off), fun a b off => m _ (h.bltu a b off), fun rd rs sh => m _ (h.srli rd rs sh), fun a b off => m _ (h.bne a b off), fun rs2 rs1 off => m _ (h.sb rs2 rs1 off), fun a b off => m _ (h.blt a b off)⟩
+
 /-- **one safe J step is a machine run**: the dispatch over the instruction at `pc`, once for every target relation -/
 theorem StepLawsR.step_ok {σ ι : Type} {Run : σ → σ → Prop} {P : ι → LayW → List J → Prop}
     {R : ι → LayW → List J → Nat × CallProbe.St → σ → Prop} (h : StepLawsR Run P R) {K : LayW} {C : List J} {i : ι}
@@ -211,7 +216,7 @@ structure Laws : Prop where
     T.inv K C s
   /-- one safe J step is a machine run, per instruction kind (`Laws.step_ok` is the dispatch) -/
   steps : T.StepLaws
-  /-- addi with the machine's (wrapping) sum, no range condition on the result (the stubs' a0 = −1 / −2) -/
+  /-- addi with the machine's (wrapping) sum, no range condition on the result (the stubs' a0 = −12 / −105) -/
   addi_ok : ∀ {K : LayW} {C : List J} {s0 : T.M.State} {pc : Nat} {st : CallProbe.St} {s : T.M.State}
     {rd rs : Nat} {imm : Int}, T.lay K C → T.Rel K C s0 (pc, st) s → C[pc]? = some (.addi rd rs imm) →
     rd < 32 → rs < 32 → -2048 ≤ imm → imm < 2048 →
@@ -219,7 +224,7 @@ structure Laws : Prop where
   /-- the return to the host: `jalr x0, 0(x1)` with any 4-aligned `x1` runs to pc = `x1`, keeping registers, memory
   and the configuration -/
   ret_ok : ∀ {K : LayW} {C : List J} {s0 : T.M.State} {pc : Nat} {st : CallProbe.St} {s : T.M.State},
-    T.lay K C → T.Rel K C s0 (pc, st) s → C[pc]? = some (.jalr 0 1) → (st.x 1).toNat % 4 = 0 →
+    T.lay K C → T.Rel K C s0 (pc, st) s → C[pc]? = some (.jalr 0 1) → (st.x 1).toNat % T.M.returnAlignment = 0 →
     ∃ s', Runs T.M s s' ∧ (T.M.observe s').programCounter = st.x 1 ∧
       (∀ r, (T.M.observe s').register r = (T.M.observe s).register r) ∧
       (T.M.observe s').memory = (T.M.observe s).memory ∧ T.M.configured s'

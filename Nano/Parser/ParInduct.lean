@@ -120,9 +120,20 @@ structure LoopCl (ML : Nat → MotL) (MB : Nat → MotB) (f : Nat) : Prop where
       (hl : pLoop f cx minp (.bin op a b) (.s .uw) r' nx2 = some (e, ty, rr, nxr)),
     MB f cx false (p + 1) r nx b tb r' nx2 → ML f cx minp (.bin op a b) (.s .uw) r' nx2 e ty rr nxr →
     ML (f + 1) cx minp a ta (.k t :: r) nx e ty rr nxr
+  /-- on two bytes -/
+  bin8 : ∀ (cx : Cx) (minp : Nat) (a : Nd) (ta : Ty) (t : Nat) (r : List Tok) (nx op p : Nat) (b : Nd) (tb : Ty)
+      (r' : List Tok) (nx2 : Nat) (e : Nd) (ty : Ty) (rr : List Tok) (nxr : Nat)
+      (hop : opInfo t = some (op, p)) (hp : ¬ p < minp) (hj : ta.join tb = some (.s .b8))
+      (hb : pBin f cx false (p + 1) r nx = some (b, tb, r', nx2))
+      (hl : pLoop f cx minp (byteOp op a b) (.s .b8) r' nx2 = some (e, ty, rr, nxr)),
+    MB f cx false (p + 1) r nx b tb r' nx2 → ML f cx minp (byteOp op a b) (.s .b8) r' nx2 e ty rr nxr →
+    ML (f + 1) cx minp a ta (.k t :: r) nx e ty rr nxr
 
-/-- `pApp`: a prim application, an atom, a tail self-call (CONTINUE), a non-tail self-call (G5), a call of an earlier def -/
+/-- `pApp`: a conversion (`mark`), a prim application, an atom, a tail self-call (CONTINUE), a non-tail self-call (G5), a call of an earlier def -/
 structure AppCl (MA : Nat → MotE) (MG : Nat → MotG) (MT : Nat → MotE) (MC : Nat → MotC) (f : Nat) : Prop where
+  mark : ∀ (cx : Cx) (tl : Bool) (t : Nat) (r : List Tok) (nx : Nat) (a : Nd) (ta : Ty) (r1 : List Tok) (nx1 : Nat) (e : Nd) (ty : Ty)
+      (ht : 128 < t ∧ t < 132) (ha : pAtom f cx false r nx = some (a, ta, r1, nx1)) (hm : ParSpec.mark t a ta = some (e, ty)),
+    MT f cx false r nx a ta r1 nx1 → MA (f + 1) cx tl (.k t :: r) nx e ty r1 nx1
   prim : ∀ (cx : Cx) (tl : Bool) (t : Nat) (r : List Tok) (nx pid : Nat) (ps : List Ps) (rs : Sh) (as : List (Nd × Ty))
       (r1 : List Tok) (nx1 : Nat)
       (hp : primSig t = some (pid, ps, rs)) (hg : pArgs f cx ps r nx = some (as, r1, nx1)),
@@ -175,7 +186,7 @@ structure ArgsCl (MG : Nat → MotG) (MT : Nat → MotE) (f : Nat) : Prop where
 /-- `pAtom`: numeral, `[]`, `bnew`, a variable, the input, a constant def, `( e )`, a tuple `( e1 , … )` -/
 structure AtomCl (MT : Nat → MotE) (ME : Nat → MotE) (MU : Nat → MotU) (f : Nat) : Prop where
   num : ∀ (cx : Cx) (tl : Bool) (k : Nat) (r : List Tok) (nx : Nat),
-    MT (f + 1) cx tl (.num k :: r) nx (.const (UInt64.ofNat k)) .lit r nx
+    MT (f + 1) cx tl (.num k :: r) nx (.const (UInt64.ofNat k)) (numTy k) r nx
   lnil : ∀ (cx : Cx) (tl : Bool) (r : List Tok) (nx : Nat), MT (f + 1) cx tl (.k 30 :: .k 31 :: r) nx (.prim 5 []) (.s .ls) r nx
   bnew : ∀ (cx : Cx) (tl : Bool) (r : List Tok) (nx : Nat), MT (f + 1) cx tl (.k 43 :: r) nx (.prim 5 []) (.s .bf) r nx
   var : ∀ (cx : Cx) (tl : Bool) (n : List Nat) (r : List Tok) (nx slot : Nat) (s : Sh)
@@ -306,11 +317,18 @@ theorem pLoop_step {ML : Nat → MotL} {MB : Nat → MotB} {f : Nat} (c : LoopCl
         · rename_i hu
           obtain ⟨⟨b, tb, r', nx2⟩, hb, h⟩ := Option.bind_eq_some_iff.1 h
           simp only at h
-          split at h
+          obtain ⟨⟨n, t⟩, hn, h⟩ := Option.bind_eq_some_iff.1 h
+          unfold binTy at hn
+          split at hn
           · rename_i hub
-            exact c.bin _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hop hp hu hb hub h
+            simp only [Option.some.injEq, Prod.mk.injEq] at hn; obtain ⟨rfl, rfl⟩ := hn
+            exact c.bin _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hop hp hub.1 hb hub.2 h
               (hB _ _ _ _ _ _ _ _ _ hb) (hL _ _ _ _ _ _ _ _ _ _ h)
-          · cases h
+          split at hn
+          · rename_i hj
+            simp only [Option.some.injEq, Prod.mk.injEq] at hn; obtain ⟨rfl, rfl⟩ := hn
+            exact c.bin8 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hop hp hj hb h (hB _ _ _ _ _ _ _ _ _ hb) (hL _ _ _ _ _ _ _ _ _ _ h)
+          · cases hn
         · cases h
     · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h; exact c.ret _ _ _ _ _ _
   · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h; exact c.ret _ _ _ _ _ _
@@ -322,6 +340,13 @@ theorem pApp_step {MA : Nat → MotE} {MG : Nat → MotG} {MT : Nat → MotE} {M
   split at h
   · cases h
   · fuel_eq
+    split at h
+    · rename_i ht
+      obtain ⟨⟨a, ta, r1, nx1⟩, ha, h⟩ := Option.bind_eq_some_iff.1 h
+      obtain ⟨⟨n, t'⟩, hm, h⟩ := Option.map_eq_some_iff.1 h
+      simp only [Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h
+      exact c.mark _ _ _ _ _ _ _ _ _ _ _ ht ha hm (hT _ _ _ _ _ _ _ _ ha)
+    rename_i hnm
     split at h
     · rename_i hp
       split at h
@@ -336,7 +361,7 @@ theorem pApp_step {MA : Nat → MotE} {MG : Nat → MotG} {MT : Nat → MotE} {M
           exact c.blt _ _ _ _ _ _ _ _ _ _ _ hp h0 ht hg (hG _ _ _ _ _ _ _ hg)
         · cases h
     · rename_i hp
-      exact c.atom _ _ _ _ _ _ _ _ h (fun _ => by simp only [pApp, hp]) (hT _ _ _ _ _ _ _ _ h)
+      exact c.atom _ _ _ _ _ _ _ _ h (fun _ => by simp only [pApp, hnm, hp, ite_false]) (hT _ _ _ _ _ _ _ _ h)
   · fuel_eq
     split at h
     · rename_i hn
@@ -529,6 +554,8 @@ structure NdCl (P : Nd → Prop) : Prop where
     xs.length = ps.length → (∀ x ∈ xs, P x) → P (.prim pid (dropInp ps xs))
   blt : ∀ (t pid : Nat) (ps : List Ps) (rs : Sh) (xs : List Nd), primSig t = some (pid, ps, rs) → 38 < t ∧ t < 42 →
     xs.length = (bltSig t).length → (∀ x ∈ xs, P x) → P (bltNd pid xs)
+  hid : ∀ (a : Nd), P a → P (ParSpec.hide a)
+  one : ∀ (op : Nat) (a b : Nd), P (.bin op a b) → P (.pair [.bin op a b])
   nil : P (.prim 5 [])
   cont : ∀ (e : Nd), P e → P (.cont e)
 
@@ -670,6 +697,44 @@ theorem blt_of {P : Nd → Prop} (h1 : ∀ e, P e → P (.pair [e])) (hb : ∀ a
   · match xs, hl with
     | [a], _ => exact h1 _ (hp 44 6 _ _ [a] rfl rfl h)
 
+/-! ### the clauses of `pApp` for a token `t`, forward -/
+theorem primSig_nm {t : Nat} {x : Nat × List Ps × Sh} (h : primSig t = some x) : ¬ (128 < t ∧ t < 132) := by
+  rintro ⟨h1, h2⟩
+  have : t = 129 ∨ t = 130 ∨ t = 131 := by omega
+  rcases this with rfl | rfl | rfl <;> cases h
+theorem pApp_mark {f : Nat} {cx : Cx} {tl : Bool} {t : Nat} {r : List Tok} {nx : Nat} {a : Nd} {ta : Ty} {r1 : List Tok} {nx1 : Nat} {e : Nd} {ty : Ty}
+    (ht : 128 < t ∧ t < 132) (ha : pAtom f cx false r nx = some (a, ta, r1, nx1)) (hm : ParSpec.mark t a ta = some (e, ty)) :
+    pApp (f + 1) cx tl (.k t :: r) nx = some (e, ty, r1, nx1) := by
+  simp only [pApp, ht, and_self, ite_true, ha, Option.bind_some, hm, Option.map_some]
+theorem pApp_prim {f : Nat} {cx : Cx} {tl : Bool} {t : Nat} {r : List Tok} {nx pid : Nat} {ps : List Ps} {rs : Sh} {as : List (Nd × Ty)} {r1 : List Tok} {nx1 : Nat}
+    (hp : primSig t = some (pid, ps, rs)) (hg : pArgs f cx ps r nx = some (as, r1, nx1)) :
+    pApp (f + 1) cx tl (.k t :: r) nx = some (.prim pid (dropInp ps (as.map (·.1))), .s rs, r1, nx1) := by
+  simp only [pApp, primSig_nm hp, ite_false, hp, hg]
+theorem pApp_blt {f : Nat} {cx : Cx} {tl : Bool} {t : Nat} {r : List Tok} {nx pid : Nat} {ps : List Ps} {rs : Sh} {as : List (Nd × Ty)} {r1 : List Tok} {nx1 : Nat}
+    (hp : primSig t = some (pid, ps, rs)) (h0 : pArgs f cx ps r nx = none) (ht : 38 < t ∧ t < 42) (hg : pArgs f cx (bltSig t) r nx = some (as, r1, nx1)) :
+    pApp (f + 1) cx tl (.k t :: r) nx = some (bltNd pid (as.map (·.1)), .s rs, r1, nx1) := by
+  simp only [pApp, primSig_nm hp, ite_false, hp, h0, ht, and_self, ite_true, hg, Option.map_some]
+
+theorem byteOp_of {P : Nd → Prop} (hb : ∀ op a b, P a → P b → P (.bin op a b)) (hc : ∀ v, P (.const v)) {op : Nat} {a b : Nd} (h1 : P a) (h2 : P b) : P (byteOp op a b) := by
+  have h : P (if op = 6 ∨ op = 7 then .bin 4 b (.const 7) else b) := by split <;> first | exact h2 | exact hb _ _ _ h2 (hc _)
+  unfold byteOp; simp only
+  split
+  · exact hb _ _ _ (hb _ _ _ h1 h) (hc _)
+  · exact hb _ _ _ h1 h
+/-- a conversion gives a byte or a UInt64 -/
+theorem mark_s {t : Nat} {a e : Nd} {ta ty : Ty} (hm : ParSpec.mark t a ta = some (e, ty)) : ty = .s .b8 ∨ ty = .s .uw := by
+  unfold ParSpec.mark at hm; repeat' split at hm
+  all_goals first | (cases hm; simp) | cases hm
+theorem mark_of {P : Nd → Prop} (h1 : ∀ e, P e → P (ParSpec.hide e)) (h2 : ∀ op a b, P (.bin op a b) → P (.pair [.bin op a b])) (hb : ∀ op a b, P a → P b → P (.bin op a b)) (hc : ∀ v, P (.const v)) {t : Nat} {a e : Nd} {ta ty : Ty}
+    (hm : ParSpec.mark t a ta = some (e, ty)) (h : P a) : P e := by
+  unfold ParSpec.mark at hm
+  split at hm
+  · cases hm; exact h1 _ h
+  split at hm
+  · cases hm; exact h2 _ _ _ (hb _ _ _ h (hc _))
+  split at hm <;> cases hm
+  exact h1 _ h
+
 /-- **every node of a successful parse is `P`** (`pLoop`: given that its left operand is; `pArgs`: one `P` node per
 parameter) -/
 theorem nd_all {P : Nd → Prop} (c : NdCl P) (f : Nat) :
@@ -694,6 +759,10 @@ theorem nd_all {P : Nd → Prop} (c : NdCl P) (f : Nat) :
     intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr _ _ _ na nl; exact nl na
   case L.bin =>
     intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ nb nl na; exact nl (c.bin _ _ _ na nb)
+  case L.bin8 =>
+    intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ nb nl na; exact nl (byteOp_of c.bin c.const na nb)
+  case A.mark =>
+    intro cx tl t r nx a ta r1 nx1 e ty _ _ hm na; exact mark_of c.hid c.one c.bin c.const hm na
   case A.prim =>
     intro cx tl t r nx pid ps rs as r1 nx1 hp _ ng
     exact c.prim _ _ _ _ _ hp (by simp [ng.1]) (fun x hx => by
@@ -764,7 +833,7 @@ inductive PDef (fuel : Nat) (defs : List DefI) (u : Bool) : List Tok → DefI �
       (htz : tyOk res tz = true) (hs0 : armPre j r4 = some (s0, .id nb :: .k 10 :: .num 1 :: r5)) (hs1 : armPat 0 r5 = some (s1, r6))
       (hsn : (nb :: (s0 ++ s1)).eraseDups.length = (s0 ++ s1).length + 1) (heS : mkEnv 1 ps (s0 ++ s1) = some envS)
       (hs : pExpr fuel { defs := defs, env := (nb, 0, .fuel) :: envS.reverse, self := some (name, ps), sres := res, sj := j } true r6 nx1 = some (s, ts', r7, nx2))
-      (hts : ts'.join (.s res) = some (.s sh)) (hb1 : nx2 < 2 ^ 20) (hb2 : res.width < 2 ^ 20) :
+      (hts : sh = res ∧ ts'.join (.s res) = some (.s sh)) (hb1 : nx2 < 2 ^ 20) (hb2 : res.width < 2 ^ 20) :
       PDef fuel defs u (.k (if u then 21 else 1) :: .id name :: .k 8 :: r) { name, params := .fuel :: ps, res, resLst := false, npw, cj := j }
         { id := defs.length, npw, nslots := nx2, kind := 1, nres := res.width, body := .loop z s } r7
   | plain (name : List Nat) (ts : List Tok) (groups : List (List (List Nat) × TyR)) (r2 : List Tok) (resT : TyR) (r4 : List Tok)
@@ -797,7 +866,7 @@ theorem pDef_inv {fuel : Nat} {defs : List DefI} {ts : List Tok} {di : DefI} {da
   rename_i hfr
   obtain ⟨hd, hfr⟩ : d = (if d == 21 then 21 else 1) ∧ (findDef defs name).isSome = false := by
     simp only [Bool.or_eq_true, not_or, Bool.not_eq_true] at hfr; refine ⟨?_, hfr.2⟩
-    by_cases e : d = 21 <;> simp_all
+    clear h; by_cases e : d = 21 <;> simp_all
   rw [hd]; generalize (d == 21) = u at h ⊢; refine ⟨u, ?_⟩
   cases hlp : isLoop fuel ts with
   | true =>
@@ -846,11 +915,14 @@ theorem pDef_inv {fuel : Nat} {defs : List DefI} {ts : List Tok} {di : DefI} {da
     rename_i sh hts
     split at h
     · cases h
+    rename_i hsh
+    split at h
+    · cases h
     rename_i hb
     simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl⟩ := h
     simp only [not_or, Nat.not_le] at hb
     exact .loop name r tys r1 resT revSt _ _ _ _ z0 r2 z1 r3 envZ z tz r4 nx1 s0 nb r5 s1 r6 envS s ts' r7 nx2 sh hfr hlp hty hrev rfl (by simpa using hjl) rfl rfl
-      rfl hz0 hz1 (by simpa using hzn) heZ hz (by simpa using htz) hs0 hs1 (by simpa using hsn) heS hs hts hb.1 hb.2
+      rfl hz0 hz1 (by simpa using hzn) heZ hz (by simpa using htz) hs0 hs1 (by simpa using hsn) heS hs ⟨by simpa using hsh, hts⟩ hb.1 hb.2
   | false =>
     simp only [hlp] at h
     obtain ⟨⟨groups, q1⟩, hbi, h⟩ := Option.bind_eq_some_iff.1 h

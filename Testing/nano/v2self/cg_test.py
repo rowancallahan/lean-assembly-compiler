@@ -3,7 +3,7 @@
 Convention: a0 = input, a1 = length, a2 = work base (8-aligned), a3 = output, a4 = its length, sp = work end.
 Per case (input, status, expected bytes), twice:
 * work WK = 4096 bytes: status 0 ⇒ output bytes = Lean's, a1 = length, a0 = 0; status s ≠ 0 ⇒ a0 = s, a1 = 0;
-* work 8 bytes (too small): a0 = 2^64 - 1 (out of memory).
+* work 8 bytes (too small): a0 = 2^64 - 12 (out of memory).
 Always: sp, gp unchanged, input and guards unchanged, (Sail) every data write inside output + work.
 NOSAIL=1: QEMU only (bulk runs; Sail on a smoke subset separately).
 usage: v2b_test.py name"""
@@ -109,7 +109,7 @@ for nm, mem in (("qemu", qmem),) + ((("sail", smem),) if not NOSAIL else ()):
         gp, spo, a1, a0 = (int.from_bytes(mem[e + o:e + o + 8], "little") for o in (48, 56, 64, 72))
         assert spo == base + w0 + WK and gp == MAGIC, (nm, "sp/gp")
         if WK == SMALL:
-            assert a0 == 2 ** 64 - 1, (nm, FN, "oom flag", hex(a0))
+            assert a0 == 2 ** 64 - 12, (nm, FN, "oom flag", hex(a0))
         elif s == 0:
             assert bytes(mem[o0:o0 + R]) == bytes(y) and a1 == R and a0 == 0, (nm, FN, L, bytes(mem[o0:o0 + R]).hex(), a0, a1)
         else:

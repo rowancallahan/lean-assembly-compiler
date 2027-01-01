@@ -7,7 +7,7 @@ monomorphic instances of DENOTES-4's `ite_lt_gen`/`cond_t_gen`/`cond_f_gen` (Tes
 import Bridge.GenRd
 
 namespace Bridge.GenIte
-open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine
 open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm Bridge.GenR Bridge.GenCases Bridge.GenOps Bridge.GenPrims
 open Bridge.Real.NanoDen
 open Bridge.Real.NanoLDen
@@ -30,7 +30,7 @@ def prodMkHead : Head := ⟨[nm "u", nm "v"], [.sort (.succ (.param (nm "u"))), 
 def lu1 : Name := nm "u_1"
 
 def headsEq : List (Name × Head) :=
-  [(nm "Eq", ⟨[lu], [.sort pu, .bvar 0, .bvar 1], .sort .zero⟩),
+  [(nm "Eq", ⟨[nm "u_1"], [.sort (.param (nm "u_1")), .bvar 0, .bvar 1], .sort .zero⟩),
    (nm "DecidableEq", ⟨[lu], [.sort pu], .sort (.max (.succ .zero) pu)⟩),
    (nm2 "BEq" "beq", ⟨[lu], [.sort (.succ pu), .app (.const (nm "BEq") [pu]) (.bvar 0), .bvar 1, .bvar 2], boolTy⟩),
    (nm "instBEqOfDecidableEq", ⟨[lu1], [.sort (.succ (.param lu1)), .app (.const (nm "DecidableEq") [.succ (.param lu1)]) (.bvar 0)],
@@ -44,7 +44,7 @@ def headsEq : List (Name × Head) :=
       .app (.const (trName "Std.LinearPreorderPackage") [pu]) (.bvar 0)], .app (.const (trName "Std.PreorderPackage") [pu]) (.bvar 1)⟩),
    (trName "Std.LinearOrderPackage.toLinearPreorderPackage", ⟨[lu], [.sort (.succ pu),
       .app (.const (trName "Std.LinearOrderPackage") [pu]) (.bvar 0)], .app (.const (trName "Std.LinearPreorderPackage") [pu]) (.bvar 1)⟩),
-   (trName "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64", ⟨[], [],
+   (trName "instLinearOrderPackageUInt64", ⟨[], [],
       .app (.const (trName "Std.LinearOrderPackage") [.zero]) u64C⟩),
    (nm2 "Nat" "beq", ⟨[], [natC, natC], boolTy⟩),
    (nm2 "deq" "u64", ⟨[], [u64C, u64C], .app (.const (nm "Decidable") []) (eqBC (beqUC (.bvar 1) (.bvar 0)))⟩),
@@ -90,7 +90,7 @@ def thmsIte : List Thm := [beqZZ, beqZS, beqSZ, beqSS]
 def thmsI : List Thm := thmsIte ++ GenRd.thmsG3
 
 theorem N_shTy {d : Name} {i : Nat} {Γ : List Sh} : ∀ {s : Sh}, flatSh s = true → N d i Γ (shTy s) = trS s
-  | .uw, _ | .nt, _ | .bf, _ => rfl
+  | .uw, _ | .b8, _ | .big, _ | .nt, _ | .bf, _ => rfl
   | .ls, _ => by
     rw [show shTy .ls = .app (.c "List" [0]) (.c "UInt8" []) from rfl, N_app (n := "List") (ls := [0]) ⟨by decide, by decide⟩ rfl]; rfl
   | .p a b, h => by
@@ -103,13 +103,13 @@ theorem N_shTy {d : Name} {i : Nat} {Γ : List Sh} : ∀ {s : Sh}, flatSh s = tr
 theorem trS_p (a b : Sh) : trS (.p a b) = Engine.apps (.const (trName "Prod") [.zero, .zero]) [trS a, trS b] := rfl
 
 theorem trS_sub : ∀ (s : Sh) (done : List Expr), substB done (trS s) = trS s
-  | .uw, _ | .nt, _ | .ls, _ | .bf, _ => rfl
+  | .uw, _ | .b8, _ | .big, _ | .nt, _ | .ls, _ | .bf, _ => rfl
   | .p a b, done => by rw [trS_p]; simp [Engine.apps, substB, trS_sub a, trS_sub b]
 
 theorem trS_fix (s : Sh) (done : List Expr) : substB done (inst [] [] (trS s)) = trS s := by
   rw [inst_nil (k := 0) (sc_trS s), trS_sub]
 
-theorem flat_cases {s : Sh} (h : baseSh s = true) : s = .uw ∨ s = .nt ∨ s = .ls ∨ s = .bf := by
+theorem flat_cases {s : Sh} (h : baseSh s = true) : (s = .uw ∨ s = .b8 ∨ s = .big) ∨ s = .nt ∨ s = .ls ∨ s = .bf := by
   cases s <;> simp_all [baseSh]
 
 /-! ## typing (any table extending the prelude's) -/
@@ -119,8 +119,8 @@ variable {tab : Tab} (htabE : ∀ n hd, NanoLDen.tab n = some hd → tab n = som
 include htabE heqsE hBuf
 
 theorem hty_trS {s : Sh} (h : baseSh s = true) : HasTy tab eqs [] (trS s) (.sort AddOne.L1) := by
-  rcases flat_cases h with rfl | rfl | rfl | rfl
-  · exact TabMono.hasTy_mono2 htabE heqsE hty_u64C
+  rcases flat_cases h with h | rfl | rfl | rfl
+  · rw [show trS s = trS .uw by rcases h with rfl | rfl | rfl <;> rfl]; exact TabMono.hasTy_mono2 htabE heqsE hty_u64C
   · exact TabMono.hasTy_mono2 htabE heqsE hty_natC
   · exact TabMono.hasTy_mono2 htabE heqsE (ty0 (by decide +kernel))
   · exact HasTy.head (n := nm "Buf") (us := []) (as := []) hBuf rfl .nil
@@ -139,7 +139,7 @@ theorem hty_trSF {tab : Tab} {eqs : List (Expr × Expr)} (htabE : ∀ n hd, Nano
     (heqsE : ∀ p ∈ NanoLDen.eqs, p ∈ eqs) (hBuf : tab (nm "Buf") = some ⟨[], [], .sort AddOne.L1⟩)
     (htabI : ∀ n hd, headsI.lookup n = some hd → tab n = some hd) (hlev : levEq ∈ eqs) :
     ∀ {s : Sh}, flatSh s = true → HasTy tab eqs [] (trS s) (.sort AddOne.L1)
-  | .uw, h | .nt, h | .ls, h | .bf, h => hty_trS htabE heqsE hBuf h
+  | .uw, h | .b8, h | .big, h | .nt, h | .ls, h | .bf, h => hty_trS htabE heqsE hBuf h
   | .p a b, h => by
     have hab : flatSh a = true ∧ flatSh b = true := by simpa [flatSh] using h
     have := HasTy.head (n := nm "Prod") (us := [.zero, .zero]) (h := prodHead) (as := [trS a, trS b])
@@ -727,7 +727,7 @@ theorem case_ite (bb : Bool) {vs : List ExprSpec.V} {ls : List Nat} {T c d t e :
       rw [show ExprSpec.beqInstU = ExprSpec.apps (.c "Std.PreorderPackage.toBEq" [0]) [U,
           ExprSpec.apps (.c "Std.LinearPreorderPackage.toPreorderPackage" [0]) [U,
             ExprSpec.apps (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0]) [U,
-              .c "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" []]]] from rfl]
+              .c "instLinearOrderPackageUInt64" []]]] from rfl]
       rw [N_spine (n := "Std.PreorderPackage.toBEq") ⟨by decide, by decide⟩ _ (.c "Std.PreorderPackage.toBEq" [0]) rfl]
       simp only [List.map_cons, List.map_nil, N_c, U, spArgs, size, List.length_cons, List.length_nil]
       rw [N_spine (n := "Std.LinearPreorderPackage.toPreorderPackage") ⟨by decide, by decide⟩ _

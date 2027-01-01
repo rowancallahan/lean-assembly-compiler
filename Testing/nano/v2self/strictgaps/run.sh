@@ -27,7 +27,7 @@ def one(path):
     n = os.path.basename(path)[:-5]; d = f"{O}/w/{n}"; os.makedirs(d, exist_ok=True)
     src = open(path).read()
     c = subprocess.run([f"{O}/nanorun", B2, path, f"{d}/code.bin", "1024"], capture_output=True, text=True, timeout=600)
-    assert c.returncode == 0, (path, c.returncode, c.stderr)
+    assert c.returncode in (0, 4), (path, c.returncode, c.stderr)   # 4: refused
     acc = os.path.getsize(f"{d}/code.bin") > 0
     open(f"{d}/plain.lean", "w").write(PRE + "\n" + src)
     ok, out = lean(f"{d}/plain.lean"); open(f"{d}/lean.out", "w").write(out)

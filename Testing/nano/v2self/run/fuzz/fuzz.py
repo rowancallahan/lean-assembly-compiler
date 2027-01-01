@@ -43,7 +43,7 @@ def sh(cmd, inp=b'', env=ENV):
 
 
 def status(err):
-    m = re.search(r'(?:a0 = |status )(-?\d+)', err)
+    m = re.search(r'status (-?\d+)', err)
     return int(m.group(1)) if m else None
 
 
@@ -58,7 +58,7 @@ def nano(code, inp):
     out.unlink(missing_ok=True)
     rc, _, err = sh(NANORUN + [str(code), str(CASE / 'in.bin'), str(out)])
     st = status(err)
-    return rc, st, out.read_bytes() if rc == 0 and st in (0, 1) else b''
+    return rc, st, out.read_bytes() if rc == 0 and st == 0 else b''
 
 
 def verdict(nr, sr, inp):
@@ -96,7 +96,7 @@ def case(src, inputs):
     rc, _, err = sh(NANORUN + [str(B2), str(prog), str(code)])
     st = status(err)
     size = code.stat().st_size if code.exists() else 0
-    assert (rc, st, size > 0) in ((0, 0, True), (0, 1, False), (1, -1, False)), f'the compiler crashed: exit {rc}, status {st}, {size} bytes: {err[-300:]}'   # not a refusal
+    assert (rc, st, size > 0) in ((0, 0, True), (4, None, False), (1, -12, False)), f'the compiler crashed: exit {rc}, status {st}, {size} bytes: {err[-300:]}'   # 4: refused
     if not size:
         stats['compile-rejected'] += 1
         return

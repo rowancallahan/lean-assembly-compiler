@@ -22,6 +22,6 @@ All: the loader's promise too wide, longest input 0, return address in the input
 **What catches them, nothing in Spec/ changed:**
 * `Testing/startwitness` (gate step `startwitness`): for every code, every input and all block sizes that fit in RAM there is a start state, on all three machines. **Correction:** I had written that no such proof existed any more. On the version I tested (de441779a) that was so; another session made it at the same time. Mine said the same with less, and is deleted.
 * `Nano/Main/RvStep.lean`, `rv_step`: a step is exactly an instruction that the Sail model retires.
-* `Nano/Main/SpecMeans.lean`: `kept`, `Outside`, `Halted` and `Runs` said a second time in other words. This is a double entry, no proof that the calling convention is right.
+* `Nano/Main/SpecMeans.lean`: `kept`, `Outside`, `Runs` and `RunsTo` said a second time in other words. This is a double entry, no proof that the calling convention is right.
 
 **Not covered:** the models themselves; and the script that planted the errors is not in the repository.

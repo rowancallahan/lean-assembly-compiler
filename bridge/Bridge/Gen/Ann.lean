@@ -98,7 +98,7 @@ theorem AOK_apps {Γ : List Sh} {n : String} (ls : List Nat) (h1 : n ≠ "Prod.c
   exact ⟨k, fun k' hk => by rw [annOk_apps sig k' Γ ls h1 h2]; simpa using h k' hk⟩
 
 theorem annOk_shTy (k : Nat) (Γ : List Sh) : ∀ s : Sh, annOk sig k Γ (shTy s) = true
-  | .uw | .bf | .nt => by simp [shTy, U, annOk]
+  | .uw | .b8 | .big | .bf | .nt => by simp [shTy, U, annOk]
   | .ls => by simp [shTy, annOk]
   | .p a b => by
     rw [show shTy (.p a b) = ExprSpec.apps (.c "Prod" [0, 0]) [shTy a, shTy b] from rfl,
@@ -367,6 +367,11 @@ theorem blt_ann (H : CxOK sig cx) {p : Nat} {as : List Na} (ih : AA sig cx as) :
   obtain ⟨rfl, rfl⟩ := h
   exact AOK_apps _ (nres_ne hn).1 (nres_ne hn).2 (ih _ _ _ h2)
 
+theorem con_ann {b : Bool} {e : Na} (ih : EA sig cx e) : EA sig cx (.con b e) := by
+  intro bs exp x os h
+  obtain ⟨rfl, h1⟩ := con_inv h
+  exact ih _ _ _ _ h1
+
 theorem cont_ann (H : CxOK sig cx) {e : Na} (ihe : EA sig cx e) (hcs : ∀ cs, e = .pair cs → AA sig cx cs) :
     EA sig cx (.cont e) := by
   intro bs exp x os h
@@ -450,7 +455,7 @@ theorem let_ann (H : CxOK sig cx) {pr : Bool} {sl w : Nat} {v b : Na} (ihv : EA 
   cases pr with
   | true =>
     simp only [ite_true] at h
-    rcases vsh with _ | _ | _ | _ | ⟨l, r⟩ <;> simp only at h
+    rcases vsh with _ | _ | _ | _ | _ | _ | ⟨l, r⟩ <;> simp only at h
     all_goals try cases h
     rcases h2 : emit cx ((sl + l.width, .sh r) :: (sl, .sh l) :: bs) exp b with _ | ⟨bx, bsh⟩ <;> rw [h2] at h <;>
       simp only at h
@@ -494,6 +499,7 @@ theorem emit_ann : ∀ e : Na, EA sig cx e
   | .call _ as => call_ann H (args_ann as) (fun _ rest h => by subst h; exact args_ann rest)
   | .prim _ as => prim_ann H (args_ann as)
   | .blt _ as => blt_ann H (args_ann as)
+  | .con _ e => con_ann (emit_ann e)
   | .nil l => nil_ann l
   | .loop z s => loop_ann z s
   | .cont (.pair cs) => cont_ann H (emit_ann (.pair cs)) (fun cs' h => by cases h; exact args_ann cs)
@@ -505,6 +511,7 @@ theorem emit_ann : ∀ e : Na, EA sig cx e
   | .cont (.call i as) => cont_ann H (emit_ann _) (fun _ h => by cases h)
   | .cont (.prim p as) => cont_ann H (emit_ann _) (fun _ h => by cases h)
   | .cont (.blt p as) => cont_ann H (emit_ann _) (fun _ h => by cases h)
+  | .cont (.con b e) => cont_ann H (emit_ann _) (fun _ h => by cases h)
   | .cont (.nil l) => cont_ann H (emit_ann _) (fun _ h => by cases h)
   | .cont (.loop z s) => cont_ann H (emit_ann _) (fun _ h => by cases h)
   | .cont (.cont e) => cont_ann H (emit_ann _) (fun _ h => by cases h)
@@ -536,6 +543,7 @@ section
 variable {sig : String → Option (List Sh × Sh)}
 
 theorem emitDef_ann {ds : List DefI} {di : DefI} {b : Na} {ty v : X}
+    (hcl : WDef di)
     (hD : ∀ (i : Nat) (d : DefI), ds[i]? = some d → nameS d.name ∉ resNames ∧ sig (nameS d.name) = some ((mv d.cj d.params).map psSh, d.res))
     (hself : nameS di.name ∉ resNames ∧ sig (nameS di.name) = some ((mv di.cj di.params).map psSh, di.res))
     (hP : ∀ n, VType.primSig n ≠ none → sig n = none)
@@ -578,7 +586,7 @@ theorem emitDef_ann {ds : List DefI} {di : DefI} {b : Na} {ty v : X}
         rw [hctx]; rfl
       rw [hctx'] at hks
       refine ⟨max kz ks, fun k' hk => ?_⟩
-      simp only [entryAnn, sigTy_piX, List.length_map, strip_lamX, bodyAnn, Bool.or_eq_true]
+      simp only [entryAnn, sigTy_def hcl, List.length_map, strip_lamX, bodyAnn, Bool.or_eq_true]
       refine .inr ?_
       simp [ExprSpec.apps, List.foldl, hkz k' (by omega), hks k' (by omega)]
     · cases h
@@ -592,12 +600,12 @@ theorem emitDef_ann {ds : List DefI} {di : DefI} {b : Na} {ty v : X}
       obtain ⟨kb, hkb⟩ := emit_ann H b _ _ _ _ hb
       rw [hctx] at hkb
       refine ⟨kb, fun k' hk => ?_⟩
-      simp [entryAnn, sigTy_piX, strip_lamX, bodyAnn, hkb k' hk]
+      simp [entryAnn, sigTy_def hcl, strip_lamX, bodyAnn, hkb k' hk]
     · cases h
 end
 
 /-- **the annotation check for an emitted table** -/
-theorem annTable {ds : List DefI} {as : List DefA} {st : Sd} {o : List (String × X × X)}
+theorem annTable {ds : List DefI} {as : List DefA} {st : Sd} {o : List (String × X × X)} (hw : WD ds)
     (he : emitAll ds 0 as st = some o) (hlen : ds.length = as.length) (hnd : (o.map (·.1)).Nodup)
     (hres : ∀ e ∈ o, reserved e.1 = false) :
     ∃ k, ∀ k', k ≤ k' → ∀ e ∈ o, entryAnn (sigOf o) k' e = true := by
@@ -611,7 +619,7 @@ theorem annTable {ds : List DefI} {as : List DefA} {st : Sd} {o : List (String �
     rw [hi] at e1; cases e1
     have hm : (nameS d.name, ty, v) ∈ o := List.mem_of_getElem? e2
     refine ⟨reserved_res (hres _ hm), ?_⟩
-    simp [sigOf, lookup_nodup hnd hm, emitDef_ty e3, sigTy_piX]
+    simp [sigOf, lookup_nodup hnd hm, emitDef_ty e3, sigTy_def (hw _ (List.mem_of_getElem? hi))]
   have hP : ∀ n, VType.primSig n ≠ none → sigOf o n = none := by
     intro n hn
     rcases hl : o.lookup n with _ | ⟨ty, v⟩
@@ -623,15 +631,15 @@ theorem annTable {ds : List DefI} {as : List DefA} {st : Sd} {o : List (String �
     obtain ⟨di, ty, v, b, e1, e2, e3⟩ := hspec j (by omega)
     simp only [Nat.zero_add] at e1
     rw [List.getElem?_eq_getElem hj, hje] at e2; cases e2
-    exact emitDef_ann hD (hD j di e1) hP e3
+    exact emitDef_ann (hw _ (List.mem_of_getElem? e1)) hD (hD j di e1) hP e3
   exact fuel_all hent
 
 /-- **E1**: for every program `emitXs` accepts, from some fuel on every def's stripped body (a fuel loop: its two arms)
 is annotated exactly as the emitter writes it, in the context `ps.reverse` (resp. `.nt :: ps.reverse`). -/
 theorem emitXs_ann {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) :
     ∃ k, ∀ kf, k ≤ kf → ∀ e ∈ o, entryAnn (sigOf o) kf e = true := by
-  obtain ⟨t0, ts, toks, ds, as, h1, h0, h2, hpd, hn, he, hnd, hres, hlen, hmn⟩ := emitXs_inv h
-  exact annTable he hlen hnd hres
+  obtain ⟨t0, ts, toks, ds, as, h1, h0, h2, ⟨ds0, hpd, rfl⟩, hn, he, hnd, hres, hlen, hmn⟩ := emitXs_inv h
+  exact annTable (WD_words _) he hlen hnd hres
 
 theorem beq_xsh_mono {sig : String → Option (List Sh × Sh)} {k k' : Nat} {Γ : List Sh} {x : X} {s : Sh}
     (h : (xsh sig k Γ x == some s) = true) (hk : k ≤ k') : (xsh sig k' Γ x == some s) = true := by

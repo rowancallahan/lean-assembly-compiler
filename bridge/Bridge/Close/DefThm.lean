@@ -10,7 +10,7 @@ The result keeps CvalParams, natLit, TabOk and EqsOk, with δ for `k`, transport
 import Bridge.Close.CasesStep
 
 namespace Bridge.Close
-open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine
 open Bridge.Real.NanoDen (nm nm2)
 
 universe w
@@ -45,8 +45,6 @@ theorem defthm_step {M : Model V env} (hP : CvalParams M) (hnat : natLitSupporte
   let cT : ConstantInfo := .thmInfo ⟨n, [], stmt⟩
   have hnK : cK.name = k := rfl
   have hnT : cT.name = n := rfl
-  have hnpK : ∀ tbl, cK ≠ .projInfo tbl := fun _ h => nomatch h
-  have hnpT : ∀ tbl, cT ≠ .projInfo tbl := fun _ h => nomatch h
   let ρ0 : BVarIdx → V := fun _ => empty
   let φ0 : LevelParam → Nat := fun _ => 0
   obtain ⟨X, A, dX, dA, hXA⟩ := hty
@@ -54,12 +52,12 @@ theorem defthm_step {M : Model V env} (hP : CvalParams M) (hnat : natLitSupporte
       Denotes M.cval env φ0 ρ0 e Y → ∀ φ ρ, Denotes M.cval env φ ρ e Y := fun hw he h φ ρ =>
     den_phi hP (EngineLam.den_move hw (fun i hi => absurd hi (Nat.not_lt_zero i)) h) he
   have hXk : ∀ φ ρ, ∃ P, Denotes (upd M.cval cK.name (fun _ => X)) (ext env cK) φ ρ cK.toConstantVal.type P ∧
-      X ∈ˢ P := fun φ ρ => ⟨A, den_ext hfk hnpK _ (mv hwT heT dA φ ρ), hXA⟩
-  let M1 := Model.extend M cK hfk hnpK hkF hkE (fun _ => X) hXk
-  have hP1 : CvalParams M1 := Model.extend_params M hP cK hfk hnpK hkF hkE _ hXk (fun _ _ _ => rfl)
+      X ∈ˢ P := fun φ ρ => ⟨A, den_ext hfk _ (mv hwT heT dA φ ρ), hXA⟩
+  let M1 := Model.extend M cK hfk hkF hkE (fun _ => X) hXk
+  have hP1 : CvalParams M1 := Model.extend_params M hP cK hfk hkF hkE _ hXk (fun _ _ _ => rfl)
   have hnat1 := natLit_ext (c := cK) hfk hnat
-  have htab1 : TabOk M1 tab := tabOk_ext M cK hfk hnpK hkF hkE _ hXk htab
-  have heqs1 : EqsOk M1 eqs := eqsOk_ext M cK hfk hnpK hkF hkE _ hXk hnat heqs fun p hp => (hnoC p hp).1
+  have htab1 : TabOk M1 tab := tabOk_ext M cK hfk hkF hkE _ hXk htab
+  have heqs1 : EqsOk M1 eqs := eqsOk_ext M cK hfk hkF hkE _ hXk hnat heqs fun p hp => (hnoC p hp).1
   have hk1v : ∀ ψ, M1.cval k ψ = X := fun ψ => by
     show upd M.cval cK.name (fun _ => X) k ψ = X
     rw [hnK]; simp [upd]
@@ -69,8 +67,8 @@ theorem defthm_step {M : Model V env} (hP : CvalParams M) (hnat : natLitSupporte
       (show (ext env cK).find? k = some cK by rw [find_ext, hnK]; simp) rfl
     rw [hk1v] at this; rw [hk1v]; exact this
   have hv1 : ∀ φ ρ, Denotes M1.cval (ext env cK) φ ρ v (M1.cval k φ) := fun φ ρ => by
-    rw [hk1v]; exact den_ext hfk hnpK _ (mv hw he dX φ ρ)
-  have hi := htruth M1 hP1 hnat1 htab1 heqs1 hk1 hv1 (fun φ ρ e x h => den_ext hfk hnpK _ h) (fun m hm => by
+    rw [hk1v]; exact den_ext hfk _ (mv hw he dX φ ρ)
+  have hi := htruth M1 hP1 hnat1 htab1 heqs1 hk1 hv1 (fun φ ρ e x h => den_ext hfk _ h) (fun m hm => by
     have hb : (m == k) = false := by simpa [beq_iff_eq] using hm
     show upd M.cval cK.name (fun _ => X) m = M.cval m
     rw [hnK]; simp [upd, hb])
@@ -80,13 +78,13 @@ theorem defthm_step {M : Model V env} (hP : CvalParams M) (hnat : natLitSupporte
   have mv1 : ∀ φ ρ, Denotes M1.cval (ext env cK) φ ρ stmt P0 := fun φ ρ =>
     den_phi hP1 (EngineLam.den_move hwS (fun i hi => absurd hi (Nat.not_lt_zero i)) dP0) heS
   have hXt : ∀ φ ρ, ∃ P, Denotes (upd M1.cval cT.name (fun _ => y)) (ext (ext env cK) cT) φ ρ
-      cT.toConstantVal.type P ∧ y ∈ˢ P := fun φ ρ => ⟨P0, den_ext hft1 hnpT _ (mv1 φ ρ), hy⟩
-  let M2 := Model.extend M1 cT hft1 hnpT hnF hnE (fun _ => y) hXt
+      cT.toConstantVal.type P ∧ y ∈ˢ P := fun φ ρ => ⟨P0, den_ext hft1 _ (mv1 φ ρ), hy⟩
+  let M2 := Model.extend M1 cT hft1 hnF hnE (fun _ => y) hXt
   have hb : (k == n) = false := by simpa [beq_iff_eq] using Ne.symm hkn
-  refine ⟨M2, Model.extend_params M1 hP1 cT hft1 hnpT hnF hnE _ hXt (fun _ _ _ => rfl),
-    natLit_ext (c := cT) hft1 hnat1, tabOk_ext M1 cT hft1 hnpT hnF hnE _ hXt htab1,
-    eqsOk_ext M1 cT hft1 hnpT hnF hnE _ hXt hnat1 heqs1 fun p hp => (hnoC p hp).2, fun m h1 h2 => ?_,
-    fun φ ρ e x h => den_ext hft1 hnpT _ (den_ext hfk hnpK _ h), fun φ ρ => ?_⟩
+  refine ⟨M2, Model.extend_params M1 hP1 cT hft1 hnF hnE _ hXt (fun _ _ _ => rfl),
+    natLit_ext (c := cT) hft1 hnat1, tabOk_ext M1 cT hft1 hnF hnE _ hXt htab1,
+    eqsOk_ext M1 cT hft1 hnF hnE _ hXt hnat1 heqs1 fun p hp => (hnoC p hp).2, fun m h1 h2 => ?_,
+    fun φ ρ e x h => den_ext hft1 _ (den_ext hfk _ h), fun φ ρ => ?_⟩
   · have b1 : (m == n) = false := by simpa [beq_iff_eq] using h2
     have b2 : (m == k) = false := by simpa [beq_iff_eq] using h1
     show upd (upd M.cval cK.name (fun _ => X)) cT.name (fun _ => y) m = M.cval m
@@ -94,7 +92,7 @@ theorem defthm_step {M : Model V env} (hP : CvalParams M) (hnat : natLitSupporte
   · have e : M2.cval k = M1.cval k := by
       show upd M1.cval cT.name (fun _ => y) k = M1.cval k
       rw [hnT]; simp [upd, hb]
-    rw [e]; exact den_ext hft1 hnpT _ (hv1 φ ρ)
+    rw [e]; exact den_ext hft1 _ (hv1 φ ρ)
 
 theorem MemL.split1 {M : Model V env} {φ : LevelParam → Nat} {P : Expr} :
     ∀ {Ts : List Expr} {zs : List V}, MemL M φ (Ts ++ [P]) zs →
@@ -109,7 +107,7 @@ theorem cases_val_typed {M : Model V env} (hP : CvalParams M) (hnat : natLitSupp
     (htab : TabOk M tab) {eqs : List (Expr × Expr)} (heqs : EqsOk M eqs)
     (hprH : HeadSem M (nm "Prod") GenIte.prodHead) (hmkH : HeadSem M (nm2 "Prod" "mk") GenIte.prodMkHead)
     {cC : ConstantInfo} (hfC : env.find? (nm2 "Prod" "casesOn") = some cC)
-    (hrmC : cC.toConstantVal.type.resetMeta = pcasesTyD) (hlpC : cC.toConstantVal.levelParams = pcN)
+    (hrmC : cC.toConstantVal.type = pcasesTyD) (hlpC : cC.toConstantVal.levelParams = pcN)
     (envTs : List Expr) (A B S rhs a0 b0 : Expr)
     (hTs : (envTs ++ [A, B]).all (sc 0) = true) (hTy : ∀ T ∈ envTs ++ [A, B], ∃ u, HasTy tab eqs [] T (.sort u))
     (hA1 : HasTy tab eqs [] A (.sort L1)) (hB1 : HasTy tab eqs [] B (.sort L1))
@@ -132,16 +130,12 @@ theorem cases_val_typed {M : Model V env} (hP : CvalParams M) (hnat : natLitSupp
   have dB : ∀ ρ', Denotes M.cval env φ ρ' B BV := fun ρ' => closed_move (hsc B (by simp)) dB0
   have hAu : AV ∈ˢ univ 1 := by simpa [Level.eval, L1] using hAU
   have hBu : BV ∈ˢ univ 1 := by simpa [Level.eval, L1] using hBU
-  obtain ⟨a0v, A', da0, dA', ha0v⟩ := sound hP hnat htab heqs h0 ha0
-  obtain ⟨b0v, B', db0, dB', hb0v⟩ := sound hP hnat htab heqs h0 hb0
-  rw [Denotes_functional dA' (dA ρ)] at ha0v
-  rw [Denotes_functional dB' (dB ρ)] at hb0v
   obtain ⟨SV, SU, dS0, dSU, hSU⟩ := sound hP hnat htab heqs h0 hSc
   cases dSU
   have dSall : ∀ ρ', Denotes M.cval env φ ρ' S SV := fun ρ' => closed_move hS0 dS0
   have dPT : ∀ ρ', Denotes M.cval env φ ρ' (PTe A B) (PAB M φ AV BV) := fun ρ' =>
     .app (.app (dPr hprH φ ρ') (dA ρ')) (dB ρ')
-  refine lamV_mem dSall (envTs ++ [PTe A B]) ρ (fun T hT => ?_) (fun zs hm => ?_)
+  refine lamV_mem dSall (IsTy_of_mem_univ hSU) (envTs ++ [PTe A B]) ρ (fun T hT => ?_) (fun zs hm => ?_)
   · rcases List.mem_append.mp hT with hT | hT
     · exact hcl T (List.mem_append_left _ hT)
     · simp at hT; subst hT; exact ⟨_, dPT⟩
@@ -160,18 +154,18 @@ theorem cases_val_typed {M : Model V env} (hP : CvalParams M) (hnat : natLitSupp
   let R : V → V → V := fun x y => if h : x ∈ˢ AV ∧ y ∈ˢ BV then Classical.choose (hR x h.1 y h.2) else empty
   have hRs : ∀ x (hx : x ∈ˢ AV) y (hy : y ∈ˢ BV), Denotes M.cval env φ (push y (push x E0)) rhs (R x y) ∧ R x y ∈ˢ SV :=
     fun x hx y hy => by simp only [R, hx, hy, and_self, dite_true]; exact Classical.choose_spec (hR x hx y hy)
-  have hF : lamR 1 AV (fun x => lamR 1 BV (fun y => R x y)) ∈ˢ piR 1 AV (fun _ => piR 1 BV (fun _ => SV)) :=
-    lamR_mem fun x hx => lamR_mem fun y hy => (hRs x hx y hy).2
+  have hF : lamS AV (fun x => lamS BV (fun y => R x y)) ∈ˢ piS AV (fun _ => piS BV (fun _ => SV)) :=
+    SetModel.lamV_mem (fun x hx => SetModel.lamV_mem (fun y hy => (hRs x hx y hy).2) fun _ _ => IsTy_of_mem_univ hSU) fun _ _ => IsTy_piV
   exact ⟨_, caseBody_den hprH hfC hlpC φ E0 dA dB dSall hlf R (fun x hx y hy => (hRs x hx y hy).1),
-    pc_typed_at hP hprH hmkH hfC hrmC φ hAu hBu (by simpa [Level.eval, L1] using hSU) ha0v hb0v hp hF⟩
+    pc_typed_at hP hprH hmkH hfC hrmC φ hAu hBu (by simpa [Level.eval, L1] using hSU) hp hF⟩
 
 /-- **the casesOn aux step**: the generator's `kc` def and `kc.eq` theorem extend the model, checker-free -/
 theorem cases_step {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported env = true) {tab : Tab}
     (htab : TabOk M tab) {eqs : List (Expr × Expr)} (heqs : EqsOk M eqs)
     (htabPr : tab (nm "Prod") = some GenIte.prodHead) (htabMk : tab (nm2 "Prod" "mk") = some GenIte.prodMkHead)
     {cC cM : ConstantInfo} (hfC : env.find? (nm2 "Prod" "casesOn") = some cC)
-    (hrmC : cC.toConstantVal.type.resetMeta = pcasesTyD) (hlpC : cC.toConstantVal.levelParams = pcN)
-    (hfM : env.find? (nm "pcases_mk") = some cM) (hrmM : cM.toConstantVal.type.resetMeta = pcasesMkStmt)
+    (hrmC : cC.toConstantVal.type = pcasesTyD) (hlpC : cC.toConstantVal.levelParams = pcN)
+    (hfM : env.find? (nm "pcases_mk") = some cM) (hrmM : cM.toConstantVal.type = pcasesMkStmt)
     (hEq : ∀ φ ρ, ∃ E, Denotes M.cval env φ ρ (.const eqName [L1]) E)
     (envTs : List Expr) (A B S rhs a0 b0 : Expr) (k n : Name) (hint : ReducibilityHint)
     (hfk : env.find? k = none) (hfn : env.find? n = none) (hkn : n ≠ k)

@@ -9,7 +9,7 @@ unverified C compiler — but their details are not guaranteed and should be tak
 |---|---|---|---|
 | RISC-V | official Sail RISC-V (sail-riscv) | Sail's Lean backend | backend marked **HIGHLY EXPERIMENTAL** by Sail (0.19/0.20); not a tagged release (commits in MODEL_PROVENANCE.md) |
 | ARM (DeepMind) | DeepMind arm64 Lean model (google-deepmind/code-verification @ b0f729a, not vendored) | written in Lean by its authors | third-party model, not Arm's; coverage of what we use only; has page permissions (loader contract `LoaderMaps`) |
-| x86-64 (opt-in build) | Kraken's x86-64 semantics (AeneasVerif/kraken @ 120924f9, MIT, not vendored) | written in Lean by its authors | third-party model; the machine `x86K` and its fixed-length decoder are the PROPOSED file `Testing/x86/Spec/X86/Kraken.lean`, not under `Spec/`, pending owner review (X86_STATUS.md) |
+| x86-64 (opt-in build) | Kraken's x86-64 semantics (AeneasVerif/kraken @ 0ed346cb, MIT, not vendored) | written in Lean by its authors | third-party model; the machine `x86K` and its fixed-length decoder are the PROPOSED file `Testing/x86/Spec/X86/Kraken.lean`, not under `Spec/`, pending owner review (X86_STATUS.md) |
 | ARM (Sail) | not a target | — | removed from the main line 2026-12-04 (ARCHIVE.md); `Spec/ARM/Sail.lean` is kept and hash-pinned but built by nothing |
 
 How the per-machine theorems are built (affects trust):

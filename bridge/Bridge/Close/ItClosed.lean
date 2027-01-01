@@ -3,7 +3,7 @@ import Bridge.Close.Common
 import Bridge.Close.Kinds
 
 namespace Bridge.Close
-open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine
 open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm
 open Bridge.Real.NanoDen (nm nm2)
 
@@ -12,25 +12,8 @@ def itPre : Name → Bool
   | .str (.str .anonymous p) _ => ["ite_lt", "cond_t", "cond_f", "ite_ltN", "ite_beq", "ite_beqN"].contains p
   | _ => false
 
-theorem noC_of_allC {n : Name} (hn : itPre n = true) :
-    ∀ e : Expr, allCE (fun m => !itPre m) e = true → noC n e = true
-  | .const m _, h => by
-    simp only [allCE, Bool.not_eq_true'] at h
-    simp only [noC, bne_iff_ne, ne_eq]
-    rintro rfl; rw [hn] at h; cases h
-  | .app f a, h => by
-    simp only [allCE, Bool.and_eq_true] at h
-    simp only [noC, Bool.and_eq_true]; exact ⟨noC_of_allC hn f h.1, noC_of_allC hn a h.2⟩
-  | .lam t b _, h => by
-    simp only [allCE, Bool.and_eq_true] at h
-    simp only [noC, Bool.and_eq_true]; exact ⟨noC_of_allC hn t h.1, noC_of_allC hn b h.2⟩
-  | .forallE t b _, h => by
-    simp only [allCE, Bool.and_eq_true] at h
-    simp only [noC, Bool.and_eq_true]; exact ⟨noC_of_allC hn t h.1, noC_of_allC hn b h.2⟩
-  | .proj _ _ e, h => by simp only [allCE] at h; simp only [noC]; exact noC_of_allC hn e h
-  | .bvar _, _ | .fvar _ _, _ | .sort _, _ | .lit (.natVal _), _ => by simp [noC]
-  | .lit (.strVal _), h => by simp [allCE] at h
-  | .letE _ _ _, h => by simp [allCE] at h
+theorem noC_of_allC {n : Name} (hn : itPre n = true) (e : Expr) : allCE (fun m => !itPre m) e = true → noC n e = true :=
+  noC_of_allC' hn e
 
 theorem fragEqs_noC (n : Name) (hn : itPre n = true) : ∀ q ∈ Gen.fragEqs, noC n q.1 = true := by
   intro q hq
@@ -40,7 +23,7 @@ theorem fragEqs_noC (n : Name) (hn : itPre n = true) : ∀ q ∈ Gen.fragEqs, no
   all_goals decide +kernel
 
 theorem trS_cl : ∀ s : Sh, ecl (trS s) = true
-  | .uw | .nt | .bf | .ls => by simp [trS, shTy, U, tr, ecl, trLevel, lcl]
+  | .uw | .b8 | .big | .nt | .bf | .ls => by simp [trS, shTy, U, tr, ecl, trLevel, lcl]
   | .p a b => by
     have ha := trS_cl a
     have hb := trS_cl b
@@ -48,7 +31,7 @@ theorem trS_cl : ∀ s : Sh, ecl (trS s) = true
     simp [trS, shTy, ExprSpec.apps, tr, ecl, trLevel, lcl, ha, hb]
 
 theorem trS_wfk : ∀ (s : Sh) (k : Nat), EngineLam.wfk k (trS s) = true
-  | .uw, _ | .nt, _ | .bf, _ | .ls, _ => by simp [trS, shTy, U, tr, EngineLam.wfk]
+  | .uw, _ | .b8, _ | .big, _ | .nt, _ | .bf, _ | .ls, _ => by simp [trS, shTy, U, tr, EngineLam.wfk]
   | .p a b, k => by
     have ha := trS_wfk a k
     have hb := trS_wfk b k
@@ -67,7 +50,7 @@ theorem iteThms_cl (s : Sh) : ∀ t ∈ iteThms s, EngineLam.wfk 0 t.stmt = true
   all_goals
     simp only [iteLtT, condTT, condFT, iteLtNT, iteBeqT, iteBeqNT, Thm.stmt]
     generalize trS s = T at h1 h2
-    simp [piV, piN, nev, iteTC, condTC, eqE, eqBC, instBC, beqUC, instBU, beqNatC, deqUC, deqNC, natBeqC, ltNC, decNC,
+    simp [Engine.piV, piN, iteTC, condTC, eqE, eqBC, instBC, beqUC, instBU, beqNatC, deqUC, deqNC, natBeqC, ltNC, decNC,
       Engine.apps, EngineLam.wfk, ecl, lcl, h1, h2, ltC, decC, bleC, natModC, litC, u64ofC, boolC, boolTy, u64C, ofNatNatC, natC, big, ofNatC, AddOne.L1, natName, nm]
 
 theorem itRecs_ok (s : Sh) : (iteRecs s).all (fun p => p.1 != falseName && p.1 != eqName &&

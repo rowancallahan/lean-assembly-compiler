@@ -48,8 +48,8 @@ partial def leanE (ctx : List String) : Expr → String
   | e@(.app _ _) =>
     let (h, as) := spineE e
     s!"({leanE ctx h} {" ".intercalate (as.map (leanE ctx))})"
-  | .lam t b _ => let x := s!"x{ctx.length}"; s!"(fun ({x} : {leanE ctx t}) => {leanE (x :: ctx) b})"
-  | .forallE t b _ => let x := s!"x{ctx.length}"; s!"(({x} : {leanE ctx t}) → {leanE (x :: ctx) b})"
+  | .lam t b => let x := s!"x{ctx.length}"; s!"(fun ({x} : {leanE ctx t}) => {leanE (x :: ctx) b})"
+  | .forallE t b => let x := s!"x{ctx.length}"; s!"(({x} : {leanE ctx t}) → {leanE (x :: ctx) b})"
   | .lit (.natVal k) => s!"(nat_lit {k})"
   | .letE t v b => let x := s!"x{ctx.length}"; s!"(let {x} : {leanE ctx t} := {leanE ctx v}; {leanE (x :: ctx) b})"
   | _ => "BAD_EXPR"
@@ -90,7 +90,7 @@ elab \"gen_vdef \" n:ident : command => liftTermElabM do
 partial def constsE : Expr → List Name
   | .const n _ => [n]
   | .app f a => constsE f ++ constsE a
-  | .lam t b _ | .forallE t b _ => constsE t ++ constsE b
+  | .lam t b | .forallE t b => constsE t ++ constsE b
   | .letE t v b => constsE t ++ constsE v ++ constsE b
   | _ => []
 

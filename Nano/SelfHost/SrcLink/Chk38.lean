@@ -7,27 +7,27 @@ set_option maxRecDepth 100000
 
 theorem lex283 : lexAll (x283.length + 1) x283 = some w283 := by decide +kernel
 theorem tok283 : tokens w283 = some S283 := by decide +kernel
-theorem nl283 : x283.getLast? = some 10 := by decide +kernel
+theorem nl283 : piece x283 = true := by decide +kernel
 theorem chk283 : chkDef (pDef F D283 T283) di283 d283 T284 = true := by decide +kernel
 theorem lex284 : lexAll (x284.length + 1) x284 = some w284 := by decide +kernel
 theorem tok284 : tokens w284 = some S284 := by decide +kernel
-theorem nl284 : x284.getLast? = some 10 := by decide +kernel
+theorem nl284 : piece x284 = true := by decide +kernel
 theorem chk284 : chkDef (pDef F D284 T284) di284 d284 T285 = true := by decide +kernel
 theorem lex285 : lexAll (x285.length + 1) x285 = some w285 := by decide +kernel
 theorem tok285 : tokens w285 = some S285 := by decide +kernel
-theorem nl285 : x285.getLast? = some 10 := by decide +kernel
+theorem nl285 : piece x285 = true := by decide +kernel
 theorem chk285 : chkDef (pDef F D285 T285) di285 d285 T286 = true := by decide +kernel
 theorem lex286 : lexAll (x286.length + 1) x286 = some w286 := by decide +kernel
 theorem tok286 : tokens w286 = some S286 := by decide +kernel
-theorem nl286 : x286.getLast? = some 10 := by decide +kernel
+theorem nl286 : piece x286 = true := by decide +kernel
 theorem chk286 : chkDef (pDef F D286 T286) di286 d286 T287 = true := by decide +kernel
 theorem lex287 : lexAll (x287.length + 1) x287 = some w287 := by decide +kernel
 theorem tok287 : tokens w287 = some S287 := by decide +kernel
-theorem nl287 : x287.getLast? = some 10 := by decide +kernel
+theorem nl287 : piece x287 = true := by decide +kernel
 theorem chk287 : chkDef (pDef F D287 T287) di287 d287 T288 = true := by decide +kernel
 theorem lex288 : lexAll (x288.length + 1) x288 = some w288 := by decide +kernel
 theorem tok288 : tokens w288 = some S288 := by decide +kernel
-theorem nl288 : x288.getLast? = some 10 := by decide +kernel
+theorem nl288 : piece x288 = true := by decide +kernel
 theorem chk288 : chkDef (pDef F D288 T288) di288 d288 T289 = true := by decide +kernel
 
 end SrcGen

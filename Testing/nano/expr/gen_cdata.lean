@@ -4,7 +4,7 @@ open ParSpec ExprSpec
 Writes the def headers (`DefI` list) and the side flags of SRC as Lean data in namespace NS (for the kernel-checked
 emitAll on C's AST, Nano/Expr/CExpr.lean). -/
 def shS : Sh → String
-  | .uw => ".uw" | .bf => ".bf" | .ls => ".ls" | .nt => ".nt" | .p a b => s!"(.p {shS a} {shS b})"
+  | .uw => ".uw" | .b8 => ".b8" | .big => ".big" | .bf => ".bf" | .ls => ".ls" | .nt => ".nt" | .p a b => s!"(.p {shS a} {shS b})"
 def psS : Ps → String | .inp => ".inp" | .fuel => ".fuel" | .sh s => s!"(.sh {shS s})"
 def diS (d : DefI) : String := s!"⟨{d.name}, [{", ".intercalate (d.params.map psS)}], {shS d.res}, {d.resLst}, {d.npw}, {d.cj}⟩"
 def bl (l : List Bool) : String := s!"[{", ".intercalate (l.map toString)}]"

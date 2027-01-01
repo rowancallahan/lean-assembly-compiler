@@ -63,7 +63,15 @@ REJ_NANO_ONLY = [  # Lean accepts, nano rejects (stricter, allowed): the frame r
     ('A unsafe def', 'unsafe ' + M),
     ('A noncomputable def', 'noncomputable ' + M),
     ('A opaque', 'opaque g : UInt64\n' + M),
+    # a lone carriage return in a comment: an editor may show `put [] 2` on a line of its own, for Lean it is comment (LaySpec.crLf)
+    ('R lone CR in a line comment hides code', 'def m (x : List UInt8) : List UInt8 :=\n  -- the answer:\r  put [] 2\n  put [] 1\n'),
+    ('R lone CR in a block comment', '/- a\rb -/\n' + M),
+    ('R lone CR in a doc comment', '/-- a\rb -/\n' + M),
+    ('R lone CR in a module doc', '/-! a\rb -/\n' + M),
+    ('R CR CR LF', '-- a\r\r\n' + M),
+    ('R CR as the last byte', M + '-- a\r'),
 ]
+CASES += [('R CR LF in comments and at line ends', ('-- a\n/- b\nc -/\n/-- d\n-/\n' + M + '-- e\n').replace('\n', '\r\n'), True)]
 # class B (literal typing, Nat step 1: NumSpec.numOkP), checked with Lean
 F = 'def f : Nat → List UInt8 → UInt64 → UInt64\n  | 0, x, a => a\n  | n + 1, x, a => f n x (a + 1)\n'
 CASES += [

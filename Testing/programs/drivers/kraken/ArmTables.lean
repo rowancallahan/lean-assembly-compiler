@@ -40,7 +40,7 @@ theorem word_eq (p : Places) (h : Room p) (g : p.Good) (mem : Nat → UInt8) (hm
 section
 variable (mem : Nat → UInt8) (va : Nat)
 theorem walk_absent (l t : Nat) (r : Page) (h : word mem (t + va / 2 ^ (12 + 9 * l) % 512 * 8) = 0) : walk mem (l + 1) t va r = none := by
-  rw [walk, h]; rfl
+  rw [walk]; dsimp only; rw [h]; rfl
 theorem walk_table (l t A : Nat) (hl : l ≠ 0) (r : Page) (h : word mem (t + va / 2 ^ (12 + 9 * l) % 512 * 8) = A + 3) (h1 : A % 4096 = 0) (h2 : A < 2 ^ 48) : walk mem (l + 1) t va r = walk mem l A va ⟨0, r.user, r.write, r.exec⟩ := by
   have b0 : bit 0 (A + 3) = true := by simp [bit]; omega
   have b1 : bit 1 (A + 3) = true := by simp [bit]; omega
@@ -48,7 +48,7 @@ theorem walk_table (l t A : Nat) (hl : l ≠ 0) (r : Page) (h : word mem (t + va
   have b61 : bit 61 (A + 3) = false := by simp [bit]; omega
   have b62 : bit 62 (A + 3) = false := by simp [bit]; omega
   have a : (A + 3) % 2 ^ 48 / 4096 * 4096 = A := by omega
-  rw [walk]; rw [h, b0, b1, b60, b61, b62, a]; simp [hl]
+  rw [walk]; dsimp only; rw [h, b0, b1, b60, b61, b62, a]; simp [hl]
 /-- a block of 2 MiB: `k` its attributes -/
 theorem walk_block (t A k : Nat) (r : Page) (h : word mem (t + va / 2 ^ 21 % 512 * 8) = A + k) (h1 : A % 2 ^ 21 = 0) (h2 : A < 2 ^ 48) (hk : k % 2 ^ 48 < 2 ^ 21) (k0 : k % 4 = 1) (k10 : bit 10 k = true) :
     walk mem 2 t va r = some ⟨A + va % 2 ^ 21, r.user && bit 6 k, r.write && !bit 7 k, r.exec && !bit 54 k⟩ := by
@@ -59,7 +59,7 @@ theorem walk_block (t A k : Nat) (r : Page) (h : word mem (t + va / 2 ^ 21 % 512
   have b10 : bit 10 (A + k) = true := by simp only [bit, decide_eq_true_eq] at *; omega
   have b54 : bit 54 (A + k) = bit 54 k := by simp only [bit, decide_eq_decide]; omega
   have a : (A + k) % 2 ^ 48 / 2 ^ 21 * 2 ^ 21 = A := by omega
-  rw [walk]; rw [show 12 + 9 * 1 = 21 from rfl, h, b0, b1, b6, b7, b10, b54, a]; simp
+  rw [walk]; dsimp only; rw [show 12 + 9 * 1 = 21 from rfl, h, b0, b1, b6, b7, b10, b54, a]; simp
 end
 /-- **The three tables allow EL0 exactly the four areas with their rights, for every address, and nothing else.** -/
 theorem box_tables (p : Places) (h : Room p) (g : p.Good) (mem : Nat → UInt8) (hm : Loaded p mem) (va : Nat) (_ : va < 2 ^ 64) : translate mem p.tables va = allowed p va := by

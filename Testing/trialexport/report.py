@@ -35,8 +35,8 @@ IN WORDS
     x86-64   X86K.C_correct_release_x86K                         (Testing/x86/X86K/XRelease.lean)''')
   if nat: print_(f'''
 THIS PROGRAM COMPUTES WITH `Nat` / `Int`, OR RECURSES IN A WAY NANO HAS NO LOOP FOR
-  Each number is one 64-bit word. If a result does not fit, or a recursion takes 2^64 steps, the program stops with status -1 and no output: it fills a list until the work memory is full.
-  The second part of the theorem says: a correctly started run stops with -1 (too little work memory), or stops with -2 (`NoCap` fails), or ends
+  Each number is one 64-bit word. If a result does not fit, or a recursion takes 2^64 steps, the program stops with status -12 and no output: it fills a list until the work memory is full.
+  The second part of the theorem says: a correctly started run stops with -12 (too little work memory), or stops with -105 (`NoCap` fails), or ends
   with exactly `{m} input` (if that fits the output block). So an output is never wrong.
   NOT PROVED: that it stops only when a number does not fit. A program that always stops would satisfy the theorem too.''')
   if not full: print_(f'''
@@ -59,7 +59,7 @@ want = [eval(x) for x in re.findall(r'^OUT (\[[^\]]*\])', r.stdout, re.M)]; asse
 def rv(i):
     open('in', 'wb').write(bytes(i))
     if os.path.exists('out'): os.remove('out')
-    st = int(re.search(r'a0 = (-?\d+)', subprocess.run([B + '/nanorun', n + '.rv64.bin', 'in', 'out', '16'], capture_output=True, text=True, timeout=300).stderr)[1])
+    st = int(re.search(r'status (-?\d+)', subprocess.run([B + '/nanorun', n + '.rv64.bin', 'in', 'out', '16'], capture_output=True, text=True, timeout=300).stderr)[1])
     return st, list(open('out', 'rb').read()) if os.path.exists('out') else []
 def shim(cmd):
     def f(i): r = subprocess.run(cmd, input=bytes(i), capture_output=True); return int(re.search(rb'status (-?\d+)', r.stderr)[1]), list(r.stdout)
@@ -74,7 +74,7 @@ for name, ext, how, f in runs:
     stops = 0
     for i, w in zip(ins, want):
         status, got = f(i)
-        if status == -1: assert nat and not got, f'STOP, {name}: input {i}, Lean {w}'; stops += 1; continue
+        if status == -12: assert nat and not got, f'STOP, {name}: input {i}, Lean {w}'; stops += 1; continue
         assert status >= 0 and got == w, f'WRONG OUTPUT, {name}: input {i}, status {status}, code {got}, Lean {w}'
-    res.append((name, ext, f'run on {how}: equal to Lean\'s `{m}` on {len(ins) - stops} of {len(ins)} inputs' + (f', a clean stop (-1, no output) on {stops}' if nat else '')))
+    res.append((name, ext, f'run on {how}: equal to Lean\'s `{m}` on {len(ins) - stops} of {len(ins)} inputs' + (f', a clean stop (-12, no output) on {stops}' if nat else '')))
 print(report(res))

@@ -11,7 +11,7 @@ open ConLeche Bridge.Real Bridge.Real.Engine
 def avoidC (L : Name → Bool) : Expr → Bool
   | .const n _ => !L n
   | .app f a => avoidC L f && avoidC L a
-  | .lam t b _ | .forallE t b _ => avoidC L t && avoidC L b
+  | .lam t b | .forallE t b => avoidC L t && avoidC L b
   | _ => true
 
 theorem avoidC_apps {L : Name → Bool} : ∀ {f : Expr} {as : List Expr}, avoidC L (apps f as) = true →

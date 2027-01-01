@@ -5,6 +5,8 @@ import X86K.KMem
 set_option autoImplicit false
 namespace X86K
 open Proven.Top JT
+open Kraken (Labels)
+open Kraken.X64 hiding MachineState
 
 /-- the address Kraken computes for `[b + disp32]` -/
 theorem addr_eq (d : MachineData) (b : Nat) (f : UInt64) :
@@ -26,7 +28,7 @@ theorem i_load (s : X86KState) (d b : Nat) (f vl : UInt64) (hd : d < 16) (hb : b
   refine ⟨?_, ?_⟩
   · rw [step_of (by rw [hf]; exact hdec)]
     simp [dW, x86Resolve, Instr.interp, Operation.interp, Operand.interp, RegOrMem.interp, MachineData.set,
-      MachineData.load, MachineData.setReg, x86R64, Reg64s.set, x86Mem, AddrExpr.interp, ConstExpr.interp!,
+      load_eq, MachineData.setReg, x86R64, Reg64s.set, x86Mem, AddrExpr.interp, ConstExpr.interp!,
       BitVec.toAddressSize, BitVec.take, addr_eq, hl]
     rfl
   refine ⟨⟨rfl, rfl, rfl, rfl⟩, ?_⟩
@@ -35,7 +37,7 @@ theorem i_load (s : X86KState) (d b : Nat) (f vl : UInt64) (hd : d < 16) (hb : b
   all_goals (split <;> first | rfl | (apply UInt64.toBitVec_inj.1; apply BitVec.eq_of_toNat_eq; simp) | simp)
 
 macro "kmem" : tactic => `(tactic| (simp [dW, x86Resolve, Instr.interp, Operation.interp, Operand.interp,
-  RegOrMem.interp, MachineData.set, MachineData.load, MachineData.store, MachineData.setReg, x86R64, Reg64s.set,
+  RegOrMem.interp, MachineData.set, load_eq, store_eq, MachineData.setReg, x86R64, Reg64s.set,
   x86Mem, AddrExpr.interp, ConstExpr.interp!, BitVec.toAddressSize, BitVec.take, addr_eq, Reg64s.get, Reg.base,
   Reg.offset, BitVec.drop]))
 

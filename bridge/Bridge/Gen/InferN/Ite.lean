@@ -26,7 +26,7 @@ theorem sortOk (s : Sh) : (sortOf s == Expr.sort AddOne.L1 || fragEqs.contains (
 set_option maxRecDepth 100000 in
 theorem ite_inf_trS {ph : List (Name × Head)} {Γ' : List Expr} :
     ∀ s : Sh, flatSh s = true → Inf (fragTab ph) fragEqs Γ' (trS s) (sortOf s)
-  | .uw, _ => .of (k := 10) rfl
+  | .uw, _ | .b8, _ | .big, _ => .of (k := 10) rfl
   | .nt, _ => .of (k := 10) rfl
   | .ls, _ => .of (k := 10) rfl
   | .bf, _ => .of (k := 10) rfl
@@ -151,7 +151,7 @@ theorem case_ite {ph Γ} {ls : List Nat} {T c dd t f : X} {s : Sh} {d : Name} {i
         rw [show ExprSpec.beqInstU = ExprSpec.apps (.c "Std.PreorderPackage.toBEq" [0]) [U,
             ExprSpec.apps (.c "Std.LinearPreorderPackage.toPreorderPackage" [0]) [U,
               ExprSpec.apps (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0]) [U,
-                .c "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" []]]] from rfl]
+                .c "instLinearOrderPackageUInt64" []]]] from rfl]
         rw [N_spine (by decide) _ (.c "Std.PreorderPackage.toBEq" [0]) rfl]
         simp only [List.map_cons, List.map_nil, spArgs, List.length_cons, List.length_nil, GenIte.N_c, U]
         rw [N_spine (by decide) _ (.c "Std.LinearPreorderPackage.toPreorderPackage" [0]) rfl]

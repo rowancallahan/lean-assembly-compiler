@@ -83,7 +83,7 @@ def eqRhs : Expr → Option Expr
 
 /-- a constant nano already has: its prelude, or a constant of the emitter's fragment -/
 def prelude (n : Name) : Bool := reserved n.toString && !(n.toString.contains '.') || fragNames.contains n.toString
-  || n.toString == "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64"
+  || n.toString == "instLinearOrderPackageUInt64"
   || [`UInt64.instOfNat, `BEq.beq, `LT.lt, `UInt64.decLt, `Nat.decLt, `Std.PreorderPackage.toBEq,
       `Std.LinearPreorderPackage.toPreorderPackage, `Std.LinearOrderPackage.toLinearPreorderPackage].contains n
 

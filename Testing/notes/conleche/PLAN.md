@@ -93,7 +93,7 @@ Each one builds and is a commit of its own.
 6. **x86-64** on Kraken's version for 4.37.
 7. **Everything else**: `leanchecker`, `lake comparator`, the proof tool, all tests; the old pin is deleted.
 
-**Step 1 is done** on the gate sha de441779a, except for one table (below); the changes are in `lean437.patch`.
+**Step 1 is done** on the gate sha de441779a, except for one table (below); the changes are in the tree since this branch took in the work on Lean 4.37.
 * **Builds on 4.37:** all of `Nano/`, the certificates of the compiler's own source, the RISC-V proof (root package) and the ARM proof (`lakefile-arm.toml`, on nano's own build). Axioms of the 8 review theorems as pinned, `C_correct_native_release_armDM`: the three usual ones. Models and `Spec/` untouched, no compiler option, no sorry. x86-64 not tried.
 * **17 proof files changed**, 38 lines new, 21 gone. Three causes: `simp` closes a goal that a `decide` closed after it (7 files); **a new instance in Lean, `UInt64.instDecidableForall`, decides `∀ c ∈ list` by trying all 2^64 numbers**, so 6 files give the list's instance priority; one loop of 2,049 steps is too deep for the kernel and is two short loops now. The other changes: `BitVec.clz` is defined in another way, a `split`, a `simp`.
 * **Time:** 497 modules that both logs have: 14,804 s on 4.35, 13,219 s on 4.37 (sum over modules; the load of the machine was not the same). **Memory:** `Cert.Defs133` 13.0 GB, `CLean` 10.3, `SrcLink.Chk42` 9.0, `CExpr` 8.8, `SrcFacts` 7.8.

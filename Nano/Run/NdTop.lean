@@ -25,7 +25,7 @@ theorem At_defsJ {C : List J} {P : PC} {ds : List DefA} : ∀ (n k h : Nat), At 
         rw [show k + (j' + 1) = k + 1 + j' by omega] at this
         rw [this]; simp [defsJ, Nat.add_assoc]
         try (have e := hT 0 (by omega); simp [defsJ] at e
-             rw [e]; simp [defT, proA, pushA, push, tm_len, epi, copy_len]; omega)) j (by omega)
+             rw [e]; simp [defT, proA, push, tm_len, epi, copy_len]; omega)) j (by omega)
       rw [show k + (j + 1) = k + 1 + j by omega]; exact r
 
 /-- the start-word table Gen built -/

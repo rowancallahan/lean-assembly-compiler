@@ -20,7 +20,7 @@ def m (x : List UInt8) : List UInt8 :=
 STAGES = ['the layout check', 'the lexer', 'the desugarer, the check of the names or the parser', 'the resolver', 'the parameter check', 'the ownership check (a `Buf` or list used twice)']
 def run(nr, code, inp, out):
     if os.path.exists(out): os.remove(out)
-    r = subprocess.run([nr, code, inp, out, '1024'], capture_output=True, text=True); k = re.search(r'a0 = (-?\d+)', r.stderr); assert k, r.stderr
+    r = subprocess.run([nr, code, inp, out, '1024'], capture_output=True, text=True); k = re.search(r'status (-?\d+)', r.stderr); assert k or 'nano: program refused' in r.stderr, r.stderr
     return int(k[1]), open(out, 'rb').read() if os.path.exists(out) else b''
 def names(text): return re.findall(r"^(?:private )?def ([^\s(:]+)", open(text).read(), re.M)
 def bad_names(text):
@@ -44,8 +44,8 @@ def why(text, nr, cache):
         os.rename(d + '.tmp', d + '.bin')
     st, code = run(nr, V + '/B2.bin', text, text + '.whycode')
     if os.path.exists(text + '.whycode'): os.remove(text + '.whycode')
-    if st == -1: return 'the compiler ran out of work memory (1 GB)'
-    if st == -2: return 'the compiler reached its buffer capacity'
+    if st == -12: return 'the compiler ran out of work memory (1 GB)'
+    if st == -105: return 'the compiler reached its buffer capacity'
     if code: return 'it does give code'
     bad = bad_names(text)
     if bad: return 'a def may not have this name: ' + ', '.join(bad) + '. Rename it'

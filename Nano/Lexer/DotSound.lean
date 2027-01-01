@@ -263,8 +263,8 @@ theorem t360_0 (t : Buf) {i : UInt64} (hi : i.toNat < 16777216) : t360 t i 0 = 0
   have b : ¬ ((0 : UInt64) == i + 14) = true := by
     intro e; have := congrArg UInt64.toNat (beq_iff_eq.1 e); rw [addU hi (by decide)] at this; simp at this
   unfold t360; rw [ite_eq_right a, ite_eq_right b]
-theorem pkO (o : Buf) : t260 7 828705143814095374 o = o ++ [14, 1, 37, 1, 111, 1, 46] := by simp [t260, bpush]; decide
-theorem pkN (o : Buf) : t260 5 7628005835278 o = o ++ [14, 1, 37, 1, 111] := by simp [t260, bpush]; decide
+theorem pkO (o : Buf) : t260 7 828705143814095374 o = o ++ [14, 1, 37, 1, 111, 1, 46] := by simp [t260, bpush]
+theorem pkN (o : Buf) : t260 5 7628005835278 o = o ++ [14, 1, 37, 1, 111] := by simp [t260, bpush]
 /-- `t361` is `opt` -/
 theorem t361_eq {t : Buf} (L : t.length < 16777216) (hB : By t) {i : UInt64} (hl : i.toNat < t.length) (h14 : bget t i = 14) (h0 : t0 t i ≠ 0) (o : Buf) :
     t361 t i (t0 t i) o = o ++ opt (slice t i.toNat (t0 t i).toNat) := by
@@ -1346,9 +1346,9 @@ theorem t274_ok {t : Buf} (L : t.length < 16777216) {i : UInt64} (h1 : i.toNat <
         rw [show i.toNat + ((t0 t s).toNat - s.toNat) = (t0 t i).toNat by omega, e, g4]
       · exact t274_ok L h1 h2 hw n xs (t0 t s + 1) (by omega) g5 h hm
 
-theorem pk7 (o : Buf) : t260 7 19281113214360585 o = o ++ [9, 14, 1, 64, 1, 36, 1] := by simp [t260, bpush]; decide
-theorem pk4 (o : Buf) : t260 4 1744848897 o = o ++ [1, 36, 0, 13] := by simp [t260, bpush]; decide
-theorem pk6 (o : Buf) : t260 6 1266714704878610 o = o ++ [18, 14, 1, 64, 1, 36] := by simp [t260, bpush]; decide
+theorem pk7 (o : Buf) : t260 7 19281113214360585 o = o ++ [9, 14, 1, 64, 1, 36, 1] := by simp [t260, bpush]
+theorem pk4 (o : Buf) : t260 4 1744848897 o = o ++ [1, 36, 0, 13] := by simp [t260, bpush]
+theorem pk6 (o : Buf) : t260 6 1266714704878610 o = o ++ [18, 14, 1, 64, 1, 36] := by simp [t260, bpush]
 theorem w15 : (15 : UInt64) ≠ 0 := by decide
 theorem nz {q : UInt64} : ¬ ((0 : UInt64) == (if (q == 15) = true then q else 19)) = true := by
   simp only [beq_iff_eq]; split

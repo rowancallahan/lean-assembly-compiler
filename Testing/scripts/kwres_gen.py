@@ -3,7 +3,7 @@
 (`C.s83`, Nano/Lexer/Lex2.lean), from the one list WORDS below.  Without an argument: print both Lean blocks.
 --check: exit 1 unless both files contain exactly these blocks.
 
-WORDS: every word of Lean 4.35.0-rc3's token table (`Lean.Parser.getTokenTable` after `import Lean`, the words of
+WORDS: every word of Lean 4.37.0's token table (`Lean.Parser.getTokenTable` after `import Lean`, the words of
 [A-Za-z_][A-Za-z0-9_']*) that plain `lean` (no import, as nano's programs) rejects as a `let` name, as a parameter
 name and as a def name (Testing/notes/LEX_KEYWORDS.md), minus the words nano's lexer already treats (`def let if then
 else end namespace section open private`, `have`: the same token as `let`, and `fun`, `structure`, `where`: their own tokens, kwTable) and the three the desugaring reads (`match with _`: DsSpec.noMatch, holes), plus
@@ -17,7 +17,8 @@ WORDS = """Prop Sort StateRefT Type abbrev add_decl_doc assert_not_exists assert
 binder_predicate break builtin_cbv_simproc builtin_cbv_simproc_decl builtin_dsimproc builtin_dsimproc_decl
 builtin_grind_propagator builtin_initialize builtin_simproc builtin_simproc_decl by by_elab calc catch cbv_eval
 cbv_simproc cbv_simproc_decl class coinductive coinductive_fixpoint continue dbg_trace declare_bitwise_int_theorems
-declare_bitwise_uint_theorems declare_int_theorems declare_simp_like_tactic declare_syntax_cat declare_uint_theorems
+declare_bitwise_uint_theorems declare_decidable_int_quantifiers declare_decidable_uint_quantifiers
+declare_int_theorems declare_simp_like_tactic declare_syntax_cat declare_uint_theorems
 decreasing_by deprecated_module deprecated_syntax do docs_to_verso dsimproc dsimproc_decl elab elab_rules
 eval_prec eval_prio example exists export extends finally for forall from generalizing grind_annotated
 grind_pattern grind_propagator haveI hiding idbg import in include include_str inductive_fixpoint
@@ -31,9 +32,9 @@ simproc simproc_decl sorry suffices syntax tactic_alt tactic_extension tactic_na
 termination_by theorem throwNamedError throwNamedErrorAt trailing_parser try unif_hint universe unless unlock_limits
 unsafe unseal until using variable while with_weak_namespace without_expected_type""".split()
 
-# Ordinary names that Lean 4.35.0-rc3 refuses in SOME of the places where a program binds a name.  Refused everywhere: narrower on purpose.  Found by trying every identifier
+# Ordinary names that Lean 4.37.0 refuses in SOME (the three with `enumToBitVec`: only 4.35) of the places where a program binds a name.  Refused everywhere: narrower on purpose.  Found by trying every identifier
 # in the string and name literals of Lean's source (15,755) in 16 positions (Testing/notes/LEX_KEYWORDS.md, section "Names Lean checks").
-CHECKED = """_hyg _root_ _unsafe_rec enumToBitVec enumToBitVec_le eq_iff_enumToBitVec_eq rec given requires ensures""".split()
+CHECKED = """_hyg _root_ _unsafe_rec enumToBitVec enumToBitVec_le eq_iff_enumToBitVec_eq rec given requires ensures throws""".split()
 WORDS += CHECKED
 
 R = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -75,7 +76,7 @@ def code_block():
 
 
 if __name__ == "__main__":
-    assert len(set(WORDS)) == len(WORDS) and max(len(w) for w in WORDS) <= 32
+    assert len(set(WORDS)) == len(WORDS) and max(len(w) for w in WORDS) <= 40   # the code compares the length and 32 bytes: a longer word also refuses names that differ only after them
     if sys.argv[1:] == ["--check"]:
         ok = spec_block() in open(f"{R}/Nano/Lexer/KwRes.lean").read() and code_block() in open(f"{R}/Nano/Lexer/Lex2.lean").read()
         print(f"kwres_gen: {len(WORDS)} words; KwRes.resWords and C.s83 {'match' if ok else 'DIFFER from'} the list")

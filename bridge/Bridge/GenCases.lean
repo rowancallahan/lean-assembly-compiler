@@ -3,7 +3,7 @@ import Bridge.GenR
 import Bridge.Real.NanoF
 
 namespace Bridge.GenCases
-open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine
 open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm Bridge.GenR
 open Bridge.Real.NanoDen (encL LU8c u64C nm nm2)
 
@@ -164,7 +164,7 @@ theorem substB_comp {A B : List Expr} : ∀ {k : Nat} {e : Expr}, sc k e = true 
   | _, .app f a, h, hk => by
     simp only [sc, Bool.and_eq_true] at h
     simp only [substB, substB_comp h.1 hk, substB_comp h.2 hk]
-  | _, .lit (.strVal _), h, _ | _, .fvar _ _, h, _ | _, .lam _ _ _, h, _ | _, .forallE _ _ _, h, _
+  | _, .lit (.strVal _), h, _ | _, .fvar _ _, h, _ | _, .lam _ _, h, _ | _, .forallE _ _, h, _
   | _, .letE _ _ _, h, _ | _, .proj _ _ _, h, _ => by simp [sc] at h
 
 /-- substitution respects pointwise-equal denotations (binder-free, scoped) -/
@@ -185,8 +185,8 @@ theorem den_substB_congr {M : Model V env} {φ ρ} {A B : List Expr} (hl : A.len
     simp only [substB] at d ⊢
     cases d with
     | app hf ha => exact .app (den_substB_congr hl hAB h.1 hk hf) (den_substB_congr hl hAB h.2 hk ha)
-  | _, .lit (.strVal _), _, h, _, _ | _, .fvar _ _, _, h, _, _ | _, .lam _ _ _, _, h, _, _
-  | _, .forallE _ _ _, _, h, _, _ | _, .letE _ _ _, _, h, _, _ | _, .proj _ _ _, _, h, _, _ => by simp [sc] at h
+  | _, .lit (.strVal _), _, h, _, _ | _, .fvar _ _, _, h, _, _ | _, .lam _ _, _, h, _, _
+  | _, .forallE _ _, _, h, _, _ | _, .letE _ _ _, _, h, _, _ | _, .proj _ _ _, _, h, _, _ => by simp [sc] at h
 
 theorem lookup_progOf : ∀ {o : List (String × X × X)} {n : String} {body : X},
     (progOf o).lookup n = some body → ∃ ty, o.lookup n = some (ty, body)

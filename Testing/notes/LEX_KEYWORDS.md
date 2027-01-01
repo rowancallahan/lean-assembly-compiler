@@ -61,9 +61,9 @@ Some names are no keywords and no constants, and Lean refuses them all the same,
 | `_unsafe_rec` | a def that is used | the compiler's mark for a second version of a def |
 | `_hyg` | nearly everywhere, also a `let` and a parameter | the mark of a macro's names |
 | `rec` | after `let` and `have` | `let rec` |
-| `given`, `requires`, `ensures` | a def's parameter | the contract clauses, Parser/Command.lean |
+| `given`, `requires`, `ensures`, `throws` (since 4.37) | a def's parameter | the contract clauses, Parser/Command.lean |
 
-`main` is in the table of root names (`names/gen_names.py`, EXTRA), so only a def may not have it. The other ten are in the lexer's list (`kwres_gen.py`, CHECKED) and refused everywhere:
+`main` is in the table of root names (`names/gen_names.py`, EXTRA), so only a def may not have it. The others are in the lexer's list (`kwres_gen.py`, CHECKED) and refused everywhere:
 simpler than a rule per place, and it covers what is added later (fields, constructors). Valid programs lost: those that use one of them where Lean accepts it, and a loop, `private` or
 namespaced `main`. No program in this repository does.
 

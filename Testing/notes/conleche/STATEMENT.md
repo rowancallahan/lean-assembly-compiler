@@ -164,7 +164,7 @@ I propose to drop these; each says no more than a theorem that stays.
 The others keep their names and get the new wording: `nano_theorem_rv`, `nano_theorem_dm`, `nano_theorem_compiled…`, `nano_theorem_types`, `nano_outcome…`. `nano_stop…` speak of the machine only and do not change.
 
 ## How far it is
-* Checked by Lean 4.37 on the version before `UInt8` (`lean437.patch`): all these statements with their proofs, for RISC-V, ARM and x86-64. Axioms: the three usual ones, and for RISC-V those of the official Sail model.
+* Checked by Lean 4.37 on the version with `UInt8`, lists, types with fields and the new lines of Spec: all these statements with their proofs, for RISC-V, ARM and x86-64. Axioms: the three usual ones, and for RISC-V those of the official Sail model.
 * On the version with `UInt8` and the list forms (7c6dc6945): the meaning half (`bridge/`, 725 steps) builds, `Main/` and the processors are in work. The texts above do not change by it; what `emitXs` accepts grows.
 * The test on the prelude is true on the real export and false on two damaged ones (`check_preludeok437.sh`).
 * Open: the build files of `Main/`, `Main/Side`, `headline_statements.txt`, the gate.

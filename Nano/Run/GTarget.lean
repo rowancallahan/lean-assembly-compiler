@@ -138,14 +138,14 @@ structure Laws : Prop where
   seg : ∀ {K : LayW} {C : List J} {I : Img} {s0 : T.M.State} {a z : Nat × CallProbe.St} {s : T.M.State} {n : Nat},
     T.lay K C I → T.Rel K C I s0 a s → I.vis a.1 → SRunN K C (n + 1) a z → I.vis z.1 →
     ∃ m c s', m ≤ n ∧ SRunN K C (n - m) c z ∧ I.vis c.1 ∧ Runs T.M s s' ∧ T.Rel K C I s0 c s'
-  /-- addi with the machine's (wrapping) sum, between anchors (the stubs' a0 = −1 / −2) -/
+  /-- addi with the machine's (wrapping) sum, between anchors (the stubs' a0 = −12 / −105) -/
   addi_ok : ∀ {K : LayW} {C : List J} {I : Img} {s0 : T.M.State} {pc : Nat} {st : CallProbe.St} {s : T.M.State}
     {rd : Nat} {imm : Int}, T.lay K C I → T.Rel K C I s0 (pc, st) s → I.vis pc → I.vis (pc + 1) →
     C[pc]? = some (.addi rd 0 imm) → rd = 10 ∨ rd = 11 → -2048 ≤ imm → imm < 2048 →
     ∃ s', Runs T.M s s' ∧ T.Rel K C I s0 (pc + 1, CallProbe.wr st rd (st.x 0 + UInt64.ofInt imm)) s'
   /-- the return to the host, from an anchor -/
   ret_ok : ∀ {K : LayW} {C : List J} {I : Img} {s0 : T.M.State} {pc : Nat} {st : CallProbe.St} {s : T.M.State},
-    T.lay K C I → T.Rel K C I s0 (pc, st) s → I.vis pc → C[pc]? = some (.jalr 0 1) → (st.x 1).toNat % 4 = 0 →
+    T.lay K C I → T.Rel K C I s0 (pc, st) s → I.vis pc → C[pc]? = some (.jalr 0 1) → (st.x 1).toNat % T.M.returnAlignment = 0 →
     ∃ s', Runs T.M s s' ∧ (T.M.observe s').programCounter = st.x 1 ∧
       (∀ r, (T.M.observe s').register r = (T.M.observe s).register r) ∧
       (T.M.observe s').memory = (T.M.observe s).memory ∧ T.M.configured s'

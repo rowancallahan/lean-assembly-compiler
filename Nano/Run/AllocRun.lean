@@ -161,7 +161,7 @@ theorem takeS_top {hb i sp : Nat} {H H' : Hp} {a : UInt64} (h : takeS hb i sp H 
   split at h
   · unfold newS at h; split at h
     · rename_i c; simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨-, rfl⟩ := h
-      refine ⟨c.1, by simp only; omega, by simp only; omega, fun y v hv => ?_, by omega⟩
+      refine ⟨by simp only; omega, by simp only; omega, by simp only; omega, fun y v hv => ?_, by omega⟩
       simp only at hv; split at hv
       · omega
       split at hv
@@ -187,29 +187,29 @@ theorem takeS_top {hb i sp : Nat} {H H' : Hp} {a : UInt64} (h : takeS hb i sp H 
 section
 variable {KL : LayW} {C : List J} {L tgt hb i : Nat} {s : St} {H H' : Hp} {a : UInt64}
 
-/-- **no block of this size is free**: up to the test whether a new one fits (word 11): x6 = the new top -/
+/-- **no block of this size is free**: up to the test whether a new one fits (word 11): x6 = the new top + 2000 -/
 theorem take_new (hC : At C L (takeT tgt L)) (hx0 : s.x 0 = 0) (h1 : (s.x 30).toNat = H.top) (h62 : H.top < 2 ^ 62) (hi : i < nSizes) (hS : AtSize hb i s)
     (md : s.m (hb + 8 * i) = 0) (wd : wok KL (hb + 8 * i)) :
-    ∃ s', SStarX KL C (L, s) (L + 11, s') ∧ s'.m = s.m ∧ (s'.x 6).toNat = H.top + 8 * (capOf i + 2) ∧ s'.x 5 = 0 ∧ ∀ r, r ≠ 5 → r ≠ 6 → s'.x r = s.x r := by
+    ∃ s', SStarX KL C (L, s) (L + 11, s') ∧ s'.m = s.m ∧ (s'.x 6).toNat = H.top + 8 * (capOf i + 2) + 2000 ∧ s'.x 5 = 0 ∧ ∀ r, r ≠ 5 → r ≠ 6 → s'.x r = s.x r := by
   obtain ⟨h14, h15, h7⟩ := hS
   have p := hC.left
   have hci := capOf_lt hi
   have e7 : (s.x 7 <<< (3 : UInt64)).toNat = 8 * capOf i := by rw [UInt64.toNat_shiftLeft, h7]; simp [Nat.shiftLeft_eq]; omega
-  refine ⟨put (put (put (put s 5 0) 6 (s.x 7 <<< (3 : UInt64))) 6 (UInt64.ofNat (8 * capOf i + 16))) 6 (UInt64.ofNat (8 * capOf i + 16) + s.x 30), ?_, rfl, ?_, by simp, fun r h5 h6 => by simp [h5, h6]⟩
+  refine ⟨put (put (put (put s 5 0) 6 (s.x 7 <<< (3 : UInt64))) 6 (UInt64.ofNat (8 * capOf i + 2016))) 6 (UInt64.ofNat (8 * capOf i + 2016) + s.x 30), ?_, rfl, ?_, by simp, fun r h5 h6 => by simp [h5, h6]⟩
   · refine Templates.SStarX.ld ((p 0 (by simp)).trans rfl) (hb + 8 * i) (by omega) wd (by decide) ?_
     rw [md]
     refine Templates.SStarX.beq (off := 7) ((p 1 (by simp)).trans rfl) (by decide) (fun _ => ?_) (fun q => absurd (by simp [hx0]) q)
     refine Templates.SStarX.slli ((p 8 (by simp)).trans rfl) (by decide) ?_
-    refine Templates.SStarX.addi ((p 9 (by simp)).trans rfl) (8 * capOf i + 16) (by simp [e7]) (by omega) (by decide) ?_
+    refine Templates.SStarX.addi ((p 9 (by simp)).trans rfl) (8 * capOf i + 2016) (by simp [e7]) (by omega) (by decide) ?_
     refine Templates.SStarX.alu ((p 10 (by simp)).trans rfl) (by decide) ?_
     simp [aluf, OpTab.row]; exact .refl _
   · simp only [put_x, ite_true]; rw [UInt64.toNat_add, UInt64.toNat_ofNat', h1]; omega
 
-/-- **from the first word to the push** (word 19): the block is taken as `takeS` says; the room for the push itself (the 8 bytes) is not asked for yet -/
+/-- **from the first word to the push** (word 19): the block is taken as `takeS` says; the room for the push itself (the 8 bytes) is not asked for yet, that for new memory is (`hN`) -/
 theorem take_pre (hC : At C L (takeT tgt L)) (hi : i < nSizes) (hS : AtSize hb i s) (hx0 : s.x 0 = 0) (hI : HI hb H s) (h0 : 0 < hb) (hsp : (s.x 31).toNat + 8 < 2 ^ 62)
-    (ht : takeS hb i ((s.x 31).toNat + 8) H = some (a, H')) (hw : Cells KL hb (s.x 31).toNat) (hC18 : C.length < 2 ^ 18) (al : H.top % 8 = 0)
+    (ht : takeS hb i ((s.x 31).toNat + 8) H = some (a, H')) (hN : hread hb H (hb + 8 * i) = some 0 → H'.top + 2000 ≤ (s.x 31).toNat) (hw : Cells KL hb (s.x 31).toNat) (hC18 : C.length < 2 ^ 18) (al : H.top % 8 = 0)
     (hA : ∀ y v, H.m y = some v → y % 8 = 0) :
-    ∃ s1, SStarX KL C (L, s) (L + 19, s1) ∧ At C (L + 19) (pushA tgt (L + 19) 5 ++ [.jalr 0 1]) ∧ HI hb H' s1 ∧
+    ∃ s1, SStarX KL C (L, s) (L + 19, s1) ∧ At C (L + 19) (pushR tgt (L + 19) 5 ++ [.jalr 0 1]) ∧ HI hb H' s1 ∧
       s1.x 5 = a ∧ s1.x 31 = s.x 31 ∧ (∀ r, r ≠ 5 → r ≠ 6 → r ≠ 7 → r ≠ 14 → r ≠ 15 → r ≠ 30 → r ≠ 31 → s1.x r = s.x r) ∧ ∀ y, y < hb ∨ H'.top ≤ y → s1.m y = s.m y := by
   have T := takeS_top ht al hA
   have hci := capOf_lt hi
@@ -219,7 +219,7 @@ theorem take_pre (hC : At C L (takeT tgt L)) (hi : i < nSizes) (hS : AtSize hb i
   have hpush := hC.right
   simp only [List.length_cons, List.length_nil] at hpush
   have lp := (List.getElem?_eq_some_iff.1 (hpush.right.at 0 (by simp))).1
-  simp only [pushA_len] at lp
+  simp only [pushR_len] at lp
   unfold takeS at ht; split at ht
   case isFalse => cases ht
   case isTrue hD =>
@@ -229,6 +229,7 @@ theorem take_pre (hC : At C L (takeT tgt L)) (hi : i < nSizes) (hS : AtSize hb i
   obtain ⟨h14, h15, h7⟩ := id hS
   split at ht
   · rename_i hd0; subst hd0
+    have hN := hN hd
     unfold newS at ht; split at ht
     case isFalse => cases ht
     case isTrue hroom =>
@@ -243,23 +244,25 @@ theorem take_pre (hC : At C L (takeT tgt L)) (hi : i < nSizes) (hS : AtSize hb i
     have w2 : wok KL (H.top - 8) := hw _ (by omega) (by omega) (by omega)
     have w3 : wok KL (H.top + 8 * (capOf i + 1)) := hw _ (by omega) (by omega) (by omega)
     have x7 : s1.x 7 = UInt64.ofNat (capOf i) := by rw [xr 7 (by decide) (by decide), ← h7, UInt64.ofNat_toNat]
-    have eD : s1.x 6 - s.x 14 = UInt64.ofNat (H.top + 8 * (capOf i + 2) - hb) := by
-      apply UInt64.toNat.inj; rw [UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le]; omega), x6, h14, UInt64.toNat_ofNat']; omega
-    let s3 : St := poke (put (put (poke (poke (put s1 5 (UInt64.ofNat (H.top - 8))) (H.top - 8) 0) H.top (UInt64.ofNat (capOf i))) 30 (s1.x 6)) 6 (UInt64.ofNat (H.top + 8 * (capOf i + 2) - hb)))
+    have eD : UInt64.ofNat (H.top + 8 * (capOf i + 2)) - s.x 14 = UInt64.ofNat (H.top + 8 * (capOf i + 2) - hb) := by
+      have e : (UInt64.ofNat (H.top + 8 * (capOf i + 2))).toNat = H.top + 8 * (capOf i + 2) := by rw [UInt64.toNat_ofNat']; omega
+      apply UInt64.toNat.inj; rw [UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le]; omega), e, h14, UInt64.toNat_ofNat']; omega
+    let s3 : St := poke (put (put (poke (poke (put s1 5 (UInt64.ofNat (H.top - 8))) (H.top - 8) 0) H.top (UInt64.ofNat (capOf i))) 30 (UInt64.ofNat (H.top + 8 * (capOf i + 2)))) 6 (UInt64.ofNat (H.top + 8 * (capOf i + 2) - hb)))
       (H.top + 8 * (capOf i + 1)) (UInt64.ofNat (H.top + 8 * (capOf i + 2) - hb))
     refine ⟨s3, r1.trans ?_, hpush, ⟨?_, ?_⟩, by simp [s3], by simp [s3, xr], fun r h5 h6 h7 h14 h15 h30 h31 => by simp [s3, h5, h6, h30, xr r h5 h6], fun y hy => ?_⟩
     · refine Templates.SStarX.bgeu (off := 2) ((p 11 (by simp)).trans rfl) (by decide) (fun _ => ?_) (fun c => by rw [xr 31 (by decide) (by decide), x6] at c; omega)
       refine Templates.SStarX.addi ((p 13 (by simp)).trans rfl) (H.top - 8) (by rw [xr 30 (by decide) (by decide)]; omega) (by omega) (by decide) ?_
       refine Templates.SStarX.sd ((p 14 (by simp)).trans rfl) (H.top - 8) (by simp only [put_x, ite_true, UInt64.toNat_ofNat']; omega) w2 (by decide) ?_
       refine Templates.SStarX.sd ((p 15 (by simp)).trans rfl) H.top (by simp only [poke_x, put_x, ite_true, UInt64.toNat_ofNat']; omega) w1 (by decide) ?_
-      refine Templates.SStarX.addi ((p 16 (by simp)).trans rfl) (s1.x 6).toNat (by simp) (s1.x 6).toNat_lt (by decide) ?_
+      refine Templates.SStarX.addi ((p 16 (by simp)).trans rfl) (H.top + 8 * (capOf i + 2)) (by simp [x6]; omega) (by omega) (by decide) ?_
       refine Templates.SStarX.alu ((p 17 (by simp)).trans rfl) (by decide) ?_
-      refine Templates.SStarX.sd ((p 18 (by simp)).trans rfl) (H.top + 8 * (capOf i + 1)) (by simp [x6]; omega) w3 (by decide) ?_
+      refine Templates.SStarX.sd ((p 18 (by simp)).trans rfl) (H.top + 8 * (capOf i + 1)) (by simp; omega) w3 (by decide) ?_
       have fin : ∀ st : St, st = s3 → SStarX KL C (L + 18 + 1, st) (L + 19, s3) := fun st h => h ▸ .refl _
       refine fin _ ?_
       have z : s1.x 0 = 0 := (xr 0 (by decide) (by decide)).trans hx0
-      simp [s3, aluf, OpTab.row, z, x7, xr 14, eD]
-    · simp [s3, x6, htop]
+      simp [s3, aluf, OpTab.row, z, x7, xr 14]
+      rw [show UInt64.ofNat H.top + 8 * (UInt64.ofNat (capOf i) + 2) = UInt64.ofNat (H.top + 8 * (capOf i + 2)) by simp, eD]
+    · simp [s3, htop]; omega
     · intro y v q1 q2 hv
       rw [hm'] at hv
       simp only [s3, poke_m, put_m]
@@ -310,7 +313,7 @@ theorem take_pre (hC : At C L (takeT tgt L)) (hi : i < nSizes) (hS : AtSize hb i
     · simp only [s3, put_m, poke_m]; rw [ite_eq_right (by omega), ite_eq_right (by omega)]
 
 /-- the address of the block is pushed, and the routine returns -/
-theorem took_push {q : Nat} {s1 : St} (hC : At C q (pushA tgt q 5 ++ [.jalr 0 1])) (hI : HI hb H' s1)
+theorem took_push {q : Nat} {s1 : St} (hC : At C q (pushR tgt q 5 ++ [.jalr 0 1])) (hI : HI hb H' s1)
     (h5 : s1.x 5 = a) (hsp : s1.x 31 = s.x 31) (hr : H'.top + 8 ≤ (s.x 31).toNat)
     (regs : ∀ r, r ≠ 5 → r ≠ 6 → r ≠ 7 → r ≠ 14 → r ≠ 15 → r ≠ 30 → r ≠ 31 → s1.x r = s.x r) (mem : ∀ y, y < hb ∨ H'.top ≤ y → s1.m y = s.m y)
     (hw : wok KL ((s.x 31).toNat - 8)) : ∃ s', SStarX KL C (q, s1) (q + 4, s') ∧ C[q + 4]? = some (.jalr 0 1) ∧ Took hb a H' s s' := by
@@ -320,9 +323,9 @@ theorem took_push {q : Nat} {s1 : St} (hC : At C q (pushA tgt q 5 ++ [.jalr 0 1]
   have e8 : (UInt64.ofNat ((s.x 31).toNat - 8)).toNat = (s.x 31).toNat - 8 := by rw [UInt64.toNat_ofNat']; omega
   refine ⟨poke (put s1 31 (UInt64.ofNat ((s.x 31).toNat - 8))) ((s.x 31).toNat - 8) a, ?_, (hC.right.at 0 (by simp)).trans rfl, ⟨by simp [h30], fun y v h1 h2 hv => ?_⟩, by simp only [poke_x, put_x, ite_true, e8],
     by simp, by simp [h5], fun r r5 r6 r7 r14 r15 r30 r31 => by simp [r31, regs r r5 r6 r7 r14 r15 r30 r31], fun y h1 h2 => by simp only [poke_m, put_m]; rw [ite_eq_right h2]; exact mem y h1⟩
-  · refine Templates.SStarX.addi ((p 0 (by simp [pushA_len])).trans rfl) ((s.x 31).toNat - 8) (by rw [hsp]; omega) (by omega) (by decide) ?_
-    refine Templates.SStarX.bgeu (off := 2) ((p 1 (by simp [pushA_len])).trans rfl) (by decide) (fun _ => ?_) (fun c => by simp only [put_x, ite_true, e8] at c; simp at c; omega)
-    refine Templates.SStarX.sd ((p 3 (by simp [pushA_len])).trans rfl) ((s.x 31).toNat - 8) (by simp only [put_x, ite_true, e8]; omega) hw (by decide) ?_
+  · refine Templates.SStarX.addi ((p 0 (by simp [pushR_len])).trans rfl) ((s.x 31).toNat - 8) (by rw [hsp]; omega) (by omega) (by decide) ?_
+    refine Templates.SStarX.bgeu (off := 2) ((p 1 (by simp [pushR_len])).trans rfl) (by decide) (fun _ => ?_) (fun c => by simp only [put_x, ite_true, e8] at c; simp at c; omega)
+    refine Templates.SStarX.sd ((p 3 (by simp [pushR_len])).trans rfl) ((s.x 31).toNat - 8) (by simp only [put_x, ite_true, e8]; omega) hw (by decide) ?_
     have : (put s1 31 (UInt64.ofNat ((s.x 31).toNat - 8))).x 5 = a := by simp [h5]
     rw [this]; exact .refl _
   · simp only [poke_m, put_m]; rw [ite_eq_right (by omega)]; exact hI.2 y v h1 h2 hv
@@ -343,18 +346,27 @@ theorem takeS_more {sp : Nat} (h : takeS hb i sp H = some (a, H')) (hs : sp + 8 
     · rw [ite_eq_left (by omega)]; exact h
     · cases h
 
+/-- new memory keeps 2,000 bytes free -/
+theorem takeS_new {sp : Nat} (h : takeS hb i sp H = some (a, H')) (h0 : hread hb H (hb + 8 * i) = some 0) : H'.top + 2000 ≤ sp := by
+  unfold takeS at h; split at h
+  case isFalse => cases h
+  rw [h0, Option.bind_some, ite_eq_left rfl] at h
+  unfold newS at h; split at h
+  · rename_i c; cases h; exact c.1
+  · cases h
+
 /-- **the routine does what `takeS` says** -/
 theorem take_HI (hC : At C L (takeT tgt L)) (hi : i < nSizes) (hS : AtSize hb i s) (hx0 : s.x 0 = 0) (hI : HI hb H s) (h0 : 0 < hb) (hsp : (s.x 31).toNat + 8 < 2 ^ 62)
     (ht : takeS hb i (s.x 31).toNat H = some (a, H')) (hw : Cells KL hb (s.x 31).toNat) (hC18 : C.length < 2 ^ 18) (al : H.top % 8 = 0)
     (als : (s.x 31).toNat % 8 = 0) (hA : ∀ y v, H.m y = some v → y % 8 = 0) : ∃ s', Routine KL C L s s' ∧ Took hb a H' s s' := by
-  obtain ⟨s1, r, hp, hI1, h5, h31, hr, hm⟩ := take_pre (KL := KL) hC hi hS hx0 hI h0 hsp (takeS_more ht hsp) hw hC18 al hA
+  obtain ⟨s1, r, hp, hI1, h5, h31, hr, hm⟩ := take_pre (KL := KL) hC hi hS hx0 hI h0 hsp (takeS_more ht hsp) (takeS_new ht) hw hC18 al hA
   have t := takeS_top ht al hA
   obtain ⟨s', r2, g3, T⟩ := took_push (KL := KL) hp hI1 h5 h31 t.1 hr hm (hw _ (by omega) (by omega) (by omega))
   exact ⟨s', ⟨_, r.trans r2, g3, T.regs 1 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)⟩, T⟩
 
 /-- the block does not fit: the check in front of new memory leaves to the stub `tgt`; nothing was written -/
 theorem take_full (hC : At C L (takeT tgt L)) (hi : i < nSizes) (hS : AtSize hb i s) (hx0 : s.x 0 = 0) (hI : HI hb H s) (h62 : H.top < 2 ^ 62) (al : H.top % 8 = 0)
-    (hw : Cells KL hb H.top) (hA : ∀ y v, H.m y = some v → y % 8 = 0) (hd : hread hb H (hb + 8 * i) = some 0) (hf : (s.x 31).toNat < H.top + 8 * (capOf i + 2))
+    (hw : Cells KL hb H.top) (hA : ∀ y v, H.m y = some v → y % 8 = 0) (hd : hread hb H (hb + 8 * i) = some 0) (hf : (s.x 31).toNat < H.top + 8 * (capOf i + 2) + 2000)
     (h1C : tgt < C.length) (hC18 : C.length < 2 ^ 18) :
     ∃ s', SStarX KL C (L, s) (tgt, s') ∧ s'.m = s.m ∧ ∀ r, r ≠ 5 → r ≠ 6 → s'.x r = s.x r := by
   obtain ⟨md, wd, -⟩ := rd_word hI al hw hA hd

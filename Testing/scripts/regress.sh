@@ -19,6 +19,7 @@ cg_map | . | (cd "${REFPKG:-$PWD}" && lake env lean "$OLDPWD/$V/cg_map.lean") &&
 examples | . | (cd "${REFPKG:-$PWD}" && "$OLDPWD/$V/examples/run_examples.sh")
 x86_input | ^PASS padded | $V/fuzz/scalar_free_regress.sh $W/scalar_free && $V/parcap/self_x_pad.sh $W/self_x_pad
 def_cap | OK$ | python3 $V/parcap/def_cap.py $W/def_cap
+leandiff | , 0 bad$ | python3 $V/leandiff/nano.py $W/bin $W/leandiff
 nn_extra | 0 GAP | python3 Testing/notes/nn_triage/extra_probe.py $W/bin $W/nn_extra
 validate | ^ALL OK | python3 $V/run/validate.py
 syntax_regress | , 0 failures | python3 $V/fuzz/syntax_regress.py
@@ -29,6 +30,7 @@ fuzz_native | ^big | for f in gen arith calls big; do FAM=$f python3 $V/native_a
 check_cmp | ^PASS | python3 Testing/arm-qemu/cmp/check_cmp.py $W/check_cmp
 owndiff | failures: \[\]$ | python3 $V/fuzz/owndiff.py $B1 $W/owndiff 200 1
 examples_syntax | . | $V/examples_syntax/run_syntax.sh
+refused | 9 checks, all as expected$ | $V/run/refused.sh $W/refused
 alias | all PASS | $V/fuzz/alias_regress.sh $W/alias
 cap_regress | . | mkdir -p $W/cap; python3 $V/parcap/cap_regress.py $B1 $V/B2.bin $W/cap
 speed | , 0 over the limit$ | cc -O2 $V/run/nanorun.c -o $W/nanorun_speed && python3 Testing/bench/nano-compile/speed.py $W/nanorun_speed

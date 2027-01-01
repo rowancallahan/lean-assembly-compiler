@@ -4,7 +4,6 @@
 in the tree; Testing/notes/ARCHIVE.md, compiler #1.) -/
 import Nano.Base.Riscv.Back.TopCore
 import Nano.Base.Compiler.AllocSpec
-import Nano.Main.HaltFrame
 open LeanRV64D LeanRV64D.Functions Sail Sail.ConcurrencyInterfaceV1
 
 namespace Proven.Top

@@ -9,13 +9,10 @@ theorem poke (l : Labels) (c : Choice) (ok : Way → Nat → Prop) (s : MachineD
   have a1 : s.regs.getRegOrSp (.low (.reg .X1) .W64) = (0x82000000 : BitVec 64) := by unfold Reg64s.getRegOrSp Reg64s.getRegOrSp64 Reg64s.getXReg; dsimp only [RegOrSp.base]; rw [r1]; decide
   have a0 : s.regs.getRegOrZr (.low (.reg .X0) .W32) = (7 : BitVec 32) := by unfold Reg64s.getRegOrZr Reg64s.getRegOrZr64 Reg64s.getXReg; dsimp only [RegOrZr.base]; rw [r0]; decide
   have ad : BitVec.ofInt 64 (BitVec.signed (0x82000000 : BitVec 64) + Int64.toInt 0) = 0x82000000 := by decide
-  have seven : (BitVec.take (7 : BitVec 32) MemWidth.W8.bits).toInt = 7 := by decide
+  have seven : (BitVec.take (7 : BitVec 32) MemWidth.W8.bits).toBytes MemWidth.W8.bytes = [7] := by decide
   unfold Instr.interp; rw [resolve, if_pos (by intro j hj; rw [len] at hj; have := h1 j hj; rwa [pcn, Nat.mod_eq_of_lt (by omega)])]
   dsimp only [Operation.interp, AddrExpr.interpStore, AddrExpr.checkSPAlignment, AddrExpr.eval, ConstExpr.interp!]
-  rw [a1, a0, ad]; unfold MachineData.store
-  rw [resolve, if_pos (by intro j hj; have e : j = 0 := by { have : j < 1 := hj; omega }
-                          rw [e]; exact h2)]
-  rw [show MemWidth.W8.bytes = 1 from rfl, h]; dsimp only [resolve]; rw [seven]
+  rw [a1, a0, ad]; unfold MachineData.store; rw [seven, store_one _ _ _ _ _ _ i h2 h, resolve, store_seven]
 /-- the model is not empty: `strb w0, [x1]` at the beginning of the code, with x1 = 0x82000000 and w0 = 7, is carried out, and the byte is at the beginning of the output area in real memory -/
 theorem box_runs (c : Choice) (s : Sys) (hl : Loaded p s.real) (hc : s.pc = 0x80000000) (r1 : s.cpu.regs.X1 = 0x82000000) (r0 : s.cpu.regs.X0 = 7) :
     ∃ t, step p.tables (fun _ _ => some (⟨fun _ => none⟩, ⟨.W32, .STRB (.low (.reg .X0) .W32) { base := .low (.reg .X1) .W64, off := .imm { imm := .int64 0, index := none } }⟩, 4)) c s = some t ∧ t.real p.output = 7 := by
@@ -26,7 +23,7 @@ theorem box_runs (c : Choice) (s : Sys) (hl : Loaded p s.real) (hc : s.pc = 0x80
   have load : Mem.loadInt (view s.real p.tables) (0x82000000 : BitVec 64) 1 = some (Int.ofBytes [s.real p.output]) := by
     unfold Mem.loadInt Mem.loadBytes; simp only [show List.range 1 = [0] from rfl, List.map_cons, List.map_nil, Std.ExtHashMap.get?_eq_getElem?, BitVec.ofNat_eq_ofNat, BitVec.add_zero, sees]; rfl
   refine ⟨_, by unfold step; dsimp only; rw [poke _ c _ { s.cpu with dmem := view s.real p.tables } _ s.pc hc r1 r0 ex ⟨_, at0, rfl, rfl⟩ load, Option.map_some], ?_⟩
-  refine back_keeps hp g hl _ 0x82000000 (by decide) ⟨p.output, true, true, false⟩ at0 (by simp only) 7 ?_
+  dsimp only; refine back_keeps hp g hl _ 0x82000000 (by decide) ⟨p.output, true, true, false⟩ at0 (by simp only) 7 ?_
   unfold Mem.storeInt Mem.storeBytes; rw [Std.ExtHashMap.union_eq, Std.ExtHashMap.getElem?_union, get?_At _ _ _ (by decide)]
   rw [show (Int.toBytes 1 7)[(BitVec.ofNat 64 0x82000000 - 0x82000000).toNat]? = some 7 by decide, Option.some_or]
 end

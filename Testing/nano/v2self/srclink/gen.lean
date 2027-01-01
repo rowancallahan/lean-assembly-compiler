@@ -16,7 +16,7 @@ partial def nd : Nd → String
   | .loop z s => s!"(.loop {nd z} {nd s})"
   | .cont e => s!"(.cont {nd e})"
 def shS : Sh → String
-  | .uw => ".uw" | .bf => ".bf" | .ls => ".ls" | .nt => ".nt" | .p a b => s!"(.p {shS a} {shS b})"
+  | .uw => ".uw" | .b8 => ".b8" | .big => ".big" | .bf => ".bf" | .ls => ".ls" | .nt => ".nt" | .p a b => s!"(.p {shS a} {shS b})"
 def psS : Ps → String | .inp => ".inp" | .fuel => ".fuel" | .sh s => s!"(.sh {shS s})"
 def diS (d : DefI) : String := s!"⟨{d.name}, [{", ".intercalate (d.params.map psS)}], {shS d.res}, {d.resLst}, {d.npw}, {d.cj}⟩"
 def daS (d : DefA) : String :=
@@ -104,7 +104,7 @@ def main (args : List String) : IO Unit := do
     for i in [a:b] do
       s := s ++ s!"theorem lex{i} : lexAll (x{i}.length + 1) x{i} = some w{i} := by decide +kernel\n"
       s := s ++ s!"theorem tok{i} : tokens w{i} = some S{i} := by decide +kernel\n"
-      if i + 1 < n then s := s ++ s!"theorem nl{i} : x{i}.getLast? = some 10 := by decide +kernel\n"
+      if i + 1 < n then s := s ++ s!"theorem nl{i} : piece x{i} = true := by decide +kernel\n"
       s := s ++ s!"theorem chk{i} : chkDef (pDef F D{i} T{i}) di{i} d{i} T{i+1} = true := by decide +kernel\n"
     IO.FS.writeFile s!"{out}/Chk{gi}.lean" (s ++ "\nend SrcGen\n")
   -- top module

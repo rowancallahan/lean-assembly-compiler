@@ -9,8 +9,8 @@ packagesDir = "../bridge/.lake/packages"
 
 [[require]]
 name = "con-leche"
-git = "https://github.com/dwijayuda/con-leche"
-rev = "3b37939f0d9d37bfd86299dc92d9a97fbacba29e"
+git = "https://github.com/leanprover/con-leche"
+rev = "80cb2127a8f3c8682cf2e6df4715a0b0052b3506"
 
 # DeepMind's AArch64 semantics (google-deepmind/code-verification @ b0f729a, sparse checkout next to the repo, NOT vendored; see Arm/apc/README.md)
 [[require]]

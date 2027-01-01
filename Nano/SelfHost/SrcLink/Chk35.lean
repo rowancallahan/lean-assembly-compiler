@@ -7,35 +7,31 @@ set_option maxRecDepth 100000
 
 theorem lex259 : lexAll (x259.length + 1) x259 = some w259 := by decide +kernel
 theorem tok259 : tokens w259 = some S259 := by decide +kernel
-theorem nl259 : x259.getLast? = some 10 := by decide +kernel
+theorem nl259 : piece x259 = true := by decide +kernel
 theorem chk259 : chkDef (pDef F D259 T259) di259 d259 T260 = true := by decide +kernel
 theorem lex260 : lexAll (x260.length + 1) x260 = some w260 := by decide +kernel
 theorem tok260 : tokens w260 = some S260 := by decide +kernel
-theorem nl260 : x260.getLast? = some 10 := by decide +kernel
+theorem nl260 : piece x260 = true := by decide +kernel
 theorem chk260 : chkDef (pDef F D260 T260) di260 d260 T261 = true := by decide +kernel
 theorem lex261 : lexAll (x261.length + 1) x261 = some w261 := by decide +kernel
 theorem tok261 : tokens w261 = some S261 := by decide +kernel
-theorem nl261 : x261.getLast? = some 10 := by decide +kernel
+theorem nl261 : piece x261 = true := by decide +kernel
 theorem chk261 : chkDef (pDef F D261 T261) di261 d261 T262 = true := by decide +kernel
 theorem lex262 : lexAll (x262.length + 1) x262 = some w262 := by decide +kernel
 theorem tok262 : tokens w262 = some S262 := by decide +kernel
-theorem nl262 : x262.getLast? = some 10 := by decide +kernel
+theorem nl262 : piece x262 = true := by decide +kernel
 theorem chk262 : chkDef (pDef F D262 T262) di262 d262 T263 = true := by decide +kernel
 theorem lex263 : lexAll (x263.length + 1) x263 = some w263 := by decide +kernel
 theorem tok263 : tokens w263 = some S263 := by decide +kernel
-theorem nl263 : x263.getLast? = some 10 := by decide +kernel
+theorem nl263 : piece x263 = true := by decide +kernel
 theorem chk263 : chkDef (pDef F D263 T263) di263 d263 T264 = true := by decide +kernel
 theorem lex264 : lexAll (x264.length + 1) x264 = some w264 := by decide +kernel
 theorem tok264 : tokens w264 = some S264 := by decide +kernel
-theorem nl264 : x264.getLast? = some 10 := by decide +kernel
+theorem nl264 : piece x264 = true := by decide +kernel
 theorem chk264 : chkDef (pDef F D264 T264) di264 d264 T265 = true := by decide +kernel
 theorem lex265 : lexAll (x265.length + 1) x265 = some w265 := by decide +kernel
 theorem tok265 : tokens w265 = some S265 := by decide +kernel
-theorem nl265 : x265.getLast? = some 10 := by decide +kernel
+theorem nl265 : piece x265 = true := by decide +kernel
 theorem chk265 : chkDef (pDef F D265 T265) di265 d265 T266 = true := by decide +kernel
-theorem lex266 : lexAll (x266.length + 1) x266 = some w266 := by decide +kernel
-theorem tok266 : tokens w266 = some S266 := by decide +kernel
-theorem nl266 : x266.getLast? = some 10 := by decide +kernel
-theorem chk266 : chkDef (pDef F D266 T266) di266 d266 T267 = true := by decide +kernel
 
 end SrcGen

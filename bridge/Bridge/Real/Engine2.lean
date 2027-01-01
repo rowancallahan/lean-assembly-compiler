@@ -8,26 +8,18 @@
 import Bridge.Real.Engine
 
 namespace Bridge.Real.Engine
-open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.ModelExists2
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real
 
 universe w
 variable {V : Type w} [SetTheory V] {env : Env}
 
 /-! ## heads -/
 
-def nev (Ts : List Expr) : List BinderMeta := Ts.map fun _ => ⟨.never⟩
-def piV (Ts : List Expr) (B : Expr) : Expr := piN (Ts.zip (nev Ts)) B
+abbrev piV (Ts : List Expr) (B : Expr) : Expr := piN Ts B
 
 /-- scoped-ness of a head's declared telescope (decidable) -/
 def headSc (h : Head) : Bool :=
   (List.range h.Ts.length).all (fun i => sc i (h.Ts.getD i (.bvar 0))) && sc h.Ts.length h.B
-
-theorem sc_BF : ∀ {k : Nat} {e : Expr}, sc k e = true → BF e
-  | _, .bvar _, _ | _, .sort _, _ | _, .const _ _, _ | _, .lit (.natVal _), _ => trivial
-  | _, .app f a, h => by
-    simp only [sc, Bool.and_eq_true] at h; exact ⟨sc_BF h.1, sc_BF h.2⟩
-  | _, .lit (.strVal _), h | _, .fvar _ _, h | _, .lam _ _ _, h | _, .forallE _ _ _, h
-  | _, .letE _ _ _, h | _, .proj _ _ _, h => by simp [sc] at h
 
 theorem headSc_T {h : Head} (hh : headSc h = true) : ∀ i T, h.Ts[i]? = some T → sc i T = true := by
   intro i T hi
@@ -42,20 +34,15 @@ theorem headSc_B {h : Head} (hh : headSc h = true) : sc h.Ts.length h.B = true :
 /-- **A def/thm record of the accepted stream is a head.** -/
 theorem headSem_rec {ds : Array Declaration}
     (acc : Stores ds env) (M : Model V env) {n : Name} {h : Head}
-    {pd : Declaration} (hmem : pd ∈ ds) (hcv : Cached.Declaration.Declares pd ⟨n, h.ps, piV h.Ts h.B⟩)
+    {pd : Declaration} (hmem : pd ∈ ds) (hcv : Declares pd ⟨n, h.ps, piV h.Ts h.B⟩)
     (hh : headSc h = true) : HeadSem M n h := by
-  have hT : ∀ T ∈ h.Ts, BF T := by
-    intro T hT
-    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hT
-    exact sc_BF (headSc_T hh i _ (List.getElem?_eq_getElem hi))
-  have hB : BF h.B := sc_BF (headSc_B hh)
-  obtain ⟨c, ms', hf, hlp, hl', hty⟩ := stored_teleS acc hmem hcv h.Ts (nev h.Ts) h.B (by simp [nev]) rfl hT hB
+  obtain ⟨c, hf, hlp, hty⟩ := stored_teleS acc hmem hcv h.Ts h.B rfl
   refine ⟨fun φ ρ us hus => ?_, fun ψ ρ => ?_, headSc_T hh, headSc_B hh⟩
   · have := Denotes.const (cval := M.cval) (φ := φ) (ρ := ρ) (us := us) hf (by rw [hlp]; exact hus)
     rwa [hlp] at this
   · obtain ⟨P, hP, hm⟩ := const_mem M hf ψ ρ
     rw [hty] at hP
-    exact ⟨ms', P, hl', hP, hm⟩
+    exact ⟨P, hP, hm⟩
 
 theorem headSem_defn {ds : Array Declaration}
     (acc : Stores ds env) (M : Model V env) {n : Name} {h : Head}
@@ -69,23 +56,22 @@ def succHead : Head := ⟨[], [Tiny.natC], Tiny.natC⟩
 
 theorem headSem_lp0 {M : Model V env} {n : Name} {ci : ConstantInfo} (hf : env.find? n = some ci)
     (hl : ci.toConstantVal.levelParams = []) {Ts : List Expr} {B : Expr}
-    (hty : ∃ ms : List BinderMeta, ms.length = Ts.length ∧ ci.toConstantVal.type = piN (Ts.zip ms) B)
+    (hty : ci.toConstantVal.type = piN Ts B)
     (hT : ∀ i T, Ts[i]? = some T → sc i T = true) (hB : sc Ts.length B = true) :
     HeadSem M n ⟨[], Ts, B⟩ := by
-  obtain ⟨ms, hml, hty⟩ := hty
   refine ⟨fun φ ρ us hus => ?_, fun ψ ρ => ?_, hT, hB⟩
   · have := Denotes.const (cval := M.cval) (φ := φ) (ρ := ρ) (us := us) hf (by rw [hl]; exact hus)
     rwa [hl] at this
   · obtain ⟨P, hP, hm⟩ := const_mem M hf ψ ρ
     rw [hty] at hP
-    exact ⟨ms, P, hml, hP, hm⟩
+    exact ⟨P, hP, hm⟩
 
 theorem headSem_nat (M : Model V env) (hnat : natLitSupported env = true) :
     HeadSem M natName natHead ∧ HeadSem M natZeroName zeroHead ∧ HeadSem M natSuccName succHead := by
-  obtain ⟨cv, caps, cv0, i0, j0, cv1, i1, j1, h1, h2, h3, l1, l2, l3, t1, t2, mb, t3⟩ := natLitSupported_inv hnat
-  refine ⟨headSem_lp0 h1 l1 ⟨[], rfl, t1⟩ (by simp) (by simp [sc]),
-    headSem_lp0 h2 l2 ⟨[], rfl, t2⟩ (by simp) (by simp [sc, Tiny.natC]),
-    headSem_lp0 h3 l3 ⟨[mb], rfl, t3⟩ (fun i T hi => ?_) (by simp [sc, Tiny.natC])⟩
+  obtain ⟨_, _, _, h1, h2, h3, l1, l2, l3, t1, t2, t3⟩ := Tiny.nat_stored hnat
+  refine ⟨headSem_lp0 h1 l1 t1 (by simp) (by simp [sc]),
+    headSem_lp0 h2 l2 t2 (by simp) (by simp [sc, Tiny.natC]),
+    headSem_lp0 h3 l3 t3 (fun i T hi => ?_) (by simp [sc, Tiny.natC])⟩
   match i, hi with
   | 0, hi => simp at hi; subst hi; rfl
 
@@ -110,7 +96,7 @@ theorem closed_move {M : Model V env} {φ : LevelParam → Nat} {ρ ρ' : BVarId
   | .app f a, _, hs, h => by
     simp only [sc, Bool.and_eq_true] at hs
     cases h with | app h1 h2 => exact .app (closed_move hs.1 h1) (closed_move hs.2 h2)
-  | .lit (.strVal _), _, hs, _ | .fvar _ _, _, hs, _ | .lam _ _ _, _, hs, _ | .forallE _ _ _, _, hs, _
+  | .lit (.strVal _), _, hs, _ | .fvar _ _, _, hs, _ | .lam _ _, _, hs, _ | .forallE _ _, _, hs, _
   | .letE _ _ _, _, hs, _ | .proj _ _ _, _, hs, _ => by simp [sc] at hs
 
 /-! ## transfer through the engine -/
@@ -167,17 +153,16 @@ theorem MemL.gamma {M : Model V env} {φ : LevelParam → Nat} {ρ : BVarIdx →
       rw [pushAll_len]; exact hx
 
 theorem teleX_tele' {M : Model V env} {φ : LevelParam → Nat} :
-    ∀ {ρ ρ' : BVarIdx → V} {Ts : List Expr} {xs : List V} (ms : List BinderMeta), ms.length = Ts.length →
-      TeleX M φ ρ Ts xs ρ' → Tele M φ ρ (Ts.zip ms) ρ'
-  | _, _, [], [], [], _, .nil => .nil
-  | _, _, _ :: _, _ :: _, _ :: _, hl, .cons hA hx ht => .cons hA hx (teleX_tele' _ (by simpa using hl) ht)
+    ∀ {ρ ρ' : BVarIdx → V} {Ts : List Expr} {xs : List V}, TeleX M φ ρ Ts xs ρ' → Tele M φ ρ Ts ρ'
+  | _, _, [], [], .nil => .nil
+  | _, _, _ :: _, _ :: _, .cons hA hx ht => .cons hA hx (teleX_tele' ht)
 
 theorem sc_mono : ∀ {k k' : Nat} {e : Expr}, k ≤ k' → sc k e = true → sc k' e = true
   | _, _, .bvar _, hk, h => by simp [sc] at h ⊢; omega
   | _, _, .sort _, _, _ | _, _, .const _ _, _, _ | _, _, .lit (.natVal _), _, _ => rfl
   | _, _, .app f a, hk, h => by
     simp only [sc, Bool.and_eq_true] at h ⊢; exact ⟨sc_mono hk h.1, sc_mono hk h.2⟩
-  | _, _, .lit (.strVal _), _, h | _, _, .fvar _ _, _, h | _, _, .lam _ _ _, _, h | _, _, .forallE _ _ _, _, h
+  | _, _, .lit (.strVal _), _, h | _, _, .fvar _ _, _, h | _, _, .lam _ _, _, h | _, _, .forallE _ _, _, h
   | _, _, .letE _ _ _, _, h | _, _, .proj _ _ _, _, h => by simp [sc] at h
 
 /-- **Transfer through the engine.**  A theorem record `∀ (xᵢ : Tᵢ), @Eq.{u} S a b` (closed `Tᵢ`) of the
@@ -205,10 +190,8 @@ theorem etransfer {ds : Array Declaration}
   obtain rfl := Denotes_functional hX dX
   obtain rfl := Denotes_functional hY dY
   obtain ⟨v, hmem⟩ := h
-  have hT : ∀ T ∈ Ts, BF T := fun T hT => sc_BF (List.all_eq_true.mp hTs T hT)
-  obtain ⟨c, ms', hf, -, hl', hty⟩ := stored_teleS acc hmem rfl Ts (nev Ts) (eqE u S a b) (by simp [nev]) rfl hT
-    (by simp only [eqE, BF]; exact ⟨⟨⟨trivial, sc_BF hsS⟩, sc_BF hsa⟩, sc_BF hsb⟩)
-  exact transferN M hf hty φ ρ (teleX_tele' ms' hl' hm.teleX) dS dX dY hSU hXA hYB
+  obtain ⟨c, hf, -, hty⟩ := stored_teleS acc hmem rfl Ts (eqE u S a b) rfl
+  exact transferN M hf hty φ ρ (teleX_tele' hm.teleX) dS dX dY hSU hXA hYB
 
 /-! ## a Bool checker -/
 
@@ -225,7 +208,7 @@ theorem spine_apps : ∀ e : Expr, e = apps (spine e).1 (spine e).2
     induction l generalizing g with
     | nil => rfl
     | cons x xs ih => exact ih _
-  | .bvar _ | .fvar _ _ | .sort _ | .const _ _ | .lam _ _ _ | .forallE _ _ _ | .letE _ _ _ | .lit _ | .proj _ _ _ => rfl
+  | .bvar _ | .fvar _ _ | .sort _ | .const _ _ | .lam _ _ | .forallE _ _ | .letE _ _ _ | .lit _ | .proj _ _ _ => rfl
 
 mutual
 def infer (tab : Tab) (eqs : List (Expr × Expr)) (Γ : List Expr) : Nat → Expr → Option Expr

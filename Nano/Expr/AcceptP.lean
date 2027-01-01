@@ -95,7 +95,9 @@ theorem suf (f : Nat) :
   case B.one => intros; rename_i h1 h2; exact h2.trans h1
   case L.ret => intros; exact List.suffix_refl _
   case L.bin => intros; rename_i h1 h2; exact h2.trans (c1 h1)
+  case L.bin8 => intros; rename_i h1 h2; exact h2.trans (c1 h1)
   case A.prim => intros; rename_i h1; exact c1 h1
+  case A.mark => intros; rename_i h1; exact c1 h1
   case A.atom => intros; assumption
   case A.blt =>
     intro cx tl t r nx pid ps rs as r1 nx1 _ _ _ _ hs; exact c1 hs
@@ -129,6 +131,7 @@ theorem pTy_suf : ∀ (f : Nat), (∀ ts t r, pTyAtom f ts = some (t, r) → r <
       unfold pTyAtom at h
       split at h
       · cases h
+      · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨-, rfl⟩ := h; exact List.suffix_cons _ _
       · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨-, rfl⟩ := h; exact List.suffix_cons _ _
       · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨-, rfl⟩ := h; exact List.suffix_cons _ _
       · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨-, rfl⟩ := h; exact List.suffix_cons _ _
@@ -280,7 +283,7 @@ theorem name_eq {n : List Nat} (hn : ∀ c ∈ n, c < 256) {s : String} (h : nam
 
 def fixedNames : List String := ["ite", "rd", "len", "len'", "put", "bnew", "bsize", "bget", "bset", "bpush",
     "Nat", "instOfNatNat", "cond", "instHMod", "instHAdd", "instAddNat", "outParam", "instHMul", "instMulUInt64", "instAddUInt64", "instMulNat", "instHSub", "instSubUInt64", "List", "UInt8", "UInt64", "Bool", "instHAndOfAndOp", "instAndOpUInt64", "instHOrOfOrOp", "instOrOpUInt64", "instHShiftLeftOfShiftLeft", "instShiftLeftUInt64", "instHShiftRightOfShiftRight", "instShiftRightUInt64", "instHDiv",
-    "instHXorOfXorOp", "instXorOpUInt64", "instDivUInt64", "instModUInt64", "Eq", "DecidableEq", "instBEqOfDecidableEq", "instDecidableEqUInt64", "instDecidableEqNat", "Prod", "instLTNat", "instLTUInt64", "Buf", "bgetN", "bsetN", "instHAppendOfAppend", "instDecidableEqBool"]
+    "instHXorOfXorOp", "instXorOpUInt64", "instDivUInt64", "instModUInt64", "Eq", "DecidableEq", "instBEqOfDecidableEq", "instDecidableEqUInt64", "instDecidableEqNat", "Prod", "instLTNat", "instLTUInt64", "Buf", "bgetN", "bsetN", "instHAppendOfAppend", "instDecidableEqBool", "instLinearOrderPackageUInt64"]
 
 /-- every name the emitter keeps for itself is a prelude word, a listed name, or has a dot -/
 theorem fixed_bad : ∀ s ∈ fixedNames ++ fragNames, 46 ∈ lettersOf s ∨ lettersOf s ∈ preW.map (·.map UInt8.toNat) ∨ lettersOf s ∈ NameSpec.rootNames := by decide +kernel
@@ -378,7 +381,7 @@ theorem emitXs_of_toks {x : List UInt8} {ts : List UInt64} {toks : List Tok} {p 
     · exact hgood _ _ _ h
   have hinj : Inj ds := fun j k d e h1 h2 h3 => nameS_inj (hng d (List.mem_of_getElem? h1)).byte (hng e (List.mem_of_getElem? h2)).byte h3
   obtain ⟨o, he, hom⟩ := emitAll_some hpd hn hinj
-  obtain ⟨bs, ⟨nw, hnw, hlen2⟩, hP⟩ := pDefs_shape _ _ _ _ _ _ hpd
+  obtain ⟨bs, ⟨nw, hnw, hlen2⟩, hP⟩ := pDefs_shape _ _ _ _ _ _ (by simp) hpd
   rw [List.nil_append] at hnw; subst hnw
   have hnd : (o.map (·.1)).Nodup := by
     rw [hom]
@@ -408,7 +411,16 @@ theorem emitXs_of_toks {x : List UInt8} {ts : List UInt64} {toks : List Tok} {p 
     simp only [Option.map_some, hmain.1.1, hmain.1.2, hls dl (List.mem_of_getLast? hlast) hmain.2]
   have hdd : (o.all fun e => ddAllB e.2.2) = true := by
     refine emitAll_dd (fun d hd h => ?_) _ _ _ _ he
-    exact (hng d hd).fixed (by rw [h]; decide)
+    obtain ⟨d0, h0, rfl⟩ := List.mem_map.1 hd
+    exact (hng d0 h0).fixed (by rw [show nameS d0.name = _ from h]; decide)
+  have hsig : ((ds.map DefI.words)[as.length - 1]?.map fun d => (d.name, d.params, d.res)) = some ([109], [.inp], .ls) := by
+    obtain ⟨d, hd, e⟩ := Option.map_eq_some_iff.1 hsig
+    simp only [Prod.mk.injEq] at e
+    rw [List.getElem?_map, hd]; simp [DefI.words, e.1, e.2.1, e.2.2, wPs, wSh]
+  have hlast : (ds.map DefI.words).getLast? = some (DefI.words dl) := by rw [List.getLast?_map, hlast]; rfl
+  have hmain : isMain (DefI.words dl) = true := by
+    simp only [isMain, Bool.and_eq_true, beq_iff_eq] at hmain ⊢
+    simp [DefI.words, hmain.1.1, hmain.1.2, hmain.2, wPs]
   refine ⟨o, ?_⟩
   unfold emitXs
   simp only [hL, hd, htk, hpd, hlast, hmain, hn, he, hdup, hres, hfn, hsig, hdd, hy]

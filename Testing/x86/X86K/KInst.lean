@@ -5,6 +5,8 @@ import X86K.KBlk1
 set_option autoImplicit false
 namespace X86K
 open Proven.Top JT
+open Kraken (Labels)
+open Kraken.X64 hiding MachineState
 
 /-- what an instruction of `n` bytes keeps -/
 structure Same (s s' : X86KState) (n : Nat) : Prop where

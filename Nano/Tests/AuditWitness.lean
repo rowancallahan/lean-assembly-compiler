@@ -29,23 +29,21 @@ theorem ex1_compiles (hy : C.y16 (C.s10 Witness.x2) = Witness.a2) :
 theorem ex1_applies (hy : C.y16 (C.s10 Witness.x2) = Witness.a2) (inp : List UInt8) (startState : riscv.State) (call : Call)
     (hs : StartCorrect riscv startState call (mC Witness.x2) inp) (ho : (Ex1.m inp).length ≤ call.outputLength)
     (hm : spaceC Witness.x2 inp ≤ call.workLength) :
-    ∃ finishState, Runs riscv startState finishState ∧
-      (riscv.observe finishState).programCounter = call.returnAddress ∧
-      (riscv.observe finishState).register riscv.mapping.status ≠ oomFlag ∧
+    ∃ finishState, RunsTo riscv call.returnAddress startState finishState ∧
+      (riscv.observe finishState).register riscv.mapping.status = 0 ∧
       readMemory (riscv.observe finishState) call.outputAddress (Ex1.m inp).length = some (Ex1.m inp) := by
-  obtain ⟨fin, h1, h2, h3, h4, -⟩ := C_correctLO src _ Ex1.m id id inp startState call (ex1_compiles hy) ex1_computes hs ho
+  obtain ⟨fin, h1, h3, h4, -⟩ := C_correctLO src _ Ex1.m id id inp startState call (ex1_compiles hy) ex1_computes hs ho
     (by simpa [memoryNeeded, peak, inUse] using hm)
-  exact ⟨fin, h1, h2, h3, h4⟩
+  exact ⟨fin, h1, h3, h4⟩
 
 /-- the same on the input `[5]` with the memory premise DISCHARGED (D's `AuditSpace.spaceC_ex1_eq`, after `spaceC` became
-E's explicit bound, 368): 368 bytes of work memory suffice, and the output is the single byte `Ex1.m [5]`.  The only
+E's explicit bound, 2352): 2352 bytes of work memory suffice, and the output is the single byte `Ex1.m [5]`.  The only
 hypotheses left are the native-only parser run `hy` and the start state. -/
 theorem ex1_applies_5 (hy : C.y16 (C.s10 Witness.x2) = Witness.a2) (startState : riscv.State) (call : Call)
     (hs : StartCorrect riscv startState call (mC Witness.x2) [5]) (ho : 1 ≤ call.outputLength)
-    (hw : 368 ≤ call.workLength) :
-    ∃ finishState, Runs riscv startState finishState ∧
-      (riscv.observe finishState).programCounter = call.returnAddress ∧
-      (riscv.observe finishState).register riscv.mapping.status ≠ oomFlag ∧
+    (hw : 2352 ≤ call.workLength) :
+    ∃ finishState, RunsTo riscv call.returnAddress startState finishState ∧
+      (riscv.observe finishState).register riscv.mapping.status = 0 ∧
       readMemory (riscv.observe finishState) call.outputAddress 1 = some (Ex1.m [5]) :=
   ex1_applies hy [5] startState call hs ho (by rw [AuditSpace.spaceC_ex1_eq]; omega)
 
@@ -55,17 +53,16 @@ the text.  Hypotheses: the parser run `hy`, natively checked only, and the start
 theorem free_applies (hy : C.y16 (C.t10 (C.s10 FreeWitness.x5)) = serialize FreeWitness.p5) (inp : List UInt8) (startState : riscv.State) (call : Call)
     (hs : StartCorrect riscv startState call (C.g41 FreeWitness.x5 (serialize FreeWitness.p5')) inp) (ho : (FreeWitness.m5 inp).length ≤ call.outputLength)
     (hm : max 16 (Msp FreeWitness.p5' inp) ≤ call.workLength) :
-    ∃ finishState, Runs riscv startState finishState ∧
-      (riscv.observe finishState).programCounter = call.returnAddress ∧
-      (riscv.observe finishState).register riscv.mapping.status ≠ oomFlag ∧
+    ∃ finishState, RunsTo riscv call.returnAddress startState finishState ∧
+      (riscv.observe finishState).register riscv.mapping.status = 0 ∧
       readMemory (riscv.observe finishState) call.outputAddress (FreeWitness.m5 inp).length = some (FreeWitness.m5 inp) := by
   obtain ⟨e, hne⟩ := FreeWitness.acc5 hy
   have hsp : spaceC FreeWitness.x5 inp = max 16 (Msp FreeWitness.p5' inp) := by unfold spaceC; rw [FreeWitness.gOf5]
   have hc : compileC ⟨FreeWitness.x5⟩ = some ⟨mC FreeWitness.x5, 1, fun inp => [.alloc (spaceC FreeWitness.x5 inp)]⟩ := by
     unfold compileC; rw [ite_eq_left ⟨hne, by decide +kernel⟩]
-  obtain ⟨fin, h1, h2, h3, h4, -⟩ := C_correctLO ⟨FreeWitness.x5⟩ _ FreeWitness.m5 id id inp startState call hc FreeWitness.cert5
+  obtain ⟨fin, h1, h3, h4, -⟩ := C_correctLO ⟨FreeWitness.x5⟩ _ FreeWitness.m5 id id inp startState call hc FreeWitness.cert5
     (show StartCorrect riscv startState call (mC FreeWitness.x5) inp by rw [e]; exact hs) ho
     (by simpa [memoryNeeded, peak, inUse, hsp] using hm)
-  exact ⟨fin, h1, h2, h3, h4⟩
+  exact ⟨fin, h1, h3, h4⟩
 
 end NanoMain.Audit

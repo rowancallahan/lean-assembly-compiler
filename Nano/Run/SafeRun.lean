@@ -53,36 +53,26 @@ theorem SR.one {K : LayW} {C : List J} {a : Nat × St} (h : SafeX K C a) : SR K 
   have : j = 0 := by omega
   subst this; simp [run] at hc; subst hc; exact h
 
-theorem push_sr {K : LayW} {C pc s r oom} (hC : At C pc (push r oom)) (hr32 : r < 32)
-    (hh : (s.x 30).toNat + 8 ≤ (s.x 31).toNat) (hw : wok K ((s.x 31).toNat - 8)) : SR K C 3 (pc, s) := by
+theorem push_srun {K : LayW} {C pc s r} (hC : At C pc (push r)) (hr : r ≠ 31) (hr0 : r ≠ 0) (hr32 : r < 32)
+    (hh : 8 ≤ (s.x 31).toNat) (hw : wok K ((s.x 31).toNat - 8)) :
+    SStarX K C (pc, s) (pc + 2, ⟨upd s.x 31 (UInt64.ofNat ((s.x 31).toNat - 8)), upd s.m ((s.x 31).toNat - 8) (s.x r), s.b, s.ly⟩) := by
+  refine sstar_of_run (push_run hC hr hh) ?_
   intro j hj c hc
   have h0 := hC.at 0 (by simp [push]); have h1 := hC.at 1 (by simp [push])
-  have h3 := hC.at 3 (by simp [push])
-  simp only [push, Nat.add_zero] at h0 h1 h3
-  simp at h0 h1 h3
+  simp [push] at h0 h1
   have lt : (s.x 31).toNat < 2 ^ 64 := (s.x 31).toNat_lt
   have e : ea (s.x 31) (-8) = (s.x 31).toNat - 8 := by simp [ea]; omega
   have t6' : (UInt64.ofNat ((s.x 31).toNat - 8)).toNat = (s.x 31).toNat - 8 := by simp; omega
-  rcases (by omega : j = 0 ∨ j = 1 ∨ j = 2) with rfl | rfl | rfl
+  rcases (by omega : j = 0 ∨ j = 1) with rfl | rfl
   · simp [run] at hc; subst hc; simp [SafeX, h0]; omega
-  · simp [run, step, h0] at hc; subst hc; simp [SafeX, h1]
-  · have c2 : (s.x 30).toNat ≤ (s.x 31).toNat - 8 := by omega
-    simp [run, step, h0, h1, wr, e, upd_same, upd_other _ _ (show (30:Nat) ≠ 31 by decide), t6', c2,
-      show ((pc : Int) + 1 + 2).toNat = pc + 3 by omega] at hc
+  · simp [run, step, h0, wr, e] at hc
     subst hc
-    simp [SafeX, h3, hr32, ea, upd_same, t6']; exact hw
+    simp [SafeX, h1, hr32, ea, upd_same, t6']; exact hw
 
-theorem push_srun {K : LayW} {C pc s r oom} (hC : At C pc (push r oom)) (hr : r ≠ 31) (hr0 : r ≠ 0) (hr32 : r < 32)
-    (hh : (s.x 30).toNat + 8 ≤ (s.x 31).toNat) (hw : wok K ((s.x 31).toNat - 8)) :
-    SStarX K C (pc, s) (pc + 4, ⟨upd s.x 31 (UInt64.ofNat ((s.x 31).toNat - 8)),
-                                 upd s.m ((s.x 31).toNat - 8) (s.x r), s.b, s.ly⟩) :=
-  sstar_of_run (push_run hC hr hr0 hh) (push_sr hC hr32 hh hw)
-
-theorem len_srun {K : LayW} {C pc tgt} (s : St) (hC : At C pc (lenT tgt pc)) (hh : (s.x 30).toNat + 8 ≤ (s.x 31).toNat)
-    (hw : wok K ((s.x 31).toNat - 8)) :
-    SStarX K C (pc, s) (pc + 5, ⟨upd (upd s.x 5 (s.x 29)) 31 (UInt64.ofNat ((s.x 31).toNat - 8)), upd s.m ((s.x 31).toNat - 8) (s.x 29), s.b, s.ly⟩) := by
+theorem len_srun {K : LayW} {C pc} (s : St) (hC : At C pc lenT) (hh : 8 ≤ (s.x 31).toNat) (hw : wok K ((s.x 31).toNat - 8)) :
+    SStarX K C (pc, s) (pc + 3, ⟨upd (upd s.x 5 (s.x 29)) 31 (UInt64.ofNat ((s.x 31).toNat - 8)), upd s.m ((s.x 31).toNat - 8) (s.x 29), s.b, s.ly⟩) := by
   have c0 := hC.at 0 (by simp [lenT]); simp [lenT] at c0
-  have hP : At C (pc + 1) (push 5 ((tgt : Int) - ((pc + 1 : Nat) + 2))) := by simpa [lenT, pushA] using hC.cons_tail
+  have hP : At C (pc + 1) (push 5) := by simpa [lenT] using hC.cons_tail
   exact .head (by simp only [SafeX, c0]; refine ⟨by decide, by decide, by decide, by decide, by omega, ?_⟩; have := (s.x 29).toNat_lt; omega)
     (by simp [step, c0, wr, ea])
     (push_srun (s := ⟨upd s.x 5 (s.x 29), s.m, s.b, s.ly⟩) hP (by decide) (by decide) (by decide) hh hw)
@@ -172,41 +162,37 @@ theorem li_srun {K : LayW} {C pc d} {v : UInt64} (s : St) (hd : d ≠ 0) (hd32 :
 
 /-! ## CONST -/
 
-theorem const_srun {K : LayW} {C pc tgt} {v : UInt64} (s : St) (hx0 : s.x 0 = 0) (hC : At C pc (constT tgt pc v))
-    (hh : (s.x 30).toNat + 8 ≤ (s.x 31).toNat) (hw : wok K ((s.x 31).toNat - 8)) :
-    ∃ s', SStarX K C (pc, s) (pc + (liT 5 v).length + 4, s') ∧
+theorem const_srun {K : LayW} {C pc} {v : UInt64} (s : St) (hx0 : s.x 0 = 0) (hC : At C pc (constT v))
+    (hh : 8 ≤ (s.x 31).toNat) (hw : wok K ((s.x 31).toNat - 8)) :
+    ∃ s', SStarX K C (pc, s) (pc + (liT 5 v).length + 2, s') ∧
       s'.x = upd (upd s.x 5 v) 31 (UInt64.ofNat ((s.x 31).toNat - 8)) ∧
       s'.m = upd s.m ((s.x 31).toNat - 8) v ∧ s'.b = s.b := by
   obtain ⟨s1, hr1, hx1, hm1, hb1⟩ := li_srun (K := K) (d := 5) s (by decide) (by decide) hx0 hC.left
-  have hP : At C (pc + (liT 5 v).length) (push 5 ((tgt : Int) - ((pc + (liT 5 v).length : Nat) + 2))) := by
-    simpa [constT, pushA] using hC.right
+  have hP : At C (pc + (liT 5 v).length) (push 5) := hC.right
   have e31 : s1.x 31 = s.x 31 := by rw [hx1]; exact upd_other _ _ (by decide)
-  have e30 : s1.x 30 = s.x 30 := by rw [hx1]; exact upd_other _ _ (by decide)
   have e5 : s1.x 5 = v := by rw [hx1]; exact upd_same _ _ _
-  have r2 := push_srun (K := K) (s := s1) hP (by decide) (by decide) (by decide) (by rw [e31, e30]; exact hh)
+  have r2 := push_srun (K := K) (s := s1) hP (by decide) (by decide) (by decide) (by rw [e31]; exact hh)
     (by rw [e31]; exact hw)
   refine ⟨_, hr1.trans r2, ?_, ?_, ?_⟩
   · simp only; rw [e31, hx1]
   · simp only; rw [e31, e5, hm1]
   · simp only; exact hb1
 
-/-! ## LOCAL (w words: ld from the slot, checked push) -/
+/-! ## LOCAL (w words: ld from the slot, push) -/
 
-theorem local_srun {K : LayW} {C tgt p} : ∀ (w k pc : Nat) (st : St), At C pc (localT tgt p k pc w) →
+theorem local_srun {K : LayW} {C p} : ∀ (w k pc : Nat) (st : St), At C pc (localT p k w) →
     (st.x 8).toNat < 2 ^ 62 → p < 2 ^ 20 →
     (∀ i, i < w → (k + i < p ∨ 8 * (k + i - p + 1) ≤ (st.x 8).toNat) ∧ (st.x 31).toNat ≤ slotAddr p (k + i) (st.x 8).toNat) →
-    (st.x 30).toNat + 8 * w ≤ (st.x 31).toNat →
+    8 * w ≤ (st.x 31).toNat →
     (∀ i, i < w → wok K (slotAddr p (k + i) (st.x 8).toNat) ∧ wok K ((st.x 31).toNat - 8 * (i + 1)) ∧
       -2048 ≤ offOf p (k + i) ∧ offOf p (k + i) < 2048) →
-    ∀ b, run C (4 * w) (pc, st) = some b → SStarX K C (pc, st) b
+    ∀ b, run C (3 * w) (pc, st) = some b → SStarX K C (pc, st) b
   | 0, k, pc, st, _, _, _, _, _, _, b, hb => by simp [run] at hb; subst hb; exact .refl _
   | w + 1, k, pc, st, hC, hs0, hp, hsl, hh, hw, b, hb => by
-    have hA : At C pc ([.ld 5 8 (offOf p k)] ++ pushA tgt (pc + 1) 5 ++ localT tgt p (k + 1) (pc + 5) w) := hC
+    have hA : At C pc ([.ld 5 8 (offOf p k)] ++ push 5 ++ localT p (k + 1) w) := hC
     have hL : At C pc [.ld 5 8 (offOf p k)] := hA.left.left
-    have hP : At C (pc + 1) (pushA tgt (pc + 1) 5) := by simpa using hA.left.right
-    have hR : At C (pc + 5) (localT tgt p (k + 1) (pc + 5) w) := by
-      have := hA.right
-      simpa [pushA, push] using this
+    have hP : At C (pc + 1) (push 5) := by simpa using hA.left.right
+    have hR : At C (pc + 3) (localT p (k + 1) w) := hA.right
     have l0 := hL.at 0 (by simp); simp at l0
     obtain ⟨hk0, hk1⟩ := hsl 0 (by omega)
     obtain ⟨w0, w1, o1, o2⟩ := hw 0 (by omega)
@@ -218,11 +204,10 @@ theorem local_srun {K : LayW} {C tgt p} : ∀ (w k pc : Nat) (st : St), At C pc 
     have s1 : step C (pc, st) = some (pc + 1, st1) := by simp [step, l0, wr, ea0, v, st1]
     have r1 : run C 1 (pc, st) = some (pc + 1, st1) := by simp [run, s1]
     have x31 : st1.x 31 = st.x 31 := by simp [st1, upd_ne]
-    have x30 : st1.x 30 = st.x 30 := by simp [st1, upd_ne]
     have x8' : st1.x 8 = st.x 8 := by simp [st1, upd_ne]
-    have hh1 : (st1.x 30).toNat + 8 ≤ (st1.x 31).toNat := by rw [x31, x30]; omega
-    have r2 := push_run (s := st1) (by simpa [pushA] using hP) (by decide) (by decide) hh1
-    have q2 := push_srun (K := K) (s := st1) (by simpa [pushA] using hP) (by decide) (by decide) (by decide) hh1
+    have hh1 : 8 ≤ (st1.x 31).toNat := by rw [x31]; omega
+    have r2 := push_run (s := st1) hP (by decide) hh1
+    have q2 := push_srun (K := K) (s := st1) hP (by decide) (by decide) (by decide) hh1
       (by rw [x31]; simpa using w1)
     have safe0 : SafeX K C (pc, st) := by
       simp only [SafeX, l0]
@@ -233,14 +218,13 @@ theorem local_srun {K : LayW} {C tgt p} : ∀ (w k pc : Nat) (st : St), At C pc 
     have sp1 : (st2.x 31).toNat = (st.x 31).toNat - 8 := by
       simp only [st2, upd_same, x31]; simp only [UInt64.toNat_ofNat']; have := (st.x 31).toNat_lt; omega
     have x8'' : st2.x 8 = st.x 8 := by simp [st2, upd_ne, x8']
-    have x30'' : st2.x 30 = st.x 30 := by simp [st2, upd_ne, x30]
     have hsl2 : ∀ i, i < w → (k + 1 + i < p ∨ 8 * (k + 1 + i - p + 1) ≤ (st2.x 8).toNat) ∧
         (st2.x 31).toNat ≤ slotAddr p (k + 1 + i) (st2.x 8).toNat := by
       intro i hi
       obtain ⟨a1, a2⟩ := hsl (i + 1) (by omega)
       rw [x8'']; refine ⟨by rw [show k + 1 + i = k + (i + 1) by omega]; exact a1, ?_⟩
       rw [sp1]; rw [show k + 1 + i = k + (i + 1) by omega]; omega
-    have hh2 : (st2.x 30).toNat + 8 * w ≤ (st2.x 31).toNat := by rw [x30'', sp1]; omega
+    have hh2 : 8 * w ≤ (st2.x 31).toNat := by rw [sp1]; omega
     have hw2 : ∀ i, i < w → wok K (slotAddr p (k + 1 + i) (st2.x 8).toNat) ∧ wok K ((st2.x 31).toNat - 8 * (i + 1)) ∧
         -2048 ≤ offOf p (k + 1 + i) ∧ offOf p (k + 1 + i) < 2048 := by
       intro i hi
@@ -248,8 +232,8 @@ theorem local_srun {K : LayW} {C tgt p} : ∀ (w k pc : Nat) (st : St), At C pc 
       rw [x8'', sp1, show k + 1 + i = k + (i + 1) by omega]
       refine ⟨a1, ?_, a3, a4⟩
       rw [show (st.x 31).toNat - 8 - 8 * (i + 1) = (st.x 31).toNat - 8 * (i + 1 + 1) by omega]; exact a2
-    rw [show 4 * (w + 1) = 1 + (3 + 4 * w) by omega, run_add r1, run_add r2] at hb
-    have ih := local_srun w (k + 1) (pc + 5) st2 hR (by rw [x8'']; exact hs0) hp hsl2 hh2 hw2 b hb
+    rw [show 3 * (w + 1) = 1 + (2 + 3 * w) by omega, run_add r1, run_add r2] at hb
+    have ih := local_srun w (k + 1) (pc + 3) st2 hR (by rw [x8'']; exact hs0) hp hsl2 hh2 hw2 b hb
     exact (SStarX.one safe0 s1).trans (q2.trans ih)
 
 /-! ## popSlot / popN (LET, the epilogue's argument pops) -/
@@ -332,22 +316,23 @@ theorem popN_srun {K : LayW} {C : List J} {p k0 : Nat} (w pc : Nat) (s : St) (hC
 /-! ## the prologue (proA): t6 -= 8r + 16, room check, store ra and s0, s0 := t6 + 8r -/
 
 theorem pro_srun {K : LayW} {C : List J} {f r tgt : Nat} {s : St} (hC : At C f (proA tgt f r))
-    (hlt : (s.x 31).toNat < 2 ^ 63) (hh : (s.x 30).toNat + 16 + 8 * r ≤ (s.x 31).toNat) (hr : r < 251)
+    (hlt : (s.x 31).toNat < 2 ^ 63) (hh : (s.x 30).toNat + 2016 + 8 * r ≤ (s.x 31).toNat) (hr : r < 251)
     (w1 : wok K ((s.x 31).toNat - 8)) (w2 : wok K ((s.x 31).toNat - 16)) :
-    ∃ s1, SStarX K C (f, s) (f + 6, s1) ∧
+    ∃ s1, SStarX K C (f, s) (f + 7, s1) ∧
       (s1.x 31).toNat = (s.x 31).toNat - 16 - 8 * r ∧ (s1.x 8).toNat = (s.x 31).toNat - 16 ∧
-      (∀ i, i ≠ 31 → i ≠ 8 → s1.x i = s.x i) ∧
+      (∀ i, i ≠ 31 → i ≠ 8 → i ≠ 5 → s1.x i = s.x i) ∧
       s1.m = upd (upd s.m ((s.x 31).toNat - 8) (s.x 1)) ((s.x 31).toNat - 16) (s.x 8) := by
   obtain ⟨-, p1, p2, p3, p4⟩ := pro_runA hC hlt hh
-  obtain ⟨h0, h1, -, h3, h4, h5⟩ := proA_at hC
+  obtain ⟨h0, h0', h1, -, h3, h4, h5⟩ := proA_at hC
   obtain ⟨a3, a4, a5⟩ := pro_run3 hC (s := s) (by omega)
   have e31 := proS_31 s r
   have e8 : ea ((proS s r).x 31) (8 * (r : Int) + 8) = (s.x 31).toNat - 8 := by unfold ea; rw [e31]; omega
   have e0 : ea ((proS s r).x 31) (8 * (r : Int)) = (s.x 31).toNat - 16 := by unfold ea; rw [e31]; omega
   have lt := (s.x 31).toNat_lt
-  refine ⟨proS3 s r, .head ?_ (pro_s0 hC (by omega)) (.head ?_ (pro_s1 hC (by omega)) (.head ?_ a3 (.head ?_ a4 (.head ?_ a5 (.refl _))))),
+  refine ⟨proS3 s r, .head ?_ (pro_s0 hC (by omega)) (.head ?_ (pro_s5 hC) (.head ?_ (pro_s1 hC (by omega) (by omega)) (.head ?_ a3 (.head ?_ a4 (.head ?_ a5 (.refl _)))))),
     p1, p2, p3, p4⟩
   · simp only [SafeX, h0]; omega
+  · simp only [SafeX, h0', proS0_30]; omega
   · simp only [SafeX, h1]; decide
   · simp only [SafeX, h3, e8]; exact ⟨by decide, by decide, by omega, by omega, by omega, w1⟩
   · simp only [SafeX, h4, proS1, e0]; exact ⟨by decide, by decide, by omega, by omega, by omega, w2⟩

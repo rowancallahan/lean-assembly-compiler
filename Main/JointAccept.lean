@@ -10,7 +10,7 @@ import Joint
 import Nano.Expr.AcceptP
 import Nano.Main.NativeRelease
 namespace Joint
-open ConLeche SetTheory Bridge Bridge.Real Bridge.ModelExists2 ExprSpec NanoMain ParSpec Proven.Top Proven.Top.Alloc
+open ConLeche SetTheory Bridge Bridge.Real ExprSpec NanoMain ParSpec Proven.Top Proven.Top.Alloc
 universe w
 
 /-- what `compile` compiles, nano's own compiler C accepts too (and the text has at most 1 MiB) -/
@@ -34,35 +34,35 @@ theorem accepts_nano (M : Machine) (X W : M.State → Nat → Prop) : Accepts co
 /-- **the headline theorem, from the compiler's answer alone** (machine-generic).  PROPOSAL. -/
 theorem nano_theorem_compiled (V : Type w) [SetTheory V] (machine : Machine) (compile : SrcC → Option CompiledA)
     (H : CompileCorrect machine compile) (hC : Accepts compile)
-    (src : List UInt8) (compiled : CompiledA) (pre : Array Declaration) (envPre : Env)
-    (h : (compile (SrcC.mk src) = some compiled) ∧ (Close.PreludeOk pre envPre)) :
+    (src : List UInt8) (compiled : CompiledA) (pre : Array Declaration)
+    (h : (compile (SrcC.mk src) = some compiled) ∧ (PreludeOk V pre)) :
     ∃ o : List (String × X × X), (emitXs src = .ok o) ∧
-      ∃ S : EmittedModel V envPre o,
+      (∃ model : Name → List Nat → V, IsModel V model (Consts pre o)) ∧
         ∀ (input : List UInt8) (startState : machine.State) (call : Call),
           ((NoCap src input) ∧ (StartCorrect machine startState call compiled.code input) ∧
             (memoryNeeded compiled input ≤ call.workLength)) →
-          ∃ out : List UInt8, (S.MainDenotes input out) ∧
+          ∃ out : List UInt8, (∀ model : Name → List Nat → V, IsModel V model (Consts pre o) → MainIs model input out) ∧
             ((out.length ≤ call.outputLength) → (∃ finishState, Finishes machine startState call out finishState)) := by
   obtain ⟨hm, hl⟩ := hC _ _ h.1
   obtain ⟨o, ho⟩ := emitXs_of_accept src hl hm
-  obtain ⟨S, hS⟩ := nano_theorem V machine compile H src o pre envPre ⟨ho, h.2⟩
+  obtain ⟨S, hS⟩ := nano_theorem V machine compile H src o pre ⟨ho, h.2⟩
   exact ⟨o, ho, S, fun input s call hr => hS compiled input s call ⟨h.1, hr⟩⟩
 
 /-- **the same with a loader contract** (the machines with code pages: ARM, x86-64).  PROPOSAL. -/
 theorem nano_theorem_compiled_loaded (V : Type w) [SetTheory V] (machine : Machine) (Xp Wp : machine.State → Nat → Prop)
     (compile : SrcC → Option CompiledA) (H : CompileCorrectLoaded machine Xp Wp compile) (hC : Accepts compile)
-    (src : List UInt8) (compiled : CompiledA) (pre : Array Declaration) (envPre : Env)
-    (h : (compile (SrcC.mk src) = some compiled) ∧ (Close.PreludeOk pre envPre)) :
+    (src : List UInt8) (compiled : CompiledA) (pre : Array Declaration)
+    (h : (compile (SrcC.mk src) = some compiled) ∧ (PreludeOk V pre)) :
     ∃ o : List (String × X × X), (emitXs src = .ok o) ∧
-      ∃ S : EmittedModel V envPre o,
+      (∃ model : Name → List Nat → V, IsModel V model (Consts pre o)) ∧
         ∀ (input : List UInt8) (startState : machine.State) (call : Call),
           ((NoCap src input) ∧ (StartCorrect machine startState call compiled.code input) ∧
             (LoaderMaps Xp Wp startState call compiled.code) ∧ (memoryNeeded compiled input ≤ call.workLength)) →
-          ∃ out : List UInt8, (S.MainDenotes input out) ∧
+          ∃ out : List UInt8, (∀ model : Name → List Nat → V, IsModel V model (Consts pre o) → MainIs model input out) ∧
             ((out.length ≤ call.outputLength) → (∃ finishState, Finishes machine startState call out finishState)) := by
   obtain ⟨hm, hl⟩ := hC _ _ h.1
   obtain ⟨o, ho⟩ := emitXs_of_accept src hl hm
-  obtain ⟨S, hS⟩ := nano_theorem_loaded V machine Xp Wp compile H src o pre envPre ⟨ho, h.2⟩
+  obtain ⟨S, hS⟩ := nano_theorem_loaded V machine Xp Wp compile H src o pre ⟨ho, h.2⟩
   exact ⟨o, ho, S, fun input s call hr => hS compiled input s call ⟨h.1, hr⟩⟩
 
 end Joint

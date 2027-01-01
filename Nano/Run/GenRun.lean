@@ -10,7 +10,7 @@ theorem defsJ_ge (P : PC) (ds : List DefA) : ∀ k n, n ≤ (defsJ P ds k n).len
   | _, 0 => Nat.le_refl _
   | k, n + 1 => by
     have := defsJ_ge P ds (k + 1) n
-    simp [defsJ, defT, proA, pushA, push]; omega
+    simp [defsJ, defT, proA, push]; omega
 
 theorem gen_C (c : List UInt8) (ds : List DefA) (hXl : (serialize ds).length < 2 ^ 31)
     (h : g41 c (serialize ds) ≠ []) (hdb : ∀ d ∈ ds, DB d)
@@ -30,7 +30,7 @@ theorem gen_C (c : List UInt8) (ds : List DefA) (hXl : (serialize ds).length < 2
           (g34 bnew g_999).length + (defsJ (pcOf 268435456 hb c29 inp T) ds 0 j).length) ∧
         (∀ k, k < hs.length → ScV (scAt (pcOf 268435456 hb c29 inp T) ds k) (dA ds k).body →
           OkV (scAt (pcOf 268435456 hb c29 inp T) ds k) (dA ds k).body ∧
-          wd (scAt (pcOf 268435456 hb c29 inp T) ds k) (dA ds k).body = (dA ds k).nres)) := by
+          wd (scAt (pcOf 268435456 hb c29 inp T) ds k) (dA ds k).body = (dA ds k).nres ∧ Dp (scAt (pcOf 268435456 hb c29 inp T) ds k) (dA ds k).body ≤ 250)) := by
   obtain ⟨hs, T, o, hD, hne, hg, l2, l5, hol, hc18, hrest⟩ := gen_top c ds hXl h hdb hb c29 inp
   refine ⟨hs, T, o, hD, hne, ?_⟩
   obtain ⟨ho, hhd, hbd, hTp, hpk⟩ := hrest hol

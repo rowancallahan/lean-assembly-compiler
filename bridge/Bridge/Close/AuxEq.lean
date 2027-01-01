@@ -2,9 +2,9 @@
 `k` is valued by its stored value `λ Ts. rhs` (the δ-faithful extension of `Close.Typed`). So the theorem record
 can be added by `Model.extend` without running the checker.
 
-* `app_lamV`: β along a `.never` λ-telescope: `⟦λ Ts. b⟧ x₁ … xₙ = ⟦b⟧` at the pushed instance.
+* `app_lamV`: β along a λ-telescope: `⟦λ Ts. b⟧ x₁ … xₙ = ⟦b⟧` at the pushed instance.
 * `den_bvarsE`: the env variables `[bvar (n-1), …, bvar 0]` read back the instance.
-* `inhab_piV`: `∀`-introduction over a `.never` telescope of closed types.
+* `inhab_piV`: `∀`-introduction over a telescope of closed types.
 * `aux_eq_true`: the equation's statement is inhabited at every `φ`, `ρ`.
 * `extend_thm`: a fresh constant whose closed type is inhabited extends the model. -/
 import Bridge.Close.Typed
@@ -12,7 +12,7 @@ import Bridge.Gen.Gen
 import Bridge.GenNorm
 
 namespace Bridge.Close
-open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine
 
 universe w
 variable {V : Type w} [SetTheory V] {env : Env}
@@ -22,17 +22,16 @@ theorem pushAll_cons (x : V) (xs : List V) (ρ : BVarIdx → V) :
     pushAll (x :: xs).reverse ρ = pushAll xs.reverse (push x ρ) := by
   simp [pushAll, List.foldr_append]
 
-/-- **β along a λ-telescope** (binder data `.never`, closed domains) -/
+/-- **β along a λ-telescope** (closed domains) -/
 theorem app_lamV {M : Model V env} {φ : LevelParam → Nat} {body : Expr} :
     ∀ {Ts : List Expr} {xs : List V} {ρ : BVarIdx → V} {X : V}, MemL M φ Ts xs →
       Denotes M.cval env φ ρ (Gen.lamV Ts body) X →
       Denotes M.cval env φ (pushAll xs.reverse ρ) body (appN X xs)
   | _, _, _, _, .nil, h => h
   | _, x :: xs, ρ, _, .cons hA hx hr, h => by
-    obtain ⟨A', F, hA', hF, -, rfl⟩ := lam_inv h
+    obtain ⟨A', F, hA', hF, rfl⟩ := lam_inv h
     have hx' : x ∈ˢ A' := Denotes_functional (hA ρ) hA' ▸ hx
-    have e : app (lamR (regime φ (⟨.never⟩ : BinderMeta).pw) A' F) x = F x := by
-      rw [EngineLam.regime_never]; exact app_lamR_pos Nat.one_ne_zero hx'
+    have e : app (lamV A' F) x = F x := SetModel.app_lamV hx'
     rw [pushAll_cons]
     show Denotes M.cval env φ _ body (appN (app _ x) xs)
     rw [e]
@@ -52,7 +51,7 @@ theorem den_bvarsE {M : Model V env} {φ : LevelParam → Nat} :
       (i := xs.length)
     rwa [e] at hb
 
-/-- **∀-introduction** over a `.never` telescope of closed types -/
+/-- **∀-introduction** over a telescope of closed types -/
 theorem inhab_piV {M : Model V env} {φ : LevelParam → Nat} {b : Expr} :
     ∀ (Ts : List Expr) (ρ : BVarIdx → V), (∀ T ∈ Ts, ∃ A, ∀ ρ, Denotes M.cval env φ ρ T A) →
       (∀ xs, MemL M φ Ts xs → Inhab M φ (pushAll xs.reverse ρ) b) → Inhab M φ ρ (piV Ts b)
@@ -69,8 +68,7 @@ theorem inhab_piV {M : Model V env} {φ : LevelParam → Nat} {b : Expr} :
       simp only [B, hx, dite_true]; exact (Classical.choose_spec (ih x hx)).1
     have hF : ∀ x, x ∈ˢ A → F x ∈ˢ B x := fun x hx => by
       simp only [F, B, hx, dite_true]; exact Classical.choose_spec (Classical.choose_spec (ih x hx)).2
-    refine ⟨_, Denotes.pi (m := ⟨.never⟩) (hA ρ) hB ?_, _, lamR_mem (v := regime φ (⟨.never⟩ : BinderMeta).pw) hF⟩
-    rw [EngineLam.regime_never]; intro h; cases h
+    exact ⟨_, .pi (hA ρ) hB, piS_inhab hF⟩
 
 /-- **an aux equation is true** where the aux def is valued by its stored value `λ Ts. rhs` -/
 theorem aux_eq_true {M : Model V env} (hP : CvalParams M) (hnat : natLitSupported env = true) {tab : Tab}

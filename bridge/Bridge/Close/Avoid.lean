@@ -106,7 +106,7 @@ theorem avoidC_tr : ∀ {x : X}, avoidX L x = true → avoidC L (tr x) = true
     simp [tr, avoidC, avoidC_tr h.1.1, avoidC_tr h.1.2, avoidC_tr h.2]
 
 theorem avoidX_shTy (hF : FixOff L) : ∀ s : Sh, avoidX L (shTy s) = true
-  | .uw => by simp [shTy, U, avoidX, hF "UInt64" (by simp [fixS])]
+  | .uw | .b8 | .big => by simp [shTy, U, avoidX, hF "UInt64" (by simp [fixS])]
   | .bf => by simp [shTy, avoidX, hF "Buf" (by simp [fixS])]
   | .nt => by simp [shTy, avoidX, hF "Nat" (by simp [fixS])]
   | .ls => by simp [shTy, avoidX, hF "List" (by simp [fixS]), hF "UInt8" (by simp [fixS])]
@@ -281,7 +281,7 @@ theorem avoidC_mono {L L' : Name → Bool} (h : ∀ n, L n = true → L' n = tru
     cases hn : L n
     · rfl
     · rw [h n hn] at he; cases he
-  | .app f a, he | .lam f a _, he | .forallE f a _, he => by
+  | .app f a, he | .lam f a, he | .forallE f a, he => by
     simp only [avoidC, Bool.and_eq_true] at he ⊢; exact ⟨avoidC_mono h he.1, avoidC_mono h he.2⟩
   | .bvar _, _ | .fvar _ _, _ | .sort _, _ | .letE .., _ | .lit _, _ | .proj .., _ => rfl
 

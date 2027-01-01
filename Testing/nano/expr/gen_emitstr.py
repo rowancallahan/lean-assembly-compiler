@@ -14,7 +14,7 @@ P += [f" @ @ @ @ @ @ c {f}.{{0,0,0}} c UInt64 c UInt64 c UInt64 @ @ c {i}.{{0}} 
 BEQ = (" @ @ @ @ c BEq.beq.{0} c UInt64 @ @ c Std.PreorderPackage.toBEq.{0} c UInt64"
        " @ @ c Std.LinearPreorderPackage.toPreorderPackage.{0} c UInt64"
        " @ @ c Std.LinearOrderPackage.toLinearPreorderPackage.{0} c UInt64"
-       " c _private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64")
+       " c instLinearOrderPackageUInt64")
 BEQN = (" @ @ @ @ c BEq.beq.{0} c Nat @ @ c instBEqOfDecidableEq.{0} c Nat c instDecidableEqNat")
 P += [" @ @ @ @ @ c ite.{1}", " @ @ @ c Eq.{1} c Bool" + BEQ, " c Bool.true @ @ c instDecidableEqBool" + BEQ,
       " c Bool.true", " @ @ @ @ c LT.lt.{0} c UInt64 c instLTUInt64", " @ @ c UInt64.decLt",

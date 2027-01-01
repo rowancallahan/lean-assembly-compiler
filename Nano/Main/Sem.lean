@@ -155,7 +155,7 @@ theorem step_len' (l : List UInt8) (e : List UInt64) (r : List UInt8) (h : LexSp
       have htt : rr.tail.tail.length ≤ rr.tail.length := by cases rr.tail <;> simp
       split at hb
       · obtain ⟨u, hu, hd⟩ := Option.bind_eq_some_iff.1 hb
-        have := docWs_len _ _ _ hu; have := LexSpec.blockEnd_le 0 _ _ hd; simp; omega
+        have := LexSpec.blockEnd_le 0 _ _ hd; simp; omega
       · have := LexSpec.blockEnd_le 0 _ _ hb; simp; omega
     split at h
     · obtain ⟨t, hb, he⟩ := Option.bind_eq_some_iff.1 h

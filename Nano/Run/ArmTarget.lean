@@ -408,7 +408,12 @@ theorem blk_cbz (S : A64Sem M X W) {K : LayW} {C : List J} {s0 s : M.State} {pc 
 /-- `movz d, #(65536 − n); movk d, #0xFFFF, lsl 16/32/48` builds −n (1 ≤ n ≤ 2048) -/
 theorem movk_chain : ∀ n, n < 2049 → 1 ≤ n →
     movkV (movkV (movkV (UInt64.ofNat (65536 - n)) 65535 1) 65535 2) 65535 3 = UInt64.ofInt (-(n : Int)) := by
-  decide +kernel
+  -- two short loops: one of 2,049 steps is too deep for the kernel's stack since Lean 4.37
+  have h : ∀ q, q < 33 → ∀ r, r < 64 → 1 ≤ 64 * q + r →
+      movkV (movkV (movkV (UInt64.ofNat (65536 - (64 * q + r))) 65535 1) 65535 2) 65535 3 = UInt64.ofInt (-((64 * q + r : Nat) : Int)) := by decide +kernel
+  intro n h1 h2
+  have := h (n / 64) (by omega) (n % 64) (by omega) (by omega)
+  rwa [Nat.div_add_mod] at this
 
 theorem ofNat_imm {imm : Int} (h : 0 ≤ imm) : UInt64.ofNat imm.toNat = UInt64.ofInt imm := by
   apply UInt64.toNat_inj.1; rw [ofInt_toNat']; simp; omega
@@ -1205,6 +1210,8 @@ theorem armLaws (S : A64Sem M X W) : (armTarget M X W).Laws where
     exact ⟨s', r, rel_of_mid m⟩
   ret_ok := by
     intro K C s0 pc st s hl hR hC h4
+    replace h4 : (st.x 1).toNat % M.returnAlignment = 0 := h4
+    rw [S.align] at h4
     have hB : K.base + 16 * C.length ≤ 2 ^ 32 := by have := hl.1.bhi; have := S.ram.2; omega
     have hpcl : pc < C.length := (List.getElem?_eq_some_iff.1 hC).1
     have hM := mid_of_rel hl hR

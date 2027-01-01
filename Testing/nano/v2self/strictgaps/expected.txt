@@ -58,7 +58,7 @@ as25 acc acc
 as26 acc acc
 as27 rej rej
 as28 rej rej
-as29 rej acc
+as29 acc acc
 as30 acc acc
 as31 rej acc
 as32 acc acc

@@ -79,7 +79,7 @@ the machine returns to `x1` with x10/x11 as J's, the output bytes, the kept regi
 theorem fin_on (L : T.Laws) {K : LayW} {C : List J} {I : Img} {s0 st : T.M.State} {pr : Nat} {s3 : CallProbe.St}
     (hl : T.lay K C I) (hR : T.Rel K C I s0 (pr, s3) st) (hvis : I.vis pr) (hlive : ∀ j, I.dead pr j → Templates.keepR j = false ∧ j ≠ 8 ∧ j ≠ 10 ∧ j ≠ 11)
     (hC : C[pr]? = some (.jalr 0 1))
-    (hra : (s3.x 1).toNat % 4 = 0)
+    (hra : (s3.x 1).toNat % T.M.returnAlignment = 0)
     (hkeep : ∀ j, Templates.keepR j = true → s3.x j = (jOfG T s0 K.base I.ly).x j)
     (hx8 : s3.x 8 = (jOfG T s0 K.base I.ly).x 8)
     (hm0 : K.m0 = T.m0 s0) (lo hi : Nat) (hlo : lo ≤ K.lo) (hhi : K.hi ≤ hi)

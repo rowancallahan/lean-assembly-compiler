@@ -12,6 +12,10 @@ theorem mkNode_eqO {st st' : St} {t a b : Nat} {s : Option Sh} {p : Bool} {n : N
 theorem locOf_eqO {st st' : St} {bd : Bd} (h : locOf st bd = some st') : ∃ v ar, st' = { st with vals := v, arena := ar } := by
   unfold locOf at h; cases h; exact ⟨_, _, rfl⟩
 
+theorem byteNode_eqO {st st' : St} {op : Nat} (h : byteNode st op = some st') : ∃ v ar, st' = { st with vals := v, arena := ar } :=
+  byteNode_ind (P := fun s => ∃ v ar, s = { st with vals := v, arena := ar }) h
+    (fun _ _ _ _ _ _ _ _ hn ⟨_, _, e⟩ => by obtain ⟨v, ar, h⟩ := mkNode_eqO hn; exact ⟨v, ar, by rw [h, e]⟩) ⟨_, _, rfl⟩
+
 /-- per-handler facts behind the obligations -/
 theorem stepF_obl {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st = some (k, st')) :
     (st.ty.isSome = true → st'.ty.isSome = true) ∧
@@ -35,6 +39,8 @@ theorem stepF_obl {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st = s
        | (obtain ⟨v, ar, rfl⟩ := mkNode_eqO h2; simp_all; done)
        | (obtain ⟨v, ar, rfl⟩ := locOf_eqO h2; simp_all; done)
        | (obtain ⟨-, rfl⟩ := bltNode_inv h2; simp_all; done)
+       | (obtain ⟨-, v, r, -, -, rfl⟩ := markNode_inv h2; simp_all; done)
+       | (obtain ⟨v, ar, rfl⟩ := byteNode_eqO h2; simp_all; done)
        | (obtain ⟨s1, h1, h2'⟩ := Option.bind_eq_some_iff.mp h2
           obtain ⟨v, ar, rfl⟩ := mkNode_eqO h2'
           first | (obtain ⟨v, ar, rfl⟩ := mkNode_eqO h1) | cases h1
@@ -76,6 +82,8 @@ theorem stepF_ta {f : Frame} {st st' : St} {k rest : List Frame} (h : stepF f st
        | (obtain ⟨v, ar, rfl⟩ := mkNode_eqO h2; simp_all [TA]; done)
        | (obtain ⟨v, ar, rfl⟩ := locOf_eqO h2; simp_all [TA]; done)
        | (obtain ⟨-, rfl⟩ := bltNode_inv h2; simp_all [TA]; done)
+       | (obtain ⟨-, v, r, -, -, rfl⟩ := markNode_inv h2; simp_all [TA]; done)
+       | (obtain ⟨v, ar, rfl⟩ := byteNode_eqO h2; simp_all [TA]; done)
        | (obtain ⟨s1, h1, h2'⟩ := Option.bind_eq_some_iff.mp h2
           obtain ⟨v, ar, rfl⟩ := mkNode_eqO h2'
           first | (obtain ⟨v, ar, rfl⟩ := mkNode_eqO h1) | cases h1

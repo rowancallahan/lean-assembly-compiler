@@ -40,7 +40,7 @@ for f in files:
     assert r.returncode == 0, 'run.py: Lean rejects %s: %s' % (n, r.stdout[-300:])
     lean_out = bytes(int(t) for t in r.stdout.strip().strip('[]').split(',') if t.strip())
     code = os.path.join(W, n + '.bin')
-    open(code, 'wb').write(run(os.path.join(V, 'B2.bin'), src.encode()))
+    open(code, 'wb').write(RC.compiled([Q, SHIM, os.path.join(V, 'B2.bin')], src.encode()) or b'')
     acc = os.path.getsize(code) > 0
     assert acc == EXPECT[n], 'run.py: %s: B2 %s, expected %s' % (n, 'accepts' if acc else 'rejects', EXPECT[n])
     if acc:

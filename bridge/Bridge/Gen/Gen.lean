@@ -30,7 +30,7 @@ def eqNameE : Name := .str (.str .anonymous "Eq") "refl"
 
 def lamV : List Expr → Expr → Expr
   | [], b => b
-  | t :: ts, b => .lam t (lamV ts b) ⟨.never⟩
+  | t :: ts, b => .lam t (lamV ts b)
 
 /-- the universe of a value type as the engine infers it: `Prod.{0,0} A B : Sort (max 1 1)` (the instantiated
 declared sort of `Prod`), every other value type `Sort 1` -/

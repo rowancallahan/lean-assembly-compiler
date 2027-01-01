@@ -5,7 +5,7 @@ import Bridge.Real.Engine2
 import Bridge.Real.AddOne
 
 namespace Bridge.Real.EngineAdd
-open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.ModelExists2 Bridge.Real.Engine
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine
 open Bridge.Real.AddOne (nm hAddN instHAddN instAddNatN ofNatN instOfNatNatN outParamN lu lv lw li pu L1 L2 L3
   hAddTs instHAddTs instHAddB instAddNatB ofNatTs instOfNatNatB plus e1B e2B e3B Recs)
 open Bridge.Real.Tiny (natC succC natV)
@@ -37,14 +37,5 @@ theorem tabOk_of {env : Env} {M : Model V env} {L : List (Name × Head)} (h : �
       have := h p List.mem_cons_self
       rw [beq_iff_eq] at hb; rw [hb]; exact this
     · exact ih (fun q hq => h q (List.mem_cons_of_mem _ hq)) hn
-
-section
-variable {pins : List NatOpPinSet} {ds : Array Declaration} {env : Env}
-  (acc : Stores ds env) (hnat : natLitSupported env = true)
-  {e1 e2 e3 : Name} (R : Recs ds fN e1 e2 e3) (M : Model V env) (hP : CvalParams M)
-include acc hnat R hP
-
-
-end
 
 end Bridge.Real.EngineAdd

@@ -890,7 +890,7 @@ theorem def_fail (cx : Ctx) (K : SC) (fsX : Nat → SemDX) (hf' : ∀ n, K.fs n 
     simp only [defSF] at hx
     by_cases hfr : fl = .room
     · exact .inl hfr
-    have hroom : H.top + 16 + 8 * (d.nslots - d.npw) ≤ sp :=
+    have hroom : H.top + 16 + 8 * (d.nslots - d.npw) + 2000 ≤ sp :=
       Classical.byContradiction fun c => by rw [ite_eq_right c] at hx; cases hx; exact hfr rfl
     rw [ite_eq_left hroom] at hx
     have hdm : defMeanF cx.inp cx.κ cx.defs d = fun ps =>

@@ -1,7 +1,7 @@
 /- Nano/Lexer/KwRes: the words nano's lexer rejects as identifiers (Lean keywords), part of the SPECIFICATION of the
 lexer (`LexSpec.step`, Nano/Lexer/Lex2Spec.lean; trusted).  `reserved w`: the word `w` (a maximal run of
 [A-Za-z0-9_']) is no identifier Lean accepts: it starts with `'` (Lean reads a character literal) or is one of
-`resWords`.  `resWords`: the words of Lean 4.35.0-rc3's token table (`Lean.Parser.getTokenTable`) that plain `lean`
+`resWords`.  `resWords`: the words of Lean 4.37.0's token table (`Lean.Parser.getTokenTable`) that plain `lean`
 rejects as a `let` name, a parameter name and a def name, except those the lexer already treats (`def let if then else
 end namespace section open private fun structure where inductive true false deriving`) and `match`, `with`, `_`, which the desugaring reads and `DsSpec.noMatch` and
 `DsSpec.holes` keep from the parser.  And `rfl`, an ordinary name that Lean rejects as a def's name,
@@ -49,6 +49,8 @@ def resWords : List (List UInt8) :=
    [100, 98, 103, 95, 116, 114, 97, 99, 101],  -- dbg_trace
    [100, 101, 99, 108, 97, 114, 101, 95, 98, 105, 116, 119, 105, 115, 101, 95, 105, 110, 116, 95, 116, 104, 101, 111, 114, 101, 109, 115],  -- declare_bitwise_int_theorems
    [100, 101, 99, 108, 97, 114, 101, 95, 98, 105, 116, 119, 105, 115, 101, 95, 117, 105, 110, 116, 95, 116, 104, 101, 111, 114, 101, 109, 115],  -- declare_bitwise_uint_theorems
+   [100, 101, 99, 108, 97, 114, 101, 95, 100, 101, 99, 105, 100, 97, 98, 108, 101, 95, 105, 110, 116, 95, 113, 117, 97, 110, 116, 105, 102, 105, 101, 114, 115],  -- declare_decidable_int_quantifiers
+   [100, 101, 99, 108, 97, 114, 101, 95, 100, 101, 99, 105, 100, 97, 98, 108, 101, 95, 117, 105, 110, 116, 95, 113, 117, 97, 110, 116, 105, 102, 105, 101, 114, 115],  -- declare_decidable_uint_quantifiers
    [100, 101, 99, 108, 97, 114, 101, 95, 105, 110, 116, 95, 116, 104, 101, 111, 114, 101, 109, 115],  -- declare_int_theorems
    [100, 101, 99, 108, 97, 114, 101, 95, 115, 105, 109, 112, 95, 108, 105, 107, 101, 95, 116, 97, 99, 116, 105, 99],  -- declare_simp_like_tactic
    [100, 101, 99, 108, 97, 114, 101, 95, 115, 121, 110, 116, 97, 120, 95, 99, 97, 116],  -- declare_syntax_cat
@@ -185,7 +187,8 @@ def resWords : List (List UInt8) :=
    [114, 101, 99],  -- rec
    [103, 105, 118, 101, 110],  -- given
    [114, 101, 113, 117, 105, 114, 101, 115],  -- requires
-   [101, 110, 115, 117, 114, 101, 115]]  -- ensures
+   [101, 110, 115, 117, 114, 101, 115],  -- ensures
+   [116, 104, 114, 111, 119, 115]]  -- throws
 
 /-- `w` is no identifier: it starts with `'` or is a keyword -/
 def reserved (w : List UInt8) : Bool := w.head? == some 39 || resWords.contains w

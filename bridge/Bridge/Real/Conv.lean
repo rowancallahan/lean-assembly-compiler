@@ -5,12 +5,12 @@ derived from reflexivity (with engine typing), symmetry, transitivity, argument 
 INSTANCES of stored equations `thms` (each a theorem record `∀ (xᵢ : Tᵢ), @Eq.{u} S lhs rhs` of the accepted
 stream, closed `Tᵢ` and `S`).  `conv_sound`: both sides denote the same set, a member of what `T` denotes.
 A program run `f (enc v) ⇝ enc out` written as a `Conv` derivation is therefore `⟦f v⟧ = ⟦out⟧` in the model of
-`model_exists'`. -/
+the model. -/
 import Bridge.Real.Engine2
 import Bridge.Real.EngineLam
 
 namespace Bridge.Real.Engine
-open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.ModelExists2
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real
 
 universe w
 variable {V : Type w} [SetTheory V] {env : Env}
@@ -74,8 +74,8 @@ inductive Conv (tab : Tab) (eqs : List (Expr × Expr)) (thms : List Thm) (Γ : L
   /-- an instance of a stored equation at typed arguments (outermost binder first) -/
   | inst {t : Thm} {as : List Expr} : t ∈ thms → ArgsC tab eqs Γ t.Ts as →
       Conv tab eqs thms Γ (substB as.reverse t.lhs) (substB as.reverse t.rhs) t.S
-  /-- β at a redex the derivation reached, whatever binder data the λ carries (`EngineLam.beta_den`) -/
-  | beta {x T b a S : Expr} {m : BinderMeta} : Conv tab eqs thms Γ x (.app (.lam T b m) a) S →
+  /-- β at a redex the derivation reached (`EngineLam.beta_den`) -/
+  | beta {x T b a S : Expr} : Conv tab eqs thms Γ x (.app (.lam T b) a) S →
       HasTy tab eqs Γ a T → EngineLam.wfk 1 b = true → EngineLam.wfk 0 a = true →
       Conv tab eqs thms Γ x (EngineLam.substD [a] 0 b) S
 /-- pointwise conversion of argument lists -/
@@ -126,7 +126,7 @@ theorem inst_nil : ∀ {k : Nat} {e : Expr}, sc k e = true → inst [] [] e = e
     have h1 := inst_nil h.1; have h2 := inst_nil h.2
     simp only [inst] at h1 h2 ⊢
     simp only [Expr.instantiateLevelParams, h1, h2]
-  | _, .lit (.strVal _), h | _, .fvar _ _, h | _, .lam _ _ _, h | _, .forallE _ _ _, h
+  | _, .lit (.strVal _), h | _, .fvar _ _, h | _, .lam _ _, h | _, .forallE _ _, h
   | _, .letE _ _ _, h | _, .proj _ _ _, h => by simp [sc] at h
 
 theorem sc_inst {ps : List Name} {us : List Level} : ∀ {k : Nat} {e : Expr}, sc k e = true → sc k (inst ps us e) = true
@@ -141,7 +141,7 @@ theorem sc_inst {ps : List Name} {us : List Level} : ∀ {k : Nat} {e : Expr}, s
     simp only [inst] at h1 h2 ⊢
     simp only [Expr.instantiateLevelParams, sc, Bool.and_eq_true]
     exact ⟨h1, h2⟩
-  | _, .lit (.strVal _), h | _, .fvar _ _, h | _, .lam _ _ _, h | _, .forallE _ _ _, h
+  | _, .lit (.strVal _), h | _, .fvar _ _, h | _, .lam _ _, h | _, .forallE _ _, h
   | _, .letE _ _ _, h | _, .proj _ _ _, h => by simp [sc] at h
 
 theorem apps_inv {M : Model V env} {φ ρ} : ∀ {f : Expr} {as : List Expr} {X : V},

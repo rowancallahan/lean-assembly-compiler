@@ -8,7 +8,7 @@
 > **Removed pieces** (compiler #1, Sail ARM, `Legacy/`, spikes, generated dumps) and how to recover each:
 > [Testing/notes/ARCHIVE.md](Testing/notes/ARCHIVE.md).
 
-**nano**: a strict subset of Lean 4 (toolchain 4.35.0-rc3), and C, a compiler for it written in that subset, which
+**nano**: a strict subset of Lean 4 (toolchain 4.37.0), and C, a compiler for it written in that subset, which
 compiles itself (B2 = B3 byte for byte). C is proved correct against Sail RISC-V (RV64) and DeepMind AArch64, and, as an
 opt-in build, a native x86-64 back end against Kraken's x86-64 model (`nano_theorem_x86`); the emitted program is given a meaning in con-leche's set-theoretic model of Lean (`Denotes`).
 
@@ -36,8 +36,8 @@ What the statement does not give by itself:
 * `Close.PreludeOk` is a hypothesis, not a Lean theorem: it is established by running
   `Testing/denotes_real/check_prelude.sh` (con-leche on the fixed prelude).
 * `V` is any `[SetTheory V]`; no instance exists in con-leche or here, so no headline is instantiated at a concrete `V`.
-* `StartCorrect` requires that no byte is loaded at the return address (`returnAbsent`, Spec/Top.lean): the run ends
-  there (the finish state has no next step); it is not a return into mapped caller code.
+* The statement ends when the run arrives at the return address for the first time (`RunsTo`, Spec/Top.lean). The caller's code may
+  be there (`returnOutside`: the address lies in none of the call's blocks); what it does next is the caller's business.
 
 1. **Statement words.** `Spec/` (machines, `StartCorrect`, `CompileCorrect`, `memoryNeeded`); `Nano/Expr/ExprSpec.lean`
    (`emitXs`), `Nano/Expr/Entry.lean` (`NoCap` → `Nano/Main/SemCore.lean` `Sem`), `Nano/Expr/EntrySrc.lean`

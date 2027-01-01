@@ -47,8 +47,8 @@ def case(i, text, ins, want=None):
     for x in ins:
         r1 = run(QR + [f'{d}/rv'], x); r2 = run(QA + [f'{d}/a64'], x)
         stopped = RC.ga_stopped(r1, r2); ga += stopped
-        if (r1 != r2 and not stopped) or not isinstance(r1[0], int): return ('run', i, text, x)
-        if want is not None and r1 != (0 if want(x) else 1, want(x)): return ('model', i, text, x)
+        if (r1 != r2 and not stopped) or isinstance(r1[0], tuple): return ('run', i, text, x)
+        if want is not None and r1 != (0, want(x)): return ('model', i, text, x)
     return ('ga_stopped' if ga else 'ok', i, len(rv) // 4, len(a64) // 4)
 
 def texts():

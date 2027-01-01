@@ -15,13 +15,13 @@ theorem lamTele_foldr (f a : X) : ∀ ts : List X, lamTele (ts.foldr .lam (.app 
 theorem tr_lamX' (b : X) : ∀ ts : List X, tr (genDef.lamX' ts b) = Gen.lamV (ts.map tr) (tr b)
   | [] => rfl
   | t :: ts => by
-    show Expr.lam (tr t) (tr (genDef.lamX' ts b)) ⟨.never⟩ = _
+    show Expr.lam (tr t) (tr (genDef.lamX' ts b)) = _
     rw [tr_lamX' b ts]; rfl
 
 theorem tr_piX' (r : X) : ∀ ts : List X, tr (genDef.piX' ts r) = piV (ts.map tr) (tr r)
   | [] => rfl
   | t :: ts => by
-    show Expr.forallE (tr t) (tr (genDef.piX' ts r)) ⟨.never⟩ = _
+    show Expr.forallE (tr t) (tr (genDef.piX' ts r)) = _
     rw [tr_piX' r ts]; rfl
 
 theorem tr_apps : ∀ (xs : List X) (f : X), tr (ExprSpec.apps f xs) = Engine.apps (tr f) (xs.map tr)

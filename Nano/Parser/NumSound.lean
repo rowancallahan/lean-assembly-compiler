@@ -490,16 +490,19 @@ theorem ty_ok : ∀ (e : Nd) {n : Nat} {t : Buf} {ts : List T3} {i w : Nat} {X :
     have hln : (Nd.pair cs).ser.length = 2 + (serL cs).length := by simp [Nd.ser]; omega
     have hxa : x.drop (i + 2) = serL cs ++ r := drop_shift (l1 := [6, u cs.length]) (by rw [hx]; simp [Nd.ser, toU])
     have e8 : k8 x t (u ts.length) (u i) (cd X) (u w) =
-        k6 t (u ts.length) (u (i + 2)) (u w) (u cs.length) (cd (if cs.length = 1 then .u else X)) := by
+        k6 t (u ts.length) (u (i + 2)) (u w) (u cs.length) (cd (one X cs)) := by
       have h1c : (u cs.length = 1) ↔ cs.length = 1 := by
         have := len_le_serL cs
         constructor
         · intro e; have := congrArg UInt64.toNat e; simp [u] at this; omega
         · intro e; rw [e]; rfl
-      have ec : (if u cs.length == 1 then (3 : UInt64) else cd X) = cd (if cs.length = 1 then .u else X) := by
-        by_cases hc : cs.length = 1
-        · simp [hc, cd, show u 1 = 1 from rfl]
-        · simp [h1c, hc]
+      have ec : (if u cs.length == 1 then (if bget x (u i + 2) == 1 then (3 : UInt64) else 0) else cd X) = cd (one X cs) := by
+        match cs, hxa, h1c with
+        | [], _, h1c => rw [ite_eq_right (by simpa using fun e => absurd (h1c.1 e) (by simp))]; rfl
+        | [c], hxa, _ =>
+          have ht := tag_rd (e := c) (r := r) (by simpa [serL] using hxa) (by simp [serL] at hcl hln; omega)
+          rw [u2, u_add, ht]; cases c <;> simp [one, cd, hdr, show u 1 = 1 from rfl]
+        | c :: _ :: _, _, h1c => rw [ite_eq_right (by simpa using fun e => absurd (h1c.1 e) (by simp))]; cases c <;> rfl
       unfold k8; rw [tag_rd hx (by omega), r1, ec]; simp only [hdr, List.getD_cons_zero, u2, u_add]; rfl
     rw [e8] at h1 e
     obtain ⟨t1, J1, e6⟩ := k6_ok I ht

@@ -259,7 +259,8 @@ def charNum (l : List UInt8) : Option (List UInt64 × List UInt8) :=
 3 bytes or with a digit may stand right before `%`.  Testing/nano/v2self/fuzz/wordtok.py checks this against Lean's own table -/
 def pctW (w : List UInt8) : Bool := decide (3 < w.length) && !w.any isD
 
-/-- one lexing step: emitted words and the rest of the input -/
+/-- one lexing step: emitted words and the rest of the input.  A doc comment's text begins directly after its opener (Lean 4.37, Parser/Term.lean,
+`docCommentOpen`; Lean 4.35 skipped comments there first), but Lean's whitespace after the opener must still be free of errors -/
 def step : List UInt8 → Option (List UInt64 × List UInt8)
   | [] => none
   | c :: r =>
@@ -267,7 +268,7 @@ def step : List UInt8 → Option (List UInt64 × List UInt8)
     else if c == 45 && r.head? == some 45 then some ([], r.tail.dropWhile (· != 10))
     else if c == 45 && r.head? == some 62 then some ([17], r.tail)
     else if c == 47 && r.head? == some 45 then
-      (if r.tail.head? == some 45 || r.tail.head? == some 33 then (docWs r.length r.tail.tail).bind (blockEnd 0)
+      (if r.tail.head? == some 45 || r.tail.head? == some 33 then (docWs r.length r.tail.tail).bind fun _ => blockEnd 0 r.tail.tail
        else blockEnd 0 r.tail.tail).bind fun t =>
         if r.tail.head? == some 45 && !declNext 2 t then none
         else if r.tail.head? == some 33 && !cmdNext t then none else some ([], t)

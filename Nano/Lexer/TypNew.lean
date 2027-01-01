@@ -97,9 +97,9 @@ theorem t387_ok (ht : Txt t) (hu : u.length < 33554432) (Wd : World t ss P u) {c
   have w6 := S1.rd (by omega) 6 (by simp); have w7 := S1.rd (by omega) 7 (by simp)
   simp only [List.getD_cons_succ, List.getD_cons_zero, UInt64.reduceToNat] at w6 w7
   have C : ∀ o, t6 16777216 u a0 a1 o = o ++ tyW ss c := fun o => t6_any _ _ _ _ _ S2 S3 (by omega) hu
-  have k1 : ∀ o : W, t260 6 281487996099590 o = o ++ [6, 14, 1, 97, 0, 8] := fun o => by simp [t260, bpush]; decide
-  have k2 : ∀ o : W, t260 5 13019388937 o = o ++ [9, 14, 1, 97, 0] := fun o => by simp [t260, bpush]; decide
-  have k3 : ∀ o : W, t260 2 4103 o = o ++ [7, 8] := fun o => by simp [t260, bpush]; decide
+  have k1 : ∀ o : W, t260 6 281487996099590 o = o ++ [6, 14, 1, 97, 0, 8] := fun o => by simp [t260, bpush]
+  have k2 : ∀ o : W, t260 5 13019388937 o = o ++ [9, 14, 1, 97, 0] := fun o => by simp [t260, bpush]
+  have k3 : ∀ o : W, t260 2 4103 o = o ++ [7, 8] := fun o => by simp [t260, bpush]
   simp only [ite_true, show ¬ ((1 : UInt64) = 0) by decide, ite_false, w6, w7, C, k1, k2, k3, t385_ok ht hu Wd hc h4]
   simp [bpush]
 theorem t386_end {h c i : UInt64} (L : t.length < 16777216) (hi : t.length ≤ i.toNat) (n : Nat) : t386 n t u h c i = 0 := by

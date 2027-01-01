@@ -45,9 +45,13 @@ theorem v92_code (h : Buf) {p : Nat} (hp : p < 2 ^ 64) : ShapeCode h (v92 p.toUI
 theorem v90_code (h : Buf) {p j : Nat} (hp : p < 2 ^ 64) (hj : j < 2 ^ 64) : ShapeCode h (v90 p.toUInt64 j.toUInt64) (primPar p j) := by
   have e0 := u_beq hj 0 (by decide)
   have l5 := u_lt hp 5 (by decide)
-  simp only [show (0 : Nat).toUInt64 = 0 from rfl, show (5 : Nat).toUInt64 = 5 from rfl] at e0 l5
+  have l10 := u_lt hp 10 (by decide)
+  have e12 := u_beq hp 12 (by decide)
+  simp only [show (0 : Nat).toUInt64 = 0 from rfl, show (5 : Nat).toUInt64 = 5 from rfl, show (10 : Nat).toUInt64 = 10 from rfl,
+    show (12 : Nat).toUInt64 = 12 from rfl] at e0 l5 l10 e12
   unfold v90 primPar
-  simp only [e0, decide_eq_true_eq, l5]
-  by_cases h0 : j = 0 <;> by_cases h5 : p < 5 <;> simp [h0, h5] <;> first | exact .uw | exact .bf | exact .ls
+  simp only [e0, decide_eq_true_eq, l5, l10, e12]
+  by_cases h0 : j = 0 <;> by_cases h5 : p < 5 <;> by_cases h10 : p < 10 <;> by_cases h12 : p = 12 <;> simp only [h0, h5, h10, h12, ite_true, ite_false] <;>
+    first | exact .uw | exact .bf | exact .ls | exact .b8 | omega
 
 end ParInv

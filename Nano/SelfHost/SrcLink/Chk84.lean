@@ -7,7 +7,23 @@ set_option maxRecDepth 100000
 
 theorem lex627 : lexAll (x627.length + 1) x627 = some w627 := by decide +kernel
 theorem tok627 : tokens w627 = some S627 := by decide +kernel
-theorem nl627 : x627.getLast? = some 10 := by decide +kernel
+theorem nl627 : piece x627 = true := by decide +kernel
 theorem chk627 : chkDef (pDef F D627 T627) di627 d627 T628 = true := by decide +kernel
+theorem lex628 : lexAll (x628.length + 1) x628 = some w628 := by decide +kernel
+theorem tok628 : tokens w628 = some S628 := by decide +kernel
+theorem nl628 : piece x628 = true := by decide +kernel
+theorem chk628 : chkDef (pDef F D628 T628) di628 d628 T629 = true := by decide +kernel
+theorem lex629 : lexAll (x629.length + 1) x629 = some w629 := by decide +kernel
+theorem tok629 : tokens w629 = some S629 := by decide +kernel
+theorem nl629 : piece x629 = true := by decide +kernel
+theorem chk629 : chkDef (pDef F D629 T629) di629 d629 T630 = true := by decide +kernel
+theorem lex630 : lexAll (x630.length + 1) x630 = some w630 := by decide +kernel
+theorem tok630 : tokens w630 = some S630 := by decide +kernel
+theorem nl630 : piece x630 = true := by decide +kernel
+theorem chk630 : chkDef (pDef F D630 T630) di630 d630 T631 = true := by decide +kernel
+theorem lex631 : lexAll (x631.length + 1) x631 = some w631 := by decide +kernel
+theorem tok631 : tokens w631 = some S631 := by decide +kernel
+theorem nl631 : piece x631 = true := by decide +kernel
+theorem chk631 : chkDef (pDef F D631 T631) di631 d631 T632 = true := by decide +kernel
 
 end SrcGen

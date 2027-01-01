@@ -10,7 +10,7 @@ theorem substB_closed {σ : List Expr} : ∀ {e : Expr}, sc 0 e = true → subst
   | .app f a, h => by
     simp only [sc, Bool.and_eq_true] at h
     simp only [substB, substB_closed h.1, substB_closed h.2]
-  | .fvar _ _, h | .lam _ _ _, h | .forallE _ _ _, h | .letE _ _ _, h | .proj _ _ _, h => by simp [sc] at h
+  | .fvar _ _, h | .lam _ _, h | .forallE _ _, h | .letE _ _ _, h | .proj _ _ _, h => by simp [sc] at h
 
 theorem getD_map_lt {σ done : List Expr} {j : Nat} (h : j < done.length) :
     (done.map (substB σ)).getD j (.bvar 0) = substB σ (done.getD j (.bvar 0)) := by
@@ -26,7 +26,7 @@ theorem substB_comp {σ done : List Expr} :
   | .app f a, h => by
     simp only [sc, Bool.and_eq_true] at h
     simp only [substB, substB_comp h.1, substB_comp h.2]
-  | .fvar _ _, h | .lam _ _ _, h | .forallE _ _ _, h | .letE _ _ _, h | .proj _ _ _, h => by simp [sc] at h
+  | .fvar _ _, h | .lam _ _, h | .forallE _ _, h | .letE _ _ _, h | .proj _ _ _, h => by simp [sc] at h
 
 theorem substB_apps {σ : List Expr} : ∀ (as : List Expr) (f : Expr),
     substB σ (apps f as) = apps (substB σ f) (as.map (substB σ))

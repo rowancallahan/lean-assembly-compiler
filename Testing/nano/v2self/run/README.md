@@ -22,8 +22,10 @@ nanorun CODE.bin INPUT OUTPUT [work_MB]
 - `OUTPUT`: written when the code reports success.
 - `work_MB`: work memory in MiB, default 80 (what the self-compile needs is below that; small programs need about 5).
 
-It prints `a0` (0 ok, 1 ok with empty output, −1 out of work memory, −2 a buffer reached its capacity), `a1` (output
-length) and the number of instructions executed. Exit status 0 on success, 1 when the code reported −1/−2, 3 on a trap.
+It prints the status, that is `a0` (0 ok, −12 out of work memory, −105 a buffer reached its capacity, −34 the output is
+longer than its block), `a1` (output length) and the number of instructions executed. Exit status 0 on success, 1 when the
+code reported −12/−105/−34, 3 on a trap, **4 when a compiler refuses the text** (`nano: program refused` in place of the status; a
+compiler is a code file of more than 500,000 bytes). `refused.sh` tests this.
 
 Two steps (`make demo` does both):
 
@@ -61,7 +63,7 @@ bgeu jal jalr`.
 - self-compile: `nanorun B2.bin self_S_input.txt` gives `B2.bin` byte for byte (sha256 `395f0b9d…` since exp-syntax; `24759aa0…` with the hashed def table; before it: `bb5558a5…`);
 - four regression programs, compiled with `nanorun B2.bin` and run on five inputs each: outputs equal
   the Python model of the Lean semantics, and (with `QEMU=1`) the outputs of `qemu-system-riscv64`;
-- with 1 MiB of work memory the self-compile returns −1 (out of memory) instead of crashing.
+- with 1 MiB of work memory the self-compile returns −12 (out of memory) instead of crashing.
 
 Measured on the Linux build box (x86-64, `cc -O2`), 2026-11-19:
 
@@ -103,7 +105,7 @@ riscv64-linux-gnu-gcc -O2 -static shim/shim_rv.c -o shim_rv
 
 On a machine that is not RISC-V: `qemu-riscv64-static ./shim_rv …` (Debian/Ubuntu package `qemu-user-static`).
 Input comes from stdin, the output bytes go to stdout, the status line to stderr; exit status 0 on success (status 0 or
-1), 1 when the code reported −1 (out of work memory) or −2 (buffer capacity), 2 on a usage error.
+1), 1 when the code reported −12 (out of work memory) or −105 (buffer capacity), 2 on a usage error.
 Fixed sizes: code up to 4 MiB, input 1 MiB, output 2 MiB, work memory 1 GiB.
 
 What it does: `mmap` a read-write-execute block for the code, read the input into a static buffer, flush the

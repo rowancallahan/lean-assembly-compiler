@@ -14,7 +14,7 @@ import Bridge.Close.Rename
 import Bridge.Gen.Prog
 
 namespace Bridge.Close
-open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine Bridge.ModelExists2
+open ConLeche ConLeche.SetModel SetTheory Bridge Bridge.Real Bridge.Real.Engine
 open ExprSpec ParSpec Bridge.Real.VType Bridge.GenNorm
 open Bridge.Real.NanoDen (nm nm2)
 
@@ -22,11 +22,15 @@ open Bridge.Real.NanoDen (nm nm2)
 
 /-- an inhabitant of a shape's type (the witnesses `cases_step` asks for) -/
 def inhS : Sh → Expr
-  | .uw => Real.NanoLDen.u64ofC (Real.NanoLDen.litC 0)
+  | .uw | .b8 | .big => Real.NanoLDen.u64ofC (Real.NanoLDen.litC 0)
   | .nt => Real.NanoLDen.litC 0
   | .ls => Real.NanoDen.encL []
   | .bf => .const (nm "bnew") []
   | .p a b => mkTe (trS a) (trS b) (inhS a) (inhS b)
+
+theorem inhS_w : ∀ s : Sh, inhS (wSh s) = inhS s
+  | .uw | .b8 | .big | .nt | .ls | .bf => rfl
+  | .p a b => by simp only [wSh, inhS, trS_w, inhS_w a, inhS_w b]
 
 /-- the shape whose type is `e` -/
 def shOfE : Expr → Option Sh
@@ -108,20 +112,20 @@ def defIn (R : List (List Ent)) (n : Name) (T v : Expr) : Bool :=
 /-- the prelude stores `Prod.casesOn` and `pcases_mk` at the types the ι-step reads -/
 def preCasesB (pre : Array Declaration) : Bool :=
   pre.any (fun | .defnDecl cv _ _ => cv.name == nm2 "Prod" "casesOn" && cv.levelParams == pcN &&
-      cv.type.zeta.resetMeta == pcasesTyD | _ => false) &&
-  pre.any (fun | .thmDecl cv _ => cv.name == nm "pcases_mk" && cv.type.zeta.resetMeta == pcasesMkStmt | _ => false)
+      cv.type == pcasesTyD | _ => false) &&
+  pre.any (fun | .thmDecl cv _ => cv.name == nm "pcases_mk" && cv.type == pcasesMkStmt | _ => false)
 
-/-- the prelude stores the theorem `n` at the statement `stmt` (up to binder data) -/
+/-- the prelude stores the theorem `n` at the statement `stmt` -/
 def preThmB (pre : Array Declaration) (n : Name) (stmt : Expr) : Bool :=
-  pre.any fun | .thmDecl cv _ => cv.name == n && cv.type.zeta.resetMeta == stmt | _ => false
+  pre.any fun | .thmDecl cv _ => cv.name == n && cv.type == stmt | _ => false
 
-/-- the prelude stores the theorem `n` with no level parameters at the statement `stmt` (up to binder data) -/
+/-- the prelude stores the theorem `n` with no level parameters at the statement `stmt` -/
 def preThm0B (pre : Array Declaration) (n : Name) (stmt : Expr) : Bool :=
-  pre.any fun | .thmDecl cv _ => cv.name == n && cv.levelParams.isEmpty && cv.type.zeta.resetMeta == stmt | _ => false
+  pre.any fun | .thmDecl cv _ => cv.name == n && cv.levelParams.isEmpty && cv.type == stmt | _ => false
 
-/-- the prelude stores the def `n` with no level parameters at the type `T` (up to binder data) -/
+/-- the prelude stores the def `n` with no level parameters at the type `T` -/
 def preDef0B (pre : Array Declaration) (n : Name) (T : Expr) : Bool :=
-  pre.any fun | .defnDecl cv _ _ => cv.name == n && cv.levelParams.isEmpty && cv.type.zeta.resetMeta == T | _ => false
+  pre.any fun | .defnDecl cv _ _ => cv.name == n && cv.levelParams.isEmpty && cv.type == T | _ => false
 
 /-- what `DeqHead.ideq_headSem` reads from the prelude -/
 def preIdeqB (pre : Array Declaration) : Bool :=
@@ -134,27 +138,30 @@ def preGenB (pre : Array Declaration) : Bool :=
   preThmB pre (nm "ite_beq_gen") iteBeqGen && preThmB pre (nm "ite_beqN_gen") iteBeqNGen &&
   preThmB pre (nm "cond_t_gen") condTGen && preThmB pre (nm "cond_f_gen") condFGen
 
+/-- the prelude declares `Nat.rec` at the type the loops read -/
+def preNatRecB (pre : Array Declaration) : Bool := Ind.blockHas pre [⟨nm2 "Nat" "rec", [nm "u"], nrecTyD (nm "u")⟩]
+
 /-- the prelude's own `ite` equations (the base shapes) -/
 def basePreEqs : List Thm := [Sh.uw, .nt, .ls, .bf].flatMap iteThms
 
-/-- **the prelude check** `PreOk pre`: what the theorem needs of the prelude's declaration list, beyond con-leche
-accepting it. It holds for ANY list that contains these, at these statements:
+/-- **the prelude check** `PreOk pre`: what the theorem needs of the prelude's declaration list, beyond that it has a model. It holds for ANY list that contains these, at these statements:
 * `preOkM`: the heads of the engine's table (`NanoDen.defHeads`, `NanoLDen.defHeadsL`, `Gen.fragPreDefs`: `UInt64.add`,
-  …, the `Buf` defs), except `m`; the stored equations `NanoRDen.opEqT`, `Gen.bufEqT`, `GenTabs.thmsAll`; the `Nat`
-  basis pin; the inductive blocks `Gen.fragBlocks` (incl. `Prod`); con-leche's pinned `Eq`;
-* `preCasesB`: `Prod.casesOn` at `pcasesTyD` and `pcases_mk` at `pcasesMkStmt` (`Close.preludeX`);
+  …, the `Buf` defs), except `m`; the stored equations `NanoRDen.opEqT`, `Gen.bufEqT`, `GenTabs.thmsAll`; con-leche's
+  `Nat`; the inductive blocks `Gen.fragBlocks` (incl. `Prod`); `Eq`;
+* `preCasesB`: `Prod.casesOn` at `pcasesTyD` and `pcases_mk` at `pcasesMkStmt` (NanoPrelude.lean);
 * `deqThms`: `deq_u64_eq`, `deq_nat_eq`; `basePreEqs`: the `ite`/`cond` equations at the base shapes;
 * the inductive `Decidable`; `preGenB`: the six generic `ite`/`cond` equations (`*_gen`);
 * `preIdeqB`: `instDecidableEqBool : DecidableEq Bool`, `deceq_bool`, `DecidableEq`;
-* `bool_sep : (false = true) → False` (`Close.preludeX`): keeps a model from identifying `false` and `true`;
+* `bool_sep : (false = true) → False` (NanoPrelude.lean): keeps a model from identifying `false` and `true`;
 * no name the list installs is a `closeName` (`nanoProg.…`, `m`, `k.…`, `kb.…`, `ite_*.p_…`), so the program's
-  records are fresh by construction. -/
+  records are fresh by construction;
+* `envOk`: every type is closed and uses only declared constants, no name twice, `False` and `Eq` as in Lean; `Nat.rec` for the loops. -/
 def PreOk (pre : Array Declaration) : Bool :=
   preOkM pre && preCasesB pre && deqThms.all (Gen.hasThm pre) && basePreEqs.all (Gen.hasThm pre) &&
   IndHeads.blocksOk pre [((nm "Decidable", decHead), [])] && preGenB pre && preIdeqB pre &&
   preThmB pre (nm "nrec_zero") nrecZeroStmt && preThmB pre (nm "nrec_succ") nrecSuccStmt &&
   preThmB pre (nm "bool_sep") boolSepStmt &&
-  ((Cached.streamSkels pre.toList).map Cached.skelName).all (fun n => !closeName n)
+  ((constantsOf pre.toList).map (·.name)).all (fun n => !closeName n) && envOk (envOf pre) && preNatRecB pre
 
 /-- a fuel loop's head is the emitter's: `Nat.casesOn.{1} (λ _. res) …` -/
 def loopHeadB (res : Sh) : X → Bool

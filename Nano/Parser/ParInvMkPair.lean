@@ -19,8 +19,8 @@ theorem h_mkPair {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.mkP
   have h8le : (bget h1 8).toNat ≤ 4096 := by rw [rA.nVals]; exact rA.valsLe
   generalize e2 : bget h1 (d5 + 8 * bget h1 (d3 + bget h1 8 - 2) + 3) = cX
   generalize e1 : bget h1 (d5 + 8 * bget h1 (d3 + bget h1 8 - 1) + 3) = cY
-  generalize f2 : (if cX = 0 then 1 else cX) = dX
-  generalize f1 : (if cY = 0 then 1 else cY) = dY
+  generalize f2 : (if cX = 0 then 1 else if cX = 16385 then 1 else cX) = dX
+  generalize f1 : (if cY = 0 then 1 else if cY = 16385 then 1 else cY) = dY
   generalize p2 : bget h1 (d5 + 8 * bget h1 (d3 + bget h1 8 - 2) + 4) = pX
   generalize p1 : bget h1 (d5 + 8 * bget h1 (d3 + bget h1 8 - 1) + 4) = pY
   have ev : step h = (if pX == 0 then if pY == 0 then
@@ -40,14 +40,18 @@ theorem h_mkPair {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.mkP
   simp only [fld, show ((0 : Nat) + 1).toUInt64 = 1 from rfl, show ((1 : Nat) + 1).toUInt64 = 2 from rfl] at fY fX
   rw [e1, p1] at fY; rw [e2, p2] at fX
   simp only [evs, List.getElem_cons_zero, List.getElem_cons_succ] at fY fX
-  have sX : ShapeCode h1 dX (vx.sh.getD .uw) := by rw [← f2]; exact fX.2.2.2.1.toUw
-  have sY : ShapeCode h1 dY (vy.sh.getD .uw) := by rw [← f1]; exact fY.2.2.2.1.toUw
-  have hX : (vx.sh.getD .uw).width = cw vx.sh := by cases vx.sh <;> rfl
-  have hY : (vy.sh.getD .uw).width = cw vy.sh := by cases vy.sh <;> rfl
-  have hlw : (vx.sh.getD .uw).width < 2 ^ 20 := by rw [hX]; exact hc20 vx (by rw [evs]; simp)
-  have hrw : (vy.sh.getD .uw).width < 2 ^ 20 := by rw [hY]; exact hc20 vy (by rw [evs]; simp)
-  generalize hl : vx.sh.getD .uw = l at sX hlw
-  generalize hr : vy.sh.getD .uw = rr at sY hrw
+  have sX : ShapeCode h1 dX (uwS vx.sh) := by
+    rw [← f2, show (if cX = 0 then (1 : UInt64) else if cX = 16385 then 1 else cX) = (if cX = 0 ∨ cX = 16385 then 1 else cX) by by_cases a : cX = 0 <;> by_cases b : cX = 16385 <;> simp [a, b]]
+    exact fX.2.2.2.1.toUw
+  have sY : ShapeCode h1 dY (uwS vy.sh) := by
+    rw [← f1, show (if cY = 0 then (1 : UInt64) else if cY = 16385 then 1 else cY) = (if cY = 0 ∨ cY = 16385 then 1 else cY) by by_cases a : cY = 0 <;> by_cases b : cY = 16385 <;> simp [a, b]]
+    exact fY.2.2.2.1.toUw
+  have hX : (uwS vx.sh).width = cw vx.sh := (by unfold uwS; split <;> simp_all [cw, Sh.width])
+  have hY : (uwS vy.sh).width = cw vy.sh := (by unfold uwS; split <;> simp_all [cw, Sh.width])
+  have hlw : (uwS vx.sh).width < 2 ^ 20 := by rw [hX]; exact hc20 vx (by rw [evs]; simp)
+  have hrw : (uwS vy.sh).width < 2 ^ 20 := by rw [hY]; exact hc20 vy (by rw [evs]; simp)
+  generalize hl : uwS vx.sh = l at sX hlw
+  generalize hr : uwS vy.sh = rr at sY hrw
   have dead : bget (bset h1 0 0) 0 = 0 := bget_bset_zero h1
   cases hpx : vx.pend
   · cases hpy : vy.pend

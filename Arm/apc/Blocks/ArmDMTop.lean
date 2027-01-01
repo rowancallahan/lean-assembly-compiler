@@ -8,7 +8,7 @@ import Nano.Main.ArmTop
 import Blocks.A64Inst
 import Spec.ARM.DeepMind
 import Spec.Loader
-import Blocks.HaltDM
+import Nano.Run.MaskedArm
 namespace Proven.Apc.Blocks
 open Proven.Top Proven.Top.Alloc NanoMain
 
@@ -19,35 +19,23 @@ theorem obs_spec (t : Arm64.State) : obsDM t = armDMObserve t := by
 /-- `Proven.Top.armDM` is `armDM` with `armDMObserve` for `obsDM` (all other fields agree by definition) -/
 abbrev armDMWith (o : Arm64.State → MachineState) : Machine := { armDM with observe := o }
 
-/-- `armDM_halts` on the proof-side observation -/
-theorem armDM_haltsW : HaltsAbsent (armDMWith obsDM) :=
-  (funext obs_spec).symm ▸ (armDM_halts : HaltsAbsent (armDMWith armDMObserve))
-
-/-- **the lift to the Spec machine**: a proof-side `CompileCorrectP armDM (PermLoader …)` (no `Halted`) gives
-`CompileCorrectLoaded` on `Proven.Top.armDM` (`Halted` by `halted_of`, the observation moved by `obs_spec`) -/
+/-- **the lift to the Spec machine**: a compiler that is correct on the proof-side machines that stop at the return address (`masked`, Nano/Run/ReturnTo) is `CompileCorrectLoaded` on
+`Proven.Top.armDM` (the observation moved by `obs_spec`) -/
 theorem armDM_lift {P : Type} [Program P] {compile : P → Option CompiledA}
-    (h : CompileCorrectP armDM (JT.PermLoader ArmDMExecutable ArmDMWritable) compile) :
+    (h : ∀ ret b, CompileCorrectP (masked armDM ret b) (JT.PermLoader (M := masked armDM ret b) XD (JT.notAt ret WD)) compile) :
     CompileCorrectLoaded Proven.Top.armDM ArmDMExecutable ArmDMWritable compile :=
-  Eq.subst (motive := fun o => CompileCorrectLoaded (armDMWith o) ArmDMExecutable ArmDMWritable compile)
-    (funext obs_spec) (by
-      intro α β program compiled f eI eO a s call h1 h2 h3 hl h4 h5
-      obtain ⟨fs, hr, hpc, hst, hrd, hlen, hfr, hk, hc⟩ := h program compiled f eI eO a s call h1 h2 h3 hl h4 h5
-      exact ⟨fs, hr, hpc, hst, hrd, hlen, hfr, hk, hc, halted_of armDM_haltsW h3 h4 hpc hfr hc⟩)
+  Eq.subst (motive := fun o => CompileCorrectLoaded (armDMWith o) ArmDMExecutable ArmDMWritable compile) (funext obs_spec) (JT.loaded_of_masked (M := armDM) (X := XD) (W := WD) (by decide) h)
 
 /-- `armDM_lift` for `CompileRunsP` / `CompileRunsLoaded` (any work block) -/
 theorem armDM_lift_runs {P : Type} [Program P] {compile : P → Option CompiledA}
-    (h : CompileRunsP armDM (JT.PermLoader ArmDMExecutable ArmDMWritable) compile) :
+    (h : ∀ ret b, CompileRunsP (masked armDM ret b) (JT.PermLoader (M := masked armDM ret b) XD (JT.notAt ret WD)) compile) :
     CompileRunsLoaded Proven.Top.armDM ArmDMExecutable ArmDMWritable compile :=
-  Eq.subst (motive := fun o => CompileRunsLoaded (armDMWith o) ArmDMExecutable ArmDMWritable compile)
-    (funext obs_spec) (by
-      intro α β program compiled f eI eO a s call h1 h2 h3 hl h4
-      obtain ⟨fs, hr, hpc, hfr, hoom, hk, hc⟩ := h program compiled f eI eO a s call h1 h2 h3 hl h4
-      exact ⟨fs, hr, hpc, hfr, hoom, hk, hc, halted_of armDM_haltsW h3 h4 hpc hfr hc⟩)
+  Eq.subst (motive := fun o => CompileRunsLoaded (armDMWith o) ArmDMExecutable ArmDMWritable compile) (funext obs_spec) (JT.runs_loaded_of_masked (M := armDM) (X := XD) (W := WD) (by decide) h)
 
 theorem C_correct_armDM : CompileCorrectLoaded Proven.Top.armDM ArmDMExecutable ArmDMWritable (compileOn ArmRA.rv2arm) :=
-  armDM_lift (C_correct_rv2arm a64DM (by decide))
+  armDM_lift fun _ _ => C_correct_rv2arm (JT.maskedA64 a64DMi) (Nat.le_refl (2 ^ 31))
 
 theorem C_runs_armDM : CompileRunsLoaded Proven.Top.armDM ArmDMExecutable ArmDMWritable (compileOn ArmRA.rv2arm) :=
-  armDM_lift_runs (C_runs_rv2arm a64DM (by decide))
+  armDM_lift_runs fun _ _ => C_runs_rv2arm (JT.maskedA64 a64DMi) (Nat.le_refl (2 ^ 31))
 
 end Proven.Apc.Blocks

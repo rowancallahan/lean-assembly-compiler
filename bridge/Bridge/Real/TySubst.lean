@@ -15,7 +15,7 @@ theorem sc_wfk : ∀ {k : Nat} {e : Expr}, sc k e = true → wfk k e = true
   | _, .app f a, h => by
     simp only [sc, Bool.and_eq_true] at h
     simp only [wfk, Bool.and_eq_true]; exact ⟨sc_wfk h.1, sc_wfk h.2⟩
-  | _, .lit (.strVal _), h | _, .fvar _ _, h | _, .lam _ _ _, h | _, .forallE _ _ _, h
+  | _, .lit (.strVal _), h | _, .fvar _ _, h | _, .lam _ _, h | _, .forallE _ _, h
   | _, .letE _ _ _, h | _, .proj _ _ _, h => by simp [sc] at h
 
 /-- a term scoped below `k` is untouched by substitution at depth `≥ k` -/
@@ -27,10 +27,10 @@ theorem substD_closed {vs : List Expr} : ∀ {k : Nat} {e : Expr}, wfk k e = tru
   | _, .app f a, h, d, hd => by
     simp only [wfk, Bool.and_eq_true] at h
     simp only [substD, substD_closed h.1 hd, substD_closed h.2 hd]
-  | _, .lam t b m, h, d, hd => by
+  | _, .lam t b, h, d, hd => by
     simp only [wfk, Bool.and_eq_true] at h
     simp only [substD, substD_closed h.1 hd, substD_closed h.2 (Nat.succ_le_succ hd)]
-  | _, .forallE t b m, h, d, hd => by
+  | _, .forallE t b, h, d, hd => by
     simp only [wfk, Bool.and_eq_true] at h
     simp only [substD, substD_closed h.1 hd, substD_closed h.2 (Nat.succ_le_succ hd)]
   | _, .proj s i e, h, d, hd => by

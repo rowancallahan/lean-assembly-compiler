@@ -45,7 +45,7 @@
 | `DsTop.lean` | the whole desugaring: `t10_sound`: `TokLM t`, `t.length < 2^24`, `t10 t ≠ []` ⇒ `ds t = some (t10 t)`; `ds_tokWF`: `TokLM ts`, `ds ts = some ts'` ⇒ `TokWF ts'` and `ts'.length < 2^24`; `ds_tokDefs`: also, every def of `ts'` has a proper name (used by Nano/Expr/AcceptP.lean); `ds_id` |
 | `DsTok.lean` | the parts of `ds_tokWF`. `TokWF` holds only after the desugar, which removes the scope markers (`frame_tokWF`, to `TokLP`), the operator tokens (`ops_tokWF`), the pipeline tokens (`pipe_tokWF`), the condition tokens (`cmpDs_tok`) and the `_` binders (`holes_tok`) |
 | `LaySpec.lean` | Lean's layout (offside) rules on the raw source: the specification `LaySpec.layOk`, and `LaySpec.sites` (the offsets where the body of a `let` without `;` starts) (trusted) |
-| `LaySound1.lean` … `LaySound3.lean`, `LaySoundNl.lean`, `LaySound.lean` | `l28_eq : C.l28 x = sites x (as words) ++ [bv (layOk x)]` and `l10_eq : C.l10 x = bv (LaySpec.layOk x)` for `x.length + 8 < 2^32`; the scan `l9_eq` is a table "byte → case lemma" (`step_nl`, `step_op`, `step_doc`, …) over `Next` (induction hypothesis) and `At` (where the scan is) |
+| `LaySound1.lean` … `LaySound3.lean`, `LaySoundNl.lean`, `LaySound.lean` | `l28_eq : C.l28 x = sites x (as words) ++ [bv (scanOk x)]`, `l40_eq` (a line feed follows every carriage return: `crLf`) and `l10_eq : C.l10 x = bv (LaySpec.layOk x)` for `x.length + 8 < 2^32`; the scan `l9_eq` is a table "byte → case lemma" (`step_nl`, `step_op`, `step_doc`, …) over `Next` (induction hypothesis) and `At` (where the scan is) |
 
 ## Number blocks (Dsg def names, lexer token tags)
 
@@ -101,7 +101,7 @@ Check: `lake build Nano.Lexer.Lex2Sound Nano.Lexer.DsTok Nano.Lexer.LaySound` (`
 Adding a token, a numeral form or a layout rule: the checklist in Testing/notes/FE_SPEED.md.
 
 Trivia (Testing/notes/archive/SYNTAX_EXP.md "Reject rules"): dash-dash lines; nested block comments; doc comments with
-Lean's whitespace skip after the opener (`docWs`); `@[inline|noinline|specialize, …]` (`attrEnd`, `attrNames`); `private`; each modifier only
+their text directly after the opener (Lean 4.37; Lean's whitespace there, `docWs`, must be free of errors); `@[inline|noinline|specialize, …]` (`attrEnd`, `attrNames`); `private`; each modifier only
 where Lean's `declModifiers` allows it (`declNext`), a module doc only before a command (`cmdNext`). Scope lines
 `namespace N`/`section`/`end [N]` (`scopeLine`, `nsName`) become marker tokens (48-51) that `DsSpec.frame` (stage `t10`,
 Nano/Lexer/Dsg.lean `t16`/`t19`) allows around the whole program; an unnamed `section` … `end` also between two definitions (`DsSpec.bnd`: the next
