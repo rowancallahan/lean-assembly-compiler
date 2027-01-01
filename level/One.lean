@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import Joined
 import Hits
-import Deal
+import Deals
+import Rounded
 /-! # The sandbox in one statement
 `Believed`: everything that is not proved, each line marked. `Promises`: what follows. The machine is Kraken's x86-64 with its disks; `N k` is what step `k` may do, with all that comes from outside in it: a key, the clock, what the firmware answers.
 - *proved for our image*: a theorem about the bytes that run.
@@ -92,9 +93,18 @@ inductive Started (fails gone full long : Prop) (b : Sys.State) (f : List UInt8)
   | begins (v : Sys.State) : Enters 0 v r → (v.disk = t.disk) → Fresh 0 f (Sandbox.input ws) k v → Started fails gone full long b f k ws t r
   | long : long → Ended b r → r.disks = t.disk → Started fails gone full long b f k ws t r
   | stopped : (fails ∨ gone ∨ full) → Bytes.Stopped r → r.disks = t.disk → Started fails gone full long b f k ws t r
+/-- why the machine has stopped in the round `t`, which began at step `m`: the disk has failed or is gone; a program of nano has given up; one of the two that check the page tables and the gates at the start says no to them (it gives nothing); or `sys` itself gave up or asked for what there is not (`Refuses`, proofs/Rounded.lean) -/
+def Reason (src : Nat → List UInt8) (comp : Nat → CompiledA) (p : Nat → Real) (m e : Nat) (t : Sys.State) : Prop := (Failed p m e) ∨ (∃ (i : Nat), Gone p i m e) ∨ (Full src comp (p e)) ∨
+  (∃ (k n : Nat), (k = 4 ∨ k = 5) ∧ (n ≤ 1048576) ∧ (Order (memOf (p e).cpu) k n) ∧ (Pr.sem k (Base.slice (view (memOf (p e).cpu)) 0 n) = [])) ∨ (Refuses t)
+/-- a round of `sys` stands at step `m`; so at a later step the next one does, which comes from it by the records of `sys` (`Round`); or the machine has stopped, and why -/
+def Follows (src : Nat → List UInt8) (comp : Nat → CompiledA) (p : Nat → Real) (m : Nat) (b t : Sys.State) : Prop := ∃ (e : Nat), (m < e) ∧ ((∃ (t' : Sys.State), (Sys.Round t t') ∧ (Stands b t' (p e))) ∨ ((Bytes.Stopped (p e)) ∧ (Reason src comp p m e t)))
+/-- the first round stands, with the disks as they were; or the machine has stopped before it -/
+def Opens (d : Disks) (p : Nat → Real) : Prop := (∃ (e : Nat) (b : Sys.State), (Sys.Start b) ∧ (b.disk = d) ∧ (Stands b b (p e))) ∨ (∃ (e : Nat), Bytes.Stopped (p e))
 structure Promises (src : Nat → List UInt8) (comp : Nat → CompiledA) (N : Nat → Real → Real → Prop) (s : X86KState) : Prop where
   /-- NEVER: at each step, whatever is typed and whatever a program does: no block changes that the limits on the disk do not give; and the machine does nothing that is not foreseen -/
   never : ∀ (d : Disks) (n : Nat) (p : Nat → Real), Run N s d n p → (letI S : Scope := allowed d; Alive True (p n)) ∧ (Kept d (p n).disks)
+  /-- STANDS: what the lines below ask for (`Stands`) is there, in every run without an end: the first round of `sys` stands, and behind each round that stands the next one, for ever, or the machine has stopped -/
+  stands : ∀ (d : Disks) (p : Nat → Real), Unending N s d p → (Opens d p) ∧ (∀ (m : Nat) (b t : Sys.State), Sys.Start b → Stands b t (p m) → Follows src comp p m b t)
   /-- TYPED: until the prompt is back only blocks change that were typed as `w:` -/
   typed : ∀ (d : Disks) (n : Nat) (p : Nat → Real), Run N s d n p → ∀ (m : Nat) (b t : Sys.State) (k : Sandbox.Rights) (name : List UInt8) (ws : List (List UInt8)), m ≤ n → Typed p m b t k name ws →
     Until (n - m) (fun i => p (m + i)) (fun r => Within b.disk k t.disk r.disks) (fun r => (Ended b r) ∧ (Within b.disk k t.disk r.disks))
@@ -108,7 +118,7 @@ structure Promises (src : Nat → List UInt8) (comp : Nat → CompiledA) (N : Na
   /-- STARTS: if partition 1 has the program that was typed (`Sandbox.program`, spec/Program.lean: a file in its first directory, 1 byte to 1 MiB) and the rights may be given, then it begins -/
   starts : ∀ (d : Disks) (p : Nat → Real), (∀ (i q : Nat), (d i q).length = 512) → Unending N s d p → ∀ (m : Nat) (b t : Sys.State) (k : Sandbox.Rights) (name : List UInt8) (ws : List (List UInt8)) (f : List UInt8), Typed p m b t k name ws → Given t k → Sandbox.program (Sys.blocks1 t) (Sys.part1 t) name = some f →
     ∃ (e : Nat), (m < e) ∧ (let d' := n8 t.mem (CEL + 72) % 4294967296; (Started (Failed p m e) (Gone p d' m e) (Full src comp (p e)) (Long (Sys.part1 t) name) b f k ws t (p e)) ∧ (Later src comp p d' b e))
-/-! ## Three of the five, from what is proved. The fourth, `serves`, is in Serves.lean, from statements about `sys` alone; `starts` in Begins.lean -/
+/-! ## Three of the six, from what is proved. `stands` is in Stood.lean, `serves` in Serves.lean, `starts` in Begins.lean -/
 variable {P : X → State MachineData → State MachineData} {phys : Nat} {src : Nat → List UInt8} {comp : Nat → CompiledA} {N : Nat → Real → Real → Prop} {s : X86KState}
 theorem Believed.next (A : Believed P phys src comp N s) {k : Nat} {r r' : Real} (h : N k r r') : Next r r' := by
   obtain ⟨c, d⟩ := r; obtain ⟨c', d'⟩ := r'

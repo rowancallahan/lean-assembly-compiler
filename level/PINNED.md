@@ -75,3 +75,24 @@ The hash is the same (3261173997812710836): another name for the same value.
 
 ## Not recorded before, and changed
 `Promises`, `Served`, `Started`, `Full`, `Long` were not recorded at befcf0b7a, because no recorded theorem spoke of them. Their old and new texts: `git diff 7a849c72d 548854dba -- level/One.lean`. In short: `serves` and `starts` also ask that each block has 512 bytes at the start, and also promise `Later`; `Full` and `Long` no longer speak of steps of the run, but of what lies in memory and on the disk.
+
+# After that: `stands`, and the thirteen gone as a hypothesis
+Old: 548854dba. New: the commit with which this part came. Listed before the pins were renewed.
+
+**Two recorded statements lost a hypothesis**, and nothing else in them changed: `Believed.serves` and `promises` no longer ask for `Deal.Rounds`; it is proved (`Deal.rounds`, proofs/Deals.lean). So 24 definitions below it are no longer recorded: no statement speaks of them any more.
+
+**One recorded definition changed:** `Sand.Bytes.Promises` has one more line. Added:
+```
+  stands : ∀ (d : Disks) (p : Nat → Real), Unending N s d p → (Opens d p) ∧ (∀ (m : Nat) (b t : Sys.State), Sys.Start b → Stands b t (p m) → Follows src comp p m b t)
+```
+with these new definitions:
+```
+def Reason (src : Nat → List UInt8) (comp : Nat → CompiledA) (p : Nat → Real) (m e : Nat) (t : Sys.State) : Prop := (Failed p m e) ∨ (∃ (i : Nat), Gone p i m e) ∨ (Full src comp (p e)) ∨
+  (∃ (k n : Nat), (k = 4 ∨ k = 5) ∧ (n ≤ 1048576) ∧ (Order (memOf (p e).cpu) k n) ∧ (Pr.sem k (Base.slice (view (memOf (p e).cpu)) 0 n) = [])) ∨ (Refuses t)
+def Follows (src : Nat → List UInt8) (comp : Nat → CompiledA) (p : Nat → Real) (m : Nat) (b t : Sys.State) : Prop := ∃ (e : Nat), (m < e) ∧ ((∃ (t' : Sys.State), (Sys.Round t t') ∧ (Stands b t' (p e))) ∨ ((Bytes.Stopped (p e)) ∧ (Reason src comp p m e t)))
+def Opens (d : Disks) (p : Nat → Real) : Prop := (∃ (e : Nat) (b : Sys.State), (Sys.Start b) ∧ (b.disk = d) ∧ (Stands b b (p e))) ∨ (∃ (e : Nat), Bytes.Stopped (p e))
+def Refuses (t : Sys.State) : Prop := ∃ (o r : List UInt8), (Sys.m t.next = o ++ r) ∧ (o.length % 16 = 0) ∧ (r ≠ []) ∧ ((Odd r) ∨ (Ill (Z := ⟨False, fun _ => False⟩) r) ∨ (∀ q ∈ Code.kinds, q.1 ≠ nat4 r 12))
+```
+(`Odd` and `Ill`, now recorded too, are as they were.)
+
+**Two statements are new:** `Believed.stands`, and the refused system `skips_bad`: a loop that runs on, where what stands there is never what the records of `sys` make of the round before.

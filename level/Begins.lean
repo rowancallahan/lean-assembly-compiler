@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-2.0-only
-import Serves
+import Stood
 import Granted
 /-! # A program that is typed begins
 The fifth promise of One.lean, `starts`, proved without anything open: Enter, the words, the second look at the disk, the rights, the search for the file (at most 3877 rounds), and the round in which the program begins. What each round of `sys` does is in proofs/ (Starts, Sure, Granted); here the machine goes through them. -/
@@ -147,7 +147,7 @@ theorem Believed.starts (A : Believed P phys src comp N s) (full : Full512 d) (R
         · obtain ⟨e, _⟩ := Sys.table_congr (m := v.mem) (m' := z.mem) (a := Sys.NEW) (a' := ROW 0) (fun i hi => (row i hi).symm) (Sys.few_table tab (Sys.few_typed En.means)); exact e.symm.trans tab
       · exact absurd k1 (heeds_none h7 _ _ cutx ev)
       · exact stop (by omega) h3 (bad_from (show m ≤ e5 by omega) (h4.imp (fun q => q.2) id)) ((h5 (by omega)).trans dx)
-/-- **all five promises for the machine, from thirteen statements about `sys` alone** (`Deal.Rounds`, proofs/Deal.lean). Only `serves` needs them; the other four stand without -/
-theorem promises (A : Believed P phys src comp N s) (DR : Deal.Rounds) : Promises src comp N s :=
-  promises_from A DR fun _ _ full R m b t k name ws f Ty Gv file => A.starts full R m b t k name ws f Ty Gv file
+/-- **all six promises for the machine, from `Believed` alone** -/
+theorem promises (A : Believed P phys src comp N s) : Promises src comp N s :=
+  promises_from A (fun _ _ R => A.stands R) fun _ _ full R m b t k name ws f Ty Gv file => A.starts full R m b t k name ws f Ty Gv file
 end Sand.Bytes

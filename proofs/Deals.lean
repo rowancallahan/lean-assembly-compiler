@@ -138,4 +138,188 @@ theorem read_round : ReadRound := fun b s j a k0 may its => by
   · refine .inl ⟨⟨rax.trans z, frame⟩, data'.trans (slice_list (a.full _) fun i hi => by rw [dat i hi, d3, List.getD_eq_getElem?_getD])⟩
   · refine .inr ⟨w3 (.inl rfl) (by show Sys.said v2 ≠ 0; unfold Sys.said; rw [z]; decide), ⟨rax.trans z, frame⟩, ?_⟩
     rw [data']; exact slice_list (by simp) fun i hi => by rw [dat i hi, List.getD_eq_getElem?_getD, List.getElem?_replicate, if_pos hi]; rfl
+/-- the copy of the disk's answer to rax -/
+theorem told_rax {t u : State} {x : List UInt8} {w : UInt64} {j : Nat} (hj : j ≤ 3) (hw : w.toNat = j)
+    (ob : Sys.Obey ((1 : UInt64).toNat % 4294967296) ((Sys.cEL x + 24).toNat % 4294967296) ((Sys.pRC x w + 832).toNat % 4294967296) ((8 : UInt64).toNat % 4294967296) t u) :
+    (u.disk = t.disk) ∧ (kept u.mem j 0 = Sys.said t) ∧ (∀ (i : Nat), (i < PRC j + 832 ∨ PRC j + 840 ≤ i) → u.mem i = t.mem i) := by
+  have c24 : (Sys.cEL x + 24).toNat % 4294967296 = CEL + 24 := by simp only [Sys.cEL]; decide
+  rw [show (1 : UInt64).toNat % 4294967296 = 1 from rfl, c24, rax_at hj hw, show (8 : UInt64).toNat % 4294967296 = 8 from rfl] at ob
+  simp [Sys.Obey] at ob; obtain ⟨d, _, o, m⟩ := ob
+  refine ⟨d, Sys.n8_congr fun i hi => ?_, fun i hi => o i (by omega)⟩
+  rw [show PRC j + 832 + 8 * 0 + i = PRC j + 832 + i by omega, m i hi]
+/-- **a block is written** -/
+theorem write_round : WriteRound := fun b s j a k0 may its => by
+  have S := seen a
+  have j3 := S.j3
+  obtain ⟨o, mm, q, keep⟩ := asks_at a
+  have n512 : (512 : UInt64).toNat = 512 := rfl
+  obtain ⟨s1, s2⟩ := spot_at s.next (i := g s.next 14) (a := rg s.next 6) (n := 512) (w := 0) S.who j3
+  have p0 := s1.2 (by rw [S.r6, n512]; exact its)
+  have p1 := s2 p0 (by decide)
+  rw [S.r6] at p1
+  obtain ⟨p2, p3⟩ := lay_in j its (by decide)
+  have rg0 : rg s.next 0 = 2 := UInt64.toNat_inj.1 (S.r0.trans k0)
+  have c : (spot s.next (g s.next 14) (rg s.next 6) 512 0 != 0 && Sys.may 9 s.next 848 (Sys.l8 s.next 712) (rg s.next 7) == 1) = true := by
+    rw [Bool.and_eq_true]; exact ⟨bne_iff_ne.2 p0, beq_iff_eq.2 (S.write.2 may)⟩
+  generalize ep : spot s.next (g s.next 14) (rg s.next 6) 512 0 = p at c p1
+  have mm' : Sys.m s.next = go s.next (g s.next 14) (cp s.next (Sys.cEL s.next + 24) (Sys.pRC s.next (g s.next 14) + 832) 8 (store s.next (rg s.next 7) (cp s.next p (Sys.bLK s.next) 512 o))) := by
+    rw [mm]; unfold asks; dsimp only; rw [rg0, if_neg (by decide), if_neg (by decide), if_pos (by decide), ep, if_pos c]; rfl
+  refine go_heeds j3 S.who mm' (rcd_q (rcd_q (rcd_q q))) fun bad v l h => ?_
+  unfold cp store at h
+  obtain ⟨v1, _, h1, _, ob1, _⟩ := Sys.heeds_rcd h
+  obtain ⟨v2, _, h2, _, ob2, w2, z2, _⟩ := Sys.heeds_rcd h1
+  obtain ⟨v3, _, h3, _, ob3, _⟩ := Sys.heeds_rcd h2
+  obtain ⟨k3, d3⟩ := keep v3 (Sys.log_exec h3.log)
+  obtain ⟨d1, rax, o1⟩ := told_rax j3 S.who ob1.1
+  have M : MEM j = 0x2000000 + 0x4000000 * j := rfl
+  have E : CEL = 0x1200000 := rfl
+  have B : BLK = 0x1320000 := rfl
+  have R : PRC j = 0x1330000 + 2048 * j := rfl
+  have cb : (Sys.bLK s.next).toNat % 4294967296 = BLK := by simp only [Sys.bLK]; decide
+  have cp1 : p.toNat % 4294967296 = lay j (kept s.mem j 6) := by rw [p1]; exact Nat.mod_eq_of_lt (by omega)
+  have kb : (rg s.next 7).toNat % 4294967296 + 4294967296 * ((rg s.next 7).toNat >>> 32 % 4294967296) = kept s.mem j 7 := by rw [Sys.two_words', S.r7]
+  replace ob3 := ob3.1
+  rw [cb, cp1, show (512 : UInt64).toNat % 4294967296 = 512 from rfl, show (1 : UInt64).toNat % 4294967296 = 1 from rfl] at ob3
+  simp [Sys.Obey] at ob3; obtain ⟨d2, _, o3, m3⟩ := ob3
+  have K6 : (6 : UInt64).toNat % 4294967296 = 6 := rfl
+  rw [K6] at ob2 w2 z2
+  obtain ⟨ob, done, _⟩ := ob2
+  unfold Sys.Obey at ob; simp at ob; obtain ⟨o2, _, other⟩ := ob
+  rw [S.disk] at other done
+  rw [kb] at other
+  rw [Sys.two_words, S.r7] at done
+  have others : ∀ (e q : Nat), (e ≠ n8 s.mem (CEL + 72) % 4294967296 ∨ q ≠ kept s.mem j 7) → v.disk e q = s.disk e q := fun e q h => by
+    rw [d1, other e q (by omega), d2, d3]
+  have frame : ∀ (i : Nat), Sys.Fixed i → (i < PRC j + 832 ∨ PRC j + 840 ≤ i) → ¬ noByte i → v.mem i = s.mem i := fun i hi ho _ => by
+    have hi' := hi; unfold Sys.Fixed at hi'
+    rw [o1 i ho, o2 i (by omega), o3 i (by omega)]; exact k3 i (.inl hi)
+  refine ⟨others, ?_⟩
+  rcases z2 (.inr (.inl rfl)) with z | z
+  · refine .inl ⟨⟨rax.trans z, frame⟩, ?_⟩
+    rw [d1, done rfl z]
+    refine Sys.slice_ext fun i hi => ?_
+    rw [m3 i hi]; exact k3 _ (.inl (by unfold Sys.Fixed; omega))
+  · exact .inr ⟨w2 (.inr rfl) (by rw [z]; decide), rax.trans z, frame⟩
+/-- `sys` refuses with `-e`, or with -14 if the memory is not its own -/
+theorem no_says {s : State} {j : Nat} {o : List UInt8} {p e : UInt64} {I : Prop} [Decidable I] {x : Nat} (S : Seen s j) (hp : p ≠ 0 ↔ I) (m : Sys.m s.next = answer s.next (no p e) o) (q : Quiets o) (h : After o s (Keeps Wide s))
+    (hx : x = if I then (0 - e).toNat else err 14) : GoesOn s j fun _ v => (v.disk = s.disk) ∧ Says j s v x noByte := by
+  have : (no p e).toNat = x := by
+    rw [hx]; unfold no; by_cases c : I
+    · rw [if_neg (by simpa using hp.2 c), if_pos c]
+    · rw [if_pos (beq_iff_eq.2 (Decidable.byContradiction fun z => c (hp.1 z))), if_neg c]; rfl
+  rw [← this]; exact says_goes S m q h
+/-- **refused**: the rights do not give the block -/
+theorem refused_round : RefusedRound := fun b s j a w => by
+  have S := seen a
+  obtain ⟨o, mm, q, keep⟩ := asks_at a
+  have n512 : (512 : UInt64).toNat = 512 := rfl
+  rcases w with ⟨k0, not⟩ | ⟨k0, not⟩
+  · obtain ⟨s1, _⟩ := spot_at s.next (i := g s.next 14) (a := rg s.next 6) (n := 512) (w := 1) S.who S.j3
+    rw [S.r6, n512] at s1
+    have rg0 : rg s.next 0 = 1 := UInt64.toNat_inj.1 (S.r0.trans k0)
+    have c : ¬ (spot s.next (g s.next 14) (rg s.next 6) 512 1 != 0 && Sys.may 9 s.next 720 (Sys.l8 s.next 704) (rg s.next 7) == 1) = true := fun h => by
+      rw [Bool.and_eq_true] at h; exact not (S.read.1 (beq_iff_eq.1 h.2))
+    refine no_says (p := spot s.next (g s.next 14) (rg s.next 6) 512 1) (e := 13) S s1 ?_ q keep ?_
+    · rw [mm]; unfold asks; dsimp only; rw [rg0, if_neg (by decide), if_pos (by decide), if_neg c]
+    · rw [k0]; rfl
+  · obtain ⟨s1, _⟩ := spot_at s.next (i := g s.next 14) (a := rg s.next 6) (n := 512) (w := 0) S.who S.j3
+    rw [S.r6, n512] at s1
+    have rg0 : rg s.next 0 = 2 := UInt64.toNat_inj.1 (S.r0.trans k0)
+    have c : ¬ (spot s.next (g s.next 14) (rg s.next 6) 512 0 != 0 && Sys.may 9 s.next 848 (Sys.l8 s.next 712) (rg s.next 7) == 1) = true := fun h => by
+      rw [Bool.and_eq_true] at h; exact not (S.write.1 (beq_iff_eq.1 h.2))
+    refine no_says (p := spot s.next (g s.next 14) (rg s.next 6) 512 0) (e := 13) S s1 ?_ q keep ?_
+    · rw [mm]; unfold asks; dsimp only; rw [rg0, if_neg (by decide), if_neg (by decide), if_pos (by decide), if_neg c]
+    · rw [k0]; rfl
+/-- an error, and nothing has changed -/
+theorem errs {s : State} {j : Nat} {e : Nat} (h0 : 0 < e) (h1 : e < 4096) (h : GoesOn s j fun _ v => (v.disk = s.disk) ∧ Says j s v (err e) noByte) :
+    GoesOn s j fun _ v => (v.disk = s.disk) ∧ ∃ (e : Nat), (0 < e) ∧ (e < 4096) ∧ Says j s v (err e) noByte := by
+  obtain ⟨p, c, m, l, k⟩ := h
+  exact ⟨p, c, m, l, fun bad v lo g => ⟨(k bad v lo g).1, e, h0, h1, (k bad v lo g).2⟩⟩
+/-- **anything else** -/
+theorem other_round : OtherRound := fun b s j a w => by
+  have S := seen a
+  obtain ⟨o, mm, q, keep⟩ := asks_at a
+  have n512 : (512 : UInt64).toNat = 512 := rfl
+  rcases w with ⟨k0, not⟩ | ⟨k0, not⟩ | ⟨k0, not⟩ | k5
+  · obtain ⟨s1, _⟩ := spot_at s.next (i := g s.next 14) (a := rg s.next 6) (n := 512) (w := 1) S.who S.j3
+    rw [S.r6, n512] at s1
+    have rg0 : rg s.next 0 = 1 := UInt64.toNat_inj.1 (S.r0.trans k0)
+    have p0 : spot s.next (g s.next 14) (rg s.next 6) 512 1 = 0 := Decidable.byContradiction fun z => not (s1.1 z)
+    refine errs (e := 14) (by decide) (by decide) (no_says (p := spot s.next (g s.next 14) (rg s.next 6) 512 1) (e := 13) S s1 ?_ q keep (if_neg not).symm)
+    rw [mm]; unfold asks; dsimp only; rw [rg0, if_neg (by decide), if_pos (by decide), p0, if_neg (by simp)]
+  · obtain ⟨s1, _⟩ := spot_at s.next (i := g s.next 14) (a := rg s.next 6) (n := 512) (w := 0) S.who S.j3
+    rw [S.r6, n512] at s1
+    have rg0 : rg s.next 0 = 2 := UInt64.toNat_inj.1 (S.r0.trans k0)
+    have p0 : spot s.next (g s.next 14) (rg s.next 6) 512 0 = 0 := Decidable.byContradiction fun z => not (s1.1 z)
+    refine errs (e := 14) (by decide) (by decide) (no_says (p := spot s.next (g s.next 14) (rg s.next 6) 512 0) (e := 13) S s1 ?_ q keep (if_neg not).symm)
+    rw [mm]; unfold asks; dsimp only; rw [rg0, if_neg (by decide), if_neg (by decide), if_pos (by decide), p0, if_neg (by simp)]
+  · obtain ⟨s1, _⟩ := spot_at s.next (i := g s.next 14) (a := rg s.next 7) (n := rg s.next 6) (w := 0) S.who S.j3
+    rw [S.r7, S.r6] at s1
+    have rg0 : rg s.next 0 = 3 := UInt64.toNat_inj.1 (S.r0.trans k0)
+    have c : ¬ (spot s.next (g s.next 14) (rg s.next 7) (rg s.next 6) 0 != 0 && decide (rg s.next 6 ≤ 4096)) = true := fun h => by
+      rw [Bool.and_eq_true, bne_iff_ne, decide_eq_true_eq, UInt64.le_iff_toNat_le, S.r6] at h; exact not ⟨s1.1 h.1, h.2⟩
+    have m' : Sys.m s.next = answer s.next (no (spot s.next (g s.next 14) (rg s.next 7) (rg s.next 6) 0) 22) o := by
+      rw [mm]; unfold asks; dsimp only; rw [rg0, if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos (by decide), if_neg c]
+    by_cases I : Its (0 == 1) (kept s.mem j 7) (kept s.mem j 6)
+    · exact errs (e := 22) (by decide) (by decide) (no_says S s1 m' q keep (if_pos I).symm)
+    · exact errs (e := 14) (by decide) (by decide) (no_says S s1 m' q keep (if_neg I).symm)
+  · have ne : ∀ (v : UInt64), v.toNat ≤ 5 → ¬ (rg s.next 0 == v) = true := fun v hv h => by
+      have := congrArg UInt64.toNat (beq_iff_eq.1 h); rw [S.r0] at this; omega
+    have m' : Sys.m s.next = answer s.next (0 - 38) o := by
+      rw [mm]; unfold asks; dsimp only
+      rw [if_neg (ne 0 (by decide)), if_neg (ne 1 (by decide)), if_neg (ne 2 (by decide)), if_neg (ne 3 (by decide)), if_neg (ne 4 (by decide)), if_neg (ne 5 (by decide))]
+    exact errs (e := 38) (by decide) (by decide) (says_goes S m' q keep)
+/-- **a text is printed** -/
+theorem print_round : PrintRound := fun b s j a k0 its small => by
+  have S := seen a
+  obtain ⟨o, mm, q, keep⟩ := asks_at a
+  obtain ⟨s1, _⟩ := spot_at s.next (i := g s.next 14) (a := rg s.next 7) (n := rg s.next 6) (w := 0) S.who S.j3
+  rw [S.r7, S.r6] at s1
+  have rg0 : rg s.next 0 = 3 := UInt64.toNat_inj.1 (S.r0.trans k0)
+  have c : (spot s.next (g s.next 14) (rg s.next 7) (rg s.next 6) 0 != 0 && decide (rg s.next 6 ≤ 4096)) = true := by
+    rw [Bool.and_eq_true, bne_iff_ne, decide_eq_true_eq, UInt64.le_iff_toNat_le, S.r6]; exact ⟨s1.2 its, small⟩
+  generalize ep : spot s.next (g s.next 14) (rg s.next 7) (rg s.next 6) 0 = p at c
+  have m' : Sys.m s.next = answer s.next 0 (raw s.next p (rg s.next 6) 7 o) := by
+    rw [mm]; unfold asks; dsimp only; rw [rg0, if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos (by decide), ep, if_pos c]
+  have E : CEL = 0x1200000 := rfl
+  have W : ∀ (i : Nat), Wide i → 0x1200038 ≤ i := fun i h => by unfold Wide Sys.Fixed at h; omega
+  have keep' : After (raw s.next p (rg s.next 6) 7 o) s (Keeps Wide s) := by
+    unfold raw
+    refine r8_k (run_k (cp_k (pk_k keep fun i h => .inr ?_) fun i h => .inr ?_) fun i h => by have := W i h; unfold Wide Sys.Fixed at h; omega)
+    · have := W i h; simp only [UInt64.reduceToNat]; omega
+    · have := W i h; have := S.r6; simp only [UInt64.reduceToNat]; omega
+  exact says_goes S m' (rcd_q (rcd_q (rcd_q (rcd_q q)))) keep'
+/-- **a flush** -/
+theorem flush_round : FlushRound := fun b s j a k0 => by
+  have S := seen a
+  have j3 := S.j3
+  obtain ⟨o, mm, q, keep⟩ := asks_at a
+  have rg0 : rg s.next 0 = 5 := UInt64.toNat_inj.1 (S.r0.trans k0)
+  have m0 : Sys.m s.next = (if (Sys.l8 s.next 712 == 0) = true then answer s.next (0 - 13) o else told s.next (rcd s.next 14 (g s.next 9) 0 0 o)) := by
+    rw [mm]; unfold asks; dsimp only; rw [rg0, if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos (by decide)]
+  by_cases none : (table s.mem (ROW j)).write = []
+  · rw [if_pos (beq_iff_eq.2 (S.writes.2 none))] at m0
+    obtain ⟨p, c, e, l, k⟩ := says_goes S m0 q keep
+    refine ⟨p, c, e, l, fun bad v lo g => ⟨(k bad v lo g).1, ?_⟩⟩
+    rw [if_pos none]; exact (k bad v lo g).2
+  · rw [if_neg (fun h => none (S.writes.1 (beq_iff_eq.1 h)))] at m0
+    refine go_heeds j3 S.who m0 (rcd_q (rcd_q q)) fun bad v l h => ?_
+    unfold cp at h
+    obtain ⟨v1, _, h1, _, ob1, _⟩ := Sys.heeds_rcd h
+    obtain ⟨v2, _, h2, _, ob2, _, z2, _⟩ := Sys.heeds_rcd h1
+    obtain ⟨k2, d2⟩ := keep v2 (Sys.log_exec h2.log)
+    obtain ⟨d1, rax, o1⟩ := told_rax j3 S.who ob1.1
+    have K14 : (14 : UInt64).toNat % 4294967296 = 14 := rfl
+    rw [K14] at ob2 z2; replace ob2 := ob2.1; simp [Sys.Obey] at ob2; obtain ⟨d, _, o2⟩ := ob2
+    have E : CEL = 0x1200000 := rfl
+    have frame : ∀ (i : Nat), Sys.Fixed i → (i < PRC j + 832 ∨ PRC j + 840 ≤ i) → ¬ noByte i → v.mem i = s.mem i := fun i hi ho _ => by
+      have hi' := hi; unfold Sys.Fixed at hi'
+      rw [o1 i ho, o2 i (by omega)]; exact k2 i (.inl hi)
+    refine ⟨by rw [d1, d, d2], ?_⟩
+    rw [if_neg none]
+    rcases z2 (.inr (.inr rfl)) with z | z
+    · exact .inl ⟨rax.trans z, frame⟩
+    · exact .inr ⟨rax.trans z, frame⟩
+/-- **the thirteen statements** -/
+theorem rounds : Rounds := ⟨read_round, write_round, refused_round, other_round, print_round, flush_round, start_rounds, not_started, ended_round, on_round, look_round, over_round, prompt_round⟩
 end Deal

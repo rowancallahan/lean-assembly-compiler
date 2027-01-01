@@ -346,7 +346,7 @@ theorem first_later {m0 : Mem} (h : Ready m0 c) {c' : Cpu} (A : At (Sys.m (slice
     have n := congrArg List.length l; rw [List.length_append, Sys.enc_length, L] at n
     rw [List.eq_nil_of_length_eq_zero (by omega : q.length = 0), List.nil_append] at l; exact absurd l (by decide +kernel)
 /-- the first record: `sys` runs for the first time -/
-theorem first_step {m0 : Mem} (h : Ready m0 c) : Leads (fun l c' => (Over l c') ∨ ((l = behind Code.loop) ∧ (Later c c') ∧ (Between ⟨view c.mem, d, slice (view c.mem) 0 512⟩ d c'))) (behind Code.loop) c := by
+theorem first_turn {m0 : Mem} (h : Ready m0 c) : Leads (fun l c' => (Over l c') ∨ ((l = behind Code.loop) ∧ (Later c c') ∧ (Turn ⟨view c.mem, d, slice (view c.mem) 0 512⟩ ⟨view c.mem, d, slice (view c.mem) 0 512⟩ d c'))) (behind Code.loop) c := by
   obtain ⟨k, a, b, e⟩ := first_nat
   refine (does_these h.at' (.inr (.inr (.inl k)))).mono fun l c' u => ?_
   rcases u with (u | ⟨u, A, O, g⟩) | u | ⟨u, _, A, O, g⟩
@@ -354,11 +354,14 @@ theorem first_step {m0 : Mem} (h : Ready m0 c) : Leads (fun l c' => (Over l c') 
   · have g := g d []; rw [k, a, b] at g; have := congrArg List.length (run_mem g).2; rw [slice_len] at this; exact absurd this (by decide)
   · exact .inl ⟨.inl u.1, (h.home.own u.2.1).speaks⟩
   · have g := g d []; rw [k, a, b] at g; obtain ⟨g1, _⟩ := run_mem g; rw [b] at A
-    refine .inr ⟨u, first_later h A, ⟨view c.mem, d, slice (view c.mem) 0 512⟩, [], Sys.m (slice (view c.mem) 0 512), Code.REC, .none _, (List.nil_append _).symm, rfl, ?_, A, h.home.own O, rfl, fun e => absurd ((Sys.start_phase (ready_start h (fun _ _ => []))).symm.trans e) (by decide), fun e => ?_⟩
+    refine .inr ⟨u, first_later h A, .none _, (List.nil_append _).symm, rfl, ?_, A, h.home.own O, rfl, fun e => absurd ((Sys.start_phase (ready_start h (fun _ _ => []))).symm.trans e) (by decide), fun e => ?_⟩
     · rw [g1]; exact .nil _
     · have p := Sys.start_phase (ready_start h d); rcases e with e | e
       · exact absurd (p.symm.trans e) (by decide)
       · exact absurd (.inl p) e
+/-- the same, less -/
+theorem first_step {m0 : Mem} (h : Ready m0 c) : Leads (fun l c' => (Over l c') ∨ ((l = behind Code.loop) ∧ (Later c c') ∧ (Between ⟨view c.mem, d, slice (view c.mem) 0 512⟩ d c'))) (behind Code.loop) c :=
+  (first_turn (d := d) h).mono fun _ _ u => u.imp id fun u => ⟨u.1, u.2.1, _, _, _, _, u.2.2⟩
 theorem Begins.mono {T T' : List Ins → Cpu → Prop} {l : List Ins} {c : Cpu} (h : Begins T l c) (w : ∀ (l : List Ins) (c : Cpu), T l c → T' l c) : Begins T' l c := by
   induction h with
   | now h => exact .now (w _ _ h)

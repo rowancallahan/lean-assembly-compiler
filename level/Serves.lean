@@ -304,7 +304,7 @@ theorem right_from {f f' : Prop} (h : f → f') {D j : Nat} {t v : Sys.State} (g
 def Back (src : Nat → List UInt8) (comp : Nat → CompiledA) (b t : Sys.State) (gone : Prop) (r : Real) : Prop := ((Ended b r) ∧ (r.disks = t.disk)) ∨ ((Bytes.Stopped r) ∧ (gone ∨ Full src comp r))
 theorem running_of {n : Nat} (h : n = 8 ∨ n = 10 ∨ n = 11 ∨ n = 12 ∨ n = 19) : Sys.running n := h
 /-- the command is over: two rounds later the prompt is back -/
-theorem Believed.over (A : Believed P phys src comp N s) (DR : Deal.Rounds) (R : ∀ (n : Nat), Run N s d n p) (S : Sys.Start b) (T : Stands b t (p m)) (f : Sys.running (phase t))
+theorem Believed.over (A : Believed P phys src comp N s) (R : ∀ (n : Nat), Run N s d n p) (S : Sys.Start b) (T : Stands b t (p m)) (f : Sys.running (phase t))
     (g : (NoRing t) ∧ (∀ (t' : Sys.State), Sys.Round t t' → (phase t' = 19) ∧ (t'.disk = t.disk))) : ∃ (e : Nat), (m < e) ∧ (Back src comp b t (Gone p (n8 t.mem (CEL + 72)) m e) (p e)) := by
   obtain ⟨g1, g2⟩ := g
   have strict : ∀ {e : Nat}, m ≤ e → (Ended b (p e) ∨ Bytes.Stopped (p e)) → m < e := fun {e} h q => by
@@ -317,7 +317,7 @@ theorem Believed.over (A : Believed P phys src comp N s) (DR : Deal.Rounds) (R :
       · obtain ⟨c, _, I⟩ := T; exact (not_both q I).elim
   obtain ⟨e1, l1, ⟨t1, r1, T1, _⟩ | ⟨h1, h2⟩⟩ := A.next_round R S T f g1
   · obtain ⟨p1, d1⟩ := g2 _ r1
-    obtain ⟨n1, w1⟩ := DR.prompt b t1 S T1.same.2.2 p1
+    obtain ⟨n1, w1⟩ := Deal.rounds.prompt b t1 S T1.same.2.2 p1
     obtain ⟨e2, l2, ⟨t2, r2, T2, _⟩ | ⟨h1, h2⟩⟩ := A.next_round R S T1 (by rw [p1]; exact running_of (by omega)) n1
     · obtain ⟨p2, d2⟩ := w1 _ r2; obtain ⟨c, H, I⟩ := id T2
       have E : Ended b (p e2) := ⟨c, I, t2, H, p2⟩
@@ -325,7 +325,7 @@ theorem Believed.over (A : Believed P phys src comp N s) (DR : Deal.Rounds) (R :
     · rw [nine S T.same.2.2 f r1] at h2; exact ⟨e2, strict (by omega) (.inr h1), .inr ⟨h1, h2.imp (gone_from l1) id⟩⟩
   · exact ⟨e1, strict l1 (.inr h1), .inr ⟨h1, h2⟩⟩
 /-- a request of process `j`, seen by `sys` in the state `t1`; before that, `sys` may have looked for a key -/
-theorem Believed.answer (A : Believed P phys src comp N s) (DR : Deal.Rounds) (R : ∀ (n : Nat), Run N s d n p) (S : Sys.Start b) (r0 : Sys.Rounds b t) {t1 : Sys.State} {m0 j : Nat} (hm : m0 ≤ m) (T : Stands b t1 (p m)) (hj : j ≤ 3) (Q : Sys.Quiet t t1)
+theorem Believed.answer (A : Believed P phys src comp N s) (R : ∀ (n : Nat), Run N s d n p) (S : Sys.Start b) (r0 : Sys.Rounds b t) {t1 : Sys.State} {m0 j : Nat} (hm : m0 ≤ m) (T : Stands b t1 (p m)) (hj : j ≤ 3) (Q : Sys.Quiet t t1)
     (as : Deal.Asks b t1 j) (k18 : Sys.kept t.mem j 18 = 128) (f : Sys.running (phase t1)) :
     ∃ (e : Nat), (m < e) ∧ (Served (Failed p m0 e) (Gone p (n8 t1.mem (CEL + 72)) m0 e) (Full src comp (p e)) b (n8 t1.mem (CEL + 72)) j t (p e)) ∧ (Later src comp p (n8 t1.mem (CEL + 72)) b e) := by
   have low := (A.one_lap R S T f).2.1
@@ -342,17 +342,17 @@ theorem Believed.answer (A : Believed P phys src comp N s) (DR : Deal.Rounds) (R
     · exact bad rfl l h
   by_cases c0 : Sys.kept t1.mem j 0 = 0
   · by_cases z : j = 0
-    · obtain ⟨e, l, h | h⟩ := A.over DR R S T f (DR.over b t1 j S T.same.2.2 as.who (.inl ⟨z, .inl ⟨as, c0⟩⟩))
+    · obtain ⟨e, l, h | h⟩ := A.over R S T f (Deal.rounds.over b t1 j S T.same.2.2 as.who (.inl ⟨z, .inl ⟨as, c0⟩⟩))
       · exact ⟨e, l, .finished z (.inl ⟨k18, by rw [← k0]; exact c0⟩) h.1 (h.2.trans Q.disk), fun _ _ q => absurd h.1 (q.not_ended (by rw [E.code]; exact A.away))⟩
       · exact bad rfl l h
-    · obtain ⟨e, l, ⟨v, E1, ⟨h1, h2, h3, h4⟩, W⟩ | h⟩ := A.goes_on R S T f (by omega) (DR.ended b t1 j S T.same.2.2 as.who (by omega) as.ring (.inl ⟨as, c0⟩))
+    · obtain ⟨e, l, ⟨v, E1, ⟨h1, h2, h3, h4⟩, W⟩ | h⟩ := A.goes_on R S T f (by omega) (Deal.rounds.ended b t1 j S T.same.2.2 as.who (by omega) as.ring (.inl ⟨as, c0⟩))
       · refine ⟨e, l, .ended v (by omega) (.inl ⟨k18, by rw [← k0]; exact c0⟩) E1 (h1.trans Q.disk) h2 (by rw [h3, k18', k7]) fun i a x y => (h4 i a x y).trans (Q.mem i ?_), W⟩
         unfold Sys.Fixed; unfold Sys.PRC Sys.MEM at a; omega
       · exact bad rfl l h
   by_cases c4 : Sys.kept t1.mem j 0 = 4
   · by_cases w : ∃ (code c input n : Nat) (q : Sandbox.Rights), Deal.Asked j t1.mem code c input n q ∧ Deal.Fine j t1.mem code c input n q
     · obtain ⟨code, c, input, n, q, w1, w2⟩ := w
-      obtain ⟨g1, g2⟩ := DR.start b t1 j code c input n q as c4 w1 w2
+      obtain ⟨g1, g2⟩ := Deal.rounds.start b t1 j code c input n q as c4 w1 w2
       obtain ⟨e1, l1, ⟨t2, r2, T2, _⟩ | h⟩ := A.next_round R S T f g1
       · obtain ⟨p2, g3⟩ := g2 _ r2
         have j3 : j < 3 := w2.1
@@ -368,7 +368,7 @@ theorem Believed.answer (A : Believed P phys src comp N s) (DR : Deal.Rounds) (R
       have no' : ∀ (code c input n : Nat) (q : Sandbox.Rights), Deal.Asked j t.mem code c input n q → ¬ Deal.Fine j t.mem code c input n q := fun code c input n q a f => no code c input n q ((asked_quiet Q hj).2 a) ((fine_quiet S r0 Q hj).2 f)
       have fin : ∀ {e : Nat} {v : Sys.State}, Enters j v (p e) → (v.disk = t1.disk) ∧ (∃ (x : Nat), (0 < x) ∧ (x < 4096) ∧ Deal.Says j t1 v (Deal.err x) (Deal.note j)) → Served (Failed p m0 e) (Gone p (n8 t1.mem (CEL + 72)) m0 e) (Full src comp (p e)) b (n8 t1.mem (CEL + 72)) j t (p e) := fun {e v} E1 ⟨h1, x, h2, h3, h4⟩ =>
         .not_started v x k18 (by rw [← k0]; exact c4) no' E1 (h1.trans Q.disk) h2 h3 (says_quiet Q h4)
-      rcases DR.not_start b t1 j as c4 no with g | ⟨g1, g2⟩
+      rcases Deal.rounds.not_start b t1 j as c4 no with g | ⟨g1, g2⟩
       · obtain ⟨e, l, ⟨v, E1, h, W⟩ | h⟩ := A.goes_on R S T f (by omega) g
         · exact ⟨e, l, fin E1 h, W⟩
         · exact bad rfl l h
@@ -384,32 +384,32 @@ theorem Believed.answer (A : Believed P phys src comp N s) (DR : Deal.Rounds) (R
   by_cases c1 : Sys.kept t1.mem j 0 = 1
   · by_cases y : Sandbox.may (Sys.table t1.mem (ROW j)).read (Sys.kept t1.mem j 7)
     · by_cases i : Deal.Its true (Sys.kept t1.mem j 6) 512
-      · refine says c0 c4 (DR.read b t1 j as c1 y i) fun bd v h => ?_
+      · refine says c0 c4 (Deal.rounds.read b t1 j as c1 y i) fun bd v h => ?_
         rw [mod] at h; exact ⟨fun _ _ _ => h, fun e => by omega, fun e => by rcases e with e | e; exact absurd y e.2; omega, fun e => by omega, fun e => by omega, fun e => by rcases e with e | e | e | e; exact absurd i e.2; all_goals omega⟩
-      · exact says c0 c4 (DR.other b t1 j as (.inl ⟨c1, i⟩)) fun bd v h => ⟨fun _ _ q => absurd q i, fun e => by omega, fun e => by rcases e with e | e; exact absurd y e.2; omega, fun e => by omega, fun e => by omega, fun _ => h⟩
-    · refine says c0 c4 (DR.refused b t1 j as (.inl ⟨c1, y⟩)) fun bd v h => ⟨fun _ q => absurd q y, fun e => by omega, fun _ => h, fun e => by omega, fun e => by omega, fun _ => ⟨h.1, ?_⟩⟩
+      · exact says c0 c4 (Deal.rounds.other b t1 j as (.inl ⟨c1, i⟩)) fun bd v h => ⟨fun _ _ q => absurd q i, fun e => by omega, fun e => by rcases e with e | e; exact absurd y e.2; omega, fun e => by omega, fun e => by omega, fun _ => h⟩
+    · refine says c0 c4 (Deal.rounds.refused b t1 j as (.inl ⟨c1, y⟩)) fun bd v h => ⟨fun _ q => absurd q y, fun e => by omega, fun _ => h, fun e => by omega, fun e => by omega, fun _ => ⟨h.1, ?_⟩⟩
       have h := h.2; split at h
       · exact ⟨13, by decide, by decide, h⟩
       · exact ⟨14, by decide, by decide, h⟩
   by_cases c2 : Sys.kept t1.mem j 0 = 2
   · by_cases y : Sandbox.may (Sys.table t1.mem (ROW j)).write (Sys.kept t1.mem j 7)
     · by_cases i : Deal.Its false (Sys.kept t1.mem j 6) 512
-      · refine says c0 c4 (DR.write b t1 j as c2 y i) fun bd v h => ?_
+      · refine says c0 c4 (Deal.rounds.write b t1 j as c2 y i) fun bd v h => ?_
         rw [mod] at h; exact ⟨fun e => by omega, fun _ _ _ => h, fun e => by rcases e with e | e; omega; exact absurd y e.2, fun e => by omega, fun e => by omega, fun e => by rcases e with e | e | e | e; omega; exact absurd i e.2; all_goals omega⟩
-      · exact says c0 c4 (DR.other b t1 j as (.inr (.inl ⟨c2, i⟩))) fun bd v h => ⟨fun e => by omega, fun _ _ q => absurd q i, fun e => by rcases e with e | e; omega; exact absurd y e.2, fun e => by omega, fun e => by omega, fun _ => h⟩
-    · refine says c0 c4 (DR.refused b t1 j as (.inr ⟨c2, y⟩)) fun bd v h => ⟨fun e => by omega, fun _ q => absurd q y, fun _ => h, fun e => by omega, fun e => by omega, fun _ => ⟨h.1, ?_⟩⟩
+      · exact says c0 c4 (Deal.rounds.other b t1 j as (.inr (.inl ⟨c2, i⟩))) fun bd v h => ⟨fun e => by omega, fun _ _ q => absurd q i, fun e => by rcases e with e | e; omega; exact absurd y e.2, fun e => by omega, fun e => by omega, fun _ => h⟩
+    · refine says c0 c4 (Deal.rounds.refused b t1 j as (.inr ⟨c2, y⟩)) fun bd v h => ⟨fun e => by omega, fun _ q => absurd q y, fun _ => h, fun e => by omega, fun e => by omega, fun _ => ⟨h.1, ?_⟩⟩
       have h := h.2; split at h
       · exact ⟨13, by decide, by decide, h⟩
       · exact ⟨14, by decide, by decide, h⟩
   by_cases c3 : Sys.kept t1.mem j 0 = 3
   · by_cases i : Deal.Its false (Sys.kept t1.mem j 7) (Sys.kept t1.mem j 6) ∧ Sys.kept t1.mem j 6 ≤ 4096
-    · exact says c0 c4 (DR.print b t1 j as c3 i.1 i.2) fun bd v h => ⟨fun e => by omega, fun e => by omega, fun e => by omega, fun _ _ _ => h, fun e => by omega, fun e => by rcases e with e | e | e | e; omega; omega; exact absurd i e.2; omega⟩
-    · exact says c0 c4 (DR.other b t1 j as (.inr (.inr (.inl ⟨c3, i⟩)))) fun bd v h => ⟨fun e => by omega, fun e => by omega, fun e => by omega, fun _ q w => absurd ⟨q, w⟩ i, fun e => by omega, fun _ => h⟩
+    · exact says c0 c4 (Deal.rounds.print b t1 j as c3 i.1 i.2) fun bd v h => ⟨fun e => by omega, fun e => by omega, fun e => by omega, fun _ _ _ => h, fun e => by omega, fun e => by rcases e with e | e | e | e; omega; omega; exact absurd i e.2; omega⟩
+    · exact says c0 c4 (Deal.rounds.other b t1 j as (.inr (.inr (.inl ⟨c3, i⟩)))) fun bd v h => ⟨fun e => by omega, fun e => by omega, fun e => by omega, fun _ q w => absurd ⟨q, w⟩ i, fun e => by omega, fun _ => h⟩
   by_cases c5 : Sys.kept t1.mem j 0 = 5
-  · exact says c0 c4 (DR.flush b t1 j as c5) fun bd v h => ⟨fun e => by omega, fun e => by omega, fun e => by omega, fun e => by omega, fun _ => h, fun e => by omega⟩
-  · exact says c0 c4 (DR.other b t1 j as (.inr (.inr (.inr (by omega))))) fun bd v h => ⟨fun e => by omega, fun e => by omega, fun e => by omega, fun e => by omega, fun e => by omega, fun _ => h⟩
+  · exact says c0 c4 (Deal.rounds.flush b t1 j as c5) fun bd v h => ⟨fun e => by omega, fun e => by omega, fun e => by omega, fun e => by omega, fun _ => h, fun e => by omega⟩
+  · exact says c0 c4 (Deal.rounds.other b t1 j as (.inr (.inr (.inr (by omega))))) fun bd v h => ⟨fun e => by omega, fun e => by omega, fun e => by omega, fun e => by omega, fun e => by omega, fun _ => h⟩
 /-- **`serves`**, from the rounds of `sys` -/
-theorem Believed.serves (A : Believed P phys src comp N s) (DR : Deal.Rounds) (full : Full512 d) (R : ∀ (n : Nat), Run N s d n p) (m j : Nat) (b t : Sys.State) (S : Sys.Start b) (T : Stands b t (p m)) (f8 : phase t = 8) (ej : n8 t.mem (CEL + 112) = j) :
+theorem Believed.serves (A : Believed P phys src comp N s) (full : Full512 d) (R : ∀ (n : Nat), Run N s d n p) (m j : Nat) (b t : Sys.State) (S : Sys.Start b) (T : Stands b t (p m)) (f8 : phase t = 8) (ej : n8 t.mem (CEL + 112) = j) :
     ∃ (e : Nat), (m < e) ∧ (let d' := n8 t.mem (CEL + 72) % 4294967296; (Served (Failed p m e) (Gone p d' m e) (Full src comp (p e)) b d' j t (p e)) ∧ (Later src comp p d' b e)) := by
   have f : Sys.running (phase t) := .inl f8
   have E := A.endless R
@@ -422,27 +422,27 @@ theorem Believed.serves (A : Believed P phys src comp N s) (DR : Deal.Rounds) (f
     subst eD; exact ⟨e, l, h.2.elim (fun g => .gone (gone_from l1 g) h.1) fun g => .full g h.1, fun _ _ q => absurd h.1 (q.not_stopped (by rw [E.code]; exact A.away))⟩
   have len : ∀ {t1 : Sys.State} {m1 : Nat}, Stands b t1 (p m1) → ∀ (e : Nat), (t1.disk (n8 t1.mem (CEL + 72) % 4294967296) e).length = 512 := fun {t1 m1} T1 e => by rw [T1.same.2.1]; exact A.blocks R full m1 _ e
   by_cases c15 : Sys.kept t.mem j 18 = 15
-  · obtain ⟨e, l, ⟨v, E1, h, W⟩ | h⟩ := A.goes_on R S T f (by omega) (DR.on b t j S r0 ej (.inl ⟨f8, k21, c15⟩))
+  · obtain ⟨e, l, ⟨v, E1, h, W⟩ | h⟩ := A.goes_on R S T f (by omega) (Deal.rounds.on b t j S r0 ej (.inl ⟨f8, k21, c15⟩))
     · exact ⟨e, l, .on v (by omega) (.inr c15) E1 h, W⟩
     · exact bad rfl (Nat.le_refl m) l h
   by_cases c32 : Sys.kept t.mem j 18 < 32
   · have fa : Fault (Sys.kept t.mem j 18) := ⟨c32, c15, n2, n8', n18⟩
     by_cases z : j = 0
-    · obtain ⟨e, l, h | h⟩ := A.over DR R S T f (DR.over b t j S r0 ej (.inl ⟨z, .inr ⟨f8, k21, fa⟩⟩))
+    · obtain ⟨e, l, h | h⟩ := A.over R S T f (Deal.rounds.over b t j S r0 ej (.inl ⟨z, .inr ⟨f8, k21, fa⟩⟩))
       · exact ⟨e, l, .finished z (.inr fa) h.1 h.2, fun _ _ q => absurd h.1 (q.not_ended (by rw [E.code]; exact A.away))⟩
       · exact bad rfl (Nat.le_refl m) l h
-    · obtain ⟨e, l, ⟨v, E1, ⟨h1, h2, h3, h4⟩, W⟩ | h⟩ := A.goes_on R S T f (by omega) (DR.ended b t j S r0 ej (by omega) k21 (.inr ⟨f8, fa⟩))
+    · obtain ⟨e, l, ⟨v, E1, ⟨h1, h2, h3, h4⟩, W⟩ | h⟩ := A.goes_on R S T f (by omega) (Deal.rounds.ended b t j S r0 ej (by omega) k21 (.inr ⟨f8, fa⟩))
       · exact ⟨e, l, .ended v (by omega) (.inr fa) E1 h1 h2 h3 h4, W⟩
       · exact bad rfl (Nat.le_refl m) l h
   by_cases late : Late t.mem j
-  · obtain ⟨e, l, h | h⟩ := A.over DR R S T f (DR.over b t j S r0 ej (.inr (.inl ⟨f8, k21, by omega, late⟩)))
+  · obtain ⟨e, l, h | h⟩ := A.over R S T f (Deal.rounds.over b t j S r0 ej (.inr (.inl ⟨f8, k21, by omega, late⟩)))
     · exact ⟨e, l, .late (by omega) late h.1 h.2, fun _ _ q => absurd h.1 (q.not_ended (by rw [E.code]; exact A.away))⟩
     · exact bad rfl (Nat.le_refl m) l h
   by_cases now : Sys.kept t.mem j 18 = 128 ∧ ¬ Due t.mem j
-  · obtain ⟨e, l, h⟩ := A.answer DR R S r0 (Nat.le_refl m) T hj ⟨fun _ _ => rfl, rfl⟩ ⟨S, r0, ej, now.1, k21, len T, .inl ⟨f8, late, now.2⟩⟩ now.1 f
+  · obtain ⟨e, l, h⟩ := A.answer R S r0 (Nat.le_refl m) T hj ⟨fun _ _ => rfl, rfl⟩ ⟨S, r0, ej, now.1, k21, len T, .inl ⟨f8, late, now.2⟩⟩ now.1 f
     exact ⟨e, l, h⟩
   -- `sys` looks for a key first
-  obtain ⟨g1, g2⟩ := DR.look b t j S r0 f8 ej k21 (by omega) late fun h => Classical.not_not.1 fun x => now ⟨h, x⟩
+  obtain ⟨g1, g2⟩ := Deal.rounds.look b t j S r0 f8 ej k21 (by omega) late fun h => Classical.not_not.1 fun x => now ⟨h, x⟩
   obtain ⟨e1, l1, ⟨t1, r1, T1, _⟩ | h⟩ := A.next_round R S T f g1
   · obtain ⟨p1, Q⟩ := g2 _ r1
     have D1 := nine S r0 f r1
@@ -450,26 +450,26 @@ theorem Believed.serves (A : Believed P phys src comp N s) (DR : Deal.Rounds) (f
     have ph : phase t1 = 11 ∨ phase t1 = 12 := by rw [p1]; split <;> omega
     have e1j : n8 t1.mem (CEL + 112) = j := (Sys.n8_same fun i a b => Q.mem i (.inr (.inl ⟨a, b⟩))).trans ej
     by_cases c3 : n8 t1.mem (CEL + 16) = 3
-    · obtain ⟨e, l, h | h⟩ := A.over DR R S T1 f1 (DR.over b t1 j S T1.same.2.2 e1j (.inr (.inr ⟨ph, c3⟩)))
+    · obtain ⟨e, l, h | h⟩ := A.over R S T1 f1 (Deal.rounds.over b t1 j S T1.same.2.2 e1j (.inr (.inr ⟨ph, c3⟩)))
       · exact ⟨e, by omega, .key t1 (by omega) T1.same.2.2 ph c3 Q.disk h.1 (h.2.trans Q.disk), fun _ _ q => absurd h.1 (q.not_ended (by rw [E.code]; exact A.away))⟩
       · rw [D1] at h; exact bad rfl l1 (by omega) h
     by_cases c128 : Sys.kept t.mem j 18 = 128
     · rw [if_pos c128] at p1
-      obtain ⟨e, l, h⟩ := A.answer DR R S r0 l1 T1 hj Q ⟨S, T1.same.2.2, e1j, (kept_quiet Q hj (by decide)).trans c128, by rw [kept_quiet Q hj (by decide)]; exact k21, len T1, .inr ⟨p1, c3⟩⟩ c128 f1
+      obtain ⟨e, l, h⟩ := A.answer R S r0 l1 T1 hj Q ⟨S, T1.same.2.2, e1j, (kept_quiet Q hj (by decide)).trans c128, by rw [kept_quiet Q hj (by decide)]; exact k21, len T1, .inr ⟨p1, c3⟩⟩ c128 f1
       rw [D1] at h; exact ⟨e, by omega, h⟩
     · rw [if_neg c128] at p1
-      obtain ⟨e, l, ⟨v, E1, h, W⟩ | h⟩ := A.goes_on R S T1 f1 (by omega) (DR.on b t1 j S T1.same.2.2 e1j (.inr ⟨p1, c3⟩))
+      obtain ⟨e, l, ⟨v, E1, h, W⟩ | h⟩ := A.goes_on R S T1 f1 (by omega) (Deal.rounds.on b t1 j S T1.same.2.2 e1j (.inr ⟨p1, c3⟩))
       · exact ⟨e, by omega, .on v c128 (.inl (by omega)) E1 (quiet_trans Q h), by rw [← D1]; exact W⟩
       · rw [D1] at h; exact bad rfl l1 (by omega) h
   · refine bad rfl (Nat.le_refl m) ?_ h
     rcases Nat.lt_or_eq_of_le l1 with l | l
     · exact l
     · subst l; obtain ⟨c, _, I⟩ := T; exact (not_both h.1 I).elim
-/-- **all five promises, from the thirteen statements about `sys` and from `starts`**: what stands here behind `st` is the line `starts` of `Promises`, proved in Begins.lean -/
-theorem promises_from (A : Believed P phys src comp N s) (DR : Deal.Rounds)
+/-- **all six promises, from two of them**: `sd` is the line `stands`, proved in Stood.lean, and `st` the line `starts`, proved in Begins.lean -/
+theorem promises_from (A : Believed P phys src comp N s) (sd : ∀ (d : Disks) (p : Nat → Real), Unending N s d p → (Opens d p) ∧ (∀ (m : Nat) (b t : Sys.State), Sys.Start b → Stands b t (p m) → Follows src comp p m b t))
     (st : ∀ (d : Disks) (p : Nat → Real), (∀ (i q : Nat), (d i q).length = 512) → Unending N s d p → ∀ (m : Nat) (b t : Sys.State) (k : Sandbox.Rights) (name : List UInt8) (ws : List (List UInt8)) (f : List UInt8), Typed p m b t k name ws → Deal.Given t k → Sandbox.program (Sys.blocks1 t) (Sys.part1 t) name = some f →
     ∃ (e : Nat), (m < e) ∧ (let d' := n8 t.mem (CEL + 72) % 4294967296; (Started (Failed p m e) (Gone p d' m e) (Full src comp (p e)) (Long (Sys.part1 t) name) b f k ws t (p e)) ∧ (Later src comp p d' b e))) : Promises src comp N s :=
-  ⟨one_never A, one_typed A, one_blind A, fun _ _ full R m j b t S T f e => A.serves DR full R m j b t S T f e, st⟩
+  ⟨one_never A, sd, one_typed A, one_blind A, fun _ _ full R m j b t S T f e => A.serves full R m j b t S T f e, st⟩
 /-! ## Two systems that the statement refuses
 They keep `never`, `typed` and `blind`, and answer the first request well. -/
 /-- **one that hangs after that**: a process goes on at step `e`, and from there on no round begins and the machine does not stop -/
