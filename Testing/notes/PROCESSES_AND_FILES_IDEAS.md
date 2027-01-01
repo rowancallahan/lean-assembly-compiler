@@ -42,3 +42,16 @@ Owner: a whole partition for the big, important folders (safe mode); below that 
 1. **File locks, as Linux has them.** Open: on Linux they are mostly a request (flock, fcntl: a program that does not ask is not stopped). Proposal: here the file manager enforces them: many readers or one writer; who does not get the lock is refused at once, no waiting, so no deadlock; the lock ends with the program, also when it is killed.
 2. **A new file starts with the rights of the folder above it.** Consequences to show the user: a file that is made in an open folder is open from its first moment. So "make with fewer rights" has to be one step, never "make, then close". Moving a file into another folder: keeps its own rights (as on Linux); to be confirmed.
 3. Who may change rights: not answered yet; proposal: only the owner of the file.
+4. **Two programs may read the same file at once**, if both have the right.
+   (On point 2: Unix itself takes the rights of a new file from a setting of the user, umask; only the group can come from the folder. The owner's rule is the folder's rights.)
+
+## Each file its own "virtual partition" (the owner's idea, for later)
+The owner: a file is a collection of pages on the disk, with its own rights, in a table; **only if it is proved to be as safe as whole partitions; else whole partitions stay the main way.**
+- It fits what is there: a right in LeanBox is already a partition OR a range of blocks (`r:100-199`, at most 8 of each), and the proof is about blocks. A file = a list of ranges. The check of each access by the core stays the same.
+- **Same safety means:** (A) a program reads and writes only blocks in its list: the theorem that exists. (B) new: the lists are right. No block in two files; no block both free and in a file; the blocks of the table in no file; a block that is given to a file is wiped first (or reads as 0 until it is written). With (A) and (B) a file is as separate as a partition.
+- (B) is the same theorem as for memory (clean / owned / dirty). One proof for both, if it is written for "pieces" in general.
+- **Nothing is ever overwritten by growth:** a file that grows takes a block from the free list. No randomness needed. Pieces side by side if possible, for speed.
+- What whole partitions have and this does not: their borders never change while the system runs, so a mistake in (B) cannot happen there, and a broken table loses one partition at most. So: partitions stay, as the outer wall; files inside them. Safe mode = one partition for one folder.
+- Power cut: the table is never changed in place; a new copy is written, then one sector is switched (as our FAT32 commands do).
+- Limits to look at: 8 ranges for a program now; a scattered file needs more, or is moved together when it is opened.
+- Who changes the table: if the core, it must be proved with the core (more to prove, strongest). If the file manager, a mistake there mixes files inside one partition only. The owner's condition ("identical safety") asks for the first, or for a proved file manager.
