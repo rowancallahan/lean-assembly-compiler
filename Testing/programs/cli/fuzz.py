@@ -356,7 +356,9 @@ class Part:
 EMPTY = Part("", lambda w, i: {i})
 def letter(t, S): return Part(t, lambda w, i: {i + 1} if w[i:i + 1] and w[i] in S else set())
 def group(n, p, e):
-    def go(w, i, j, g): g[n] = (i, j); p.go(w, i, j, g)
+    def go(w, i, j, g):  # a new round forgets the groups inside
+        for m in range(n + 1, n + 1 + p.text.count(e + "(")): g.pop(m, None)
+        g[n] = (i, j); p.go(w, i, j, g)
     return Part(e + "(" + p.text + e + ")", p.ends, go)
 def in_row(P, text=None):
     text = "".join(p.text for p in P) if text is None else text

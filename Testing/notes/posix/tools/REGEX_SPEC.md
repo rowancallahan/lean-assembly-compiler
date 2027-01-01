@@ -1,5 +1,12 @@
 # What a pattern means: the lines to check by hand
 
+## Wrong or missing against XBD 9 (read in full)
+Nothing is known to give a wrong answer. Missing, and refused with a message:
+1. **Back-references `\1`..`\9` in a pattern** (9.3.6, required in basic expressions).
+2. **`*?` `+?` `??` `{m,n}?` in extended expressions** (9.4.6, new in 2024: shortest match). GNU takes them as longest.
+
+Repaired: a group inside a repeated group forgets an earlier round (9.3.6). `echo aba | sed -E 's/(a(b)?)+/[\1|\2]/'` gives `[a|]`; GNU gives `[a|b]`.
+
 ## To read: 211 lines
 | lines | what they say |
 |---|---|
@@ -20,7 +27,7 @@
 |---|---|---|---|
 | `a*` | `b`, `aa` | both | 9.3.6: `*` is zero or more, so every line has a match. |
 | `aa*` | `b`, `aa` | `aa` | 9.3.6: concatenation; one `a`, then any number. |
-| `aa.*` | `a`, `ab` | none | 9.3.4: `.*` is any bytes, but `aa` must stand there first. |
+| `aa.*` | `a`, `xaab` | `xaab` | 9.3.4: `.*` is any bytes, but `aa` must stand there first, at any place. |
 | `^ab$` | `ab`, `xab`, `abx` | `ab` | 9.3.8: anchored at both ends, only the whole string. |
 | `[^a-z]` | `abc`, `B` | `B` | 9.3.5: `^` first inverts the list. |
 | `-x 'a\{2,3\}'` | `a`, `aa`, `aaaa` | `aa` | 9.3.6: `\{m,n\}` is m to n occurrences. |
@@ -34,15 +41,9 @@
 
 ## Which piece `sed` takes
 The leftmost, and of those the longest: `Best` (`proofs/Longest.lean` 46-47), and `firstMatch_some` (l. 234) and `firstMatch_none` (l. 243) say that `firstMatch` is it. `sed_correct` is stated with `firstMatch` (`SedSpec.lean`, `Subst.on`).
-Groups `\1`..`\9`: `Pat.group` (`proofs/Groups.lean`, rule in its header: from left to right each part as long as possible). `(a|ab)(c|bcd)(d*)` on `abcd` gives `ab,c,d` (POSIX; GNU gives `a,bcd,`).
+Groups `\1`..`\9`: `Pat.group` (`proofs/Groups.lean`, rule in its header: from left to right each part as long as possible; a group that is entered forgets the groups inside it). `(a|ab)(c|bcd)(d*)` on `abcd` gives `ab,c,d` (POSIX; GNU gives `a,bcd,`).
 
-## Differences from XBD 9 (read in full)
-Wrong:
-1. **Back-references `\1`..`\9` in a pattern are refused** (9.3.6, required in basic expressions).
-2. **`*?` `+?` `??` `{m,n}?` in extended expressions** (9.4.6, new in 2024: shortest match) are read as a repetition of a repetition, so longest. `echo aaa | sed -E 's/a*?/x/'` gives `x`, must give `xaaa`. Same lines selected by `grep`. GNU has the same fault.
-3. **A group inside a repeated group keeps the text of an earlier round** (9.3.6: it must then not match). `echo ab | sed -E 's/((a)|b)*/[\1,\2]/'` gives `[b,a]`, must give `[b,]`. GNU has the same fault.
-
-Choices where POSIX leaves it open or says undefined:
+## Choices
 - `\?` `\+` `\|` in basic expressions act as in extended ones (implementation-defined, as GNU).
 - `\w \W \s \S \< \> \b \B`: GNU's meanings (undefined in POSIX).
 - A reversed range, a stray `[`, `[a-m-o]`: refused.

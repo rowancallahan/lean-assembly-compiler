@@ -1,4 +1,4 @@
--- where a group of a pattern matched, by the rule of POSIX: of all ways to match, the one where each part, from the left, is as long as possible; of a group in a repetition the last round counts.
+-- where a group of a pattern matched, by the rule of POSIX: of all ways to match, the one where each part, from the left, is as long as possible; of a group in a repetition the last round counts, and each round forgets the groups inside it.
 -- The pattern stands twice in the buffer b, the second time h numbers further on. The text is 0 .. e - 1 of the buffer s
 def leftEnd (b : Buf) (z : UInt64) : UInt64 := z - 4 - bget b (z - 2)
 -- 1 if the pattern that ends before z is two parts, one after the other, and not a mark with its group
@@ -80,7 +80,7 @@ def walk : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 �
     let t : UInt64 := bget b (z - 1)
     if t == 2 then
       if linked b z == 0 then
-        (if bget b (leftEnd b z - 2) / 256 == v then walk n s e h v (z - 4) 0 i j i j b else walk n s e h v (z - 4) 0 i j p q b) else
+        (if bget b (leftEnd b z - 2) / 256 == v then walk n s e h v (z - 4) 0 i j i j b else walk n s e h v (z - 4) 0 i j 0 0 b) else
       if m == 0 then walk n s e h v z (links 65536 b z 0 + 1) i j p q b else
       let a := part b z (m - 1)
       if m == 1 then walk n s e h v a 0 i j p q b else
@@ -115,4 +115,6 @@ def markBelow : Nat → Buf → UInt64 → UInt64 → UInt64
 def markOf : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64
   | 0, b, z, k, v => v
   | n + 1, b, z, k, v => if k == 0 || v == 0 then v else markOf n b z (k - 1) (markBelow 65536 b z v)
-def group (s : Buf) (e h z k i j : UInt64) (b : Buf) : Found := walk 1099511627776 s e h (markOf 10 b z k 1099511627776) z 0 i j 0 0 b
+def group (s : Buf) (e h z k i j : UInt64) (b : Buf) : Found :=
+  let v : UInt64 := markOf 10 b z k 1099511627776
+  if v == 0 then { b := b, p := 0, q := 0 } else walk 1099511627776 s e h v z 0 i j 0 0 b

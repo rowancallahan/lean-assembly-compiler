@@ -106,12 +106,6 @@ theorem longest_same {w ne a} {b : St} {B : Rel} {i j k} (hw : w.length < 2 ^ 59
   have := longest_right w hw ne a b i j hij hj (by rw [e]; exact ⟨k, h.1⟩)
   rw [e] at this; exact this.unique h
 /-! ### A pattern without the group -/
-def St.has (v : Nat) : St → Bool
-  | .mark n => n == v
-  | .seq _ _ p q => p.has v || q.has v
-  | .alt p q => p.has v || q.has v
-  | .star _ p => p.has v
-  | _ => false
 def Idle (F : Nat → Nat → Where → Where) : Prop := ∀ i j s, F i j s = s
 theorem inRow_idle (w) (L : List (St × (Nat → Nat → Where → Where))) (h : ∀ x ∈ L, Idle x.2) : Idle (inRow w L) := by
   induction L with
@@ -138,7 +132,7 @@ theorem parts_idle (w v) (t : St) (h : t.has v = false) : ∀ x ∈ t.parts w v,
       intro x hx i j s
       rw [St.parts, List.mem_singleton] at hx; subst hx
       show inRow w _ i j (if n = v then _ else _) = s
-      rw [if_neg hn]; exact h2 i j s
+      rw [if_neg hn, if_neg (by rw [h.2]; decide)]; exact h2 i j s
     · intro x hx
       rw [(parts_linked w v u f p q k).1, List.mem_append, List.mem_singleton] at hx
       rcases hx with hx | rfl
@@ -215,10 +209,91 @@ theorem holds_eq {G b} (hb : G b) (v : UInt64) (S : St) : ∀ (n : Nat) (z : UIn
     · show (i == v.toNat) = false
       rw [beq_eq_false_iff_ne]; intro e; apply c; rw [← UInt64.toNat_inj, UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]; exact e
   | _ => intro n z _ _; rfl
+/-- `holds` has enough fuel for every pattern that stands in the buffer -/
+theorem holds_has {G b} (hb : G b) (v : UInt64) (S : St) : ∀ (n : Nat) (z : UInt64), Stands G S z.toNat → S.len ≤ n → v ≠ 0 → holds n b z v ≠ 0 → S.has v.toNat = true := by
+  induction S with
+  | seq u f p q hp hq =>
+    intro n z h hn hv h0
+    have ki : bget b (z - 1) = 2 := (h.kind hb).1
+    cases n with
+    | zero => simp [St.len] at hn
+    | succ n =>
+    have z4 : (z - 4).toNat = z.toNat - 4 := h.minus hb 4 (by simp only [St.len]; show 4 ≤ _; omega)
+    simp only [St.len] at hn
+    rw [holds] at h0; simp only [ki] at h0; rw [if_pos (by decide)] at h0
+    simp only [St.has, Bool.or_eq_true]
+    by_cases c : (holds n b (leftEnd b z) v == 1) = true
+    · exact .inl (hp n _ (by rw [h.leftEnd hb]; exact h.seq.2) (by omega) hv (by rw [beq_iff_eq] at c; rw [c]; decide))
+    · rw [if_neg c] at h0; exact .inr (hq n _ (by rw [z4]; exact h.seq.1) (by omega) hv h0)
+  | alt p q hp hq =>
+    intro n z h hn hv h0
+    have ki : bget b (z - 1) = 3 := (h.kind hb).1
+    cases n with
+    | zero => simp [St.len] at hn
+    | succ n =>
+    have z4 : (z - 4).toNat = z.toNat - 4 := h.minus hb 4 (by simp only [St.len]; show 4 ≤ _; omega)
+    simp only [St.len] at hn
+    rw [holds] at h0; simp only [ki] at h0; rw [if_pos (by decide)] at h0
+    simp only [St.has, Bool.or_eq_true]
+    by_cases c : (holds n b (leftEnd b z) v == 1) = true
+    · exact .inl (hp n _ (by rw [h.leftEnd' hb]; exact h.alt.2) (by omega) hv (by rw [beq_iff_eq] at c; rw [c]; decide))
+    · rw [if_neg c] at h0; exact .inr (hq n _ (by rw [z4]; exact h.alt.1) (by omega) hv h0)
+  | star f p hp =>
+    intro n z h hn hv h0
+    have ki : bget b (z - 1) = 4 := (h.kind hb).1
+    cases n with
+    | zero => simp [St.len] at hn
+    | succ n =>
+    have z3 : (z - 3).toNat = z.toNat - 3 := h.minus hb 3 (by simp only [St.len]; show 3 ≤ _; omega)
+    simp only [St.len] at hn
+    rw [holds] at h0; simp only [ki] at h0; rw [if_neg (by decide), if_pos (by decide)] at h0
+    exact hp n _ (by rw [z3]; exact h.star) (by omega) hv h0
+  | mark i =>
+    intro n z h hn hv h0
+    have ki : bget b (z - 1) = 5 := (h.kind hb).1
+    obtain ⟨p1, p2⟩ := place_mark h hb
+    cases n with
+    | zero => simp [St.len] at hn
+    | succ n =>
+    rw [holds] at h0; simp only [ki, p1] at h0; rw [if_neg (by decide), if_neg (by decide)] at h0
+    by_cases c : UInt64.ofNat i = v
+    · show (i == v.toNat) = true
+      rw [beq_iff_eq, ← c, UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]
+    · exact absurd (by rw [if_neg (by simpa using c)]) h0
+  | nothing =>
+    intro n z h hn hv h0
+    have ki : _ = _ := (h.kind hb).1
+    cases n with
+    | zero => simp [St.len] at hn
+    | succ n => rw [holds] at h0; simp only [ki] at h0; exact absurd (by rw [if_neg (by decide), if_neg (by decide), if_neg (by rw [Bool.and_eq_true]; exact fun q => absurd q.1 (by decide))]) h0
+  | empty =>
+    intro n z h hn hv h0
+    have ki : _ = _ := (h.kind hb).1
+    cases n with
+    | zero => simp [St.len] at hn
+    | succ n => rw [holds] at h0; simp only [ki] at h0; exact absurd (by rw [if_neg (by decide), if_neg (by decide), if_neg (by rw [Bool.and_eq_true]; exact fun q => absurd q.1 (by decide))]) h0
+  | place H =>
+    intro n z h hn hv h0
+    have ki : bget b (z - 1) = 5 := (h.kind hb).1
+    have p1 : bget b (z - 2) / 256 = 0 := ((h.kind hb).2 ki).1
+    cases n with
+    | zero => simp [St.len] at hn
+    | succ n =>
+    rw [holds] at h0; simp only [ki, p1] at h0
+    rw [if_neg (by decide), if_neg (by decide), if_neg (by rw [Bool.and_eq_true, beq_iff_eq, beq_iff_eq]; exact fun q => hv q.2.symm)] at h0
+    exact absurd rfl h0
+  | set c =>
+    intro n z h hn hv h0
+    have k0 : bget b (z - 1) < 2 := (h.kind hb).1
+    cases n with
+    | zero => simp [St.len] at hn
+    | succ n =>
+    have ne : ∀ k : UInt64, 2 ≤ k.toNat → (bget b (z - 1) == k) = false := fun k hk => by rw [beq_eq_false_iff_ne]; intro q; rw [q, lt64] at k0; exact absurd k0 (by show ¬ k.toNat < 2; omega)
+    rw [holds] at h0; simp only [ne 2 (by decide), ne 3 (by decide), ne 4 (by decide), ne 5 (by decide), Bool.false_and] at h0; exact absurd rfl h0
 def Found.place (f : Found) : Where := (f.p.toNat, f.q.toNat)
 def Inside (w : List UInt8) (s : Where) : Prop := s.1 ≤ s.2 ∧ s.2 ≤ w.length
 def need (S : St) (m : Nat) : Nat := if m = 0 then 2 * S.len else 2 * S.len - S.count + m - 1
-theorem walk_eq {G s e w} (ht : Text s 0 e w) (hw : w.length < 2 ^ 39) (h v : UInt64) (n : Nat) : ∀ (S : St) (z m i j p q : UInt64) (b : Buf), G b → Stands G S z.toNat → Stands G S (z.toNat + h.toNat) → z.toNat ≤ h.toNat → (m.toNat = 0 ∨ S.linked = true ∧ m.toNat ≤ S.count) →
+theorem walk_eq {G s e w} (ht : Text s 0 e w) (hw : w.length < 2 ^ 39) (h v : UInt64) (hv : v ≠ 0) (n : Nat) : ∀ (S : St) (z m i j p q : UInt64) (b : Buf), G b → Stands G S z.toNat → Stands G S (z.toNat + h.toNat) → z.toNat ≤ h.toNat → (m.toNat = 0 ∨ S.linked = true ∧ m.toNat ≤ S.count) →
     i.toNat ≤ j.toNat → j.toNat ≤ w.length → LastOn w S m.toNat i.toNat j.toNat → j.toNat - i.toNat + need S m.toNat < n → Inside w (p.toNat, q.toNat) →
     G (walk n s e h v z m i j p q b).b ∧ (walk n s e h v z m i j p q b).place = lastInto w v.toNat S m.toNat i.toNat j.toNat (p.toNat, q.toNat) ∧ Inside w (walk n s e h v z m i j p q b).place := by
   induction n with
@@ -329,11 +404,17 @@ theorem walk_eq {G s e w} (ht : Text s 0 e w) (hw : w.length < 2 ^ 39) (h v : UI
         rw [walk, if_neg some]; simp only [k2, lk, p1]
         rw [if_pos (by decide), if_pos (by decide)]
         have ev : (UInt64.ofNat i0 == v) = decide (i0 = v.toNat) := by rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq, ← UInt64.toNat_inj, UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]
-        have e1 : lastInto w v.toNat (.seq u f (.mark i0) c) 0 i.toNat j.toNat (p.toNat, q.toNat) = c.into w v.toNat i.toNat j.toNat (if i0 = v.toNat then (i.toNat, j.toNat) else (p.toNat, q.toNat)) := rfl
+        have e1 : lastInto w v.toNat (.seq u f (.mark i0) c) 0 i.toNat j.toNat (p.toNat, q.toNat) = c.into w v.toNat i.toNat j.toNat (if i0 = v.toNat then (i.toNat, j.toNat) else if c.has v.toNat then (0, 0) else (p.toNat, q.toNat)) := rfl
         rw [ev, e1]
         by_cases q0 : i0 = v.toNat
         · rw [if_pos (by simpa using q0), if_pos q0]; exact go i j ⟨hij, hj⟩
-        · rw [if_neg (by simpa using q0), if_neg q0]; exact go p q hin
+        · have hc : c.has v.toNat = true := by
+            cases k : c.has v.toNat
+            · have := holds_has hb v _ _ z h1 h1.small hv none
+              simp only [St.has, k, Bool.or_false, beq_iff_eq] at this
+              exact absurd this q0
+            · rfl
+          rw [if_neg (by simpa using q0), if_neg q0, if_pos hc]; exact go 0 0 ⟨Nat.le_refl _, Nat.zero_le _⟩
       | alt a c =>
         have k3 : bget b (z - 1) = 3 := ki
         have z4 : (z - 4).toNat = z.toNat - 4 := h1.minus hb 4 (by simp only [St.len]; show 4 ≤ _; omega)
@@ -516,6 +597,15 @@ theorem group_eq {G s e w b} {P : Pat} (ht : Text s 0 e w) (hw : w.length < 2 ^ 
     (hij : i.toNat ≤ j.toNat) (hj : j.toNat ≤ w.length) (hon : P.build.on w i.toNat j.toNat) :
     G (group s e h z k i j b).b ∧ (group s e h z k i j b).place = P.group w k.toNat i.toNat j.toNat ∧ Inside w (group s e h z k i j b).place := by
   obtain ⟨N, hN⟩ : ∃ N, N = 1099511627776 := ⟨_, rfl⟩
-  have := walk_eq ht (by omega) h (markOf 10 b z k 1099511627776) N P.build z 0 i j 0 0 b hb h1 h2 hz (.inl rfl) hij hj hon (by have := h1.small; rw [need, if_pos (by rfl)]; omega) ⟨Nat.le_refl _, Nat.zero_le _⟩
-  rw [markOf_eq hb P.build z h1 10 k _ (by omega)] at this
-  rw [group, ← hN]; exact this
+  have mk := markOf_eq hb P.build z h1 10 k 1099511627776 (by omega)
+  rw [group, ← hN]
+  generalize markOf 10 b z k 1099511627776 = m at *
+  by_cases m0 : m = 0
+  · have e0 : P.markOf k.toNat = 0 := by rw [m0] at mk; exact mk.symm
+    rw [if_pos (by simp [m0])]
+    exact ⟨hb, by rw [Pat.group, if_pos e0]; rfl, Nat.le_refl _, Nat.zero_le _⟩
+  rw [if_neg (by simpa using m0)]
+  have e0 : P.markOf k.toNat ≠ 0 := by
+    rw [show P.markOf k.toNat = m.toNat from mk.symm]; exact fun q => m0 (UInt64.toNat_inj.1 q)
+  have := walk_eq ht (by omega) h m m0 N P.build z 0 i j 0 0 b hb h1 h2 hz (.inl rfl) hij hj hon (by have := h1.small; rw [need, if_pos (by rfl)]; omega) ⟨Nat.le_refl _, Nat.zero_le _⟩
+  rw [Pat.group, if_neg e0, show P.markOf k.toNat = m.toNat from mk.symm]; exact this
