@@ -2,7 +2,7 @@
 import Onward
 import Asking
 /-! # A process that has come back
-`sys` stands in phase 8 behind a round in which a process went on. Here: which one (the cell 14), and that the numbers at its place are still those that came out of ring 3: after record 9 the round touches no context any more. `N`: what is known of record 9; for the machine it is its step into ring 3 (`Ring`, March.lean). -/
+`sys` stands in phase 8 behind a round in which a process went on. Here: which one (the cell 14), and that the numbers at its place are still those that came out of ring 3: after record 9 the round touches no context any more. `N`: what is known of each record; for the machine: of record 9 its step into ring 3, of record 4 that the disk is there (`Known`, March.lean). And so our disk, in cell 9, is one that is there: `settled_on`. -/
 set_option autoImplicit false
 namespace Sys.Sprung
 open Sys
@@ -164,16 +164,16 @@ theorem forms (G : Good E Z L D d s) : Form s s.next (m s.next) := by
   exact ite (fun _ => nxt_o (by decide) (by decide)) fun _ => ite (fun _ => tables_f) fun _ => ite (fun _ => made_f) fun _ => ite (fun _ => gates_f) fun _ => ite (fun _ => dev_f) fun _ => ite (fun _ => mark_f) fun _ => ite (fun _ => disk_f) fun _ => ite (fun _ => limits_f) fun _ => ite (fun _ => grant_f) fun _ => ite (fun _ => settled_f) fun _ => halt_f
 end
 /-! ## The records, and what is known of record 9 -/
-/-- records, one after the other (`Exec`), and `N` of each record 9: the place of the context, the state before and after it -/
-inductive Tale (N : Nat → State → State → Prop) : List UInt8 → State → State → Prop
+/-- records, one after the other (`Exec`), and `N` of each: its kind, its first number, the state before and after it -/
+inductive Tale (N : Nat → Nat → State → State → Prop) : List UInt8 → State → State → Prop
   | nil (s : State) : Tale N [] s s
-  | snoc {o c : List UInt8} {s t u : State} : Tale N o s t → c.length = 16 → Obey (field c 0 3) (field c 0 0) (field c 0 1) (field c 0 2) t u → (field c 0 3 = 9 → N (field c 0 0) t u) → Tale N (o ++ c) s u
-variable {N : Nat → State → State → Prop} {s t : State} {x o : List UInt8}
+  | snoc {o c : List UInt8} {s t u : State} : Tale N o s t → c.length = 16 → Obey (field c 0 3) (field c 0 0) (field c 0 1) (field c 0 2) t u → N (field c 0 3) (field c 0 0) t u → Tale N (o ++ c) s u
+variable {N : Nat → Nat → State → State → Prop} {s t : State} {x o : List UInt8}
 theorem Tale.exec (h : Tale N o s t) : Exec o s t := by
   induction h with
   | nil => exact .nil _
   | snoc _ a b _ ih => exact .snoc ih a b
-theorem tale_rcd {k a b c : UInt64} (h : Tale N (rcd x k a b c o) s t) : ∃ (v : State), (Tale N o s v) ∧ (Obey (k.toNat % 4294967296) (a.toNat % 4294967296) (b.toNat % 4294967296) (c.toNat % 4294967296) v t) ∧ (k.toNat % 4294967296 = 9 → N (a.toNat % 4294967296) v t) := by
+theorem tale_rcd {k a b c : UInt64} (h : Tale N (rcd x k a b c o) s t) : ∃ (v : State), (Tale N o s v) ∧ (Obey (k.toNat % 4294967296) (a.toNat % 4294967296) (b.toNat % 4294967296) (c.toNat % 4294967296) v t) ∧ (N (k.toNat % 4294967296) (a.toNat % 4294967296) v t) := by
   rw [rcd_eq] at h; generalize e : o ++ enc (k, a, b, c) = w at h; cases h with
   | nil => have := congrArg List.length e; rw [List.length_append, enc_length] at this; simp at this
   | snoc h1 h2 h3 h4 =>
@@ -187,7 +187,7 @@ theorem nxt_tale {f a n : UInt64} (hn : n.toNat ≤ 4096) (h : Tale N (nxt x f a
   refine ⟨u4, h4, fun i a b => ?_, by rw [o1.1, o2.1, o3.1, o4.1]⟩
   rw [o1.2.1, o2.2.2.1 i (by omega), o3.2.2.1 i (by omega), o4.2.2.1 i (by unfold CEL at b; omega)]
 /-- **process `i` has come back**: its number stands in cell 14, and its context is as record 9 has left it -/
-def Sprung (N : Nat → State → State → Prop) (t : State) : Prop := ∃ (i : Nat) (v u : State), (i ≤ 3) ∧ (n8 t.mem (CEL + 112) = i) ∧ (N (PRC i) v u) ∧ (n8 v.mem (CEL + 112) = i) ∧ (Quiet u t)
+def Sprung (N : Nat → Nat → State → State → Prop) (t : State) : Prop := ∃ (i : Nat) (v u : State), (i ≤ 3) ∧ (n8 t.mem (CEL + 112) = i) ∧ (N 9 (PRC i) v u) ∧ (n8 v.mem (CEL + 112) = i) ∧ (Quiet u t)
 theorem phase_of {f a n : UInt64} (hn : n.toNat ≤ 16777216) : After (nxt x f a n o) s (fun t => phase t = f.toNat) := by
   unfold nxt run
   refine after_rcd (after_rcd (after_rcd (after_rcd (yes o s) (R := fun t => phase t = f.toNat) fun t u _ g => ?_) (R := fun t => phase t = f.toNat) fun t u p g => ?_) (R := fun t => phase t = f.toNat) fun t u p g => ?_) fun t u p g => ?_
@@ -196,13 +196,84 @@ theorem phase_of {f a n : UInt64} (hn : n.toNat ≤ 16777216) : After (nxt x f a
   · simp [Obey] at g; obtain ⟨_, _, g3, _⟩ := g; unfold phase at *; rw [n8_same (m := t.mem) fun i h1 h2 => g3 i (by unfold CEL at h1; omega)]; exact p
   · simp [Obey] at g; unfold phase at *; rw [g.2.1]; exact p
 /-- **a round after which `sys` stands in phase 8** is one in which a process went on. `hN`: record 9 leaves cell 14 alone -/
-theorem sprung {E : Mem → Prop} {Z : Prop} {L : Rights} {D : Nat → Nat → List UInt8} {d : Nat} (G : Good E Z L D d s) (hN : ∀ (i : Nat) (v u : State), i ≤ 3 → N (PRC i) v u → n8 u.mem (CEL + 112) = n8 v.mem (CEL + 112))
+theorem sprung {E : Mem → Prop} {Z : Prop} {L : Rights} {D : Nat → Nat → List UInt8} {d : Nat} (G : Good E Z L D d s) (hN : ∀ (i : Nat) (v u : State), i ≤ 3 → N 9 (PRC i) v u → n8 u.mem (CEL + 112) = n8 v.mem (CEL + 112))
     (h : Tale N (m s.next) s t) (f : phase t = 8) : Sprung N t := by
   rcases forms G with ⟨f', a, n, o, h1, h2, h3⟩ | ⟨o, h3⟩ | ⟨i, o, hi, h3, w⟩
   · rw [h3] at h; exact absurd (UInt64.toNat_inj.1 (show f'.toNat = (8 : UInt64).toNat from (phase_of h2 t h.exec).symm.trans f)) h1
   · rw [h3] at h; exact (halt_a (R := fun _ => False) (yes o s) t h.exec).elim
   · rw [h3] at h; unfold go at h; obtain ⟨u, h4, F⟩ := nxt_tale (by decide) h; obtain ⟨v, h5, _, h7⟩ := tale_rcd h4
     have e1 : (pRC s.next i).toNat % 4294967296 = PRC i.toNat := by num_
-    have nv := h7 (by decide); rw [e1] at nv; have wv : n8 v.mem (CEL + 112) = i.toNat := w v h5.exec
+    have nv : N 9 _ v u := h7; rw [e1] at nv; have wv : n8 v.mem (CEL + 112) = i.toNat := w v h5.exec
     exact ⟨i.toNat, v, u, hi, (n8_same fun j a b => F.quiet.mem j (.inr (.inl ⟨a, b⟩))).trans ((hN _ _ _ hi nv).trans wv), nv, wv, F.quiet⟩
+/-! ## Our disk -/
+/-- from here on `sys` has settled on a disk: its number stands in cell 9 -/
+def Settled (t : State) : Prop := phase t = 18 ∨ ¬ starting (phase t)
+/-- an output of the start: another phase of it comes next; or the machine stops; or block 1 of the disk in cell 9 is read, and that disk is the one -/
+def Form' (s : State) (d : Nat) (out : List UInt8) : Prop := (∃ (x : List UInt8) (f a n : UInt64) (o : List UInt8), (starting f.toNat) ∧ (f ≠ 18) ∧ (n.toNat ≤ 16777216) ∧ (out = nxt x f a n o)) ∨ (∃ (x o : List UInt8), out = halt x o) ∨
+  ((d < 600) ∧ (∃ (x o : List UInt8) (a b c : UInt64), ((g x 9).toNat = d) ∧ (out = nxt x 18 (bLK x) 560 (cp x a (bLK x + 544) 16 (rcd x 4 (g x 9) b c o)))) ∧ (After out s fun t => n8 t.mem (CEL + 72) = d))
+section
+variable {E : Mem → Prop} {L : Rights} {D : Nat → Nat → List UInt8} {d : Nat} {s : State} {x o : List UInt8}
+theorem nxt_g {f a n : UInt64} (h : starting f.toNat) (h' : f ≠ 18) (hn : n.toNat ≤ 16777216) : Form' s d (nxt x f a n o) := .inl ⟨x, f, a, n, o, h, h', hn, rfl⟩
+theorem halt_g : Form' s d (halt x o) := .inr (.inl ⟨x, o, rfl⟩)
+macro "nxt_" : term => `(nxt_g (by unfold starting; decide) (by decide) (by decide))
+theorem disk_g {i : UInt64} (h9 : (g x 9).toNat = d) (a : After o s (I E L D d Any)) : Form' s d (disk x i o) := by
+  unfold disk; split
+  · exact nxt_
+  split
+  · exact halt_g
+  · rename_i q
+    have q6 : d < 600 := by rw [← h9]; exact Nat.lt_of_not_le fun l => q (UInt64.le_iff_toNat_le.2 l)
+    refine .inr (.inr ⟨q6, ⟨x, _, _, _, _, h9, rfl⟩, ?_⟩)
+    have k : After (cp x (iNF x + 64 + 48 * g x 9) (bLK x + 544) 16 (load x 1 (pk x (bLK x + 536) (g x 10 + 1 - g x 23) (pk x (bLK x + 528) (g x 23) (pk x (bLK x + 520) (g x 10 + 1) (pk x (bLK x + 512) 0 o)))))) s (I E L D d Any) := cp_ (r4_a (pk_ (pk_ (pk_ (pk_ a)))) (by st_))
+    exact after_mono (nxt_a (Z := True) k high_any (by decide) (by decide) (fun _ _ _ _ _ => .inr ⟨rfl, show 0x1200028 ≤ BLK by decide, show BLK < 4294967296 by decide⟩) fun _ => trivial) fun t h => h.inv.ours
+theorem dev_g (h9 : (g x 9).toNat = d) (a : After o s (I E L D d Any)) : Form' s d (dev x o) := by
+  unfold dev; split
+  · exact nxt_
+  · exact disk_g h9 a
+theorem mark_g (h9 : (g x 9).toNat = d) (a : After o s (I E L D d Any)) : Form' s d (mark x o) := by
+  unfold mark; dsimp only; split
+  · split
+    · exact halt_g
+    · exact nxt_
+  · exact disk_g h9 a
+theorem tables_g {i : UInt64} : Form' s d (tables x i o) := nxt_
+theorem made_g : Form' s d (made x o) := by
+  unfold made; dsimp only; split
+  · exact halt_g
+  split
+  · exact tables_g
+  · exact nxt_
+theorem gates_g : Form' s d (gates x o) := by
+  unfold gates; split
+  · exact halt_g
+  · exact nxt_
+end
+/-- **our disk is one that was there**: `P`: what record 4 says of a disk that it has read -/
+theorem settled_on {P : Nat → Prop} {M : Mem} {B T R : Nat} {D : Nat → Nat → List UInt8} (hB' : B + 0x200000 < 18446744073709551616) (hR : R = T) (hr : R + 0x12000000 < 18446744073709551616) (S : Stage M B T R D s)
+    (hN : ∀ (a : Nat) (v u : State), N 4 a v u → P a) (old : Settled s → P (n8 s.mem (CEL + 72))) (h : Tale N (m s.next) s t) (f : Settled t) : P (n8 t.mem (CEL + 72)) := by
+  have c4 : ∀ {E Z L d}, Good E Z L D d s → (g s.next 4).toNat = n8 s.mem (CEL + 32) := fun G => cell G 4 (by decide)
+  have c9 : ∀ {E Z L d}, Good E Z L D d s → (g s.next 9).toNat = d := fun G => (cell G 9 (by decide)).trans G.inv.ours
+  have a : ∀ {E Z L d}, Good E Z L D d s → After [] s (I E L D d Any) := fun G => after_nil ⟨G.inv, trivial⟩
+  have use : ∀ {d : Nat}, Form' s d (m s.next) → P (n8 t.mem (CEL + 72)) := fun {d} F => by
+    rcases F with ⟨x, f', a, n, o, h1, h2, h3, h4⟩ | ⟨x, o, h4⟩ | ⟨q, ⟨x, o, a, b, c, e9, h4⟩, w⟩
+    · rw [h4] at h; have p := phase_of h3 t h.exec
+      rcases f with f | f
+      · exact absurd (UInt64.toNat_inj.1 (show f'.toNat = (18 : UInt64).toNat from p.symm.trans f)) h2
+      · exact absurd (by rw [p]; exact h1) f
+    · rw [h4] at h; exact (halt_a (R := fun _ => False) (yes o s) t h.exec).elim
+    · rw [w t h.exec]; rw [h4] at h; obtain ⟨_, h5, _⟩ := nxt_tale (by decide) h; obtain ⟨_, h6, _⟩ := tale_rcd h5; obtain ⟨_, _, _, h7⟩ := tale_rcd h6
+      have := hN _ _ _ h7; rw [e9, Nat.mod_eq_of_lt (by omega)] at this; exact this
+  cases S with
+  | begins G f0 => exact use (d := 0) (by rw [m_0 ((c4 G).trans f0)]; exact nxt_)
+  | first d G f0 => exact use (d := d) (by rw [m_15 ((c4 G).trans f0)]; exact tables_g)
+  | tables d i hi G f0 k => exact use (d := d) (by rw [m_1 ((c4 G).trans f0)]; exact made_g)
+  | gates d G f0 k => exact use (d := d) (by rw [m_2 ((c4 G).trans f0)]; exact gates_g)
+  | search d G f0 =>
+    rcases f0 with f0 | f0
+    · exact use (by rw [m_13 ((c4 G).trans f0)]; exact dev_g (c9 G) (a G))
+    · exact use (by rw [m_16 ((c4 G).trans f0)]; exact disk_g (c9 G) (a G))
+  | mark d G f0 hb => exact use (by rw [m_14 ((c4 G).trans f0)]; exact mark_g (c9 G) (a G))
+  | limits d G f0 hd hb h5 h6 =>
+    have e := h.exec; rw [m_18 ((c4 G).trans f0)] at e; rw [(limits_stage G f0 hd hb h5 h6 t e).2, ← G.inv.ours]; exact old (.inl f0)
+  | runs d L G => rw [(run_stage (fun m h => right_of hB' hR hr m h.1) G t h.exec).inv.ours, ← G.inv.ours]; exact old (.inr G.early)
 end Sys.Sprung

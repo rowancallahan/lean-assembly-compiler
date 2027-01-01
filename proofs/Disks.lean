@@ -307,11 +307,11 @@ theorem ld_zero {m : Mem} {a : Nat} (h : ∀ (j : Nat), j < 8 → m (a + j) = 0)
     have g := slice_get m a 8 j j8; rw [h j j8, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h1] at g; rw [List.getElem_replicate]; simpa using g
   unfold ld8; rw [e]; rfl
 theorem word_zero : ∀ (j : Nat), j < 8 → (word 0).getD j 0 = 0 := by decide
-/-- what is to show for one record that asks the disk: the machine stops, with its reason (`Ill`, `sick`), no disk has changed and the base's numbers are there, or it is at the head of the loop again, with the rest of the records, and `Obey` holds, for the disks, too; and of record 6 more than `Obey` says: if its cell says 0, the block on the disk is the 512 bytes that `sys` gave; and a block of 512 bytes stays one, whatever the cell says. And if the cell of 15 or 6 does not say 0, that has a reason -/
+/-- what is to show for one record that asks the disk: the machine stops, with its reason (`Ill`, `sick`), no disk has changed and the base's numbers are there, or it is at the head of the loop again, with the rest of the records, and `Obey` holds, for the disks, too; and of record 6 more than `Obey` says: if its cell says 0, the block on the disk is the 512 bytes that `sys` gave; and a block of 512 bytes stays one, whatever the cell says. And if the cell of 15 or 6 does not say 0, that has a reason; and where 4 has read there is a disk, a whole one -/
 def Asked [Z : Hist] (r : List UInt8) (p : Nat) (m : Mem) (d : Disks) (d' : Disks) (l : List Ins) (c : Cpu) : Prop := ((l = behind Code.stop) ∧ (d' = d) ∧ (Home c.mem) ∧ (Ill r)) ∨ ((l = behind Code.dead) ∧ (d' = d) ∧ (Home c.mem) ∧ (Z.sick) ∧ (nat4 r 12 = 4)) ∨
   ((l = behind Code.loop) ∧ (At (r.drop 16) (p + 16) c) ∧ (Home c.mem) ∧ (∀ (x : List UInt8), Sys.Obey (nat4 r 12) (nat4 r 0) (nat4 r 4) (nat4 r 8) ⟨view m, d, x⟩ ⟨view c.mem, d', x⟩) ∧
     (nat4 r 12 = 6 → (ld8 c.mem (Code.W + 0x1200018) = 0 → d' (nat4 r 0) (nat4 r 4 + 4294967296 * nat4 r 8) = slice m (Code.W + 0x1320000) 512) ∧ (∀ (e b : Nat), (d e b).length = 512 → (d' e b).length = 512)) ∧
-    ((nat4 r 12 = 15 ∨ nat4 r 12 = 6) → ld8 c.mem (Code.W + 0x1200018) ≠ 0 → Z.sick))
+    ((nat4 r 12 = 15 ∨ nat4 r 12 = 6) → ld8 c.mem (Code.W + 0x1200018) ≠ 0 → Z.sick) ∧ (nat4 r 12 = 4 → (nat4 r 0 < F.disks) ∧ (F.whole (nat4 r 0))))
 theorem lba {b n : UInt64} (hb : b.toNat < 4294967296) (hn : n.toNat < 4294967296) : (n <<< 32 ||| b).toNat = b.toNat + 4294967296 * n.toNat := by
   rw [UInt64.toNat_or, UInt64.toNat_shiftLeft]; simp only [UInt64.reduceToNat, Nat.reduceMod, Nat.reducePow]
   rw [Nat.mod_eq_of_lt (by rw [Nat.shiftLeft_eq]; omega), Nat.shiftLeft_eq, show n.toNat * 2 ^ 32 = 2 ^ 32 * n.toNat by omega, ← Nat.two_pow_add_eq_or_of_lt (by omega)]; omega
@@ -404,7 +404,7 @@ theorem load_ok {r p m d c} (h : Got r p m c) (H : Home c.mem) (k : nat4 r 12 = 
       nums at ha; rw [m3 a (by nums; omega), m2 a (by nums; omega), m1 a (by nums; omega)]
     have sp : ∀ (a : Nat), Spared a → c3.mem a = c.mem a := fun a ha => fr a (by unfold Spared at ha; nums at ha ⊢; omega)
     have qn : q.toNat = nat4 r 4 + 4294967296 * nat4 r 8 := by rw [lba (by rw [b]; exact lb) (by rw [n]; exact ln), b, n]
-    refine .now (.inr (.inr ⟨rfl, A.spared sp, H.keep fun a ha => fr a (by nums at ha ⊢; rw [num_DEV] at ha; omega), fun x => ?_, fun e => by omega, fun e ne => si fun z => ne ?_⟩)); all_goals simp only [k2, k4] at a3 w3
+    refine .now (.inr (.inr ⟨rfl, A.spared sp, H.keep fun a ha => fr a (by nums at ha ⊢; rw [num_DEV] at ha; omega), fun x => ?_, fun e => by omega, fun e ne => si fun z => ne ?_, fun _ => ⟨cl.2.2.1, cl.1⟩⟩)); all_goals simp only [k2, k4] at a3 w3
     rotate_left
     · have n4 : ¬ nat4 r 12 = 4 := by omega
       refine ld_zero fun j hj => ?_
@@ -457,7 +457,7 @@ theorem end_ok {c1 : Cpu} (A : At (r.drop 16) (p + 16) c) (H : Home c.mem) (M : 
   refine tell_ok fun c2 m2 => ?_
   have fr : ∀ (a : Nat), (a < Code.BUF ∨ (Code.V ≤ a ∧ a < Code.V + 184) ∨ (Code.V + 208 ≤ a ∧ a < Code.V + 12288) ∨ (Code.V + 13824 ≤ a ∧ a < Code.W + 0x1200018) ∨ Code.W + 0x1200020 ≤ a) → c2.mem a = c.mem a := fun a ha => by
     nums at ha; rw [m2, write_off _ _ _ _ (by rw [word_len]; nums; omega)]; exact h.same a (by nums; omega)
-  refine .now (.inr (.inr ⟨rfl, ?_, ?_, fun x => .inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨k, fun i hi => ?_, rfl, w⟩)))))), fun _ => ⟨fun z => ?_, v⟩, fun _ ne => si fun z => ne (by rw [m2, ld_same]; exact z)⟩))
+  refine .now (.inr (.inr ⟨rfl, ?_, ?_, fun x => .inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨k, fun i hi => ?_, rfl, w⟩)))))), fun _ => ⟨fun z => ?_, v⟩, fun _ ne => si fun z => ne (by rw [m2, ld_same]; exact z), fun e => by omega⟩))
   · exact A.spared fun a ha => fr a (by unfold Spared at ha; nums at ha ⊢; omega)
   · exact H.keep fun a ha => fr a (by nums at ha ⊢; rw [num_DEV] at ha; omega)
   · show c2.mem (Code.W + i) = view m i; rw [← M]; unfold Sys.CEL at hi; exact fr _ (by nums; omega)

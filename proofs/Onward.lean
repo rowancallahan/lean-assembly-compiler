@@ -202,7 +202,7 @@ theorem sectors_a {l z : UInt64} (hl : l.toNat = lowOf M d) (hz : z.toNat = perO
   · rw [← hl]; exact n8_poke (fun i hi => (g4 i hi).trans (value l i hi)) l.toNat_lt
   · rw [n8_same (m := t.mem) fun i h1 h2 => g3 i (by unfold CEL at h1 h2; omega)]; exact e
 /-- the limits as they stand on the disk come into force; nothing to write lies before the end of partition 1 -/
-theorem limits_stage (G : Good (ED M D B T R d) True NO D d s) (hf : n8 s.mem (CEL + 32) = 18) (q6 : d < 600) (hb : ∀ j, j < 512 → s.mem (BLK + j) = look (D (d % 4294967296) 1) j) (h5 : n8 s.mem (BLK + 528) = behind (D (d % 4294967296) 0)) (h6 : ∀ (j : Nat), j < 16 → s.mem (BLK + 544 + j) = M (0x1300040 + 48 * d + j)) : After (limits s.next []) s (Stage M B T R D) := by
+theorem limits_stage (G : Good (ED M D B T R d) True NO D d s) (hf : n8 s.mem (CEL + 32) = 18) (q6 : d < 600) (hb : ∀ j, j < 512 → s.mem (BLK + j) = look (D (d % 4294967296) 1) j) (h5 : n8 s.mem (BLK + 528) = behind (D (d % 4294967296) 0)) (h6 : ∀ (j : Nat), j < 16 → s.mem (BLK + 544 + j) = M (0x1300040 + 48 * d + j)) : After (limits s.next []) s (fun t => (Stage M B T R D t) ∧ (n8 t.mem (CEL + 72) = d)) := by
   have sh : ∀ j, j < 560 → look s.next (512 + j) = s.mem (BLK + j) := by intro j hj; rw [G.shown j (by unfold shows; rw [hf]; simp; omega)]; unfold shows; rw [hf]; simp
   have a : After [] s (I (ED M D B T R d) NO D d (fun m => ∀ j, j < 560 → m (BLK + j) = look s.next (512 + j))) := after_nil ⟨G.inv, fun j hj => (sh j hj).symm⟩
   have hd : d ≠ 4294967295 := by omega
@@ -240,7 +240,7 @@ theorem limits_stage (G : Good (ED M D B T R d) True NO D d s) (hf : n8 s.mem (C
     rotate_left
     · exact halt_a (say_a (any a))
     rename_i wh
-    refine after_mono (prompt_a (Z := False) (P := Any) (note_a (say_a k))) fun t h => .runs d _ h (G.inv.more.2.2.resolve_left hd).2 t3 (fun b hb => ?_) ?_ q6
+    refine after_mono (prompt_a (Z := False) (P := Any) (note_a (say_a k))) fun t h => ⟨.runs d _ h (G.inv.more.2.2.resolve_left hd).2 t3 (fun b hb => ?_) ?_ q6, h.inv.ours⟩
     rotate_left
     · have w := whole_of 9 _ _ _ _ _ (by omega) (beq_iff_eq.1 wh); rw [w1, w3] at w; have e : (table (look s.next) 528).write = _ := (congrArg Rights.write t1).symm; rw [e]; exact w
     replace hb : Sandbox.may (Rights.mk (spaces (l8 s.next 528).toNat s.next 544) (spaces (l8 s.next 536).toNat s.next 672)).write b := by rw [t1]; exact hb
@@ -355,7 +355,7 @@ theorem onward (hB' : B + 0x200000 < 18446744073709551616) (hR : R = T) (hr : R 
     · rw [m_13 ((c4 G).trans f)]; exact dev_stage G
     · rw [m_16 ((c4 G).trans f)]; exact disk_stage G
   | mark d G f hb => rw [m_14 ((c4 G).trans f)]; exact mark_stage G f hb
-  | limits d G f hd hb h5 h6 => rw [m_18 ((c4 G).trans f)]; exact limits_stage G f hd hb h5 h6
+  | limits d G f hd hb h5 h6 => rw [m_18 ((c4 G).trans f)]; exact after_mono (limits_stage G f hd hb h5 h6) fun t h => h.1
   | runs d L G o l b w q => exact after_mono (run_stage (fun m h => right_of hB' hR hr m h.1) G) fun t h => .runs d L h o l b w q
 end
 inductive Rounds : State → State → Prop where

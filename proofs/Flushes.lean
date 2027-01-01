@@ -91,7 +91,7 @@ theorem tell14 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Leads (Asked
   have fr : ∀ (a : Nat), (a < 2159018168 ∨ (2159018176 ≤ a ∧ a < 2159030272) ∨ (2159031808 ≤ a ∧ a < Code.W + 0x1200018) ∨ Code.W + 0x1200020 ≤ a) → c2.mem a = c.mem a := fun a ha => by
     nums at ha; rw [m2, write_off _ _ _ _ (by rw [word_len]; nums; omega)]; exact h.same a (by omega)
   have k := T.kind
-  refine .now (.inr (.inr ⟨rfl, T.at'.spared fun a ha => fr a (by unfold Spared at ha; nums at ha ⊢; omega), T.home.keep fun a ha => fr a (by nums at ha ⊢; rw [num_DEV] at ha; omega), fun x => .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨k, rfl, rfl, fun i hi => ?_⟩))))))))), fun e => by omega, fun e => by omega⟩))
+  refine .now (.inr (.inr ⟨rfl, T.at'.spared fun a ha => fr a (by unfold Spared at ha; nums at ha ⊢; omega), T.home.keep fun a ha => fr a (by nums at ha ⊢; rw [num_DEV] at ha; omega), fun x => .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨k, rfl, rfl, fun i hi => ?_⟩))))))))), fun e => by omega, fun e => by omega, fun e => by omega⟩))
   show c2.mem (Code.W + i) = view m i; rw [← T.mem]; unfold Sys.CEL at hi; exact fr _ (by nums; omega)
 /-- how a piece ends: the record is done; a call of the firmware, at label `n`; or one of the pieces `ex` is next. `Y`, `Z`: what more is known of the memory then -/
 def Out (r : List UInt8) (p : Nat) (m : Mem) (d : Disks) (c : Cpu) (n : Option Nat) (ex : List Nat) (Y Z : Mem → Prop) (l : List Ins) (c2 : Cpu) : Prop := (Asked r p m d d l c2) ∨

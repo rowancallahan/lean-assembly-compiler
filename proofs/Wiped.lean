@@ -35,7 +35,7 @@ theorem boss_ok (h : Got r p m c) (H : Home c.mem) (k : nat4 r 12 = 13) (lo : 0x
     rw [at_216]; apply does; unfold code216; walk []
     have fr : ∀ (a : Nat), (a < Code.W + Sys.BOS + nat4 r 4 ∨ Code.W + Sys.BOS + nat4 r 4 + nat4 r 8 ≤ a) → c3.mem a = c.mem a := fun a ha => by rw [m3]; exact write_off _ _ _ _ (by rw [slice_len]; omega)
     have bs : Sys.BOS = 536870912 := rfl
-    refine ⟨by decide +kernel, .now (.inr (.inr ⟨rfl, h.at'.spared fun a ha => fr a (.inl ?_), H.keep fun a ha => fr a (.inl ?_), fun x => .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨k, rfl, rfl, fun i hi => ?_, fun i hi => ?_⟩)))))))), fun e => by omega, fun e => by omega⟩))⟩
+    refine ⟨by decide +kernel, .now (.inr (.inr ⟨rfl, h.at'.spared fun a ha => fr a (.inl ?_), H.keep fun a ha => fr a (.inl ?_), fun x => .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨k, rfl, rfl, fun i hi => ?_, fun i hi => ?_⟩)))))))), fun e => by omega, fun e => by omega, fun e => by omega⟩))⟩
     · unfold Spared at ha; nums at ha ⊢; omega
     · nums at ha ⊢; rw [num_DEV] at ha; omega
     · show c3.mem (Code.W + i) = view m i; rw [← h.mem]; exact fr _ (by omega)
@@ -155,7 +155,7 @@ theorem wiped_ok (h : Got r p m c) (H : Home c.mem) (k : nat4 r 12 = 16) : Flow 
     · apply does; walk []; exact ⟨by decide +kernel, .now ⟨rfl, m6⟩⟩
     · rintro l c7 ⟨rfl, m7⟩
       have fr : ∀ (a : Nat), Stays16 e a → c7.mem a = c.mem a := fun a ha => by rw [m7]; exact keep a ha
-      refine .now ⟨.inr (.inr ⟨rfl, ?_, H.keep fun a ha => fr a ?_, fun x => .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨.inr (.inr k), ?_⟩))))))), fun e => by omega, fun e => by omega⟩), fun _ a ha => by rw [m7]; exact gone a ha⟩
+      refine .now ⟨.inr (.inr ⟨rfl, ?_, H.keep fun a ha => fr a ?_, fun x => .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨.inr (.inr k), ?_⟩))))))), fun e => by omega, fun e => by omega, fun e => by omega⟩), fun _ a ha => by rw [m7]; exact gone a ha⟩
       · subst he; refine ⟨?_, ?_, A.lo, A.hi, ?_, fun k hk => ?_⟩
         · rw [← A.ptr]; exact ld_congr fun i h1 h2 => fr i (by unfold Stays16; omega)
         · rw [← A.stop]; exact ld_congr fun i h1 h2 => fr i (by unfold Stays16; omega)

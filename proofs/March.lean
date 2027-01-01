@@ -17,17 +17,21 @@ open _root_.Code (Ins below atLeast equal unequal)
 variable [P : Progs] [F : Firm] {T : List Ins → Cpu → Prop} {d : Disks} {c : Cpu}
 /-- what is known of record 9: process `j`, whose context lies at `a`, has been in ring 3, from the memory of `s` to that of `t`; and the cell 14 is as before -/
 def Ring [F : Firm] (a : Nat) (s t : Sys.State) : Prop := ∃ (j : Nat), (j < 4) ∧ (a = Sys.PRC j) ∧ (Sys.Right s.mem j) ∧ (F.ring (Sys.PRC j) (Sys.TAB j) s.mem t.mem) ∧ (Sys.n8 t.mem (Sys.CEL + 112) = Sys.n8 s.mem (Sys.CEL + 112))
+/-- what is known of a record that is done: of 9 that, and of 4 that the disk is there, a whole one -/
+def Known [F : Firm] (k a : Nat) (s t : Sys.State) : Prop := (k = 9 → Ring a s t) ∧ (k = 4 → (a < F.disks) ∧ (F.whole a))
 /-- **at the head of the loop, some records after `s`**: whole rounds up to `t`, then the records `o` of the next one up to now; `o'` are still to come, the first one at `p` -/
 structure Head (s : Sys.State) (d : Disks) (c : Cpu) (t : Sys.State) (o o' : List UInt8) (p : Nat) : Prop where
   rounds : Sys.Rounds s t
   whole : Sys.m t.next = o ++ o'
   even : o.length % 16 = 0
-  tale : Sys.Sprung.Tale Ring o t ⟨view c.mem, d, t.next⟩
+  tale : Sys.Sprung.Tale Known o t ⟨view c.mem, d, t.next⟩
   at' : At o' p c
   home : Home c.mem
   place : p = Code.REC + o.length
   /-- if the round begins in phase 8, then a process has come back out of ring 3, and its context is the one that it left -/
-  back : Sys.phase t = 8 → Sys.Sprung.Sprung Ring t
+  back : Sys.phase t = 8 → Sys.Sprung.Sprung Known t
+  /-- once `sys` has settled on a disk, it is one that is there, a whole one -/
+  ours : Sys.Sprung.Settled t → (Sys.n8 t.mem (Sys.CEL + 72) < F.disks) ∧ (F.whole (Sys.n8 t.mem (Sys.CEL + 72)))
 theorem Head.done {s : Sys.State} {d : Disks} {c : Cpu} {t : Sys.State} {o o' : List UInt8} {p : Nat} (h : Head s d c t o o' p) : Sys.Exec o t ⟨view c.mem, d, t.next⟩ := h.tale.exec
 /-- the same, whatever the rest is -/
 def Between (s : Sys.State) (d : Disks) (c : Cpu) : Prop := ∃ (t : Sys.State) (o o' : List UInt8) (p : Nat), Head s d c t o o' p
@@ -81,10 +85,10 @@ theorem Home.own {m m' : Mem} (h : Home m) (o : Own m m') : Home m' := h.keep fu
   rw [num_DEV] at ha; unfold Own at o; nums at ha o; exact o a (by omega)
 /-- the record is done, and `sys` does not run: the next one -/
 theorem Head.next {s t : Sys.State} {o r : List UInt8} {p : Nat} {d' : Disks} {c' : Cpu} (h : Head s d c t o r p) (l : 16 ≤ r.length) (A : At (r.drop 16) (p + 16) c') (H : Home c'.mem)
-    (g : Sys.Obey (nat4 r 12) (nat4 r 0) (nat4 r 4) (nat4 r 8) ⟨view c.mem, d, t.next⟩ ⟨view c'.mem, d', t.next⟩) (rg : nat4 r 12 = 9 → Ring (nat4 r 0) ⟨view c.mem, d, t.next⟩ ⟨view c'.mem, d', t.next⟩) : Head s d' c' t (o ++ r.take 16) (r.drop 16) (p + 16) :=
+    (g : Sys.Obey (nat4 r 12) (nat4 r 0) (nat4 r 4) (nat4 r 8) ⟨view c.mem, d, t.next⟩ ⟨view c'.mem, d', t.next⟩) (rg : Known (nat4 r 12) (nat4 r 0) ⟨view c.mem, d, t.next⟩ ⟨view c'.mem, d', t.next⟩) : Head s d' c' t (o ++ r.take 16) (r.drop 16) (p + 16) :=
   have lc : (r.take 16).length = 16 := by rw [List.length_take]; omega
   ⟨h.rounds, by rw [h.whole, List.append_assoc, List.take_append_drop], by rw [List.length_append, lc]; have := h.even; omega,
-    .snoc h.tale lc (by rw [field_nat r 3 (by decide), field_nat r 0 (by decide), field_nat r 1 (by decide), field_nat r 2 (by decide)]; exact g) (by rw [field_nat r 3 (by decide), field_nat r 0 (by decide)]; exact rg), A, H, by rw [List.length_append, lc, h.place]; omega, h.back⟩
+    .snoc h.tale lc (by rw [field_nat r 3 (by decide), field_nat r 0 (by decide), field_nat r 1 (by decide), field_nat r 2 (by decide)]; exact g) (by rw [field_nat r 3 (by decide), field_nat r 0 (by decide)]; exact rg), A, H, by rw [List.length_append, lc, h.place]; omega, h.back, h.ours⟩
 /-- page tables that are right have no marks -/
 theorem right_clean {m : Sys.Mem} {j : Nat} (hj : j < 4) (R : Sys.Right m j) (i : Nat) (hi : i < 16384) : m (Sys.TAB j + i) &&& kept i = m (Sys.TAB j + i) := by
   obtain ⟨r1, r2, r3, _⟩ := R; have n := Sys.n8_lt m (Sys.CEL + 56)
@@ -108,7 +112,7 @@ theorem ring_step [S : Scope] [Z : Hist] {s t : Sys.State} {o r : List UInt8} {p
   · rintro _ d' l c' (e | ⟨e, A', H', rfl, q⟩)
     · exact .inl ⟨⟨.inl e.1, e.2.2.1.speaks⟩, e.2.1, .inl (.inl e.2.2.2)⟩
     · have g : Sys.Obey (nat4 r 12) (nat4 r 0) (nat4 r 4) (nat4 r 8) ⟨view c.mem, d', t.next⟩ ⟨view c'.mem, d', t.next⟩ := by rw [ea, eb] at q; rw [k, ea, eb]; exact box j _ hj _ _ q _ _
-      exact .inr ⟨e, l16, ⟨fun e => by omega, fun e => by omega, fun e => by omega⟩, .inl ⟨fun e => by omega, h.next l16 A' H' g fun _ => ⟨j, hj, ea, R, by rw [ea, eb] at q; exact q, ring_cell hj R (by rw [ea, eb] at q; exact box j 0 hj _ _ q d' [])⟩, g⟩⟩
+      exact .inr ⟨e, l16, ⟨fun e => by omega, fun e => by omega, fun e => by omega⟩, .inl ⟨fun e => by omega, h.next l16 A' H' g ⟨fun _ => ⟨j, hj, ea, R, by rw [ea, eb] at q; exact q, ring_cell hj R (by rw [ea, eb] at q; exact box j 0 hj _ _ q d' [])⟩, fun e => by omega⟩, g⟩⟩
 /-- `orders`, for the numbers that the base reads -/
 theorem Head.orders {s t : Sys.State} {o r : List UInt8} {p : Nat} (h : Head s d c t o r p) (b : Sys.Start s) (l16 : 16 ≤ r.length) : (nat4 r 12 = 11 → nat4 r 8 % 8 = 0) ∧ (nat4 r 12 = 13 → (0x8000 ≤ nat4 r 4) ∧ (nat4 r 4 + nat4 r 8 ≤ 0xA000)) ∧ (nat4 r 12 = 3 → nat4 r 0 = 0 → r.drop 16 = []) ∧
     (nat4 r 12 = 9 → ∃ (j : Nat), (j < 4) ∧ (nat4 r 0 = Sys.PRC j) ∧ (nat4 r 4 = Sys.TAB j) ∧ (Sys.Right (view c.mem) j)) := by
@@ -120,15 +124,15 @@ theorem Head.orders {s t : Sys.State} {o r : List UInt8} {p : Nat} (h : Head s d
 theorem Head.even' {s t : Sys.State} {o r : List UInt8} {p : Nat} (h : Head s d c t o r p) : r.length % 16 = 0 := by
   obtain ⟨l, e, _⟩ := Sys.m_made t.next; have := congrArg List.length (e.symm.trans h.whole); rw [Sys.records_length, List.length_append] at this; have := h.even; omega
 /-- `sys` runs: the round is over -/
-theorem Head.turn {s t : Sys.State} {o r : List UInt8} {p : Nat} {c' : Cpu} {y : List UInt8} (h : Head s d c t o r p) (b : Sys.Start s) (l16 : 16 ≤ r.length) (n9 : nat4 r 12 ≠ 9) (e : r.drop 16 = []) (g : Sys.Obey (nat4 r 12) (nat4 r 0) (nat4 r 4) (nat4 r 8) ⟨view c.mem, d, t.next⟩ ⟨view c'.mem, d, y⟩)
+theorem Head.turn {s t : Sys.State} {o r : List UInt8} {p : Nat} {c' : Cpu} {y : List UInt8} (h : Head s d c t o r p) (b : Sys.Start s) (l16 : 16 ≤ r.length) (n9 : nat4 r 12 ≠ 9 ∧ nat4 r 12 ≠ 4) (e : r.drop 16 = []) (g : Sys.Obey (nat4 r 12) (nat4 r 0) (nat4 r 4) (nat4 r 8) ⟨view c.mem, d, t.next⟩ ⟨view c'.mem, d, y⟩)
     (A : At (Sys.m y) Code.REC c') (H : Home c'.mem) : (Sys.Round t ⟨view c'.mem, d, y⟩) ∧ (Head s d c' ⟨view c'.mem, d, y⟩ [] (Sys.m y) Code.REC) := by
   have lc : (r.take 16).length = 16 := by rw [List.length_take]; omega
   have er : r.take 16 = r := List.take_of_length_le (List.drop_eq_nil_iff.1 e)
-  have x : Sys.Sprung.Tale Ring (o ++ r.take 16) t ⟨view c'.mem, d, y⟩ :=
-    .snoc h.tale lc (by rw [field_nat r 3 (by decide), field_nat r 0 (by decide), field_nat r 1 (by decide), field_nat r 2 (by decide)]; exact g) (by rw [field_nat r 3 (by decide)]; exact fun e => absurd e n9)
+  have x : Sys.Sprung.Tale Known (o ++ r.take 16) t ⟨view c'.mem, d, y⟩ :=
+    .snoc h.tale lc (by rw [field_nat r 3 (by decide), field_nat r 0 (by decide), field_nat r 1 (by decide), field_nat r 2 (by decide)]; exact g) (by rw [field_nat r 3 (by decide)]; exact ⟨fun e => absurd e n9.1, fun e => absurd e n9.2⟩)
   rw [er, ← h.whole] at x
   obtain ⟨_, _, _, _, G⟩ := (Sys.always h.rounds b).good
-  exact ⟨x.exec, .more h.rounds x.exec, (List.nil_append _).symm, rfl, .nil _, A, H, rfl, Sys.Sprung.sprung G (fun i v u hi ⟨_, _, _, _, _, k⟩ => k) x⟩
+  exact ⟨x.exec, .more h.rounds x.exec, (List.nil_append _).symm, rfl, .nil _, A, H, rfl, Sys.Sprung.sprung G (fun i v u hi q => by obtain ⟨_, _, _, _, _, k⟩ := q.1 rfl; exact k) x, Sys.Sprung.settled_on b.2.2.2 rfl b.2.2.1 (Sys.always h.rounds b) (fun a v u q => q.2 rfl) h.ours x⟩
 theorem no_kind (k : Nat) (h : ¬ ((k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 ∨ k = 6 ∨ k = 8 ∨ k = 9) ∨ (k = 10 ∨ k = 11 ∨ k = 12 ∨ k = 13 ∨ k = 14 ∨ k = 15 ∨ k = 16))) : ∀ q ∈ Code.kinds, q.1 ≠ k := by
   intro q hq e; subst e; exact h (by revert q; decide)
 /-- record 3 with a 0 gives `sys` another input: it does not leave each input as it is -/
@@ -148,24 +152,24 @@ theorem tread [S : Scope] [Z : Hist] {s t : Sys.State} {o r : List UInt8} {p : N
   have lc : (r.take 16).length = 16 := by rw [List.length_take]; omega
   obtain ⟨o11, o13, o3, o9⟩ := h.orders b l16
   have asked : ∀ [Hist] (d' : Disks) (l : List Ins) (c' : Cpu), Asked r p c.mem d d' l c' → nat4 r 12 ≠ 3 → nat4 r 12 ≠ 9 → Tread s t o r p c.mem d d' l c' := fun d' l c' u n3 n9 => by
-    rcases u with u | u | ⟨u, A', H', g, w, si⟩
+    rcases u with u | u | ⟨u, A', H', g, w, si, dk⟩
     · exact .inl ⟨⟨.inl u.1, u.2.2.1.speaks⟩, u.2.1, .inr (.inr (.inl u.2.2.2))⟩
     · exact .inl ⟨⟨.inr u.1, u.2.2.1.speaks⟩, u.2.1, .inr (.inr (.inr (.inl u.2.2.2)))⟩
-    · exact .inr ⟨u, l16, ⟨si, fun e => (w e).1, fun e => (w e).2 _ _⟩, .inl ⟨fun e => n3 e.1, h.next l16 A' H' (g _) fun e => absurd e n9, g _⟩⟩
+    · exact .inr ⟨u, l16, ⟨si, fun e => (w e).1, fun e => (w e).2 _ _⟩, .inl ⟨fun e => n3 e.1, h.next l16 A' H' (g _) ⟨fun e => absurd e n9, dk⟩, g _⟩⟩
   generalize hk : nat4 r 12 = k at *
   rcases Classical.em (k = 1 ∨ k = 2 ∨ k = 11) with q | q
   · refine .code (does_record A (by rw [hk]; rcases q with q | q | q <;> simp [q]; exact o11 q)) fun l c1 u => .now ?_
     rcases u with u | ⟨u, A', O', g⟩
     · exact .inl ⟨⟨.inl u.1, (H.own u.2.1).speaks⟩, rfl, .inl u.2.2⟩
-    · exact .inr ⟨u, l16, ⟨fun e => by omega, fun e => by omega, fun e => by omega⟩, .inl ⟨fun e => by omega, h.next l16 A' (H.own O') (g _ _) (by omega), g _ _⟩⟩
+    · exact .inr ⟨u, l16, ⟨fun e => by omega, fun e => by omega, fun e => by omega⟩, .inl ⟨fun e => by omega, h.next l16 A' (H.own O') (g _ _) ⟨fun e => by omega, fun e => by omega⟩, g _ _⟩⟩
   -- `sys` runs: a round is over
   rcases Classical.em (k = 3) with q3 | q3
   · refine .code (does_these A (.inr (.inr (.inl (hk.trans q3))))) fun l c1 u => .now ?_
     rcases u with (u | ⟨u, A', O', g⟩) | u | ⟨u, a0, A', O', g⟩
     · exact .inl ⟨⟨.inl u.1, (H.own u.2.1).speaks⟩, rfl, .inl u.2.2⟩
-    · exact .inr ⟨u, l16, ⟨fun e => by omega, fun e => by omega, fun e => by omega⟩, .inl ⟨fun e => by rw [e.1, e.2] at g; exact not_here g, h.next l16 A' (H.own O') (g _ _) (by omega), g _ _⟩⟩
+    · exact .inr ⟨u, l16, ⟨fun e => by omega, fun e => by omega, fun e => by omega⟩, .inl ⟨fun e => by rw [e.1, e.2] at g; exact not_here g, h.next l16 A' (H.own O') (g _ _) ⟨fun e => by omega, fun e => by omega⟩, g _ _⟩⟩
     · exact .inl ⟨⟨.inl u.1, (H.own u.2.1).speaks⟩, rfl, .inr (.inl u.2.2)⟩
-    · obtain ⟨x, y⟩ := h.turn b l16 (by omega) (o3 q3 a0) (g d t.next) A' (H.own O')
+    · obtain ⟨x, y⟩ := h.turn b l16 ⟨by omega, by omega⟩ (o3 q3 a0) (g d t.next) A' (H.own O')
       exact .inr ⟨u, l16, ⟨fun e => by omega, fun e => by omega, fun e => by omega⟩, .inr ⟨o3 q3 a0, _, g d t.next, x, y⟩⟩
   rcases Classical.em (k = 4 ∨ k = 15 ∨ k = 6) with q4 | q4
   · exact (does_disk A H (by rw [hk]; exact q4) (by rw [hk]; exact may) (by rw [hk]; exact put)).mono fun d' l c' u => asked d' l c' u (by omega) (by omega)
@@ -350,8 +354,11 @@ theorem first_step {m0 : Mem} (h : Ready m0 c) : Leads (fun l c' => (Over l c') 
   · have g := g d []; rw [k, a, b] at g; have := congrArg List.length (run_mem g).2; rw [slice_len] at this; exact absurd this (by decide)
   · exact .inl ⟨.inl u.1, (h.home.own u.2.1).speaks⟩
   · have g := g d []; rw [k, a, b] at g; obtain ⟨g1, _⟩ := run_mem g; rw [b] at A
-    refine .inr ⟨u, first_later h A, ⟨view c.mem, d, slice (view c.mem) 0 512⟩, [], Sys.m (slice (view c.mem) 0 512), Code.REC, .none _, (List.nil_append _).symm, rfl, ?_, A, h.home.own O, rfl, fun e => absurd ((Sys.start_phase (ready_start h (fun _ _ => []))).symm.trans e) (by decide)⟩
-    rw [g1]; exact .nil _
+    refine .inr ⟨u, first_later h A, ⟨view c.mem, d, slice (view c.mem) 0 512⟩, [], Sys.m (slice (view c.mem) 0 512), Code.REC, .none _, (List.nil_append _).symm, rfl, ?_, A, h.home.own O, rfl, fun e => absurd ((Sys.start_phase (ready_start h (fun _ _ => []))).symm.trans e) (by decide), fun e => ?_⟩
+    · rw [g1]; exact .nil _
+    · have p := Sys.start_phase (ready_start h d); rcases e with e | e
+      · exact absurd (p.symm.trans e) (by decide)
+      · exact absurd (.inl p) e
 theorem Begins.mono {T T' : List Ins → Cpu → Prop} {l : List Ins} {c : Cpu} (h : Begins T l c) (w : ∀ (l : List Ins) (c : Cpu), T l c → T' l c) : Begins T' l c := by
   induction h with
   | now h => exact .now (w _ _ h)
