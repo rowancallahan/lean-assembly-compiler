@@ -246,9 +246,9 @@ def trap (s : State U) (why : Cause) (n rip : Nat) (code : Option Nat) : Answer 
     let changed := g.ist ≠ 0 ∨ s.ring ≠ 0
     if changed ∧ (s.rights.tssLast < k + 7 ∨ !s.there (s.rights.tss + k) 8) then .unsaid
     else
-      let top := (if changed then s.read (s.rights.tss + k) else s.at'.rsp) / 16 * 16
+      let sp := if changed then s.read (s.rights.tss + k) else s.at'.rsp; let top := sp / 16 * 16
       let l := [s.at'.ss, s.at'.rsp, s.at'.flags, s.at'.cs, rip] ++ code.toList
-      if top < 48 ∨ !s.writable (top - 48) 48 then .unsaid
+      if !canonical sp ∨ top < 48 ∨ !s.writable (top - 48) 48 then .unsaid
       else
         let t := s.write (top - 8 * l.length) (l.reverse.flatMap bytes)      -- each number lies 8 bytes below the one before it
         .goes { t with at' := ⟨g.place, g.cs / 4 * 4, entered s.at'.flags, top - 8 * l.length, if s.ring = 0 then s.at'.ss else 0⟩ }

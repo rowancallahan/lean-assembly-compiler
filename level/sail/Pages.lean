@@ -108,11 +108,18 @@ theorem landing (e x : BitVec 64) (l : Nat) : ((e &&& 0xFFFFFFFFFF000#64 &&& mas
     have := BitVec.getLsbD_of_ge x j (by omega); simpa [BitVec.getLsbD] using this
 /-- what the lemma below says of level `l` -/
 def Finds (s : St) (n : Level.Mem) (phys tlo thi : Nat) (free : Nat → Nat → Bool) (x : BitVec 64) (l : Nat) : Prop :=
-  l ≤ 3 → ∀ (T r : BitVec 64) (p g : Level.Page), T.toNat < 2 ^ 52 → Level.closed phys tlo thi free n (l + 1) T.toNat p = true → Level.walk n (l + 1) T.toNat x.toNat p = some g →
-    ∃ q r' d, (Ends s.tables x l T r q r' d) ∧ (q.toNat = g.place) ∧ (g.place < 2 ^ 53)
+  l ≤ 3 → ∀ (T r : BitVec 64) (p g : Level.Page), T.toNat < 2 ^ 52 → (p.write = true → BitVec.access r 1 = 1#1) → Level.closed phys tlo thi free n (l + 1) T.toNat p = true → Level.walk n (l + 1) T.toNat x.toNat p = some g →
+    ∃ q r' d, (Ends s.tables x l T r q r' d) ∧ (q.toNat = g.place) ∧ (g.place < 2 ^ 53) ∧ (g.write = true → (BitVec.access r' 1 = 1#1) ∧ (d = true))
+theorem one_right (r e : BitVec 64) (w : Bool) (h : w = true → BitVec.access r 1 = 1#1) (g : (w && Level.bit 1 e.toNat) = true) : BitVec.access (combine_rights r e) 1 = 1#1 := by
+  rw [Bool.and_eq_true] at g
+  have a := h g.1; rw [access_eq _ _ (by omega)] at a
+  rw [access_eq _ _ (by omega)]
+  have b := g.2
+  rw [bit_eq] at a b ⊢
+  simp only [combine_rights, BitVec.getLsbD_or, BitVec.getLsbD_and, a, b]; decide
 theorem walk_step {s : St} {n : Level.Mem} (h : Same s.mem n) (b : s.regs .has_page1gb = true) {phys tlo thi : Nat} {free : Nat → Nat → Bool} (hp : phys ≤ 39) (x : BitVec 64) (l : Nat)
     (ih : ∀ k, l = k + 1 → Finds s n phys tlo thi free x k) : Finds s n phys tlo thi free x l := by
-  intro hl T r p g ht c w
+  intro hl T r p g ht wr c w
   have bl := bits_lt (12 + 9 * l) 9 x.toNat
   have e0 : (s.tables.at x l T).toNat = Level.word n (T.toNat + Level.bits (12 + 9 * l) 9 x.toNat * 8) := by
     have := index x T l hl ht
@@ -132,7 +139,12 @@ theorem walk_step {s : St} {n : Level.Mem} (h : Same s.mem n) (b : s.regs .has_p
       have pg := Ends.page (m := s.tables) (x := x) l T r (by rw [he]; exact g1) (by rw [he]; exact g2)
       rw [he] at pg
       cases w
-      refine ⟨_, _, _, pg, landing e x l, ?_⟩
+      have dd : (Level.bit 1 e.toNat && p.write) = true → Level.bit 6 e.toNat = true := fun z => by
+        have := (Bool.and_eq_true _ _ ▸ c).1
+        rw [Bool.and_comm] at z
+        simp only [Level.quiet, z, Bool.and_eq_true, Bool.or_eq_true, Bool.not_true, Bool.false_eq_true, false_or] at this
+        exact this.1.1.1.2
+      refine ⟨_, _, _, pg, landing e x l, ?_, fun z => ⟨one_right r e p.write wr z, by rw [beq_iff_eq, access_eq _ _ (by omega)]; exact dd (by rw [Bool.and_comm]; exact z)⟩⟩
       have := bits_lt 0 52 e.toNat
       have := Nat.div_mul_le_self (Level.bits 0 52 e.toNat) (2 ^ (12 + 9 * l))
       have := Nat.mod_lt x.toNat (Nat.two_pow_pos (12 + 9 * l))
@@ -145,7 +157,7 @@ theorem walk_step {s : St} {n : Level.Mem} (h : Same s.mem n) (b : s.regs .has_p
       obtain ⟨k, rfl⟩ : ∃ k, l = k + 1 := ⟨l - 1, by omega⟩
       have t : (e &&& 0xFFFFFFFFFF000#64).toNat = Level.bits 12 40 e.toNat * 4096 := field e
       have lt : (e &&& 0xFFFFFFFFFF000#64).toNat < 2 ^ 52 := by have := bits_lt 12 40 e.toNat; omega
-      obtain ⟨q, r', d, en, eq, le⟩ := ih k rfl (by omega) (e &&& 0xFFFFFFFFFF000#64) (combine_rights r e) _ g lt (by rw [t]; exact c.2) (by rw [t]; exact w)
+      obtain ⟨q, r', d, en, eq, le⟩ := ih k rfl (by omega) (e &&& 0xFFFFFFFFFF000#64) (combine_rights r e) _ g lt (one_right r e p.write wr) (by rw [t]; exact c.2) (by rw [t]; exact w)
       exact ⟨q, r', d, Ends.next k T r q r' d (by rw [he]; exact g1) (by rw [he]; exact g2) (by rw [he]; exact en), eq, le⟩
   · simp [h0] at w
 theorem walk_ends {s : St} {n : Level.Mem} (h : Same s.mem n) (b : s.regs .has_page1gb = true) {phys tlo thi : Nat} {free : Nat → Nat → Bool} (hp : phys ≤ 39) (x : BitVec 64) :

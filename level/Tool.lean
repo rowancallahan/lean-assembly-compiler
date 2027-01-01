@@ -175,7 +175,7 @@ theorem tool_good {s : State U} (T : Tables p s.mem) (Gs : Gates w s.mem) (R : P
   · unfold line; rw [r2]; exact (seg 3 (by decide) (by decide)).trans (show used 0x00cff2000000ffff = _ by decide)
   · unfold line; rw [r2]; exact (seg 4 (by decide) (by decide)).trans (show used 0x00affa000000ffff = _ by decide)
   · rw [r6, ft.read (by decide)]; exact (word_congr (m := m') (a := w.tss + 4) fun i hi => by rw [Nat.add_assoc]; exact g2 (4 + i) (by omega)).trans (Gat.task_state hs L).2
-  · show (w.stack % 16 = 0) ∧ (48 ≤ w.stack) ∧ (w.stack ≤ 2 ^ 64) ∧ (w.stubs + 4096 ≤ 2 ^ 47); omega
+  · show (w.stack % 16 = 0) ∧ (48 ≤ w.stack) ∧ (w.stack < 2 ^ 47) ∧ (w.stubs + 4096 ≤ 2 ^ 47); omega
   · show (p.boss ≤ w.gdt) ∧ (w.gdt + 56 ≤ p.boss + 2097152) ∧ (p.boss ≤ w.idt) ∧ (w.idt + 4096 ≤ p.boss + 2097152) ∧ (p.boss ≤ w.tss) ∧ (w.tss + 104 ≤ p.boss + 2097152) ∧ (p.boss ≤ w.stack - 48) ∧ (w.stack - 48 + 48 ≤ p.boss + 2097152) ∧ (p.boss ≤ w.stubs) ∧ (w.stubs + 4096 ≤ p.boss + 2097152); omega
   · show (w.stack - 48 + 48 ≤ p.tables ∨ p.tables + 16384 ≤ w.stack - 48) ∧ (w.stack - 48 + 48 ≤ w.gdt ∨ w.gdt + 56 ≤ w.stack - 48) ∧ (w.stack - 48 + 48 ≤ w.stubs ∨ w.stubs + 4096 ≤ w.stack - 48); omega
 /-- **Without the marks it is not**, for no places: the processor would write into the very first entry -/

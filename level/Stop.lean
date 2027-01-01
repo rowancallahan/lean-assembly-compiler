@@ -54,8 +54,9 @@ theorem trap_ring0 (M : Moment W o s) {n rip : Nat} {code : Option Nat} (hn : n 
     obtain ⟨p, p1, _, p3, _⟩ := M.ready.ident.here _ (b3.2 (s.at'.rsp / 16 * 16 - 48 + i) (by omega) (by omega)).1; rw [p1]; exact p3
   unfold trap; simp only [G.gates n hn, e2, t1, G.code, nm, c1, c2, c3, c4, c5, c6, M.ring, can]
   rw [ite_eq_right (by omega)]; simp only [Nat.reduceMul, Nat.reduceDiv, Nat.reduceAdd, ne_eq, reduceCtorEq, not_true_eq_false, not_false_eq_true, Bool.not_true, Bool.false_eq_true, ite_false, false_and, and_false, or_false, false_or, t2]
+  have t6 : canonical s.at'.rsp = true := by have := G.round.2.2.1; unfold canonical; simp; omega
   have five : 1 + (1 + (1 + (1 + (1 + code.toList.length)))) = 5 + code.toList.length := by omega
-  simp [State.write, pushed]; simp [t4, show ¬ s.at'.rsp / 16 * 16 < 48 by omega, Nat.add_comm, Nat.add_left_comm, five]
+  simp [State.write, pushed]; simp [t4, t6, show ¬ s.at'.rsp / 16 * 16 < 48 by omega, Nat.add_comm, Nat.add_left_comm, five]
 /-- **an NMI (or 8, or 18) in our code**, at any moment of it: the machine goes to the loop and stays there; nothing has changed in memory but in the 224 bytes below the end of our stack, and there only between `S - 224` and where rsp was -/
 theorem stop_inside (M : Moment W o s) {n rip : Nat} {code : Option Nat} (st : stops n = true) :
     ∃ t, (trap s .other n rip code = .goes t) ∧ (Halted o n t) ∧ (∀ (q : Nat), (q < o.stack - 224 ∨ s.at'.rsp ≤ q) → t.mem q = s.mem q) := by

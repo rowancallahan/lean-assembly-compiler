@@ -14,7 +14,7 @@ theorem ptc_in (r : Register) (x : RegisterType r) (c : List ptc_entry) (h : r â
 
 def St.gpr (s : St) (i : Nat) (x : BitVec 64) : St := s.set .GPR (vectorUpdate (s.regs .GPR) i x)
 /-- registers that say nothing about the tables -/
-def free (r : Register) : Bool := match r with | .GPR | .SegReg | .SegCache | .next_rip | .CF | .PF | .AF | .ZF | .SF | .TF | .IF_flag | .DF | .OF | .IOPL | .NT | .AC_flag | .ID | .RF | .VIF | .VIP => true | _ => false
+def free (r : Register) : Bool := match r with | .GPR | .SegReg | .SegCache | .next_rip | .CF | .PF | .AF | .ZF | .SF | .TF | .IF_flag | .DF | .OF | .IOPL | .NT | .AC_flag | .ID | .RF | .VIF | .VIP | .RIP | .sw_return_rip | .cur_cpl => true | _ => false
 theorem Sit.set (h : Sit m s) (r : Register) (x : RegisterType r) (f : free r = true) : Sit m (s.set r x) := by
   have t (q : Register) (hq : free q = false) : (s.set r x).regs q = s.regs q := other _ _ _ (by rintro rfl; rw [f] at hq; cases hq)
   have p := h.plain

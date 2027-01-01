@@ -38,7 +38,7 @@ structure Good (o : Ours) (s : State U) : Prop where
   task : s.read (s.rights.tss + 4) = o.stack
   ends : (s.rights.gdtLast = 55) ∧ (s.rights.idtLast = 4095) ∧ (s.rights.tssLast = 103)
   switches : (s.rights.cr0 = 0x80010035) ∧ (s.rights.cr4 = 0x24) ∧ (s.rights.efer = 0xD00) ∧ (s.rights.sysenter = 0) ∧ (s.rights.ldt = 0) ∧ (s.rights.dr7 = 0x400) ∧ (s.rights.phys = o.phys)
-  round : (o.stack % 16 = 0) ∧ (48 ≤ o.stack) ∧ (o.stack ≤ 2 ^ 64) ∧ (o.stubs + 4096 ≤ 2 ^ 47)
+  round : (o.stack % 16 = 0) ∧ (48 ≤ o.stack) ∧ (o.stack < 2 ^ 47) ∧ (o.stubs + 4096 ≤ 2 ^ 47)
   inside : (o.lo ≤ o.gdtAt) ∧ (o.gdtAt + 56 ≤ o.hi) ∧ (o.lo ≤ o.idtAt) ∧ (o.idtAt + 4096 ≤ o.hi) ∧ (o.lo ≤ o.tssAt) ∧ (o.tssAt + 104 ≤ o.hi) ∧ (o.lo ≤ o.stackAt) ∧ (o.stackAt + 48 ≤ o.hi) ∧ (o.lo ≤ o.stubsAt) ∧ (o.stubsAt + 4096 ≤ o.hi)
   apart : (o.stackAt + 48 ≤ o.tlo ∨ o.thi ≤ o.stackAt) ∧ (o.stackAt + 48 ≤ o.gdtAt ∨ o.gdtAt + 56 ≤ o.stackAt) ∧ (o.stackAt + 48 ≤ o.stubsAt ∨ o.stubsAt + 4096 ≤ o.stackAt)
   pen : s.writable (o.stack - 48) 48 = true
@@ -183,10 +183,11 @@ theorem trap_good {s : State U} (G : Good o s) (r : s.ring = 3) (why : Cause) (n
   have t3 : s.there (s.rights.tss + 4) 8 = true := G.tss.there (by decide)
   have t4 := G.pen
   have t5 := G.task
+  have t6 : canonical o.stack = true := by have := G.round.2.2.1; unfold canonical; simp; omega
   unfold trap; simp only [G.gates n hn, e2, t1, G.code, nm, c1, c2, c3, c4, c5, c6, r, can]
   rw [ite_eq_right (by omega)]; simp only [Nat.reduceMul, Nat.reduceDiv, Nat.reduceAdd, ne_eq, reduceCtorEq, not_true_eq_false, not_false_eq_true, Bool.not_true, Bool.false_eq_true, ite_false, false_and, and_false, or_false, false_or, ite_eq_right ga, t2]
   have five : 1 + (1 + (1 + (1 + (1 + code.toList.length)))) = 5 + code.toList.length := by omega
-  simp [State.write, pushed, e3]; simp [t3, t5, top, t4, Nat.not_lt.2 k2, Nat.add_comm, Nat.add_left_comm, five]
+  simp [State.write, pushed, e3]; simp [t3, t5, t6, top, t4, Nat.not_lt.2 k2, Nat.add_comm, Nat.add_left_comm, five]
 theorem entered_nt (f : Nat) : bit 14 (entered f) = false := by
   unfold entered bit; rw [← Nat.testBit_eq_decide_div_mod_eq, Nat.testBit_and, show Nat.testBit 0x3CBCFF 14 = false by decide, Bool.and_false]
 theorem entered_off (f : Nat) : bit 9 (entered f) = false := by

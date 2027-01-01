@@ -70,7 +70,7 @@ theorem number_at {t : St} {ip : BitVec 64} {l : Level.State U} (h : Shows t ip 
   · rename_i k
     have f : t.tables.first.toNat = Level.bits 12 40 l.rights.cr3 * 4096 := by rw [h.cr3]; exact field _
     rw [← f] at hg c
-    obtain ⟨q, r, d, e, eq, lt⟩ := walk_ends h.mem big hp x 3 (by omega) t.tables.first all_rights _ g (by rw [f]; have := bits_lt 12 40 l.rights.cr3; omega) c hg
+    obtain ⟨q, r, d, e, eq, lt, _⟩ := walk_ends h.mem big hp x 3 (by omega) t.tables.first all_rights _ g (by rw [f]; have := bits_lt 12 40 l.rights.cr3; omega) (fun _ => by decide) c hg
     refine ⟨(canon_iff x).2 k, q, r, d, e, ?_⟩
     rw [word_eq h.mem q (by omega)]
     have n (i : Nat) (hi : i < 8) : l.mem (q.toNat + i) = ((Level.translate l.mem l.rights.cr3 (x.toNat + i)).map fun p => l.mem p.place).getD 0 := by
