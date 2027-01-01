@@ -55,7 +55,12 @@ def bad (x : List UInt8) (k : UInt64) (o : List UInt8) : List UInt8 := prompt x 
 -- a command has ended: before the prompt all that was written must be on the disk, so that a power cut later can damage nothing of it. In the next round we see what the disk says, 0: it is done; then the prompt comes back. On a disk in the old IDE mode nothing was written
 def leave (x : List UInt8) (o : List UInt8) : List UInt8 := nxt x 19 0 0 (rcd x 14 (g x 9) 0 0 o)
 def quit (x : List UInt8) (k : UInt64) (o : List UInt8) : List UInt8 := leave x (say x k 0 12 o)
-def settled (x : List UInt8) (o : List UInt8) : List UInt8 := prompt x (if g x 3 == 0 || g x 25 == 1 then o else say x 22 0 12 o)
+-- what was typed and nobody has asked for is thrown away, before a program begins and before the prompt is back: 50 ms, in which the firmware fetches what is still on its way, and then 256 looks. Else a program could get a person to type a line and end in the middle of it, and the rest would stand at the prompt as a command; or a line meant for the prompt would go to a program
+def looks : Nat → List UInt8 → List UInt8 → List UInt8
+  | 0, x, o => o
+  | n + 1, x, o => looks n x (rcd x 12 0 0 0 o)
+def empty (x : List UInt8) (o : List UInt8) : List UInt8 := looks 255 x (rcd x 12 1 0 0 o)
+def settled (x : List UInt8) (o : List UInt8) : List UInt8 := prompt x (empty x (if g x 3 == 0 || g x 25 == 1 then o else say x 22 0 12 o))
 def key (x : List UInt8) (o : List UInt8) : List UInt8 :=
   let k := g x 2;
   let n := g x 12;
@@ -159,7 +164,7 @@ def file : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UI
        else file n x p (s + 1) (j - 1) (a + 512) e (cp x (bLK x) a (if e - a < 512 then e - a else 512) (load x (g x 17 + s) o)))
     else o
 def program (x : List UInt8) (o : List UInt8) : List UInt8 :=
-  if 1048576 < b4 x 514 || 256 < g x 19 then halt x o else begin' x 0 (g x 19) (ce x 16 0 (ce x 15 0 (cp x (wRD x + g x 18) (mEM x 0 + 0x200000) (g x 19) (file 8192 x 518 0 0 (mEM x 0) (mEM x 0 + b4 x 514) (zer x (mEM x 0) 0x4000000 o)))))
+  if 1048576 < b4 x 514 || 256 < g x 19 then halt x o else begin' x 0 (g x 19) (ce x 16 0 (ce x 15 0 (cp x (wRD x + g x 18) (mEM x 0 + 0x200000) (g x 19) (file 8192 x 518 0 0 (mEM x 0) (mEM x 0 + b4 x 514) (zer x (mEM x 0) 0x4000000 (empty x o))))))
 /- ---- the checks -/
 -- is block b in one of the k spaces from p on?
 def may : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
