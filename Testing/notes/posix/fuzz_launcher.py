@@ -51,6 +51,9 @@ for k in range(N):
     # wc pads to 7 places when an operand is not a regular file; we only know that it could not be read
     if tool == "wc" and "d" in ops and a.stdout.split() == b.stdout.split():
         b = subprocess.CompletedProcess(b.args, b.returncode, a.stdout, b.stderr)
+    # nl: before a line without number GNU writes blanks of the width of number and separator; the standard writes none
+    if tool == "nl":
+        b = subprocess.CompletedProcess(b.args, b.returncode, b"".join(b"\n" if l == b" " * 7 + b"\n" else l for l in b.stdout.splitlines(True)), b.stderr)
     status = a.returncode == b.returncode if tool in EXACT else (a.returncode == 0) == (b.returncode == 0)
     silent = a.returncode > (1 if tool in EXACT else 0) and not a.stderr and not (tool == "grep" and "-s" in opts)
     if a.stdout != b.stdout or not status or silent:

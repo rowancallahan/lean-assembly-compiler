@@ -96,6 +96,7 @@ c("expand", "-t", "5000", "t"); c("expand", "-t", "2,4", "t"); c("unexpand", "-t
 for o in ("-c", "-C", "-n", "-f", "-d", "-i", "-b", "-m", "-cu"): c("sort", o, "a"); c("sort", o, "n")
 c("sort", "-c", "a", "b")
 for k in (["-k", "2"], ["-k2,2n"], ["-t", ":", "-k2"], ["-k", "1.2,1.3"], ["-k0"], ["-t", "ab"]): c("sort", *k, "n")
+c("nl", "-h", "a", "-b", "a", i=b"\\\\:\\\\:\\\\:\nh\n\\\\:\\\\:\nb\n"); c("nl", "-n", "rz", "-w", "3", "a"); c("nl", "-l", "2", "-b", "a", i=b"\n\n\n\n"); c("nl", "-d", "ab", i=b"x\nabab\ny\n")
 c("basename", "--", "a/b"); c("dirname", "--", "a/b"); c("echo", "--", "a")
 
 # Most tools here read stdin only. The cases above that give such a tool one file are run a second way, with the file's
@@ -137,7 +138,15 @@ def show(tool, args, i):
 # operating system (files to write or to look at, time, terminal); the sheets mark such lines with SYSTEM. TEXT: we do what the
 # standard says and the real one does not; the sheet quotes the sentence
 SYSTEM = [r"sort -o .*", r".*\| sort -o .*", r"(.*\| )?tee [^-|>].*", r"dd of=.*", r"test -[efdrs] .*", r"(.*\| )?cal( -Z)?", r"diff -r .*", r"sed 'w out' .*"]
-TEXT = []
+# nl: "<empty> When line numbers are suppressed for a portion of the page; the <separator> is also suppressed" (GNU writes
+# blanks), and "Line numbering shall be reset at the start of each logical page" (GNU also resets at body and footer). A case
+# counts here if ours writes what nlmodel.py, the model of the text, writes
+MODEL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../programs/cli/nlmodel.py")
+def by_the_text(tool, args, i, ours):
+    if tool != "nl" or not i or "|>" in args:      # the model reads stdin: only cases that give it
+        return False
+    m = subprocess.run([sys.executable, MODEL, *args], input=i, capture_output=True, env=ENV, timeout=20)
+    return (m.returncode, m.stdout) == ours
 
 assert os.path.isfile(os.path.join(out, "nanobox"))
 total, differ = 0, []
@@ -159,10 +168,10 @@ for tool, args, i in C:
     if ao != bo: what.append(f"stdout ours {ao[:40]!r}{'..' if len(ao) > 40 else ''}, real {bo[:40]!r}{'..' if len(bo) > 40 else ''}")
     if be and not ae and b != 0: what.append("real says why on stderr, ours is silent")
     if a != b or ao != bo:
-        differ.append((tool, show(tool, args, i), "; ".join(what)))
+        differ.append((tool, show(tool, args, i), "; ".join(what), by_the_text(tool, args, i, (a, ao))))
 count = {"open": 0, "SYSTEM": 0, "TEXT": 0}
-for t, cmd, what in differ:
-    mark = next((name for name, pats in (("SYSTEM", SYSTEM), ("TEXT", TEXT)) if any(re.fullmatch(p, cmd) for p in pats)), "open")
+for t, cmd, what, text in differ:
+    mark = "TEXT" if text else "SYSTEM" if any(re.fullmatch(p, cmd) for p in SYSTEM) else "open"
     count[mark] += 1
     print(f"{t}\t{cmd}\t{what}" + (f"\t{mark}" if mark != "open" else ""))
 print(f"{total} cases compared, {len(differ)} differ in status or stdout: {count['open']} open, {count['SYSTEM']} wait for the OS, {count['TEXT']} by the text of the standard", file=sys.stderr)

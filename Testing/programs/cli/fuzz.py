@@ -130,8 +130,18 @@ def _(): return R.choice([[], [], ["-s"], ["-l"], ["-l"], ["-l", "-s"], ["-Q"]])
 def _():
     a = some("-s") + (val("-d", R.choice(["", "x", ",;", ", :-", "\\t|", "\\n", "a\\\\b", "\\0", "\\0x", "ab\\"])) if R.random() < .5 else [])
     return a + ["-"] * R.choice([0, 0, 0, 1, 2, 3]), [data() for _ in range(R.choice([1, 2, 2, 3, 5, 12]))], data()
-@tool("nl")
-def _(): return bad(sum(some(val("-b", R.choice("atn")), val("-w", R.choice(["1", "2", "6", "11"])), val("-s", R.choice([":", "", "ab "])), val("-v", R.choice(["0", "5", "98", "99999"])), val("-i", R.choice(["1", "0", "7"]))), [])), [], data()
+@tool("nl", lambda a, f: ["python3", os.path.join(H, "nlmodel.py")] + a)
+def _():
+    a = []
+    for c, values in (("b", "atnx"), ("h", "atn"), ("f", "atn")): a += val("-" + c, R.choice(values)) if R.random() < .35 else []
+    for o, values in (("-d", ["ab", "a", "\\:", "", "abc", "::"]), ("-l", ["1", "2", "3", "0", "x"]), ("-n", ["ln", "rn", "rz", "rz", "xx", "r"]), ("-w", ["1", "2", "6", "11", "0"]),
+                      ("-s", [":", "", " ab "]), ("-v", ["0", "5", "98", "99999"]), ("-i", ["1", "0", "7"])):
+        if R.random() < .25: a += val(o, R.choice(values))
+    a += ["-p"] * (R.random() < .15)
+    d = "\\:"
+    if "-d" in a: d = (a[a.index("-d") + 1] + ":")[:2]
+    if R.random() < .5: return bad(a, ["-Q"]), [], "".join(R.choice([d * 3 + "\n", d * 2 + "\n", d + "\n", d * 4 + "\n", d[:1] + "\n", "\n", "\n", "x\n", "ab c\n", " \n"]) for _ in range(R.randrange(12))).encode()
+    return bad(a, ["-Q"]), [], data()
 @tool("true", lambda a, f: ["/bin/true"] + a)
 def _(): return [], [], b""
 @tool("false", lambda a, f: ["/bin/false"] + a)
