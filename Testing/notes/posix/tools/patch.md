@@ -8,7 +8,7 @@ Theorem: `patch_correct`, `patch_undoes_diff`. Page read up to APPLICATION USAGE
 - OPEN `-e` ed scripts. `diff -e a b | patch -o - a`. middle
 - OPEN `-R`. `patch -R -o - b < p`. small
 - OPEN `-N` and noticing an already applied patch. `patch -N -o - b < p`. middle
-- OPEN `-l` blanks match blanks. small
+- DONE `-l`: a run of blanks in the patch fits any run of blanks in the file; lines that stay are written as the file has them. `patch_correct`
 - OPEN `-D define`. middle
 - OPEN several patches for the file in one input. `cat p p | patch -o - a` must apply both (ours 1). middle
 - OPEN all lines of a patch indented by the same blanks. `sed 's/^/  /' p | patch -o - a` (ours 2). small

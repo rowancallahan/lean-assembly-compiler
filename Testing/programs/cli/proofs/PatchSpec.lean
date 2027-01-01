@@ -1,4 +1,4 @@
--- uses: Cuts Chars Opts Number Files
+-- uses: Collapse Cuts Chars Opts Number Files
 /-! ## How a patch is read
 First its lines. A line `\ No newline at end of file` takes the newline from the one in front of it -/
 def joined : List Line → List Line
@@ -59,35 +59,37 @@ def unfit : UInt8 × List UInt8 := (1, [])
 /-- a last line without a newline: nothing can come behind it -/
 def Open (o : List UInt8) : Prop := o ≠ [] ∧ o.getLast? ≠ some 10
 instance (o : List UInt8) : Decidable (Open o) := inferInstanceAs (Decidable (_ ∧ _))
+/-- what is compared of a line: with -l (`loose`) every run of blanks counts as one -/
+def asRead (loose : Bool) (l : Line) : Line := if loose then collapse l else l
 /-- Line by line through the patch. `F`: the lines of the file that are still to come, `i`: how many are behind us; `g`, `c`, `s`: what the piece still has to bring, as in `Piece`; `o`: the new text so far -/
-def applied (unified : Bool) : List Line → List Line → Nat → Nat → Nat → Bool → List UInt8 → UInt8 × List UInt8
+def applied (unified loose : Bool) : List Line → List Line → Nat → Nat → Nat → Bool → List UInt8 → UInt8 × List UInt8
   | [], F, _, g, c, _, o => if g ≠ 0 ∨ c ≠ 0 then broken else if Open o ∧ F ≠ [] then unfit else (0, o ++ F.flatten)
   | l :: t, F, i, g, c, s, o =>
     if g = 0 ∧ c = 0 then match pieceLine unified l with
       | none => broken
       | some h =>
         if h.before < i ∨ F.length < h.before - i ∨ Open o ∧ i < h.before then unfit else
-        applied unified t (F.drop (h.before - i)) h.before h.gone h.come h.between (o ++ (F.take (h.before - i)).flatten)
-    else if g = 0 ∧ s then if after (text "---\n") l = none then broken else applied unified t F i g c false o
+        applied unified loose t (F.drop (h.before - i)) h.before h.gone h.come h.between (o ++ (F.take (h.before - i)).flatten)
+    else if g = 0 ∧ s then if after (text "---\n") l = none then broken else applied unified loose t F i g c false o
     else match signed unified l with
       | none => broken
       | some (k, b) =>
         if b = [] then broken else  -- an empty line has at least its newline
-        if k = 43 then if c = 0 ∨ !unified ∧ g ≠ 0 then broken else if Open o then unfit else applied unified t F i g (c - 1) s (o ++ b) else
+        if k = 43 then if c = 0 ∨ !unified ∧ g ≠ 0 then broken else if Open o then unfit else applied unified loose t F i g (c - 1) s (o ++ b) else
         if g = 0 ∨ k = 32 ∧ c = 0 then broken else
-        if F.head? ≠ some b ∨ k = 32 ∧ Open o then unfit else
-        applied unified t F.tail (i + 1) (g - 1) (if k = 32 then c - 1 else c) s (if k = 32 then o ++ b else o)
+        if F.head?.map (asRead loose) ≠ some (asRead loose b) ∨ k = 32 ∧ Open o then unfit else
+        applied unified loose t F.tail (i + 1) (g - 1) (if k = 32 then c - 1 else c) s (if k = 32 then o ++ F.headD [] else o)
 /-- The lines before the first piece are passed over, but none that looks like a damaged piece: with `@`, `<` or `>` in front. `u`, `n`: the unified and the normal form are allowed -/
 def firstPiece (u n : Bool) : List Line → Option (Bool × List Line)
   | [] => none
   | l :: t => if u ∧ unifiedLine l ≠ none then some (true, l :: t) else if n ∧ normalLine l ≠ none then some (false, l :: t) else
     if l.head? = some 64 ∨ l.head? = some 60 ∨ l.head? = some 62 then none else firstPiece u n t
 /-- the file `f` as the patch `p` wants it -/
-def patched (u n : Bool) (f p : List UInt8) : UInt8 × List UInt8 :=
+def patched (u n loose : Bool) (f p : List UInt8) : UInt8 × List UInt8 :=
   if p = [] then (0, f) else if p.getLast? ≠ some 10 then broken else match firstPiece u n (joined (cuts p)) with
     | none => broken
-    | some (unified, t) => applied unified t (cuts f) 0 0 0 false []
-/-- the options: 110 `n`, 111 `o`, 115 `s`, 117 `u`. `-o -` must be there -/
-def spec (args files : List (List UInt8)) (inp : List UInt8) : UInt8 × List UInt8 := match options [110, 115, 117] [111] [] args with
-  | some (l, [_]) => if valueOf 111 l ≠ some [45] ∨ has 117 l ∧ has 110 l then broken else patched (!has 110 l) (!has 117 l) (files.getD 0 []) inp
+    | some (unified, t) => applied unified loose t (cuts f) 0 0 0 false []
+/-- the options: 108 `l`, 110 `n`, 111 `o`, 115 `s`, 117 `u`. `-o -` must be there -/
+def spec (args files : List (List UInt8)) (inp : List UInt8) : UInt8 × List UInt8 := match options [110, 115, 117, 108] [111] [] args with
+  | some (l, [_]) => if valueOf 111 l ≠ some [45] ∨ has 117 l ∧ has 110 l then broken else patched (!has 110 l) (!has 117 l) (has 108 l) (files.getD 0 []) inp
   | _ => broken

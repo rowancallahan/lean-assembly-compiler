@@ -630,7 +630,7 @@ def hurt(p):  # a patch with a mistake
     else: l = [R.choice([b"diff a b", b"Index: x", b"", b"--- 1d0", b"\\ x", b"*** a"])] + l
     return b"\n".join(l)
 def patch_ok(a, names, fs, i, me):
-    if me[1] == 2: return me[0] == b"" and (HURT[0] or a != [x for x in a if x in ("-o", "-", "-s", "-n", "-u")] or "-n" in a and b"\n@@" in i or "-u" in a and b"\n@@" not in i)
+    if me[1] == 2: return me[0] == b"" and (HURT[0] or a != [x for x in a if x in ("-o", "-", "-s", "-n", "-u", "-l")] or "-n" in a and b"\n@@" in i or "-u" in a and b"\n@@" not in i)
     p = subprocess.run(["patch", "-F0", "--binary", "-f", "--verbose"] + [x for x in a if x != "-s"] + names, input=i, capture_output=True, env=E, timeout=4, cwd=os.path.dirname(names[0])); said = p.stdout[len(me[0]):] + p.stderr
     if me[1] == 1: return me[0] == b"" and (p.returncode > 0 or b"offset" in said or HURT[0] or b"\n\\" in i or fs[0][-1:] != b"\n")
     if b"offset" in said and b"@@" not in i: return False  # without context there is only one place
@@ -638,6 +638,11 @@ def patch_ok(a, names, fs, i, me):
 HURT = [False, b""]
 @tool("patch", lambda a, f: ["env", "-C", os.path.dirname(f[0]), "patch", "-F0", "--binary", "-f"] + a + f)
 def _():
+    if R.random() < .15:  # -l: the file's runs of blanks are other than the patch's
+        a, b = blanky(); k = R.choice([["--normal"], ["-u"]])
+        with tempfile.TemporaryDirectory() as d: p = subprocess.run(["diff", "-a"] + k + files(d, [a, b]), capture_output=True, env=E).stdout
+        HURT[:] = [False, None]
+        return ["-l", "-o", "-"], [re.sub(rb"(?<=[ab])[ \t]+(?=[ab])", lambda m: R.choice([b" ", b"\t", b"  \t"]), a) if R.random() < .8 else a], p
     a, b = near(R.choice([0, 1, 3, 6, 12, 40])); k = R.choice([["--normal"], ["--normal"], ["-u"], ["-U0"], ["-U1"]])
     with tempfile.TemporaryDirectory() as d: p = subprocess.run(["diff", "-a"] + k + files(d, [a, b]), capture_output=True, env=E).stdout
     HURT[:] = [R.random() < .4, b]

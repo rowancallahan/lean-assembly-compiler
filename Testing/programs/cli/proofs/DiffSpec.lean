@@ -1,4 +1,4 @@
--- uses: Cuts Opts NumOpt Print Say Files Same
+-- uses: Collapse Cuts Opts NumOpt Print Say Files Same
 /-! ## What a difference is -/
 /-- a step of a way from one text to another: a line stays, or some lines are taken away and others are put in their place -/
 inductive Step where
@@ -26,17 +26,6 @@ def tidy : List Step → Prop
   | .keep _ _ :: s => tidy s
   | .swap d a :: s => (d ≠ [] ∨ a ≠ []) ∧ (s = [] ∨ ∃ l m t, s = .keep l m :: t) ∧ tidy s
 def isSpace (c : UInt8) : Bool := c == 32 || 9 ≤ c && c ≤ 13
-def isBlank (c : UInt8) : Bool := c == 32 || c == 9
-theorem dropWhile_le {A : Type} (p : A → Bool) (l : List A) : (l.dropWhile p).length ≤ l.length := by
-  induction l with | nil => exact Nat.le_refl _ | cons a l ih => rw [List.dropWhile_cons]; split; simp; omega; exact Nat.le_refl _
-/-- every run of blanks as one space -/
-def collapse : Line → Line
-  | [] => []
-  | c :: l => if isBlank c then 32 :: collapse (l.dropWhile isBlank) else c :: collapse l
-termination_by l => l.length
-decreasing_by
-  · have := dropWhile_le isBlank l; simp; omega
-  · simp
 /-- what is compared: the line; with -b without the white space at its end and with every run of blanks as one space -/
 def key (b : Bool) (l : Line) : Line := if b then collapse (l.reverse.dropWhile isSpace).reverse else l
 /-- the two lines of every step that stays are equal under `K` -/

@@ -1,8 +1,8 @@
--- uses: PatchRead
+-- uses: PatchRead Alike
 def ends (r : UInt8 × List UInt8) : List UInt8 := r.2 ++ [r.1]
 /-- **the loop does what `applied` says** -/
-theorem run_eq {x : List UInt8} {d e k : UInt64} (u : Bool) (hk : (k == 1) = u) (n : Nat) : ∀ (f p i g c s : UInt64) (o P F : List UInt8) (S : Bool), Seg x p e P → Seg x f d F → 0 < p.toNat → 0 < f.toNat → P.length < n → o.length + P.length + F.length < 2 ^ 32 →
-    i.toNat + (cuts F).length < 2 ^ 41 → s = (if S then 1 else 0) → run n x d e k f p i g c s o = ends (applied u (joined (cuts P)) (cuts F) i.toNat g.toNat c.toNat S o) := by
+theorem run_eq {x : List UInt8} {d e k lf : UInt64} (u lo : Bool) (hk : (k == 1) = u) (hl : (lf == 1) = lo) (n : Nat) : ∀ (f p i g c s : UInt64) (o P F : List UInt8) (S : Bool), Seg x p e P → Seg x f d F → 0 < p.toNat → 0 < f.toNat → P.length < n → o.length + P.length + F.length < 2 ^ 32 →
+    i.toNat + (cuts F).length < 2 ^ 41 → s = (if S then 1 else 0) → run n x d e k lf f p i g c s o = ends (applied u lo (joined (cuts P)) (cuts F) i.toNat g.toNat c.toNat S o) := by
   induction n with
   | zero => intro f p i g c s o P F S _ _ _ _ h; omega
   | succ n ih =>
@@ -19,7 +19,7 @@ theorem run_eq {x : List UInt8} {d e k : UInt64} (u : Bool) (hk : (k == 1) = u) 
     by_cases hP : P = []
     · subst hP
       rw [if_pos (by simp)]
-      show _ = ends (applied u [] _ _ _ _ _ _)
+      show _ = ends (applied u lo [] _ _ _ _ _ _)
       rw [applied]
       have c1 : (g != 0 || c != 0) = decide (g.toNat ≠ 0 ∨ c.toNat ≠ 0) := by rw [bne, bne, zero_nat, zero_nat, Bool.eq_iff_iff]; simp
       have c2 : (q == 1 && f != d) = decide (Open o ∧ cuts F ≠ []) := by rw [op, bne, eq_end hf, Bool.eq_iff_iff]; simp [cF]
@@ -129,19 +129,23 @@ theorem run_eq {x : List UInt8} {d e k : UInt64} (u : Bool) (hk : (k == 1) = u) 
     have fl := b1.le; have fl2 := b2.le; have fl3 := hf.le
     have i1 : (i + 1).toNat = i.toNat + 1 := by rw [add_nat _ _ (by simp; omega)]; rfl
     rw [b3, List.length_cons] at hi
-    rw [b3, same_seg b1 a4, List.head?_cons, List.tail_cons]
-    by_cases ab : a = b
-    · subst ab
-      rw [show (if a = a then 1 else 0 : UInt64) = 1 from if_pos rfl]
+    have cmp : (if lf == 1 then alike 1099511627776 x f v y.r w.z else same (len' x) x f v y.r w.z) = (if asRead lo a = asRead lo b then 1 else 0 : UInt64) := by
+      rw [hl, asRead, asRead]
+      cases lo
+      · simp only [Bool.false_eq_true, if_false]; exact same_seg b1 a4
+      · simp only [if_true]; exact alike_eq 1099511627776 _ _ _ _ b1 a4 (by omega)
+    rw [b3, cmp, List.head?_cons, List.tail_cons, Option.map_some]
+    by_cases ab : asRead lo a = asRead lo b
+    · rw [show (if asRead lo a = asRead lo b then 1 else 0 : UInt64) = 1 from if_pos ab]
       have c2 : (decide (F = []) || (1 : UInt64) == 0) = false := by simp [hF]
       simp only [c2, Bool.false_eq_true, if_false]
-      have c3 : (decide (t = 32) && decide (Open o)) = decide (some a ≠ some a ∨ t = 32 ∧ Open o) := by rw [Bool.eq_iff_iff]; simp
+      have c3 : (decide (t = 32) && decide (Open o)) = decide (some (asRead lo a) ≠ some (asRead lo b) ∨ t = 32 ∧ Open o) := by rw [Bool.eq_iff_iff]; simp [ab]
       simp only [c3, decide_eq_true_eq]
-      by_cases q4 : some a ≠ some a ∨ t = 32 ∧ Open o
+      by_cases q4 : some (asRead lo a) ≠ some (asRead lo b) ∨ t = 32 ∧ Open o
       · rw [if_pos q4, if_pos q4]; rfl
       rw [if_neg q4, if_neg q4]
       by_cases t3 : t = 32
-      · simp only [if_pos t3]
+      · simp only [if_pos t3, List.headD_cons]
         rw [copy_all b1, ih v w.j (i + 1) (g - 1) (c - 1) s (o ++ a) P' F' S r2 b2 (by omega) (by omega) (by omega) (by rw [List.length_append]; omega) (by omega) hs, i1, g1, cn (fun z => q3 (.inr ⟨t3, z⟩))]
       · simp only [if_neg t3]
         rw [ih v w.j (i + 1) (g - 1) c s o P' F' S r2 b2 (by omega) (by omega) (by omega) (by omega) (by omega) hs, i1, g1]
