@@ -112,8 +112,8 @@ inductive Reach (I : Image) (v : Driver) (blocks : UInt64) (x : Mc) : Mc → Pro
   | more (y z : Mc) : Reach I v blocks x y → Step I v blocks y z → Reach I v blocks x z
 
 /-- ASSUMED, the one link to nano: its code for Box/Program.lean, called at `decide` with an input
-as built here, returns the bytes that the Lean function `m` gives; and the call is deterministic and
-until it first comes back to `ra` the program counter stays in decide's code.
+as built here, returns the bytes that the Lean function `m` gives; the call is deterministic, and
+until it first comes back to `ra` it can always step and the program counter stays in decide's code.
 The premises are those of nano's `StartCorrect`, but for one: nano's theorem has ONE memory region,
 from 0x80000000; here the one region begins at 0, because box.S writes the timer. -/
 def NanoDoes (I : Image) : Prop :=
@@ -127,7 +127,9 @@ def NanoDoes (I : Image) : Prop :=
     Holds s I.inbuf.toNat (encode u p) →
     ∃ k s', Steps k s s' ∧
       (∀ j t, j ≤ k → Steps j s t → (j = k → t = s') ∧
-        (j < k → ∃ c, pc t = some c ∧ I.decide.toNat ≤ c.toNat ∧ c.toNat < I.decideEnd.toNat)) ∧
+        (j < k → (∃ c, pc t = some c ∧ I.decide.toNat ≤ c.toNat ∧ c.toNat < I.decideEnd.toNat) ∧
+          /- there is a next state, and it does not depend on `try_step`'s two arguments -/
+          ∃ t', ∀ n w, try_step n w t = .ok false t')) ∧
       Returns s s' ∧ reg s' 10 = 0 ∧ reg s' 11 = 24 ∧
       Holds s' I.outbuf.toNat (_root_.m (encode u p)) ∧
       SameOutside s s' [(I.outbuf.toNat, I.outbuf.toNat + 64), (I.work.toNat, I.workTop.toNat)]

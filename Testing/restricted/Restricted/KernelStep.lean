@@ -240,6 +240,102 @@ theorem step_mtvec {s : St} {pc w i} (own : Own s) (a : At s pc w i) (v : BitVec
     show ((next s pc).regs.insert .mtvec v).get? .mtvec = some v
     simp [Std.ExtDHashMap.get?_insert]
 
+theorem one_ms {s t : St} {m m' : BitVec 64} {pc n : BitVec 64} {w : BitVec 32} {i : instruction}
+    (own : Own s) (h : Mach s m) (c : Code s pc w) (hpc : s.regs.get? .PC = some pc)
+    (decode : ∀ u, Mach u m → ext_decode w u = .ok i u) (plain : is_lpad_instruction i = false)
+    (exec : execute i (next s pc) = .ok (.Retire_Success ()) t)
+    (mie : _get_Mstatus_MIE m' = 0#1) (mprv : _get_Mstatus_MPRV m' = 0#1)
+    (sxl : _get_Mstatus_SXL m' = 2#2) (new : t.regs.get? .mstatus = some m')
+    (frame : ∀ r, r ∉ xregs → r ≠ .nextPC → r ≠ .mstatus → t.regs.get? r = (next s pc).regs.get? r)
+    (hn : t.regs.get? .nextPC = some n) (present : Proven.xpresent t.regs) :
+    ∃ t', try_step 0 false s = .ok false t' ∧ After s t' n (xval t.regs) t.mem .mstatus ∧
+      ∀ r, r ≠ .PC → r ≠ .minstret → t'.regs.get? r = t.regs.get? r := by
+  have keep : ∀ r, r ∉ xregs → r ≠ .nextPC → r ≠ .minstret_increment → r ≠ .mstatus →
+      t.regs.get? r = s.regs.get? r := fun r h1 h2 h3 h4 => by
+    rw [frame r h1 h2 h4]
+    unfold next
+    rw [show ∀ (m : Proven.Regs), (m.insert .nextPC (BitVec.addInt pc 4)).get? r = m.get? r from
+      fun m => get_put m _ _ _ (fun e => h2 e.symm)]
+    exact get_put _ _ _ _ (fun e => h3 e.symm)
+  have hh : t.regs.get? .hart_state = some (.HART_ACTIVE ()) :=
+    (keep _ (by decide) (by decide) (by decide) (by decide)).trans h.hart
+  obtain ⟨r, hr⟩ := h.minstret
+  have hm : t.regs.get? .minstret = some r := (keep _ (by decide) (by decide) (by decide) (by decide)).trans hr
+  have hi : t.regs.get? .minstret_increment = some true := by
+    rw [frame _ (by decide) (by decide) (by decide)]
+    unfold next
+    simp [Std.ExtDHashMap.get?_insert]
+  have st := step_way h c hpc decode plain exec hh hn hm hi
+  refine ⟨_, st, ?_, fun q h1 h2 => by
+    show ((t.regs.insert .PC n).insert .minstret (r + 1)).get? q = _
+    rw [get_put _ _ _ _ (fun e => h2 e.symm), get_put _ _ _ _ (fun e => h1 e.symm)]⟩
+  have fr : ∀ q, q ∉ xregs → q ≠ .PC → q ≠ .nextPC → q ≠ .minstret → q ≠ .minstret_increment →
+      q ≠ .mstatus → ((t.regs.insert .PC n).insert .minstret (r + 1)).get? q = s.regs.get? q :=
+    fun q h1 h2 h3 h4 h5 h6 => by
+      rw [get_put _ _ _ _ (fun e => h4 e.symm), get_put _ _ _ _ (fun e => h2 e.symm)]
+      exact keep q h1 h3 h5 h6
+  have f := fun q (a : q ∉ xregs ∧ q ≠ .PC ∧ q ≠ .nextPC ∧ q ≠ .minstret ∧
+      q ≠ .minstret_increment ∧ q ≠ .mstatus) =>
+    fr q a.1 a.2.1 a.2.2.1 a.2.2.2.1 a.2.2.2.2.1 a.2.2.2.2.2
+  refine ⟨?_, fun j => ?_, rfl, fr, ?_⟩
+  · show ((t.regs.insert .PC n).insert .minstret (r + 1)).get? .PC = some n
+    rw [get_put _ _ _ _ (by decide)]
+    simp [Std.ExtDHashMap.get?_insert]
+  · show xval ((t.regs.insert .PC n).insert .minstret (r + 1)) j = xval t.regs j
+    rw [Proven.xval_insert_other (by decide), Proven.xval_insert_other (by decide)]
+  have npc : ((t.regs.insert .PC n).insert .minstret (r + 1)).get? .nextPC = some n := by
+    rw [get_put _ _ _ _ (by decide), get_put _ _ _ _ (by decide)]; exact hn
+  have mi : ((t.regs.insert .PC n).insert .minstret (r + 1)).get? .minstret = some (r + 1) := by
+    simp [Std.ExtDHashMap.get?_insert]
+  have xs : Proven.xpresent ((t.regs.insert .PC n).insert .minstret (r + 1)) :=
+    Proven.xpresent_insert (Proven.xpresent_insert present)
+  have ms : ((t.regs.insert .PC n).insert .minstret (r + 1)).get? .mstatus = some m' := by
+    rw [get_put _ _ _ _ (by decide), get_put _ _ _ _ (by decide)]; exact new
+  refine ⟨⟨m', ?_⟩, ?_, ?_, ⟨n, npc⟩⟩
+  · exact
+      { priv := (f .cur_privilege (by decide)).trans h.priv
+        hart := (f .hart_state (by decide)).trans h.hart
+        misa := (f .misa (by decide)).trans h.misa
+        mstatus := ms
+        mie0 := mie, mprv := mprv, sxl := sxl
+        mcountinhibit := (f .mcountinhibit (by decide)).trans h.mcountinhibit
+        minstretcfg := (f .minstretcfg (by decide)).trans h.minstretcfg
+        minstret := ⟨_, mi⟩
+        mideleg := still (f .mideleg (by decide)) h.mideleg
+        mip := still (f .mip (by decide)) h.mip
+        mie := still (f .mie (by decide)) h.mie
+        sig_meip := still (f .sig_meip (by decide)) h.sig_meip
+        sig_seip := still (f .sig_seip (by decide)) h.sig_seip
+        elp := (f .elp (by decide)).trans h.elp
+        mseccfg := (f .mseccfg (by decide)).trans h.mseccfg
+        htif := (f .htif_tohost_base (by decide)).trans h.htif
+        pma := (f .pma_regions (by decide)).trans h.pma
+        xs := xs }
+  · obtain ⟨c0, hc, z⟩ := own.off
+    exact ⟨c0, (f .pmpcfg_n (by decide)).trans hc, z⟩
+  · exact still (f .pmpaddr_n (by decide)) own.pa
+
+/-- `csrw mstatus, zero` -/
+theorem step_mstatus {s : St} {pc w} (own : Own s) (a : At s pc w (csrw 0x300#12 0#5)) {m}
+    (h : Mach s m) :
+    ∃ t, try_step 0 false s = .ok false t ∧
+      After s t (BitVec.addInt pc 4) (xval s.regs) s.mem .mstatus ∧
+      t.regs.get? .mstatus = some (m &&& keptMask) := by
+  have hu := mach_next h pc
+  obtain ⟨x, z, ex⟩ := exec_csrw_mstatus hu 0#5 (by rfl)
+  have new : ((next s pc).regs.insert .mstatus x).get? .mstatus = some x := by
+    simp [Std.ExtDHashMap.get?_insert]
+  obtain ⟨t, st, af, same⟩ := one_ms own h a.code a.here (a.decode m) a.plain ex z.mie z.mprv
+    (z.sxl.trans h.sxl) new (n := BitVec.addInt pc 4)
+    (fun r _ _ hm => get_put _ _ _ _ (fun e => hm e.symm))
+    (by show ((next s pc).regs.insert .mstatus x).get? .nextPC = _
+        rw [get_put _ _ _ _ (by decide)]; exact next_npc s pc)
+    (Proven.xpresent_insert (next_xs h.xs pc))
+  refine ⟨t, st, ⟨af.pc, fun j => (af.x j).trans ?_, af.mem, af.frame, af.own⟩, ?_⟩
+  · show xval ((next s pc).regs.insert .mstatus x) j = _
+    rw [Proven.xval_insert_other (by decide), next_x]
+  · rw [same .mstatus (by decide) (by decide), ← z.eq]; exact new
+
 /-- an instruction word of the system, if the system's code is still in memory -/
 theorem code_at {s : St} (own : Own s) (loaded : ∀ c ∈ image.code, s.mem[c.1]? = some c.2)
     (k : Nat) (hk : k < kernelText.length) (long : isRVC ((kernelText[k]).setWidth 16) = false) :
