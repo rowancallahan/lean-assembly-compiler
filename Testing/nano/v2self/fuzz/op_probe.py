@@ -28,8 +28,19 @@ OTHER = ["let c := -5; c + a", "let c := ~~~0; f c a", "~~~rd (put [] (-a)) 0", 
 # the names: every operator, both spellings; the operands of a shift by name
 NAMES = ["add", "sub", "mul", "div", "mod", "land", "lor", "xor", "shiftLeft", "shiftRight"]
 for o in NAMES:
-    MUST += [f"UInt64.{o} a b", f"UInt64.{o} (UInt64.{o} b 3) (a + 1)", f"~~~UInt64.{o} a b", f"-UInt64.{o} a (-b) * 3", f"f (UInt64.{o} a b) (UInt64.{o} b a)", f"UInt64.{o} b a + UInt64.{o} a 67 * 3", f"UInt64.{o} a 1 + UInt64.{o} b 2",
-      f"if UInt64.{o} a b < UInt64.{o} b a {C}", f"let k : UInt64 := 7; UInt64.{o} a b + k", f"let k : UInt64 := 7; UInt64.{o} a k"]
+    MUST += [f"UInt64.{o} a b", f"UInt64.{o} (UInt64.{o} b 3) (a + 1)", f"~~~UInt64.{o} a b", f"-UInt64.{o} a (-b) * 3", f"f (UInt64.{o} a b) (UInt64.{o} b a)",
+      f"let k : UInt64 := 7; UInt64.{o} a b + k", f"let k : UInt64 := 7; UInt64.{o} a k"]
+    # 2027-01-01: `UInt64.shiftLeft`/`shiftRight` rewrite to `( A OP B &&& M )` (M = 2^64-1) like the other 8 names, but a
+    # shift's own M then stands inside the same operator tree as the OUTER `+`'s M when these three forms nest a second
+    # named call or a `<` beside it, and NUM_RULE.md refuses a numeral to the left of a shift in one tree: refused now,
+    # accepted before (FE_UNARY.md's "Open" trade-off table has this exact row).  Safe (a narrowing), not a hole; the
+    # other 8 names are unaffected (only a shift's own M interacts with NUM_RULE.md this way).  On keep_round1_nat4
+    # (coordinator, 2027-01-01) these same three forms are ACCEPTED AGAIN: Nat arithmetic's own numeral handling doesn't
+    # hit the same tree-shape restriction, so the table's answer genuinely differs by branch, not by mistake on either.
+    if o in ("shiftLeft", "shiftRight"):
+        OTHER += [f"UInt64.{o} b a + UInt64.{o} a 67 * 3", f"UInt64.{o} a 1 + UInt64.{o} b 2", f"if UInt64.{o} a b < UInt64.{o} b a {C}"]
+    else:
+        MUST += [f"UInt64.{o} b a + UInt64.{o} a 67 * 3", f"UInt64.{o} a 1 + UInt64.{o} b 2", f"if UInt64.{o} a b < UInt64.{o} b a {C}"]
     # `a.add b`: rejected (nano has no cheap mark for "the receiver has its type now"); never accepted with another value
     OTHER += [f"let k := 7; UInt64.{o} a b + k", f"let k := 7; UInt64.{o} a k",   # refused without the type (NUM_RULE.md)
       f"a.{o} b", f"a.{o} b + 1", f"let c := 5; c.{o} 3", f"let c := 5; a + c.{o} 7"]
