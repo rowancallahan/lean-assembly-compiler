@@ -1,4 +1,4 @@
-# Attacks and ways to more rights: what to design against
+# Defense and safety: design notes
 
 Notes for later, nothing here is to be built now (owner, 2027-01-01). Goal: safe by design, so that a whole kind of attack has no place, instead of one repair after another.
 How it was made: web searches on 2027-01-01, read as summaries (the pages of MITRE and seL4 themselves could not be opened from here), and our own SANDBOX.md and ASSUMPTIONS.md on keep_round1_sandbox. Lines marked (G) are general knowledge without a source looked up.
