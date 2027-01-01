@@ -79,6 +79,13 @@ static void fill_polygon(const FillOp *f, const Xform *t, uint8_t *rgb, int w, i
             if (!inside) continue;
             int xa = (int)floor(xs[i].x + 0.5);
             int xb = (int)floor(xs[i + 1].x + 0.5);
+            /* A genuinely non-empty span (xs[i+1].x > xs[i].x) must paint at
+             * least one pixel -- without this, a stroke thinner than a pixel
+             * (common: a 0.8px-wide glyph stem at typical screen DPI) rounds
+             * both edges to the same pixel boundary and vanishes everywhere
+             * along its length, not just on an unlucky row, since a straight
+             * vertical edge has the same x on every scanline it touches. */
+            if (xb <= xa) xb = xa + 1;
             if (xa < 0) xa = 0;
             if (xb > w) xb = w;
             for (int x = xa; x < xb; x++) put_px(rgb, w, h, x, y, f->r, f->g, f->b);

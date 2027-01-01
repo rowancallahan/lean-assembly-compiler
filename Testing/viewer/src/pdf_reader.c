@@ -17,9 +17,11 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include <stdio.h>
 
 #define STBI_NO_STDIO
 #include "../third_party/stb_image.h"
+#include "type1.h"
 
 /* ---------------- safety limits ---------------- */
 #define MAX_OBJECTS 200000          /* distinct object numbers we'll resolve */
@@ -917,6 +919,9 @@ typedef struct {
     double *widths; int nwidths;
     double default_width;
     double missing_width;
+    Type1Font *t1; /* NULL if no embedded Type1 outline available */
+    T1Outline *glyph_cache[256]; /* lazily filled, indexed by char code */
+    int glyph_tried[256];
 } FontInfo;
 
 /* minimal font-info cache keyed by the Font dict's PdfObj pointer (stable
@@ -953,6 +958,22 @@ static FontInfo *get_font_info(PdfCtx *ctx, PdfObj *font, int depth) {
         if (fdesc) {
             PdfObj *mw = resolve(ctx, dict_get(fdesc, "MissingWidth"), depth);
             if (mw) fi.default_width = mw->num;
+            PdfObj *ff1 = resolve(ctx, dict_get(fdesc, "FontFile"), depth);
+            if (ff1 && ff1->type == PO_STREAM) {
+                size_t declen = 0;
+                uint8_t *dec = decode_stream(ctx, ff1, &declen, depth);
+                if (dec) {
+                    double l1 = num_or(ctx, ff1, "Length1", -1, depth);
+                    double l2 = num_or(ctx, ff1, "Length2", -1, depth);
+                    fi.t1 = type1_parse(dec, declen, (int)l1, (int)l2);
+                    free(dec);
+                    if (!fi.t1) skip_note("type1-parse-failed");
+                }
+            } else if (dict_get(fdesc, "FontFile2")) {
+                skip_note("truetype-font");
+            } else if (dict_get(fdesc, "FontFile3")) {
+                skip_note("cff-or-type1c-font");
+            }
         }
     }
     if (g_font_cache_n < MAX_FONT_CACHE) {
@@ -1186,6 +1207,56 @@ static void draw_form_xobject(ExecCtx *ec, PdfObj *xobj, GState gs) {
     ec->resources = saved_res;
 }
 
+/* Returns the real glyph outline for `code` if this font has an embedded
+ * Type1 program and the code maps to a glyph in it, building and caching
+ * it on first use. NULL if there is no such outline (caller should then
+ * fall back to a box, or draw nothing for whitespace). */
+static T1Outline *get_glyph_outline_cached(FontInfo *fi, int code) {
+    if (!fi->t1 || code < 0 || code > 255) return NULL;
+    if (fi->glyph_tried[code]) return fi->glyph_cache[code];
+    fi->glyph_tried[code] = 1;
+    const char *name = fi->t1->encoding[code];
+    if (!name) return NULL;
+    T1Outline o;
+    if (type1_get_glyph_outline(fi->t1, name, &o) != 0 || o.ncontours == 0) {
+        type1_free_outline(&o);
+        return NULL;
+    }
+    T1Outline *copy = (T1Outline *)malloc(sizeof(T1Outline));
+    *copy = o;
+    fi->glyph_cache[code] = copy;
+    return copy;
+}
+
+/* Draws one glyph's real outline, transformed by the font matrix (glyph
+ * space -> 1-em text space) and then by `trm` (text space -> device). */
+static void draw_glyph_outline(ExecCtx *ec, Type1Font *t1, T1Outline *o, Mat trm,
+                                double r, double g, double b) {
+    Mat fm = { t1->font_matrix[0], t1->font_matrix[1], t1->font_matrix[2],
+               t1->font_matrix[3], t1->font_matrix[4], t1->font_matrix[5] };
+    Mat full = mat_mul(fm, trm);
+    FillOp fo; memset(&fo, 0, sizeof(fo));
+    fo.r = (uint8_t)(r * 255 + 0.5); fo.g = (uint8_t)(g * 255 + 0.5); fo.b = (uint8_t)(b * 255 + 0.5);
+    fo.evenodd = 0;
+    fo.subs = (SubPath *)calloc((size_t)o->ncontours, sizeof(SubPath));
+    fo.nsubs = 0;
+    for (int i = 0; i < o->ncontours; i++) {
+        int n = o->contours[i].n;
+        if (n < 2) continue;
+        DPoint *pts = (DPoint *)malloc(sizeof(DPoint) * (size_t)n);
+        for (int j = 0; j < n; j++) {
+            double dx, dy; mat_apply(full, o->contours[i].pts[j].x, o->contours[i].pts[j].y, &dx, &dy);
+            emit_pt_device(ec, dx, dy, &pts[j]);
+        }
+        fo.subs[fo.nsubs].pts = pts;
+        fo.subs[fo.nsubs].npts = n;
+        fo.nsubs++;
+    }
+    if (fo.nsubs == 0) { free(fo.subs); return; }
+    DrawOp op; op.type = DRAW_FILL; op.u.fill = fo;
+    drawlist_push(ec->dl, op);
+}
+
 static void show_text(ExecCtx *ec, GState *gs, Mat *Tm, const uint8_t *s, int slen) {
     if (!gs->font) { skip_note("text-no-font"); return; }
     FontInfo *fi = get_font_info(ec->ctx, gs->font, ec->depth);
@@ -1196,15 +1267,23 @@ static void show_text(ExecCtx *ec, GState *gs, Mat *Tm, const uint8_t *s, int sl
         if (!is_space && w0 > 0.0005 && gs->Tr != 3 /* invisible */) {
             Mat scale = { gs->Tfs * gs->Tz, 0, 0, gs->Tfs, 0, gs->Trise };
             Mat trm = mat_mul(scale, mat_mul(*Tm, gs->ctm));
-            double bx0 = 0.08 * w0, bx1 = w0 * 0.86;
-            double by0 = 0.0, by1 = 0.62;
-            PathBuilder pb; path_reset(&pb);
-            path_moveto(&pb, bx0, by0);
-            path_lineto(&pb, bx1, by0);
-            path_lineto(&pb, bx1, by1);
-            path_lineto(&pb, bx0, by1);
-            path_to_fillop(ec, &pb, trm, gs->fill_r, gs->fill_g, gs->fill_b, 0);
-            path_free(&pb);
+            T1Outline *outline = get_glyph_outline_cached(fi, code);
+            if (outline) {
+                draw_glyph_outline(ec, fi->t1, outline, trm, gs->fill_r, gs->fill_g, gs->fill_b);
+            } else {
+                /* no real outline available (no embedded Type1, or code not
+                 * mapped) -- fall back to the box placeholder so position
+                 * is still shown. */
+                double bx0 = 0.08 * w0, bx1 = w0 * 0.86;
+                double by0 = 0.0, by1 = 0.62;
+                PathBuilder pb; path_reset(&pb);
+                path_moveto(&pb, bx0, by0);
+                path_lineto(&pb, bx1, by0);
+                path_lineto(&pb, bx1, by1);
+                path_lineto(&pb, bx0, by1);
+                path_to_fillop(ec, &pb, trm, gs->fill_r, gs->fill_g, gs->fill_b, 0);
+                path_free(&pb);
+            }
         }
         double tx = (w0 * gs->Tfs + gs->Tc + (is_space ? gs->Tw : 0)) * gs->Tz;
         Mat adv = { 1, 0, 0, 1, tx, 0 };
@@ -1477,7 +1556,16 @@ int pdf_read_page(const uint8_t *buf, size_t len, int page_num, DrawList *out) {
     else skip_note("page-no-content");
 
     free(combined);
-    for (int i = 0; i < g_font_cache_n; i++) free(g_font_cache[i].info.widths);
+    for (int i = 0; i < g_font_cache_n; i++) {
+        free(g_font_cache[i].info.widths);
+        type1_free(g_font_cache[i].info.t1);
+        for (int c = 0; c < 256; c++) {
+            if (g_font_cache[i].info.glyph_cache[c]) {
+                type1_free_outline(g_font_cache[i].info.glyph_cache[c]);
+                free(g_font_cache[i].info.glyph_cache[c]);
+            }
+        }
+    }
     arena_free(&ctx.arena);
     free(ctx.xref);
     free(ctx.cache);
