@@ -1,0 +1,3 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="400" height="300" viewBox="0 0 400 300">
+<path d="M20 150 C 60 20, 140 20, 180 150 S 300 280, 380 150" fill="none" stroke="#c53030" stroke-width="6"/><path d="M60 250 Q 100 180 140 250 T 220 250 Z" fill="#3182ce"/><path d="M300 60 a50 50 0 1 1 -1 0 M300 85 a25 25 0 1 0 1 0" fill="#444" fill-rule="evenodd"/>
+</svg>

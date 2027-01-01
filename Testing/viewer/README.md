@@ -42,6 +42,48 @@ fonts and PK bitmap fonts are not read. Against pdfTeX's PDF of the same text
 (150 dpi) the pages differ only by single-pixel rounding of positions: mean 3
 grey steps on inked pixels. `testdata/dvi/`: a two-page plain TeX file.
 
+## SVG
+
+`view` calls lean-svg as a second program: `VIEW_SVG=path/to/lean-svg ./view x.svg 1 W H`.
+It shows lean-svg's PNG centred on white and puts its warnings in the "not drawn:"
+line. Without `VIEW_SVG` an SVG gives `svg-needs-VIEW_SVG`. The box build has no SVG
+(no second program there).
+
+Tried with lean-svg `df8e663` (Apache-2.0, the owner's repository; nothing of it is
+copied here), built with Lean 4.34.0: a 47 MB program, so it does not fit in the box.
+It gives a picture, not shapes, so `lean/` is not used for SVG. The ten files in
+`testdata/svg/` (written for this) against `rsvg-convert`, 400 x 300, difference of
+the worst channel per pixel:
+
+| files | mean of 255 | what differs |
+|---|---|---|
+| shapes, paths, strokes, gradients, transforms, opacity and clip, pattern and marker, filter and blend | 0.06 to 0.42 | edge pixels, blur edges |
+| text | 6.7 | no serif default font here (Noto Sans used, named); another serif italic; lean-svg draws the text on a path, rsvg does not |
+| chart with CSS | 3.6 | lean-svg ignores `:nth-of-type(odd)`, so all bars have one colour, **without a warning**; text a fraction of a pixel apart |
+
+Per file 24 to 68 ms including starting lean-svg.
+
+## LeanBox
+
+`box/build.sh OUT` makes one raw file (needs `MUSL` = a built musl tree and `LEANBOX` =
+a checkout of `keep_round1_musl`; that code is GPL-2.0, so the result is too; none of it
+is copied here). The 12 Computer Modern fonts are inside (`box/OFL.txt`). The box program
+is `view FILE PAGE WIDTH HEIGHT [OUT.ppm]` and prints a checksum of the pixels.
+`box/build.sh x.linux` makes the same sources static with musl-gcc, for measuring.
+
+| measured (Letter, 1275 x 1650) | value | limit |
+|---|---|---|
+| raw file | 686,224 bytes | 1 MiB |
+| memory in use at most (musl-gcc build, mmap and brk) | 11.6 MiB, largest piece 6.0 | 55 and 43 MiB |
+| stack | runs with 1 MiB | 1 MiB |
+
+Same pixels as the normal build on one DVI and four PDF pages. System calls (strace of
+the musl-gcc build): open, readv, lseek, close, writev, mmap, munmap, brk, ioctl,
+arch_prctl, set_tid_address, exit_group; each has a case in `libc/table.c`. Smaller
+there: letter cache 4 MiB, one unpacked PDF stream at most 16 MiB (a larger one stops
+the program). Not done: never run in LeanBox or QEMU, no pixels on a screen, no way
+yet for the input file to get into the box.
+
 ## Times
 
 `make check` (median of 15, one core of a cloud VM), Letter page at 150 dpi,

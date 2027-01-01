@@ -30,7 +30,11 @@
 #define MAX_NEST_DEPTH 64           /* object/array/dict nesting */
 #define MAX_PAGE_TREE_DEPTH 64
 #define MAX_PAGE_TREE_NODES 100000
+#ifdef VIEW_BOX
+#define MAX_INFLATE_BYTES (16u * 1024 * 1024)
+#else
 #define MAX_INFLATE_BYTES (64u * 1024 * 1024)
+#endif
 #define MAX_CONTENT_STEPS 20000000  /* content-stream op budget */
 #define MAX_OPERAND_STACK 256
 #define MAX_PATH_POINTS 200000
@@ -429,17 +433,14 @@ static uint8_t *inflate_capped(const uint8_t *data, size_t len, size_t *outlen) 
     if (cap > MAX_INFLATE_BYTES) cap = MAX_INFLATE_BYTES;
     uint8_t *obuf = (uint8_t *)malloc(cap);
     if (!obuf) return NULL;
-    int got = stbi_zlib_decode_buffer((char *)obuf, (int)cap, (const char *)data, (int)len);
-    if (got < 0) {
-        /* try growing once up to the cap, in case our guess was small */
-        if (cap < MAX_INFLATE_BYTES) {
-            free(obuf);
-            cap = MAX_INFLATE_BYTES;
-            obuf = (uint8_t *)malloc(cap);
-            if (!obuf) return NULL;
-            got = stbi_zlib_decode_buffer((char *)obuf, (int)cap, (const char *)data, (int)len);
-        }
-        if (got < 0) { free(obuf); return NULL; }
+    int got;
+    while ((got = stbi_zlib_decode_buffer((char *)obuf, (int)cap, (const char *)data, (int)len)) < 0) {
+        /* too small, or corrupt: try four times the room, up to the limit */
+        free(obuf);
+        if (cap >= MAX_INFLATE_BYTES) return NULL;
+        cap = cap > MAX_INFLATE_BYTES / 4 ? MAX_INFLATE_BYTES : cap * 4;
+        obuf = (uint8_t *)malloc(cap);
+        if (!obuf) return NULL;
     }
     *outlen = (size_t)got;
     return obuf;

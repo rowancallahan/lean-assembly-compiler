@@ -5,9 +5,11 @@
  * readers, the painter) works on in-memory buffers.
  */
 #include <assert.h>
+#ifndef VIEW_BOX
 #include <spawn.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -26,8 +28,10 @@ extern char **environ;
 #define STBI_NO_STDIO
 #include "../third_party/stb_image.h"
 
+#ifndef VIEW_BOX
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include "../third_party/stb_image_write.h"
+#endif
 
 #define MAX_DIM 8000
 
@@ -44,7 +48,21 @@ static const char *const default_fonts =
     TEXMF "tfm/public/amsfonts/symbols:" TEXMF "tfm/public/amsfonts/euler:"
     TEXMF "tfm/public/latex-fonts";
 
+#ifdef VIEW_BOX
+#include "box_fonts.h"
+#endif
+
 static uint8_t *font_file(void *ctx, const char *name, size_t *len) {
+#ifdef VIEW_BOX
+    for (size_t i = 0; i < sizeof(built_in) / sizeof(built_in[0]); i++)
+        if (strcmp(built_in[i].name, name) == 0) {
+            uint8_t *copy = malloc(built_in[i].len);
+            assert(copy);
+            memcpy(copy, built_in[i].data, built_in[i].len);
+            *len = built_in[i].len;
+            return copy;
+        }
+#endif
     const char *dirs = getenv("VIEW_FONTS");
     if (!dirs) dirs = default_fonts;
     while (*dirs) {
@@ -95,6 +113,7 @@ static float env_num(const char *name, float fallback) {
     return v ? (float)atof(v) : fallback;
 }
 
+#ifndef VIEW_BOX   /* the switches to other programs and painters */
 static void export_page(Painter *p, const DrawList *dl, int w, int h, const char *path) {
     size_t n;
     int left_out;
@@ -105,6 +124,80 @@ static void export_page(Painter *p, const DrawList *dl, int w, int h, const char
     if (left_out) printf("not exported: %d pictures or clips\n", left_out);
 }
 
+/* Runs a program (no shell) and gives its exit status. */
+static int run(char **args) {
+    fflush(stdout);
+    pid_t child;
+    int rc = posix_spawn(&child, args[0], NULL, NULL, args, environ);
+    assert(rc == 0);
+    int status;
+    pid_t got = waitpid(child, &status, 0);
+    assert(got == child && WIFEXITED(status));
+    return WEXITSTATUS(status);
+}
+
+/* SVG is drawn by lean-svg (github.com/rowancallahan/lean-svg, its own program,
+ * VIEW_SVG): it writes a PNG, which is placed on the white picture.  Its
+ * warnings are what is not drawn.  0 on success. */
+static int paint_svg(const char *path, uint8_t *rgb, int w, int h) {
+    const char *program = getenv("VIEW_SVG");
+    if (!program) { skip_note("svg-needs-VIEW_SVG"); return 1; }
+    char png[4200], warn[4300], width[16];
+    snprintf(png, sizeof(png), "%s.view-tmp.png", path);
+    snprintf(warn, sizeof(warn), "%s.warnings.txt", png);
+    int want = w, pw = 0, ph = 0, comp;
+    uint8_t *pix = NULL;
+    FILE *old = fopen(png, "rb");
+    assert(!old);                          /* never remove a file we did not make */
+    old = fopen(warn, "rb");
+    assert(!old);
+    for (int pass = 0; pass < 2; pass++) {
+        remove(png);                       /* lean-svg never overwrites */
+        remove(warn);
+        snprintf(width, sizeof(width), "%d", want);
+        char *args[] = {(char *)program, (char *)path, png, "--width", width,
+                        "--background", "white", "--warnings", NULL};
+        int status = run(args);
+        if (status != 0 && status != 2) { skip_note("svg-not-rendered"); return 1; }
+        uint8_t *bytes;
+        size_t len;
+        int rc = read_all(png, &bytes, &len);
+        assert(rc == 0);
+        stbi_image_free(pix);
+        pix = stbi_load_from_memory(bytes, (int)len, &pw, &ph, &comp, 3);
+        free(bytes);
+        assert(pix);
+        if (ph <= h) break;
+        want = (int)((long)want * h / ph);  /* too tall: narrower */
+        if (want < 1) want = 1;
+    }
+    memset(rgb, 0xff, (size_t)w * (size_t)h * 3);
+    int cw = pw < w ? pw : w, ch = ph < h ? ph : h, ox = (w - cw) / 2, oy = (h - ch) / 2;
+    for (int y = 0; y < ch; y++)
+        memcpy(rgb + 3 * ((size_t)(oy + y) * (size_t)w + (size_t)ox), pix + 3 * (size_t)y * (size_t)pw,
+               3 * (size_t)cw);
+    stbi_image_free(pix);
+    uint8_t *text;
+    size_t len;
+    if (read_all(warn, &text, &len) == 0) {
+        for (char *line = strtok((char *)text, "\n"); line; line = strtok(NULL, "\n"))
+            skip_note(line);
+        free(text);
+    }
+    remove(png);
+    remove(warn);
+    return 0;
+}
+
+static int is_svg(const uint8_t *b, size_t n) {
+    size_t i = n >= 3 && b[0] == 0xef && b[1] == 0xbb && b[2] == 0xbf ? 3 : 0;
+    while (i < n && (b[i] == ' ' || b[i] == '\n' || b[i] == '\r' || b[i] == '\t')) i++;
+    if (i >= n || b[i] != '<') return 0;
+    for (; i + 4 <= n && i < 4096; i++)
+        if (memcmp(b + i, "<svg", 4) == 0) return 1;
+    return 0;
+}
+
 /* The switch to another painter: `program SHAPES GREYS` (lean/Page.lean). */
 static void paint_with(const char *program, Painter *p, const DrawList *dl, uint8_t *rgb,
                        int w, int h, const char *path) {
@@ -112,17 +205,12 @@ static void paint_with(const char *program, Painter *p, const DrawList *dl, uint
     snprintf(shapes, sizeof(shapes), "%s.shapes", path);
     snprintf(greys, sizeof(greys), "%s.gray", path);
     export_page(p, dl, w, h, shapes);
-    fflush(stdout);
     char *args[] = {(char *)program, shapes, greys, NULL};
-    pid_t child;
-    int rc = posix_spawn(&child, program, NULL, NULL, args, environ);
-    assert(rc == 0);
-    int status;
-    pid_t got = waitpid(child, &status, 0);
-    assert(got == child && WIFEXITED(status) && WEXITSTATUS(status) == 0);
+    int status = run(args);
+    assert(status == 0);
     uint8_t *g;
     size_t n;
-    rc = read_all(greys, &g, &n);
+    int rc = read_all(greys, &g, &n);
     assert(rc == 0 && n == (size_t)w * (size_t)h);
     for (size_t i = 0; i < n; i++) rgb[3 * i] = rgb[3 * i + 1] = rgb[3 * i + 2] = g[i];
     free(g);
@@ -130,6 +218,47 @@ static void paint_with(const char *program, Painter *p, const DrawList *dl, uint
     remove(greys);
 }
 
+#endif
+
+#ifdef VIEW_BOX
+/* LeanBox: `view FILE PAGE WIDTH HEIGHT [OUT]`.  There is no request for pixels
+ * yet: prints a sum of the picture, and writes it as a PPM to OUT if given. */
+int main(int argc, char **argv) {
+    assert(argc == 5 || argc == 6);
+    int page = atoi(argv[2]), width = atoi(argv[3]), height = atoi(argv[4]);
+    assert(page >= 1 && width > 0 && height > 0 && width <= 3000 && height <= 3000);
+    uint8_t *buf;
+    size_t len;
+    int rc = read_all(argv[1], &buf, &len);
+    assert(rc == 0);
+    DrawList dl;
+    if (is_pdf(buf, len)) rc = pdf_read_page(buf, len, page, &dl);
+    else if (is_dvi(buf, len)) rc = dvi_read_page(buf, len, page, font_file, NULL, &dl);
+    else if (is_png(buf, len) || is_jpeg(buf, len)) rc = read_whole_image(buf, len, &dl);
+    else { skip_note("unknown-file-format"); drawlist_init(&dl, 1, 1); rc = 1; }
+    free(buf);
+    size_t n = (size_t)width * (size_t)height * 3;
+    uint8_t *rgb = malloc(n);
+    assert(rgb);
+    PaintOptions opt = {1.0f, 1};
+    Painter *painter = painter_new(opt);
+    painter_render(painter, &dl, rgb, width, height, NULL);
+    painter_free(painter);
+    drawlist_free(&dl);
+    uint32_t sum = 2166136261u;
+    for (size_t i = 0; i < n; i++) sum = (sum ^ rgb[i]) * 16777619u;
+    printf("%d x %d, sum %08x\n", width, height, sum);
+    if (argc == 6) {
+        FILE *f = fopen(argv[5], "wb");
+        assert(f);
+        int ok = fprintf(f, "P6\n%d %d\n255\n", width, height) > 0 && fwrite(rgb, 1, n, f) == n;
+        assert(ok && fclose(f) == 0);
+    }
+    free(rgb);
+    skip_report();
+    return rc;
+}
+#else
 int main(int argc, char **argv) {
     if (argc != 5) {
         fprintf(stderr, "usage: %s FILE PAGE WIDTH HEIGHT\n", argv[0]);
@@ -154,7 +283,11 @@ int main(int argc, char **argv) {
     DrawList dl;
     int rc;
     double t0 = now_ms();
-    if (is_pdf(buf, len)) {
+    int svg = is_svg(buf, len);
+    if (svg) {
+        drawlist_init(&dl, 1, 1);
+        rc = 0;
+    } else if (is_pdf(buf, len)) {
         rc = pdf_read_page(buf, len, page, &dl);
     } else if (is_dvi(buf, len)) {
         rc = dvi_read_page(buf, len, page, font_file, NULL, &dl);
@@ -173,8 +306,9 @@ int main(int argc, char **argv) {
     PaintOptions opt = { env_num("VIEW_GAMMA", DEFAULT_GAMMA), env_num("VIEW_HINT", 1) != 0 };
     Painter *painter = painter_new(opt);
     painter_render(painter, &dl, rgb, width, height, NULL);
+    if (svg) rc = paint_svg(path, rgb, width, height);
     double t2 = now_ms();
-    painter_render(painter, &dl, rgb, width, height, NULL);
+    if (!svg) painter_render(painter, &dl, rgb, width, height, NULL);
     double t3 = now_ms();
     if (getenv("VIEW_TIME")) {
         int letters = 0;
@@ -210,3 +344,4 @@ int main(int argc, char **argv) {
     skip_report();
     return rc;
 }
+#endif

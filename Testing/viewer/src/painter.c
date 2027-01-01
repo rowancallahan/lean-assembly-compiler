@@ -6,7 +6,11 @@
 
 #define SUB 4                    /* horizontal sub-pixel positions */
 #define SLOTS (1u << 14)         /* cache slots */
+#ifdef VIEW_BOX                  /* LeanBox: about 55 MiB in all */
+#define CACHE_BYTES (4u << 20)
+#else
 #define CACHE_BYTES (16u << 20)  /* coverage bytes before the cache is emptied */
+#endif
 #define MAX_GLYPH_PX 512         /* larger letters are not cached */
 
 typedef struct {
