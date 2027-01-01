@@ -31,13 +31,14 @@ def main(out, files):
     gen = open(out + "/Gen.out").read() + "\nend User\n"
     defs = [l.split() for l in log.splitlines() if re.match(r"^\d+ «", l)]
     user = {int(i): u for i, _, _, u in defs}
-    how = {int(i): "rfl" for i, _, _, _ in defs}
+    user = {int(i): u for i, _, _, u in defs}
     kind = {int(i): k for i, _, k, _ in defs}
+    how = {(i, part): "rfl" for i in kind for part in (("z", "s") if kind[i] == "loop" else ("",))}  # one per theorem
     print(f"generated in {time.time() - t0:.1f} s")
     while True:
         s = gen
-        for i in how:
-            s = re.sub(rf"CHECK_{i}\b", lambda _: tactic(i, how[i], user[i]), s)
+        for (i, part), h in how.items():
+            s = re.sub(rf"CHECK_{i}{part}\b", lambda _: tactic(i, h, user[i], kind[i]), s)
         open(out + "/Check.lean", "w").write(s)
         t0 = time.time()
         rc, log = lean(out + "/Check.lean")
@@ -46,15 +47,15 @@ def main(out, files):
         for m in re.finditer(r"Check\.lean:(\d+):\d+: error", log):
             line = int(m.group(1))
             lines = s.split("\n")[:line]
-            th = next((l for l in reversed(lines) if l.startswith(("theorem ", "def ", "#eval"))), "")
-            mm = re.match(r"theorem (?:same|zero|step)_(\d+)", th)
-            if re.match(r"theorem def_", th):
+            th = next((l for l in reversed(lines) if l.startswith(("theorem ", "def ", "noncomputable def ", "#eval"))), "")
+            mm = re.match(r"theorem (same|zero|step)_(\d+)", th)
+            if re.match(r"(theorem|noncomputable def) (def|loop|holds)_", th) or "theorem correct" in th:
                 continue
             if mm is None and "#eval" in th:
                 print("RESULT table_differs"); return 1
             if mm is None:
                 print(log[:3000]); print("RESULT generated_file_wrong"); return 1
-            bad.add(int(mm.group(1)))
+            bad.add((int(mm.group(2)), {"same": "", "zero": "z", "step": "s"}[mm.group(1)]))
         next_how = {"rfl": "unfold", "unfold": "split", "split": "failed"}
         again = [i for i in bad if how[i] != "failed"]
         if not bad and rc != 0:
@@ -65,23 +66,30 @@ def main(out, files):
             how[i] = next_how[how[i]]
         if any(how[i] == "failed" for i in again):
             open(out + "/first_error.log", "w").write(log)
+    level = ["rfl", "unfold", "split", "failed"]
+    worst_of = {i: max((h for (j, _), h in how.items() if j == i), key=level.index) for i in kind}
     for i, n, k, u in defs:
-        print(f"  {n[1:-1]:20} {k:7} {how[int(i)]}{'' if u != '-' else ' (no Lean def of this type)'}")
+        print(f"  {n[1:-1]:20} {k:7} {worst_of[int(i)]}{'' if u != '-' else ' (no Lean def of this type)'}")
     ok = rc == 0
-    worst = "failed" if not ok else "split" if "split" in how.values() else "unfold" if "unfold" in how.values() else "rfl"
+    worst = "failed" if not ok else max(how.values(), key=level.index)
     print(f"RESULT {worst} check_seconds {secs:.1f} defs {len(defs)}")
     if not ok:
         open(out + "/error.log", "w").write(log)
     return 0 if ok else 1
 
-def tactic(i, how, user):
+DEN = ", ".join("Rfl." + n for n in "Def.den Tm.den Args.den PE.den BE.den cmpT beqT bneT Test.mk' Prim.den Var.get Mem.get Fn.app Env.rev".split())
+
+def tactic(i, how, user, kind):
     if how == "rfl":      # Lean's definitional equality
         return "exact rfl"
     if how == "failed":
         return 'fail "not checked"'
-    if how == "unfold":   # first the Lean def's own equation, on the right side only
-        u = "" if user == "-" else f"conv => rhs; rw [{user}.eq_def]\n  "
-        return u + "exact rfl"
+    if how == "unfold":   # nano's side computed, and the Lean def's own equation, before the definitional equality
+        u = "" if user == "-" else f"(try conv => rhs; rw [{user}.eq_def])\n  "
+        f = ", ".join(f"F_{j}" for j in range(1, i + 1)) or "F_0"
+        z = f"(try simp (config := {{ implicitDefEqProofs := false }}) only [d_{i}, z_{i}, s_{i}, {f}, {DEN}])\n  "
+        z = z if kind == "loop" else z.replace(f", z_{i}, s_{i}", "")
+        return u + z + "all_goals exact rfl"
     return f"rfl_recipe [d_{i}{'' if user == '-' else ', ' + user}]"
 
 if __name__ == "__main__":

@@ -150,8 +150,8 @@ mutual
 /-- `Δ`: the earlier defs; `σ`: the def a recursive call means; `Γ`: the variables -/
 inductive Tm (Δ : List Sig) : Option Sig → Ctx → Ty → Type
   | var {σ Γ t} (i : Var Γ t) : Tm Δ σ Γ t
-  | lit {σ Γ} (k : Nat) : Tm Δ σ Γ .u64
-  | lit8 {σ Γ} (k : Nat) (h : k < 256) : Tm Δ σ Γ .u8
+  | lit {σ Γ} (k : UInt64) : Tm Δ σ Γ .u64
+  | lit8 {σ Γ} (k : UInt8) : Tm Δ σ Γ .u8
   | litN {σ Γ} (k : Nat) : Tm Δ σ Γ .nat
   | litB {σ Γ} (b : Bool) : Tm Δ σ Γ .bool
   | bin {σ Γ} (o : Op) (a b : Tm Δ σ Γ .u64) : Tm Δ σ Γ .u64
@@ -163,7 +163,7 @@ inductive Tm (Δ : List Sig) : Option Sig → Ctx → Ty → Type
   | letE {σ Γ u t} (e : Tm Δ σ Γ u) (body : Tm Δ σ (u :: Γ) t) : Tm Δ σ Γ t
   | ite {σ Γ t} (c : PE Δ σ Γ) (a b : Tm Δ σ Γ t) : Tm Δ σ Γ t
   /-- `match x with | k => a | _ => b` on a word -/
-  | matchLit {σ Γ t} (x : Var Γ .u64) (k : Nat) (a b : Tm Δ σ Γ t) : Tm Δ σ Γ t
+  | matchLit {σ Γ t} (x : Var Γ .u64) (k : UInt64) (a b : Tm Δ σ Γ t) : Tm Δ σ Γ t
   | call {σ Γ s} (f : Mem Δ s) (args : Args Δ σ Γ s.ps) : Tm Δ σ Γ s.ret
   | self {Γ s} (args : Args Δ (some s) Γ s.ps) : Tm Δ (some s) Γ s.ret
   | prim {σ Γ} (p : Prim) (args : Args Δ σ Γ p.ps) : Tm Δ σ Γ p.ret
@@ -208,8 +208,8 @@ def bneT : (t : CTy) → t.ty.den → t.ty.den → Bool
 mutual
 def Tm.den {Δ} (F : FEnv Δ) : {σ : Option Sig} → {Γ : Ctx} → {t : Ty} → Tm Δ σ Γ t → Self σ → Env Γ → t.den
   | _, _, _, .var i, _, e => i.get e
-  | _, _, _, .lit k, _, _ => (OfNat.ofNat k : UInt64)
-  | _, _, _, .lit8 k _, _, _ => (OfNat.ofNat k : UInt8)
+  | _, _, _, .lit k, _, _ => k
+  | _, _, _, .lit8 k, _, _ => k
   | _, _, _, .litN k, _, _ => k
   | _, _, _, .litB b, _, _ => b
   | _, _, _, .bin .add a b, r, e => a.den F r e + b.den F r e
@@ -238,7 +238,7 @@ def Tm.den {Δ} (F : FEnv Δ) : {σ : Option Sig} → {Γ : Ctx} → {t : Ty} �
   | _, _, _, .letPair p b, r, e => let v0 := p.den F r e; b.den F r (v0.2, v0.1, e)
   | _, _, _, .letE v b, r, e => let w := v.den F r e; b.den F r (w, e)
   | _, _, _, .ite c a b, r, e => let d := c.den F r e; @ite _ d.p d.dec (a.den F r e) (b.den F r e)
-  | _, _, _, .matchLit x k a b, r, e => if x.get e = (OfNat.ofNat k : UInt64) then a.den F r e else b.den F r e
+  | _, _, _, .matchLit x k a b, r, e => if x.get e = k then a.den F r e else b.den F r e
   | _, _, _, .call f as, r, e => (f.get F).app (as.den F r e)
   | _, _, _, .self as, r, e => r (as.den F r e)
   | _, _, _, .prim p as, r, e => p.den (as.den F r e)
@@ -336,8 +336,8 @@ structure Rec where
 mutual
 def Tm.x {Δ} (R : Rec) : {σ : Option Sig} → {Γ : Ctx} → {t : Ty} → Tm Δ σ Γ t → X
   | _, _, _, .var i => .bv i.idx
-  | _, _, _, .lit k => ExprSpec.lit .uw k
-  | _, _, _, .lit8 k _ => ExprSpec.lit .uw k
+  | _, _, _, .lit k => ExprSpec.lit .uw k.toNat
+  | _, _, _, .lit8 k => ExprSpec.lit .uw k.toNat
   | _, _, _, .litN k => ExprSpec.lit .nt k
   | _, _, _, .litB b => ExprSpec.lit .uw (if b then 1 else 0)
   | _, _, _, .bin o a b => bin64 o (a.x R) (b.x R)
@@ -349,7 +349,7 @@ def Tm.x {Δ} (R : Rec) : {σ : Option Sig} → {Γ : Ctx} → {t : Ty} → Tm �
     apps (.c "Prod.casesOn" [1, 0, 0]) [a.x, b.x, .lam (Ty.prod a b).x t.x, p.x R, .lam a.x (.lam b.x (body.x R))]
   | _, _, _, @Tm.letE _ _ _ u _ e body => .lt true u.x (e.x R) (body.x R)
   | _, _, t, .ite c a b => (c.cnd R).ite t.sh (a.x R) (b.x R)
-  | _, _, t, .matchLit i k a b => iteX t.sh false 1 (ExprSpec.lit .uw k) (.bv i.idx) (a.x R) (b.x R)
+  | _, _, t, .matchLit i k a b => iteX t.sh false 1 (ExprSpec.lit .uw k.toNat) (.bv i.idx) (a.x R) (b.x R)
   | _, _, _, @Tm.call _ _ _ s _ as => apps (.c s.name []) (as.x R)
   | _, Γ, _, .self as =>
     let l := as.x R
@@ -423,9 +423,14 @@ def Program.table : {Δ : List Sig} → Program Δ → List (String × X × X)
   | _, .nil => []
   | _, .snoc p d => p.table ++ [d.entry]
 
+/-- nano's `g` (arguments as one tuple) is `f` on all arguments: `∀ a b .., g (a, b, ..) = f a b ..` -/
+def Same : (ps : Ctx) → {r : Ty} → (Env ps → r.den) → Fn ps r → Prop
+  | [], _, g, f => g PUnit.unit = f
+  | _ :: ps, _, g, f => ∀ a, Same ps (fun e => g (a, e)) (f a)
+
 /-- **the check of a program**: each def, with its calls read as the functions `F`, is its function in `F` -/
 def Program.Holds : {Δ : List Sig} → Program Δ → FEnv Δ → Prop
   | _, .nil, _ => True
-  | _, .snoc p d, F => p.Holds F.2 ∧ d.fn F.2 = F.1
+  | _, .snoc p d, F => p.Holds F.2 ∧ Same _ (d.den F.2) F.1
 
 end Rfl

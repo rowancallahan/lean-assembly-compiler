@@ -168,8 +168,8 @@ def findDef (n : String) : G (Nat × DefS) := do
   pure (i, ds[i]!)
 
 def litS (k : Nat) : Ty → G String
-  | .u64 => pure s!"(.lit (nat_lit {k}))"
-  | .u8 => pure s!"(.lit8 (nat_lit {k}) (by decide))"
+  | .u64 => pure s!"(.lit {k})"
+  | .u8 => pure s!"(.lit8 {k})"
   | .nat => pure s!"(.litN {k})"
   | .bool => pure s!"(.litB {k == 1})"
   | _ => throw "literal of a wrong type"
@@ -221,7 +221,7 @@ partial def tm (Γ : List Ty) (want : Option Ty) (e : X) : G (String × Ty) := d
       -- a `match` on a literal: nano writes the literal left
       if let some (1, l, .bv i) := testOf c then
         if let some (false, k) := litOf l then
-          if Γ[i]? == some .u64 then return (s!"(.matchLit {varS i} (nat_lit {k}) {ts} {fs})", tt)
+          if Γ[i]? == some .u64 then return (s!"(.matchLit {varS i} {k} {ts} {fs})", tt)
       let c ← cond Γ c
       pure (s!"(.ite {C.pe (← read).cur.propStyle c} {ts} {fs})", tt)
     | "Prod.mk", [_, _, a, b] =>
@@ -437,8 +437,7 @@ def gen (textFile out : String) (userText : String) : CommandElabM Unit := do
       body := body ++ s!"theorem same_{i} (a0 : List UInt8) (_h : a0.length < 2 ^ 64) : d_{i}.den F_{i} (a0, PUnit.unit) = {full} a0 := by\n  CHECK_{i}\n"
     else if !loop then
       body := body ++ s!"theorem same_{i}{bindS "a" d.ps} : d_{i}.den F_{i} {tupleS args} = {callS fname d args} := by\n  CHECK_{i}\n"
-      let all := "".intercalate (args.map fun a => s!"funext fun {a} => ")
-      body := body ++ s!"theorem def_{i} : d_{i}.fn F_{i} = {target} := {all}same_{i} {" ".intercalate args}\n"
+      body := body ++ s!"theorem def_{i} : Rfl.Same _ (d_{i}.den F_{i}) ({target}) := same_{i}\n"
     else
       let j := loopAt
       let preT := d.ps.take j
@@ -449,15 +448,19 @@ def gen (textFile out : String) (userText : String) : CommandElabM Unit := do
       let env (cnt : String) := tupleS (bs.reverse ++ [cnt] ++ as.reverse)
       let proj (k : Nat) := "e" ++ String.join (List.replicate k ".2") ++ ".1"
       let selfArgs (cnt : String) := (List.range j).map proj ++ [cnt] ++ (List.range postT.length).map (fun k => proj (j + k))
-      body := body ++ s!"theorem zero_{i}{binds} : z_{i}.den F_{i} PUnit.unit {env "0"} = {callS fname d (as ++ ["0"] ++ bs)} := by\n  CHECK_{i}\n"
-      body := body ++ s!"theorem step_{i} (n : Nat){binds} : s_{i}.den F_{i} (fun e => {callS fname d (selfArgs "n")})\n    (n, {(env "(n + 1)").drop 1} = {callS fname d (as ++ ["(n + 1)"] ++ bs)} := by\n  CHECK_{i}\n"
+      body := body ++ s!"theorem zero_{i}{binds} : z_{i}.den F_{i} PUnit.unit {env "0"} = {callS fname d (as ++ ["0"] ++ bs)} := by\n  CHECK_{i}z\n"
+      body := body ++ s!"theorem step_{i} (n : Nat){binds} : s_{i}.den F_{i} (fun e => {callS fname d (selfArgs "n")})\n    (n, {(env "(n + 1)").drop 1} = {callS fname d (as ++ ["(n + 1)"] ++ bs)} := by\n  CHECK_{i}s\n"
       let use := " ".intercalate (as ++ bs)
-      let simp := "by simp (config := { implicitDefEqProofs := false }) only [Rfl.Env.rev, Rfl.Env.app, Rfl.Env.split, Rfl.Fn.app]; exact"
-      body := body ++ s!"theorem def_{i} : d_{i}.fn F_{i} = {target} :=\n  Rfl.loop_ok (name := {name.quote}) (pre := {ctxS preT}) (post := {ctxS postT}) (ret := {tyS d.ret}) F_{i} z_{i} s_{i} ({target})\n    (fun {patS as} {patS bs} => {simp} zero_{i} {use})\n    (fun n {patS as} {patS bs} => {simp} step_{i} n {use})\n"
+      let projs (v : String) (k : Nat) := (List.range k).map fun i => v ++ String.join (List.replicate i ".2") ++ ".1"
+      let g := s!"(fun a n b => {callS fname d (projs "a" j ++ ["n"] ++ projs "b" postT.length)})"
+      let all := " ".intercalate (as ++ ["n"] ++ bs)
+      body := body ++ s!"noncomputable def loop_{i} := Rfl.loop_ok (name := {name.quote}) (pre := {ctxS preT}) (post := {ctxS postT}) (ret := {tyS d.ret}) F_{i} z_{i} s_{i} {g}\n    (fun {patS as} {patS bs} => zero_{i} {use})\n    (fun n {patS as} {patS bs} => step_{i} n {use})\n"
+      body := body ++ s!"theorem def_{i} : Rfl.Same _ (d_{i}.den F_{i}) ({target}) := fun {all} => loop_{i} n {tupleS as} {tupleS bs}\n"
     if !isMain then
       body := body ++ s!"def F_{i + 1} : Rfl.FEnv ({sig} :: {Δ}) := ({target}, F_{i})\n"
       prog := s!"(.snoc {prog} d_{i})"
-      holds := s!"⟨{holds}, def_{i}⟩"
+      body := body ++ s!"theorem holds_{i} : Rfl.Program.Holds {prog} ({target}, F_{i}) := Rfl.Program.Holds.cons (s := {sig}) {holds} def_{i}\n"
+      holds := s!"holds_{i}"
     report := report.push s!"{i} {q} {if isMain then "main" else if loop then "loop" else "plain"} {if d.user then full.toString else "-"}"
     defs := d :: defs
     sigs := sig :: sigs

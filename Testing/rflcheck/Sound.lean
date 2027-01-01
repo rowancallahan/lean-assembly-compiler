@@ -290,12 +290,14 @@ mutual
 theorem Tm.sound {P : Prog} {Δ} {F : FEnv Δ} (R : Rec) (hF : FOK P F) : {σ : Option Sig} → {Γ : Ctx} → {t : Ty} →
     (m : Tm Δ σ Γ t) → (r : Self σ) → (e : Env Γ) → SOK P R σ r (encEnv Γ e) → Ev P (encEnv Γ e) (m.x R) (enc t (m.den F r e))
   | _, _, _, .var i, _, e, _ => .bv (var_get i e)
-  | _, _, _, .lit _, _, _, _ => .litU
-  | _, _, _, .lit8 k h, _, _, _ => by
-    have e : (UInt8.ofNat k).toUInt64 = UInt64.ofNat k := by
-      apply UInt64.toNat_inj.1; simp; omega
-    show Ev P _ (ExprSpec.lit .uw k) (.w (UInt8.ofNat k).toUInt64)
-    rw [e]; exact .litU
+  | _, _, _, .lit k, _, e, _ => by
+    have h : Ev P (encEnv _ e) (ExprSpec.lit .uw k.toNat) (.w (UInt64.ofNat k.toNat)) := .litU
+    rwa [UInt64.ofNat_toNat] at h
+  | _, _, _, .lit8 k, _, e, _ => by
+    have h : Ev P (encEnv _ e) (ExprSpec.lit .uw k.toNat) (.w (UInt64.ofNat k.toNat)) := .litU
+    have w : UInt64.ofNat k.toNat = k.toUInt64 := by
+      apply UInt64.toNat_inj.1; have := k.toNat_lt; simp
+    rwa [w] at h
   | _, _, _, .litN _, _, _, _ => .litN
   | _, _, _, .litB b, _, _, _ => by cases b <;> exact .litU
   | _, _, _, .bin o a b, r, e, h => by
@@ -324,19 +326,20 @@ theorem Tm.sound {P : Prog} {Δ} {F : FEnv Δ} (R : Rec) (hF : FOK P F) : {σ : 
     have ha := a.sound R hF r e h
     have hb := b.sound R hF r e h
     have hi : Ev P (encEnv _ e) (.bv i.idx) (.w (i.get e)) := .bv (var_get i e)
-    refine leaf_tests (neg := false) (c := decide (i.get e = UInt64.ofNat k)) (nat := false) (cmp := 1)
-      (a := ExprSpec.lit .uw k) (b := .bv i.idx) (fun _ _ _ _ hv => iteEq .litU hi ?_) t.sh _ _ _ ?_
-    · have c : (UInt64.ofNat k == i.get e) = decide (i.get e = UInt64.ofNat k) := by
-        rw [show (UInt64.ofNat k == i.get e) = decide (UInt64.ofNat k = i.get e) from rfl]
+    have hk : Ev P (encEnv _ e) (ExprSpec.lit .uw k.toNat) (.w k) := by
+      have h : Ev P (encEnv _ e) (ExprSpec.lit .uw k.toNat) (.w (UInt64.ofNat k.toNat)) := .litU
+      rwa [UInt64.ofNat_toNat] at h
+    refine leaf_tests (neg := false) (c := decide (i.get e = k)) (nat := false) (cmp := 1)
+      (a := ExprSpec.lit .uw k.toNat) (b := .bv i.idx) (fun _ _ _ _ hv => iteEq hk hi ?_) t.sh _ _ _ ?_
+    · have c : (k == i.get e) = decide (i.get e = k) := by
+        rw [show (k == i.get e) = decide (k = i.get e) from rfl]
         exact decide_eq_decide.2 eq_comm
       rw [c]; exact hv
-    · have den : (Tm.matchLit i k a b).den F r e = if i.get e = (OfNat.ofNat k : UInt64) then a.den F r e else b.den F r e := rfl
+    · have den : (Tm.matchLit i k a b).den F r e = if i.get e = k then a.den F r e else b.den F r e := rfl
       rw [den, Bool.false_xor]
-      by_cases hk : i.get e = (OfNat.ofNat k : UInt64)
-      · have hk' : i.get e = UInt64.ofNat k := hk
-        rw [if_pos hk, decide_eq_true hk']; exact ha
-      · have hk' : ¬ i.get e = UInt64.ofNat k := hk
-        rw [if_neg hk, decide_eq_false hk']; exact hb
+      by_cases h : i.get e = k
+      · rw [if_pos h, decide_eq_true h]; exact ha
+      · rw [if_neg h, decide_eq_false h]; exact hb
   | _, _, _, @Tm.call _ _ _ s f as, r, e, h => by
     obtain ⟨body, b, hl, hs, hb⟩ := hF s f
     refine .call (Args.sound R hF as r e h) hl (by rw [encEnv_length]; exact hs) ?_
@@ -471,48 +474,34 @@ theorem Def.sound {P : Prog} {Δ s} {F : FEnv Δ} (d : Def Δ s) (hF : FOK P F) 
     rw [he] at this
     exact this
 
-/-- a loop is the function `f` if the clause `0` of `f` is `zero`, and the clause `n + 1` of `f` is `step` with the recursive
-call read as `f` itself.  (The induction on the counter, done once.) -/
+/-- `Same ps g f` says `g e = f e` for every tuple `e` -/
+theorem Program.Holds.cons {Δ s} {p : Program Δ} {F : FEnv Δ} {d : Def Δ s} {g : Fn s.ps s.ret} (h : p.Holds F)
+    (h' : Same s.ps (d.den F) g) : (p.snoc d).Holds (g, F) := ⟨h, h'⟩
+
+theorem Same.app : (ps : Ctx) → {r : Ty} → {g : Env ps → r.den} → {f : Fn ps r} → Same ps g f → ∀ e, g e = f.app e
+  | [], _, _, _, h, _ => h
+  | _ :: ps, _, _, _, h, (a, e) => Same.app ps (h a) e
+
+/-- a loop is `g` if the clause `0` of `g` is `zero`, and the clause `n + 1` is `step` with the recursive call read as `g`
+itself.  (The induction on the counter, done once.) -/
 theorem loop_ok {Δ name pre post ret} (F : FEnv Δ)
     (zero : Tm Δ none ((pre ++ .nat :: post).reverseAux []) ret)
     (step : Tm Δ (some ⟨name, pre ++ post, ret⟩) (.nat :: (pre ++ .nat :: post).reverseAux []) ret)
-    (f : Fn (pre ++ .nat :: post) ret)
-    (h0 : ∀ a b, zero.den F PUnit.unit (Env.rev _ (b := []) (Env.app pre a (b := .nat :: post) ((0 : Nat), b)) PUnit.unit) =
-      f.app (Env.app pre a (b := .nat :: post) ((0 : Nat), b)))
-    (h1 : ∀ n a b, step.den F (fun e => f.app (Env.app pre (Env.split pre e).1 (b := .nat :: post) (n, (Env.split pre e).2)))
-        (n, Env.rev _ (b := []) (Env.app pre a (b := .nat :: post) (n + 1, b)) PUnit.unit) =
-      f.app (Env.app pre a (b := .nat :: post) (n + 1, b))) :
-    (Def.loop (name := name) zero step).fn F = f := by
-  have main : ∀ n a b, loopDen F zero step n a b = f.app (Env.app pre a (b := .nat :: post) (n, b)) := by
-    intro n
-    induction n with
-    | zero => exact h0
-    | succ n ih =>
-      intro a b
-      refine .trans ?_ (h1 n a b)
-      show step.den F _ _ = step.den F _ _
-      congr 1
-      funext e
-      exact ih _ _
-  have den : (Def.loop (name := name) zero step).den F = f.app := by
+    (g : Env pre → Nat → Env post → ret.den)
+    (h0 : ∀ a b, zero.den F PUnit.unit (Env.rev _ (b := []) (Env.app pre a (b := .nat :: post) ((0 : Nat), b)) PUnit.unit) = g a 0 b)
+    (h1 : ∀ n a b, step.den F (fun e => g (Env.split pre e).1 n (Env.split pre e).2)
+        (n, Env.rev _ (b := []) (Env.app pre a (b := .nat :: post) (n + 1, b)) PUnit.unit) = g a (n + 1) b) :
+    ∀ n a b, loopDen F zero step n a b = g a n b := by
+  intro n
+  induction n with
+  | zero => exact h0
+  | succ n ih =>
+    intro a b
+    refine .trans ?_ (h1 n a b)
+    show step.den F _ _ = step.den F _ _
+    congr 1
     funext e
-    show loopDen F zero step _ _ _ = _
-    rw [main]
-    exact congrArg f.app (app_split pre e)
-  unfold Def.fn
-  rw [den]
-  exact curry_app f
-where
-  curry_app {ps : Ctx} {r : Ty} (f : Fn ps r) : Fn.curry f.app = f := by
-    induction ps with
-    | nil => rfl
-    | cons t ps ih => exact funext fun v0 => ih (f v0)
-
-/-- a def without recursion is `f` if its body is `f` on all arguments -/
-theorem plain_ok {Δ s} (d : Def Δ s) (F : FEnv Δ) (f : Fn s.ps s.ret) (h : ∀ e, d.den F e = f.app e) : d.fn F = f := by
-  unfold Def.fn
-  rw [funext h]
-  exact loop_ok.curry_app f
+    exact ih _ _
 
 /-- **THE THEOREM** -/
 theorem Program.sound {P : Prog} : {Δ : List Sig} → (p : Program Δ) → (F : FEnv Δ) → p.Holds F →
@@ -526,9 +515,7 @@ theorem Program.sound {P : Prog} : {Δ : List Sig} → (p : Program Δ) → (F :
     | z =>
       obtain ⟨b, hs, hb⟩ := d.sound hF hl
       refine ⟨d.value, b, hl, hs, fun e => ?_⟩
-      have eq : ((Mem.z : Mem (s :: Δ) s).get F).app e = d.den F.2 e := by
-        show F.1.app e = _
-        rw [← h.2]; exact app_curry _ _
+      have eq : ((Mem.z : Mem (s :: Δ) s).get F).app e = d.den F.2 e := (Same.app _ h.2 e).symm
       rw [eq]; exact hb e
     | s f => exact hF _ f
 
