@@ -83,10 +83,13 @@ theorem nxt_same {x x' : List UInt8} {f f' a a' n n' : UInt64} {o o' : List UInt
   unfold Sys.nxt Sys.run Sys.cp Sys.ce Sys.pk at e; simp only [Sys.rcd_eq] at e
   have e1 := (List.append_inj' e (L _ _)).1; have e2 := (List.append_inj' e1 (L _ _)).1; have e3 := (List.append_inj' e2 (L _ _)).1
   exact enc_word (List.append_inj' e3 (L _ _)).2
+omit [P : Progs] [F : Firm] in
 theorem four (r1 r2 r3 r4 : Sys.Rec) (x o : List UInt8) (f : Sys.Rec → List UInt8 → List UInt8) (h : ∀ (r : Sys.Rec) (o : List UInt8), f r o = o ++ Sys.enc r) : f r4 (f r3 (f r2 (f r1 o))) = o ++ f r4 (f r3 (f r2 (f r1 []))) := by
   rw [h, h, h, h, h r4, h r3, h r2, h r1, List.nil_append, List.append_assoc, List.append_assoc, List.append_assoc, List.append_assoc, List.append_assoc]
+omit [P : Progs] [F : Firm] in
 theorem nxt_behind (x : List UInt8) (f a n : UInt64) (o : List UInt8) : Sys.nxt x f a n o = o ++ Sys.nxt x f a n [] :=
   four (2, Sys.cEL x + 8 * 4, f, f >>> 32) (1, Sys.cEL x, 0, 512) (1, a, 512, n) (3, 0, 512 + n, 0) x o (fun r o => Sys.rcd x r.1 r.2.1 r.2.2.1 r.2.2.2 o) fun r o => Sys.rcd_eq x r.1 r.2.1 r.2.2.1 r.2.2.2 o
+omit [P : Progs] [F : Firm] in
 theorem nxt_len (x : List UInt8) (f a n : UInt64) : (Sys.nxt x f a n []).length = 64 := by
   unfold Sys.nxt Sys.run Sys.cp Sys.ce Sys.pk; rw [Sys.rcd_eq, List.length_append, Sys.rcd_eq, List.length_append, Sys.rcd_eq, List.length_append, Sys.rcd_eq, List.length_append, Sys.enc_length, Sys.enc_length, Sys.enc_length, Sys.enc_length, List.length_nil]
 /-! ## Back to `sys` -/
