@@ -43,3 +43,33 @@ Limits:
   unchanged. Sail registers that the stub does not show are not observed.
 * `io_is` gives a good driver for the one call, not one driver for all calls of a run.
 * QEMU is not the hardware.
+
+# `Boot` on the real start
+
+    lake -f lakefile-link.toml build Boot
+    python3 -I real/boot.py OUT       # OUT must not exist
+
+`Boot.lean`: every clause of `Boot` as a line over a dump at the first instruction (`bootLines`),
+and `boot_is`: the lines give `Boot image kernelSetup` of the model state made from the dump.
+
+## Result (QEMU 8.2.2, 2027-01-01): `Boot` is false of the real start
+
+| line | QEMU default CPU | `-cpu rv64,h=false,svadu=false` |
+|---|---|---|
+| `misa = 0x800000000014112F` | false: `0x80000000001411AD` (H on, no B) | false: `0x800000000014112D` (no B) |
+| `menvcfg = 0` | false: bit 61 (ADUE) set | true |
+
+QEMU 8.2 has no B bit in `misa`, so no run of it meets `Boot`. Neither box.S nor kernel.S writes
+`menvcfg`. The other 17 lines are true. With `misa` forced in the dump of the pinned CPU all lines
+are true, so nothing else stands between that start and `Boot`.
+
+`TwoStarts` asks that all registers be equal in the two starts: `mcycle`, `minstret`, `cycle`,
+`time`, `instret` differ between two runs. Every other register that the stub shows, and the 32 MiB
+of memory, were the same.
+
+`Fits` is about the rights, not the machine; `boot_witness` proves it for `kernelSetup`, and the
+line `input` checks that the system holds the input for those rights.
+
+Not observed (given the demanded values in the model state): `hart_state`, `minstretcfg`, `mseccfg`,
+`sig_meip`, `sig_seip`, `elp`, `htif_tohost_base`, `pma_regions`, `tlb`, `mtimecmp`, and `pmpcfg` of
+entries 16..63.

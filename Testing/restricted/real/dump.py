@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only
 """dump.py WORK CASE: runs WORK/k.elf in QEMU, stops at entry and return of every driver call, and
 writes to WORK/CASE/<n>/ : regs0 regs1 (name value), ram0 ram1 (32 MiB), disk0 disk1, out0 out1.
+With BOOT=1 it stops once, at the first instruction at 0x80000000, writes WORK/CASE/0/ and ends.
+QEMUCPU: the value of -cpu.
 TEST glue, not proof."""
 import os, re, socket, subprocess, sys, time
 
@@ -58,7 +60,8 @@ def main():
         "-display", "none", "-monitor", "none", "-serial", f"file:{d}/serial",
         "-global", "virtio-mmio.force-legacy=false", "-drive", drive,
         "-device", "virtio-blk-device,drive=d,bus=virtio-mmio-bus.0", "-kernel", W + "/k.elf",
-        "-S", "-gdb", f"unix:{d}/gdb,server=on,wait=off"])
+        "-S", "-gdb", f"unix:{d}/gdb,server=on,wait=off"]
+        + (["-cpu", os.environ["QEMUCPU"]] if "QEMUCPU" in os.environ else []))
     try:
         g = Gdb(d + "/gdb")
         g.ask(b"qSupported:xmlRegisters=riscv")
@@ -92,6 +95,14 @@ def main():
             for src, dst in (("disk", "disk"), ("serial", "out")):
                 open(f"{d}/{k}/{dst}{i}", "wb").write(open(f"{d}/{src}", "rb").read())
             open(f"{d}/{k}/regs{i}", "w").write("".join(f"{a} {b}\n" for a, b in regs().items()))
+        if os.environ.get("BOOT"):
+            for a in entries:
+                bp(False, a)
+            bp(True, RAM)
+            assert go() == RAM, "the first instruction was not reached"
+            os.makedirs(f"{d}/0"); open(f"{d}/0/call", "w").write("boot\n"); snap(0, 0)
+            print(f"{case}: stopped at the first instruction")
+            return
         k = 0
         while (pc := go()) is not None:
             if pc not in entries:

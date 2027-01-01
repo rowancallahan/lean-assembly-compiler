@@ -46,5 +46,9 @@ name = "Claim2"
 srcDir = "real"
 
 [[lean_lib]]
+name = "Boot"
+srcDir = "real"
+
+[[lean_lib]]
 name = "Clock"
 globs = ["Clock.+"]
