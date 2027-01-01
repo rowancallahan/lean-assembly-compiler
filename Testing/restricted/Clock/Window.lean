@@ -126,13 +126,15 @@ theorem x6_loose : (.x6 :: loose) ⊆ ClockSteps.loose := by
 
 /-- What a step of box.S gives the simulation, by the word `k` it is at. Outside words 41..51 t1 is
 equal before it; after word 40 it may not be; after word 51 it is equal again. -/
-theorem box_step {B s t} (d : Did B s t)
-    (t0 : s.regs.get? .PC = some (BitVec.ofNat 64 (B + 4 * 43)) → xval s.regs 5 = 0x2004000#64) :
+theorem box_step {B s t} (d : Did B s t) :
     ∃ k < 136,
     s.regs.get? .PC = some (BitVec.ofNat 64 (B + 4 * k)) ∧
     (∃ E', Knows loose E' s ∧ E' ⊆ ClockSteps.loose ∧ (.x6 ∈ E' → k = 40)) ∧
-    (41 ≤ k → k ≤ 50 → ∃ E', Knows (.x6 :: loose) E' s ∧ E' ⊆ ClockSteps.loose ∧ .x6 ∈ E') ∧
-    (k ≠ 77 → k ≠ 135 → t.regs.get? .PC = some (BitVec.ofNat 64 (B + 4 * (k + 1)))) := by
+    (41 ≤ k → k ≤ 50 →
+      (s.regs.get? .PC = some (BitVec.ofNat 64 (B + 4 * 43)) → xval s.regs 5 = 0x2004000#64) →
+      ∃ E', Knows (.x6 :: loose) E' s ∧ E' ⊆ ClockSteps.loose ∧ .x6 ∈ E') ∧
+    (k ≠ 77 → k ≠ 135 → t.regs.get? .PC = some (BitVec.ofNat 64 (B + 4 * (k + 1))) ∧
+      t.regs.get? .cur_privilege = some .Machine) := by
   obtain ⟨k, hk, i, m, code, hpc, mach, fetch, dec, plain, fine, ahead⟩ := d.why
   have k136 : k < 136 := by simpa [boxCode] using hk
   have hb : k < boxInstr.length := by rw [boxInstr_length]; exact k136
@@ -145,7 +147,7 @@ theorem box_step {B s t} (d : Did B s t)
   obtain ⟨E', r⟩ := fine loose loose_sub_ noX6
   have know : ∀ {E E'}, ClockSteps.Ready E (next s (BitVec.ofNat 64 (B + 4 * k))) m i E' →
       Knows E E' s := fun r => ⟨_, _, _, _, hpc, mach, fetch, dec, plain, r⟩
-  refine ⟨k, k136, hpc, ⟨E', know r, (ready_both r (agree_refl _ _) loose_sub_ mn).2, fun h => ?_⟩, fun lo hi => ?_,
+  refine ⟨k, k136, hpc, ⟨E', know r, (ready_both r (agree_refl _ _) loose_sub_ mn).2, fun h => ?_⟩, fun lo hi t0 => ?_,
     fun n77 n135 => ?_⟩
   · refine clockRead_at k k136 ?_
     rw [some_]
@@ -171,7 +173,8 @@ theorem box_step {B s t} (d : Did B s t)
     exact this x (sub h)
   · have f := straight_words k k136 n77 n135
     rw [some_] at f
-    rw [ahead (Option.some.inj f)]
+    refine ⟨?_, (ahead (Option.some.inj f)).2⟩
+    rw [(ahead (Option.some.inj f)).1]
     congr 1
     show BitVec.ofNat 64 (B + 4 * k) + BitVec.ofNat 64 4 = _
     rw [← BitVec.ofNat_add, Nat.mul_add, ← Nat.add_assoc]
@@ -200,10 +203,7 @@ theorem box_sim {B s t y y' a b c k} (d : Did B s t) (k136 : k < 136)
     (t0 : k = 43 → xval s.regs 5 = 0x2004000#64)
     (ag : Agree (apart k) s y) (real : StepTo (ticked y a b c) y') :
     Agree (apart (k + 1)) t y' := by
-  obtain ⟨j, j136, hpc, ⟨E0, k0, s0, x0⟩, win, _⟩ := box_step d (fun p => t0 (by
-    have q := congrArg BitVec.toNat (Option.some.inj (pc.symm.trans p))
-    simp only [BitVec.toNat_ofNat] at q
-    omega))
+  obtain ⟨j, j136, hpc, ⟨E0, k0, s0, x0⟩, win, _⟩ := box_step d
   have jk : j = k := by
     have q := congrArg BitVec.toNat (Option.some.inj (hpc.symm.trans pc))
     simp only [BitVec.toNat_ofNat] at q
@@ -261,7 +261,10 @@ theorem box_sim {B s t y y' a b c k} (d : Did B s t) (k136 : k < 136)
         rw [det mach d.step ⟨0, false, _, one⟩]
         exact after.more up
       all_goals exact absurd ‹(10#5 : BitVec 5) = 5#5› (by decide)
-    · obtain ⟨E', kn, sub, m6⟩ := win inside.1 (by omega)
+    · obtain ⟨E', kn, sub, m6⟩ := win inside.1 (by omega) (fun p => t0 (by
+        have q := congrArg BitVec.toNat (Option.some.inj (pc.symm.trans p))
+        simp only [BitVec.toNat_ofNat] at q
+        omega))
       refine finish kn x6_loose (List.subset_cons_self _ _) ag (fun x h => ?_)
       have : apart (j + 1) = .x6 :: loose := if_pos ⟨by omega, by omega⟩
       rw [this]; exact five (sub h)
@@ -333,10 +336,7 @@ theorem box_tracks {B s t y y' a b c} (h : Tracks B s y) (d : Did B s t) (next_ 
     (real : StepTo (ticked y a b c) y') : Tracks B t y' := by
   obtain ⟨k, k136, pc, ag, t0⟩ := h
   have after := box_sim d k136 pc t0 ag real
-  obtain ⟨j, j136, hpc, _, _, ahead⟩ := box_step d (fun p => t0 (by
-    have q := congrArg BitVec.toNat (Option.some.inj (pc.symm.trans p))
-    simp only [BitVec.toNat_ofNat] at q
-    omega))
+  obtain ⟨j, j136, hpc, _, _, ahead⟩ := box_step d
   have jk : j = k := by
     have q := congrArg BitVec.toNat (Option.some.inj (hpc.symm.trans pc))
     simp only [BitVec.toNat_ofNat] at q
@@ -345,7 +345,7 @@ theorem box_tracks {B s t y y' a b c} (h : Tracks B s y) (d : Did B s t) (next_ 
   obtain ⟨_, k', k'136, pc'⟩ := next_
   have p := ahead (fun e => n77 (by rw [← e]; exact pc)) (fun e => n135 (by rw [← e]; exact pc))
   have e : k' = j + 1 := by
-    have q := congrArg BitVec.toNat (Option.some.inj (pc'.symm.trans p))
+    have q := congrArg BitVec.toNat (Option.some.inj (pc'.symm.trans p.1))
     simp only [BitVec.toNat_ofNat] at q
     omega
   refine ⟨k', k'136, pc', e ▸ after, fun e43 => ?_⟩

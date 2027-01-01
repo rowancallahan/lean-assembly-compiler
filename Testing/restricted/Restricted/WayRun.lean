@@ -373,8 +373,9 @@ theorem run1_at {B : Nat} {s : St} {a b : A} (r : Rep s a) {w : BitVec 32} {i : 
     exact rdy E t1 (next s a.pc) h0 (by unfold next; simp [Std.ExtDHashMap.get?_insert, r.2])
       (by unfold next; simp [Std.ExtDHashMap.get?_insert])
   refine ⟨_, ⟨⟨0, false, false, step⟩, k, hk, i, a.m, r.1.mem ▸ codeAt, hp ▸ r.2, r.1.mach,
-    hp ▸ hw ▸ code, hw ▸ dec, plain, hp ▸ fine, fun h => ?_⟩, ?_⟩
+    hp ▸ hw ▸ code, hw ▸ dec, plain, hp ▸ fine, fun h => ⟨?_, ?_⟩⟩, ?_⟩
   · simp [Std.ExtDHashMap.get?_insert, ahead h, ← hp]
+  · exact ((body.put .PC b.pc (by simp)).w_minstret (a.minstret + 1)).mach.priv
   have done := (body.put .PC b.pc (by simp)).w_minstret (a.minstret + 1)
   rw [← count] at done
   rw [← count]
