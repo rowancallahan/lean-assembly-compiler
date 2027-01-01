@@ -132,7 +132,8 @@ theorem can_step [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {v : D
     (boot : Boot image u program m0) {y : St} (r : Reach image v u.blocks m0 m)
     (priv : m.s.regs.get? .cur_privilege = some .Machine) (alike : Alike m.s y)
     (nd : ∀ d ∈ [image.blkInit, image.blkIo, image.putn], ¬ atM m.s d) :
-    ∃ y', StepTo (ticked y 0#64 0#64 0#64) y' := by
+    ∀ ta tb tc : BitVec 64, ∃ y', StepTo (ticked y ta tb tc) y' := by
+  intro ta tb tc
   obtain ⟨-, at_, hpc, -, -, known, box⟩ :=
     here_of_reach v good u program m0 m fit Link.nanoDoes boot r priv
   have noX6 : Register.x6 ∉ loose := by decide +kernel
@@ -140,10 +141,10 @@ theorem can_step [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {v : D
   have of_ready : ∀ {E E' pc_ w i mm}, Agree E m.s y → E ⊆ ClockSteps.loose → loose ⊆ E →
       m.s.regs.get? .PC = some pc_ → Mach m.s mm → Code m.s pc_ w →
       (∀ q, Mach q mm → ext_decode w q = .ok i q) → is_lpad_instruction i = false →
-      ClockSteps.Ready E (next m.s pc_) mm i E' → ∃ y', StepTo (ticked y 0#64 0#64 0#64) y' := by
+      ClockSteps.Ready E (next m.s pc_) mm i E' → ∃ y', StepTo (ticked y ta tb tc) y' := by
     intro E E' pc_ w i mm ag sub l p mach code dec plain ready
     obtain ⟨_, t', -, one, -⟩ :=
-      ready_step dec ready (agree_tick ag l 0#64 0#64 0#64) sub mach code p plain mach.minstret
+      ready_step dec ready (agree_tick ag l ta tb tc) sub mach code p plain mach.minstret
     exact ⟨t', 0, false, _, one⟩
   by_cases inbox : InBoxText at_
   · obtain ⟨t, d⟩ := box inbox
@@ -174,7 +175,7 @@ theorem can_step [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {v : D
       obtain ⟨E2, ready⟩ := fine loose loose_sub_ noX6
       rw [ii] at ready
       have mn := Restricted.Kernel.mach_next mach (BitVec.ofNat 64 (boxAt + 4 * 51))
-      have ag' := agree_tick ag (List.subset_cons_of_subset _ self) 0#64 0#64 0#64
+      have ag' := agree_tick ag (List.subset_cons_of_subset _ self) ta tb tc
       have nx' := ag'.next (BitVec.ofNat 64 (boxAt + 4 * 51))
       cases ready
       case ld =>
@@ -217,7 +218,7 @@ theorem can_step [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {v : D
     · obtain ⟨E', ready, -⟩ := rdy loose loose_sub_ noX6
       exact of_ready ag loose_sub_ self p mach code dec plain ready
     · obtain ⟨_, t', -, one, -⟩ := ClockSteps.step_minstret
-        (agree_tick ag self 0#64 0#64 0#64) loose_sub_ mach code p dec plain
+        (agree_tick ag self ta tb tc) loose_sub_ mach code p dec plain
       exact ⟨t', 0, false, _, one⟩
 
 /-- `NotStuckReal` -/
@@ -272,7 +273,7 @@ theorem not_stuck_real [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] 
     | time user => rw [priv] at user; cases user
   · have nd : ∀ d ∈ [image.blkInit, image.blkIo, image.putn], ¬ atM m.s d :=
       fun d hd h => driver ⟨d, hd, h⟩
-    obtain ⟨y', one⟩ := can_step good fit boot reach priv i.alike nd
+    obtain ⟨y', one⟩ := can_step good fit boot reach priv i.alike nd 0#64 0#64 0#64
     refine ⟨{ x with s := y', round := if pc x.s = some image.run then x.round + 1 else x.round },
       .cpu x _ _ _ y' one (fun d hd h => nd d hd ((i.alike.at_ d).1 h)) _ (fun a => ?_)
         (fun a => ?_)⟩
@@ -339,7 +340,7 @@ theorem has_of_reach [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {v
     cases one with
     | cpu s' h nd round c k =>
       rcases priv_of_reach good fit boot r with priv | user
-      · obtain ⟨y', real⟩ := can_step good fit boot r priv i.alike nd
+      · obtain ⟨y', real⟩ := can_step good fit boot r priv i.alike nd 0#64 0#64 0#64
         obtain ⟨t, one, -, there, inc⟩ := ours_step good fit boot r priv i.alike nd real
         obtain ⟨_, mach⟩ := mach_of_reach good fit boot r priv nd
         have e : s' = t := det mach h one
