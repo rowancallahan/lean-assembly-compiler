@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-2.0-only -->
 # `made` without nano's lexer and parser
 
-**Done for `words` and `boxgates`** (section 4). The rest of this page is from before that and says why.
+**Done for `words`, `boxgates`, `boxtables`, `fat`** (section 4). The rest of this page is from before that and says why.
 
 **Idea.** Start the compiler at the program tree `p` of the text, not at the text.
 
@@ -53,16 +53,23 @@ Tree way: `boxgates` now fits, and no tree copy of lexer, parser or ownership st
     sandbox/build.sh OUT ../nano
     texts/made/tree.sh OUT/tw sandbox/words.lean OUT/s/words.x86 ../nano ../membound
     texts/made/tree.sh OUT/tg ../nano/Testing/programs/drivers/nano/boxgates.lean OUT/s/boxgates.x86 ../nano ../membound
+    texts/made/tree.sh OUT/tb ../nano/Testing/programs/drivers/nano/boxtables.lean OUT/s/boxtables.x86 ../nano ../membound    # fat: the same
     RUN=tree.sh texts/made/faults.sh OUT/tf sandbox/words.lean OUT/s/words.x86 ../nano ../membound
 
 * `Made.made : MadeTree src program`, with `src` the bytes of the text and the code in `program` the bytes of `NAME.x86` (both compared with the files by the kernel).
 * `Made.outcome`: every correctly started run of these bytes on Kraken's model stops with status -1 if the work memory is too small, and else ends with `Txt.m input` (the text as Lean reads it) if that fits the output block, or stops with status -2 at a list limit.
 * Axioms: `propext`, `Classical.choice`, `Quot.sound`.
 
-| | time | peak memory |
-|---|--:|--:|
-| `words` | 30 s | 2.9 GB |
-| `boxgates` | 144 s | 10.3 GB |
+The generator's main loop is cut into pieces of 25 steps, one theorem each (`GenSteps.lean`, `TreeGen.lean`; BOXLINK's way), and `e72` is a plain check of the list.
+
+| | generator: s, GB | translator `e124`: s, GB | largest peak |
+|---|--:|--:|--:|
+| `words` (534 bytes) | 6, 1.9 | 8, 2.9 | 2.9 GB |
+| `boxgates` (2148) | 50, 3.2 | 41, 6.7 | 6.7 GB |
+| `boxtables` (3429) | 131, 5.6 | 53, 8.3 | 8.3 GB |
+| `fat` (5613) | 361, 12.3 | 99, 13.1 | 13.1 GB |
+
+So four of the six are proved. `show` (8489 bytes) and `sys` (26727) do not fit yet: by these numbers both the generator's file and the translator need more than 15 GB (extrapolated, not run). Sections 2 and 3 are from before the cut.
 
 ## What it says less than `made` did
 **Not** that `compileNanoX86` gives these bytes. Only: they are nano's generator and translator on the tree that nano's reference reader gives for the text. What the bytes do is proved (`C_outcome_tree`); that the compiler as a program would write them is not.
