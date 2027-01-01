@@ -189,24 +189,35 @@ theorem taken_there {R B j : Nat} (hj : j < 4) (m : Sys.Mem) (e : State MachineD
     by_cases lt : i < 4
     · exact this i (by omega) (by rcases (by omega : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3) with rfl | rfl | rfl | rfl <;> rfl) (by rw [if_pos lt]; omega)
     · exact this (i - 1) (by omega) (by rcases (by omega : i = 5 ∨ i = 6 ∨ i = 7 ∨ i = 8 ∨ i = 9 ∨ i = 10 ∨ i = 11 ∨ i = 12 ∨ i = 13 ∨ i = 14 ∨ i = 15) with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl) (by rw [if_neg lt]; omega)
-/-- **there is a record 9 for every memory of `sys` that is ready for process `j`, and every program**: it begins with the registers of the context, runs the instructions `xs`, and asks (`int 0x80`) or is interrupted; its registers are in the context then, and what it has written to its memory is there -/
+/-- **there is a record 9 for every memory of `sys` that is ready for process `j`, and every program**: it begins with the registers of the context, runs the instructions `xs`, and asks (`int 0x80`) or is interrupted; its registers and the place where it stands are in the context then, and what it has written to its memory is there. Where it begins, its memory is what `sys` has there -/
+theorem rides_all (own : Own P) (wide : ∀ (x : X) (s : State MachineData), s.ring = 3 → Wide s.at' → Wide (P x s).at') {m : Sys.Mem} {j : Nat} (hj : j < 4) (Rt : Sys.Right m j)
+    (apart : Sys.real m + 0x12000000 ≤ Sys.n8 m (Sys.CEL + 56) ∨ Sys.n8 m (Sys.CEL + 56) + 0x200000 ≤ Sys.real m) (high : (Sys.real m + 0x12000000 ≤ 2 ^ 36) ∧ (Sys.n8 m (Sys.CEL + 56) + 0x200000 ≤ 2 ^ 36)) (low : (FW + 0x2000 ≤ Sys.real m) ∧ (FW + 0x2000 ≤ Sys.n8 m (Sys.CEL + 56)))
+    (xs : List X) (why : Cause) (num : Nat) (rip : State MachineData → Nat) (hn : num < 256) (ns : stops num = false) (nc : coded num = false) (asked : why = .asked → (num = 128) ∧ (∀ z, rip z = z.at'.rip + 2)) (other : why = .other → ∀ z, rip z = z.at'.rip) :
+    ∃ (v : State MachineData), (v.at' = frameOf m j) ∧ (v.ring = 3) ∧ (∀ (i : Nat), i < 16 → i ≠ 4 → rg v.others i = regsOf m j i) ∧ (Tables (Sys.pl (Sys.real m) (Sys.n8 m (Sys.CEL + 56)) j) v.mem) ∧ (v.rights.cr3 = Sys.real m + Sys.TAB j) ∧ (∀ (i : Nat), i < 0x4000000 → v.mem (Sys.real m + Sys.MEM j + i) = m (Sys.MEM j + i)) ∧ (rip (runs_on P xs v) < 2 ^ 64 →
+      ∃ (m9 : Sys.Mem), (Rides P 36 (Sys.PRC j) (Sys.TAB j) m m9) ∧ (Sys.kept m9 j 18 = num) ∧ (Sys.kept m9 j 16 = rip (runs_on P xs v)) ∧ (∀ (i : Nat), i < 16 → i ≠ 4 → Sys.kept m9 j i = (rg (runs_on P xs v).others i).toNat) ∧ (∀ (i : Nat), i < 0x4000000 → m9 (Sys.MEM j + i) = (runs_on P xs v).mem (Sys.real m + Sys.MEM j + i))) := by
+  obtain ⟨r1, r2, r3, _, gt⟩ := Rt
+  obtain ⟨sm, g⟩ := places_good hj r1 (Sys.n8_lt _ _) r2
+  have H := handed_there (m := m) hj apart high low
+  obtain ⟨v, e, h1, h2, h3, h4, h5, h6, h7⟩ := there (H.fits hj sm g) (H.placed hj g) H.firmware (H.laid hj r3 gt) H.rip H.rdi H.rsi H.rbx H.r13 H.r14 H.rsp H.stopped H.ring3.1 H.ring3.2.1 H.ring3.2.2.1 H.ring3.2.2.2.1 H.ring3.2.2.2.2 own wide xs why num rip hn ns nc asked other
+  have pr : Sys.TAB j + 16384 ≤ Sys.MEM j ∧ Sys.PRC j + 1024 ≤ Sys.MEM j ∧ Sys.MEM j + 0x4000000 ≤ 0x12000000 := by unfold Sys.PRC Sys.TAB Sys.MEM; omega
+  refine ⟨v, h1, h2, h5, h3, h4, fun i hi => ?_, fun small => ?_⟩
+  · refine (h6 _ (.inr ?_) ?_).trans ((congrArg _ (Nat.add_assoc _ _ _)).trans (H.memory _ (by omega)))
+    · show Sys.real m + Sys.TAB j + 16384 ≤ _; omega
+    · show _ < Sys.n8 m (Sys.CEL + 56) + 0x8000 + 8 ∨ Sys.n8 m (Sys.CEL + 56) + 0x8000 + 48 ≤ _; omega
+  obtain ⟨k1, k2, k3, k4, k5⟩ := h7 small
+  have T := taken_there (R := Sys.real m) (B := Sys.n8 m (Sys.CEL + 56)) hj m e
+  obtain ⟨c1, _, c3, _, c5, _⟩ := T.context _ _ _ _ k4
+  refine ⟨_, ⟨j, _, _, e, _, _, hj, rfl, rfl, H, k1, k2, k3, T⟩, c5, c3, c1, fun i hi => ?_⟩
+  rw [T.memory _ (by omega) (by omega) (by omega), ← Nat.add_assoc]
+  exact k5 _ (by show _ < Sys.n8 m (Sys.CEL + 56) + 0x21000 - 176 ∨ Sys.n8 m (Sys.CEL + 56) + 0x21000 ≤ _; omega)
+/-- the same, without these two -/
 theorem rides_there (own : Own P) (wide : ∀ (x : X) (s : State MachineData), s.ring = 3 → Wide s.at' → Wide (P x s).at') {m : Sys.Mem} {j : Nat} (hj : j < 4) (Rt : Sys.Right m j)
     (apart : Sys.real m + 0x12000000 ≤ Sys.n8 m (Sys.CEL + 56) ∨ Sys.n8 m (Sys.CEL + 56) + 0x200000 ≤ Sys.real m) (high : (Sys.real m + 0x12000000 ≤ 2 ^ 36) ∧ (Sys.n8 m (Sys.CEL + 56) + 0x200000 ≤ 2 ^ 36)) (low : (FW + 0x2000 ≤ Sys.real m) ∧ (FW + 0x2000 ≤ Sys.n8 m (Sys.CEL + 56)))
     (xs : List X) (why : Cause) (num : Nat) (rip : State MachineData → Nat) (hn : num < 256) (ns : stops num = false) (nc : coded num = false) (asked : why = .asked → (num = 128) ∧ (∀ z, rip z = z.at'.rip + 2)) (other : why = .other → ∀ z, rip z = z.at'.rip) :
     ∃ (v : State MachineData), (v.at' = frameOf m j) ∧ (v.ring = 3) ∧ (∀ (i : Nat), i < 16 → i ≠ 4 → rg v.others i = regsOf m j i) ∧ (Tables (Sys.pl (Sys.real m) (Sys.n8 m (Sys.CEL + 56)) j) v.mem) ∧ (v.rights.cr3 = Sys.real m + Sys.TAB j) ∧ (rip (runs_on P xs v) < 2 ^ 64 →
       ∃ (m9 : Sys.Mem), (Rides P 36 (Sys.PRC j) (Sys.TAB j) m m9) ∧ (Sys.kept m9 j 18 = num) ∧ (∀ (i : Nat), i < 16 → i ≠ 4 → Sys.kept m9 j i = (rg (runs_on P xs v).others i).toNat) ∧ (∀ (i : Nat), i < 0x4000000 → m9 (Sys.MEM j + i) = (runs_on P xs v).mem (Sys.real m + Sys.MEM j + i))) := by
-  obtain ⟨r1, r2, r3, _, gt⟩ := Rt
-  obtain ⟨sm, g⟩ := places_good hj r1 (Sys.n8_lt _ _) r2
-  have H := handed_there (m := m) hj apart high low
-  obtain ⟨v, e, h1, h2, h3, h4, h5, _, h7⟩ := there (H.fits hj sm g) (H.placed hj g) H.firmware (H.laid hj r3 gt) H.rip H.rdi H.rsi H.rbx H.r13 H.r14 H.rsp H.stopped H.ring3.1 H.ring3.2.1 H.ring3.2.2.1 H.ring3.2.2.2.1 H.ring3.2.2.2.2 own wide xs why num rip hn ns nc asked other
-  refine ⟨v, h1, h2, h5, h3, h4, fun small => ?_⟩
-  obtain ⟨k1, k2, k3, k4, k5⟩ := h7 small
-  have T := taken_there (R := Sys.real m) (B := Sys.n8 m (Sys.CEL + 56)) hj m e
-  obtain ⟨c1, _, _, _, c5, _⟩ := T.context _ _ _ _ k4
-  refine ⟨_, ⟨j, _, _, e, _, _, hj, rfl, rfl, H, k1, k2, k3, T⟩, c5, c1, fun i hi => ?_⟩
-  have pr : Sys.TAB j + 16384 ≤ Sys.MEM j ∧ Sys.PRC j + 1024 ≤ Sys.MEM j ∧ Sys.MEM j + 0x4000000 ≤ 0x12000000 := by unfold Sys.PRC Sys.TAB Sys.MEM; omega
-  rw [T.memory _ (by omega) (by omega) (by omega), ← Nat.add_assoc]
-  exact k5 _ (by show _ < Sys.n8 m (Sys.CEL + 56) + 0x21000 - 176 ∨ Sys.n8 m (Sys.CEL + 56) + 0x21000 ≤ _; omega)
+  obtain ⟨v, h1, h2, h3, h4, h5, _, h7⟩ := rides_all own wide hj Rt apart high low xs why num rip hn ns nc asked other
+  exact ⟨v, h1, h2, h3, h4, h5, fun small => by obtain ⟨m9, k1, k2, _, k4, k5⟩ := h7 small; exact ⟨m9, k1, k2, k4, k5⟩⟩
 end
 /-! ## A program that does something -/
 theorem last_step {m : Mem} {t E A : Nat} {q : Page} (h : word m (t + 128) = E) (e : E = A + 9223372036854776039) (a : A % 2097152 = 0) (l : A < 2 ^ 52) : walk m 2 t 0x82000000 q = some ⟨A, q.user, q.write, false⟩ := by
