@@ -13,3 +13,6 @@ proves that what nano read is the same function as Lean's own (branch keep_round
 The label belongs to exactly this text and these bytes (sha256 of both). After any change it is ONLY TESTED until checked again.
 So the owner reviews: `Spec/` (1,215 lines on 2027-01-01, 868 without comments), and per program one short line per def.
 State: 54 of 74 test programs proved (36 by rfl). One step, text → table, is computed and not proved unless the tool runs with `--text-in-kernel`; that is to become the normal way.
+
+**Correction (same day).** Not yet true: in the last theorem for a program as the tool writes it today, the reading rules (about 5,800 lines) still stand in two premises, "no size limit of nano is reached" (`NoCap`)
+and "enough memory" (`memoryNeeded`). In work: a last theorem without them: the run ends with Lean's answer, or with one of the named errors (too little memory, no room for the output).
