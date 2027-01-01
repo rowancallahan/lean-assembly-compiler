@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0-only
+# leanbox-cc PROGRAM FILE.c.. [OPTIONS..]: an ordinary C program, with musl, as a raw file for the sandbox. MUSL: the patched and built tree; GUEST: the folder guest/
+set -euo pipefail
+H=$(cd "$(dirname "$0")" && pwd) P=$(realpath -m "$1") N=$(basename "$1" | tr A-Z a-z); shift; T=$(mktemp -d); trap 'rm -r "$T"' EXIT
+F=(-O2 -std=gnu11 -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -fcf-protection=none -ffunction-sections -fdata-sections); M=$MUSL
+I=(-nostdinc -isystem "$M/arch/x86_64" -isystem "$M/arch/generic" -isystem "$M/obj/include" -isystem "$M/include"); R=(-ffreestanding -fno-tree-loop-distribute-patterns -I"$GUEST" -DNAME="\"$N\"")
+gcc "${F[@]}" "${R[@]}" -c "$H/table.c" -o "$T/table.o"; gcc "${F[@]}" "${R[@]}" -c "$H/start.c" -o "$T/start.o"
+gcc "${F[@]}" "${R[@]}" -c "$H/say.c" -o "$T/say.o"
+C=() O=(); for a; do case $a in *.c) C+=("$a");; *) O+=("$a");; esac; done; n=0; L=()
+for c in "${C[@]}"; do n=$((n+1)); gcc "${F[@]}" "${I[@]}" "${O[@]}" -c "$c" -o "$T/c$n.o"; L+=("$T/c$n.o"); done
+ld --no-relax -static -no-pie -nostdlib --gc-sections -z noexecstack -T "$H/libc.ld" "$T/start.o" "$T/table.o" "$T/say.o" "${L[@]}" "$M/lib/libc.a" "$(gcc -print-libgcc-file-name)" -o "$T/elf"
+if objdump -d "$T/elf" | grep -qw syscall; then echo "a syscall instruction is left" >&2; exit 1; fi
+objcopy -O binary "$T/elf" "$P"; echo "$N: $(stat -c %s "$P") bytes"

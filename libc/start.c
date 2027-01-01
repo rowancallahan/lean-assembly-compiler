@@ -1,0 +1,15 @@
+/* SPDX-License-Identifier: GPL-2.0-only
+   Linked to each program: from the first instruction to musl's start. After guest/guest.c, whose helpers it uses. */
+#include "guest.h"
+__asm__(".section .start, \"ax\"\n.globl _start\n_start:\n  jmp lb_begin\n.text");
+int main(int, char **, char **); int __libc_start_main(int (*)(int, char **, char **), int, char **, void (*)(void), void (*)(void), void (*)(void));
+void _init(void) {} void _fini(void) {}
+static const unsigned char seed[17] = "no random number";
+__attribute__((used, noinline)) static _Noreturn void run_libc(char *words, size_t n) {
+  int count = 1; for (size_t i = 0; i < n; i++) count += !words[i];
+  long v[count + 8]; char **argv = (char **)v; argv[0] = NAME;
+  for (int i = 1; i < count; i++) { argv[i] = words; words += strlen(words) + 1; }
+  long *x = v + count; *x++ = 0; *x++ = 0; *x++ = 6; *x++ = 4096; *x++ = 25; *x++ = (long)seed; *x++ = 0; *x++ = 0;     /* argv ends, no environment, AT_PAGESZ, AT_RANDOM, AT_NULL */
+  __libc_start_main(main, count, argv, _init, _fini, 0); __builtin_trap();
+}
+__asm__(".text\nlb_begin:\n  movabs $data_from, %rax\n  movabs $data_to, %rdx\n  movabs $data_size, %rcx\n1: test %rcx, %rcx\n  jz 2f\n  mov -1(%rax,%rcx), %bl\n  mov %bl, -1(%rdx,%rcx)\n  dec %rcx\n  jmp 1b\n2: and $-16, %rsp\n  call run_libc\n  ud2");
