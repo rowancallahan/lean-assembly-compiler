@@ -421,12 +421,28 @@ theorem chosen_eq {x ps c r b s e L h n j p' m t1 t2} (last : Bool) (hr : Row x 
         | .num k, h2 =>
           obtain ⟨rfl, h21⟩ := h2
           obtain ⟨n1, _, _, _, n5⟩ := num_lt hh h21
-          have st : (h != a) = !(Addr.num k).starts L n last l := by
-            rw [bne, Addr.starts, Addr.means]; congr 1
-            rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq, ← UInt64.toNat_inj, hh, h21]
+          have st : (decide (h < a) || q == 1 && h != a && decide (d < h)) = !(Addr.num k).starts L n last l B := by
+            have e1 : (h != a) = !(n == k) := by rw [bne]; congr 1; rw [Bool.eq_iff_iff, beq_iff_eq, beq_iff_eq, ← UInt64.toNat_inj, hh, h21]
+            have e2 : (q == 1 && decide (d < h)) = !B.reaches n := by
+              match B, h5 with
+              | .num k, h5 =>
+                obtain ⟨rfl, h51⟩ := h5
+                rw [show ((1 : UInt64) == 1) = true from rfl, Bool.true_and, Bool.eq_iff_iff]; simp only [Addr.reaches, decide_eq_true_eq, (num_lt hh h51).2.1, Bool.not_eq_true', decide_eq_false_iff_not]; omega
+              | .last, h5 => rw [show q = 2 from h5]; rfl
+              | .fits _, h5 => rw [h5.1]; rfl
+              | .same, h5 => rw [h5.1]; rfl
+            have e3 : (q == 1 && h != a && decide (d < h)) = ((h != a) && (q == 1 && decide (d < h))) := by cases (q == 1) <;> cases (h != a) <;> rfl
+            rw [e3, e2, e1, Addr.starts]
+            generalize B.reaches n = z
+            by_cases k1 : n = k
+            · subst k1; simp [n1]
+            · by_cases k2 : n < k
+              · simp [n1, k1, k2]; omega
+              · have : k < n := by omega
+                simp [n1, k1, k2, this]
           rw [if_pos (by decide), st]
           simp only [Cmd.chosen]
-          cases (Addr.num k).starts L n last l
+          cases (Addr.num k).starts L n last l B
           · exact ⟨hp, rfl, rfl, _, rfl, new _ _ stay (never _)⟩
           · refine ⟨hp, rfl, rfl, ?_⟩
             simp only [Bool.not_true, Bool.false_eq_true, if_false, if_true]

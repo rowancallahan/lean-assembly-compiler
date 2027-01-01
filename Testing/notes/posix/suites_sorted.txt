@@ -483,7 +483,7 @@ toybox/sed.test:126 a-old sed: no -f: "Add the editing commands in the file scri
 toybox/sed.test:129 a sed: a\ i\ c\ whose text comes in the next -e is refused: "Add the editing commands specified by the script option-argument to the end of the script of editing commands."
 toybox/sed.test:131 b sed: POSIX leaves it open: [ as delimiter, other escapes in y
 toybox/sed.test:139 b sed: one-line a, i, c, or their text on the command's line (POSIX: a\ and a newline)
-toybox/sed.test:143 a sed: no n: "replace the pattern space with the next line of input"
+toybox/sed.test:143 c sed: "toyonly": toybox's own behaviour for the start of a range that n passed; "the inclusive range from the first pattern space that matches the first address"
 toybox/sed.test:144 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
 toybox/sed.test:146 b sed -i -s -z --version, T, addr,+N, flags i and x, \0
 toybox/sed.test:148 b sed -i -s -z --version, T, addr,+N, flags i and x, \0

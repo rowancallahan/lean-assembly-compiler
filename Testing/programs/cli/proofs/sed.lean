@@ -267,8 +267,14 @@ example : spec [[36, 33, 78, 59, 80, 59, 68]] [[97, 10, 98, 10]] [] = (0, [97, 1
 example : spec [[121, 47, 97, 98, 47, 98, 97, 47]] [[97, 98, 99, 10]] [] = (0, [98, 97, 99, 10]) := by decide +kernel
 /-- `s/a/x/i`: "Match using case-insensitive" -/
 example : spec [[115, 47, 97, 47, 120, 47, 105]] [[65, 10]] [] = (0, [120, 10]) := by decide +kernel
-/-- `-e n -e 1,2s/b/c/`: a range goes "from the first pattern space that matches the first address"; `n` has passed line 1, so line 2 does not open it (GNU: it does) -/
-example : spec [[45, 101], [110], [45, 101], [49, 44, 50, 115, 47, 98, 47, 99, 47]] [[97, 10, 98, 10]] [] = (0, [97, 10, 98, 10]) := by decide +kernel
+/-- `1d;1,3p`: the range is from the first pattern space that matches line 1's address, and line 1 was read although the command was not reached -/
+example : spec [[49, 100, 59, 49, 44, 51, 112]] [[102, 105, 114, 115, 116, 10, 115, 101, 99, 111, 110, 100, 10, 116, 104, 105, 114, 100, 10]] [] = (0, [115, 101, 99, 111, 110, 100, 10, 115, 101, 99, 111, 110, 100, 10, 116, 104, 105, 114, 100, 10, 116, 104, 105, 114, 100, 10]) := by decide +kernel
+/-- `1d;1,/hir/p`: the range is from the first pattern space that matches line 1's address, and line 1 was read although the command was not reached -/
+example : spec [[49, 100, 59, 49, 44, 47, 104, 105, 114, 47, 112]] [[102, 105, 114, 115, 116, 10, 115, 101, 99, 111, 110, 100, 10, 116, 104, 105, 114, 100, 10, 104, 105, 114, 10]] [] = (0, [115, 101, 99, 111, 110, 100, 10, 115, 101, 99, 111, 110, 100, 10, 116, 104, 105, 114, 100, 10, 116, 104, 105, 114, 100, 10, 104, 105, 114, 10]) := by decide +kernel
+/-- `1,5d;1,/hir/p` -/
+example : spec [[49, 44, 53, 100, 59, 49, 44, 47, 104, 105, 114, 47, 112]] [[97, 10, 98, 10, 99, 10, 100, 10, 101, 10, 104, 105, 114, 10, 122, 10]] [] = (0, [104, 105, 114, 10, 104, 105, 114, 10, 122, 10, 122, 10]) := by decide +kernel
+/-- `-e n -e 1,2s/b/c/`: `n` has passed line 1, the range to line 2 still holds line 2 (GNU the same) -/
+example : spec [[45, 101], [110], [45, 101], [49, 44, 50, 115, 47, 98, 47, 99, 47]] [[97, 10, 98, 10]] [] = (0, [97, 10, 99, 10]) := by decide +kernel
 /-- `/a/s//x/`: the empty expression is the last one used -/
 example : spec [[47, 97, 47, 115, 47, 47, 120, 47]] [[97, 97, 10]] [] = (0, [120, 97, 10]) := by decide +kernel
 /-- `/b/!s/a/x/;//s//y/`: "the last RE used in the last command applied", not the last one written -/

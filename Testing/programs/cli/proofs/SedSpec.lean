@@ -282,8 +282,14 @@ deriving DecidableEq
 def Addr.after : Addr → Range
   | .num _ => .over
   | _ => .before
-/-- does the range begin at this line? Only a line that matches the first address opens it: "from the first pattern space that matches the first address". After `n` has passed that line, it does not begin (GNU begins it later) -/
-def Addr.starts (a : Addr) (w : List UInt8) (n : Nat) (last : Bool) (lp : Option Pat) : Bool := a.means w n last lp
+/-- can the end `b` of a range still come, or is it this line? -/
+def Addr.reaches (n : Nat) : Addr → Bool
+  | .num m => n ≤ m
+  | _ => true
+/-- does the range begin at this line? With a number also later, if an earlier command has kept that line from it -/
+def Addr.starts (a : Addr) (w : List UInt8) (n : Nat) (last : Bool) (lp : Option Pat) (b : Addr) : Bool := match a with
+  | .num k => n == k || k < n && b.reaches n
+  | a => a.means w n last lp
 /-- is `n` the last line of the range, or behind it, when `b` is a number? Then the range is this one line -/
 def Addr.passed (n : Nat) : Addr → Bool
   | .num m => m ≤ n
@@ -297,7 +303,7 @@ def Cmd.chosen (c : Cmd) (w : List UInt8) (n : Nat) (last : Bool) (r : Range) (l
     | .inside => (match b with
       | .num m => (n ≤ m, if n < m then .inside else a.after)
       | b => (true, if b.means w n last lp then a.after else .inside))
-    | .before => if a.starts w n last lp then (true, if b.passed n then a.after else .inside) else (false, r)
+    | .before => if a.starts w n last lp b then (true, if b.passed n then a.after else .inside) else (false, r)
 /-- the address that is tried for a line, when the range stands as `r`: within a range only its end, before it only its start -/
 def Cmd.looked (c : Cmd) (r : Range) : Option Addr := match c.a, c.b with
   | none, _ => none

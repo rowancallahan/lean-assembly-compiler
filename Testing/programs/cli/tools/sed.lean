@@ -362,7 +362,7 @@ def chosen (j h last e : UInt64) (s b t : Buf) (lp : UInt64) : Turn :=
     let m := r.lp
     { b := r.b, t := if k == 1 then bset t j over else t, ok := 1, lp := m } else
   if p == 1 then
-    if h != a then { b := b, t := t, ok := 0, lp := lp } else { b := b, t := bset t j (if q == 1 && c ≤ h then 9 else 5), ok := 1, lp := lp } else
+    if h < a || q == 1 && h != a && c < h then { b := b, t := t, ok := 0, lp := lp } else { b := b, t := bset t j (if q == 1 && c ≤ h then 9 else 5), ok := 1, lp := lp } else
   let r := meant p a h last e s b lp
   let k := r.ok
   let m := r.lp
