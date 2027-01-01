@@ -14,7 +14,7 @@ A RISC-V processor has 32 registers, each a 64-bit variable. By convention some 
 | `a1` | in: number of input bytes. out: number of output bytes |
 | `a2` | address of the start of the work block (scratch memory) |
 | `a3` | address where the output bytes must be written |
-| `a4` | length of the output block in bytes; a longer output stops with status -3 |
+| `a4` | length of the output block in bytes; a longer output stops with status −34 |
 | `sp` | stack pointer. On entry it must be the END of the work block |
 | `ra` | return address: where the code jumps when it is done |
 | `s1` | a "saved" register; the shim borrows it to remember its own stack pointer |
@@ -43,7 +43,7 @@ __asm__ volatile("mv s1, sp\n mv sp, %[top]\n jalr ra, %[code], 0\n mv sp, s1"
 
 ## 4. Why `sp` = work top, and why `s1` is safe
 The code keeps everything in the work block: its buffers grow upward from the base (`a2`), its stack grows downward
-from the top (`sp`). If they meet, it returns status −1. So `sp` must point at the top of the work block, not at the C
+from the top (`sp`). If they meet, it returns status −12. So `sp` must point at the top of the work block, not at the C
 program's stack. During the call the C stack pointer must survive somewhere; a register the code promises not to change
 is the simplest place. `s1` is such a register: the code leaves `sp`, `gp`, `tp` and `s0..s11` as it found them. This
 is part of what is proved about it (`KeptRegisters` in the correctness statement), so `mv sp, s1` restores the right value.
@@ -85,5 +85,5 @@ goes on from there with the registers and the memory that the theorem states.
 at guest `0x80000000`, inside its RAM block, and stops when the PC reaches it: that meets both.)
 
 ## 10. The length of the output block (2026-12-30)
-The shims pass it (a4, x14, r9): a longer output stops with status -3 and writes nothing. The inaccessible 64 KiB page right after the output block stays as a check of the code: an overrun
+The shims pass it (a4, x14, r9): a longer output stops with status −34 and writes nothing. The inaccessible 64 KiB page right after the output block stays as a check of the code: an overrun
 would fault (SIGSEGV) instead of silently overwriting other memory.

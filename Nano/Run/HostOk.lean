@@ -39,7 +39,7 @@ def callLay (T : GTarget) (s : T.M.State) (call : Call) (xl ol : Nat) : LayW :=
 /-- **a correct start on the J machine**: the program's words, and its run (`MainRun`) for every number `ol` of output bytes it may write -/
 theorem host_run (L : T.Laws) {ov : Nat → Option HandRun} {p : List DefA} (I : Img) (hC : HasCode ov p fun Cj => T.valid Cj I)
     {s : T.M.State} {call : Call} {x : List UInt8} (sc : StartCorrect T.M s call I.code x) :
-    ∃ Cj pr S0 Tb, T.valid Cj I ∧ Cj.length < 2 ^ 18 ∧ At Cj 0 (stubJ S0) ∧ At Cj S0 startPre ∧ At Cj (pr + 1) (exitT (-3)) ∧
+    ∃ Cj pr S0 Tb, T.valid Cj I ∧ Cj.length < 2 ^ 18 ∧ At Cj 0 (stubJ S0) ∧ At Cj S0 startPre ∧ At Cj (pr + 1) (exitT (-34)) ∧
       (((jOfG T s (T.M.observe s).programCounter.toNat I.ly).x 2 >>> 3) <<< 3).toNat = (call.workAddress.toNat + call.workLength) / 8 * 8 ∧
       (call.workAddress.toNat + 248 ≤ (call.workAddress.toNat + call.workLength) / 8 * 8 → ∀ ol,
         MainRun (callLay T s call x.length ol) ((call.workAddress.toNat + call.workLength) / 8 * 8 - 8) ov Cj pr Tb p (jOfG T s (T.M.observe s).programCounter.toNat I.ly) x) := by

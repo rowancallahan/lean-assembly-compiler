@@ -15,7 +15,7 @@ int main(int argc, char **argv) {
     long code_len = fread(code, 1, CODE + 1, f), in_len = fread(in, 1, IN + 1, stdin);   /* limits: <= CODE, <= IN */
     if (code_len > CODE || in_len > IN) return fprintf(stderr, "shim_rv: code > 4 MiB or input > 2^20 bytes\n"), 2;
     __builtin___clear_cache((char *)code, (char *)code + code_len);
-    /* the code stops with status -3 if its output is longer than OUT. An inaccessible page right after the output block checks it:
+    /* the code stops with status -34 if its output is longer than OUT. An inaccessible page right after the output block checks it:
        an overrun would fault here (OUT is a multiple of the page size) */
     unsigned char *out = mmap(0, OUT + 65536, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     if (out == MAP_FAILED || mprotect(out + OUT, 65536, PROT_NONE)) return fprintf(stderr, "shim_rv: no output block\n"), 2;
@@ -29,7 +29,7 @@ int main(int argc, char **argv) {
         : "+r"(a0), "+r"(a1), "+r"(a2), "+r"(a3), "+r"(a4) : [top] "r"(top), [code] "r"(code)
         : "ra", "s1", "t0", "t1", "t2", "t3", "t4", "t5", "t6", "a5", "a6", "a7", "memory");
 
-    /* a0: 0 ok, 1 ok with empty output, -1 out of work memory, -2 buffer capacity, -3 output longer than OUT; a1: output length */
+    /* a0: 0 ok, 1 ok with empty output, -12 out of work memory, -2 buffer capacity, -34 output longer than OUT; a1: output length */
     long status = a0, len = a1;   /* copy out at once: explicit register variables are only defined as asm operands */
     fprintf(stderr, "shim_rv: status %ld, %ld output bytes\n", status, len);
     if ((status != 0 && status != 1) || len < 0 || len > OUT) return 1;

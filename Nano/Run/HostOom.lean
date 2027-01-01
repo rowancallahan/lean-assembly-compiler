@@ -1,8 +1,8 @@
 /- The generic host lift, part 4 (over any general target `GTarget`): the out-of-memory returns.  `stub_run`: the stub
 `addi a0, x0, imm; addi a1, x0, 0; ld ra, 0(a2); ld s0, 8(a2)` as a machine run (the two `addi` by `addi_ok` between anchors, the two `ld` as one
 safe J run between anchors, so a target may fuse them); `host_stop`: main stops (out of room, or at the buffer
-capacity), the run reaches that stop's stub and returns with its status (−1 or −2) and output length 0, memory changed
-only in the work block; `host_tiny`: the same (−1) for a work block of fewer than 240 usable bytes. -/
+capacity), the run reaches that stop's stub and returns with its status (−12 or −2) and output length 0, memory changed
+only in the work block; `host_tiny`: the same (−12) for a work block of fewer than 240 usable bytes. -/
 import Nano.Run.HostOk
 namespace JT
 open Proven.Top Proven.Top.Alloc SimW CallProbe ParSpec Templates
@@ -46,12 +46,12 @@ theorem stub_run (L : T.Laws) {K : LayW} {Cj : List J} {I : Img} {s0 s : T.M.Sta
   simp [CallProbe.wr, CallProbe.upd, ea0, ea8, z]
   exact ⟨rfl, fun j a b c d => by simp [a, b, c, d]⟩
 
-theorem oomFlag_eq : UInt64.ofInt (-1) = oomFlag := by decide
+theorem oomFlag_eq : UInt64.ofInt (-12) = oomFlag := by decide
 
-/-- the status value of a stop: −2 at the buffer capacity, −1 out of work memory -/
+/-- the status value of a stop: −2 at the buffer capacity, −12 out of work memory -/
 def stopImm : Fail → Int
   | .cap => -2
-  | _ => -1
+  | _ => -12
 
 /-- **from the first word of a stop back to the caller**: `b` is the word at which `exitT imm` begins -/
 theorem stop_on (L : T.Laws) {I : Img} {s : T.M.State} {call : Call} {x : List UInt8} (sc : StartCorrect T.M s call I.code x)
@@ -115,7 +115,7 @@ theorem host_stop (L : T.Laws) {ov : Nat → Option HandRun} {p : List DefA} (I 
   | room => exact At.dt hst 1 5 (by rw [stubJ_len]; unfold stubN; omega)
   | cap => exact At.dt hst 6 5 (by rw [stubJ_len]; unfold stubN; omega)
 
-/-- **an output that is longer than the output block, on any target**: the run returns to the caller with status −3 and output length 0; the output block is not touched -/
+/-- **an output that is longer than the output block, on any target**: the run returns to the caller with status −34 and output length 0; the output block is not touched -/
 theorem host_full (L : T.Laws) {ov : Nat → Option HandRun} {p : List DefA} (I : Img) (hC : HasCode ov p fun Cj => T.valid Cj I)
     {s : T.M.State} {call : Call} {x : List UInt8} (sc : StartCorrect T.M s call I.code x)
     (hld : T.loader s call I.code x)
@@ -125,7 +125,7 @@ theorem host_full (L : T.Laws) {ov : Nat → Option HandRun} {p : List DefA} (I 
       (NanoMain.inpW x) Tb ov) p (p.length - 1) [] ((call.workAddress.toNat + call.workLength) / 8 * 8 - 8)
       (startH (call.workAddress.toNat + 16)) = some (vs, H')) :
     ∃ s', Runs T.M s s' ∧ (T.M.observe s').programCounter = call.returnAddress ∧
-      (T.M.observe s').register T.M.mapping.status = UInt64.ofInt (-3) ∧
+      (T.M.observe s').register T.M.mapping.status = UInt64.ofInt (-34) ∧
       (T.M.observe s').register T.M.mapping.outputLength = 0 ∧
       (∀ a, Outside a (call.workAddress, call.workLength) → (T.M.observe s').memory a = (T.M.observe s).memory a) ∧
       KeptRegisters T.M s s' ∧ T.M.configured s' := by
@@ -138,7 +138,7 @@ theorem host_full (L : T.Laws) {ov : Nat → Option HandRun} {p : List DefA} (I 
   exact stop_on L sc hld hv (by omega) (by decide) (by decide) hex (hlong (by rw [j14]; simp; omega))
 
 /-- **tiny work block, on any target**: fewer than 248 usable bytes: the start code's own check returns to the caller
-with status = −1 and output length 0, memory changed only in the work block, the kept registers, configured -/
+with status = −12 and output length 0, memory changed only in the work block, the kept registers, configured -/
 theorem host_tiny (L : T.Laws) {ov : Nat → Option HandRun} {p : List DefA} (I : Img) (hC : HasCode ov p fun Cj => T.valid Cj I)
     {s : T.M.State} {call : Call} {x : List UInt8} (sc : StartCorrect T.M s call I.code x)
     (hld : T.loader s call I.code x)
@@ -186,16 +186,16 @@ theorem host_tiny (L : T.Laws) {ov : Nat → Option HandRun} {p : List DefA} (I 
     · exfalso; simp [CallProbe.wr, CallProbe.upd, Templates.put] at q; omega
     · have e : ∀ s1 : CallProbe.St, s1 = sc' → SStarX KL Cj (S0 + 5, s1) (S0 + 5, sc') := fun _ h => h ▸ .refl _
       exact e _ (by simp [sc', CallProbe.wr, Templates.put, CallProbe.upd])
-  obtain ⟨v4, v5, v6⟩ := L.vis_err Cj I (S0 + 5) (-1) hv c5 c6
+  obtain ⟨v4, v5, v6⟩ := L.vis_err Cj I (S0 + 5) (-12) hv c5 c6
   obtain ⟨s1, r1, R1⟩ := gsim L hl hsx (L.entry Cj I hv).1 v4 hR0
   obtain ⟨s2, r2, R2⟩ := L.addi_ok hl R1 v4 v5 c5 (.inl rfl) (by omega) (by omega)
   obtain ⟨s3, r3, R3⟩ := L.addi_ok hl R2 v5 v6 c6 (.inr rfl) (by omega) (by omega)
-  generalize hs2 : CallProbe.wr (CallProbe.wr sc' 10 (sc'.x 0 + UInt64.ofInt (-1))) 11
-    ((CallProbe.wr sc' 10 (sc'.x 0 + UInt64.ofInt (-1))).x 0 + UInt64.ofInt 0) = st2 at R3
+  generalize hs2 : CallProbe.wr (CallProbe.wr sc' 10 (sc'.x 0 + UInt64.ofInt (-12))) 11
+    ((CallProbe.wr sc' 10 (sc'.x 0 + UInt64.ofInt (-12))).x 0 + UInt64.ofInt 0) = st2 at R3
   have x2 : ∀ j, j ≠ 10 → j ≠ 11 → j ≠ 30 → j ≠ 31 → st2.x j = s0.x j := by
     intro j a b c d; rw [← hs2]; simp [CallProbe.wr, CallProbe.upd, a, b]; exact scx j c d
   have z00 : sc'.x 0 = 0 := by rw [scx 0 (by decide) (by decide), j0]
-  have x210 : st2.x 10 = UInt64.ofInt (-1) := by rw [← hs2]; simp [CallProbe.wr, CallProbe.upd, z00]
+  have x210 : st2.x 10 = UInt64.ofInt (-12) := by rw [← hs2]; simp [CallProbe.wr, CallProbe.upd, z00]
   have x211 : st2.x 11 = 0 := by rw [← hs2]; simp [CallProbe.wr, CallProbe.upd, z00]; decide
   have r21 : st2.x 1 = s0.x 1 := x2 1 (by decide) (by decide) (by decide) (by decide)
   have hra : (st2.x 1).toNat % T.M.returnAlignment = 0 := by rw [r21, j1]; exact sc.returnAligned

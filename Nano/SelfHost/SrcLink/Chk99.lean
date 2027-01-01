@@ -145,5 +145,9 @@ theorem lex738 : lexAll (x738.length + 1) x738 = some w738 := by decide +kernel
 theorem tok738 : tokens w738 = some S738 := by decide +kernel
 theorem nl738 : x738.getLast? = some 10 := by decide +kernel
 theorem chk738 : chkDef (pDef F D738 T738) di738 d738 T739 = true := by decide +kernel
+theorem lex739 : lexAll (x739.length + 1) x739 = some w739 := by decide +kernel
+theorem tok739 : tokens w739 = some S739 := by decide +kernel
+theorem nl739 : x739.getLast? = some 10 := by decide +kernel
+theorem chk739 : chkDef (pDef F D739 T739) di739 d739 T740 = true := by decide +kernel
 
 end SrcGen

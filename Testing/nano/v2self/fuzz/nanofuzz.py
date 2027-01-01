@@ -68,7 +68,7 @@ def b2_compile(name, text):
     src = os.path.join(WORK, name + '.lean'); bn = os.path.join(WORK, name + '.bin')
     with open(src, 'w') as f: f.write(text)
     st, code = RC.nanorun(os.path.join(WORK, 'nanorun'), B2, src, bn)
-    if st == -1: return 'oom', None
+    if st == -12: return 'oom', None
     return ('acc' if RC.verdict(st, code, src) else 'rej'), bn
 
 def b2_run(name, bn, inputs, work=None):
@@ -79,7 +79,7 @@ def b2_run(name, bn, inputs, work=None):
         args = [bn, ip, op] + ([str(work)] if work else [])
         rc, a0 = run(os.path.join(WORK, 'nanorun'), args)
         if rc == 3 or a0 is None: out.append(('trap', None)); continue
-        st = {0: 'ok', 1: 'ok', -1: 'oom', -2: 'cap'}.get(a0, f'a0={a0}')
+        st = {0: 'ok', 1: 'ok', -12: 'oom', -2: 'cap'}.get(a0, f'a0={a0}')
         out.append((st, open(op, 'rb').read() if st == 'ok' else None))
     return out
 

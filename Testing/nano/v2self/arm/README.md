@@ -41,7 +41,7 @@ grep -v '^--' prog.lean > prog.src                     # the compiler accepts no
 ./shim_arm prog_arm.bin < input > output               # run natively
 ```
 
-`shim_arm` prints `status S, N output bytes` on stderr (0 ok, 1 ok with empty output, −1 out of work memory,
+`shim_arm` prints `status S, N output bytes` on stderr (0 ok, 1 ok with empty output, −12 out of work memory,
 −2 buffer capacity) and exits 1 on −1/−2. A program the compiler rejects gives 0 bytes of code. `rv2arm.sh` exits 1
 if a chunk fails, e.g. when the input is not compiler output.
 Not yet run on a real Mac (none here). `shim_arm.c` uses `MAP_JIT` + `pthread_jit_write_protect_np` there. If macOS

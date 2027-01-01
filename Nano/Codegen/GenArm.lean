@@ -139,7 +139,7 @@ def a13 (o : Buf) (p u : UInt64) : Buf :=
 /-- the code before the defs: word 0 = b start (patched), the out-of-memory (1–5) and capacity (6–10) stubs; at word 11 the routine for `bnew` (as `g34`, called with bl; u = the
 capacity): x5 := the first free block (the cell below the heap top x10 has it), else new memory -/
 def a14 (o : Buf) (u : UInt64) : Buf :=
-  let o1 := bpush (bpush (bpush (bpush (bpush (bpush o 335544320) (a4 2457862144 0 0 0)) (a4 3531603968 1 0 0))
+  let o1 := bpush (bpush (bpush (bpush (bpush (bpush o 335544320) (a4 2457862144 0 11 0)) (a4 3531603968 1 0 0))
     (a35 4181721088 30 2 0)) (a35 4181721088 8 2 1)) 3592356800;
   let o2 := bpush (bpush (bpush (bpush (bpush o1 (a4 2457862144 0 1 0)) (a4 3531603968 1 0 0))
     (a35 4181721088 30 2 0)) (a35 4181721088 8 2 1)) 3592356800;
@@ -161,19 +161,19 @@ def a18 (r o : Buf) (p : UInt64) : Buf × Buf :=
   let w := (if (v >>> 26) == 5 then v ||| ((h - p) &&& a_34) else a16 v p h);
   if (if (v >>> 26) == 5 then g_1 else g14 p h) == 1 then (r, bset o p w) else (g16 r, bset o p w)
 
-/-- the start code (as `g35`): work under 24 bytes ⇒ x0 = −1 at once; the length of the output block (x14) to the word below the top, save x30/x8, input to x12/x13, no free block,
-call main (at word `w`); an output longer than its block ⇒ x0 = −3 and nothing is copied; else copy the output buffer's low bytes to [x3] -/
+/-- the start code (as `g35`): work under 24 bytes ⇒ x0 = −12 at once; the length of the output block (x14) to the word below the top, save x30/x8, input to x12/x13, no free block,
+call main (at word `w`); an output longer than its block ⇒ x0 = −34 and nothing is copied; else copy the output buffer's low bytes to [x3] -/
 def a19 (r o : Buf) (w : UInt64) : Buf × Buf :=
   let o1 := bpush (bpush (bpush (bpush (bpush o (a1 10 2 24)) (a4 3531603968 16 3 0)) (a3 a_10 11 4 16)) (a3 a_9 11 11 16)) (a2 11 11 8);
   let h1 := bsize o1;
-  let o2 := bpush (bpush (bpush (bpush (bpush o1 (a33 11 10)) (a16 1409286146 (h1 + 1) (h1 + 5))) (a4 2457862144 0 0 0))
+  let o2 := bpush (bpush (bpush (bpush (bpush o1 (a33 11 10)) (a16 1409286146 (h1 + 1) (h1 + 5))) (a4 2457862144 0 11 0))
     (a4 3531603968 1 0 0)) 3592356800;
   let o9 := bpush (bpush (bpush (bpush (bpush (bpush o2 (a35 4177526784 14 11 0)) (a35 4177526784 30 2 0)) (a35 4177526784 8 2 1))
     (a1 12 0 0)) (a1 13 1 0)) (a35 4177526784 31 2 2);
   let (r1, o3) := a17 r o9 1 w;
   let o10 := bpush (bpush (bpush (bpush o3 (a35 4181721088 5 11 0)) (a35 4181721088 7 5 0)) (a35 4181721088 16 11 1)) (a33 16 7);
   let h3 := bsize o10;
-  let o4 := bpush (bpush (bpush (bpush (bpush (bpush o10 (a16 1409286146 h3 (h3 + 6))) (a4 2457862144 0 2 0)) (a4 3531603968 1 0 0))
+  let o4 := bpush (bpush (bpush (bpush (bpush (bpush o10 (a16 1409286146 h3 (h3 + 6))) (a4 2457862144 0 33 0)) (a4 3531603968 1 0 0))
     (a35 4181721088 30 2 0)) (a35 4181721088 8 2 1)) 3592356800;
   let h4 := bsize o4;
   let o5 := bpush (bpush (bpush (bpush o4 (a16 (a3 a_23 7 0 0) h4 (h4 + 4))) (a4 3531603968 0 1 0)) (a4 3531603968 1 0 0))

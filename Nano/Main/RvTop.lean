@@ -43,12 +43,12 @@ theorem C_correctLO : CompileCorrect riscv compileC := by
 
 /-- **C runs correctly with any work block** (owner's `CompileRuns`, RISC-V: the generic `C_runs_on` for `rvTarget`):
 return to the caller, memory changed only in the work block and the result prefix of the output block, callee-saved
-registers kept, configured, and out of memory reported (a0 = −1) exactly when the work block is smaller than
+registers kept, configured, and out of memory reported (a0 = −12) exactly when the work block is smaller than
 `memoryNeeded`. -/
 theorem C_runsO : CompileRuns riscv compileC := by
   rw [← compileGen_mC]; exact runs_of_masked (by decide) fun ret b => C_runs_on (rvMaskedLaws ret b) mC rv_gen (Nat.le_refl (2 ^ 31))
 
-/-- **every run of C's code** (RISC-V: the generic `C_outcome_g` for `rvTarget`): a clean stop with status −1 or −2, or
+/-- **every run of C's code** (RISC-V: the generic `C_outcome_g` for `rvTarget`): a clean stop with status −12 or −2, or
 the output -/
 theorem C_outcomeO : CompileOutcome riscv (fun _ _ _ _ => True) compileC :=
   outcome_of_masked (ldM := fun _ _ _ _ _ _ => True) (by decide) (fun _ _ _ => trivial) fun ret b =>

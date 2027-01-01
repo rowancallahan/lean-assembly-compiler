@@ -25,7 +25,7 @@ def one(kf):
     for j in range(len(X)):
         p, q = run(b + '.o', j, b + '.out'), run(b + '.n', j, b + '.out')
         if p != q:
-            if p[0] != '-1': return ('OUT OF MEMORY' if q[0] == '-1' else 'WRONG VALUE'), f, f'input {j}: {p} {q}'
+            if p[0] != '-12': return ('OUT OF MEMORY' if q[0] == '-12' else 'WRONG VALUE'), f, f'input {j}: {p} {q}'
             r = 'same, where the one without frees has enough memory'
     return r, f, b + '.ast'
 with ThreadPoolExecutor(4) as e: R = list(e.map(one, enumerate(a)))

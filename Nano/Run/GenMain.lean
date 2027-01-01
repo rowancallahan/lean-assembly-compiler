@@ -70,7 +70,7 @@ def MainRun (KL : SimW.LayW) (E0 : Nat) (ov : Nat → Option HandRun) (C : List 
 
 /-- **the conclusion of `gen_main` / `gen_mainN` about a J program `C`** (Gen's, or Gen's with normal jal offsets):
 from the start state `s0` with a layout `KL`, if `semAt main` succeeds then `SemF κC p x = .ok y` and `C` runs on safe
-J steps to its return `pr` with `y` at a3, or, if `y` is longer than a4 says, to the stop behind it (`exitT (-3)` at `pr + 1`); if `semAtF main` fails with `fk`, `C` runs to the stub of `fk`.  `ov`: the defs whose code is written by hand -/
+J steps to its return `pr` with `y` at a3, or, if `y` is longer than a4 says, to the stop behind it (`exitT (-34)` at `pr + 1`); if `semAtF main` fails with `fk`, `C` runs to the stub of `fk`.  `ov`: the defs whose code is written by hand -/
 def MainRuns (ov : Nat → Option HandRun) (C : List J) (pr : Nat) (T : Buf) (p : List DefA) (s0 : St) (x : List UInt8) : Prop :=
   ∀ (KL : SimW.LayW) E0, ((s0.x 2 >>> 3) <<< 3).toNat = E0 + 8 → s0.x 0 = 0 → (s0.x 12).toNat % 8 = 0 →
     2048 ≤ (s0.x 12).toNat →
@@ -143,7 +143,7 @@ theorem gen_main (c : List UInt8) {p : List DefA} (hP : NanoMain.GenP p)
     (hxm : ∀ i, i < x.length → lbm s0.m ((s0.x 10).toNat + i) = (x.getD i 0).toUInt64) :
     ∃ (C : List J) (pr S : Nat) (T : Buf),
       g41 c (serialize p) = g40 16777216 c (C.map encG) 0 [] ∧ C.length < 2 ^ 18 ∧ At C 0 (stubJ S) ∧
-      (∃ w, At C S (startJ S w)) ∧ S + 43 ≤ C.length ∧ GL C ∧ At C (pr + 1) (exitT (-3)) ∧
+      (∃ w, At C S (startJ S w)) ∧ S + 43 ≤ C.length ∧ GL C ∧ At C (pr + 1) (exitT (-34)) ∧
       MainRuns (fun _ => none) C pr T p s0 x := by
   have hx11' : (s0.x 11).toNat = x.length := by rw [hx11]; exact NanoMain.toNat_ofNat_lt hxl
   obtain ⟨hs, T, o, hD, hne, hg, hc18, hst, hss, h32, hwd, hrun⟩ := gen_runS c p hXl h hdb s0 (NanoMain.inpW x)

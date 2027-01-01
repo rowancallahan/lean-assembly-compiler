@@ -13,7 +13,7 @@ D=$(cd "$(dirname "$0")" && pwd); V=$D/..; W=${1:-$(mktemp -d)}; mkdir -p "$W"; 
 cc -O2 "$V/run/nanorun.c" -o "$W/nanorun"; cc -O2 -Wall "$V/run/shim/shim_x86.c" -o "$W/shim_x86"
 fail() { echo "FAIL: $*"; exit 1; }
 NR() { "$W/nanorun" "$@" > /dev/null 2> "$W/nr.log" || true; }   # NR CODE IN OUT: RISC-V run (OUT written on success)
-ST() { sed -n 's/^nanorun: //p' "$W/nr.log"; }                 # the last NR's status line (-1: out of work memory, Testing/notes/ALIAS_BUG.md)
+ST() { sed -n 's/^nanorun: //p' "$W/nr.log"; }                 # the last NR's status line (-12: out of work memory, Testing/notes/ALIAS_BUG.md)
 X() { "$W/shim_x86" "$@" 2> /dev/null; }                    # X CODE < in > out: native x86-64 run
 python3 "$D/build_jx86.py"
 NR "$V/B2.bin" "$D/jx86_input.txt" "$W/jx86_rv.bin"; [ -s "$W/jx86_rv.bin" ] || fail "B2 rejects the translator ($(ST))"

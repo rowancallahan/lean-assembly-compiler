@@ -7,7 +7,7 @@ open CallProbe C GenRef ParSpec
 
 /-- the start code's first words (its size check), the same for every main address -/
 def startPre : List J :=
-  [.addi 30 12 240, .srli 31 2 3, .slli 31 31 3, .addi 31 31 (-8), .bgeu 31 30 4, .addi 10 0 (-1), .addi 11 0 0, .jalr 0 1]
+  [.addi 30 12 240, .srli 31 2 3, .slli 31 31 3, .addi 31 31 (-8), .bgeu 31 30 4, .addi 10 0 (-12), .addi 11 0 0, .jalr 0 1]
 
 theorem at_pre {C : List J} {S w : Nat} (h : At C S (startJ S w)) : At C S startPre := by
   intro i hi
@@ -22,7 +22,7 @@ def HasCode (ov : Nat → Option HandRun) (p : List DefA) (Q : List J → Prop) 
   ∀ (s0 : St) (x : List UInt8), s0.x 11 = UInt64.ofNat x.length → x.length < 2 ^ 64 →
     (∀ i, i < x.length → lbm s0.m ((s0.x 10).toNat + i) = (x.getD i 0).toUInt64) →
     ∃ (C : List J) (pr S : Nat) (T : Buf), Q C ∧ C.length < 2 ^ 18 ∧ At C 0 (stubJ S) ∧
-      At C S startPre ∧ S + 43 ≤ C.length ∧ At C (pr + 1) (exitT (-3)) ∧ (∀ j ∈ C, SimW.JOK j) ∧ MainRuns ov C pr T p s0 x
+      At C S startPre ∧ S + 43 ≤ C.length ∧ At C (pr + 1) (exitT (-34)) ∧ (∀ j ∈ C, SimW.JOK j) ∧ MainRuns ov C pr T p s0 x
 
 theorem HasCode.mono {ov : Nat → Option HandRun} {p : List DefA} {Q Q' : List J → Prop} (h : HasCode ov p Q)
     (hq : ∀ C, C.length < 2 ^ 18 → (∀ j ∈ C, SimW.JOK j) → Q C → Q' C) : HasCode ov p Q' := fun s0 x a b c => by
@@ -31,9 +31,9 @@ theorem HasCode.mono {ov : Nat → Option HandRun} {p : List DefA} {Q Q' : List 
 
 /-- a program with normal jal offsets: the same words, the same safe runs -/
 theorem norm_code {ov : Nat → Option HandRun} {p : List DefA} {C : List J} {pr S : Nat} {T : Buf} {s0 : St} {x : List UInt8} (hc18 : C.length < 2 ^ 18) (hst : At C 0 (stubJ S))
-    (hss : ∃ w, At C S (startJ S w)) (h32 : S + 43 ≤ C.length) (hex : At C (pr + 1) (exitT (-3))) (hgl : GL C) (hrun : MainRuns ov C pr T p s0 x) :
+    (hss : ∃ w, At C S (startJ S w)) (h32 : S + 43 ≤ C.length) (hex : At C (pr + 1) (exitT (-34))) (hgl : GL C) (hrun : MainRuns ov C pr T p s0 x) :
     ((C.map SimW.norm).map encG = C.map encG) ∧ (C.map SimW.norm).length < 2 ^ 18 ∧ At (C.map SimW.norm) 0 (stubJ S) ∧
-      At (C.map SimW.norm) S startPre ∧ S + 43 ≤ (C.map SimW.norm).length ∧ At (C.map SimW.norm) (pr + 1) (exitT (-3)) ∧ (∀ j ∈ C.map SimW.norm, SimW.JOK j) ∧ MainRuns ov (C.map SimW.norm) pr T p s0 x := by
+      At (C.map SimW.norm) S startPre ∧ S + 43 ≤ (C.map SimW.norm).length ∧ At (C.map SimW.norm) (pr + 1) (exitT (-34)) ∧ (∀ j ∈ C.map SimW.norm, SimW.JOK j) ∧ MainRuns ov (C.map SimW.norm) pr T p s0 x := by
   have hmap : (C.map SimW.norm).map encG = C.map encG := by
     rw [List.map_map]; apply List.map_congr_left; intro j _; exact SimW.encG_norm j
   have hlen : (C.map SimW.norm).length = C.length := List.length_map _
@@ -75,7 +75,7 @@ theorem gen_mainN (c : List UInt8) {p : List DefA} (hP : NanoMain.GenP p)
     (hxm : ∀ i, i < x.length → lbm s0.m ((s0.x 10).toNat + i) = (x.getD i 0).toUInt64) :
     ∃ (C : List J) (pr S : Nat) (T : Buf),
       g41 c (serialize p) = g40 16777216 c (C.map encG) 0 [] ∧ C.length < 2 ^ 18 ∧ At C 0 (stubJ S) ∧
-      At C S startPre ∧ S + 43 ≤ C.length ∧ At C (pr + 1) (exitT (-3)) ∧ (∀ j ∈ C, SimW.JOK j) ∧
+      At C S startPre ∧ S + 43 ≤ C.length ∧ At C (pr + 1) (exitT (-34)) ∧ (∀ j ∈ C, SimW.JOK j) ∧
       MainRuns (fun _ => none) C pr T p s0 x := by
   obtain ⟨C, pr, S, T, hg, hc18, hst, hss, h32, hgl, hex, hrun⟩ := gen_main c hP Ks hO hK2 hXl h hdb s0 x hx11 hxl hxm
   obtain ⟨hmap, r⟩ := norm_code hc18 hst hss h32 hex hgl hrun

@@ -103,7 +103,7 @@ def main():
         code = open(b2_out, 'rb').read() if os.path.exists(b2_out) else b''
         ab = os.path.join(WORK, name + '.armb2.bin')
         sa, armb2 = RC.run([*QA, SA, B2ARM], text.encode()); open(ab, 'wb').write(armb2)
-        assert sa in ((0, 1) if cs != 'oom' else (-1,)), (name, cs, sa)
+        assert sa in ((0, 1) if cs != 'oom' else (-12,)), (name, cs, sa)
         if armb2 == code: cnt['ARM-B2 == B2 code'] += 1
         else: record('ARM-B2 code', name, 'B2 vs ARM-B2 code differ', {'.src': text.encode(), '.b2.bin': code, '.armb2.bin': armb2})
         if not mutant: plain[cs == 'acc'] += 1
@@ -128,7 +128,7 @@ def main():
             refok = rst == 'OK'
             rs, ro = nano_run(b2_out, inp, f'{name}.n{k}')
             qs, qo = run_q(QR, SR, b2_out, inp, f'{name}.q{k}')
-            if refok and qs == -1 and (rs, ro) == (qs, qo):   # resource limit at 80 MiB: not compared to the reference
+            if refok and qs == -12 and (rs, ro) == (qs, qo):   # resource limit at 80 MiB: not compared to the reference
                 cnt['rv oom at 1 GiB (ref OK; nanorun agrees)'] += 1
                 continue
             ok = (qs, qo) == (rs, ro) and ((refok and qs in (0, 1) and qo == rout) or (not refok and qs not in (0, 1)))
@@ -151,7 +151,7 @@ def main():
             if len(inp) > 4096: continue
             j = [kk for kk, _ in short_of[name]].index(k)
             rst, rout = refs[(name, j)]
-            if rst == 'OK' and as_ == -1:
+            if rst == 'OK' and as_ == -12:
                 cnt['arm oom at 1 GiB (ref OK; rv agrees)'] += 1
                 continue
             if rst == 'OK':

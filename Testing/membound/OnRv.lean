@@ -40,8 +40,10 @@ theorem compileC_long : EndsLong riscv (fun _ _ => True) (fun _ _ => True) compi
   obtain ⟨s, call, h, ho, hw⟩ := StartWitness.riscv_start_exists code input ol wl small m
   exact ⟨s, call, h, ⟨fun _ _ _ => trivial, fun _ _ => trivial⟩, ho, hw⟩
 
-theorem compileC_other_refused : ¬ SaysOther riscv (fun _ _ => True) (fun _ _ => True) compileC 0 ∧ ¬ SaysOther riscv (fun _ _ => True) (fun _ _ => True) compileC oomFlag :=
-  ⟨says_other_refused compileC_long (by decide), says_other_refused compileC_long (by decide)⟩
+/-- PLANTED: another number is refused, the one before 2027 too -/
+theorem compileC_other_refused : ¬ SaysOther riscv (fun _ _ => True) (fun _ _ => True) compileC 0 ∧
+    ¬ SaysOther riscv (fun _ _ => True) (fun _ _ => True) compileC oomFlag ∧ ¬ SaysOther riscv (fun _ _ => True) (fun _ _ => True) compileC 0xFFFFFFFFFFFFFFFD :=
+  ⟨says_other_refused compileC_long (by decide), says_other_refused compileC_long (by decide), says_other_refused compileC_long (by decide)⟩
 
 theorem compileC_small : EndsSmall riscv (fun _ _ => True) (fun _ _ => True) compileC := by
   rw [compileC_eq]
@@ -50,8 +52,10 @@ theorem compileC_small : EndsSmall riscv (fun _ _ => True) (fun _ _ => True) com
   obtain ⟨s, call, h, ho, hw⟩ := StartWitness.riscv_start_exists code input ol wl small m
   exact ⟨s, call, h, ⟨fun _ _ _ => trivial, fun _ _ => trivial⟩, ho, hw⟩
 
-theorem compileC_small_other_refused : ¬ SmallSaysOther riscv (fun _ _ => True) (fun _ _ => True) compileC 0 ∧ ¬ SmallSaysOther riscv (fun _ _ => True) (fun _ _ => True) compileC outputFlag :=
-  ⟨small_other_refused compileC_small (by decide), small_other_refused compileC_small (by decide)⟩
+/-- PLANTED: another number is refused, the one before 2027 too -/
+theorem compileC_small_other_refused : ¬ SmallSaysOther riscv (fun _ _ => True) (fun _ _ => True) compileC 0 ∧
+    ¬ SmallSaysOther riscv (fun _ _ => True) (fun _ _ => True) compileC outputFlag ∧ ¬ SmallSaysOther riscv (fun _ _ => True) (fun _ _ => True) compileC 0xFFFFFFFFFFFFFFFF :=
+  ⟨small_other_refused compileC_small (by decide), small_other_refused compileC_small (by decide), small_other_refused compileC_small (by decide)⟩
 
 theorem compileC_wrong_refused : Refused compileC := wrong_refused _
 

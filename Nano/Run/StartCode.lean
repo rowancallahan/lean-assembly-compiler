@@ -58,20 +58,20 @@ open CallProbe C GenRef
 def exitT (imm : Int) : List J := [.addi 10 0 imm, .addi 11 0 0, .ld 1 12 0, .ld 8 12 8, .jalr 0 1]
 
 /-- the start code at word S (main at word w): the word below the top of the work block (x31 + 8 after main) holds the length of the output block; set-up, call; an output that
-does not fit: to the stop with status -3 behind the end; else copy loop, exit -/
+does not fit: to the stop with status −34 behind the end; else copy loop, exit -/
 def startJ (S w : Nat) : List J :=
-  [.addi 30 12 240, .srli 31 2 3, .slli 31 31 3, .addi 31 31 (-8), .bgeu 31 30 4, .addi 10 0 (-1), .addi 11 0 0, .jalr 0 1,
+  [.addi 30 12 240, .srli 31 2 3, .slli 31 31 3, .addi 31 31 (-8), .bgeu 31 30 4, .addi 10 0 (-12), .addi 11 0 0, .jalr 0 1,
    .sd 14 31 0, .sd 1 12 0, .sd 8 12 8, .addi 28 10 0, .addi 29 11 0, .jal 1 (((100 : Nat) : Int) - ((S + 13 : Nat) : Int)),
    .jal 1 ((w : Int) - ((S + 14 : Nat) : Int)),
    .ld 5 31 0, .ld 7 5 0, .ld 30 31 8, .bgeu 30 7 2, .jal 0 19,
    .bne 7 0 4, .addi 10 0 1, .addi 11 0 0, .jal 0 12,
    .addi 11 7 0, .addi 6 5 16, .addi 14 13 0,
    .beq 7 0 7, .ld 15 6 0, .sb 15 14 0, .addi 6 6 8, .addi 14 14 1, .addi 7 7 (-1), .jal 0 (-6),
-   .addi 10 0 0, .ld 1 12 0, .ld 8 12 8, .jalr 0 1] ++ exitT (-3)
+   .addi 10 0 0, .ld 1 12 0, .ld 8 12 8, .jalr 0 1] ++ exitT (-34)
 
 /-- the words 1 .. of every program: the two exits, `giveT` at word 11, `headT` and `takeT` at word 25, `growT` at word 53, `initT` at word 100 -/
 def stubT : List J :=
-  [.addi 10 0 (-1), .addi 11 0 0, .ld 1 12 0, .ld 8 12 8, .jalr 0 1, .addi 10 0 (-2), .addi 11 0 0, .ld 1 12 0, .ld 8 12 8, .jalr 0 1] ++
+  [.addi 10 0 (-12), .addi 11 0 0, .ld 1 12 0, .ld 8 12 8, .jalr 0 1, .addi 10 0 (-2), .addi 11 0 0, .ld 1 12 0, .ld 8 12 8, .jalr 0 1] ++
   giveT ++ headT ++ takeT 1 29 ++ growT 53 ++ initT
 
 /-- the stubs (word 0 = the jump to the start code at word S) -/
@@ -81,7 +81,7 @@ theorem takeT_len : (takeT 1 29).length = 24 := by decide +kernel
 theorem growT_len : (growT 53).length = 47 := by decide +kernel
 
 theorem stub_routines {C : List J} {S : Nat} (h : At C 0 (stubJ S)) : Routines C := by
-  have h' : At C 0 (([.jal 0 (S : Int), .addi 10 0 (-1), .addi 11 0 0, .ld 1 12 0, .ld 8 12 8, .jalr 0 1, .addi 10 0 (-2), .addi 11 0 0, .ld 1 12 0,
+  have h' : At C 0 (([.jal 0 (S : Int), .addi 10 0 (-12), .addi 11 0 0, .ld 1 12 0, .ld 8 12 8, .jalr 0 1, .addi 10 0 (-2), .addi 11 0 0, .ld 1 12 0,
     .ld 8 12 8, .jalr 0 1] ++ giveT) ++ headT ++ takeT 1 29 ++ growT 53 ++ initT) := h
   exact ⟨by simpa using h'.left.left.left.left.right, by simpa [giveT, sizeT, headT] using h'.left.left.left.right, by simpa [giveT, headT, sizeT] using h'.left.left.right,
     by simpa [giveT, headT, sizeT, takeT_len] using h'.left.right, by simpa [giveT, headT, sizeT, takeT_len, growT_len] using h'.right⟩
@@ -105,13 +105,14 @@ theorem stH_exact (o : Buf) (ho : o.length + 43 < 2 ^ 32) : stH o = o ++ ((start
   have i16 : iu 16 = 16 := by decide
   have i24 : iu 240 = 240 := by decide
   have im : iu (-1) = g_901 := by decide
+  have im12 : iu (-12) = g_912 := by decide
   have im8 : iu (-8) = g_908 := by decide
   have i8 : iu 8 = 8 := by decide
   have i44 : iu (4 * 4) = 16 := by decide
-  have e : (bsize (o ++ [g10 30 12 240, g2 g_19 5 31 2 3, g2 g_19 1 31 31 3, g10 31 31 g_908, g4 7 31 30 16, g10 10 0 g_901, g10 11 0 0, g2 g_103 0 0 1 0, g12 14 31 0, g12 1 12 0, g12 8 12 8, g10 28 10 0,
+  have e : (bsize (o ++ [g10 30 12 240, g2 g_19 5 31 2 3, g2 g_19 1 31 31 3, g10 31 31 g_908, g4 7 31 30 16, g10 10 0 g_912, g10 11 0 0, g2 g_103 0 0 1 0, g12 14 31 0, g12 1 12 0, g12 8 12 8, g10 28 10 0,
       g10 29 11 0])).toNat = o.length + 13 := by simp [bsize]; omega
   simp only [stH, g83, bpush, List.append_assoc, List.cons_append, List.nil_append, g13_any, e]
-  simp [startJ, exitT, encG, i0, i16, i24, im, im8, i8]
+  simp [startJ, exitT, encG, i0, i16, i24, im12, im8, i8]
 
 theorem startW_exact (o : Buf) (w : UInt64) (ho : o.length + 43 < 2 ^ 32) :
     startW o w = o ++ (startJ o.length w.toNat).map encG := by
@@ -119,6 +120,7 @@ theorem startW_exact (o : Buf) (w : UInt64) (ho : o.length + 43 < 2 ^ 32) :
   have i16 : iu 16 = 16 := by decide
   have i24 : iu 240 = 240 := by decide
   have im : iu (-1) = g_901 := by decide
+  have im12 : iu (-12) = g_912 := by decide
   have im8 : iu (-8) = g_908 := by decide
   have i8 : iu 8 = 8 := by decide
   have i44 : iu (4 * 4) = 16 := by decide
@@ -128,7 +130,7 @@ theorem startW_exact (o : Buf) (w : UInt64) (ho : o.length + 43 < 2 ^ 32) :
   rw [stH_exact _ ho]
   simp only [g83, bpush, bsize, g13_any]
   have i28 : iu 28 = 28 := by decide
-  have im3 : iu (-3) = g_903 := by decide
+  have im3 : iu (-34) = g_934 := by decide
   have e33 : (UInt64.ofNat o.length + 33).toNat = o.length + 33 := by
     rw [UInt64.toNat_add]; simp; omega
   have e27 : (UInt64.ofNat o.length + 33 - 6).toNat = o.length + 27 := by

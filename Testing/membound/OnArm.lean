@@ -28,14 +28,18 @@ theorem compileNano_correct_serves : (CompileCorrectLoaded armDM ArmDMExecutable
 theorem compileNano_long : EndsLong armDM ArmDMExecutable ArmDMWritable compileNano := ends_long_gen Proven.Apc.Blocks.C_reports_native_release_armDM
     (fun code input ol wl small fit => StartWitness.arm_start_exists code input ol wl small fit) arm_gives
 
-theorem compileNano_other_refused : ¬ SaysOther armDM ArmDMExecutable ArmDMWritable compileNano 0 ∧ ¬ SaysOther armDM ArmDMExecutable ArmDMWritable compileNano oomFlag :=
-  ⟨says_other_refused compileNano_long (by decide), says_other_refused compileNano_long (by decide)⟩
+/-- PLANTED: another number is refused, the one before 2027 too -/
+theorem compileNano_other_refused : ¬ SaysOther armDM ArmDMExecutable ArmDMWritable compileNano 0 ∧
+    ¬ SaysOther armDM ArmDMExecutable ArmDMWritable compileNano oomFlag ∧ ¬ SaysOther armDM ArmDMExecutable ArmDMWritable compileNano 0xFFFFFFFFFFFFFFFD :=
+  ⟨says_other_refused compileNano_long (by decide), says_other_refused compileNano_long (by decide), says_other_refused compileNano_long (by decide)⟩
 
 theorem compileNano_small : EndsSmall armDM ArmDMExecutable ArmDMWritable compileNano := ends_small_gen Proven.Apc.Blocks.C_reports_native_release_armDM
     (fun code input ol wl small fit => StartWitness.arm_start_exists code input ol wl small fit) arm_gives
 
-theorem compileNano_small_other_refused : ¬ SmallSaysOther armDM ArmDMExecutable ArmDMWritable compileNano 0 ∧ ¬ SmallSaysOther armDM ArmDMExecutable ArmDMWritable compileNano outputFlag :=
-  ⟨small_other_refused compileNano_small (by decide), small_other_refused compileNano_small (by decide)⟩
+/-- PLANTED: another number is refused, the one before 2027 too -/
+theorem compileNano_small_other_refused : ¬ SmallSaysOther armDM ArmDMExecutable ArmDMWritable compileNano 0 ∧
+    ¬ SmallSaysOther armDM ArmDMExecutable ArmDMWritable compileNano outputFlag ∧ ¬ SmallSaysOther armDM ArmDMExecutable ArmDMWritable compileNano 0xFFFFFFFFFFFFFFFF :=
+  ⟨small_other_refused compileNano_small (by decide), small_other_refused compileNano_small (by decide), small_other_refused compileNano_small (by decide)⟩
 
 theorem compileNano_wrong_refused : Refused compileNano := wrong_refused _
 

@@ -248,7 +248,7 @@ other numeric component occurs in the emitted names).
 >   - IF `out` fits the output block (`out.length ≤ call.outputLength`): the code compiled from `src` finishes with
 >     `out` there (`Finishes`: the full `CompileCorrect` conclusion: returns, no out-of-memory flag, output and its
 >     length, other memory unchanged, kept registers kept, halted). If `out` does not fit, the run stops
->     with status -3 (`nano_outcome_full`, below).
+>     with status −34 (`nano_outcome_full`, below).
 >
 > **Trusted:** Lean's kernel (checks all proofs; axioms propext, Classical.choice, Quot.sound); the statement's
 > definitions (`Spec/`, `emitXs` with `LaySpec.layOk` and the tables `OpTab` / `CmpTab`, `Sem` (inside `NoCap`),
@@ -267,8 +267,8 @@ other numeric component occurs in the emitted names).
 >
 > **Runs that stop** (not in the headline; companion theorems in Main/CleanStop.lean, per target in
 > `Main/JointClose{RV,DM,X86}.lean`, Testing/notes/CLEAN_STOP.md): a correctly started run that hits the capacity
-> (`NoCap` fails; proved impossible on the three machines) returns with status -2, one that lacks work memory returns with status -1, one whose output is longer than its
-> block returns with status -3; all report output length 0, change only the work block and keep the kept registers. Every correctly
+> (`NoCap` fails; proved impossible on the three machines) returns with status -2, one that lacks work memory returns with status −12, one whose output is longer than its
+> block returns with status −34; all report output length 0, change only the work block and keep the kept registers. Every correctly
 > started run ends with the output main denotes and status 0 or 1, or stops in one of these ways
 > (`nano_outcome_full`). Trust, beyond the headline's: the definitions `StopsWith`, `EndsWith` (Nano/Main/CleanStop.lean).
 >

@@ -100,7 +100,7 @@ theorem empty_input_inside_work {machine : Machine} {s : machine.State} {call : 
   simp [Call.blocks, Apart, empty] at d
   omega
 
-/-- a toy machine with the RISC-V registers and RAM: one step from any loaded instruction "gives up" (status -1, length 0) and returns -/
+/-- a toy machine with the RISC-V registers and RAM: one step from any loaded instruction "gives up" (status −12, length 0) and returns -/
 def quitter : Machine where
   State := MachineState
   step s := if (s.memory s.programCounter).isSome then

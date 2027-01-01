@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """memcheck.py WORK VARIANT...: programs compiled by WORK/base and by each prototype (proto2.sh) run the same (status, output) and need no more
-work memory, to the byte (binary search on the interpreter), on 3 inputs each; also at the least memory minus 8: status -1 on both."""
+work memory, to the byte (binary search on the interpreter), on 3 inputs each; also at the least memory minus 8: status -12 on both."""
 import sys, os, glob, subprocess, tempfile, itertools
 from concurrent.futures import ThreadPoolExecutor
 V = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."); R = V + "/../../.."; W = sys.argv[1]; VS = sys.argv[2:]; HI = 80 << 20

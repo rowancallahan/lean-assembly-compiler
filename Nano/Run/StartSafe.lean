@@ -266,7 +266,7 @@ theorem start_tailX {KL : LayW} {C : List J} {S w : Nat} (hS : At C S (startJ S 
     · rw [m3]; simp only [CallProbe.wr, ite_eq_right (show (10 : Nat) ≠ 0 by omega)]
       have := byd i hi; rw [t14, t6] at this; exact this
 
-/-- **the output does not fit**: the check in front of the copy loop leads to the stop with status -3 -/
+/-- **the output does not fit**: the check in front of the copy loop leads to the stop with status −34 -/
 theorem start_fullX {KL : LayW} {C : List J} {S w : Nat} (hS : At C S (startJ S w)) (s2 : St)
     (hlong : (s2.m ((s2.x 31).toNat + 8)).toNat < (s2.m (s2.m (s2.x 31).toNat).toNat).toNat)
     (hCl : S + 43 ≤ C.length) (hC18 : C.length < 2 ^ 18) (hw31 : wok KL (s2.x 31).toNat) (hwR : wok KL ((s2.x 31).toNat + 8)) (hwP : wok KL (s2.m (s2.x 31).toNat).toNat) :

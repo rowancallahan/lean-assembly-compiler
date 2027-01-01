@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # refused.sh WORKDIR: nanorun says "refused" and exits with 4 when the compiler writes nothing; a program with an empty
-# output is not refused; status -3 has its name.  UNPROVEN test glue.
+# output is not refused; status -34 has its name.  UNPROVEN test glue.
 set -euo pipefail
 H=$(cd "$(dirname "$0")" && pwd); B2=$H/../B2.bin; mkdir -p "$1"; cd "$1"
 cc -O2 "$H/nanorun.c" -o nanorun; cc -O2 -DOUT_CAP=4 "$H/nanorun.c" -I "$H" -o nanorun_small
@@ -13,5 +13,5 @@ for t in junk bom empty; do check nanorun "$B2" $t.lean 4 "refused: nano does no
 for t in good nothing long; do check nanorun "$B2" $t.lean 0 "a0 = 0 (ok)"; mv out.bin $t.bin; done
 check nanorun good.bin empty.lean 0 "a0 = 0 (ok)"
 check nanorun nothing.bin empty.lean 0 "a0 = 1 (ok, empty output)"
-check nanorun_small long.bin empty.lean 1 "a0 = -3 (output longer than its block)"
+check nanorun_small long.bin empty.lean 1 "a0 = -34 (output longer than its block)"
 echo "refused: 9 checks, all as expected"

@@ -6,7 +6,7 @@
 #   RISC-V: nanorun at 64 MiB of work memory (three 16 MiB buffers live at most: the output and the two in flight);
 #   RISC-V: qemu-riscv64 + shim_rv; ARM: rv2arm translation on qemu-aarch64 + shim_arm; native ARM: GA_arm;
 #   x86-64: the J -> x86-64 translator (native, x86-64 hosts only; else reported as skipped).
-# Before SCALAR_FREE: fresh2 gave status -1 from n = 16 at 512 MiB (Testing/notes/ALIAS_BUG.md).
+# Before SCALAR_FREE: fresh2 gave status -12 from n = 16 at 512 MiB (Testing/notes/ALIAS_BUG.md).
 set -euo pipefail
 D=$(cd "$(dirname "$0")" && pwd); V=$D/..; W=${1:-$(mktemp -d)}; mkdir -p "$W"; W=$(cd "$W" && pwd)
 fail() { echo "FAIL: $*"; exit 1; }

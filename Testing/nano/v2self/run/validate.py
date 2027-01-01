@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Validate nanorun (UNPROVEN glue): (1) self-compile: nanorun B2 on C's source must give B2 byte for byte;
 (2) the regression programs PROGS: compile with nanorun B2, run with nanorun on 5 inputs, compare with the Python model of
-the Lean semantics and, with QEMU=1, with qemu-system-riscv64 (cg_test.py);  (3) too little work memory gives a0 = -1;
+the Lean semantics and, with QEMU=1, with qemu-system-riscv64 (cg_test.py);  (3) too little work memory gives a0 = -12;
 (4) with SHIM="qemu-riscv64-static /tmp/shim_rv": the same through the native shim (shim/shim_rv.c).
 usage (from the repository root):  python3 Testing/nano/v2self/run/validate.py [NANORUN]   (default: builds /tmp/nanorun)"""
 import functools, hashlib, os, subprocess, sys, tempfile, time
@@ -21,7 +21,7 @@ assert hashlib.sha256(b2).hexdigest() == open(f"{V}/B2.sha256").read().split()[0
 print(f"self-compile: B3 == B2 ({len(b2)} bytes, sha256 {hashlib.sha256(b2).hexdigest()[:8]}…), {dt:.1f} s; {msg}")
 # (3) out of memory is reported, not crashed
 rc, msg, dt = run(f"{V}/B2.bin", f"{V}/self_S_input.txt", f"{T}/x.bin", 1)
-assert rc == 1 and "a0 = -1" in msg, msg
+assert rc == 1 and "a0 = -12" in msg, msg
 print(f"self-compile with 1 MiB work: {msg}")
 # (2) regression programs
 PROGS = {

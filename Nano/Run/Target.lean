@@ -216,7 +216,7 @@ structure Laws : Prop where
     T.inv K C s
   /-- one safe J step is a machine run, per instruction kind (`Laws.step_ok` is the dispatch) -/
   steps : T.StepLaws
-  /-- addi with the machine's (wrapping) sum, no range condition on the result (the stubs' a0 = −1 / −2) -/
+  /-- addi with the machine's (wrapping) sum, no range condition on the result (the stubs' a0 = −12 / −2) -/
   addi_ok : ∀ {K : LayW} {C : List J} {s0 : T.M.State} {pc : Nat} {st : CallProbe.St} {s : T.M.State}
     {rd rs : Nat} {imm : Int}, T.lay K C → T.Rel K C s0 (pc, st) s → C[pc]? = some (.addi rd rs imm) →
     rd < 32 → rs < 32 → -2048 ≤ imm → imm < 2048 →

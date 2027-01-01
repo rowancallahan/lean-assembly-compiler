@@ -181,12 +181,12 @@ theorem code_ok (L : T.Laws) (hwin : 2 ^ 31 ≤ T.M.ramStart) {ov : Nat → Opti
   · rw [hSem] at hS'; cases hS'
   · omega
 
-/-- the return with status −3 when the work block holds at least `Msp` bytes and the output is longer than its block -/
+/-- the return with status −34 when the work block holds at least `Msp` bytes and the output is longer than its block -/
 theorem code_full (L : T.Laws) (hwin : 2 ^ 31 ≤ T.M.ramStart) {ov : Nat → Option HandRun} {p : List DefA} {I : Img} (hC : HasCode ov p fun Cj => T.valid Cj I)
     (hP : GenP p) (hv : OvOK ov p) {s : T.M.State} {call : Call} {x y : List UInt8} (sc : StartCorrect T.M s call I.code x) (hld : T.loader s call I.code x) (hSem : SemF κC p x = .ok y) (hy : call.outputLength < y.length)
     (hmem : max 16 (MspV ov p x) ≤ call.workLength) :
     ∃ s', Runs T.M s s' ∧ (T.M.observe s').programCounter = call.returnAddress ∧
-      (T.M.observe s').register T.M.mapping.status = UInt64.ofInt (-3) ∧
+      (T.M.observe s').register T.M.mapping.status = UInt64.ofInt (-34) ∧
       (T.M.observe s').register T.M.mapping.outputLength = 0 ∧
       (∀ a, Outside a (call.workAddress, call.workLength) → (T.M.observe s').memory a = (T.M.observe s).memory a) ∧
       KeptRegisters T.M s s' ∧ T.M.configured s' := by
@@ -250,13 +250,13 @@ theorem run_ok (L : T.Laws) {gen : List UInt8 → List UInt8} (hE : GenOKG T gen
   rw [← hI] at sc hld
   exact code_ok L hwin hC hG.gen (OvOK.none hG.gen hG.lin) sc hld hSem hy hmem
 
-/-- the return with status −3 when the work block holds at least `Msp` bytes and the output is longer than its block -/
+/-- the return with status −34 when the work block holds at least `Msp` bytes and the output is longer than its block -/
 theorem run_full (L : T.Laws) {gen : List UInt8 → List UInt8} (hE : GenOKG T gen) (hwin : 2 ^ 31 ≤ T.M.ramStart)
     {src : List UInt8} {p : List DefA} (hG : GenFacts (mC src) p) {s : T.M.State} {call : Call} {x y : List UInt8}
     (hne : gen src ≠ []) (hlen : src.length ≤ 2 ^ 20) (sc : StartCorrect T.M s call (gen src) x) (hld : T.loader s call (gen src) x) (hSem : SemF κC p x = .ok y) (hy : call.outputLength < y.length)
     (hmem : max 16 (Msp p x) ≤ call.workLength) :
     ∃ s', Runs T.M s s' ∧ (T.M.observe s').programCounter = call.returnAddress ∧
-      (T.M.observe s').register T.M.mapping.status = UInt64.ofInt (-3) ∧
+      (T.M.observe s').register T.M.mapping.status = UInt64.ofInt (-34) ∧
       (T.M.observe s').register T.M.mapping.outputLength = 0 ∧
       (∀ a, Outside a (call.workAddress, call.workLength) → (T.M.observe s').memory a = (T.M.observe s).memory a) ∧
       KeptRegisters T.M s s' ∧ T.M.configured s' := by

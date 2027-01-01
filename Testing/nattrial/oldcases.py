@@ -25,7 +25,7 @@ def one(p):
         want = [bytes(eval(l)) for l in r.stdout.replace(',\n', ',').splitlines()]; assert len(want) == len(INS); st = 0
         for i, w in zip(INS, want):
             s, _, out = run(d + '/t.bin', bytes(i))
-            if s == -1: st += 1
+            if s == -12: st += 1
             else: assert out == w, ('WRONG ANSWER', name, i, out, w)
         return name, f'ok, {st} stops'
 if __name__ == '__main__':

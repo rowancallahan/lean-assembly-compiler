@@ -56,14 +56,18 @@ theorem compileNanoX86_correct_serves : (CompileCorrectLoaded x86K X86Executable
 theorem compileNanoX86_long : EndsLong x86K X86Executable X86Writable compileNanoX86 := ends_long_gen C_reports_release_x86K
     (fun code input ol wl small fit => StartWitness.x86_start_exists code input ol wl small fit) x86_gives
 
-theorem compileNanoX86_other_refused : ¬ SaysOther x86K X86Executable X86Writable compileNanoX86 0 ∧ ¬ SaysOther x86K X86Executable X86Writable compileNanoX86 oomFlag :=
-  ⟨says_other_refused compileNanoX86_long (by decide), says_other_refused compileNanoX86_long (by decide)⟩
+/-- PLANTED: another number is refused, the one before 2027 too -/
+theorem compileNanoX86_other_refused : ¬ SaysOther x86K X86Executable X86Writable compileNanoX86 0 ∧
+    ¬ SaysOther x86K X86Executable X86Writable compileNanoX86 oomFlag ∧ ¬ SaysOther x86K X86Executable X86Writable compileNanoX86 0xFFFFFFFFFFFFFFFD :=
+  ⟨says_other_refused compileNanoX86_long (by decide), says_other_refused compileNanoX86_long (by decide), says_other_refused compileNanoX86_long (by decide)⟩
 
 theorem compileNanoX86_small : EndsSmall x86K X86Executable X86Writable compileNanoX86 := ends_small_gen C_reports_release_x86K
     (fun code input ol wl small fit => StartWitness.x86_start_exists code input ol wl small fit) x86_gives
 
-theorem compileNanoX86_small_other_refused : ¬ SmallSaysOther x86K X86Executable X86Writable compileNanoX86 0 ∧ ¬ SmallSaysOther x86K X86Executable X86Writable compileNanoX86 outputFlag :=
-  ⟨small_other_refused compileNanoX86_small (by decide), small_other_refused compileNanoX86_small (by decide)⟩
+/-- PLANTED: another number is refused, the one before 2027 too -/
+theorem compileNanoX86_small_other_refused : ¬ SmallSaysOther x86K X86Executable X86Writable compileNanoX86 0 ∧
+    ¬ SmallSaysOther x86K X86Executable X86Writable compileNanoX86 outputFlag ∧ ¬ SmallSaysOther x86K X86Executable X86Writable compileNanoX86 0xFFFFFFFFFFFFFFFF :=
+  ⟨small_other_refused compileNanoX86_small (by decide), small_other_refused compileNanoX86_small (by decide), small_other_refused compileNanoX86_small (by decide)⟩
 
 theorem compileNanoX86_wrong_refused : Refused compileNanoX86 := wrong_refused _
 

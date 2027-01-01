@@ -53,11 +53,11 @@ structure CompiledA where
 def memoryNeeded (compiled : CompiledA) (input : List UInt8) : Nat :=
   compiled.cellSize * peak (compiled.events input)
 
-/-- The reported out-of-memory value. -/
-def oomFlag : UInt64 := 0xFFFFFFFFFFFFFFFF
+/-- The reported value for too little work memory: -12, POSIX `ENOMEM` negated, as a kernel returns it (12 on Linux, FreeBSD and macOS). -/
+def oomFlag : UInt64 := 0xFFFFFFFFFFFFFFF4
 
-/-- The reported value for an output that is longer than its block. -/
-def outputFlag : UInt64 := 0xFFFFFFFFFFFFFFFD
+/-- The reported value for an output that is longer than its block: -34, POSIX `ERANGE` negated (34 on Linux, FreeBSD and macOS). -/
+def outputFlag : UInt64 := 0xFFFFFFFFFFFFFFDE
 
 /-- Out of memory: a property of the run, not of a register. -/
 def OutOfMemory (compiled : CompiledA) (input : List UInt8) (workLength : Nat) : Prop :=
