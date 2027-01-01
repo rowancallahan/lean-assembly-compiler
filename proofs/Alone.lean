@@ -35,8 +35,8 @@ theorem nxt_o {f a n i : UInt64} (hf : running f.toNat) (hi : i.toNat ≤ 3) (hn
 theorem prompt_o (h : After o s (I E L D d P)) : After (prompt x o) s (End K) := after_mono (prompt_blank h) fun _ h => Or.inl h
 theorem settled_o (h : After o s (I E L D d P)) : After (settled x o) s (End K) := by
   unfold settled; split
-  · exact prompt_o h
-  · exact prompt_o (say_a (any h))
+  · exact prompt_o (empty_a (any h))
+  · exact prompt_o (empty_a (say_a (any h)))
 theorem leave_o {i : UInt64} (hi : i.toNat ≤ 3) (h : After o s (I E L D d (own K i))) : After (leave x o) s (End K) := by unfold leave; exact nxt_o (by unfold running; decide) hi (by decide) (r14_a h (by so_))
 theorem quit_o {k i : UInt64} (hi : i.toNat ≤ 3) (h : After o s (I E L D d (own K i))) : After (quit x k o) s (End K) := by unfold quit say; exact leave_o hi (r8_a (ro_ (po_ (po_ h))))
 theorem take_i {i : UInt64} (h : After o s (I E L D d (own K i))) : After (take x o) s (I E L D d (own K i)) := by

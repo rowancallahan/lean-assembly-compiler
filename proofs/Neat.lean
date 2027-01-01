@@ -59,7 +59,8 @@ theorem go_n {i} (w : W) (h : More W o) : Shut W (go x i o) := nxt_n (ring_n w h
 /-- the same for the last step of an output -/
 syntax "shut" : tactic
 macro_rules | `(tactic| shut) => `(tactic| repeat' (first | with_reducible apply nxt_n | with_reducible apply halt_n | with_reducible apply prompt_n | with_reducible apply bad_n | with_reducible apply leave_n | with_reducible apply quit_n | with_reducible apply ask_n | with_reducible refine go_n ‹_› ?_ | split))
-theorem settled_n (h : More W o) : Shut W (settled x o) := by unfold settled; exact prompt_n (by neat)
+theorem empty_n (h : More W o) : More W (empty x o) := empty_ind (fun _ _ _ h => any_n (by decide) h) h
+theorem settled_n (h : More W o) : Shut W (settled x o) := by unfold settled; exact prompt_n (empty_n (by neat))
 theorem key_n (h : More W o) : Shut W (key x o) := by unfold key; dsimp only; shut <;> neat
 theorem line_n (h : More W o) : Shut W (line x o) := by unfold line; shut <;> neat
 theorem name_n {p} (h : More W o) : Shut W (name x p o) := by unfold name; dsimp only; split <;> shut <;> neat
@@ -79,7 +80,7 @@ theorem begin_n {i n} (w : W) (h : More W o) : Shut W (begin' x i n o) := by unf
 theorem program_n (w : W) (h : More W o) : Shut W (program x o) := by
   unfold program; split
   · exact halt_n h
-  · exact begin_n w (ce_n (ce_n (cp_n (file_n _ _ _ _ _ _ _ (zer_n h)))))
+  · exact begin_n w (ce_n (ce_n (cp_n (file_n _ _ _ _ _ _ _ (zer_n (empty_n h))))))
 theorem answer_n {r} (w : W) (h : More W o) : Shut W (answer x r o) := go_n w (reg_n h)
 theorem told_n (w : W) (h : More W o) : Shut W (told x o) := go_n w (cp_n h)
 theorem over_n {s} (w : W) (h : More W o) : Shut W (over x s o) := by unfold over; dsimp only; shut <;> neat
@@ -190,7 +191,7 @@ theorem program_t (h : Tame ALL x o) : Tame ALL x (program x o) := by
   unfold program; split
   · exact halt_t h
   · rename_i q; simp only [Bool.or_eq_true, decide_eq_true_eq, not_or, UInt64.lt_iff_toNat_lt, UInt64.reduceToNat] at q; obtain ⟨q1, q2⟩ := q
-    exact begin_t _ (by decide) (ce_t _ (by fr_) (ce_t _ (by fr_) (cp_t _ (by fr_) (file_t _ _ _ _ _ _ _ (by num_) (by num_) (zer_t (by fr_) h)))))
+    exact begin_t _ (by decide) (ce_t _ (by fr_) (ce_t _ (by fr_) (cp_t _ (by fr_) (file_t _ _ _ _ _ _ _ (by num_) (by num_) (zer_t (by fr_) (empty_t h))))))
 end
 /-- in these phases the output leaves the page tables alone, and a process runs with its own ones -/
 theorem goes_tame {x : List UInt8} (h14 : (g x 14).toNat ≤ 3) (f : goes (g x 4).toNat) : Tame ALL x (m x) := by

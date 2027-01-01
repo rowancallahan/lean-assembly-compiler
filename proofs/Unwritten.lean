@@ -30,10 +30,11 @@ theorem prompt_a (h : After o s (I E L D d P)) : After (prompt x o) s (Good E Z 
 theorem bad_a {k : UInt64} (h : After o s (I E L D d P)) : After (bad x k o) s (Good E Z L D d) := by unfold bad; exact prompt_a (say_a (any h))
 theorem leave_a (h : After o s (I E L D d P)) : After (leave x o) s (Good E Z L D d) := by unfold leave; plain_ (r14_a (any h) (by st_))
 theorem quit_a {k : UInt64} (h : After o s (I E L D d P)) : After (quit x k o) s (Good E Z L D d) := by unfold quit; exact leave_a (say_a (any h))
+theorem empty_a (h : After o s (I E L D d Any)) : After (empty x o) s (I E L D d Any) := empty_ind (P := fun o => After o s (I E L D d Any)) (fun _ _ _ h => r12_a h fun _ _ _ _ => trivial) h
 theorem settled_a (h : After o s (I E L D d P)) : After (settled x o) s (Good E Z L D d) := by
   unfold settled; split
-  · exact prompt_a h
-  · exact prompt_a (say_a (any h))
+  · exact prompt_a (empty_a (any h))
+  · exact prompt_a (empty_a (say_a (any h)))
 theorem key_a {w : UInt64} (h : After o s (I E L D d (who w))) : After (key x o) s (Good E Z L D d) := by
   unfold key; dsimp only; split
   · split
@@ -136,7 +137,7 @@ theorem program_a (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m 
   unfold program; split
   · exact halt_a h
   · rename_i q; simp only [Bool.or_eq_true, decide_eq_true_eq, not_or, UInt64.lt_iff_toNat_lt, UInt64.reduceToNat] at q; obtain ⟨q1, q2⟩ := q
-    exact begin_a hE (by decide) (ce_ (ce_ (cp_ (file_a _ _ _ _ _ _ _ (by num_) (by num_) (zer_ (any h))))))
+    exact begin_a hE (by decide) (ce_ (ce_ (cp_ (file_a _ _ _ _ _ _ _ (by num_) (by num_) (zer_ (empty_a (any h)))))))
 theorem answer_a (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j) {r : UInt64} (h14 : (g x 14).toNat ≤ 3) (h : After o s (I E L D d (who (g x 14)))) : After (answer x r o) s (Good E Z L D d) := by unfold answer; exact go_a hE h14 (reg_a h14 (by decide) h)
 theorem told_a (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j) (h14 : (g x 14).toNat ≤ 3) (h : After o s (I E L D d (who (g x 14)))) : After (told x o) s (Good E Z L D d) := by unfold told; exact go_a hE h14 (cp_ h)
 theorem over_a (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j) {r : UInt64} (h14 : (g x 14).toNat ≤ 3) (h : After o s (I E L D d (who (g x 14)))) : After (over x r o) s (Good E Z L D d) := by

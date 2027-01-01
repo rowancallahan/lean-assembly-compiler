@@ -161,8 +161,8 @@ theorem prompt_round : PromptRound := fun b s B r f => by
   obtain ⟨d, L, G⟩ := Sys.started B r (by show ¬ Sys.starting (phase s); rw [f]; unfold Sys.starting; decide)
   refine ⟨?_, fun t ht => ⟨Sys.round_waits B r (.inl (by omega)) ht ?_, funext fun e => funext fun q => Sys.quiet G (by omega) ht e q⟩⟩
   · show Quiets _; rw [mm]; unfold Sys.settled; split
-    · exact prompt_q nil_q
-    · exact prompt_q (say_q nil_q)
+    · exact prompt_q (Sys.empty_ind (fun _ _ _ h => rcd_q h) nil_q)
+    · exact prompt_q (Sys.empty_ind (fun _ _ _ h => rcd_q h) (say_q nil_q))
   · unfold Sys.Round at ht; rw [mm] at ht; unfold Sys.settled at ht; split at ht
     · exact Sys.nxt_f (by decide) t ht
     · exact Sys.nxt_f (by decide) t ht

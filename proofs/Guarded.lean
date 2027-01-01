@@ -160,7 +160,15 @@ theorem go_m (i) (h : Made W x o) : Made W x (go x i o) := by unfold go; made
 theorem reg_m (i r s) (h : Made W x o) : Made W x (reg x i r s o) := pk_m _ _ h
 macro_rules | `(tactic| made) => `(tactic| repeat' (first | with_reducible assumption | with_reducible exact nil_m _ | with_reducible apply prompt_m | with_reducible apply leave_m | with_reducible apply quit_m | with_reducible apply bad_m | with_reducible apply ask_m | with_reducible apply go_m | with_reducible apply reg_m | with_reducible apply nxt_m | with_reducible apply say_m | with_reducible apply raw_m | with_reducible apply cp_m | with_reducible apply ce_m | with_reducible apply pk_m | with_reducible apply run_m | with_reducible apply zer_m | with_reducible apply halt_m | with_reducible apply load_m | with_reducible apply r5_m | with_reducible apply r4_m | with_reducible apply r8_m | with_reducible apply r9_m | with_reducible apply r10_m | with_reducible apply r12_m | with_reducible apply r13_m | with_reducible apply r14_m | split))
 theorem grant_m (h : Made W x o) : Made W x (grant x o) := by unfold grant; made
-theorem settled_m (h : Made W x o) : Made W x (settled x o) := by unfold settled; made
+/-- what one look (record 12) keeps, all the looks of `empty` keep -/
+theorem empty_ind {x : List UInt8} {P : List UInt8 → Prop} (step : ∀ (a : UInt64) (o : List UInt8), (a = 0 ∨ a = 1) → P o → P (rcd x 12 a 0 0 o)) {o : List UInt8} (h : P o) : P (empty x o) := by
+  have all : ∀ (n : Nat) (o : List UInt8), P o → P (looks n x o) := fun n => by
+    induction n with
+    | zero => exact fun _ h => h
+    | succ n ih => exact fun o h => ih _ (step 0 o (.inl rfl) h)
+  exact all 255 _ (step 1 o (.inr rfl) h)
+theorem empty_m (h : Made W x o) : Made W x (empty x o) := empty_ind (fun _ _ _ h => r12_m _ _ _ h) h
+theorem settled_m (h : Made W x o) : Made W x (settled x o) := by unfold settled; refine prompt_m (empty_m ?_); made
 theorem note_m (h : Made W x o) : Made W x (note x o) := by unfold note; made
 theorem limits_m (h : Made W x o) : Made W x (limits x o) := by
   unfold limits; split
@@ -191,7 +199,7 @@ theorem file_m (n : Nat) : ∀ (p s j a e : UInt64) (o : List UInt8), Made W x o
                    · exact ih _ _ _ _ _ _ h
                    · exact ih _ _ _ _ _ _ (cp_m _ _ _ (load_m _ h))
                  · exact h
-theorem program_m (h : Made W x o) : Made W x (program x o) := by unfold program; split; exact halt_m h; exact begin_m _ _ (ce_m _ _ (ce_m _ _ (cp_m _ _ _ (file_m _ _ _ _ _ _ _ (zer_m _ _ h)))))
+theorem program_m (h : Made W x o) : Made W x (program x o) := by unfold program; split; exact halt_m h; exact begin_m _ _ (ce_m _ _ (ce_m _ _ (cp_m _ _ _ (file_m _ _ _ _ _ _ _ (zer_m _ _ (empty_m h))))))
 theorem answer_m (r) (h : Made W x o) : Made W x (answer x r o) := by unfold answer; made
 theorem told_m (h : Made W x o) : Made W x (told x o) := by unfold told; made
 theorem over_m (s) (h : Made W x o) : Made W x (over x s o) := by unfold over; dsimp only; made

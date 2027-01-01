@@ -61,7 +61,7 @@ theorem program_f (h : After o s (I E L D d P)) : Form s x (program x o) := by
   unfold program; split
   · exact halt_f
   · rename_i q; simp only [Bool.or_eq_true, decide_eq_true_eq, not_or, UInt64.lt_iff_toNat_lt, UInt64.reduceToNat] at q; obtain ⟨q1, q2⟩ := q
-    exact begin_f (by decide) (ce_ (ce_ (cp_ (file_a _ _ _ _ _ _ _ (by num_) (by num_) (zer_ (any h))))))
+    exact begin_f (by decide) (ce_ (ce_ (cp_ (file_a _ _ _ _ _ _ _ (by num_) (by num_) (zer_ (empty_a (any h)))))))
 theorem answer_f {r : UInt64} (h14 : (g x 14).toNat ≤ 3) (h : After o s (I E L D d (who (g x 14)))) : Form s x (answer x r o) := by unfold answer; exact go_f h14 (reg_a h14 (by decide) h)
 theorem told_f (h14 : (g x 14).toNat ≤ 3) (h : After o s (I E L D d (who (g x 14)))) : Form s x (told x o) := by unfold told; exact go_f h14 (cp_ h)
 theorem over_f {r : UInt64} (h14 : (g x 14).toNat ≤ 3) (h : After o s (I E L D d (who (g x 14)))) : Form s x (over x r o) := by

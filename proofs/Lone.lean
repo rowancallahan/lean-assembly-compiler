@@ -16,7 +16,7 @@ theorem begin_lone {i n : UInt64} (h : More False o) : One x (begin' x i n o) :=
 theorem program_lone (h : More False o) : One x (program x o) := by
   unfold program; split
   · exact .inl (halt_n h)
-  · exact begin_lone (ce_n (ce_n (cp_n (file_n _ _ _ _ _ _ _ (zer_n h)))))
+  · exact begin_lone (ce_n (ce_n (cp_n (file_n _ _ _ _ _ _ _ (zer_n (empty_n h))))))
 theorem answer_lone {r : UInt64} (h : More False o) : One x (answer x r o) := go_lone (reg_n h)
 theorem told_lone (h : More False o) : One x (told x o) := go_lone (cp_n h)
 theorem over_lone {s : UInt64} (h : More False o) : One x (over x s o) := by

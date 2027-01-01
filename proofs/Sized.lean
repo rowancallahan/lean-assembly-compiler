@@ -60,10 +60,11 @@ theorem clean_z (h : Sized L x z o) : Sized L x z (clean x o) :=
 theorem prompt_z (h : Sized L x z o) : Sized L x z (prompt x o) := nxt0_z _ (free_z (.inl rfl) (ce_z _ (by decide) (say_z _ _ _ (clean_z h))))
 theorem leave_z (h : Sized L x z o) : Sized L x z (leave x o) := nxt0_z _ (own_z (.inr (.inr rfl)) h)
 theorem quit_z (k : UInt64) (h : Sized L x z o) : Sized L x z (quit x k o) := leave_z (say_z _ _ _ h)
+theorem empty_z (h : Sized L x z o) : Sized L x z (empty x o) := empty_ind (fun _ _ _ h => free_z (by simp) h) h
 theorem settled_z (h : Sized L x z o) : Sized L x z (settled x o) := by
   unfold settled; split
-  · exact prompt_z h
-  · exact prompt_z (say_z _ _ _ h)
+  · exact prompt_z (empty_z h)
+  · exact prompt_z (empty_z (say_z _ _ _ h))
 theorem go_z {i : UInt64} (hi : i.toNat ≤ 3) (h : Sized L x z o) : Sized L x (z + 1) (go x i o) := nxt_z _ (by num_) (by decide) (ring_z h)
 theorem reg_z {i r : UInt64} (s : UInt64) (hi : i.toNat ≤ 3) (hr : r.toNat ≤ 23) (h : Sized L x z o) : Sized L x z (reg x i r s o) := pk_z _ (by num_) h
 theorem answer_z (r : UInt64) (h14 : (g x 14).toNat ≤ 3) (h : Sized L x z o) : Sized L x (z + 1) (answer x r o) := go_z h14 (reg_z _ h14 (by decide) h)

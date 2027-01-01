@@ -43,10 +43,11 @@ theorem clean_t (h : Tame K x o) : Tame K x (clean x o) := else_t (by decide) (z
 theorem prompt_t (h : Tame K x o) : Tame K x (prompt x o) := nxt_t _ _ (by decide) (else_t (by decide) (ce_t _ (by fr_) (say_t _ _ _ (clean_t h))))
 theorem leave_t (h : Tame K x o) : Tame K x (leave x o) := nxt_t _ _ (by decide) (else_t (by decide) h)
 theorem quit_t (k) (h : Tame K x o) : Tame K x (quit x k o) := leave_t (say_t _ _ _ h)
+theorem empty_t (h : Tame K x o) : Tame K x (empty x o) := empty_ind (fun _ _ _ h => else_t (by decide) h) h
 theorem settled_t (h : Tame K x o) : Tame K x (settled x o) := by
   unfold settled; split
-  · exact prompt_t h
-  · exact prompt_t (say_t _ _ _ h)
+  · exact prompt_t (empty_t h)
+  · exact prompt_t (empty_t (say_t _ _ _ h))
 theorem bad_t (k) (h : Tame K x o) : Tame K x (bad x k o) := prompt_t (say_t _ _ _ h)
 theorem go_t {i : UInt64} (hi : i.toNat ≤ 3) (h : Tame K x o) : Tame K x (go x i o) :=
   nxt_t _ _ (by decide) (rcd_t (by decide) ⟨no_, no_, no_, no_, fun _ => ⟨i.toNat, by omega, by num_, by unfold TAB; num_⟩, by simp⟩ h)
@@ -331,7 +332,7 @@ theorem program_l (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m 
   unfold program; split
   · exact halt_a h
   · rename_i q; simp only [Bool.or_eq_true, decide_eq_true_eq, not_or, UInt64.lt_iff_toNat_lt, UInt64.reduceToNat] at q; obtain ⟨q1, q2⟩ := q
-    exact begin_o hE (by decide) (show After _ s (I E L D d (under K 0)) from co_ (co_ (yo_ (file_l _ _ _ _ _ _ _ (by num_) (by num_) (zo_ h)))))
+    exact begin_o hE (by decide) (show After _ s (I E L D d (under K 0)) from co_ (co_ (yo_ (file_l _ _ _ _ _ _ _ (by num_) (by num_) (zo_ (empty_ind (P := fun o => After o s (I E L D d (under K 0))) (fun _ _ _ h => r12_a h (by so_)) h))))))
 end
 section
 variable {E : Mem → Prop} {L K : Rights} {D : Nat → Nat → List UInt8} {d : Nat} {s : State}

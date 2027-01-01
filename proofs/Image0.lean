@@ -233,12 +233,16 @@ theorem program_round {N : Nat} {E : Mem → Prop} {Z : Prop} {L : Rights} {D0 :
   rw [if_neg (by simp only [Bool.or_eq_true, decide_eq_true_eq, UInt64.lt_iff_toNat_lt, b, c19, UInt64.reduceToNat]; omega)]
   have m2 : mEM s.next 0 + b4 s.next 514 = 0x2000000 + UInt64.ofNat f.length := by rw [mem0]; congr 1; apply UInt64.toNat_inj.1; rw [b, UInt64.toNat_ofNat']; omega
   rw [m2, show mEM s.next 0 = 0x2000000 + UInt64.ofNat 0 by rw [mem0]; rfl]
-  have h1 : After (zer s.next (0x2000000 + UInt64.ofNat 0) 0x4000000 []) s (fun t => (Fills r (fun i => s.mem (0x1330400 + i)) f 0 t.mem) ∧ (t.disk = s.disk)) := fun t ht => by
-    refine ⟨zer_st (x := s.next) (a := 0x2000000 + UInt64.ofNat 0) (n := 0x4000000) (Q := fun m => m = s.mem) (R := Fills r (fun i => s.mem (0x1330400 + i)) f 0) (after_nil rfl) (by decide) (fun m m' q g g' => ?_) t ht, disk_st (after_nil rfl) (by decide) t ht⟩
-    subst q
+  -- the looks that throw away what was typed ahead change cell 2 only
+  have h0 : After (empty s.next []) s (fun t => (∀ (i : Nat), (i < 0x1200010 ∨ 0x1200018 ≤ i) → t.mem i = s.mem i) ∧ (t.disk = s.disk)) := empty_ind (P := fun o => After o s (fun t => (∀ (i : Nat), (i < 0x1200010 ∨ 0x1200018 ≤ i) → t.mem i = s.mem i) ∧ (t.disk = s.disk)))
+    (fun _ _ _ h => after_rcd h fun t u q g => by
+      have C : CEL = 0x1200000 := rfl
+      simp [Obey] at g; exact ⟨fun i hi => (g.2.2 i (by omega)).trans (q.1 i hi), g.1.trans q.2⟩) (after_nil ⟨fun _ _ => rfl, rfl⟩)
+  have h1 : After (zer s.next (0x2000000 + UInt64.ofNat 0) 0x4000000 (empty s.next [])) s (fun t => (Fills r (fun i => s.mem (0x1330400 + i)) f 0 t.mem) ∧ (t.disk = s.disk)) := fun t ht => by
+    refine ⟨zer_st (x := s.next) (a := 0x2000000 + UInt64.ofNat 0) (n := 0x4000000) (Q := fun m => ∀ (i : Nat), (i < 0x1200010 ∨ 0x1200018 ≤ i) → m i = s.mem i) (R := Fills r (fun i => s.mem (0x1330400 + i)) f 0) (fun t ht => (h0 t ht).1) (by decide) (fun m m' q g g' => ?_) t ht, disk_st (fun t ht => (h0 t ht).2) (by decide) t ht⟩
     have ea : (0x2000000 + UInt64.ofNat 0).toNat % 4294967296 = 0x2000000 := by decide
     rw [ea] at g g'; simp only [UInt64.reduceToNat, Nat.reduceMod] at g g'
-    exact ⟨H.rest.keep fun i hi => g i (by unfold Stay at hi; omega), fun i hi => (g' i hi).trans (if_neg (by omega)).symm, fun i hi => g _ (by omega)⟩
+    exact ⟨H.rest.keep fun i hi => (g i (by unfold Stay at hi; omega)).trans (q i (by unfold Stay at hi; omega)), fun i hi => (g' i hi).trans (if_neg (by omega)).symm, fun i hi => (g _ (by omega)).trans (q _ (by omega))⟩
   have h2 := file_st hD ((c 9 (by decide)).trans G.inv.ours) c17 part disk p0 pe (Nat.le_of_lt tot) small 8192 518 0 0 0 l _ (Nat.zero_le _) la cl (.inl rfl) ⟨y, by rw [List.drop_zero, ← hy]; rfl⟩ (by rw [if_pos (show (0 : UInt64).toNat = 0 from rfl)]; omega) h1
   let T : Mem → Prop := fun m => (∀ (i : Nat), i < 0x4000000 → m (0x2000000 + i) = if i < f.length then f.getD i 0 else if (0x200000 ≤ i) ∧ (i < 0x200000 + (Sandbox.input ws).length) then (Sandbox.input ws).getD (i - 0x200000) 0 else 0) ∧ (∀ (i : Nat), i < 64 → m (0x1370000 + i) = r (0x1370000 + i)) ∧ (∀ (i : Nat), i < 272 → m (0x1330400 + i) = s.mem (0x1330400 + i))
   have h3 := cp_st (x := s.next) (a := wRD s.next + g s.next 18) (b := 0x2000000 + UInt64.ofNat 0 + 0x200000) (n := g s.next 19) (Q := Fills r (fun i => s.mem (0x1330400 + i)) f f.length) (R := T) (after_mono h2 fun t q => q.1) fun m m' ⟨u, w, v⟩ g' g'' => by
@@ -268,7 +272,7 @@ theorem program_round {N : Nat} {E : Mem → Prop} {Z : Prop} {L : Rights} {D0 :
   refine ⟨o, e1, fun t ht => ⟨(e2 t ht).1, (e2 t ht).2, e3 ?_ t ht, (e4 (E := E) (L := L) (K := K) (D := D0) (d := d) ?_ t ht).1.more⟩, e5 r h6⟩
   case refine_2 =>
     have p9 := H.phase; have h0 : After [] s (I E L D0 d (under K 0)) := after_nil ⟨G.inv, (Ld.resolve_left (by unfold phase at p9; omega)).2⟩
-    rw [show UInt64.ofNat 0 = 0 from rfl]; exact co_ (co_ (yo_ (file_l _ _ _ _ _ _ _ (by decide) (by rw [UInt64.toNat_add, UInt64.toNat_ofNat']; simp only [UInt64.reduceToNat]; omega) (zo_ h0))))
+    rw [show UInt64.ofNat 0 = 0 from rfl]; exact co_ (co_ (yo_ (file_l _ _ _ _ _ _ _ (by decide) (by rw [UInt64.toNat_add, UInt64.toNat_ofNat']; simp only [UInt64.reduceToNat]; omega) (zo_ (empty_ind (P := fun o => After o s (I E L D0 d (under K 0))) (fun _ _ _ h => r12_a h (by so_)) h0)))))
   exact disk_st (disk_st (disk_st (after_mono h2 fun t q => q.2) (by decide)) (by decide)) (by decide)
 end
 end Sys
