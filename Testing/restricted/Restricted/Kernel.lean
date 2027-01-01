@@ -1,0 +1,147 @@
+/- SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only -/
+/- WHAT IS TO BE PROVED about leanbox/kernel.S. Only definitions: NOTHING here is proved yet.
+The processor is the Sail model. The disk and the serial line are not in it, so a call of a
+driver is one step that is assumed to do what its contract says. -/
+import Restricted.WayJoin
+import Box.Nano
+
+namespace Restricted.Kernel
+open LeanRV64D LeanRV64D.Functions Sail Box
+
+/-- where the linker put things, and the bytes of the system as loaded -/
+structure Image where
+  (start run decide blkInit blkIo putn panic : BitVec 64)
+  (inbuf outbuf blockbuf P work workTop queue queueEnd : BitVec 64)
+  code : List (Nat × BitVec 8)
+
+/-- the processor and memory, the disk, what the serial line has shown, and how often the loop
+has entered the box (the time that the disk's contract is given) -/
+structure Mc where
+  (s : St) (disk : Disk) (out : List UInt8) (round : Nat)
+
+def window : Nat := 0x80400000
+def winSize : Nat := 0x10000
+def pc (s : St) : Option (BitVec 64) := s.regs.get? .PC
+def reg (s : St) (j : Fin 32) : BitVec 64 := Proven.xval s.regs j
+def Holds (s : St) (a : Nat) (l : List UInt8) : Prop :=
+  ∀ (i : Nat) (h : i < l.length), s.mem[a + i]? = some (l[i]).toBitVec
+def SameOutside (s s' : St) (areas : List (Nat × Nat)) : Prop :=
+  ∀ a, (∀ r ∈ areas, a < r.1 ∨ r.2 ≤ a) → s'.mem[a]? = s.mem[a]?
+
+/-- a call that returns as the calling convention says: to `ra`, with sp, gp, tp, s0..s11 and all
+registers that are not x registers as before (but pc, nextPC and the count of instructions) -/
+structure Returns (s s' : St) : Prop where
+  back : pc s' = some (reg s 1)
+  saved : ∀ j ∈ [(2 : Fin 32), 3, 4, 8, 9, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27], reg s' j = reg s j
+  csr : ∀ r, r ∉ Proven.xregs → r ≠ .PC → r ≠ .nextPC → r ≠ .minstret →
+    r ≠ .minstret_increment →
+    s'.regs.get? r = s.regs.get? r
+
+/- The three contracts of the drivers. ASSUMED. -/
+
+/-- blk_init: leaves the number of blocks in s11; touches only its queue -/
+structure InitDoes (I : Image) (blocks : UInt64) (x y : Mc) : Prop where
+  ret : ∀ j ∈ [(2 : Fin 32), 3, 4, 8, 9, 18, 19, 20, 21, 22, 23, 24, 25, 26],
+    reg y.s j = reg x.s j
+  back : pc y.s = some (reg x.s 1)
+  csr : ∀ r, r ∉ Proven.xregs → r ≠ .PC → r ≠ .nextPC → r ≠ .minstret →
+    r ≠ .minstret_increment →
+    y.s.regs.get? r = x.s.regs.get? r
+  blocks : (reg y.s 27).toNat = blocks.toNat
+  mem : SameOutside x.s y.s [(I.queue.toNat, I.queueEnd.toNat)]
+  rest : y.disk = x.disk ∧ y.out = x.out ∧ y.round = x.round
+
+/-- blk_io(a0 = 0 read / 1 write, a1 = block): changes only its queue and, on a read, blockbuf -/
+structure IoDoes (I : Image) (v : Driver) (x y : Mc) : Prop where
+  ret : Returns x.s y.s
+  read : reg x.s 10 = 0 →
+    y.disk = x.disk ∧
+    SameOutside x.s y.s [(I.queue.toNat, I.queueEnd.toNat),
+      (I.blockbuf.toNat, I.blockbuf.toNat + 512)] ∧
+    match v.read (x.round - 1) x.disk (reg x.s 11).toNat.toUInt64 with
+    | some b => reg y.s 10 = 0 ∧ b.length = 512 ∧ Holds y.s I.blockbuf.toNat b
+    | none => reg y.s 10 ≠ 0
+  write : reg x.s 10 ≠ 0 →
+    SameOutside x.s y.s [(I.queue.toNat, I.queueEnd.toNat)] ∧
+    ∀ b : Block, b.length = 512 → Holds x.s I.blockbuf.toNat b →
+      let r := v.write (x.round - 1) x.disk (reg x.s 11).toNat.toUInt64 b
+      y.disk = r.1 ∧ (reg y.s 10 = 0 ↔ r.2 = true)
+  rest : y.out = x.out ∧ y.round = x.round
+
+/-- putn(a0 = address, a1 = how many): shows those bytes; changes no memory -/
+structure PutDoes (x y : Mc) : Prop where
+  ret : Returns x.s y.s
+  mem : y.s.mem = x.s.mem
+  out : ∃ l : List UInt8, l.length = (reg x.s 11).toNat ∧ Holds x.s (reg x.s 10).toNat l ∧
+    y.out = x.out ++ l
+  rest : y.disk = x.disk ∧ y.round = x.round
+
+/-- one step of the whole machine -/
+inductive Step (I : Image) (v : Driver) (blocks : UInt64) : Mc → Mc → Prop where
+  | cpu (x : Mc) (s' : St) (h : StepTo x.s s')
+      (not_driver : ∀ d ∈ [I.blkInit, I.blkIo, I.putn], pc x.s ≠ some d) :
+      Step I v blocks x { x with s := s', round := if pc x.s = some I.run then x.round + 1
+                                          else x.round }
+  | init (x y : Mc) (at_ : pc x.s = some I.blkInit) (h : InitDoes I blocks x y) : Step I v blocks x y
+  | io (x y : Mc) (at_ : pc x.s = some I.blkIo) (h : IoDoes I v x y) : Step I v blocks x y
+  | put (x y : Mc) (at_ : pc x.s = some I.putn) (h : PutDoes x y) : Step I v blocks x y
+
+inductive Reach (I : Image) (v : Driver) (blocks : UInt64) (x : Mc) : Mc → Prop where
+  | here : Reach I v blocks x x
+  | more (y z : Mc) : Reach I v blocks x y → Step I v blocks y z → Reach I v blocks x z
+
+/-- ASSUMED, the one link to nano: its code for Box/Program.lean, called at `decide` with an input
+as built here, returns the bytes that the Lean function `m` gives. -/
+def NanoDoes (I : Image) : Prop :=
+  ∀ (s : St) (u : Setup) (p : List UInt64) (mst : BitVec 64), p.length = 50 →
+    u.read.length + u.write.length ≤ 128 → Mach s mst →
+    (∃ c, s.regs.get? .pmpcfg_n = some c ∧ ∀ i < 64, c[i]! = 0#8) → (∀ c ∈ I.code, s.mem[c.1]? = some c.2) →
+    pc s = some I.decide → reg s 10 = I.inbuf → (reg s 11).toNat = (encode u p).length →
+    reg s 12 = I.work → reg s 13 = I.outbuf → reg s 2 = I.workTop → (reg s 1).toNat % 4 = 0 →
+    Holds s I.inbuf.toNat (encode u p) →
+    ∃ k s', Steps k s s' ∧ Returns s s' ∧ reg s' 10 = 0 ∧ reg s' 11 = 24 ∧
+      Holds s' I.outbuf.toNat (_root_.m (encode u p)) ∧
+      SameOutside s s' [(I.outbuf.toNat, I.outbuf.toNat + 64), (I.work.toNat, I.workTop.toNat)]
+
+/-- the registers that box.S saves, at the start: pc = window, sp = its end, all else 0 -/
+def regs0 : List UInt64 :=
+  ((List.replicate 50 0).set 0 window.toUInt64).set 2 (window + winSize).toUInt64
+
+/-- the state after a reset, with the system and a program loaded -/
+structure Boot (I : Image) (u : Setup) (program : List UInt8) (x : Mc) : Prop where
+  machine : ∃ mst, Mach x.s mst
+  pmp_off : ∃ c, x.s.regs.get? .pmpcfg_n = some c ∧ ∀ i < 64, c[i]! = 0#8
+  at_start : pc x.s = some I.start
+  code : ∀ c ∈ I.code, x.s.mem[c.1]? = some c.2
+  input : Holds x.s I.inbuf.toNat (encode { u with blocks := 0 } regs0)
+  window : program.length = winSize ∧ Holds x.s Kernel.window program
+  devices : DevicesOutside Kernel.window (Kernel.window + winSize) x.s
+  fresh : x.out = [] ∧ x.round = 0
+
+/-- what the rights must be for this kernel -/
+structure Fits (u : Setup) : Prop where
+  window : u.start = Kernel.window.toUInt64 ∧ u.length = winSize.toUInt64
+  few : u.read.length + u.write.length ≤ 128
+
+/-- TO BE PROVED, for the linked image `I`. -/
+structure Claim (I : Image) : Prop where
+  /-- whatever the program does, at every moment: no block outside its rights is changed -/
+  changes_nothing : ∀ (v : Driver), v.Good → ∀ u program x y, Fits u → NanoDoes I →
+    Boot I u program x → Reach I v u.blocks x y → ∀ b, ¬ may u.write b → y.disk b = x.disk b
+  /-- our own code never gives up -/
+  no_panic : ∀ (v : Driver), v.Good → ∀ u program x y, Fits u → NanoDoes I →
+    Boot I u program x → Reach I v u.blocks x y → pc y.s ≠ some I.panic
+  /-- it is the abstract box: every arrival at the top of the loop is `Box.play` after as many
+  rounds. The adapter depends only on the registers at reset (they hold the clocks), not on memory
+  or disk. So `Box.Promise` (learns nothing) applies to two starts with the same registers. -/
+  is_the_box : ∃ a : (∀ r : Register, Option (RegisterType r)) → Adapter (List UInt64) St,
+    (∀ g, (a g).Good) ∧
+    ∀ (v : Driver), v.Good → ∀ u program x y, Fits u → NanoDoes I → Boot I u program x →
+    Reach I v u.blocks x y → pc y.s = some I.run →
+    ∃ sys : Nat → St, ∀ regs : List UInt64, regs.length = 50 →
+      Holds y.s I.P.toNat (words regs) →
+      ∃ memory, memory.length = winSize ∧ Holds y.s window memory ∧
+        play (a x.s.regs.get?) v decideCall u sys ⟨regs0, program, x.disk, [], false⟩ y.round =
+          ⟨regs, memory, y.disk, y.out, false⟩
+
+end Restricted.Kernel
