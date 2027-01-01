@@ -31,6 +31,9 @@ A nano value of a type with constructors is flat: the constructor's number and a
 (first 1,107 programs: Lean takes 369, the rules 367, 0 wrong).
 A 14th was no mistake: `| .l x | .q _ x => ..` with an `x` of two types is right in Lean (it copies the arm for each pattern); the rules refuse it, a gap. All 588 such programs: Lean 170, the rules 70, 0 wrong.
 
+**Wrong in the trial, repair before building on it:** in an arm behind `|`, `_` is taken as a value (a variable), which Lean refuses: `def f : C → C → UInt64 | .red, c | .green, c => (match _ with | .red => 6 | .green => 7)`.
+The trial `check` says ok (6 7); the compilers refuse it (`type_place.py`, `_` as a value). Found 2027-01-01 by `cases.py names` (`match c` -> `match _`).
+
 ## Refused although Lean takes it
 - in `deep`, 41 of 14,301. Two kinds seen: alternatives of one row that do not have the same names although the arm uses none of them (`| .l .z, _ | .q _ y, .red => 10`); equations with `_, _` as the only row on a type with fields and another type (both parameters become `_`, `def f (_ : B) (_ : C)`)
 - `(a, b)` as the value of a `match` with constructor patterns; `(some a : Option A)`; `c@(.n x)`

@@ -274,6 +274,19 @@ def leans(idx, tag):
     with ThreadPoolExecutor(JOBS) as ex: rs = list(ex.map(lambda a: lean(f"{tag}{a[0]}", [C[i][3] for i in a[1]], tag == "a"), enumerate(ch)))
     return {i: r for c, rr in zip(ch, rs) for i, r in zip(c, rr)}
 
+# `_` is not a value: nano must refuse these for ever, as Lean does (a trial's `|` rows read `_` as a variable, Testing/notes/CASES.md)
+EN = "inductive C where\n  | red | green\n"; G2 = "def m (i : List UInt8) : List UInt8 := put (put [] (f .red)) (f .green)\n"; G0 = "def m (i : List UInt8) : List UInt8 := put (put [] (f 0)) (f 5)\n"
+OR = EN + "def f (c : C) : UInt64 := match c with\n  | .red | .green => "
+HOLES = [OR + v + "\n" + G2 for v in ("_", "(match _ with | .red => 6 | .green => 7)", "let y := _; 1", "_ + 1")] + [
+    "def f (x : UInt64) : UInt64 := match x with\n  | 0 | 1 => _\n  | _ => 3\n" + G0,
+    EN + "def f : C → UInt64\n  | .red | .green => _\n" + G2,
+    EN + "def f (c : C) (d : C) : UInt64 := match c, d with\n  | .red, _ | .green, _ => _\ndef m (i : List UInt8) : List UInt8 := put [] (f .red .green)\n",
+    EN + "def f (c : C) (x : UInt64) : UInt64 := match c with\n  | .red | .green => _ + x\ndef m (i : List UInt8) : List UInt8 := put [] (f .red 4)\n",
+    EN + "def f : C → C → UInt64\n  | .red, c | .green, c => (match _ with | .red => 6 | .green => 7)\ndef m (i : List UInt8) : List UInt8 := put (put [] (f .red .red)) (f .green .green)\n"]
+assert nano("ctl", OR + "5\n" + G2) is not None, "the control of the `_` programs is refused: their refusals show nothing"
+for k, s in enumerate(HOLES): assert nano(f"h{k}", s) is None, f"nano accepts `_` as a value:\n{s}"
+HL = lean("h", HOLES, False); assert len(HL) == 9 and all(r[0] == "REJ" for r in HL), HL
+print(f"`_` as a value: {len(HOLES)} programs, nano and Lean refuse all", flush=True)
 with ThreadPoolExecutor(JOBS) as ex: NN = list(ex.map(lambda a: nano(*a), enumerate(NT)))
 acc = [i for i in range(len(C)) if NN[i] is not None]
 print(f"type_place: {len(C) - 2} programs, nano accepts {len(acc)}", flush=True)
