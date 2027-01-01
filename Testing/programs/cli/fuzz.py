@@ -126,7 +126,9 @@ def _(): return bad(some("-1", "-2", "-3", "-12", "-23")), [sorted_text() for _ 
 @tool("cmp", lambda a, f: ["bash", "-c", 'set -o pipefail; cmp "$@" | sed "s/^ *//; s/  */ /g"', "sh"] + a + f if "-l" in a else ["cmp"] + a + f)  # POSIX writes -l without padding
 def _(): return R.choice([[], [], ["-s"], ["-l"], ["-l"], ["-l", "-s"], ["-Q"]]), two(), b""
 @tool("paste")
-def _(): return some("-s") + (val("-d", R.choice(["", "x", ",;", ", :-", "\\t|", "\\n", "a\\\\b", "\\0", "\\0x"])) if R.random() < .5 else []), two(), b""
+def _():
+    a = some("-s") + (val("-d", R.choice(["", "x", ",;", ", :-", "\\t|", "\\n", "a\\\\b", "\\0", "\\0x", "ab\\"])) if R.random() < .5 else [])
+    return a + ["-"] * R.choice([0, 0, 0, 1, 2, 3]), [data() for _ in range(R.choice([1, 2, 2, 3, 5, 12]))], data()
 @tool("nl")
 def _(): return bad(sum(some(val("-b", R.choice("atn")), val("-w", R.choice(["1", "2", "6", "11"])), val("-s", R.choice([":", "", "ab "])), val("-v", R.choice(["0", "5", "98", "99999"])), val("-i", R.choice(["1", "0", "7"]))), [])), [], data()
 @tool("true", lambda a, f: ["/bin/true"] + a)

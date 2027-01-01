@@ -112,6 +112,7 @@ int main(int argc, char **argv) {
         if (!f || ferror(f)) {
             if (!(!strcmp(tool, "grep") && seen['s'])) say(av[i], strerror(errno));
             if (FILES >= 0) return failed();   // a tool that needs these files
+            if (!strcmp(tool, "paste") && !seen['s']) return failed();   // without -s nothing is written; with -s the other files are
             err = 1;
             // wc and head count their operands: one that cannot be read stays with no bytes, under an empty name if it cannot
             // even be opened (the GNU ones give a directory its heading or line)
