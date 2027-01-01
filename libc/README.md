@@ -38,3 +38,9 @@ musl 1.2.6 with Alpine's patches (aports `ee525bf`), then `musl.patch` (MIT, as 
 A bug of busybox 1.36.1 `vi`: `p` or `P` with nothing yanked goes on recording for `.`, so a later `.` repeats itself without end (keys `P .`; seen in `vi.c` and run). The test yanks a line first. Seeds 1 to 5, 48 sessions each, pass.
 Not compared yet: the saved file (keys and saving do not go through the library until `vi` runs in the box).
 `table.c` keeps `termios` for the screen (1 and 2); it changes nothing yet. Standard input is not a terminal.
+
+### `vi` in the box
+busybox's `vi` (the objects of `gnu/build.sh`, unchanged) linked with `term/vi_host.c`: `term/vi.sh DIR GNUDIR`, then `r:2 r:KEYS vi example.txt`. It opens a built-in text; `:w` says "is read only", `:w!` says "no right to save".
+**The system has no request for keys or the screen:** the keys are a script and the screen is printed at its end. A person cannot use it yet.
+`term/box_test.py OUT DIR GNUDIR DUMPDIR`: in QEMU, 16 key scripts; the screen is the one of the same busybox on Linux.
+What the library has: `termios` kept (only ICANON is looked at: reading by lines is refused), one key at a time, `poll` with a time, the size of the screen (24 by 80).

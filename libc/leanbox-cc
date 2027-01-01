@@ -5,11 +5,12 @@ set -euo pipefail
 H=$(cd "$(dirname "$(readlink -f "$0")")" && pwd); M=${MUSL:?MUSL: the built musl tree, see libc/README.md}; GUEST=${GUEST:-$H/../guest}
 F=(-O2 -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -fcf-protection=none -ffunction-sections -fdata-sections -D__thread= -D_Thread_local=)      # one thread: a thread variable is a variable
 I=(-nostdinc -isystem "$M/arch/x86_64" -isystem "$M/arch/generic" -isystem "$M/obj/include" -isystem "$M/include" -isystem "$(gcc -print-file-name=include)")
-out=a.out only= in=() O=()
+out=a.out only= in=() O=() W=()
 while [ $# -gt 0 ]; do case $1 in
   -o) out=$2; shift;;
   -o*) out=${1#-o};;
   -c|-E|-S) only=$1;;
+  -Wl,--wrap=*) W+=("${1#-Wl,}");;
   -I|-D|-U|-include|-isystem|-MF|-MT|-x) O+=("$1" "$2"); shift;;
   -lm|-lc|-lpthread|-lrt|-ldl|-lutil|-lcrypt|-lresolv|-lxnet|-static|-pie|-no-pie|-rdynamic|-s) ;;
   -l*|-L*|-shared) echo "leanbox-cc: $1: only the C library is there" >&2; exit 1;;
@@ -25,7 +26,7 @@ T=$(mktemp -d); trap 'rm -r "$T"' EXIT; name=$(basename "$out" | tr A-Z a-z)
 R=(-ffreestanding -fno-builtin -fno-tree-loop-distribute-patterns -mgeneral-regs-only -I"$GUEST" -I"$H" -DNAME="\"$name\"")
 for s in table box start random; do gcc "${F[@]}" "${R[@]}" -c "$H/$s.c" -o "$T/$s.o"; done
 n=0 L=(); for a in "${in[@]}"; do case $a in *.c) n=$((n+1)); gcc "${F[@]}" "${I[@]}" "${O[@]}" -c "$a" -o "$T/c$n.o"; L+=("$T/c$n.o");; *) L+=("$a");; esac; done
-ld --no-relax -static -no-pie -nostdlib --gc-sections -z noexecstack -T "$H/libc.ld" "$T/start.o" "$T/table.o" "$T/box.o" "$T/random.o" "${L[@]}" "$M/lib/libc.a" "$(gcc -print-libgcc-file-name)" -o "$T/elf"
+ld "${W[@]}" --no-relax -static -no-pie -nostdlib --gc-sections -z noexecstack -T "$H/libc.ld" "$T/start.o" "$T/table.o" "$T/box.o" "$T/random.o" "${L[@]}" "$M/lib/libc.a" "$(gcc -print-libgcc-file-name)" -o "$T/elf"
 objdump -d "$T/elf" > "$T/asm"      # not in a pipe: `grep -q` ends early, and with pipefail the check would never say yes
 if grep -qP '\tsyscall\b' "$T/asm"; then echo "leanbox-cc: a syscall instruction is left" >&2; exit 1; fi
 objcopy -O binary "$T/elf" "$out"; echo "$name: $(stat -c %s "$out") bytes" >&2

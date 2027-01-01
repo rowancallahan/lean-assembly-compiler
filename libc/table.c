@@ -4,7 +4,7 @@
 typedef unsigned char u8; typedef unsigned int u32; typedef unsigned long long u64;
 enum { EPERM = 1, ENOENT = 2, EIO = 5, EBADF = 9, ECHILD = 10, EAGAIN = 11, EPIPE = 32, ENOMEM = 12, EACCES = 13, ENOSPC = 28, ERANGE = 34, ENAMETOOLONG = 36, ENOTDIR = 20, EISDIR = 21, EINVAL = 22, EMFILE = 24, ENOTTY = 25, ESPIPE = 29, EROFS = 30, ENOSYS = 38 };
 #define NFD 32
-enum { FREE, IN, OUT, ERR, FIL, TEXT, WRITE, DIR, SINK, PIPE_OUT, PIPE_IN, RANDOM };
+enum { FREE, IN, OUT, ERR, FIL, TEXT, WRITE, DIR, SINK, PIPE_OUT, PIPE_IN, RANDOM, KEYS };
 #define NPIPE 4
 #define PIPE_SIZE 65536      /* TEXT: blocks read in order; WRITE: blocks written in order */
 unsigned long lb_tp;                              /* the thread pointer of a rebuilt C library: ring 3 cannot set FS */
@@ -19,7 +19,8 @@ static struct table_setup S;
 static struct open opens[NFD]; static struct open *fds[NFD];
 static u8 pipe_bytes[NPIPE][PIPE_SIZE]; static struct { u64 put, taken; } pipes[NPIPE];      /* one program: what is written waits here for its own read */
 #define PAGES (1L << 16)                          /* of at most 256 MiB for mmap */
-static int told_no_clock; static struct { u32 mode[4]; u8 line, cc[19]; } tio; /* the screen's termios: kept, changes nothing yet */
+static int told_no_clock; static long pending;      /* a byte of the keyboard that poll has taken and read has not; -1: none */
+static struct { u32 mode[4]; u8 line, cc[19]; } tio; /* the screen's termios: kept, changes nothing yet */
 static u32 mask = 022; static long brk_used; static u8 page_used[PAGES];
 static struct { u32 spc, reserved, data, clusters, root; int ready; } V;
 static u8 fat_block[512], data_block[512], copy_buf[4096]; static u64 fat_tag, data_tag;
@@ -316,6 +317,11 @@ static long do_read(long d, u8 *to, long n, long at) {               /* at -1: a
   if (o->kind == SINK) return 0;
   if (o->kind == RANDOM) return lb_host_random(to, n);
   if (o->kind == PIPE_IN) return -EBADF;
+  if (o->kind == KEYS) {
+    if (at >= 0) return -ESPIPE;
+    if (tio.mode[3] & 2) { say("table: a read of the keyboard by lines is not there, lflag ", tio.mode[3]); return -EINVAL; }      /* ICANON */
+    if (!n) return 0;
+    long k = pending >= 0 ? pending : S.key(-1); must(k >= 0 && k < 256); pending = -1; *to = k; return 1; }
   if (o->kind == PIPE_OUT) return at >= 0 ? -ESPIPE : pipe_read(o, to, n);
   if (o->kind == IN && !S.in && S.nread) { long r = stdin_r0(o); if (r) return r; }
   if (o->kind == TEXT) return at >= 0 ? -ESPIPE : text_read(o, to, n);
@@ -327,7 +333,7 @@ static long do_write(long d, const u8 *from, long n) {
   if (o->kind == SINK || o->kind == RANDOM) return n;
   if (o->kind == PIPE_IN) return pipe_write(o, from, n);
   if (o->kind == WRITE) return text_write(o, from, n);
-  return n ? lb_host_write(o->kind == OUT ? 1 : 2, from, n) : 0;
+  return !n ? 0 : S.out ? S.out(from, n) : lb_host_write(o->kind == OUT ? 1 : 2, from, n);
 }
 static long do_stat(const struct node *n, int tty, struct stat *s) {
   zero(s, sizeof *s); s->dev = 1; s->nlink = 1; s->blksize = 4096;
@@ -336,7 +342,7 @@ static long do_stat(const struct node *n, int tty, struct stat *s) {
   if (!tty && !stream) { s->size = n->size; s->blocks = (n->size + 511) / 512; }
   return 0;
 }
-static long stat_fd(long d, struct stat *s) { struct open *o = get(d); if (!o) return -EBADF; long r = do_stat(&o->n, o->kind == OUT || o->kind == ERR || o->kind == SINK || o->kind == RANDOM, s); if (o->kind == SINK) s->ino = 2; if (o->kind == RANDOM) s->ino = 3; return r; }      /* /dev/null: a device of letters */
+static long stat_fd(long d, struct stat *s) { struct open *o = get(d); if (!o) return -EBADF; long r = do_stat(&o->n, o->kind == OUT || o->kind == ERR || o->kind == SINK || o->kind == RANDOM || o->kind == KEYS, s); if (o->kind == SINK) s->ino = 2; if (o->kind == RANDOM) s->ino = 3; return r; }      /* /dev/null: a device of letters */
 static long do_mmap(long at, long len, long prot, long flags, long d, long off) {
   if (flags & 0x10) { say("table: mmap at a chosen address ", at); return -EINVAL; }     /* without MAP_FIXED `at` is a wish */
   if (len <= 0) return -EINVAL;
@@ -360,9 +366,10 @@ static long do_munmap(long at, long len) {                           /* the page
 }
 
 void lb_table_init(const struct table_setup *s) {
-  S = *s; brk_used = 0; cwd[0] = 0; told_no_clock = 0; lb_tp = 0; zero(&tio, sizeof tio); tio.mode[0] = 0x500; tio.mode[1] = 5; tio.mode[2] = 0xbf; tio.mode[3] = 0x8a3b; tio.cc[0] = 3; tio.cc[2] = 127; tio.cc[6] = 1; zero(page_used, sizeof page_used); V.ready = 0; fat_tag = data_tag = 0;
+  S = *s; brk_used = 0; cwd[0] = 0; told_no_clock = 0; lb_tp = 0; pending = -1; zero(&tio, sizeof tio); tio.mode[0] = 0x500; tio.mode[1] = 5; tio.mode[2] = 0xbf; tio.mode[3] = 0x8a3b; tio.cc[0] = 3; tio.cc[2] = 127; tio.cc[6] = 1; zero(page_used, sizeof page_used); V.ready = 0; fat_tag = data_tag = 0;
   for (int d = 0; d < NFD; d++) { fds[d] = 0; opens[d].refs = 0; }
   for (int d = 0; d < 3; d++) { zero(&opens[d], sizeof opens[d]); opens[d].refs = 1; opens[d].kind = d + IN; opens[d].n.ino = 1; fds[d] = &opens[d]; }
+  if (S.key) opens[0].kind = KEYS;
   opens[0].n = (struct node){ S.in, 0, S.in_size, 0, 98 }; if (!S.in) { must(!S.in_size); if (S.nread) opens[0].n.ino = 97; }      /* the text of /r0: its length is not known */
 }
 
@@ -425,8 +432,8 @@ long lb_answer(long number, long a, long b, long c, long d, long e, long f) {
     say("table: unknown fcntl ", b); return -EINVAL; }
   case 16: {                                                                                    /* ioctl: the screen's size and termios */
     struct open *o = get(a); if (!o) return -EBADF;
-    if (!S.tty || (o->kind != OUT && o->kind != ERR)) return -ENOTTY;
-    if (b == 0x5413) { unsigned short *w = (void *)c; w[0] = 25; w[1] = 80; w[2] = w[3] = 0; return 0; }
+    if (o->kind != KEYS && (!S.tty || (o->kind != OUT && o->kind != ERR))) return -ENOTTY;
+    if (b == 0x5413) { unsigned short *w = (void *)c; w[0] = S.rows ? S.rows : 25; w[1] = S.cols ? S.cols : 80; w[2] = w[3] = 0; return 0; }
     u8 *kept = (u8 *)&tio, *given = (u8 *)c;
     if (b == 0x5401) { for (int i = 0; i < 36; i++) given[i] = kept[i]; return 0; }                 /* TCGETS: Linux's 36 bytes */
     if (b >= 0x5402 && b <= 0x5404) { for (int i = 0; i < 36; i++) kept[i] = given[i]; return 0; }  /* TCSETS */
@@ -456,10 +463,16 @@ long lb_answer(long number, long a, long b, long c, long d, long e, long f) {
       struct open *o = f[i].fd < 0 ? 0 : get(f[i].fd); f[i].revents = 0; if (f[i].fd < 0) continue;
       if (!o) f[i].revents = 0x20;                                                                /* POLLNVAL */
       else { f[i].revents = f[i].events & 5;                                                       /* POLLIN, POLLOUT */
+        if (o->kind == KEYS && pending < 0) f[i].revents &= ~1;
         if (o->kind == PIPE_OUT && pipes[o->at].taken == pipes[o->at].put) { f[i].revents &= ~1; if (!ends(o->at, PIPE_IN)) f[i].revents |= 0x10; }      /* POLLHUP */ }
       if (f[i].revents) ready++;
     }
     long forever = number == 7 ? (int)c < 0 : !c;
+    for (long i = 0; !ready && i < b; i++) {                                                   /* nothing else is there: wait for the keyboard */
+      struct open *o = f[i].fd < 0 ? 0 : get(f[i].fd); if (!o || o->kind != KEYS || !(f[i].events & 1)) continue;
+      const long *t = (const long *)c; long ms = number == 7 ? (int)c : t ? t[0] * 1000 + t[1] / 1000000 : -1;
+      pending = S.key(ms); if (pending >= 0) { f[i].revents = 1; ready = 1; }
+    }
     if (!ready && b && forever) { say("table: waiting for what only this program could bring, call ", number); return -EAGAIN; }
     return ready; }
   case 25: return -ENOMEM;                                                                      /* mremap: a C library then copies */
