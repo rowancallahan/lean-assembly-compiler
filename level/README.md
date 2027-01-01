@@ -21,6 +21,7 @@ A design with a first version that runs. No part of the sandbox uses it yet; `sa
 | `BETWEEN.md` | the plan for the code between up and down |
 | `BYHAND.md` | each instruction, to be checked with the manual |
 | `min.S` | the smallest way down and up, as machine code; TEST |
+| `rattle/`, `RATTLE.md` | the same cases on a model of x86 that was compared with real processors; SMEP and SMAP there |
 | `run.py`, `compare.lean`, `load.S` | runs `min.S` in QEMU on 10849 cases and compares each result with `Level.lean`; TEST |
 | `faults.py` | mistakes planted in `Level.lean`; the comparison must notice them; TEST |
 

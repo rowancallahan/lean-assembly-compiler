@@ -63,7 +63,7 @@ Two more, from the trap. `Level.lean` let a trap put its numbers on a page that 
 
 A fourth, from `ltr`: `Level.lean` did not ask whether ring 0 may write the line that `ltr` marks. Now it does (`writable`), and that our start gives such a page is proved (`act_task`).
 
-One thing for the manual: in 3A, 7.14.1, its text says that a gate to a segment that is not 64-bit gives fault 13 with the number of the *gate*; `Level.lean` and the model give that of the *segment*. It cannot come with `Good` tables. Not looked at further.
+One thing for the manual: in 3A, 7.14.1, its text says that a gate to a segment that is not 64-bit gives fault 13 with the number of the *gate*; `Level.lean` and the model give that of the *segment*. It cannot come with `Good` tables. A third model, compared with real processors, says the segment too (`../RATTLE.md`).
 
 ## Run it
 `check.sh OUT`. About eight minutes. It builds the model from commit 95fb41a02 of this repository (branch `keep_round1_deps-sailx86`), for our version of Lean, and then our files.

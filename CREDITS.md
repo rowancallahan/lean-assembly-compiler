@@ -11,7 +11,7 @@ One line for each ported file. Nothing from Linux or seL4 has been ported into t
 | `spec/Sha256.lean` | FIPS 180-4, "Secure Hash Standard", August 2015 | NIST, a work of the government of the United States | no copyright there | the definitions written in Lean; the constants computed from the primes, and compared with Python's hashlib through the hashes |
 | `start/entry.S` | nano, `Testing/programs/uefi/boot.c`, 5850fd92, by way of our `boot.c` and `efi.c`, which are gone | the owner of both repositories | Apache-2.0 there | the memory window, its tables, AVX and the change to them; the tables are made by `prep` in `start/base.lean` now; the gate is new |
 
-**Under both licences**, `Apache-2.0 OR GPL-2.0-only`, as the owner has decided for the part that all machines share: `spec/Sandbox.lean` and `proofs/Confined.lean`. Both were written here, from nothing else. All other files of this branch are GPL-2.0-only.
+**Under both licences**, `Apache-2.0 OR GPL-2.0-only`, as the owner has decided for the part that all machines share: `spec/Sandbox.lean` and `proofs/Confined.lean`. Both were written here, from nothing else. So are `level/rattle/Main.lean` and `level/rattle/Guard.lean`, two small files that import the model below. All other files of this branch are GPL-2.0-only.
 
 `nano/once.lean`, `nano/tree.lean`, `nano/drive.lean`, `nano/swap.lean`, `start/base.lean`, `spec/Find.lean`, `code/{Grow,Keep}.lean`, `code/{Part,Sem86,Bytes,Calls86,System,Image,Meets}.lean` and `code/*_room.txt` are new. `nano/path.lean` is new; what it does was C in our old `start/boot.c`, after `drivers/drivers.c` of nano, and so was a part of `drive`.
 
@@ -20,6 +20,8 @@ Do not use commit a8627340: a test script had written planted mistakes into its 
 Used, not copied: Kraken, a model of x86-64, https://github.com/AeneasVerif/kraken at commit 120924f904a2c541a446c2cd898a24b44c0181a7, MIT License, Copyright (c) 2026 AeneasVerif. `code/x86.sh` reads it from a clone beside this repository, for theorem 6 and `trusted_screen`. So does nano's library about it (`Testing/x86/X86K` and `Testing/x86/Spec`, Apache-2.0, at 22e13773): imported when the proofs are checked, not copied.
 
 Read, not copied: Smoosh, a formal semantics of the POSIX shell, https://github.com/mgree/smoosh at commit cc67dbe6a4953e51431997eac025b5e3f46c3d2d, MIT License, Copyright (c) 2018 Michael Greenberg. `spec/SHELL.md` (a), (b) and (e) compares our draft with it and names its constructs; no text or code of it is here, and nothing of the libdash that it contains was used.
+
+Used, not copied: the x86 model in https://github.com/anthropics/rattle at commit 3237c1496, Apache-2.0, Anthropic PBC. `level/rattle/run.py` starts it from a clone as a program of its own, and `level/rattle/Guard.lean` proves two sentences about it.
 
 Idea only: asm_extern, https://github.com/kim-em/asm_extern, Apache-2.0, Lean FRO, joins machine code to Lean and proves it with a tactic that executes blocks symbolically (`asm_exec`). `walk` in `proofs/Pieces.lean` does the same in a small way for our own instructions. We know of it by description; none of its code was read here or copied.
 

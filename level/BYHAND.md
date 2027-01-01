@@ -15,7 +15,7 @@ Pages are those of Intel's manual, edition 093: I have looked up where each thin
 | ☐ | bit 40 of a line: "accessed"; the processor sets it if it is 0 | 3A 3-12 |
 | ☐ | bits 5 and 6 of a page entry: "accessed", "dirty"; the processor sets them if they are 0 | 3A 5-39 |
 | ☐ | which numbers put a code on the stack: 8, 10 to 14, 17, 21 | 3A 7-2, 7-3 |
-| ☐ | SMEP and SMAP, bits 20 and 21 of cr4: what ring 0 may no longer do. No model that we have knows them; `way.S` has them off | 3A 2-19, 5-33 |
+| ☐ | SMEP and SMAP, bits 20 and 21 of cr4: what ring 0 may no longer do. Proved for a second model, not for sail-x86 (`RATTLE.md`); `way.S` has them off | 3A 2-19, 5-33 |
 
 **And 22 lines of Lean:** `FlagsAre`, `SegIs` and `Shows` in `sail/Bridge.lean`. They say when a state of `Level.lean` and a state of the model are the same machine. If they were wrong, the proofs about the model would speak of another machine.
 
@@ -26,7 +26,7 @@ All of `way.S`: our whole code around ring 3, in order, one instruction a line. 
 
 **"proved" instead of a box**: this line says the same as sail-x86, a model of the processor that others have written from the manual (`sail/README.md`, with what is assumed). Nobody needs to compare it by hand, if that model is believed.
 
-**SMAP and SMEP stay by hand:** no model that we have knows them. They are bits 21 and 20 of cr4 (3A 2.5, 5.6). `way.S` does not switch them on; `sandbox/ring.S` does, where the processor has them.
+**SMAP and SMEP:** sail-x86 does not know them. Another model does, and what they do is proved there (`RATTLE.md`). They are bits 21 and 20 of cr4 (3A 2.5, 5.6). `way.S` does not switch them on; `sandbox/ring.S` does, where the processor has them.
 
 **An NMI stops the machine, whenever it comes**, in our code or in a program.
 

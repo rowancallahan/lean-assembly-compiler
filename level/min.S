@@ -19,7 +19,10 @@ start:
   mov ecx, 0x174                    /* no sysenter */
   xor eax, eax
   wrmsr
-  mov eax, 0x24                     /* cr4: PAE, no clock for ring 3; all else off */
+  .ifndef GUARD
+  .set GUARD, 0                     /* or 0x300000: SMEP and SMAP on as well */
+  .endif
+  mov eax, 0x24 + GUARD             /* cr4: PAE, no clock for ring 3; all else off */
   mov cr4, rax
   mov eax, 0x80010035               /* cr0: PE EM ET NE WP PG */
   mov cr0, rax
@@ -64,6 +67,25 @@ trap:                               /* on the stack: our flags, number, code, ri
   jmp next
 done:
   mov dword ptr [rip + finished], 0x600D
+  .ifdef SERIAL                     /* for rattle/run.py: no memory to look at from outside, so say it on the serial port: our tables, then the results */
+  cld
+  mov dx, 0x3F8
+  mov esi, BASE
+  mov ecx, 0x9000
+2: lodsb
+  out dx, al
+  dec ecx
+  jnz 2b
+  mov rsi, RESULTS
+  mov rcx, [rip + index]
+  imul rcx, rcx, 80
+2: lodsb
+  out dx, al
+  dec rcx
+  jnz 2b
+  cli
+  hlt
+  .endif
 1: jmp 1b
 .balign 8
 index: .quad 0
