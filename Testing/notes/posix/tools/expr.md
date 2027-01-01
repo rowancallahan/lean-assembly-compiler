@@ -7,7 +7,7 @@ Theorem: `expr_correct` (proofs/expr.lean). Page read in full.
 - DONE the result and a newline; `|` and `&` return their operand or 0, and nothing fails on a side they do not look at.
 - DONE `:` matching, basic regular expression at the start of the string, binds tightest; count of bytes, or `\1`. `expr_correct`
 - OPEN `:` with a calculated number as pattern, or as string where the pattern has `\( \)`: status 2 (in `spec`). `expr 11 + 1 : '\(1\)'`. small
-- DONE a repeated group that can match empty takes a last empty round, as `sed` does (lib/Groups); GNU keeps the round before. `expr 11a : '[0-9]\(1*\)\{1,2\}a'` gives an empty line, GNU `1`. XBD 9.3.6
+- DONE a repeated group that can match empty takes a last empty round, as `sed` does (lib/Groups); GNU keeps the round before. `expr 11a : '[0-9]\(1*\)\{1,2\}a'` gives an empty line, GNU `1`. The text does not seem to decide: XBD 9.1 counts an empty string as longer than no match, and WG15 interpretation 9945-2-43.1 calls repeated empty matches ambiguous (both seen only as web search summaries; the pages could not be opened)
 - DONE `length substr index match` as first word: unspecified by POSIX.
 
 ## Command line, errors
