@@ -13,9 +13,9 @@ pad = "def zz0 (a : UInt64) : UInt64 := a\n\n" + "".join(f"def zz{k} (a : UInt64
 s = s[:i] + pad + s[i:]; open(sys.argv[2], "w").write(s)
 print("self_X padded:", sum(l.startswith("def ") for l in s.split("\n")), "defs,", len(s), "bytes")
 PY
-"$W/nanorun" "$V/B2.bin" "$V/native_x86/jx86_input.txt" "$W/jx86_rv.bin" 2> /dev/null
-"$W/nanorun" "$V/B2.bin" "$W/pad.txt" "$W/P_rv.bin" 2> /dev/null; [ -s "$W/P_rv.bin" ] || { echo "FAIL: B2 rejects padded self_X"; exit 1; }
-"$W/nanorun" "$W/jx86_rv.bin" "$W/P_rv.bin" "$W/P_x86.bin" 2> /dev/null
-"$W/shim_x86" "$W/P_x86.bin" < "$W/pad.txt" 2> /dev/null > "$W/P2_x86.bin"
+"$W/nanorun" "$V/B2.bin" "$V/native_x86/jx86_input.txt" "$W/jx86_rv.bin"
+"$W/nanorun" "$V/B2.bin" "$W/pad.txt" "$W/P_rv.bin"; [ -s "$W/P_rv.bin" ] || { echo "FAIL: B2 rejects padded self_X"; exit 1; }
+"$W/nanorun" "$W/jx86_rv.bin" "$W/P_rv.bin" "$W/P_x86.bin"
+"$W/shim_x86" "$W/P_x86.bin" < "$W/pad.txt" > "$W/P2_x86.bin"
 [ -s "$W/P_x86.bin" ] && cmp "$W/P2_x86.bin" "$W/P_x86.bin"
 echo "PASS padded self_X fixpoint ($(stat -c %s "$W/P_x86.bin") bytes)"

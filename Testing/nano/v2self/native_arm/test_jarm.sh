@@ -10,14 +10,15 @@ set -eu
 D=$(cd "$(dirname "$0")" && pwd); V=$D/..; W=${1:-$(mktemp -d)}; mkdir -p "$W"
 cc_rv=riscv64-linux-gnu-gcc; cc_arm=aarch64-linux-gnu-gcc
 $cc_rv -O2 -static "$V/run/shim/shim_rv.c" -o "$W/shim_rv"; $cc_arm -O2 -static "$V/run/shim/shim_arm.c" -o "$W/shim_arm"
-Q() { qemu-riscv64 "$W/shim_rv" "$@" 2>/dev/null; }; A() { qemu-aarch64 "$W/shim_arm" "$@" 2>/dev/null; }
+# exit 4: the compiler refuses, with no output; the tests below say what was refused.  Any other failure stops here
+Q() { qemu-riscv64 "$W/shim_rv" "$@" 2>/dev/null || [ $? = 4 ]; }; A() { qemu-aarch64 "$W/shim_arm" "$@" 2>/dev/null || [ $? = 4 ]; }
 fail() { echo "FAIL: $*"; exit 1; }
 python3 "$D/build_jarm.py"
 Q "$V/B2.bin" < "$D/jarm_input.txt" > "$W/jarm_rv.bin"; [ -s "$W/jarm_rv.bin" ] || fail "B2 rejects the translator"
 Q "$V/B2.bin" < "$D/self_N_input.txt" > "$W/N_rv.bin"; [ -s "$W/N_rv.bin" ] || fail "B2 rejects self_N"
 n=0; full=0; FULL=$(printf 'shim_rv: status -105, 0 output bytes\n' | od -v -An -tx1 | tr -d ' \n')
 for f in "$V"/examples/*.lean "$D"/edge/*.lean "$D"/edge_blt/*.lean "$V"/../memory/grow/programs/*.lean; do
-  grep -v '^--' "$f" > "$W/p.src"; Q "$V/B2.bin" < "$W/p.src" > "$W/p.rv"; Q "$W/jarm_rv.bin" < "$W/p.rv" > "$W/p.ja"
+  grep -v '^--' "$f" > "$W/p.src"; Q "$V/B2.bin" < "$W/p.src" > "$W/p.rv"; [ -s "$W/p.rv" ] || fail "B2 rejects $f"; Q "$W/jarm_rv.bin" < "$W/p.rv" > "$W/p.ja"
   A "$D/GA_arm.bin" < "$W/p.src" > "$W/p.ga"; [ -s "$W/p.ja" ] || fail "translator rejects $f"
   for x in "" "a" "hello world" "$(seq 1 300)" "$(printf '\377\000\001')"; do
     r1=$(printf '%s' "$x" | qemu-riscv64 "$W/shim_rv" "$W/p.rv" 2>&1 | od -v -An -tx1 | tr -d ' \n')
