@@ -58,7 +58,7 @@ third column: the theorem allows nothing but the one answer its `spec` gives, re
 | strings † | complete | - | only tested |
 | tail † | system: `-f` on a file or FIFO that grows | - | after rewriting |
 | tee | system: writing the files; output as it arrives | - | after rewriting |
-| test | open: `<` `>`, the name `[`, diagnostics | - | after rewriting |
+| test | system: questions about files and terminals | - | after rewriting |
 | tr | complete | - | only tested |
 | true | complete | - | by rfl |
 | tsort † | complete | any order that keeps the pairs; which loops are reported | only tested |
@@ -68,5 +68,5 @@ third column: the theorem allows nothing but the one answer its `spec` gives, re
 | uuencode † | open: file operand, diagnostics, unreadable stdin | - | only tested |
 | wc | complete | - | only tested |
 
-Complete: 20. Complete but for the system: 8. Open: 16. Not POSIX utilities and without a sheet: bytesrev, glob, rot13, tr1,
+Complete: 20. Complete but for the system: 9. Open: 15. Not POSIX utilities and without a sheet: bytesrev, glob, rot13, tr1,
 upper.

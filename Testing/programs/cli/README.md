@@ -57,7 +57,7 @@ Each of them equals the real program in the fuzzing (`tsort` and `diff`: as righ
 | `strings` | `-a -n -t` | full | the place is written without the padding of the GNU one |
 | `tail` | `-n -c`, also `+N`, `-r`, `-f` | full | `-f` only on a pipe, where it does nothing (the launcher refuses the rest: nothing here waits); the GNU one has no `-r` |
 | `tee` | `-a -i` | full | can't write files: an operand gives status 1 |
-| `test` | strings, numbers, `!`, `( )` | full | up to 4 arguments, no questions about files, numbers below 2^40 |
+| `test`, `[` | strings (also `<` `>`), numbers, `!`, `( )` | full | up to 4 arguments, no questions about files, numbers below 2^40 |
 | `tr` | `-c -C -d -s`, ranges, classes, escapes, `[=c=]`, `[c*n]`, `[c*]` | full | no diagnostics; a set up to 65536 long; GNU's extra checks of classes in SET2 are missing |
 | `tsort` | `-w` | full | order differs from GNU; loops: one line on stderr for each |
 | `unexpand` | `-a -t TABLIST` | full | as `expand` |

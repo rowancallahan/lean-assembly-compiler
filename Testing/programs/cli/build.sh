@@ -18,5 +18,6 @@ one() { set -euo pipefail; t=$1; f=$H/tools/$t.lean; [ -f "$f" ] || f=$H/unprove
   echo "$t: $(stat -c %s "$O/w/$t.x86") bytes of code"; }
 export -f one
 printf '%s\n' "$@" | xargs -P 4 -I{} bash -c 'one {}'
+[ ! -f "$O/w/test.inc" ] || ln -sf test "$O/["
 # all tools in one program that picks one by its name
-[ -z "$all" ] || { for t; do cat "$O/w/$t.inc"; done > "$O/w/nanobox.table"; cc -O2 -DTABLE_FILE="\"$O/w/nanobox.table\"" "$H/cli_x86.c" -o "$O/nanobox"; mkdir -p "$O/box"; for t; do ln -sf ../nanobox "$O/box/$t"; done; echo "nanobox: $# tools, $(stat -c %s "$O/nanobox") bytes"; }
+[ -z "$all" ] || { for t; do cat "$O/w/$t.inc"; done > "$O/w/nanobox.table"; cc -O2 -DTABLE_FILE="\"$O/w/nanobox.table\"" "$H/cli_x86.c" -o "$O/nanobox"; mkdir -p "$O/box"; for t; do ln -sf ../nanobox "$O/box/$t"; [ $t != test ] || ln -sf ../nanobox "$O/box/["; done; echo "nanobox: $# tools, $(stat -c %s "$O/nanobox") bytes"; }

@@ -57,6 +57,8 @@ c("tr", "a", i=b"a\n"); c("tr", "a", "", i=b"a\n"); c("tr", "z-a", "b", i=b"a");
 c("basename"); c("basename", "a", "b", "c"); c("basename", ""); c("basename", "//"); c("basename", "--", "-x"); c("basename", "-x"); c("dirname"); c("dirname", "a", "b"); c("dirname", ""); c("dirname", "--", "-x/y"); c("dirname", "//a//")
 for a in ([], [""], ["x"], ["-n"], ["1", "=", "1"], ["1", "-eq", "x"], ["x", "-eq", "x"], ["1", "-zz", "2"], ["("], ["!", ""], ["-z"], ["-z", "", "x"], ["-e", "a"], ["-f", "a"], ["-d", "d"], ["-r", "a"], ["-s", "e"], ["a", "-a", "b"], ["1", "=", "1", "-a", "2"], ["99999999999999999999", "-gt", "1"], [" 1 ", "-eq", "1"], ["-1", "-lt", "0"], ["=", "=", "="]):
     c("test", *a)
+for a in (["a", "<", "b"], ["b", "<", "a"], ["a", "<", "a"], ["ab", ">", "a"], ["", "<", "a"], ["B", "<", "a"], ["!", "a", ">", "b"], ["-2", "<", "-1"]):
+    c("test", *a)
 for a in ([], ["1"], ["0"], [""], ["a"], ["1", "+"], ["1", "+", "a"], ["1", "/", "0"], ["1", "%", "0"], ["abc", ":", "a.*"], ["1", "+", "2", "+", "3"], ["9223372036854775807", "+", "1"], ["1099511627776", "+", "1"], ["0", "|", "0"], ["1", "&", "0"], ["--", "1"], ["-1", "+", "1"], ["a", "<", "b"], ["(", "1", ")"], ["01", "=", "1"]):
     c("expr", *a)
 for a in (("abc", ":", "a.*"), ("abc", ":", "\\(a.\\)"), ("abc", ":", "x"), ("abc", ":", "\\(x\\)"), ("a1", ":", "[a-z]*\\([0-9]\\)"), ("1", "+", "1", ":", "2"), ("11a", ":", "[0-9]\\(1*\\)\\{1,2\\}a"), ("x", ":", "\\(")):
@@ -172,7 +174,10 @@ SYSTEM = [r"sort -o .*", r".*\| sort -o .*", r"(.*\| )?tee [^-|>].*", r"dd of=.*
 # blanks), and "Line numbering shall be reset at the start of each logical page" (GNU also resets at body and footer). A case
 # counts here if ours writes what nlmodel.py, the model of the text, writes
 MODEL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../programs/cli/nlmodel.py")
+# test: "s1 > s2: True if s1 collates after s2". GNU's /usr/bin/test has neither < nor >; ours must answer as bash's test
 def by_the_text(tool, args, i, ours):
+    if tool == "test" and ("<" in args or ">" in args):
+        return ours == (subprocess.run(["/bin/bash", "-c", 'test "$@"', "bash", *args], env=ENV, timeout=20).returncode, b"")
     if tool != "nl" or not i or "|>" in args:      # the model reads stdin: only cases that give it
         return False
     m = subprocess.run([sys.executable, MODEL, *args], input=i, capture_output=True, env=ENV, timeout=20)

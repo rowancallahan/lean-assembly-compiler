@@ -28,9 +28,10 @@ static const struct { const char *name; const unsigned char *blob, *end; int in,
 #include TABLE_FILE
 };
 enum { TOOLS = sizeof tools / sizeof *tools };
+static const char *base(const char *path) { const char *s = strrchr(path, '/'); return s ? s + 1 : path; }
 static int find(const char *path) {
-    const char *s = strrchr(path, '/');
-    for (int k = 0; k < TOOLS; k++) if (!strcmp(s ? s + 1 : path, tools[k].name)) return k;
+    const char *name = strcmp(base(path), "[") ? base(path) : "test";
+    for (int k = 0; k < TOOLS; k++) if (!strcmp(name, tools[k].name)) return k;
     return -1;
 }
 enum { CODE = 15 << 20, IN = 1 << 20, OUT = 108 << 20 };   /* OUT: an eighth of WORK, the most a program can put out */
@@ -65,6 +66,10 @@ int main(int argc, char **argv) {
     if (k < 0) { fprintf(stderr, "usage: nanobox TOOL [ARGUMENT ..]; the tools:"); for (k = 0; k < TOOLS; k++) fprintf(stderr, " %s", tools[k].name); fprintf(stderr, "\n"); return 2; }
     const int STDIN = tools[k].in, EMPTY = tools[k].empty, FILES = tools[k].files, STATUS = tools[k].status, COUNT = tools[k].count, NAMES = tools[k].names;
     tool = tools[k].name;
+    if (!strcmp(tool, "test") && !strcmp(base(argv[0]), "[")) {   // `[ .. ]` is test without the `]`
+        if (argc < 2 || strcmp(argv[argc - 1], "]")) return die("[", "the last argument must be ]");
+        argc--;
+    }
     const int noin = fcntl(0, F_GETFD) < 0;   // asked before a file is opened: it would get the number of stdin
     unsigned char *code = at(0x80000000UL, CODE + 4096, PROT_READ | PROT_WRITE | PROT_EXEC), *in = at(0x81000000UL, IN + 4096, PROT_READ | PROT_WRITE);
     unsigned char *out = at(0x82000000UL, OUT, PROT_READ | PROT_WRITE), *work = at(0x8A000000UL, WORK, PROT_READ | PROT_WRITE);
