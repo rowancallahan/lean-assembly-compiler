@@ -9,11 +9,15 @@ schedule of time. Names: "what the program can see" is `Agree lo hi` (`Restricte
 | 1 | the headline, two executions with one schedule | SAMESTART | to be shown first |
 | 2 | `userSame`, `sched_of`, `sched_same`: states that agree, one schedule, ends agree | here | proved |
 | 3 | at the program's first instruction the two states agree (all registers, the window) | SAMESTART | open |
-| 4 | the program writes no float, vector or rounding register | SAMESTART | open, largest |
+| 4 | (dropped: both machines start with equal registers, and `same_step` keeps them equal) | | |
 | 5 | from ends that agree, `up` gives the premises of 6: same saved registers, window, `a0` | here | proved (`up_alike`, `AlikeUp.lean`) |
 | 6 | `round_alike`: one round of the kernel, two machines | here | proved |
 | 7 | up to the first round: both machines get to the top of the loop alike | SAMESTART | open |
-| 8 | induction over the rounds, from 2, 3, 5, 6, 7 | here | after 1 is agreed |
+| 8 | induction over the rounds: `learns_of_turns` (`AlikeRounds.lean`), from `Turns` and a first path | here | proved |
+| 9 | paths: the states on the kernel's way are in Machine mode and end no round (`Path`) | to agree | open |
+| 10 | the kernel has `Turns`: `trap`, `again`, `halted`, from 3, 5, 6, 9 | here | open |
+
+`Turns.trap`, `.again`, `.halted` and the first path are what is left of the headline.
 
 3 needs the same registers at reset in both machines: `Agree` asks every register to be equal.
 All of it takes `NanoDoes`, not yet shown.

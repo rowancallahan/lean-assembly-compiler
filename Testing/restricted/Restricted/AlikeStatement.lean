@@ -32,11 +32,11 @@ namespace Restricted.Kernel
 open Box
 
 /-- `Ran mstep x l y`: an execution from `x` to `y` whose log is `l`. What the processor does in
-User mode is the model's; `none` is an instruction of the program, `some k` is the clock, and a
-waiting hart's idle step is not written. All other steps are `mstep` and are not written. -/
+User mode is the model's; `none` is an instruction of the program (`try_step 0 true`), `some k` is
+the clock, and an idle step (any other step, e.g. of a waiting hart) is not written. All other steps are `mstep` and are not written. -/
 inductive Ran (mstep : Mc → Mc → Prop) (x : Mc) : List (Option Tick) → Mc → Prop
   | here : Ran mstep x [] x
-  | instr {l y s'} : Ran mstep x l y → User y.s → StepTo y.s s' → (∀ v, s' ≠ idle y.s v) →
+  | instr {l y s' b} : Ran mstep x l y → User y.s → try_step 0 true y.s = .ok b s' →
       Ran mstep x (l ++ [none]) { y with s := s' }
   | wait {l y v} : Ran mstep x l y → User y.s → StepTo y.s (idle y.s v) →
       Ran mstep x l { y with s := idle y.s v }
