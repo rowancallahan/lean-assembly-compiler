@@ -1,0 +1,11 @@
+structure A where
+  x : UInt64
+  y : UInt64
+structure B where
+  x : UInt64
+  z : UInt64
+def readY (a : A) : UInt64 := a.y
+def m (inp : List UInt8) : List UInt8 :=
+  let b : B := ⟨rd inp 0, rd inp 8⟩
+  let a : A := { b with x := rd inp 16 }
+  put [] (readY a)
