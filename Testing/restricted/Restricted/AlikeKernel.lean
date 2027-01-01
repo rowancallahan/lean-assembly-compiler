@@ -394,8 +394,8 @@ theorem again_k (good : v.Good) (fit : Fits image u) (nano : NanoDoes image)
   have user : ∀ (d : Disk) (y : Mc), InUser u d y → User y.s := fun d y h => by
     obtain ⟨_, _, _, ran, _⟩ := h.way
     exact ran.user
-  have started := next v good u program x x' c c' y y' fit starts E.reach E.reach' ready2 sy
-    (user _ _ iu) sy' (user _ _ iu')
+  have started := next v good u program x x' c c' y y' fit starts E.reach E.reach' ready2 top top'
+    sy (user _ _ iu) sy' (user _ _ iu')
   exact ⟨⟨ry, iu, started.ready⟩,
     ⟨ry', iu', ready_regs started.ready started.agree.regs⟩, started⟩
 

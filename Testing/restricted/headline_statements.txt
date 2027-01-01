@@ -55,6 +55,11 @@ Link.nanoDoes : Restricted.Kernel.NanoDoes Restricted.Kernel.image
                                     (Decidable.decide (Restricted.Kernel.reg y.s 10 = 8)) (Box.callIn q)
                                     { regs := q, memory := w, disk := y.disk, out := y.out, stopped := Bool.false } b)
                             y
+@Link.learns : Restricted.Kernel.Goal
+@Link.learns_nothing : ∀ [Restricted.QuietHooks] [Restricted.QuietMemory] [Restricted.QuietDevices]
+  [Restricted.SilentCancel]
+  [Restricted.LocalHooks Restricted.Kernel.window (Restricted.Kernel.window + Restricted.Kernel.winSize)],
+  Restricted.Kernel.LearnsNothing Restricted.Kernel.image (Restricted.Kernel.Step Restricted.Kernel.image)
 structure Restricted.Kernel.Safety [Restricted.QuietHooks] [Restricted.QuietMemory] [Restricted.QuietDevices]
   [Restricted.SilentCancel] (I : Restricted.Kernel.Image) : Prop
 number of parameters: 5

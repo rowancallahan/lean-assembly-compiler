@@ -11,6 +11,7 @@ t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
   echo 'import Restricted.KernelSafe'
   echo 'import Restricted.AlikeStatement'
   echo 'import Link.Proved'
+  echo 'import Link.Learns'
   echo 'open Restricted.Kernel'
   echo 'set_option pp.fullNames true'
   echo 'set_option pp.funBinderTypes true'
@@ -18,7 +19,7 @@ t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
   echo '#check @safety'
   echo '#check @serves'
   # the same without the assumption NanoDoes (Link/Proved.lean)
-  for n in nanoDoes changes_nothing no_panic not_stuck serves_all; do
+  for n in nanoDoes changes_nothing no_panic not_stuck serves_all learns learns_nothing; do
     echo "#check @Link.$n"
   done
   for d in Safety Serves Right Says Untouched Shows First Image Step Reach Boot Fits NanoDoes \

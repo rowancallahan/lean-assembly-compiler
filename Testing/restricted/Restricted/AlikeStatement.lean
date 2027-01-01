@@ -1,5 +1,5 @@
 /- SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only -/
-/- THE PROGRAM LEARNS NOTHING. The statement only; NOT PROVED for the kernel.
+/- THE PROGRAM LEARNS NOTHING. The statement; the proof is `learns` (AlikeKernel.lean).
 
 Like `safety` and `serves`: for any good driver and disk, any rights and any program, started from
 reset (`Boot`). It speaks of TWO executions.
@@ -100,13 +100,13 @@ structure LearnsNothing (I : Image) (sys : Driver → UInt64 → Mc → Mc → P
     TwoStarts I u program x x' → Ran (sys v u.blocks) x l y → atM y.s (p.addr I) →
     ∃ y', Ran (sys v u.blocks) x' l y' ∧ atM y'.s (p.addr I)
 
-/-- WHAT IS TO BE PROVED about the linked kernel. Not proved. -/
+/-- What is to be proved about the linked kernel. -/
 def Goal : Prop :=
   /- the functions that the model leaves open (reservations, random bits, the terminal) change no
   rights, no memory and no device, and give equal answers in states the program cannot tell apart -/
   ∀ [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
     [LocalHooks Kernel.window (Kernel.window + winSize)],
-    /- nano's compiled `decide` does what its Lean function says (nano's side; not shown yet) -/
+    /- nano's compiled `decide` does what its Lean function says (nano's side; Link/NanoDoes.lean) -/
     NanoDoes image →
     LearnsNothing image (Step image)
 

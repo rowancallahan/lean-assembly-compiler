@@ -205,6 +205,8 @@ structure AtDown (s s' : St) : Prop where
   a0 : xval s'.regs 10 = at_P
   a1 : xval s'.regs 11 = 0x80400000#64
   a2 : xval s'.regs 12 = 0x80410000#64
+  /-- the slice -/
+  a3 : xval s'.regs 13 = 10000000#64
   s0 : xval s'.regs 8 = at_P
   mem : s'.mem = s.mem
   /-- the history that `predown` takes away; the counter is zeroed, then three instructions -/
@@ -453,7 +455,7 @@ theorem to_down_gen {v blocks u d0} {G : Mc → Prop} (hG : Closed v blocks u d0
     (a15.frame .mtval (by decide) (by decide) (by decide) (by decide) (by decide)
       (by decide)).trans val
   have mem15 : s15.mem = c.s.mem := by rw [a15.mem, a14.mem, a13.mem, a12.mem]; exact mem
-  refine next_ s15 { own := a15.own, here := ?_, ra := ?_, a0 := ?_, a1 := ?_, a2 := ?_, s0 := ?_,
+  refine next_ s15 { own := a15.own, here := ?_, ra := ?_, a0 := ?_, a1 := ?_, a2 := ?_, a3 := ?_, s0 := ?_,
                      minstret := m15 _ (m14 _ (m13 _ m12)),
                      mem := mem15, mcause := cause15, mtval := val15, frame := frame15 }
   · obtain ⟨m, h⟩ := a15.own.mach; exact ⟨a15.pc, h.priv⟩
@@ -461,6 +463,7 @@ theorem to_down_gen {v blocks u d0} {G : Mc → Prop} (hG : Closed v blocks u d0
   · exact (x15 10).trans ((a11.x 10).trans ((set_other _ _ _ _ (by decide)).trans x10_10))
   · exact (x15 11).trans ((a11.x 11).trans ((set_other _ _ _ _ (by decide)).trans x10_11))
   · exact (x15 12).trans ((a11.x 12).trans ((set_other _ _ _ _ (by decide)).trans x10_12))
+  · exact (x15 13).trans ((a11.x 13).trans ((set_other _ _ _ _ (by decide)).trans x10_13))
   · refine (x15 8).trans ((a11.x 8).trans ((set_other _ _ _ _ (by decide)).trans ?_))
     rw [a10.x 8, set_other _ _ _ _ (by decide), a9.x 8, set_other _ _ _ _ (by decide),
       a8.x 8, set_other _ _ _ _ (by decide), a7.x 8, set_other _ _ _ _ (by decide),

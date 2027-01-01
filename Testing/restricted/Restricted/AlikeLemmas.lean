@@ -1,6 +1,6 @@
 /- SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only -/
-/- The lemmas that the induction over the rounds takes from SAMESTART. PROVED: B (`top_regs`).
-STATEMENTS ONLY: A (`FirstStart`) and C (`NextStart`). -/
+/- The lemmas that the induction over the rounds takes from SAMESTART. B is here (`top_regs`).
+A (`FirstStart`) is proved in AlikeFirst.lean, C (`NextStart`) in AlikeNext.lean. -/
 import Restricted.AlikeStatement
 import Restricted.SameStart
 import Restricted.AlikeRounds
@@ -14,7 +14,10 @@ inductive Sys (I : Image) (v : Driver) (blocks : UInt64) (x : Mc) : Mc → Prop 
   | here : Sys I v blocks x x
   | step {y z} : Sys I v blocks x y → ¬ User y.s → Step I v blocks y z → Sys I v blocks x z
 
-/-- registers that may differ at the top of the loop: the way down sets them before they count -/
+/-- registers that may differ at the top of the loop: the way down sets them before they count.
+Set by: PC, nextPC: mret (box.S) to word 0 of P. minstret: `csrw minstret, zero` in predown
+(kernel.S), then a fixed count. minstret_increment: every step. mcounteren (zero), mscratch (P),
+mtvec (up): csrw in box.S. x1..x31: the loads in box.S. -/
 def scratch : List Register :=
   Proven.xregs ++ [.PC, .nextPC, .minstret, .minstret_increment, .mcounteren, .mscratch, .mtvec]
 
@@ -37,7 +40,7 @@ structure Ready2 (u : Setup) (z z' : Mc) : Prop where
   round : z.round = z'.round
   disk : ∀ n, may u.read n → z.disk n = z'.disk n
 
-/-- A. From two starts, both first starts of the program agree. -/
+/-- A (proved in AlikeFirst.lean). From two starts, both first starts of the program agree. -/
 def FirstStart : Prop :=
   ∀ (v : Driver), v.Good → ∀ u program x x' t t', Fits image u → TwoStarts image u program x x' →
     Sys image v u.blocks x t → User t.s → Sys image v u.blocks x' t' → User t'.s →
@@ -90,11 +93,12 @@ theorem top_regs {u : Setup} {w w' y y' z z' : St}
         | exact h (List.mem_append_right _ (by rw [c]; decide))
   rw [up r nu, up' r nu, seen.regs]
 
-/-- C. From the top of the loop, ready, both next starts agree. -/
+/-- C (proved in AlikeNext.lean). From the top of the loop, ready, both next starts agree. -/
 def NextStart : Prop :=
   ∀ (v : Driver), v.Good → ∀ u program x x' z z' t t', Fits image u →
     TwoStarts image u program x x' →
     Reach image v u.blocks x z → Reach image v u.blocks x' z' → Ready2 u z z' →
+    Top u x.disk z → Top u x'.disk z' →
     Sys image v u.blocks z t → User t.s → Sys image v u.blocks z' t' → User t'.s →
     Started u t t'
 
