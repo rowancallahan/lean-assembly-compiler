@@ -19,6 +19,8 @@ import os, platform, re, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
 V = os.path.join(ROOT, 'Testing', 'nano', 'v2self')
+sys.path.insert(0, os.path.join(V, 'run'))
+import runcode  # accepted, refused or crashed: one rule for all tests
 W = sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp()
 os.makedirs(W, exist_ok=True)
 TARGETS = os.environ.get('TARGETS', 'rv,arm,x86').split(',')
@@ -53,16 +55,13 @@ if 'x86' in TARGETS:
 
 
 def run(t, code, inp):  # -> (status of the shim's status line, output)
-    r = subprocess.run(Q[t] + [SHIM[t], code], input=inp, capture_output=True, check=False)
-    st = re.search(r'status (-?\d+)', r.stderr.decode())
-    assert st, 'run_kernels: %s run of %s: no status line (exit %d): %s' % (t, code, r.returncode, r.stderr.decode()[-300:])
-    return int(st.group(1)), r.stdout
+    return runcode.run(Q[t] + [SHIM[t], code], inp)
 
 
-def build(t, compiler, src, out):  # compiler binary for target t: source/code bytes in, code out; '' if rejected
-    st, code = run(t, compiler, src)
-    open(out, 'wb').write(code)
-    return len(code) > 0
+def build(t, compiler, src, out):  # compiler binary for target t: source/code bytes in, code out; False if it refuses (exit 4, the word `refused`, no output); anything else is a Crash
+    code = runcode.compiled(Q[t] + [SHIM[t], compiler], src)
+    open(out, 'wb').write(code or b'')
+    return code is not None
 
 
 JX86 = os.path.join(W, 'jx86_rv.bin')

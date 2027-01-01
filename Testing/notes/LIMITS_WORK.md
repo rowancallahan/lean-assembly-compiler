@@ -1,10 +1,8 @@
 # LIMITS: 244 constructors, 126 constant texts, one text up to 32,672 bytes. Saved, not applied, NOT GATED
 
-`LIMITS_WORK.patch` is the whole work, 14 commits (30 and 31 December 2026), a series for `git am` on 7920b84a9058a214aa832ee47a35d7d266db16de. Tried: it gives exactly the tree that I had. What it does and why: the newest `PLAN_LIMITS.md`, which is in the patch.
+`Testing/notes/LIMITS_WORK.patch` in commit 4c93b6802885377312ad76a7598241229345f6b6 (193 KB; taken out of the tree after it) is the whole work, 14 commits (30 and 31 December 2026), a series for `git am` on 7920b84a9058a214aa832ee47a35d7d266db16de. Tried: it gives exactly the tree that I had. What it does and why: the newest `PLAN_LIMITS.md`, which is in the patch.
 
-    git checkout -b limits 7920b84a9058a214aa832ee47a35d7d266db16de && git am Testing/notes/LIMITS_WORK.patch
-
-(Copy the patch out first: 7920b84a9 does not have it.)
+    git checkout -b limits 7920b84a9058a214aa832ee47a35d7d266db16de && git show 4c93b6802885377312ad76a7598241229345f6b6:Testing/notes/LIMITS_WORK.patch | git am
 
 ## State
 * On its own base the rules, the code and the proofs of the types and text stages are written. **Nobody has run the gate on it, and B2.bin and the other generated files are not in it.**

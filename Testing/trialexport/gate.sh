@@ -10,7 +10,14 @@ step() { local t=$SECONDS n=$1; shift; [ -z "${ONLY:-}" ] || [ "$ONLY" = "$n" ] 
 refuse() { # every program here must get a clear error and no theorem
   one() { o=$(NORUN=1 ./prove.sh gen "$1" "$W/r/$(basename "$1" .lean)" 2>&1) && { echo "PROVED, must be refused: $1"; return 1; }
     grep -q "error: nano_prove: " <<< "$o" && ! grep -q "kernel refuses" <<< "$o" || { echo "no clear error: $1"; echo "$o"; return 1; }; }
-  export -f one; export W; ls refuse/*.lean | xargs -P "$J" -I{} bash -c 'one {}' || return 1; echo "$(ls refuse/*.lean | wc -l) programs refused with a clear error"; }
+  export -f one; export W; ls refuse/*.lean | xargs -P "$J" -I{} bash -c 'one {}' || return 1
+  # a carriage return without a line feed (LaySpec.crLf, TextFast.crN), made here since an editor would repair the file; the same text with both is proved
+  local n o m='def m (x : List UInt8) : List UInt8 := put [] 7'; mkdir -p "$W/cr"; printf -- '-- a\r\n%s\r\n' "$m" > "$W/cr/ok.lean"
+  printf -- '-- a\rb\n%s\n' "$m" > "$W/cr/line.lean"; printf '/- a\rb -/\n%s\n' "$m" > "$W/cr/block.lean"; printf -- '%s\n-- a\r' "$m" > "$W/cr/last.lean"
+  ./prove.sh check "$W/cr/ok.lean" "$W/r/crok" || return 1
+  for n in line block last; do o=$(./prove.sh check "$W/cr/$n.lean" "$W/r/cr$n" 2>&1) && { echo "PROVED, must be refused: a lone carriage return ($n)"; return 1; }
+    grep -q "nano's front end rejects the text: layout" <<< "$o" || { echo "another error: $n"; echo "$o"; return 1; }; done
+  echo "$(ls refuse/*.lean | wc -l) programs and 3 texts refused with a clear error"; }
 natset() { ls nat/*.lean narrow/LineLet.lean | xargs -P "$J" -I{} bash -c './prove.sh gen {} "$W/n/$(basename {} .lean)" || { echo "FAILED {}"; exit 255; }' || return 1; echo "$(ls nat/*.lean narrow/LineLet.lean | wc -l) programs proved and run"; }
 forms() { python3 pgforms.py "$W/fm" "$J"; }; export W
 step "build" lake build ProofGen NatRules Oracle Nano.Main.Compile Nano.Main.NativeNano
