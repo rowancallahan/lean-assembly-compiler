@@ -1,5 +1,5 @@
 # The main theorem on con-leche's current meaning: old and new
-**State: for the owner's decision, 2027-01-01. Nothing in the proofs hangs on it yet.** The Lean text is copied from the files. To compare with all earlier forms: `Testing/notes/THEOREM_VERSIONS.md` (branch `keep_round1_targets`).
+**State 2027-01-01: shown to the owner; the coordinator reports a yes to the wording (00:45 UTC). Points 4 to 6 below were added after that.** The Lean text is copied from the files. To compare with all earlier forms: `Testing/notes/THEOREM_VERSIONS.md` (branch `keep_round1_targets`).
 
 ## The question
 Is this what you want to have proved? If yes, it becomes `nano_theorem`, and the theorems under "Theorems that go" are dropped. Nothing is dropped before.
@@ -88,11 +88,19 @@ structure PreludeOk (pre : Array Declaration) (envPre : Env) : Prop where   -- B
   ok : PreOk pre = true
 ```
 
-## Four things to know before you say yes
+## Six things to know
 1. **"Different outputs mean different things" stands beside the theorem now, not in it.** It was the field `sep`. The theorem `out_unique` (below) says it for EVERY model. I would leave it beside: with it inside, the theorem has one more line to read.
 2. **The machine half changes too, but not by this.** `StartCorrect` and `Finishes` keep their names and get new contents from the repairs in `SPEC_DIFF.md` (the run ends when it first arrives at the return address; that address need not be empty). That is a question of its own.
 3. **The general theorem** `nano_theorem` (any machine, any correct compiler) still has the condition `NoCap src input`. For the three processors it is proved away. I propose to read the three, not the general one.
 4. **A program with `UInt8`:** the theorem speaks of the program as nano's rules read it, and they read a byte as a `UInt64` below 256. So here `m` is not word for word the `m` that you wrote. That is so in the old form as well; the move does not change it. Input and output are real byte lists in both. What closes this gap is the proof tool, one theorem for each program.
+   **To close it in the general theorem** there are two ways (not begun; the hours are a guess of my own working time):
+   * *nano's table carries Lean's own `UInt8` terms.* Then `m` is the user's `m`. It needs new rules in nano's evaluation (`Ev`) and for each `UInt8` operation a fact in the prelude and its step in the bridge. 15 to 25 hours.
+   * *A theorem "masked reading = `UInt8` reading" for all programs.* `Testing/rflcheck/Typed.lean` (branch `keep_round1_rflcheck`, in work) has this for typed terms. Missing: that every accepted text gives such a typed term. 6 to 10 hours. But its `UInt8` reading is in Lean's types, not in con-leche's sets, so the main theorem would get a second sentence and not a better first one.
+
+   The second is easier, the first closes the gap in this theorem.
+5. **Can `MainIs` be true through a meaningless value?** `Expr.eval` gives every term a set, also one without a meaning: as a rule the empty set. So "never" would be too strong; a model may even use the empty set for the empty list. What is proved: no set is the value of two outputs (`value_once`, from `out_unique`), so such a value can stand for one output at most.
+   I planted a version of `MainIs` with a meaningless application on both sides: **the main theorem still holds for it, and only `out_unique` refuses it.** So read `out_unique` together with the main theorem.
+6. **One assumption stays that nobody can remove:** that there is a set theory `V` at all (`[SetTheory V]`: con-leche's axioms of set theory, with a tower of universes). It follows from no proof in Lean. con-leche makes the same assumption, and so did the old theorem.
 
 ## Why change
 * **It says more.** Before, one had to trust that the model we built is a sensible one. Now nothing depends on it.
