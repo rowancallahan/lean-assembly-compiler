@@ -139,7 +139,7 @@ def startA : A :=
     mtvec := 0#64, medeleg := 0#64, mideleg := 0#64, satp := 0#64, senvcfg := 0#64,
     mepc := 0#64, mcause := 0#64, mtval := 0#64, mtime := 0#64, mtimecmp := 0#64,
     cfg := Vector.replicate 64 0#8, pa := Vector.replicate 64 0#64,
-    tlb := Vector.replicate _ none, mip := 0#64, mie := 0#64, rest := fun r => startRegs.get? r }
+    tlb := Vector.replicate _ none, mip := 0#64, mie := 0#64, minstret := 0#64, mcounteren := 0#32, rest := fun r => startRegs.get? r }
 
 macro "reg_is" : tactic => `(tactic| (
   show startRegs.get? _ = _
@@ -149,7 +149,7 @@ macro "reg_is" : tactic => `(tactic| (
 theorem start_rep : Rep startState startA := by
   refine ⟨⟨⟨?_, ?_, ?_, ?_, by decide, by decide, by decide, ?_, ?_, ⟨0#64, ?_⟩, ⟨0#64, ?_⟩,
     ⟨0#64, ?_⟩, ⟨0#64, ?_⟩, ⟨0#1, ?_⟩, ⟨0#1, ?_⟩, ?_, ?_, ?_, ?_, ?xs⟩, fun _ => rfl, rfl, ?_,
-    ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ⟨0#32, ?_⟩, ⟨0#64, ?_⟩, fun _ _ => rfl⟩, ?_⟩
+    ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ⟨0#64, ?_⟩, fun _ _ => rfl⟩, ?_⟩
   case xs =>
     intro r hr
     show startRegs.contains r = true

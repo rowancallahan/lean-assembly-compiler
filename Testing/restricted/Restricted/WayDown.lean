@@ -66,7 +66,7 @@ theorem down_cli {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (ba
     (apart : B + 4 * boxCode.length ≤ 4 * b.toNat ∨ 4 * e.toNat ≤ B)
     (mpp : _get_Mstatus_MPP (a.m &&& 18446744073709551607#64) ≠ 2#2) :
     ∃ s' m', m' &&& keptMask = a.m &&& keptMask ∧ Via B 1 s s' ∧
-      Rep s' { a with pc := BitVec.ofNat 64 (B + 4 * 1), m := m' } := by
+      Rep s' { a with pc := BitVec.ofNat 64 (B + 4 * 1), minstret := ticks 1 a.minstret, m := m' } := by
   obtain ⟨s1, m1, k1, t1, r1⟩ := run_cli r0
     (fetch_at (k := 0) base code (by decide) hp0 g apart (by rfl))
     (fun u h => dec_30047073 u _ h) rfl mpp rfl
@@ -82,7 +82,7 @@ theorem down_save {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (b
     (code : CodeAt a.mem B) (hp0 : a.pc = BitVec.ofNat 64 (B + 4 * 1))
     (g : Gate b e a.cfg a.pa)
     (apart : B + 4 * boxCode.length ≤ 4 * b.toNat ∨ 4 * e.toNat ≤ B) (P : BitVec 64) (area : Area b e B P) (hP : a.x 10 = P) :
-    ∃ s', Via B 16 s s' ∧ Rep s' { a with pc := BitVec.ofNat 64 (B + 4 * 17), mem := saveOurs a.mem P a.x } := by
+    ∃ s', Via B 16 s s' ∧ Rep s' { a with pc := BitVec.ofNat 64 (B + 4 * 17), minstret := ticks 16 a.minstret, mem := saveOurs a.mem P a.x } := by
   obtain ⟨A0, e0, r0⟩ := name r0
   have n0 : A0 = { a with pc := BitVec.ofNat 64 (B + 4 * 1) } := by
     rw [e0, ← hp0]
@@ -92,7 +92,7 @@ theorem down_save {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (b
     (fun u h => dec_10153023 u _ h) rfl (by rw [n0]; exact g) 256#12 1#5 10#5
       (P + BitVec.ofNat 64 256) (by rw [n0]; show a.x 10 + _ = _; rw [hP]; rfl) (area.spot 32 (by decide)) rfl
   obtain ⟨A1, e1, r1⟩ := name r1
-  have n1 : A1 = { a with pc := BitVec.ofNat 64 (B + 4 * 2), mem := put8 (a.mem) (P + BitVec.ofNat 64 256).toNat (a.x 1) } := by
+  have n1 : A1 = { a with pc := BitVec.ofNat 64 (B + 4 * 2), minstret := ticks 1 a.minstret, mem := put8 (a.mem) (P + BitVec.ofNat 64 256).toNat (a.x 1) } := by
     rw [e1, n0]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 1)) rfl]
     try rfl
@@ -103,7 +103,7 @@ theorem down_save {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (b
     (fun u h => dec_10253423 u _ h) rfl (by rw [n1]; exact g) 264#12 2#5 10#5
       (P + BitVec.ofNat 64 264) (by rw [n1]; show a.x 10 + _ = _; rw [hP]; rfl) (area.spot 33 (by decide)) rfl
   obtain ⟨A2, e2, r2⟩ := name r2
-  have n2 : A2 = { a with pc := BitVec.ofNat 64 (B + 4 * 3), mem := put8 (put8 (a.mem) (P + BitVec.ofNat 64 256).toNat (a.x 1)) (P + BitVec.ofNat 64 264).toNat (a.x 2) } := by
+  have n2 : A2 = { a with pc := BitVec.ofNat 64 (B + 4 * 3), minstret := ticks 2 a.minstret, mem := put8 (put8 (a.mem) (P + BitVec.ofNat 64 256).toNat (a.x 1)) (P + BitVec.ofNat 64 264).toNat (a.x 2) } := by
     rw [e2, n1]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 2)) rfl]
     try rfl
@@ -114,7 +114,7 @@ theorem down_save {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (b
     (fun u h => dec_10353823 u _ h) rfl (by rw [n2]; exact g) 272#12 3#5 10#5
       (P + BitVec.ofNat 64 272) (by rw [n2]; show a.x 10 + _ = _; rw [hP]; rfl) (area.spot 34 (by decide)) rfl
   obtain ⟨A3, e3, r3⟩ := name r3
-  have n3 : A3 = { a with pc := BitVec.ofNat 64 (B + 4 * 4), mem := put8 (put8 (put8 (a.mem) (P + BitVec.ofNat 64 256).toNat (a.x 1)) (P + BitVec.ofNat 64 264).toNat (a.x 2)) (P + BitVec.ofNat 64 272).toNat (a.x 3) } := by
+  have n3 : A3 = { a with pc := BitVec.ofNat 64 (B + 4 * 4), minstret := ticks 3 a.minstret, mem := put8 (put8 (put8 (a.mem) (P + BitVec.ofNat 64 256).toNat (a.x 1)) (P + BitVec.ofNat 64 264).toNat (a.x 2)) (P + BitVec.ofNat 64 272).toNat (a.x 3) } := by
     rw [e3, n2]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 3)) rfl]
     try rfl
@@ -125,7 +125,7 @@ theorem down_save {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (b
     (fun u h => dec_10453c23 u _ h) rfl (by rw [n3]; exact g) 280#12 4#5 10#5
       (P + BitVec.ofNat 64 280) (by rw [n3]; show a.x 10 + _ = _; rw [hP]; rfl) (area.spot 35 (by decide)) rfl
   obtain ⟨A4, e4, r4⟩ := name r4
-  have n4 : A4 = { a with pc := BitVec.ofNat 64 (B + 4 * 5), mem := put8 (put8 (put8 (put8 (a.mem) (P + BitVec.ofNat 64 256).toNat (a.x 1)) (P + BitVec.ofNat 64 264).toNat (a.x 2)) (P + BitVec.ofNat 64 272).toNat (a.x 3)) (P + BitVec.ofNat 64 280).toNat (a.x 4) } := by
+  have n4 : A4 = { a with pc := BitVec.ofNat 64 (B + 4 * 5), minstret := ticks 4 a.minstret, mem := put8 (put8 (put8 (put8 (a.mem) (P + BitVec.ofNat 64 256).toNat (a.x 1)) (P + BitVec.ofNat 64 264).toNat (a.x 2)) (P + BitVec.ofNat 64 272).toNat (a.x 3)) (P + BitVec.ofNat 64 280).toNat (a.x 4) } := by
     rw [e4, n3]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 4)) rfl]
     try rfl
@@ -136,7 +136,7 @@ theorem down_save {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (b
     (fun u h => dec_12853023 u _ h) rfl (by rw [n4]; exact g) 288#12 8#5 10#5
       (P + BitVec.ofNat 64 288) (by rw [n4]; show a.x 10 + _ = _; rw [hP]; rfl) (area.spot 36 (by decide)) rfl
   obtain ⟨A5, e5, r5⟩ := name r5
-  have n5 : A5 = { a with pc := BitVec.ofNat 64 (B + 4 * 6), mem := put8 (put8 (put8 (put8 (put8 (a.mem) (P + BitVec.ofNat 64 256).toNat (a.x 1)) (P + BitVec.ofNat 64 264).toNat (a.x 2)) (P + BitVec.ofNat 64 272).toNat (a.x 3)) (P + BitVec.ofNat 64 280).toNat (a.x 4)) (P + BitVec.ofNat 64 288).toNat (a.x 8) } := by
+  have n5 : A5 = { a with pc := BitVec.ofNat 64 (B + 4 * 6), minstret := ticks 5 a.minstret, mem := put8 (put8 (put8 (put8 (put8 (a.mem) (P + BitVec.ofNat 64 256).toNat (a.x 1)) (P + BitVec.ofNat 64 264).toNat (a.x 2)) (P + BitVec.ofNat 64 272).toNat (a.x 3)) (P + BitVec.ofNat 64 280).toNat (a.x 4)) (P + BitVec.ofNat 64 288).toNat (a.x 8) } := by
     rw [e5, n4]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 5)) rfl]
     try rfl
@@ -147,7 +147,7 @@ theorem down_save {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (b
     (fun u h => dec_12953423 u _ h) rfl (by rw [n5]; exact g) 296#12 9#5 10#5
       (P + BitVec.ofNat 64 296) (by rw [n5]; show a.x 10 + _ = _; rw [hP]; rfl) (area.spot 37 (by decide)) rfl
   obtain ⟨A6, e6, r6⟩ := name r6
-  have n6 : A6 = { a with pc := BitVec.ofNat 64 (B + 4 * 7), mem := put8 (put8 (put8 (put8 (put8 (put8 (a.mem) (P + BitVec.ofNat 64 256).toNat (a.x 1)) (P + BitVec.ofNat 64 264).toNat (a.x 2)) (P + BitVec.ofNat 64 272).toNat (a.x 3)) (P + BitVec.ofNat 64 280).toNat (a.x 4)) (P + BitVec.ofNat 64 288).toNat (a.x 8)) (P + BitVec.ofNat 64 296).toNat (a.x 9) } := by
+  have n6 : A6 = { a with pc := BitVec.ofNat 64 (B + 4 * 7), minstret := ticks 6 a.minstret, mem := put8 (put8 (put8 (put8 (put8 (put8 (a.mem) (P + BitVec.ofNat 64 256).toNat (a.x 1)) (P + BitVec.ofNat 64 264).toNat (a.x 2)) (P + BitVec.ofNat 64 272).toNat (a.x 3)) (P + BitVec.ofNat 64 280).toNat (a.x 4)) (P + BitVec.ofNat 64 288).toNat (a.x 8)) (P + BitVec.ofNat 64 296).toNat (a.x 9) } := by
     rw [e6, n5]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 6)) rfl]
     try rfl
@@ -158,7 +158,7 @@ theorem down_save {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (b
     (fun u h => dec_13253823 u _ h) rfl (by rw [n6]; exact g) 304#12 18#5 10#5
       (P + BitVec.ofNat 64 304) (by rw [n6]; show a.x 10 + _ = _; rw [hP]; rfl) (area.spot 38 (by decide)) rfl
   obtain ⟨A7, e7, r7⟩ := name r7
-  have n7 : A7 = { a with pc := BitVec.ofNat 64 (B + 4 * 8), mem := put8 (put8 (put8 (put8 (put8 (put8 (put8 (a.mem) (P + BitVec.ofNat 64 256).toNat (a.x 1)) (P + BitVec.ofNat 64 264).toNat (a.x 2)) (P + BitVec.ofNat 64 272).toNat (a.x 3)) (P + BitVec.ofNat 64 280).toNat (a.x 4)) (P + BitVec.ofNat 64 288).toNat (a.x 8)) (P + BitVec.ofNat 64 296).toNat (a.x 9)) (P + BitVec.ofNat 64 304).toNat (a.x 18) } := by
+  have n7 : A7 = { a with pc := BitVec.ofNat 64 (B + 4 * 8), minstret := ticks 7 a.minstret, mem := put8 (put8 (put8 (put8 (put8 (put8 (put8 (a.mem) (P + BitVec.ofNat 64 256).toNat (a.x 1)) (P + BitVec.ofNat 64 264).toNat (a.x 2)) (P + BitVec.ofNat 64 272).toNat (a.x 3)) (P + BitVec.ofNat 64 280).toNat (a.x 4)) (P + BitVec.ofNat 64 288).toNat (a.x 8)) (P + BitVec.ofNat 64 296).toNat (a.x 9)) (P + BitVec.ofNat 64 304).toNat (a.x 18) } := by
     rw [e7, n6]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 7)) rfl]
     try rfl
@@ -169,7 +169,7 @@ theorem down_save {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (b
     (fun u h => dec_13353c23 u _ h) rfl (by rw [n7]; exact g) 312#12 19#5 10#5
       (P + BitVec.ofNat 64 312) (by rw [n7]; show a.x 10 + _ = _; rw [hP]; rfl) (area.spot 39 (by decide)) rfl
   obtain ⟨A8, e8, r8⟩ := name r8
-  have n8 : A8 = { a with pc := BitVec.ofNat 64 (B + 4 * 9), mem := put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (a.mem) (P + BitVec.ofNat 64 256).toNat (a.x 1)) (P + BitVec.ofNat 64 264).toNat (a.x 2)) (P + BitVec.ofNat 64 272).toNat (a.x 3)) (P + BitVec.ofNat 64 280).toNat (a.x 4)) (P + BitVec.ofNat 64 288).toNat (a.x 8)) (P + BitVec.ofNat 64 296).toNat (a.x 9)) (P + BitVec.ofNat 64 304).toNat (a.x 18)) (P + BitVec.ofNat 64 312).toNat (a.x 19) } := by
+  have n8 : A8 = { a with pc := BitVec.ofNat 64 (B + 4 * 9), minstret := ticks 8 a.minstret, mem := put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (a.mem) (P + BitVec.ofNat 64 256).toNat (a.x 1)) (P + BitVec.ofNat 64 264).toNat (a.x 2)) (P + BitVec.ofNat 64 272).toNat (a.x 3)) (P + BitVec.ofNat 64 280).toNat (a.x 4)) (P + BitVec.ofNat 64 288).toNat (a.x 8)) (P + BitVec.ofNat 64 296).toNat (a.x 9)) (P + BitVec.ofNat 64 304).toNat (a.x 18)) (P + BitVec.ofNat 64 312).toNat (a.x 19) } := by
     rw [e8, n7]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 8)) rfl]
     try rfl
@@ -180,7 +180,7 @@ theorem down_save {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (b
     (fun u h => dec_15453023 u _ h) rfl (by rw [n8]; exact g) 320#12 20#5 10#5
       (P + BitVec.ofNat 64 320) (by rw [n8]; show a.x 10 + _ = _; rw [hP]; rfl) (area.spot 40 (by decide)) rfl
   obtain ⟨A9, e9, r9⟩ := name r9
-  have n9 : A9 = { a with pc := BitVec.ofNat 64 (B + 4 * 10), mem := put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (a.mem) (P + BitVec.ofNat 64 256).toNat (a.x 1)) (P + BitVec.ofNat 64 264).toNat (a.x 2)) (P + BitVec.ofNat 64 272).toNat (a.x 3)) (P + BitVec.ofNat 64 280).toNat (a.x 4)) (P + BitVec.ofNat 64 288).toNat (a.x 8)) (P + BitVec.ofNat 64 296).toNat (a.x 9)) (P + BitVec.ofNat 64 304).toNat (a.x 18)) (P + BitVec.ofNat 64 312).toNat (a.x 19)) (P + BitVec.ofNat 64 320).toNat (a.x 20) } := by
+  have n9 : A9 = { a with pc := BitVec.ofNat 64 (B + 4 * 10), minstret := ticks 9 a.minstret, mem := put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (a.mem) (P + BitVec.ofNat 64 256).toNat (a.x 1)) (P + BitVec.ofNat 64 264).toNat (a.x 2)) (P + BitVec.ofNat 64 272).toNat (a.x 3)) (P + BitVec.ofNat 64 280).toNat (a.x 4)) (P + BitVec.ofNat 64 288).toNat (a.x 8)) (P + BitVec.ofNat 64 296).toNat (a.x 9)) (P + BitVec.ofNat 64 304).toNat (a.x 18)) (P + BitVec.ofNat 64 312).toNat (a.x 19)) (P + BitVec.ofNat 64 320).toNat (a.x 20) } := by
     rw [e9, n8]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 9)) rfl]
     try rfl
@@ -191,7 +191,7 @@ theorem down_save {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (b
     (fun u h => dec_15553423 u _ h) rfl (by rw [n9]; exact g) 328#12 21#5 10#5
       (P + BitVec.ofNat 64 328) (by rw [n9]; show a.x 10 + _ = _; rw [hP]; rfl) (area.spot 41 (by decide)) rfl
   obtain ⟨A10, e10, r10⟩ := name r10
-  have n10 : A10 = { a with pc := BitVec.ofNat 64 (B + 4 * 11), mem := put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (a.mem) (P + BitVec.ofNat 64 256).toNat (a.x 1)) (P + BitVec.ofNat 64 264).toNat (a.x 2)) (P + BitVec.ofNat 64 272).toNat (a.x 3)) (P + BitVec.ofNat 64 280).toNat (a.x 4)) (P + BitVec.ofNat 64 288).toNat (a.x 8)) (P + BitVec.ofNat 64 296).toNat (a.x 9)) (P + BitVec.ofNat 64 304).toNat (a.x 18)) (P + BitVec.ofNat 64 312).toNat (a.x 19)) (P + BitVec.ofNat 64 320).toNat (a.x 20)) (P + BitVec.ofNat 64 328).toNat (a.x 21) } := by
+  have n10 : A10 = { a with pc := BitVec.ofNat 64 (B + 4 * 11), minstret := ticks 10 a.minstret, mem := put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (a.mem) (P + BitVec.ofNat 64 256).toNat (a.x 1)) (P + BitVec.ofNat 64 264).toNat (a.x 2)) (P + BitVec.ofNat 64 272).toNat (a.x 3)) (P + BitVec.ofNat 64 280).toNat (a.x 4)) (P + BitVec.ofNat 64 288).toNat (a.x 8)) (P + BitVec.ofNat 64 296).toNat (a.x 9)) (P + BitVec.ofNat 64 304).toNat (a.x 18)) (P + BitVec.ofNat 64 312).toNat (a.x 19)) (P + BitVec.ofNat 64 320).toNat (a.x 20)) (P + BitVec.ofNat 64 328).toNat (a.x 21) } := by
     rw [e10, n9]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 10)) rfl]
     try rfl
@@ -202,7 +202,7 @@ theorem down_save {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (b
     (fun u h => dec_15653823 u _ h) rfl (by rw [n10]; exact g) 336#12 22#5 10#5
       (P + BitVec.ofNat 64 336) (by rw [n10]; show a.x 10 + _ = _; rw [hP]; rfl) (area.spot 42 (by decide)) rfl
   obtain ⟨A11, e11, r11⟩ := name r11
-  have n11 : A11 = { a with pc := BitVec.ofNat 64 (B + 4 * 12), mem := put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (a.mem) (P + BitVec.ofNat 64 256).toNat (a.x 1)) (P + BitVec.ofNat 64 264).toNat (a.x 2)) (P + BitVec.ofNat 64 272).toNat (a.x 3)) (P + BitVec.ofNat 64 280).toNat (a.x 4)) (P + BitVec.ofNat 64 288).toNat (a.x 8)) (P + BitVec.ofNat 64 296).toNat (a.x 9)) (P + BitVec.ofNat 64 304).toNat (a.x 18)) (P + BitVec.ofNat 64 312).toNat (a.x 19)) (P + BitVec.ofNat 64 320).toNat (a.x 20)) (P + BitVec.ofNat 64 328).toNat (a.x 21)) (P + BitVec.ofNat 64 336).toNat (a.x 22) } := by
+  have n11 : A11 = { a with pc := BitVec.ofNat 64 (B + 4 * 12), minstret := ticks 11 a.minstret, mem := put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (a.mem) (P + BitVec.ofNat 64 256).toNat (a.x 1)) (P + BitVec.ofNat 64 264).toNat (a.x 2)) (P + BitVec.ofNat 64 272).toNat (a.x 3)) (P + BitVec.ofNat 64 280).toNat (a.x 4)) (P + BitVec.ofNat 64 288).toNat (a.x 8)) (P + BitVec.ofNat 64 296).toNat (a.x 9)) (P + BitVec.ofNat 64 304).toNat (a.x 18)) (P + BitVec.ofNat 64 312).toNat (a.x 19)) (P + BitVec.ofNat 64 320).toNat (a.x 20)) (P + BitVec.ofNat 64 328).toNat (a.x 21)) (P + BitVec.ofNat 64 336).toNat (a.x 22) } := by
     rw [e11, n10]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 11)) rfl]
     try rfl
@@ -213,7 +213,7 @@ theorem down_save {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (b
     (fun u h => dec_15753c23 u _ h) rfl (by rw [n11]; exact g) 344#12 23#5 10#5
       (P + BitVec.ofNat 64 344) (by rw [n11]; show a.x 10 + _ = _; rw [hP]; rfl) (area.spot 43 (by decide)) rfl
   obtain ⟨A12, e12, r12⟩ := name r12
-  have n12 : A12 = { a with pc := BitVec.ofNat 64 (B + 4 * 13), mem := put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (a.mem) (P + BitVec.ofNat 64 256).toNat (a.x 1)) (P + BitVec.ofNat 64 264).toNat (a.x 2)) (P + BitVec.ofNat 64 272).toNat (a.x 3)) (P + BitVec.ofNat 64 280).toNat (a.x 4)) (P + BitVec.ofNat 64 288).toNat (a.x 8)) (P + BitVec.ofNat 64 296).toNat (a.x 9)) (P + BitVec.ofNat 64 304).toNat (a.x 18)) (P + BitVec.ofNat 64 312).toNat (a.x 19)) (P + BitVec.ofNat 64 320).toNat (a.x 20)) (P + BitVec.ofNat 64 328).toNat (a.x 21)) (P + BitVec.ofNat 64 336).toNat (a.x 22)) (P + BitVec.ofNat 64 344).toNat (a.x 23) } := by
+  have n12 : A12 = { a with pc := BitVec.ofNat 64 (B + 4 * 13), minstret := ticks 12 a.minstret, mem := put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (a.mem) (P + BitVec.ofNat 64 256).toNat (a.x 1)) (P + BitVec.ofNat 64 264).toNat (a.x 2)) (P + BitVec.ofNat 64 272).toNat (a.x 3)) (P + BitVec.ofNat 64 280).toNat (a.x 4)) (P + BitVec.ofNat 64 288).toNat (a.x 8)) (P + BitVec.ofNat 64 296).toNat (a.x 9)) (P + BitVec.ofNat 64 304).toNat (a.x 18)) (P + BitVec.ofNat 64 312).toNat (a.x 19)) (P + BitVec.ofNat 64 320).toNat (a.x 20)) (P + BitVec.ofNat 64 328).toNat (a.x 21)) (P + BitVec.ofNat 64 336).toNat (a.x 22)) (P + BitVec.ofNat 64 344).toNat (a.x 23) } := by
     rw [e12, n11]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 12)) rfl]
     try rfl
@@ -224,7 +224,7 @@ theorem down_save {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (b
     (fun u h => dec_17853023 u _ h) rfl (by rw [n12]; exact g) 352#12 24#5 10#5
       (P + BitVec.ofNat 64 352) (by rw [n12]; show a.x 10 + _ = _; rw [hP]; rfl) (area.spot 44 (by decide)) rfl
   obtain ⟨A13, e13, r13⟩ := name r13
-  have n13 : A13 = { a with pc := BitVec.ofNat 64 (B + 4 * 14), mem := put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (a.mem) (P + BitVec.ofNat 64 256).toNat (a.x 1)) (P + BitVec.ofNat 64 264).toNat (a.x 2)) (P + BitVec.ofNat 64 272).toNat (a.x 3)) (P + BitVec.ofNat 64 280).toNat (a.x 4)) (P + BitVec.ofNat 64 288).toNat (a.x 8)) (P + BitVec.ofNat 64 296).toNat (a.x 9)) (P + BitVec.ofNat 64 304).toNat (a.x 18)) (P + BitVec.ofNat 64 312).toNat (a.x 19)) (P + BitVec.ofNat 64 320).toNat (a.x 20)) (P + BitVec.ofNat 64 328).toNat (a.x 21)) (P + BitVec.ofNat 64 336).toNat (a.x 22)) (P + BitVec.ofNat 64 344).toNat (a.x 23)) (P + BitVec.ofNat 64 352).toNat (a.x 24) } := by
+  have n13 : A13 = { a with pc := BitVec.ofNat 64 (B + 4 * 14), minstret := ticks 13 a.minstret, mem := put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (a.mem) (P + BitVec.ofNat 64 256).toNat (a.x 1)) (P + BitVec.ofNat 64 264).toNat (a.x 2)) (P + BitVec.ofNat 64 272).toNat (a.x 3)) (P + BitVec.ofNat 64 280).toNat (a.x 4)) (P + BitVec.ofNat 64 288).toNat (a.x 8)) (P + BitVec.ofNat 64 296).toNat (a.x 9)) (P + BitVec.ofNat 64 304).toNat (a.x 18)) (P + BitVec.ofNat 64 312).toNat (a.x 19)) (P + BitVec.ofNat 64 320).toNat (a.x 20)) (P + BitVec.ofNat 64 328).toNat (a.x 21)) (P + BitVec.ofNat 64 336).toNat (a.x 22)) (P + BitVec.ofNat 64 344).toNat (a.x 23)) (P + BitVec.ofNat 64 352).toNat (a.x 24) } := by
     rw [e13, n12]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 13)) rfl]
     try rfl
@@ -235,7 +235,7 @@ theorem down_save {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (b
     (fun u h => dec_17953423 u _ h) rfl (by rw [n13]; exact g) 360#12 25#5 10#5
       (P + BitVec.ofNat 64 360) (by rw [n13]; show a.x 10 + _ = _; rw [hP]; rfl) (area.spot 45 (by decide)) rfl
   obtain ⟨A14, e14, r14⟩ := name r14
-  have n14 : A14 = { a with pc := BitVec.ofNat 64 (B + 4 * 15), mem := put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (a.mem) (P + BitVec.ofNat 64 256).toNat (a.x 1)) (P + BitVec.ofNat 64 264).toNat (a.x 2)) (P + BitVec.ofNat 64 272).toNat (a.x 3)) (P + BitVec.ofNat 64 280).toNat (a.x 4)) (P + BitVec.ofNat 64 288).toNat (a.x 8)) (P + BitVec.ofNat 64 296).toNat (a.x 9)) (P + BitVec.ofNat 64 304).toNat (a.x 18)) (P + BitVec.ofNat 64 312).toNat (a.x 19)) (P + BitVec.ofNat 64 320).toNat (a.x 20)) (P + BitVec.ofNat 64 328).toNat (a.x 21)) (P + BitVec.ofNat 64 336).toNat (a.x 22)) (P + BitVec.ofNat 64 344).toNat (a.x 23)) (P + BitVec.ofNat 64 352).toNat (a.x 24)) (P + BitVec.ofNat 64 360).toNat (a.x 25) } := by
+  have n14 : A14 = { a with pc := BitVec.ofNat 64 (B + 4 * 15), minstret := ticks 14 a.minstret, mem := put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (a.mem) (P + BitVec.ofNat 64 256).toNat (a.x 1)) (P + BitVec.ofNat 64 264).toNat (a.x 2)) (P + BitVec.ofNat 64 272).toNat (a.x 3)) (P + BitVec.ofNat 64 280).toNat (a.x 4)) (P + BitVec.ofNat 64 288).toNat (a.x 8)) (P + BitVec.ofNat 64 296).toNat (a.x 9)) (P + BitVec.ofNat 64 304).toNat (a.x 18)) (P + BitVec.ofNat 64 312).toNat (a.x 19)) (P + BitVec.ofNat 64 320).toNat (a.x 20)) (P + BitVec.ofNat 64 328).toNat (a.x 21)) (P + BitVec.ofNat 64 336).toNat (a.x 22)) (P + BitVec.ofNat 64 344).toNat (a.x 23)) (P + BitVec.ofNat 64 352).toNat (a.x 24)) (P + BitVec.ofNat 64 360).toNat (a.x 25) } := by
     rw [e14, n13]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 14)) rfl]
     try rfl
@@ -246,7 +246,7 @@ theorem down_save {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (b
     (fun u h => dec_17a53823 u _ h) rfl (by rw [n14]; exact g) 368#12 26#5 10#5
       (P + BitVec.ofNat 64 368) (by rw [n14]; show a.x 10 + _ = _; rw [hP]; rfl) (area.spot 46 (by decide)) rfl
   obtain ⟨A15, e15, r15⟩ := name r15
-  have n15 : A15 = { a with pc := BitVec.ofNat 64 (B + 4 * 16), mem := put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (a.mem) (P + BitVec.ofNat 64 256).toNat (a.x 1)) (P + BitVec.ofNat 64 264).toNat (a.x 2)) (P + BitVec.ofNat 64 272).toNat (a.x 3)) (P + BitVec.ofNat 64 280).toNat (a.x 4)) (P + BitVec.ofNat 64 288).toNat (a.x 8)) (P + BitVec.ofNat 64 296).toNat (a.x 9)) (P + BitVec.ofNat 64 304).toNat (a.x 18)) (P + BitVec.ofNat 64 312).toNat (a.x 19)) (P + BitVec.ofNat 64 320).toNat (a.x 20)) (P + BitVec.ofNat 64 328).toNat (a.x 21)) (P + BitVec.ofNat 64 336).toNat (a.x 22)) (P + BitVec.ofNat 64 344).toNat (a.x 23)) (P + BitVec.ofNat 64 352).toNat (a.x 24)) (P + BitVec.ofNat 64 360).toNat (a.x 25)) (P + BitVec.ofNat 64 368).toNat (a.x 26) } := by
+  have n15 : A15 = { a with pc := BitVec.ofNat 64 (B + 4 * 16), minstret := ticks 15 a.minstret, mem := put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (a.mem) (P + BitVec.ofNat 64 256).toNat (a.x 1)) (P + BitVec.ofNat 64 264).toNat (a.x 2)) (P + BitVec.ofNat 64 272).toNat (a.x 3)) (P + BitVec.ofNat 64 280).toNat (a.x 4)) (P + BitVec.ofNat 64 288).toNat (a.x 8)) (P + BitVec.ofNat 64 296).toNat (a.x 9)) (P + BitVec.ofNat 64 304).toNat (a.x 18)) (P + BitVec.ofNat 64 312).toNat (a.x 19)) (P + BitVec.ofNat 64 320).toNat (a.x 20)) (P + BitVec.ofNat 64 328).toNat (a.x 21)) (P + BitVec.ofNat 64 336).toNat (a.x 22)) (P + BitVec.ofNat 64 344).toNat (a.x 23)) (P + BitVec.ofNat 64 352).toNat (a.x 24)) (P + BitVec.ofNat 64 360).toNat (a.x 25)) (P + BitVec.ofNat 64 368).toNat (a.x 26) } := by
     rw [e15, n14]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 15)) rfl]
     try rfl
@@ -257,7 +257,7 @@ theorem down_save {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (b
     (fun u h => dec_17b53c23 u _ h) rfl (by rw [n15]; exact g) 376#12 27#5 10#5
       (P + BitVec.ofNat 64 376) (by rw [n15]; show a.x 10 + _ = _; rw [hP]; rfl) (area.spot 47 (by decide)) rfl
   obtain ⟨A16, e16, r16⟩ := name r16
-  have n16 : A16 = { a with pc := BitVec.ofNat 64 (B + 4 * 17), mem := put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (a.mem) (P + BitVec.ofNat 64 256).toNat (a.x 1)) (P + BitVec.ofNat 64 264).toNat (a.x 2)) (P + BitVec.ofNat 64 272).toNat (a.x 3)) (P + BitVec.ofNat 64 280).toNat (a.x 4)) (P + BitVec.ofNat 64 288).toNat (a.x 8)) (P + BitVec.ofNat 64 296).toNat (a.x 9)) (P + BitVec.ofNat 64 304).toNat (a.x 18)) (P + BitVec.ofNat 64 312).toNat (a.x 19)) (P + BitVec.ofNat 64 320).toNat (a.x 20)) (P + BitVec.ofNat 64 328).toNat (a.x 21)) (P + BitVec.ofNat 64 336).toNat (a.x 22)) (P + BitVec.ofNat 64 344).toNat (a.x 23)) (P + BitVec.ofNat 64 352).toNat (a.x 24)) (P + BitVec.ofNat 64 360).toNat (a.x 25)) (P + BitVec.ofNat 64 368).toNat (a.x 26)) (P + BitVec.ofNat 64 376).toNat (a.x 27) } := by
+  have n16 : A16 = { a with pc := BitVec.ofNat 64 (B + 4 * 17), minstret := ticks 16 a.minstret, mem := put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (put8 (a.mem) (P + BitVec.ofNat 64 256).toNat (a.x 1)) (P + BitVec.ofNat 64 264).toNat (a.x 2)) (P + BitVec.ofNat 64 272).toNat (a.x 3)) (P + BitVec.ofNat 64 280).toNat (a.x 4)) (P + BitVec.ofNat 64 288).toNat (a.x 8)) (P + BitVec.ofNat 64 296).toNat (a.x 9)) (P + BitVec.ofNat 64 304).toNat (a.x 18)) (P + BitVec.ofNat 64 312).toNat (a.x 19)) (P + BitVec.ofNat 64 320).toNat (a.x 20)) (P + BitVec.ofNat 64 328).toNat (a.x 21)) (P + BitVec.ofNat 64 336).toNat (a.x 22)) (P + BitVec.ofNat 64 344).toNat (a.x 23)) (P + BitVec.ofNat 64 352).toNat (a.x 24)) (P + BitVec.ofNat 64 360).toNat (a.x 25)) (P + BitVec.ofNat 64 368).toNat (a.x 26)) (P + BitVec.ofNat 64 376).toNat (a.x 27) } := by
     rw [e16, n15]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 16)) rfl]
     try rfl
@@ -274,7 +274,7 @@ theorem down_vec {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (ba
     (code : CodeAt a.mem B) (hp0 : a.pc = BitVec.ofNat 64 (B + 4 * 17))
     (g : Gate b e a.cfg a.pa)
     (apart : B + 4 * boxCode.length ≤ 4 * b.toNat ∨ 4 * e.toNat ≤ B) :
-    ∃ s', Via B 6 s s' ∧ Rep s' { a with pc := BitVec.ofNat 64 (B + 4 * 23), x := upd (upd (a.x) (5#5).toFin (BitVec.ofNat 64 (B + 4 * 18))) (5#5).toFin (BitVec.ofNat 64 (B + 4 * 78)), mscratch := a.x 10, mtvec := BitVec.ofNat 64 (B + 4 * 78), medeleg := 0#64, mideleg := 0#64 } := by
+    ∃ s', Via B 6 s s' ∧ Rep s' { a with pc := BitVec.ofNat 64 (B + 4 * 23), minstret := ticks 6 a.minstret, x := upd (upd (a.x) (5#5).toFin (BitVec.ofNat 64 (B + 4 * 18))) (5#5).toFin (BitVec.ofNat 64 (B + 4 * 78)), mscratch := a.x 10, mtvec := BitVec.ofNat 64 (B + 4 * 78), medeleg := 0#64, mideleg := 0#64 } := by
   obtain ⟨A0, e0, r0⟩ := name r0
   have n0 : A0 = { a with pc := BitVec.ofNat 64 (B + 4 * 17) } := by
     rw [e0, ← hp0]
@@ -288,7 +288,7 @@ theorem down_vec {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (ba
         try rw [h.x, n0] at q
         exact q)
   obtain ⟨A1, e1, r1⟩ := name r1
-  have n1 : A1 = { a with pc := BitVec.ofNat 64 (B + 4 * 18), mscratch := a.x 10 } := by
+  have n1 : A1 = { a with pc := BitVec.ofNat 64 (B + 4 * 18), minstret := ticks 1 a.minstret, mscratch := a.x 10 } := by
     rw [e1, n0]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 17)) rfl]
     try rfl
@@ -301,7 +301,7 @@ theorem down_vec {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (ba
         rw [n1]; show BitVec.ofNat 64 (B + 4 * 18) + 0#64 = _; exact BitVec.add_zero _
       rw [z] at q; exact q)
   obtain ⟨A2, e2, r2⟩ := name r2
-  have n2 : A2 = { a with pc := BitVec.ofNat 64 (B + 4 * 19), x := upd (a.x) (5#5).toFin (BitVec.ofNat 64 (B + 4 * 18)), mscratch := a.x 10 } := by
+  have n2 : A2 = { a with pc := BitVec.ofNat 64 (B + 4 * 19), minstret := ticks 2 a.minstret, x := upd (a.x) (5#5).toFin (BitVec.ofNat 64 (B + 4 * 18)), mscratch := a.x 10 } := by
     rw [e2, n1]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 18)) rfl]
     try rfl
@@ -315,7 +315,7 @@ theorem down_vec {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (ba
         rw [← BitVec.ofNat_add]
       rw [h.x, z] at q; exact q)
   obtain ⟨A3, e3, r3⟩ := name r3
-  have n3 : A3 = { a with pc := BitVec.ofNat 64 (B + 4 * 20), x := upd (upd (a.x) (5#5).toFin (BitVec.ofNat 64 (B + 4 * 18))) (5#5).toFin (BitVec.ofNat 64 (B + 4 * 78)), mscratch := a.x 10 } := by
+  have n3 : A3 = { a with pc := BitVec.ofNat 64 (B + 4 * 20), minstret := ticks 3 a.minstret, x := upd (upd (a.x) (5#5).toFin (BitVec.ofNat 64 (B + 4 * 18))) (5#5).toFin (BitVec.ofNat 64 (B + 4 * 78)), mscratch := a.x 10 } := by
     rw [e3, n2]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 19)) rfl]
     try rfl
@@ -330,7 +330,7 @@ theorem down_vec {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (ba
         try rw [h.x, n3] at q
         exact q)
   obtain ⟨A4, e4, r4⟩ := name r4
-  have n4 : A4 = { a with pc := BitVec.ofNat 64 (B + 4 * 21), x := upd (upd (a.x) (5#5).toFin (BitVec.ofNat 64 (B + 4 * 18))) (5#5).toFin (BitVec.ofNat 64 (B + 4 * 78)), mscratch := a.x 10, mtvec := BitVec.ofNat 64 (B + 4 * 78) } := by
+  have n4 : A4 = { a with pc := BitVec.ofNat 64 (B + 4 * 21), minstret := ticks 4 a.minstret, x := upd (upd (a.x) (5#5).toFin (BitVec.ofNat 64 (B + 4 * 18))) (5#5).toFin (BitVec.ofNat 64 (B + 4 * 78)), mscratch := a.x 10, mtvec := BitVec.ofNat 64 (B + 4 * 78) } := by
     rw [e4, n3]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 20)) rfl]
     try rfl
@@ -344,7 +344,7 @@ theorem down_vec {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (ba
         try rw [h.x, n4] at q
         exact q)
   obtain ⟨A5, e5, r5⟩ := name r5
-  have n5 : A5 = { a with pc := BitVec.ofNat 64 (B + 4 * 22), x := upd (upd (a.x) (5#5).toFin (BitVec.ofNat 64 (B + 4 * 18))) (5#5).toFin (BitVec.ofNat 64 (B + 4 * 78)), mscratch := a.x 10, mtvec := BitVec.ofNat 64 (B + 4 * 78), medeleg := 0#64 } := by
+  have n5 : A5 = { a with pc := BitVec.ofNat 64 (B + 4 * 22), minstret := ticks 5 a.minstret, x := upd (upd (a.x) (5#5).toFin (BitVec.ofNat 64 (B + 4 * 18))) (5#5).toFin (BitVec.ofNat 64 (B + 4 * 78)), mscratch := a.x 10, mtvec := BitVec.ofNat 64 (B + 4 * 78), medeleg := 0#64 } := by
     rw [e5, n4]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 21)) rfl]
     try rfl
@@ -358,7 +358,7 @@ theorem down_vec {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (ba
         try rw [h.x, n5] at q
         exact q)
   obtain ⟨A6, e6, r6⟩ := name r6
-  have n6 : A6 = { a with pc := BitVec.ofNat 64 (B + 4 * 23), x := upd (upd (a.x) (5#5).toFin (BitVec.ofNat 64 (B + 4 * 18))) (5#5).toFin (BitVec.ofNat 64 (B + 4 * 78)), mscratch := a.x 10, mtvec := BitVec.ofNat 64 (B + 4 * 78), medeleg := 0#64, mideleg := 0#64 } := by
+  have n6 : A6 = { a with pc := BitVec.ofNat 64 (B + 4 * 23), minstret := ticks 6 a.minstret, x := upd (upd (a.x) (5#5).toFin (BitVec.ofNat 64 (B + 4 * 18))) (5#5).toFin (BitVec.ofNat 64 (B + 4 * 78)), mscratch := a.x 10, mtvec := BitVec.ofNat 64 (B + 4 * 78), medeleg := 0#64, mideleg := 0#64 } := by
     rw [e6, n5]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 22)) rfl]
     try rfl
@@ -442,7 +442,7 @@ theorem down_pmp {s : St} {a : A} {B : Nat} (r0 : Rep s a) (base : Base B)
     (h11 : a.x 11 = lo) (h12 : a.x 12 = hi) (lo32 : lo.toNat < 0x100000000)
     (hi32 : hi.toNat < 0x100000000) (lt : (lo >>> 2).toNat < (hi >>> 2).toNat)
     (apart : B + 4 * boxCode.length ≤ 4 * (lo >>> 2).toNat ∨ 4 * (hi >>> 2).toNat ≤ B) :
-    ∃ s', Via B 10 s s' ∧ Rep s' { a with pc := BitVec.ofNat 64 (B + 4 * 33), x := upd (upd (upd (upd (a.x) (11#5).toFin (lo >>> 2)) (12#5).toFin (hi >>> 2)) (5#5).toFin (4096#64)) (5#5).toFin (0x0F00#64), cfg := set8 (set8 (set8 a.cfg 0 0#8 0#8) 8 0#8 0#8) 0 0#8 15#8, pa := vectorUpdate (vectorUpdate (a.pa) 0 (lo >>> 2)) 1 (hi >>> 2), tlb := Vector.replicate _ none } := by
+    ∃ s', Via B 10 s s' ∧ Rep s' { a with pc := BitVec.ofNat 64 (B + 4 * 33), minstret := ticks 10 a.minstret, x := upd (upd (upd (upd (a.x) (11#5).toFin (lo >>> 2)) (12#5).toFin (hi >>> 2)) (5#5).toFin (4096#64)) (5#5).toFin (0x0F00#64), cfg := set8 (set8 (set8 a.cfg 0 0#8 0#8) 8 0#8 0#8) 0 0#8 15#8, pa := vectorUpdate (vectorUpdate (a.pa) 0 (lo >>> 2)) 1 (hi >>> 2), tlb := Vector.replicate _ none } := by
   obtain ⟨A0, e0, r0⟩ := name r0
   have n0 : A0 = { a with pc := BitVec.ofNat 64 (B + 4 * 23) } := by
     rw [e0, ← hp0]
@@ -456,7 +456,7 @@ theorem down_pmp {s : St} {a : A} {B : Nat} (r0 : Rep s a) (base : Base B)
           rw [n0]; intro i hi; show pmpLocked (a.cfg)[i]! = false; rw [off i hi]; rfl) (by rfl)
         rw [n0] at q; exact q)
   obtain ⟨A1, e1, r1⟩ := name r1
-  have n1 : A1 = { a with pc := BitVec.ofNat 64 (B + 4 * 24), cfg := set8 a.cfg 0 0#8 0#8 } := by
+  have n1 : A1 = { a with pc := BitVec.ofNat 64 (B + 4 * 24), minstret := ticks 1 a.minstret, cfg := set8 a.cfg 0 0#8 0#8 } := by
     rw [e1, n0]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 23)) rfl]
     try rfl
@@ -470,7 +470,7 @@ theorem down_pmp {s : St} {a : A} {B : Nat} (r0 : Rep s a) (base : Base B)
           rw [n1]; intro i hi; show pmpLocked (set8 a.cfg 0 0#8 0#8)[i]! = false; rw [off_first _ off i hi]; rfl) (by rfl)
         rw [n1] at q; exact q)
   obtain ⟨A2, e2, r2⟩ := name r2
-  have n2 : A2 = { a with pc := BitVec.ofNat 64 (B + 4 * 25), cfg := set8 (set8 a.cfg 0 0#8 0#8) 8 0#8 0#8 } := by
+  have n2 : A2 = { a with pc := BitVec.ofNat 64 (B + 4 * 25), minstret := ticks 2 a.minstret, cfg := set8 (set8 a.cfg 0 0#8 0#8) 8 0#8 0#8 } := by
     rw [e2, n1]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 24)) rfl]
     try rfl
@@ -482,7 +482,7 @@ theorem down_pmp {s : St} {a : A} {B : Nat} (r0 : Rep s a) (base : Base B)
       have z : A2.x (11#5).toFin = lo := by rw [n2]; exact h11
       rw [h.x, z] at q; exact q)
   obtain ⟨A3, e3, r3⟩ := name r3
-  have n3 : A3 = { a with pc := BitVec.ofNat 64 (B + 4 * 26), x := upd (a.x) (11#5).toFin (lo >>> 2), cfg := set8 (set8 a.cfg 0 0#8 0#8) 8 0#8 0#8 } := by
+  have n3 : A3 = { a with pc := BitVec.ofNat 64 (B + 4 * 26), minstret := ticks 3 a.minstret, x := upd (a.x) (11#5).toFin (lo >>> 2), cfg := set8 (set8 a.cfg 0 0#8 0#8) 8 0#8 0#8 } := by
     rw [e3, n2]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 25)) rfl]
     try rfl
@@ -494,7 +494,7 @@ theorem down_pmp {s : St} {a : A} {B : Nat} (r0 : Rep s a) (base : Base B)
       have z : A3.x (12#5).toFin = hi := by rw [n3]; exact h12
       rw [h.x, z] at q; exact q)
   obtain ⟨A4, e4, r4⟩ := name r4
-  have n4 : A4 = { a with pc := BitVec.ofNat 64 (B + 4 * 27), x := upd (upd (a.x) (11#5).toFin (lo >>> 2)) (12#5).toFin (hi >>> 2), cfg := set8 (set8 a.cfg 0 0#8 0#8) 8 0#8 0#8 } := by
+  have n4 : A4 = { a with pc := BitVec.ofNat 64 (B + 4 * 27), minstret := ticks 4 a.minstret, x := upd (upd (a.x) (11#5).toFin (lo >>> 2)) (12#5).toFin (hi >>> 2), cfg := set8 (set8 a.cfg 0 0#8 0#8) 8 0#8 0#8 } := by
     rw [e4, n3]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 26)) rfl]
     try rfl
@@ -511,7 +511,7 @@ theorem down_pmp {s : St} {a : A} {B : Nat} (r0 : Rep s a) (base : Base B)
         have pa : A4.pa = a.pa := by rw [n4]
         rw [h.x, z, shr2 lo32, pa] at q; exact q)
   obtain ⟨A5, e5, r5⟩ := name r5
-  have n5 : A5 = { a with pc := BitVec.ofNat 64 (B + 4 * 28), x := upd (upd (a.x) (11#5).toFin (lo >>> 2)) (12#5).toFin (hi >>> 2), cfg := set8 (set8 a.cfg 0 0#8 0#8) 8 0#8 0#8, pa := vectorUpdate (a.pa) 0 (lo >>> 2) } := by
+  have n5 : A5 = { a with pc := BitVec.ofNat 64 (B + 4 * 28), minstret := ticks 5 a.minstret, x := upd (upd (a.x) (11#5).toFin (lo >>> 2)) (12#5).toFin (hi >>> 2), cfg := set8 (set8 a.cfg 0 0#8 0#8) 8 0#8 0#8, pa := vectorUpdate (a.pa) 0 (lo >>> 2) } := by
     rw [e5, n4]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 27)) rfl]
     try rfl
@@ -528,7 +528,7 @@ theorem down_pmp {s : St} {a : A} {B : Nat} (r0 : Rep s a) (base : Base B)
         have pa : A5.pa = vectorUpdate (a.pa) 0 (lo >>> 2) := by rw [n5]
         rw [h.x, z, shr2 hi32, pa] at q; exact q)
   obtain ⟨A6, e6, r6⟩ := name r6
-  have n6 : A6 = { a with pc := BitVec.ofNat 64 (B + 4 * 29), x := upd (upd (a.x) (11#5).toFin (lo >>> 2)) (12#5).toFin (hi >>> 2), cfg := set8 (set8 a.cfg 0 0#8 0#8) 8 0#8 0#8, pa := vectorUpdate (vectorUpdate (a.pa) 0 (lo >>> 2)) 1 (hi >>> 2) } := by
+  have n6 : A6 = { a with pc := BitVec.ofNat 64 (B + 4 * 29), minstret := ticks 6 a.minstret, x := upd (upd (a.x) (11#5).toFin (lo >>> 2)) (12#5).toFin (hi >>> 2), cfg := set8 (set8 a.cfg 0 0#8 0#8) 8 0#8 0#8, pa := vectorUpdate (vectorUpdate (a.pa) 0 (lo >>> 2)) 1 (hi >>> 2) } := by
     rw [e6, n5]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 28)) rfl]
     try rfl
@@ -537,7 +537,7 @@ theorem down_pmp {s : St} {a : A} {B : Nat} (r0 : Rep s a) (base : Base B)
       (by rw [n6]) (by rw [n6]; exact gate_off (set8_zero _)) (Or.inr (by simp)) (by rfl))
     (fun u h => dec_000012b7 u _ h) rfl 5#5 (4096#64) (fun u h _ => exec_lui h.mach 1#20 5#5)
   obtain ⟨A7, e7, r7⟩ := name r7
-  have n7 : A7 = { a with pc := BitVec.ofNat 64 (B + 4 * 30), x := upd (upd (upd (a.x) (11#5).toFin (lo >>> 2)) (12#5).toFin (hi >>> 2)) (5#5).toFin (4096#64), cfg := set8 (set8 a.cfg 0 0#8 0#8) 8 0#8 0#8, pa := vectorUpdate (vectorUpdate (a.pa) 0 (lo >>> 2)) 1 (hi >>> 2) } := by
+  have n7 : A7 = { a with pc := BitVec.ofNat 64 (B + 4 * 30), minstret := ticks 7 a.minstret, x := upd (upd (upd (a.x) (11#5).toFin (lo >>> 2)) (12#5).toFin (hi >>> 2)) (5#5).toFin (4096#64), cfg := set8 (set8 a.cfg 0 0#8 0#8) 8 0#8 0#8, pa := vectorUpdate (vectorUpdate (a.pa) 0 (lo >>> 2)) 1 (hi >>> 2) } := by
     rw [e7, n6]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 29)) rfl]
     try rfl
@@ -550,7 +550,7 @@ theorem down_pmp {s : St} {a : A} {B : Nat} (r0 : Rep s a) (base : Base B)
         rw [n7]; simp [upd, sign_extend, Sail.BitVec.signExtend]
       rw [h.x, z] at q; exact q)
   obtain ⟨A8, e8, r8⟩ := name r8
-  have n8 : A8 = { a with pc := BitVec.ofNat 64 (B + 4 * 31), x := upd (upd (upd (upd (a.x) (11#5).toFin (lo >>> 2)) (12#5).toFin (hi >>> 2)) (5#5).toFin (4096#64)) (5#5).toFin (0x0F00#64), cfg := set8 (set8 a.cfg 0 0#8 0#8) 8 0#8 0#8, pa := vectorUpdate (vectorUpdate (a.pa) 0 (lo >>> 2)) 1 (hi >>> 2) } := by
+  have n8 : A8 = { a with pc := BitVec.ofNat 64 (B + 4 * 31), minstret := ticks 8 a.minstret, x := upd (upd (upd (upd (a.x) (11#5).toFin (lo >>> 2)) (12#5).toFin (hi >>> 2)) (5#5).toFin (4096#64)) (5#5).toFin (0x0F00#64), cfg := set8 (set8 a.cfg 0 0#8 0#8) 8 0#8 0#8, pa := vectorUpdate (vectorUpdate (a.pa) 0 (lo >>> 2)) 1 (hi >>> 2) } := by
     rw [e8, n7]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 30)) rfl]
     try rfl
@@ -565,7 +565,7 @@ theorem down_pmp {s : St} {a : A} {B : Nat} (r0 : Rep s a) (base : Base B)
           show pmpLocked (set8 (set8 a.cfg 0 0#8 0#8) 8 0#8 0#8)[i]! = false; rw [set8_zero _ i hi]; rfl) (by rw [h.x, n8]; rfl)
         rw [n8] at q; exact q)
   obtain ⟨A9, e9, r9⟩ := name r9
-  have n9 : A9 = { a with pc := BitVec.ofNat 64 (B + 4 * 32), x := upd (upd (upd (upd (a.x) (11#5).toFin (lo >>> 2)) (12#5).toFin (hi >>> 2)) (5#5).toFin (4096#64)) (5#5).toFin (0x0F00#64), cfg := set8 (set8 (set8 a.cfg 0 0#8 0#8) 8 0#8 0#8) 0 0#8 15#8, pa := vectorUpdate (vectorUpdate (a.pa) 0 (lo >>> 2)) 1 (hi >>> 2) } := by
+  have n9 : A9 = { a with pc := BitVec.ofNat 64 (B + 4 * 32), minstret := ticks 9 a.minstret, x := upd (upd (upd (upd (a.x) (11#5).toFin (lo >>> 2)) (12#5).toFin (hi >>> 2)) (5#5).toFin (4096#64)) (5#5).toFin (0x0F00#64), cfg := set8 (set8 (set8 a.cfg 0 0#8 0#8) 8 0#8 0#8) 0 0#8 15#8, pa := vectorUpdate (vectorUpdate (a.pa) 0 (lo >>> 2)) 1 (hi >>> 2) } := by
     rw [e9, n8]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 31)) rfl]
     try rfl
@@ -576,7 +576,7 @@ theorem down_pmp {s : St} {a : A} {B : Nat} (r0 : Rep s a) (base : Base B)
       { A9.next with tlb := Vector.replicate _ none } rfl (by decide) (fun u h => A.pc_body (h.w_tlb _))
       (fun u h => exec_sfence h.mach _ h.tlb)
   obtain ⟨A10, e10, r10⟩ := name r10
-  have n10 : A10 = { a with pc := BitVec.ofNat 64 (B + 4 * 33), x := upd (upd (upd (upd (a.x) (11#5).toFin (lo >>> 2)) (12#5).toFin (hi >>> 2)) (5#5).toFin (4096#64)) (5#5).toFin (0x0F00#64), cfg := set8 (set8 (set8 a.cfg 0 0#8 0#8) 8 0#8 0#8) 0 0#8 15#8, pa := vectorUpdate (vectorUpdate (a.pa) 0 (lo >>> 2)) 1 (hi >>> 2), tlb := Vector.replicate _ none } := by
+  have n10 : A10 = { a with pc := BitVec.ofNat 64 (B + 4 * 33), minstret := ticks 10 a.minstret, x := upd (upd (upd (upd (a.x) (11#5).toFin (lo >>> 2)) (12#5).toFin (hi >>> 2)) (5#5).toFin (4096#64)) (5#5).toFin (0x0F00#64), cfg := set8 (set8 (set8 a.cfg 0 0#8 0#8) 8 0#8 0#8) 0 0#8 15#8, pa := vectorUpdate (vectorUpdate (a.pa) 0 (lo >>> 2)) 1 (hi >>> 2), tlb := Vector.replicate _ none } := by
     rw [e10, n9]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 32)) rfl]
     try rfl
@@ -589,7 +589,7 @@ theorem down_switch {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) 
     ∃ s' sv ms mi, (_get_SEnvcfg_SSE sv = 0#1 ∧ _get_SEnvcfg_LPE sv = 0#1 ∧
       sv = a.senvcfg &&& senvKeep) ∧ Zeroed a.m ms ∧
     (_get_Minterrupts_MTI mi = 1#1 ∧ (a.mie = 0#64 → mi = 128#64) ∧
-      mi = (a.mie &&& mieKeep) ||| 128#64) ∧ Via B 6 s s' ∧ Rep s' { a with pc := BitVec.ofNat 64 (B + 4 * 39), x := upd (a.x) (5#5).toFin (128#64), satp := 0#64, senvcfg := sv, m := ms, mie := mi } := by
+      mi = (a.mie &&& mieKeep) ||| 128#64) ∧ Via B 6 s s' ∧ Rep s' { a with pc := BitVec.ofNat 64 (B + 4 * 39), minstret := ticks 6 a.minstret, mcounteren := 0#32, x := upd (a.x) (5#5).toFin (128#64), satp := 0#64, senvcfg := sv, m := ms, mie := mi } := by
   obtain ⟨A0, e0, r0⟩ := name r0
   have n0 : A0 = { a with pc := BitVec.ofNat 64 (B + 4 * 33) } := by
     rw [e0, ← hp0]
@@ -598,7 +598,7 @@ theorem down_switch {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) 
       (by rw [n0]) (by rw [n0]; exact g) apart (by rfl))
     (fun u h => dec_10a01073 u _ h) rfl 0#5 r0.x0 rfl
   obtain ⟨A1, e1, r1⟩ := name r1
-  have n1 : A1 = { a with pc := BitVec.ofNat 64 (B + 4 * 34), senvcfg := sv } := by
+  have n1 : A1 = { a with pc := BitVec.ofNat 64 (B + 4 * 34), minstret := ticks 1 a.minstret, senvcfg := sv } := by
     rw [e1, n0]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 33)) rfl]
     try rfl
@@ -611,7 +611,7 @@ theorem down_switch {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) 
         have q := exec_csrw_satp h.mach 0#5 (by rfl) ⟨_, h.satp⟩
         exact q)
   obtain ⟨A2, e2, r2⟩ := name r2
-  have n2 : A2 = { a with pc := BitVec.ofNat 64 (B + 4 * 35), satp := 0#64, senvcfg := sv } := by
+  have n2 : A2 = { a with pc := BitVec.ofNat 64 (B + 4 * 35), minstret := ticks 2 a.minstret, satp := 0#64, senvcfg := sv } := by
     rw [e2, n1]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 34)) rfl]
     try rfl
@@ -620,7 +620,7 @@ theorem down_switch {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) 
       (by rw [n2]) (by rw [n2]; exact g) apart (by rfl))
     (fun u h => dec_30001073 u _ h) rfl 0#5 r2.x0 rfl
   obtain ⟨A3, e3, r3⟩ := name r3
-  have n3 : A3 = { a with pc := BitVec.ofNat 64 (B + 4 * 36), satp := 0#64, senvcfg := sv, m := ms } := by
+  have n3 : A3 = { a with pc := BitVec.ofNat 64 (B + 4 * 36), minstret := ticks 3 a.minstret, satp := 0#64, senvcfg := sv, m := ms } := by
     rw [e3, n2]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 35)) rfl]
     try rfl
@@ -629,7 +629,7 @@ theorem down_switch {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) 
       (by rw [n3]) (by rw [n3]; exact g) apart (by rfl))
     (fun u h => dec_30601073 u _ h) rfl 0#5 r3.x0 rfl
   obtain ⟨A4, e4, r4⟩ := name r4
-  have n4 : A4 = { a with pc := BitVec.ofNat 64 (B + 4 * 37), satp := 0#64, senvcfg := sv, m := ms } := by
+  have n4 : A4 = { a with pc := BitVec.ofNat 64 (B + 4 * 37), minstret := ticks 4 a.minstret, mcounteren := 0#32, satp := 0#64, senvcfg := sv, m := ms } := by
     rw [e4, n3]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 36)) rfl]
     try rfl
@@ -641,7 +641,7 @@ theorem down_switch {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) 
       have z : xval u.regs (0#5).toFin + sign_extend (m := 64) (128#12) = 128#64 := by rfl
       rw [z] at q; exact q)
   obtain ⟨A5, e5, r5⟩ := name r5
-  have n5 : A5 = { a with pc := BitVec.ofNat 64 (B + 4 * 38), x := upd (a.x) (5#5).toFin (128#64), satp := 0#64, senvcfg := sv, m := ms } := by
+  have n5 : A5 = { a with pc := BitVec.ofNat 64 (B + 4 * 38), minstret := ticks 5 a.minstret, mcounteren := 0#32, x := upd (a.x) (5#5).toFin (128#64), satp := 0#64, senvcfg := sv, m := ms } := by
     rw [e5, n4]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 37)) rfl]
     try rfl
@@ -650,7 +650,7 @@ theorem down_switch {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) 
       (by rw [n5]) (by rw [n5]; exact g) apart (by rfl))
     (fun u h => dec_30429073 u _ h) rfl 5#5 (by rw [n5]; simp [upd]) rfl
   obtain ⟨A6, e6, r6⟩ := name r6
-  have n6 : A6 = { a with pc := BitVec.ofNat 64 (B + 4 * 39), x := upd (a.x) (5#5).toFin (128#64), satp := 0#64, senvcfg := sv, m := ms, mie := mi } := by
+  have n6 : A6 = { a with pc := BitVec.ofNat 64 (B + 4 * 39), minstret := ticks 6 a.minstret, mcounteren := 0#32, x := upd (a.x) (5#5).toFin (128#64), satp := 0#64, senvcfg := sv, m := ms, mie := mi } := by
     rw [e6, n5]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 38)) rfl]
     try rfl
@@ -667,7 +667,7 @@ theorem down_timer {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (
     ∃ s' ip, (_get_Minterrupts_MTI ip = bool_to_bit (zopz0zIzJ_u (a.mtime + a.x 13) a.mtime) ∧
       ip = Sail.BitVec.updateSubrange a.mip 7 7
         (bool_to_bit (zopz0zIzJ_u (a.mtime + a.x 13) a.mtime))) ∧
-    Via B 5 s s' ∧ Rep s' { a with pc := BitVec.ofNat 64 (B + 4 * 44), x := upd (upd (upd (upd (a.x) (5#5).toFin (0x200C000#64)) (6#5).toFin (a.mtime)) (6#5).toFin (a.mtime + a.x 13)) (5#5).toFin (0x2004000#64), mtimecmp := a.mtime + a.x 13, mip := ip } := by
+    Via B 5 s s' ∧ Rep s' { a with pc := BitVec.ofNat 64 (B + 4 * 44), minstret := ticks 5 a.minstret, x := upd (upd (upd (upd (a.x) (5#5).toFin (0x200C000#64)) (6#5).toFin (a.mtime)) (6#5).toFin (a.mtime + a.x 13)) (5#5).toFin (0x2004000#64), mtimecmp := a.mtime + a.x 13, mip := ip } := by
   obtain ⟨A0, e0, r0⟩ := name r0
   have n0 : A0 = { a with pc := BitVec.ofNat 64 (B + 4 * 39) } := by
     rw [e0, ← hp0]
@@ -676,7 +676,7 @@ theorem down_timer {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (
       (by rw [n0]) (by rw [n0]; exact g) apart (by rfl))
     (fun u h => dec_0200c2b7 u _ h) rfl 5#5 (0x200C000#64) (fun u h _ => exec_lui h.mach 0x200c#20 5#5)
   obtain ⟨A1, e1, r1⟩ := name r1
-  have n1 : A1 = { a with pc := BitVec.ofNat 64 (B + 4 * 40), x := upd (a.x) (5#5).toFin (0x200C000#64) } := by
+  have n1 : A1 = { a with pc := BitVec.ofNat 64 (B + 4 * 40), minstret := ticks 1 a.minstret, x := upd (a.x) (5#5).toFin (0x200C000#64) } := by
     rw [e1, n0]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 39)) rfl]
     try rfl
@@ -685,7 +685,7 @@ theorem down_timer {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (
       (by rw [n1]) (by rw [n1]; exact g) apart (by rfl))
     (fun u h => dec_ff82b303 u _ h) rfl (by rw [n1]; exact g) 4088#12 5#5 6#5 (by rw [n1]; simp [upd, sign_extend, Sail.BitVec.signExtend]) (by omega) rfl
   obtain ⟨A2, e2, r2⟩ := name r2
-  have n2 : A2 = { a with pc := BitVec.ofNat 64 (B + 4 * 41), x := upd (upd (a.x) (5#5).toFin (0x200C000#64)) (6#5).toFin (a.mtime) } := by
+  have n2 : A2 = { a with pc := BitVec.ofNat 64 (B + 4 * 41), minstret := ticks 2 a.minstret, x := upd (upd (a.x) (5#5).toFin (0x200C000#64)) (6#5).toFin (a.mtime) } := by
     rw [e2, n1]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 40)) rfl]
     try rfl
@@ -697,7 +697,7 @@ theorem down_timer {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (
       have z : A2.x (6#5).toFin + A2.x (13#5).toFin = a.mtime + a.x 13 := by rw [n2]; rfl
       rw [h.x, h.x, z] at q; exact q)
   obtain ⟨A3, e3, r3⟩ := name r3
-  have n3 : A3 = { a with pc := BitVec.ofNat 64 (B + 4 * 42), x := upd (upd (upd (a.x) (5#5).toFin (0x200C000#64)) (6#5).toFin (a.mtime)) (6#5).toFin (a.mtime + a.x 13) } := by
+  have n3 : A3 = { a with pc := BitVec.ofNat 64 (B + 4 * 42), minstret := ticks 3 a.minstret, x := upd (upd (upd (a.x) (5#5).toFin (0x200C000#64)) (6#5).toFin (a.mtime)) (6#5).toFin (a.mtime + a.x 13) } := by
     rw [e3, n2]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 41)) rfl]
     try rfl
@@ -706,7 +706,7 @@ theorem down_timer {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (
       (by rw [n3]) (by rw [n3]; exact g) apart (by rfl))
     (fun u h => dec_020042b7 u _ h) rfl 5#5 (0x2004000#64) (fun u h _ => exec_lui h.mach 0x2004#20 5#5)
   obtain ⟨A4, e4, r4⟩ := name r4
-  have n4 : A4 = { a with pc := BitVec.ofNat 64 (B + 4 * 43), x := upd (upd (upd (upd (a.x) (5#5).toFin (0x200C000#64)) (6#5).toFin (a.mtime)) (6#5).toFin (a.mtime + a.x 13)) (5#5).toFin (0x2004000#64) } := by
+  have n4 : A4 = { a with pc := BitVec.ofNat 64 (B + 4 * 43), minstret := ticks 4 a.minstret, x := upd (upd (upd (upd (a.x) (5#5).toFin (0x200C000#64)) (6#5).toFin (a.mtime)) (6#5).toFin (a.mtime + a.x 13)) (5#5).toFin (0x2004000#64) } := by
     rw [e4, n3]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 42)) rfl]
     try rfl
@@ -715,7 +715,7 @@ theorem down_timer {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (
       (by rw [n4]) (by rw [n4]; exact g) apart (by rfl))
     (fun u h => dec_0062b023 u _ h) rfl (by rw [n4]; exact g) 0#12 6#5 5#5 (by rw [n4]; simp [upd]) (by omega) rfl
   obtain ⟨A5, e5, r5⟩ := name r5
-  have n5 : A5 = { a with pc := BitVec.ofNat 64 (B + 4 * 44), x := upd (upd (upd (upd (a.x) (5#5).toFin (0x200C000#64)) (6#5).toFin (a.mtime)) (6#5).toFin (a.mtime + a.x 13)) (5#5).toFin (0x2004000#64), mtimecmp := a.mtime + a.x 13, mip := ip } := by
+  have n5 : A5 = { a with pc := BitVec.ofNat 64 (B + 4 * 44), minstret := ticks 5 a.minstret, x := upd (upd (upd (upd (a.x) (5#5).toFin (0x200C000#64)) (6#5).toFin (a.mtime)) (6#5).toFin (a.mtime + a.x 13)) (5#5).toFin (0x2004000#64), mtimecmp := a.mtime + a.x 13, mip := ip } := by
     rw [e5, n4]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 43)) rfl]
     try rfl
@@ -732,7 +732,7 @@ theorem down_pc {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (bas
     (g : Gate b e a.cfg a.pa)
     (apart : B + 4 * boxCode.length ≤ 4 * b.toNat ∨ 4 * e.toNat ≤ B) (P pc0 : BitVec 64) (area : Area b e B P) (hP : a.x 10 = P)
     (word : Word a.mem P.toNat pc0) (al : pc0.toNat % 2 = 0) :
-    ∃ s', Via B 2 s s' ∧ Rep s' { a with pc := BitVec.ofNat 64 (B + 4 * 46), x := upd (a.x) (5#5).toFin (pc0), mepc := pc0 } := by
+    ∃ s', Via B 2 s s' ∧ Rep s' { a with pc := BitVec.ofNat 64 (B + 4 * 46), minstret := ticks 2 a.minstret, x := upd (a.x) (5#5).toFin (pc0), mepc := pc0 } := by
   obtain ⟨A0, e0, r0⟩ := name r0
   have n0 : A0 = { a with pc := BitVec.ofNat 64 (B + 4 * 44) } := by
     rw [e0, ← hp0]
@@ -741,7 +741,7 @@ theorem down_pc {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (bas
       (by rw [n0]) (by rw [n0]; exact g) apart (by rfl))
     (fun u h => dec_00053283 u _ h) rfl (by rw [n0]; exact g) 0#12 10#5 5#5 P pc0 (by rw [n0]; show a.x 10 + _ = _; rw [hP]; simp) (area.spot 0 (by decide) |> spot0) (by rw [n0]; exact word) rfl
   obtain ⟨A1, e1, r1⟩ := name r1
-  have n1 : A1 = { a with pc := BitVec.ofNat 64 (B + 4 * 45), x := upd (a.x) (5#5).toFin (pc0) } := by
+  have n1 : A1 = { a with pc := BitVec.ofNat 64 (B + 4 * 45), minstret := ticks 1 a.minstret, x := upd (a.x) (5#5).toFin (pc0) } := by
     rw [e1, n0]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 44)) rfl]
     try rfl
@@ -755,7 +755,7 @@ theorem down_pc {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (bas
         have q := exec_csrw_mepc h.mach 5#5 (by rw [z]; exact al) ⟨_, h.mepc⟩
         rw [z] at q; exact q)
   obtain ⟨A2, e2, r2⟩ := name r2
-  have n2 : A2 = { a with pc := BitVec.ofNat 64 (B + 4 * 46), x := upd (a.x) (5#5).toFin (pc0), mepc := pc0 } := by
+  have n2 : A2 = { a with pc := BitVec.ofNat 64 (B + 4 * 46), minstret := ticks 2 a.minstret, x := upd (a.x) (5#5).toFin (pc0), mepc := pc0 } := by
     rw [e2, n1]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 45)) rfl]
     try rfl
@@ -778,7 +778,7 @@ theorem down_load {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (b
     (apart : B + 4 * boxCode.length ≤ 4 * b.toNat ∨ 4 * e.toNat ≤ B) (P : BitVec 64) (v : Fin 32 → BitVec 64) (area : Area b e B P) (hP : a.x 10 = P)
     (words : ∀ i : Fin 32, 1 ≤ i.val → i.val < 32 → Word a.mem (P + BitVec.ofNat 64 (8 * i.val)).toNat (v i))
     (v0 : v 0 = 0#64) :
-    ∃ s', Via B 31 s s' ∧ Rep s' { a with pc := BitVec.ofNat 64 (B + 4 * 77), x := v } := by
+    ∃ s', Via B 31 s s' ∧ Rep s' { a with pc := BitVec.ofNat 64 (B + 4 * 77), minstret := ticks 31 a.minstret, x := v } := by
   obtain ⟨A0, e0, r0⟩ := name r0
   have n0 : A0 = { a with pc := BitVec.ofNat 64 (B + 4 * 46) } := by
     rw [e0, ← hp0]
@@ -789,7 +789,7 @@ theorem down_load {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (b
       (by rw [n0]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 1 (by decide))
       (by rw [n0]; exact words 1 (by decide) (by decide)) rfl
   obtain ⟨A1, e1, r1⟩ := name r1
-  have n1 : A1 = { a with pc := BitVec.ofNat 64 (B + 4 * 47), x := upd (a.x) (1#5).toFin (v 1) } := by
+  have n1 : A1 = { a with pc := BitVec.ofNat 64 (B + 4 * 47), minstret := ticks 1 a.minstret, x := upd (a.x) (1#5).toFin (v 1) } := by
     rw [e1, n0]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 46)) rfl]
     try rfl
@@ -800,7 +800,7 @@ theorem down_load {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (b
       (by rw [n1]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 2 (by decide))
       (by rw [n1]; exact words 2 (by decide) (by decide)) rfl
   obtain ⟨A2, e2, r2⟩ := name r2
-  have n2 : A2 = { a with pc := BitVec.ofNat 64 (B + 4 * 48), x := upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2) } := by
+  have n2 : A2 = { a with pc := BitVec.ofNat 64 (B + 4 * 48), minstret := ticks 2 a.minstret, x := upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2) } := by
     rw [e2, n1]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 47)) rfl]
     try rfl
@@ -811,7 +811,7 @@ theorem down_load {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (b
       (by rw [n2]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 3 (by decide))
       (by rw [n2]; exact words 3 (by decide) (by decide)) rfl
   obtain ⟨A3, e3, r3⟩ := name r3
-  have n3 : A3 = { a with pc := BitVec.ofNat 64 (B + 4 * 49), x := upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3) } := by
+  have n3 : A3 = { a with pc := BitVec.ofNat 64 (B + 4 * 49), minstret := ticks 3 a.minstret, x := upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3) } := by
     rw [e3, n2]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 48)) rfl]
     try rfl
@@ -822,7 +822,7 @@ theorem down_load {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (b
       (by rw [n3]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 4 (by decide))
       (by rw [n3]; exact words 4 (by decide) (by decide)) rfl
   obtain ⟨A4, e4, r4⟩ := name r4
-  have n4 : A4 = { a with pc := BitVec.ofNat 64 (B + 4 * 50), x := upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4) } := by
+  have n4 : A4 = { a with pc := BitVec.ofNat 64 (B + 4 * 50), minstret := ticks 4 a.minstret, x := upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4) } := by
     rw [e4, n3]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 49)) rfl]
     try rfl
@@ -833,7 +833,7 @@ theorem down_load {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (b
       (by rw [n4]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 5 (by decide))
       (by rw [n4]; exact words 5 (by decide) (by decide)) rfl
   obtain ⟨A5, e5, r5⟩ := name r5
-  have n5 : A5 = { a with pc := BitVec.ofNat 64 (B + 4 * 51), x := upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5) } := by
+  have n5 : A5 = { a with pc := BitVec.ofNat 64 (B + 4 * 51), minstret := ticks 5 a.minstret, x := upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5) } := by
     rw [e5, n4]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 50)) rfl]
     try rfl
@@ -844,7 +844,7 @@ theorem down_load {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (b
       (by rw [n5]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 6 (by decide))
       (by rw [n5]; exact words 6 (by decide) (by decide)) rfl
   obtain ⟨A6, e6, r6⟩ := name r6
-  have n6 : A6 = { a with pc := BitVec.ofNat 64 (B + 4 * 52), x := upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6) } := by
+  have n6 : A6 = { a with pc := BitVec.ofNat 64 (B + 4 * 52), minstret := ticks 6 a.minstret, x := upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6) } := by
     rw [e6, n5]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 51)) rfl]
     try rfl
@@ -855,7 +855,7 @@ theorem down_load {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (b
       (by rw [n6]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 7 (by decide))
       (by rw [n6]; exact words 7 (by decide) (by decide)) rfl
   obtain ⟨A7, e7, r7⟩ := name r7
-  have n7 : A7 = { a with pc := BitVec.ofNat 64 (B + 4 * 53), x := upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7) } := by
+  have n7 : A7 = { a with pc := BitVec.ofNat 64 (B + 4 * 53), minstret := ticks 7 a.minstret, x := upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7) } := by
     rw [e7, n6]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 52)) rfl]
     try rfl
@@ -866,7 +866,7 @@ theorem down_load {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (b
       (by rw [n7]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 8 (by decide))
       (by rw [n7]; exact words 8 (by decide) (by decide)) rfl
   obtain ⟨A8, e8, r8⟩ := name r8
-  have n8 : A8 = { a with pc := BitVec.ofNat 64 (B + 4 * 54), x := upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8) } := by
+  have n8 : A8 = { a with pc := BitVec.ofNat 64 (B + 4 * 54), minstret := ticks 8 a.minstret, x := upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8) } := by
     rw [e8, n7]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 53)) rfl]
     try rfl
@@ -877,7 +877,7 @@ theorem down_load {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (b
       (by rw [n8]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 9 (by decide))
       (by rw [n8]; exact words 9 (by decide) (by decide)) rfl
   obtain ⟨A9, e9, r9⟩ := name r9
-  have n9 : A9 = { a with pc := BitVec.ofNat 64 (B + 4 * 55), x := upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9) } := by
+  have n9 : A9 = { a with pc := BitVec.ofNat 64 (B + 4 * 55), minstret := ticks 9 a.minstret, x := upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9) } := by
     rw [e9, n8]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 54)) rfl]
     try rfl
@@ -888,7 +888,7 @@ theorem down_load {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (b
       (by rw [n9]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 11 (by decide))
       (by rw [n9]; exact words 11 (by decide) (by decide)) rfl
   obtain ⟨A10, e10, r10⟩ := name r10
-  have n10 : A10 = { a with pc := BitVec.ofNat 64 (B + 4 * 56), x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11) } := by
+  have n10 : A10 = { a with pc := BitVec.ofNat 64 (B + 4 * 56), minstret := ticks 10 a.minstret, x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11) } := by
     rw [e10, n9]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 55)) rfl]
     try rfl
@@ -899,7 +899,7 @@ theorem down_load {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (b
       (by rw [n10]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 12 (by decide))
       (by rw [n10]; exact words 12 (by decide) (by decide)) rfl
   obtain ⟨A11, e11, r11⟩ := name r11
-  have n11 : A11 = { a with pc := BitVec.ofNat 64 (B + 4 * 57), x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12) } := by
+  have n11 : A11 = { a with pc := BitVec.ofNat 64 (B + 4 * 57), minstret := ticks 11 a.minstret, x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12) } := by
     rw [e11, n10]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 56)) rfl]
     try rfl
@@ -910,7 +910,7 @@ theorem down_load {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (b
       (by rw [n11]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 13 (by decide))
       (by rw [n11]; exact words 13 (by decide) (by decide)) rfl
   obtain ⟨A12, e12, r12⟩ := name r12
-  have n12 : A12 = { a with pc := BitVec.ofNat 64 (B + 4 * 58), x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13) } := by
+  have n12 : A12 = { a with pc := BitVec.ofNat 64 (B + 4 * 58), minstret := ticks 12 a.minstret, x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13) } := by
     rw [e12, n11]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 57)) rfl]
     try rfl
@@ -921,7 +921,7 @@ theorem down_load {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (b
       (by rw [n12]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 14 (by decide))
       (by rw [n12]; exact words 14 (by decide) (by decide)) rfl
   obtain ⟨A13, e13, r13⟩ := name r13
-  have n13 : A13 = { a with pc := BitVec.ofNat 64 (B + 4 * 59), x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14) } := by
+  have n13 : A13 = { a with pc := BitVec.ofNat 64 (B + 4 * 59), minstret := ticks 13 a.minstret, x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14) } := by
     rw [e13, n12]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 58)) rfl]
     try rfl
@@ -932,7 +932,7 @@ theorem down_load {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (b
       (by rw [n13]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 15 (by decide))
       (by rw [n13]; exact words 15 (by decide) (by decide)) rfl
   obtain ⟨A14, e14, r14⟩ := name r14
-  have n14 : A14 = { a with pc := BitVec.ofNat 64 (B + 4 * 60), x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15) } := by
+  have n14 : A14 = { a with pc := BitVec.ofNat 64 (B + 4 * 60), minstret := ticks 14 a.minstret, x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15) } := by
     rw [e14, n13]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 59)) rfl]
     try rfl
@@ -943,7 +943,7 @@ theorem down_load {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (b
       (by rw [n14]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 16 (by decide))
       (by rw [n14]; exact words 16 (by decide) (by decide)) rfl
   obtain ⟨A15, e15, r15⟩ := name r15
-  have n15 : A15 = { a with pc := BitVec.ofNat 64 (B + 4 * 61), x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16) } := by
+  have n15 : A15 = { a with pc := BitVec.ofNat 64 (B + 4 * 61), minstret := ticks 15 a.minstret, x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16) } := by
     rw [e15, n14]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 60)) rfl]
     try rfl
@@ -954,7 +954,7 @@ theorem down_load {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (b
       (by rw [n15]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 17 (by decide))
       (by rw [n15]; exact words 17 (by decide) (by decide)) rfl
   obtain ⟨A16, e16, r16⟩ := name r16
-  have n16 : A16 = { a with pc := BitVec.ofNat 64 (B + 4 * 62), x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16)) (17#5).toFin (v 17) } := by
+  have n16 : A16 = { a with pc := BitVec.ofNat 64 (B + 4 * 62), minstret := ticks 16 a.minstret, x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16)) (17#5).toFin (v 17) } := by
     rw [e16, n15]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 61)) rfl]
     try rfl
@@ -965,7 +965,7 @@ theorem down_load {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (b
       (by rw [n16]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 18 (by decide))
       (by rw [n16]; exact words 18 (by decide) (by decide)) rfl
   obtain ⟨A17, e17, r17⟩ := name r17
-  have n17 : A17 = { a with pc := BitVec.ofNat 64 (B + 4 * 63), x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16)) (17#5).toFin (v 17)) (18#5).toFin (v 18) } := by
+  have n17 : A17 = { a with pc := BitVec.ofNat 64 (B + 4 * 63), minstret := ticks 17 a.minstret, x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16)) (17#5).toFin (v 17)) (18#5).toFin (v 18) } := by
     rw [e17, n16]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 62)) rfl]
     try rfl
@@ -976,7 +976,7 @@ theorem down_load {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (b
       (by rw [n17]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 19 (by decide))
       (by rw [n17]; exact words 19 (by decide) (by decide)) rfl
   obtain ⟨A18, e18, r18⟩ := name r18
-  have n18 : A18 = { a with pc := BitVec.ofNat 64 (B + 4 * 64), x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16)) (17#5).toFin (v 17)) (18#5).toFin (v 18)) (19#5).toFin (v 19) } := by
+  have n18 : A18 = { a with pc := BitVec.ofNat 64 (B + 4 * 64), minstret := ticks 18 a.minstret, x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16)) (17#5).toFin (v 17)) (18#5).toFin (v 18)) (19#5).toFin (v 19) } := by
     rw [e18, n17]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 63)) rfl]
     try rfl
@@ -987,7 +987,7 @@ theorem down_load {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (b
       (by rw [n18]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 20 (by decide))
       (by rw [n18]; exact words 20 (by decide) (by decide)) rfl
   obtain ⟨A19, e19, r19⟩ := name r19
-  have n19 : A19 = { a with pc := BitVec.ofNat 64 (B + 4 * 65), x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16)) (17#5).toFin (v 17)) (18#5).toFin (v 18)) (19#5).toFin (v 19)) (20#5).toFin (v 20) } := by
+  have n19 : A19 = { a with pc := BitVec.ofNat 64 (B + 4 * 65), minstret := ticks 19 a.minstret, x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16)) (17#5).toFin (v 17)) (18#5).toFin (v 18)) (19#5).toFin (v 19)) (20#5).toFin (v 20) } := by
     rw [e19, n18]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 64)) rfl]
     try rfl
@@ -998,7 +998,7 @@ theorem down_load {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (b
       (by rw [n19]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 21 (by decide))
       (by rw [n19]; exact words 21 (by decide) (by decide)) rfl
   obtain ⟨A20, e20, r20⟩ := name r20
-  have n20 : A20 = { a with pc := BitVec.ofNat 64 (B + 4 * 66), x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16)) (17#5).toFin (v 17)) (18#5).toFin (v 18)) (19#5).toFin (v 19)) (20#5).toFin (v 20)) (21#5).toFin (v 21) } := by
+  have n20 : A20 = { a with pc := BitVec.ofNat 64 (B + 4 * 66), minstret := ticks 20 a.minstret, x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16)) (17#5).toFin (v 17)) (18#5).toFin (v 18)) (19#5).toFin (v 19)) (20#5).toFin (v 20)) (21#5).toFin (v 21) } := by
     rw [e20, n19]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 65)) rfl]
     try rfl
@@ -1009,7 +1009,7 @@ theorem down_load {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (b
       (by rw [n20]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 22 (by decide))
       (by rw [n20]; exact words 22 (by decide) (by decide)) rfl
   obtain ⟨A21, e21, r21⟩ := name r21
-  have n21 : A21 = { a with pc := BitVec.ofNat 64 (B + 4 * 67), x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16)) (17#5).toFin (v 17)) (18#5).toFin (v 18)) (19#5).toFin (v 19)) (20#5).toFin (v 20)) (21#5).toFin (v 21)) (22#5).toFin (v 22) } := by
+  have n21 : A21 = { a with pc := BitVec.ofNat 64 (B + 4 * 67), minstret := ticks 21 a.minstret, x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16)) (17#5).toFin (v 17)) (18#5).toFin (v 18)) (19#5).toFin (v 19)) (20#5).toFin (v 20)) (21#5).toFin (v 21)) (22#5).toFin (v 22) } := by
     rw [e21, n20]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 66)) rfl]
     try rfl
@@ -1020,7 +1020,7 @@ theorem down_load {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (b
       (by rw [n21]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 23 (by decide))
       (by rw [n21]; exact words 23 (by decide) (by decide)) rfl
   obtain ⟨A22, e22, r22⟩ := name r22
-  have n22 : A22 = { a with pc := BitVec.ofNat 64 (B + 4 * 68), x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16)) (17#5).toFin (v 17)) (18#5).toFin (v 18)) (19#5).toFin (v 19)) (20#5).toFin (v 20)) (21#5).toFin (v 21)) (22#5).toFin (v 22)) (23#5).toFin (v 23) } := by
+  have n22 : A22 = { a with pc := BitVec.ofNat 64 (B + 4 * 68), minstret := ticks 22 a.minstret, x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16)) (17#5).toFin (v 17)) (18#5).toFin (v 18)) (19#5).toFin (v 19)) (20#5).toFin (v 20)) (21#5).toFin (v 21)) (22#5).toFin (v 22)) (23#5).toFin (v 23) } := by
     rw [e22, n21]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 67)) rfl]
     try rfl
@@ -1031,7 +1031,7 @@ theorem down_load {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (b
       (by rw [n22]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 24 (by decide))
       (by rw [n22]; exact words 24 (by decide) (by decide)) rfl
   obtain ⟨A23, e23, r23⟩ := name r23
-  have n23 : A23 = { a with pc := BitVec.ofNat 64 (B + 4 * 69), x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16)) (17#5).toFin (v 17)) (18#5).toFin (v 18)) (19#5).toFin (v 19)) (20#5).toFin (v 20)) (21#5).toFin (v 21)) (22#5).toFin (v 22)) (23#5).toFin (v 23)) (24#5).toFin (v 24) } := by
+  have n23 : A23 = { a with pc := BitVec.ofNat 64 (B + 4 * 69), minstret := ticks 23 a.minstret, x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16)) (17#5).toFin (v 17)) (18#5).toFin (v 18)) (19#5).toFin (v 19)) (20#5).toFin (v 20)) (21#5).toFin (v 21)) (22#5).toFin (v 22)) (23#5).toFin (v 23)) (24#5).toFin (v 24) } := by
     rw [e23, n22]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 68)) rfl]
     try rfl
@@ -1042,7 +1042,7 @@ theorem down_load {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (b
       (by rw [n23]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 25 (by decide))
       (by rw [n23]; exact words 25 (by decide) (by decide)) rfl
   obtain ⟨A24, e24, r24⟩ := name r24
-  have n24 : A24 = { a with pc := BitVec.ofNat 64 (B + 4 * 70), x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16)) (17#5).toFin (v 17)) (18#5).toFin (v 18)) (19#5).toFin (v 19)) (20#5).toFin (v 20)) (21#5).toFin (v 21)) (22#5).toFin (v 22)) (23#5).toFin (v 23)) (24#5).toFin (v 24)) (25#5).toFin (v 25) } := by
+  have n24 : A24 = { a with pc := BitVec.ofNat 64 (B + 4 * 70), minstret := ticks 24 a.minstret, x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16)) (17#5).toFin (v 17)) (18#5).toFin (v 18)) (19#5).toFin (v 19)) (20#5).toFin (v 20)) (21#5).toFin (v 21)) (22#5).toFin (v 22)) (23#5).toFin (v 23)) (24#5).toFin (v 24)) (25#5).toFin (v 25) } := by
     rw [e24, n23]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 69)) rfl]
     try rfl
@@ -1053,7 +1053,7 @@ theorem down_load {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (b
       (by rw [n24]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 26 (by decide))
       (by rw [n24]; exact words 26 (by decide) (by decide)) rfl
   obtain ⟨A25, e25, r25⟩ := name r25
-  have n25 : A25 = { a with pc := BitVec.ofNat 64 (B + 4 * 71), x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16)) (17#5).toFin (v 17)) (18#5).toFin (v 18)) (19#5).toFin (v 19)) (20#5).toFin (v 20)) (21#5).toFin (v 21)) (22#5).toFin (v 22)) (23#5).toFin (v 23)) (24#5).toFin (v 24)) (25#5).toFin (v 25)) (26#5).toFin (v 26) } := by
+  have n25 : A25 = { a with pc := BitVec.ofNat 64 (B + 4 * 71), minstret := ticks 25 a.minstret, x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16)) (17#5).toFin (v 17)) (18#5).toFin (v 18)) (19#5).toFin (v 19)) (20#5).toFin (v 20)) (21#5).toFin (v 21)) (22#5).toFin (v 22)) (23#5).toFin (v 23)) (24#5).toFin (v 24)) (25#5).toFin (v 25)) (26#5).toFin (v 26) } := by
     rw [e25, n24]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 70)) rfl]
     try rfl
@@ -1064,7 +1064,7 @@ theorem down_load {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (b
       (by rw [n25]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 27 (by decide))
       (by rw [n25]; exact words 27 (by decide) (by decide)) rfl
   obtain ⟨A26, e26, r26⟩ := name r26
-  have n26 : A26 = { a with pc := BitVec.ofNat 64 (B + 4 * 72), x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16)) (17#5).toFin (v 17)) (18#5).toFin (v 18)) (19#5).toFin (v 19)) (20#5).toFin (v 20)) (21#5).toFin (v 21)) (22#5).toFin (v 22)) (23#5).toFin (v 23)) (24#5).toFin (v 24)) (25#5).toFin (v 25)) (26#5).toFin (v 26)) (27#5).toFin (v 27) } := by
+  have n26 : A26 = { a with pc := BitVec.ofNat 64 (B + 4 * 72), minstret := ticks 26 a.minstret, x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16)) (17#5).toFin (v 17)) (18#5).toFin (v 18)) (19#5).toFin (v 19)) (20#5).toFin (v 20)) (21#5).toFin (v 21)) (22#5).toFin (v 22)) (23#5).toFin (v 23)) (24#5).toFin (v 24)) (25#5).toFin (v 25)) (26#5).toFin (v 26)) (27#5).toFin (v 27) } := by
     rw [e26, n25]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 71)) rfl]
     try rfl
@@ -1075,7 +1075,7 @@ theorem down_load {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (b
       (by rw [n26]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 28 (by decide))
       (by rw [n26]; exact words 28 (by decide) (by decide)) rfl
   obtain ⟨A27, e27, r27⟩ := name r27
-  have n27 : A27 = { a with pc := BitVec.ofNat 64 (B + 4 * 73), x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16)) (17#5).toFin (v 17)) (18#5).toFin (v 18)) (19#5).toFin (v 19)) (20#5).toFin (v 20)) (21#5).toFin (v 21)) (22#5).toFin (v 22)) (23#5).toFin (v 23)) (24#5).toFin (v 24)) (25#5).toFin (v 25)) (26#5).toFin (v 26)) (27#5).toFin (v 27)) (28#5).toFin (v 28) } := by
+  have n27 : A27 = { a with pc := BitVec.ofNat 64 (B + 4 * 73), minstret := ticks 27 a.minstret, x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16)) (17#5).toFin (v 17)) (18#5).toFin (v 18)) (19#5).toFin (v 19)) (20#5).toFin (v 20)) (21#5).toFin (v 21)) (22#5).toFin (v 22)) (23#5).toFin (v 23)) (24#5).toFin (v 24)) (25#5).toFin (v 25)) (26#5).toFin (v 26)) (27#5).toFin (v 27)) (28#5).toFin (v 28) } := by
     rw [e27, n26]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 72)) rfl]
     try rfl
@@ -1086,7 +1086,7 @@ theorem down_load {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (b
       (by rw [n27]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 29 (by decide))
       (by rw [n27]; exact words 29 (by decide) (by decide)) rfl
   obtain ⟨A28, e28, r28⟩ := name r28
-  have n28 : A28 = { a with pc := BitVec.ofNat 64 (B + 4 * 74), x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16)) (17#5).toFin (v 17)) (18#5).toFin (v 18)) (19#5).toFin (v 19)) (20#5).toFin (v 20)) (21#5).toFin (v 21)) (22#5).toFin (v 22)) (23#5).toFin (v 23)) (24#5).toFin (v 24)) (25#5).toFin (v 25)) (26#5).toFin (v 26)) (27#5).toFin (v 27)) (28#5).toFin (v 28)) (29#5).toFin (v 29) } := by
+  have n28 : A28 = { a with pc := BitVec.ofNat 64 (B + 4 * 74), minstret := ticks 28 a.minstret, x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16)) (17#5).toFin (v 17)) (18#5).toFin (v 18)) (19#5).toFin (v 19)) (20#5).toFin (v 20)) (21#5).toFin (v 21)) (22#5).toFin (v 22)) (23#5).toFin (v 23)) (24#5).toFin (v 24)) (25#5).toFin (v 25)) (26#5).toFin (v 26)) (27#5).toFin (v 27)) (28#5).toFin (v 28)) (29#5).toFin (v 29) } := by
     rw [e28, n27]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 73)) rfl]
     try rfl
@@ -1097,7 +1097,7 @@ theorem down_load {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (b
       (by rw [n28]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 30 (by decide))
       (by rw [n28]; exact words 30 (by decide) (by decide)) rfl
   obtain ⟨A29, e29, r29⟩ := name r29
-  have n29 : A29 = { a with pc := BitVec.ofNat 64 (B + 4 * 75), x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16)) (17#5).toFin (v 17)) (18#5).toFin (v 18)) (19#5).toFin (v 19)) (20#5).toFin (v 20)) (21#5).toFin (v 21)) (22#5).toFin (v 22)) (23#5).toFin (v 23)) (24#5).toFin (v 24)) (25#5).toFin (v 25)) (26#5).toFin (v 26)) (27#5).toFin (v 27)) (28#5).toFin (v 28)) (29#5).toFin (v 29)) (30#5).toFin (v 30) } := by
+  have n29 : A29 = { a with pc := BitVec.ofNat 64 (B + 4 * 75), minstret := ticks 29 a.minstret, x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16)) (17#5).toFin (v 17)) (18#5).toFin (v 18)) (19#5).toFin (v 19)) (20#5).toFin (v 20)) (21#5).toFin (v 21)) (22#5).toFin (v 22)) (23#5).toFin (v 23)) (24#5).toFin (v 24)) (25#5).toFin (v 25)) (26#5).toFin (v 26)) (27#5).toFin (v 27)) (28#5).toFin (v 28)) (29#5).toFin (v 29)) (30#5).toFin (v 30) } := by
     rw [e29, n28]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 74)) rfl]
     try rfl
@@ -1108,7 +1108,7 @@ theorem down_load {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (b
       (by rw [n29]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 31 (by decide))
       (by rw [n29]; exact words 31 (by decide) (by decide)) rfl
   obtain ⟨A30, e30, r30⟩ := name r30
-  have n30 : A30 = { a with pc := BitVec.ofNat 64 (B + 4 * 76), x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16)) (17#5).toFin (v 17)) (18#5).toFin (v 18)) (19#5).toFin (v 19)) (20#5).toFin (v 20)) (21#5).toFin (v 21)) (22#5).toFin (v 22)) (23#5).toFin (v 23)) (24#5).toFin (v 24)) (25#5).toFin (v 25)) (26#5).toFin (v 26)) (27#5).toFin (v 27)) (28#5).toFin (v 28)) (29#5).toFin (v 29)) (30#5).toFin (v 30)) (31#5).toFin (v 31) } := by
+  have n30 : A30 = { a with pc := BitVec.ofNat 64 (B + 4 * 76), minstret := ticks 30 a.minstret, x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16)) (17#5).toFin (v 17)) (18#5).toFin (v 18)) (19#5).toFin (v 19)) (20#5).toFin (v 20)) (21#5).toFin (v 21)) (22#5).toFin (v 22)) (23#5).toFin (v 23)) (24#5).toFin (v 24)) (25#5).toFin (v 25)) (26#5).toFin (v 26)) (27#5).toFin (v 27)) (28#5).toFin (v 28)) (29#5).toFin (v 29)) (30#5).toFin (v 30)) (31#5).toFin (v 31) } := by
     rw [e30, n29]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 75)) rfl]
     try rfl
@@ -1119,7 +1119,7 @@ theorem down_load {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (b
       (by rw [n30]; simp [upd, hP, sign_extend, Sail.BitVec.signExtend]) (area.spot 10 (by decide))
       (by rw [n30]; exact words 10 (by decide) (by decide)) rfl
   obtain ⟨A31, e31, r31⟩ := name r31
-  have n31 : A31 = { a with pc := BitVec.ofNat 64 (B + 4 * 77), x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16)) (17#5).toFin (v 17)) (18#5).toFin (v 18)) (19#5).toFin (v 19)) (20#5).toFin (v 20)) (21#5).toFin (v 21)) (22#5).toFin (v 22)) (23#5).toFin (v 23)) (24#5).toFin (v 24)) (25#5).toFin (v 25)) (26#5).toFin (v 26)) (27#5).toFin (v 27)) (28#5).toFin (v 28)) (29#5).toFin (v 29)) (30#5).toFin (v 30)) (31#5).toFin (v 31)) (10#5).toFin (v 10) } := by
+  have n31 : A31 = { a with pc := BitVec.ofNat 64 (B + 4 * 77), minstret := ticks 31 a.minstret, x := upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (upd (a.x) (1#5).toFin (v 1)) (2#5).toFin (v 2)) (3#5).toFin (v 3)) (4#5).toFin (v 4)) (5#5).toFin (v 5)) (6#5).toFin (v 6)) (7#5).toFin (v 7)) (8#5).toFin (v 8)) (9#5).toFin (v 9)) (11#5).toFin (v 11)) (12#5).toFin (v 12)) (13#5).toFin (v 13)) (14#5).toFin (v 14)) (15#5).toFin (v 15)) (16#5).toFin (v 16)) (17#5).toFin (v 17)) (18#5).toFin (v 18)) (19#5).toFin (v 19)) (20#5).toFin (v 20)) (21#5).toFin (v 21)) (22#5).toFin (v 22)) (23#5).toFin (v 23)) (24#5).toFin (v 24)) (25#5).toFin (v 25)) (26#5).toFin (v 26)) (27#5).toFin (v 27)) (28#5).toFin (v 28)) (29#5).toFin (v 29)) (30#5).toFin (v 30)) (31#5).toFin (v 31)) (10#5).toFin (v 10) } := by
     rw [e31, n30]; simp only [A.next, A.set]
     try rw [np (p := BitVec.ofNat 64 (B + 4 * 76)) rfl]
     try rfl

@@ -35,6 +35,11 @@ def upWrites : List Register :=
 def roundWrites : List Register :=
   Proven.xregs ++ [.PC, .nextPC, .minstret, .minstret_increment, .mtvec, .mstatus]
 
+/-- the count after `n` instructions -/
+def ticks : Nat → BitVec 64 → BitVec 64
+  | 0, x => x
+  | n + 1, x => ticks n x + 1
+
 @[ext] structure A where
   m : BitVec 64
   pc : BitVec 64
@@ -56,6 +61,9 @@ def roundWrites : List Register :=
   tlb : RegisterType Register.tlb
   mip : BitVec 64
   mie : BitVec 64
+  /-- the count of instructions; in a `Body` between fetch and retire it is the old one -/
+  minstret : BitVec 64
+  mcounteren : BitVec 32
   /-- the values of the registers that nothing in the system writes -/
   rest : (r : Register) → Option (RegisterType r)
 
@@ -81,7 +89,8 @@ structure Body (u : St) (a : A) : Prop where
   tlb : u.regs.get? .tlb = some a.tlb
   mip : u.regs.get? .mip = some a.mip
   mie : u.regs.get? .mie = some a.mie
-  mcounteren : ∃ v, u.regs.get? .mcounteren = some v
+  mcounteren : u.regs.get? .mcounteren = some a.mcounteren
+  minstret : u.regs.get? .minstret = some a.minstret
   nextPC : ∃ v, u.regs.get? .nextPC = some v
   rest : ∀ r, Kept r → u.regs.get? r = a.rest r
 
@@ -144,7 +153,7 @@ macro "keep" h:ident : tactic => `(tactic| first
   | exact ($h).mscratch | exact ($h).mtvec | exact ($h).medeleg | exact ($h).mideleg
   | exact ($h).satp | exact ($h).senvcfg | exact ($h).mepc | exact ($h).mcause
   | exact ($h).mtval | exact ($h).mtime | exact ($h).mtimecmp | exact ($h).cfg | exact ($h).pa
-  | exact ($h).menvcfg | exact ($h).tlb | exact ($h).mip | exact ($h).mie | exact ($h).mcounteren | exact ($h).nextPC
+  | exact ($h).menvcfg | exact ($h).tlb | exact ($h).mip | exact ($h).mie | exact ($h).mcounteren | exact ($h).minstret | exact ($h).nextPC
   | exact ($h).mach.priv | exact ($h).mach.hart | exact ($h).mach.misa | exact ($h).mach.mstatus
   | exact ($h).mach.mcountinhibit | exact ($h).mach.minstretcfg | exact ($h).mach.minstret
   | exact ($h).mach.mideleg | exact ($h).mach.mip | exact ($h).mach.mie
@@ -164,20 +173,21 @@ theorem rest_put {m : Proven.Regs} {t : (r : Register) → Option (RegisterType 
 
 /-- A write of a register that the record does not hold. -/
 theorem Body.put {u a} (h : Body u a) (r : Register) (v : RegisterType r)
-    (hr : r = .PC ∨ r = .nextPC ∨ r = .minstret ∨ r = .minstret_increment ∨ r = .mcounteren) :
+    (hr : r = .PC ∨ r = .nextPC ∨ r = .minstret_increment) :
     Body { u with regs := u.regs.insert r v } a := by
   have xs : Proven.xpresent (u.regs.insert r v) := Proven.xpresent_insert h.mach.xs
   have x : ∀ i, xval (u.regs.insert r v) i = a.x i := fun i => by
-    rw [Proven.xval_insert_other (by rcases hr with h | h | h | h | h <;> subst h <;> decide)]
+    rw [Proven.xval_insert_other (by rcases hr with h | h | h <;> subst h <;> decide)]
     exact h.x i
-  rcases hr with e | e | e | e | e <;> subst e <;>
+  rcases hr with e | e | e <;> subst e <;>
     refine ⟨⟨?_, ?_, ?_, ?_, h.mach.mie0, h.mach.mprv, h.mach.sxl, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
-      ?_, ?_, ?_, ?_, ?_, xs⟩, x, h.mem, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
+      ?_, ?_, ?_, ?_, ?_, xs⟩, x, h.mem, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
     first
       | exact rest_put h.rest _ _ (by decide)
       | (simp [Std.ExtDHashMap.get?_insert]; done)
       | exact still (get_put _ _ _ _ (by decide)) h.nextPC
-      | exact still (get_put _ _ _ _ (by decide)) h.mcounteren
+      | exact (get_put _ _ _ _ (by decide)).trans h.mcounteren
+      | exact (get_put _ _ _ _ (by decide)).trans h.minstret
       | exact still (get_put _ _ _ _ (by decide)) h.mach.minstret
       | exact still (get_put _ _ _ _ (by decide)) h.mach.mideleg
       | exact still (get_put _ _ _ _ (by decide)) h.mach.mip
@@ -194,12 +204,13 @@ theorem Body.gpr {u a} (h : Body u a) (i : Fin 32) (v : BitVec 64) :
   have x : ∀ j, xval (xset u.regs i v) j = upd a.x i v j := fun j => by
     rw [Proven.xval_xset]; unfold upd; rw [h.x j]
   refine ⟨⟨?_, ?_, ?_, ?_, h.mach.mie0, h.mach.mprv, h.mach.sxl, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
-    ?_, ?_, ?_, ?_, ?_, xs⟩, x, h.mem, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    ?_, ?_, ?_, ?_, ?_, xs⟩, x, h.mem, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   all_goals
     first
       | exact fun r k => (get_xset _ _ _ _ k.not_x).trans (h.rest r k)
       | exact still (get_xset _ _ _ _ (by decide)) h.nextPC
-      | exact still (get_xset _ _ _ _ (by decide)) h.mcounteren
+      | exact (get_xset _ _ _ _ (by decide)).trans h.mcounteren
+      | exact (get_xset _ _ _ _ (by decide)).trans h.minstret
       | exact still (get_xset _ _ _ _ (by decide)) h.mach.minstret
       | exact still (get_xset _ _ _ _ (by decide)) h.mach.mideleg
       | exact still (get_xset _ _ _ _ (by decide)) h.mach.mip
@@ -213,7 +224,6 @@ theorem Body.gpr {u a} (h : Body u a) (i : Fin 32) (v : BitVec 64) :
           get_xset _ _ _ _ (show Register.mie ∉ Proven.xregs by decide),
           get_xset _ _ _ _ (show Register.sig_meip ∉ Proven.xregs by decide),
           get_xset _ _ _ _ (show Register.sig_seip ∉ Proven.xregs by decide),
-          get_xset _ _ _ _ (show Register.mcounteren ∉ Proven.xregs by decide),
           get_xset _ _ _ _ (show Register.nextPC ∉ Proven.xregs by decide)]; keep h)
 
 theorem Body.store {u a} (h : Body u a) (m : Std.ExtHashMap Nat (BitVec 8)) :
@@ -223,7 +233,7 @@ theorem Body.store {u a} (h : Body u a) (m : Std.ExtHashMap Nat (BitVec 8)) :
     h.mach.mie, h.mach.sig_meip, h.mach.sig_seip, h.mach.elp, h.mach.mseccfg, h.mach.htif,
     h.mach.pma, h.mach.xs⟩, h.x, rfl, h.mscratch, h.mtvec, h.medeleg, h.mideleg, h.satp,
     h.senvcfg, h.mepc, h.mcause, h.mtval, h.mtime, h.mtimecmp, h.cfg, h.pa, h.menvcfg, h.tlb,
-    h.mip, h.mie, h.mcounteren, h.nextPC, h.rest⟩
+    h.mip, h.mie, h.mcounteren, h.minstret, h.nextPC, h.rest⟩
 
 /- One lemma for each register of the record. -/
 set_option hygiene false in
@@ -232,13 +242,14 @@ macro "write1" q:ident : tactic => `(tactic| (
   have x : ∀ i, xval (u.regs.insert $q v) i = a.x i := fun i => by
     rw [Proven.xval_insert_other (by decide)]; exact h.x i
   refine ⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, xs⟩,
-    x, h.mem, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
+    x, h.mem, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
   first
     | exact rest_put h.rest _ _ (by decide)
     | assumption | exact h.mach.mie0 | exact h.mach.mprv | exact h.mach.sxl
     | (simp [Std.ExtDHashMap.get?_insert]; done)
     | exact still (get_put _ _ _ _ (by decide)) h.nextPC
-    | exact still (get_put _ _ _ _ (by decide)) h.mcounteren
+    | exact (get_put _ _ _ _ (by decide)).trans h.mcounteren
+    | exact (get_put _ _ _ _ (by decide)).trans h.minstret
     | exact still (get_put _ _ _ _ (by decide)) h.mach.minstret
     | exact still (get_put _ _ _ _ (by decide)) h.mach.mideleg
     | exact still (get_put _ _ _ _ (by decide)) h.mach.mip
@@ -275,6 +286,14 @@ theorem Body.w_senvcfg {u a} (h : Body u a) (v : BitVec 64) :
     Body { u with regs := u.regs.insert .senvcfg v } { a with senvcfg := v } := by
   have h : Body u { a with senvcfg := a.senvcfg } := h
   write1 Register.senvcfg
+theorem Body.w_minstret {u a} (h : Body u a) (v : BitVec 64) :
+    Body { u with regs := u.regs.insert .minstret v } { a with minstret := v } := by
+  have mi : (u.regs.insert .minstret v).get? .minstret = some v := by
+    simp [Std.ExtDHashMap.get?_insert]
+  write1 Register.minstret
+theorem Body.w_mcounteren {u a} (h : Body u a) (v : BitVec 32) :
+    Body { u with regs := u.regs.insert .mcounteren v } { a with mcounteren := v } := by
+  write1 Register.mcounteren
 theorem Body.w_mepc {u a} (h : Body u a) (v : BitVec 64) :
     Body { u with regs := u.regs.insert .mepc v } { a with mepc := v } := by write1 Register.mepc
 theorem Body.w_mtimecmp {u a} (h : Body u a) (v : BitVec 64) :
@@ -306,44 +325,51 @@ structure Fetch (a : A) (w : BitVec 32) : Prop where
 /-- One step of our code, as a change of the record: `execute` in the very state it runs in. -/
 theorem run1_at {s : St} {a b : A} (r : Rep s a) {w : BitVec 32} {i : instruction} (c : Fetch a w)
     (dec : ∀ u : St, Mach u a.m → ext_decode w u = .ok i u) (plain : is_lpad_instruction i = false)
-    (exec : ∃ t, execute i (next s a.pc) = .ok (.Retire_Success ()) t ∧ Body t b ∧
+    (exec : ∃ t, execute i (next s a.pc) = .ok (.Retire_Success ()) t ∧
+      Body t { b with minstret := a.minstret } ∧
       t.regs.get? .nextPC = some b.pc ∧
-      t.regs.get? .minstret_increment = (next s a.pc).regs.get? .minstret_increment) :
+      t.regs.get? .minstret_increment = (next s a.pc).regs.get? .minstret_increment)
+    (count : b.minstret = a.minstret + 1 := by rfl) :
     ∃ s', StepTo s s' ∧ Rep s' b := by
   obtain ⟨t, e, body, npc, mi⟩ := exec
   have mi' : t.regs.get? .minstret_increment = some true := by
     rw [mi]; unfold next; simp [Std.ExtDHashMap.get?_insert]
-  obtain ⟨rv, hrv⟩ := body.mach.minstret
+  have hrv := body.minstret
   have code : Code s a.pc w := ⟨c.align, c.low, c.top, r.1.mem ▸ c.b0, r.1.mem ▸ c.b1,
     r.1.mem ▸ c.b2, r.1.mem ▸ c.b3, c.pmp s r.1.cfg r.1.pa, c.long⟩
   have step := step_way r.1.mach code r.2 dec plain e body.mach.hart npc hrv mi'
   refine ⟨_, ⟨0, false, false, step⟩, ?_⟩
-  refine ⟨(body.put .PC b.pc (by simp)).put .minstret (rv + 1) (by simp), ?_⟩
+  have done := (body.put .PC b.pc (by simp)).w_minstret (a.minstret + 1)
+  rw [← count] at done
+  rw [← count]
+  refine ⟨done, ?_⟩
   simp [Std.ExtDHashMap.get?_insert]
 
 theorem run1 {s : St} {a b : A} (r : Rep s a) {w : BitVec 32} {i : instruction} (c : Fetch a w)
     (dec : ∀ u : St, Mach u a.m → ext_decode w u = .ok i u) (plain : is_lpad_instruction i = false)
     (exec : ∀ u : St, Body u a → u.regs.get? .PC = some a.pc →
       u.regs.get? .nextPC = some (BitVec.addInt a.pc 4) →
-      ∃ t, execute i u = .ok (.Retire_Success ()) t ∧ Body t b ∧
-        t.regs.get? .nextPC = some b.pc ∧
-        t.regs.get? .minstret_increment = u.regs.get? .minstret_increment) :
+      ∃ t, execute i u = .ok (.Retire_Success ()) t ∧
+        Body t { b with minstret := a.minstret } ∧ t.regs.get? .nextPC = some b.pc ∧
+        t.regs.get? .minstret_increment = u.regs.get? .minstret_increment)
+    (count : b.minstret = a.minstret + 1 := by rfl) :
     ∃ s', StepTo s s' ∧ Rep s' b := by
   have h0 := (r.1.put .minstret_increment true (by simp)).put .nextPC (BitVec.addInt a.pc 4)
     (by simp)
   exact run1_at r c dec plain (exec (next s a.pc) h0
     (by unfold next; simp [Std.ExtDHashMap.get?_insert, r.2])
-    (by unfold next; simp [Std.ExtDHashMap.get?_insert]))
+    (by unfold next; simp [Std.ExtDHashMap.get?_insert])) count
 
 /-- The record after an instruction that writes nothing. -/
-abbrev A.next (a : A) : A := { a with pc := BitVec.addInt a.pc 4 }
+abbrev A.next (a : A) : A :=
+  { a with pc := BitVec.addInt a.pc 4, minstret := a.minstret + 1 }
 /-- After an instruction that writes register `rd`. -/
 abbrev A.set (a : A) (rd : BitVec 5) (v : BitVec 64) : A :=
-  { a with pc := BitVec.addInt a.pc 4, x := upd a.x rd.toFin v }
+  { a with pc := BitVec.addInt a.pc 4, x := upd a.x rd.toFin v, minstret := a.minstret + 1 }
 
 theorem A.pc_body {u : St} {a : A} {p : BitVec 64} (h : Body u a) : Body u { a with pc := p } :=
   ⟨h.mach, h.x, h.mem, h.mscratch, h.mtvec, h.medeleg, h.mideleg, h.satp, h.senvcfg, h.mepc,
-    h.mcause, h.mtval, h.mtime, h.mtimecmp, h.cfg, h.pa, h.menvcfg, h.tlb, h.mip, h.mie, h.mcounteren, h.nextPC, h.rest⟩
+    h.mcause, h.mtval, h.mtime, h.mtimecmp, h.cfg, h.pa, h.menvcfg, h.tlb, h.mip, h.mie, h.mcounteren, h.minstret, h.nextPC, h.rest⟩
 
 section
 variable {s : St} {a : A} (r : Rep s a) {w : BitVec 32} (c : Fetch a w) {i : instruction}
@@ -366,11 +392,12 @@ theorem run_same (exec : ∀ u : St, Body u a → execute i u = .ok (.Retire_Suc
 /-- After a write of one register of the model. -/
 theorem run_reg (q : Register) (v : RegisterType q) (b : A) (hb : b.pc = BitVec.addInt a.pc 4)
     (hq : q ≠ .nextPC ∧ q ≠ .minstret_increment)
-    (body : ∀ u : St, Body u a → Body { u with regs := u.regs.insert q v } b)
+    (body : ∀ u : St, Body u a → Body { u with regs := u.regs.insert q v } { b with minstret := a.minstret })
     (exec : ∀ u : St, Body u a →
-      execute i u = .ok (.Retire_Success ()) { u with regs := u.regs.insert q v }) :
+      execute i u = .ok (.Retire_Success ()) { u with regs := u.regs.insert q v })
+    (count : b.minstret = a.minstret + 1 := by rfl) :
     ∃ s', StepTo s s' ∧ Rep s' b := by
-  refine run1 (b := b) r c dec plain (fun u h _ hnpc => ⟨_, exec u h, body u h, ?_, ?_⟩)
+  refine run1 (b := b) (count := count) r c dec plain (fun u h _ hnpc => ⟨_, exec u h, body u h, ?_, ?_⟩)
   · rw [hb]; exact (get_put _ _ _ _ hq.1).trans hnpc
   · exact get_put _ _ _ _ hq.2
 

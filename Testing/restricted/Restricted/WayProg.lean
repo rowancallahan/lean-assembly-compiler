@@ -204,7 +204,7 @@ theorem run_cli (mpp : _get_Mstatus_MPP (a.m &&& 18446744073709551607#64) ≠ 2#
 
 theorem run_jalr (rs1 : BitVec 5) (t : BitVec 64) (ht : a.x rs1.toFin = t) (al : t.toNat % 4 = 0)
     (hi : i = .Make_instruction_J (.JALR (0#12, reg rs1, reg 0#5))) :
-    ∃ s', StepTo s s' ∧ Rep s' { a with pc := t } := by
+    ∃ s', StepTo s s' ∧ Rep s' { a with pc := t, minstret := a.minstret + 1 } := by
   refine run1 r c dec plain (fun u h _ hnpc => ?_)
   rw [hi]
   refine ⟨_, exec_jalr h.mach rs1 t (by rw [h.x]; exact ht) al ⟨_, hnpc⟩,
@@ -244,10 +244,10 @@ theorem run_mstatus (rs : BitVec 5) (hz : a.x rs.toFin = 0#64) (hi : i = csrw 0x
   exact ⟨s', v, q, st, rp⟩
 
 theorem run_mcounteren (rs : BitVec 5) (hz : a.x rs.toFin = 0#64) (hi : i = csrw 0x306#12 rs) :
-    ∃ s', StepTo s s' ∧ Rep s' a.next := by
+    ∃ s', StepTo s s' ∧ Rep s' { a.next with mcounteren := 0#32 } := by
   refine run1 r c dec plain (fun u h _ hnpc => ?_)
-  have ex := exec_csrw_mcounteren h.mach rs (by rw [h.x]; exact hz) h.mcounteren
-  exact ⟨_, by rw [hi]; exact ex, A.pc_body (h.put .mcounteren 0#32 (by simp)),
+  have ex := exec_csrw_mcounteren h.mach rs (by rw [h.x]; exact hz) ⟨_, h.mcounteren⟩
+  exact ⟨_, by rw [hi]; exact ex, A.pc_body (h.w_mcounteren 0#32),
     (get_put _ _ _ _ (by decide)).trans hnpc, get_put _ _ _ _ (by decide)⟩
 
 theorem run_mie (rs : BitVec 5) (hv : a.x rs.toFin = 128#64) (hi : i = csrw 0x304#12 rs) :
