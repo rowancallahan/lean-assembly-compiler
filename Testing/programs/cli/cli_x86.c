@@ -96,7 +96,7 @@ static void od_offset(int *ac, char **av) {
 // patch -i FILE: the file becomes stdin; the last one counts. Returns its name, 0 without -i
 static char *patch_file(int *ac, char **av) {
     char *name = 0; int c; opterr = 0, optind = 1;
-    while ((c = getopt(*ac, av, "+o:nsulNRi:")) != -1) {
+    while ((c = getopt(*ac, av, "+o:cnsulNRi:")) != -1) {
         if (c != 'i') continue;
         int attached = optarg != av[optind - 1], first = optind - (attached ? 1 : 2), drop = !attached;
         name = optarg;
@@ -271,7 +271,7 @@ static int many(int argc, char **argv) {
 // `patch` without -o changes files: -1 if it has one, 0 if the patch names the files, else the place of the file operand
 static int changes(int argc, char **argv) {
     int c; opterr = 0, optind = 1;
-    while ((c = getopt(argc, argv, "+o:p:i:nlNRsu")) != -1) if (c == 'o' || c == '?') return c == 'o' ? -1 : 0;
+    while ((c = getopt(argc, argv, "+o:p:i:cnlNRsu")) != -1) if (c == 'o' || c == '?') return -1;
     if (optind == argc) return 0;
     return optind == argc - 1 && strcmp(argv[optind], "-") ? optind : -1;
 }

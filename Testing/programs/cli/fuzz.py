@@ -630,11 +630,14 @@ def hurt(p):  # a patch with a mistake
     else: l = [R.choice([b"diff a b", b"Index: x", b"", b"--- 1d0", b"\\ x", b"*** a"])] + l
     return b"\n".join(l)
 def patch_ok(a, names, fs, i, me):
-    if me[1] == 2: return me[0] == b"" and (HURT[0] or a != [x for x in a if x.startswith(("-i", PATCH_FILE)) or x in ("-o", "-", "-s", "-n", "-u", "-l", "-R")] or "-n" in a and b"\n@@" in i or "-u" in a and b"\n@@" not in i)
+    if me[1] == 2: return me[0] == b"" and (HURT[0] or a != [x for x in a if x.startswith(("-i", PATCH_FILE)) or x in ("-o", "-", "-s", "-n", "-u", "-l", "-R")] or "-n" in a and (b"\n@@" in i or b"\n***************" in i) or "-c" in a and b"\n***************" not in i or "-u" in a and b"\n@@" not in i)
     p = subprocess.run(["patch", "-F0", "--binary", "-f", "--verbose"] + [x for x in a if x != "-s"] + names, input=i, capture_output=True, env=E, timeout=4, cwd=os.path.dirname(names[0])); said = p.stdout[len(me[0]):] + p.stderr
     if me[1] == 1: return me[0] == b"" and (p.returncode > 0 or b"offset" in said or HURT[0] or b"\n\\" in i or fs[0][-1:] != b"\n")
     if b"offset" in said and b"@@" not in i: return False  # without context there is only one place
-    return b"too large" in said or (HURT[0] or HURT[1] is None) and (b"FAILED" in said or b"offset" in said) and b"@@" in i or p.returncode == 0 and p.stdout == me[0] and (HURT[0] or HURT[1] in (None, me[0]))
+    if b"***************" in i and HURT[0]: return True  # a damaged context patch: GNU checks other things than we do (line pairs of `!`), no common answer
+    if not HURT[0] and me[0] == HURT[1]: return True  # the file the patch was made for: the right answer is known (GNU calls some -C0 patches mangled)
+    if not HURT[0] and b"mangled" in said: return True  # GNU, on what diff -C0 writes
+    return b"too large" in said or (HURT[0] or HURT[1] is None) and (b"FAILED" in said or b"offset" in said) and (b"@@" in i or b"***************" in i) or p.returncode == 0 and p.stdout == me[0] and (HURT[0] or HURT[1] in (None, me[0]))
 HURT = [False, b""]
 @tool("patch", lambda a, f: ["env", "-C", os.path.dirname(f[0]), "patch", "-F0", "--binary", "-f"] + a + f)
 def _():
@@ -643,12 +646,12 @@ def _():
         with tempfile.TemporaryDirectory() as d: p = subprocess.run(["diff", "-a"] + k + files(d, [a, b]), capture_output=True, env=E).stdout
         HURT[:] = [False, None]
         return ["-l", "-o", "-"], [re.sub(rb"(?<=[ab])[ \t]+(?=[ab])", lambda m: R.choice([b" ", b"\t", b"  \t"]), a) if R.random() < .8 else a], p
-    a, b = near(R.choice([0, 1, 3, 6, 12, 40])); k = R.choice([["--normal"], ["--normal"], ["-u"], ["-U0"], ["-U1"]])
+    a, b = near(R.choice([0, 1, 3, 6, 12, 40])); k = R.choice([["--normal"], ["--normal"], ["-u"], ["-U0"], ["-U1"], ["-c"], ["-C0"], ["-C1"]])
     with tempfile.TemporaryDirectory() as d: p = subprocess.run(["diff", "-a"] + k + files(d, [a, b]), capture_output=True, env=E).stdout
     HURT[:] = [R.random() < .4, b]
     if HURT[0]: p = hurt(p)
     if R.random() < .3: HURT[1] = None; a = a[:-1] if R.random() < .3 else near(12)[0] if R.random() < .1 else b"".join(R.choice([l, l, l, l, l, l, b"", b"q\n"]) for l in a.splitlines(True))
-    o = R.choice([[], [], [], ["-s"], ["-n" if k[0] == "--normal" else "-u"], ["-u"], ["-n"]])
+    o = R.choice([[], [], [], ["-s"], ["-n" if k[0] == "--normal" else "-c" if k[0][1] in "cC" else "-u"], ["-u"], ["-n"], ["-c"]])
     if R.random() < .3:  # -R: the patch from the other file, and the other file as the result
         o = o + ["-R"]
         if HURT[1] is not None: a, HURT[1] = b, a

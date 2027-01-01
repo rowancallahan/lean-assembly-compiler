@@ -96,7 +96,107 @@ def patched (u n loose back : Bool) (f p : List UInt8) : UInt8 × List UInt8 :=
   if p = [] then (0, f) else if p.getLast? ≠ some 10 then broken else match firstPiece u n back (joined (cuts p)) with
     | none => broken
     | some (unified, t) => applied unified loose back t (cuts f) 0 0 0 false []
-/-- the options: 82 `R`, 108 `l`, 110 `n`, 111 `o`, 115 `s`, 117 `u`. `-o -` must be there -/
-def spec (args files : List (List UInt8)) (inp : List UInt8) : UInt8 × List UInt8 := match options [110, 115, 117, 108, 82] [111] [] args with
-  | some (l, [_]) => if valueOf 111 l ≠ some [45] ∨ has 117 l ∧ has 110 l then broken else patched (!has 110 l) (!has 117 l) (has 108 l) (has 82 l) (files.getD 0 []) inp
+/-! ## The context form
+A piece is a line of 15 `*` or more, `*** a,b ****`, a block of lines of the old file, `--- c,d ----`, a block of lines of the new one. A line of a block is a sign, a blank and the text. A cBlock whose lines all stay may be left out -/
+/-- a line of a block: `w` is `-` (45) in the old block and `+` (43) in the new one; a blank (32) and `!` (33) are in both -/
+def marked (w : UInt8) : Line → Option (UInt8 × Line)
+  | s :: c :: l => if c = 32 ∧ (s = 32 ∨ s = w ∨ s = 33) then some (s, l) else none
+  | _ => none
+/-- the block in front, and what is behind it -/
+def cBlock (w : UInt8) : List Line → List (UInt8 × Line) × List Line
+  | [] => ([], [])
+  | l :: t => match marked w l with
+    | none => ([], l :: t)
+    | some b => (b :: (cBlock w t).1, (cBlock w t).2)
+def isStars (l : Line) : Bool := (after (text "***************") l).isSome
+/-- `*** 3,5 ****` (`front` = `*** `, `behind` = ` ****` and the newline): the first number, how many lines, and whether there are two numbers (with one there is a line or none) -/
+def rangeLine (front behind : List UInt8) (l : Line) : Option (Nat × Nat × Bool) := match (after front l).bind oneOrTwo with
+  | none => none
+  | some (a, b, r) => if after behind r = none then none else match b with
+    | none => some (a, 1, false)
+    | some b => if b < a then none else some (a, b - a + 1, true)
+def oldRange (l : Line) : Option (Nat × Nat × Bool) := rangeLine (text "*** ") (text " ****\n") l
+def newRange (l : Line) : Option (Nat × Nat × Bool) := rangeLine (text "--- ") (text " ----\n") l
+/-- `k` lines fit the numbers -/
+def Fit (two : Bool) (n k : Nat) : Prop := if two then k = n else k ≤ 1
+instance (two n k) : Decidable (Fit two n k) := by unfold Fit; infer_instance
+/-- a piece: `before` lines of the file in front of it, `gone` lines of it go or stay, `come` lines come or stay; `own` is the block of the file's side -/
+structure CPiece where
+  before : Nat
+  gone : Nat
+  come : Nat
+  own : List (UInt8 × Line)
+  other : List (UInt8 × Line)
+def changed (b : List (UInt8 × Line)) : Bool := b.any fun x => x.1 = 33
+def staying (b : List (UInt8 × Line)) : Nat := (b.filter fun x => x.1 = 32).length
+/-- the two ranges and blocks put together; with -R the new side is the file's -/
+def cPiece (back : Bool) (a n : Nat) (two : Bool) (old : List (UInt8 × Line)) (a' n' : Nat) (two' : Bool) (new : List (UInt8 × Line)) : Option CPiece :=
+  let g := if old = [] then staying new else old.length
+  let c := if new = [] then staying old else new.length
+  if new = [] ∧ changed old ∨ old = [] ∧ changed new ∨ g = 0 ∧ c = 0 ∨ ¬ Fit two n g ∨ ¬ Fit two' n' c then none else
+  let at_ := if back then a' else a
+  let gone := if back then c else g
+  let come := if back then g else c
+  let own := if back then new else old
+  let other := if back then old else new
+  if gone = 0 then some ⟨at_, 0, come, own, other⟩ else if at_ = 0 then none else some ⟨at_ - 1, gone, come, own, other⟩
+/-- the piece at the front, and the lines behind it -/
+def readPiece (back : Bool) : List Line → Option (CPiece × List Line)
+  | s :: h :: t => if ¬ isStars s ∨ s.getLast? ≠ some 10 then none else match oldRange h with
+    | none => none
+    | some (a, n, two) => match (cBlock 45 t).2 with
+      | [] => none
+      | h' :: t' => match newRange h' with
+        | none => none
+        | some (a', n', two') => (cPiece back a n two (cBlock 45 t).1 a' n' two' (cBlock 43 t').1).map fun p => (p, (cBlock 43 t').2)
+  | _ => none
+def cSign (b : List (UInt8 × Line)) : UInt8 := (b.head?.map Prod.fst).getD 0
+def textOf (b : List (UInt8 × Line)) : Line := (b.head?.map Prod.snd).getD []
+/-- through a piece, line by line: `P` is what is left of the block of the file's side, `Q` of the other one. `error` is the end of all; `ok` gives the lines of the file that are left, how many are behind us and the new text -/
+def walk (loose : Bool) : Nat → List (UInt8 × Line) → List (UInt8 × Line) → List Line → Nat → Nat → Nat → List UInt8 → Except (UInt8 × List UInt8) (List Line × Nat × List UInt8)
+  | 0, _, _, _, _, _, _, _ => .error broken
+  | n + 1, P, Q, F, i, g, c, o =>
+    if g = 0 ∧ c = 0 then .ok (F, i, o) else
+    let s := cSign P  -- `-`, or with -R `+`: the line goes
+    let t := cSign Q
+    if s = 0 ∧ t = 0 then .error broken else
+    if ¬ (t = 0 ∨ t = 32) ∧ (s = 0 ∨ s = 32) then  -- a line comes
+      if c = 0 ∨ textOf Q = [] then .error broken else if Open o then .error unfit else walk loose n P Q.tail F i g (c - 1) (o ++ textOf Q)
+    else if g = 0 then .error broken else
+    let l := textOf (if s = 0 then Q else P)
+    if l = [] then .error broken else
+    if s = 0 ∨ s = 32 then  -- a line stays
+      if c = 0 then .error broken else
+      if s = 32 ∧ t = 32 ∧ (textOf Q = [] ∨ textOf Q ≠ l) then .error broken else
+      if F.head?.map (asRead loose) ≠ some (asRead loose l) ∨ Open o then .error unfit else
+      walk loose n (if s = 0 then P else P.tail) (if t = 0 then Q else Q.tail) F.tail (i + 1) (g - 1) (c - 1) (o ++ F.headD [])
+    else  -- a line goes
+      if F.head?.map (asRead loose) ≠ some (asRead loose l) then .error unfit else walk loose n P.tail Q F.tail (i + 1) (g - 1) c o
+/-- piece by piece -/
+def cApplied (loose back : Bool) : Nat → List Line → List Line → Nat → List UInt8 → UInt8 × List UInt8
+  | 0, _, _, _, _ => broken
+  | n + 1, L, F, i, o =>
+    if L = [] then (if Open o ∧ F ≠ [] then unfit else (0, o ++ F.flatten)) else
+    match readPiece back L with
+    | none => broken
+    | some (p, rest) =>
+      if p.before < i ∨ F.length < p.before - i ∨ Open o ∧ i < p.before then unfit else
+      match walk loose (p.own.length + p.other.length + 1) p.own p.other (F.drop (p.before - i)) p.before p.gone p.come (o ++ (F.take (p.before - i)).flatten) with
+      | .error r => r
+      | .ok (F', i', o') => cApplied loose back n rest F' i' o'
+/-- the first piece of the context form; none, if a piece of another form, a piece without its `*`, or a line that looks damaged stands first -/
+def firstContext (back : Bool) : List Line → Option (List Line)
+  | [] => none
+  | l :: t => if isStars l then some (l :: t) else
+    if oldRange l ≠ none ∨ unifiedLine back l ≠ none ∨ normalLine back l ≠ none then none else
+    if l.head? = some 64 ∨ l.head? = some 60 ∨ l.head? = some 62 then none else firstContext back t
+/-- the file `f` as the patch `p` of any form wants it; `c`, `u`, `n`: the options -c, -u, -n, at most one of them -/
+def anyForm (c u n loose back : Bool) (f p : List UInt8) : UInt8 × List UInt8 :=
+  if p = [] then (0, f) else if p.getLast? ≠ some 10 then broken else
+  match if u ∨ n then none else firstContext back (joined (cuts p)) with
+  | some t => cApplied loose back (p.length + 1) t (cuts f) 0 []
+  | none => if c then broken else patched (!n) (!u) loose back f p
+/-- the options: 82 `R`, 99 `c`, 108 `l`, 110 `n`, 111 `o`, 115 `s`, 117 `u`. `-o -` must be there -/
+def spec (args files : List (List UInt8)) (inp : List UInt8) : UInt8 × List UInt8 := match options [110, 115, 117, 108, 82, 99] [111] [] args with
+  | some (l, [_]) => if valueOf 111 l ≠ some [45] ∨ has 117 l ∧ has 110 l ∨ has 117 l ∧ has 99 l ∨ has 110 l ∧ has 99 l then broken else anyForm (has 99 l) (has 117 l) (has 110 l) (has 108 l) (has 82 l) (files.getD 0 []) inp
   | _ => broken

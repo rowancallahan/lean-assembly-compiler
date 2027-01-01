@@ -500,12 +500,64 @@ theorem first_unified (c n : Nat) (s : List Step) (i j : Nat) (h1 : i + (old s).
     rw [h]
     refine ⟨by simp, ?_⟩
     rw [pl_line (unified_nl _ _ _ _) pp1.2, firstPiece, unified_head (by omega) (by omega), if_pos (by simp)]
+/-! ### What diff writes is no context patch -/
+theorem piece_len (L : List Line) : ∀ b M, firstPiece true true false L = some (b, M) → M.length ≤ L.length := by
+  induction L with
+  | nil => intro b M h; cases h
+  | cons l t ih =>
+    intro b M h
+    rw [firstPiece] at h
+    split at h
+    · cases h; exact Nat.le_refl _
+    split at h
+    · cases h; exact Nat.le_refl _
+    split at h
+    · cases h
+    · have := ih b M h; simp; omega
+theorem no_stars {c : UInt8} {l : Line} (h : c ≠ 42) : isStars (c :: l) = false := by
+  rw [isStars, show text "***************" = [42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42] by decide, after, if_neg h]; rfl
+theorem head_stops {b : Bool} {L : List Line} (h : firstPiece true true false L = some (b, L)) : firstContext false L = none := by
+  cases L with
+  | nil => cases h
+  | cons l t =>
+    have piece : unifiedLine false l ≠ none ∨ normalLine false l ≠ none := by
+      rw [firstPiece] at h
+      split at h
+      · next q => exact .inl q.2
+      split at h
+      · next q => exact .inr q.2
+      split at h
+      · cases h
+      · have := piece_len t _ _ h; simp at this; omega
+    have st : isStars l = false := by
+      cases l with
+      | nil => rfl
+      | cons c l =>
+        by_cases q : c = 42
+        · subst q
+          rcases piece with p | p
+          · refine absurd ?_ p
+            rw [unifiedLine, show text "@@ -" = [64, 64, 32, 45] by decide, after, if_neg (by decide)]; rfl
+          · exact absurd (sign_line (by decide)) p
+        · exact no_stars q
+    rw [firstContext, st]
+    simp only [Bool.false_eq_true, if_false]
+    rw [if_pos (.inr piece)]
+theorem any_of_patched {f p : List UInt8} (h : firstContext false (joined (cuts p)) = none) : anyForm false false false false false f p = patched true true false false f p := by
+  rw [anyForm]
+  by_cases e : p = []
+  · rw [if_pos e, patched, if_pos e]
+  rw [if_neg e]
+  by_cases l : p.getLast? ≠ some 10
+  · rw [if_pos l, patched, if_neg e, if_pos l]
+  rw [if_neg l, if_neg (by simp), h]
+  rfl
 /-- **patch undoes what diff wrote.** `out` is what `diff` prints for the files `f` and `g` in the normal or the unified form (`diff_correct`); then `patch` makes `g` of `f` and `out`, with status 0. The names may not have a newline in them -/
 theorem patch_of_diff (args : List (List UInt8)) (f g out : List UInt8) (status : UInt8) (form : Form) (p q : List UInt8) (h : Does args f g out status) (ha : asked args = some (form, false, p, q)) (hform : form = .normal ∨ ∃ c, form = .unified c) (hp : 10 ∉ p) (hq : 10 ∉ q)
-    (hf : f.length ≤ 2 ^ 40) (hg : g.length ≤ 2 ^ 40) : patched true true false false f out = (0, g) := by
+    (hf : f.length ≤ 2 ^ 40) (hg : g.length ≤ 2 ^ 40) : anyForm false false false false false f out = (0, g) := by
   rw [Does, ha] at h; simp only at h
   by_cases e : f = g
-  · rw [if_pos (by rw [e])] at h; rw [patched, if_pos h.1, e]
+  · rw [if_pos (by rw [e])] at h; rw [anyForm, if_pos h.1, e]
   have e' : ¬ (cuts f).map (key false) = (cuts g).map (key false) := fun r => by
     rw [show key false = id from rfl, List.map_id, List.map_id] at r
     exact e (by rw [← cuts_flat f, ← cuts_flat g, r])
@@ -525,10 +577,10 @@ theorem patch_of_diff (args : List (List UInt8)) (f g out : List UInt8) (status 
   | forward => rcases hform with h | ⟨_, h⟩ <;> cases h
   | context _ => rcases hform with h | ⟨_, h⟩ <;> cases h
   | normal =>
-    rw [Form.shows, patched]
+    rw [Form.shows]
     rcases first_normal s 0 0 (by omega) (by omega) W.clean lv G1 G2 with ⟨_, r⟩ | ⟨h1, h2⟩
     · exact absurd r ne
-    · rw [if_neg h1, if_neg (last (ends_normal s 0 0) h1)]
+    · rw [any_of_patched (head_stops (b := false) (by exact h2)), patched, if_neg h1, if_neg (last (ends_normal s 0 0) h1)]
       change (match firstPiece true true false (pl (normalForm 0 0 s)) with | none => _ | some (u, t) => _) = _
       rw [h2]
       have := undo_normal s [] 0 0 [] W.clean lv G1 G2 F (by simp; omega) (by omega)
@@ -539,13 +591,25 @@ theorem patch_of_diff (args : List (List UInt8)) (f g out : List UInt8) (status 
     have un := undo_unified c (s.length + 1) s [] 0 0 [] (by omega) lv G1 G2 F (by simp; omega) (by omega)
     have en := ends_unified c (s.length + 1) 0 0 s
     have cl := unified_clean c (s.length + 1) 0 0 s
-    rw [Form.shows, patched]
+    rw [Form.shows]
     generalize unifiedForm c (s.length + 1) 0 0 s = t at *
     have e1 : text "--- " ++ p ++ text "\n+++ " ++ q ++ [10] ++ t = (45 :: ([45, 45, 32] ++ p)) ++ 10 :: ((43 :: ([43, 43, 32] ++ q)) ++ 10 :: t) := by
       rw [show text "--- " = [45, 45, 45, 32] by decide, show text "\n+++ " = [10, 43, 43, 43, 32] by decide]; simp
     have e2 : Ends (text "--- " ++ p ++ text "\n+++ " ++ q ++ [10] ++ t) := (Ends.line _).app en
     have e3 : text "--- " ++ p ++ text "\n+++ " ++ q ++ [10] ++ t ≠ [] := by simp
-    rw [if_neg e3, if_neg (last e2 e3)]
+    have fc : firstContext false (joined (cuts (text "--- " ++ p ++ text "\n+++ " ++ q ++ [10] ++ t))) = none := by
+      change firstContext false (pl _) = none
+      rw [e1, pl_line (by simp [hp]) (by simp [Clean]), pl_line (by simp [hq]) cl]
+      have skip : ∀ (c : UInt8) (l : Line) (T), c = 45 ∨ c = 43 → firstContext false ((c :: l) :: T) = firstContext false T := fun c l T hc => by
+        have d0 : digit? c = false := by rcases hc with rfl | rfl <;> decide
+        have a0 : c ≠ 64 ∧ c ≠ 60 ∧ c ≠ 62 ∧ c ≠ 42 := by rcases hc with rfl | rfl <;> decide
+        have u0 : unifiedLine false (c :: l) = none := by rw [unifiedLine, show text "@@ -" = [64, 64, 32, 45] by decide, after, if_neg a0.1]; rfl
+        have o0 : oldRange (c :: l) = none := by rw [oldRange, rangeLine, show text "*** " = [42, 42, 42, 32] by decide, after, if_neg a0.2.2.2]; rfl
+        rw [firstContext, no_stars a0.2.2.2, u0, o0, sign_line d0]
+        simp [a0]
+      rw [List.cons_append, skip _ _ _ (.inl rfl), List.cons_append, skip _ _ _ (.inr rfl)]
+      exact head_stops (b := true) h2
+    rw [any_of_patched fc, patched, if_neg e3, if_neg (last e2 e3)]
     change (match firstPiece true true false (pl _) with | none => _ | some (u, t) => _) = _
     rw [e1, pl_line (by simp [hp]) (by simp [Clean]), pl_line (by simp [hq]) cl]
     have skip : ∀ (c : UInt8) (l : Line) (T), c = 45 ∨ c = 43 → firstPiece true true false ((c :: l) :: T) = firstPiece true true false T := fun c l T hc => by

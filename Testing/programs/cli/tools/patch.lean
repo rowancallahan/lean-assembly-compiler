@@ -1,4 +1,4 @@
--- patch -o - [-lnsuR] FILE <PATCH: FILE as the patch wants it, to stdout. A patch is what diff writes, in the normal or the unified form (-n, -u: only this one); lines before its first piece are passed over. A piece must fit exactly at its place (-l: a run of blanks fits any run of blanks), else status 1 and no output; status 2 for a patch that is none. -R: the patch is read the other way round, from the new file to the old.
+-- patch -o - [-clnsuR] FILE <PATCH: FILE as the patch wants it, to stdout. A patch is what diff writes, in the normal or the unified form (-n, -u: only this one); lines before its first piece are passed over. A piece must fit exactly at its place (-l: a run of blanks fits any run of blanks), else status 1 and no output; status 2 for a patch that is none. -R: the patch is read the other way round, from the new file to the old.
 -- lib: Text Args Opts Print Same Alike Files
 -- stdin: yes
 -- args: count
@@ -138,22 +138,139 @@ def start : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → U
     if u == 1 && (unifiedHead x p r.z rv).ok == 1 then { k := 1, p := p } else
     if w == 1 && (normalHead x p r.z rv).ok == 1 then { k := 2, p := p } else
     if p < r.z && (rd x p == 64 || rd x p == 60 || rd x p == 62) then { k := 0, p := p } else start n x u w rv r.j e
+-- the context form. A line of a block: two signs, the second a blank, the first a blank, w or !
+def mark (x : List UInt8) (i e w : UInt64) : UInt64 :=
+  if i + 1 < e && rd x (i + 1) == 32 && (rd x i == 32 || rd x i == w || rd x i == 33) then rd x i else 0
+-- the lines of a block from i on: n of them, k of them stay, w = 1 if one is marked !; the block ends at j
+structure Body where
+  n : UInt64
+  k : UInt64
+  w : UInt64
+  j : UInt64
+def body : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → Body
+  | 0, x, i, e, w, n, k, z => { n := n, k := k, w := z, j := i }
+  | fuel + 1, x, i, e, w, n, k, z =>
+    let t : UInt64 := mark x i e w
+    if t == 0 then { n := n, k := k, w := z, j := i } else body fuel x (row x i e).j e w (n + 1) (if t == 32 then k + 1 else k) (if t == 33 then 1 else z)
+-- `*** 3,5 ****` or `--- 3 ----` at i (b: the four signs in front, t: the five behind): a is the first number, n the count of lines (2: one number, at most one line)
+structure Range where
+  ok : UInt64
+  a : UInt64
+  n : UInt64
+  two : UInt64
+def noRange (i : UInt64) : Range := { ok := 0, a := 0, n := 0, two := i }
+def range (x : List UInt8) (i e b t : UInt64) : Range :=
+  let i : UInt64 := begins 8 x i e b
+  if i == 0 then noRange 0 else
+  let p := span x i e
+  if p.n == 0 then noRange 0 else
+  let j : UInt64 := begins 8 x p.j e t
+  if j == 0 || !(j < e) || rd x j != 10 then noRange 0 else
+  if p.n == 1 then { ok := 1, a := p.a, n := 1, two := 0 } else
+  if p.b < p.a then noRange 0 else { ok := 1, a := p.a, n := p.b - p.a + 1, two := 1 }
+-- 1 if a block of k lines fits the range
+def fits (r : Range) (k : UInt64) : UInt64 := if r.two == 1 then (if k == r.n then 1 else 0) else if k <= 1 then 1 else 0
+-- the head of a hunk: a lines of FILE stand before it, g lines go or stay, c lines come or stay; p, q: the blocks of the side that is there and of the other one
+structure Hunk where
+  ok : UInt64
+  a : UInt64
+  g : UInt64
+  c : UInt64
+  p : UInt64
+  q : UInt64
+def noHunk (i : UInt64) : Hunk := { ok := 0, a := 0, g := 0, c := 0, p := i, q := i }
+def stars (x : List UInt8) (i e : UInt64) : UInt64 :=
+  let j : UInt64 := begins 8 x i e 0x2a2a2a2a2a2a2a2a
+  if j == 0 then 0 else begins 8 x j e 0x2a2a2a2a2a2a2a
+def hunk (x : List UInt8) (i e rv : UInt64) : Hunk :=
+  if stars x i (row x i e).z == 0 || rd x ((row x i e).z - 1) != 10 then noHunk 0 else
+  let h : UInt64 := (row x i e).j
+  let r := range x h (row x h e).z 0x202a2a2a 0x2a2a2a2a20
+  if r.ok == 0 then noHunk 0 else
+  let p : UInt64 := (row x h e).j
+  let old := body (len' x) x p e 45 0 0 0
+  let m := range x old.j (row x old.j e).z 0x202d2d2d 0x2d2d2d2d20
+  if m.ok == 0 then noHunk 0 else
+  let q : UInt64 := (row x old.j e).j
+  let new := body (len' x) x q e 43 0 0 0
+  let g : UInt64 := if old.n == 0 then new.k else old.n
+  let c : UInt64 := if new.n == 0 then old.k else new.n
+  if new.n == 0 && old.w == 1 || old.n == 0 && new.w == 1 then noHunk 0 else  -- a change needs both sides
+  if g == 0 && c == 0 || fits r g == 0 || fits m c == 0 then noHunk 0 else
+  let a : UInt64 := if rv == 1 then m.a else r.a
+  let gone : UInt64 := if rv == 1 then c else g
+  let come : UInt64 := if rv == 1 then g else c
+  let from_ : UInt64 := if rv == 1 then q else p
+  let to_ : UInt64 := if rv == 1 then p else q
+  if gone == 0 then { ok := 1, a := a, g := 0, c := come, p := from_, q := to_ } else
+  if a == 0 then noHunk 0 else { ok := 1, a := a - 1, g := gone, c := come, p := from_, q := to_ }
+-- as run, for the context form: p goes through the block of FILE's side, q through the other one
+def ctx : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → List UInt8 → List UInt8
+  | 0, x, d, e, l, rv, f, p, q, i, g, c, o => o
+  | n + 1, x, d, e, l, rv, f, p, q, i, g, c, o =>
+    let op : UInt64 := isOpen x o
+    if g == 0 && c == 0 then
+      let m : UInt64 := if p < q then q else p
+      if m == e then (if op == 1 && f != d then put [] 1 else put (copy (len' x) x f d o) 0) else
+      let h := hunk x m e rv
+      if h.ok == 0 then put [] 2 else
+      let a := h.a
+      let u : UInt64 := if a < i then 0 else pass (len' x) x f d (a - i)
+      if u == 0 || op == 1 && f != u then put [] 1 else ctx n x d e l rv u h.p h.q a h.g h.c (copy (len' x) x f u o)
+    else
+    let s : UInt64 := mark x p e (if rv == 1 then 43 else 45)
+    let t : UInt64 := mark x q e (if rv == 1 then 45 else 43)
+    if s == 0 && t == 0 then put [] 2 else
+    if !(t == 0 || t == 32) && (s == 0 || s == 32) then
+      let w := row x q e
+      if c == 0 || w.z == q + 2 then put [] 2 else if op == 1 then put [] 1 else ctx n x d e l rv f p w.j i g (c - 1) (copy (len' x) x (q + 2) w.z o)
+    else
+    if g == 0 then put [] 2 else
+    let at_ : UInt64 := if s == 0 then q else p
+    let w := row x at_ e
+    let r : UInt64 := at_ + 2
+    if w.z == r then put [] 2 else
+    let u : UInt64 := nextLine (lineEnd (len' x) x f d) d
+    if s == 0 || s == 32 then
+      if c == 0 then put [] 2 else
+      let v := row x q e
+      if s == 32 && t == 32 && (if v.z == q + 2 then 0 else same (len' x) x (q + 2) v.z r w.z) == 0 then put [] 2 else
+      if f == d || (if l == 1 then alike 1099511627776 x f u r w.z else same (len' x) x f u r w.z) == 0 then put [] 1 else
+      if op == 1 then put [] 1 else
+      ctx n x d e l rv u (if s == 0 then p else w.j) (if t == 0 then q else v.j) (i + 1) (g - 1) (c - 1) (copy (len' x) x f u o)
+    else
+    if f == d || (if l == 1 then alike 1099511627776 x f u r w.z else same (len' x) x f u r w.z) == 0 then put [] 1 else
+    ctx n x d e l rv u w.j q (i + 1) (g - 1) c o
+-- where the first hunk of the context form begins, e if the patch is of another form
+def context : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, x, p, e, rv => e
+  | n + 1, x, p, e, rv =>
+    if p == e then e else
+    let r := row x p e
+    if stars x p r.z != 0 then p else
+    if (range x p r.z 0x202a2a2a 0x2a2a2a2a20).ok == 1 then e else  -- a hunk without its stars
+    if (unifiedHead x p r.z rv).ok == 1 || (normalHead x p r.z rv).ok == 1 then e else
+    if p < r.z && (rd x p == 64 || rd x p == 60 || rd x p == 62) then e else context n x r.j e rv
 def m (x : List UInt8) : List UInt8 :=
   let s : UInt64 := argsEnd x
-  let y := optOf x 0x526c75736e 0x6f 111
+  let y := optOf x 0x63526c75736e 0x6f 111
   let r : UInt64 := y.ops
   if r == 0 || r == s then put [] 2 else
   if argEnd (len' x) x r + 1 != s || y.val == 0 then put [] 2 else
   if rd x y.val != 45 || rd x (y.val + 1) != 0 then put [] 2 else
-  let u : UInt64 := if (optOf x 0x526c75736e 0x6f 117).val == 0 then 0 else 1
-  let w : UInt64 := if (optOf x 0x526c75736e 0x6f 110).val == 0 then 0 else 1
-  if u == 1 && w == 1 then put [] 2 else
-  let rv : UInt64 := if (optOf x 0x526c75736e 0x6f 82).val == 0 then 0 else 1
-  let lf : UInt64 := if (optOf x 0x526c75736e 0x6f 108).val == 0 then 0 else 1
+  let u : UInt64 := if (optOf x 0x63526c75736e 0x6f 117).val == 0 then 0 else 1
+  let w : UInt64 := if (optOf x 0x63526c75736e 0x6f 110).val == 0 then 0 else 1
+  let cc : UInt64 := if (optOf x 0x63526c75736e 0x6f 99).val == 0 then 0 else 1
+  if u + w + cc > 1 then put [] 2 else
+  let rv : UInt64 := if (optOf x 0x63526c75736e 0x6f 82).val == 0 then 0 else 1
+  let lf : UInt64 := if (optOf x 0x63526c75736e 0x6f 108).val == 0 then 0 else 1
   let d : UInt64 := s + 4 + size x s
   let e : UInt64 := len x
   if d == e then put (copy (len' x) x (s + 4) d []) 0 else
   if rd x (e - 1) != 10 then put [] 2 else
+  let h : UInt64 := if u == 1 || w == 1 then e else context (len' x) x d e rv
+  if h != e then ctx (len' x) x d e lf rv (s + 4) h h 0 0 0 [] else
+  if cc == 1 then put [] 2 else
   let g := start (len' x) x (1 - w) (1 - u) rv d e
   let k := g.k
   if k == 0 then put [] 2 else run (len' x) x d e k lf rv (s + 4) g.p 0 0 0 0 []
