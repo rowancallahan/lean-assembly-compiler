@@ -58,7 +58,7 @@ third column: the theorem allows nothing but the one answer its `spec` gives, re
 | strings † | complete | - | only tested |
 | tail † | system: `-f` on a file or FIFO that grows | - | after rewriting |
 | tee | system: writing the files; output as it arrives | - | after rewriting |
-| test | system: questions about files and terminals | - | only tested |
+| test | system: questions about files and terminals | - | only tested: no difference found, the method ends at the loop count 2^40 (`three`); passes with 5 |
 | tr | complete | - | only tested |
 | true | complete | - | by rfl |
 | tsort † | complete | any order that keeps the pairs; which loops are reported | only tested |
