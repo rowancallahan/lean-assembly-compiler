@@ -203,14 +203,24 @@ def _(): return texpr(R.choice([0, 1, 2, 3, 3, 3, 4, 4])), [], b""
 @tool("uuencode")
 def _(): return some("-m") + [R.choice(["name", "a b", "x"])] + ["y"] * (R.random() < .02), [], data()
 
-def ew(): return R.choice([tnum(), "", "a", "ab", "b", "-", "0", "00", "-0", "5", "-3", "12", "999999", "4294967295", "-", "(", ")", "+"][:R.choice([15, 15, 18])])
+EOPS = ["|", "&", "=", "!=", "<", "<=", ">", ">=", "+", "-", "*", "/", "%"]
+def ew(): return R.choice(["", "a", "ab", "b", "-", "--", "0", "00", "-0", "1x", " 1", "+5"]) if R.random() < .25 else R.choice(["", "-"]) + str(R.randrange(10 ** R.randint(1, 3)))
+def eexpr(d):
+    if d > 2 or R.random() < .35: return [ew()]
+    if R.random() < .15: return ["("] + eexpr(d + 1) + [")"]
+    return eexpr(d + 1) + [R.choice(EOPS)] + eexpr(d + 1)
+def gnu_plus(a):  # `+ WORD` where a word is expected is GNU's own
+    return any(w == "+" and (k == 0 or a[k - 1] in EOPS + ["(", "--"]) for k, w in enumerate(a))
 @tool("expr", lambda a, f: ["/usr/bin/expr"] + a)
 def _():
-    if R.random() < .1: a = [ew() for _ in range(R.choice([0, 1, 1, 1, 2]))]; return ["a"] if a[:1] == ["+"] and len(a) == 2 else a, [], b""  # `+ WORD` is GNU's own
-    o = R.choice(["|", "&", "=", "!=", "<", "<=", ">", ">=", "+", "-", "*", "/", "%", "+", "-", "*", "/", "%", "x"]); a = [ew(), o, ew()]
-    if o in "+-*/%": a = [a[k] if k == 1 or R.random() < .1 else R.choice(["", "-"]) + str(R.randrange(10 ** R.randint(1, 9))) for k in range(3)]
-    if o == "*": a = [w.replace("9" * 11, "9") for w in a]  # `*` takes numbers below 2^32
-    return ["(", ew(), ")"] if R.random() < .05 else a, [], b""
+    while True:
+        a = eexpr(0)
+        for _ in range(R.choice([0, 0, 1, 2, 3])):  # damaged
+            k = R.randrange(len(a) + 1)
+            if R.random() < .6 or not a: a.insert(k, R.choice(["(", ")", "|", "=", "-", "--", "*", "1", ":x", ""]))
+            else: a.pop(min(k, len(a) - 1))
+        if R.random() < .08: a = ["--"] + a
+        if not gnu_plus(a) and ":" not in a and len(a) < 250: return a, [], b""
 def pf():
     f = "".join(R.choice(["%s", "%s", "%d", "%i", "%c", "%%", "a", " ", "xy", "\\n", "\\t", "\\\\", '\\"', "\\101", "\\7", "\\0", "\\60", "\\400", "\\q", "\\v"] + ["%k", "\\"] * (R.random() < .05)) for _ in range(R.randint(1, 5)))
     return pf() if re.search(r"(?<!\\)(\\\\)*\\[%xeEuUc]", f) else f  # GNU knows more escapes
