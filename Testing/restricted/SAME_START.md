@@ -53,3 +53,9 @@ No QEMU test program, since there is no leak to show.
 its instructions, and the saved registers then differ. The adapter is chosen before the run and
 may not depend on the system, so it cannot give both. It needs the timing as an argument.
 Argued from the definitions, no Lean proof.
+
+## Step 1: no new contract needed
+`choiceState` and `tags` have type `Unit`. The model never reads `cycleCount` or `sailOutput`.
+Only `Restricted.Agree` asks for them to be equal. Tested: with the fields `cycles` and `output`
+taken out of `Agree` (Keeps.lean, and the constructors in Writes.lean and ReadStatement.lean) the
+proofs build. Not yet applied: those files are shared.
