@@ -198,6 +198,7 @@ structure Safety [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] (I : I
   /-- the claims above are not about nothing: there is a start -/
   boot_meetable : ∃ u program x, Fits I u ∧ Boot I u program x
 
+/- FALSE AS IT STANDS (the timer), see AlikeOld.lean; the statement to prove is AlikeStatement.lean. -/
 /-- it does what the abstract box does, and so two runs that differ only in what the program may
 not read look alike -/
 structure Alike [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] (I : Image) : Prop where
