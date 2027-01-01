@@ -198,7 +198,7 @@ def left():      # what a command leaves behind: the memory of the system at the
     LINE = "Kz7qWx3"; MARK = bytes([0x5a]) * 16      # a word that is nowhere else, and what `mark` puts into its memory and registers
     try:
         m.until("\n$ "); top = 1 << 30; z = save(top, 1 << 30)      # entry.S takes it as high as possible below 2 GiB
-        at = [w for w in range(0, len(z) - 0x12000000, 4096) if int.from_bytes(z[w + 0x1200040:w + 0x1200048], "little") == top + w]; assert len(at) == 1, at; W_ = top + at[0]; del z; a = look()      # cell 8 is the real address of the memory of `sys`
+        at = [w for w in range(0, len(z) - 0x12000000, 4096) if int.from_bytes(z[w + 0x1200040:w + 0x1200048], "little") == top + w]; assert len(at) == 1, at; W_ = top + at[0]; del z; a = look(); first = None      # cell 8 is the real address of the memory of `sys`
         for line in (f"echo {LINE}", f"r:84000-84010 mark {LINE}", f"r:84000-84003 script {LINE}", f"r:84001-{LINE} echo", LINE):
             m.do(line); b = look()
             for lo, hi in ((0x1200018, 0x1200020), (0x1200058, 0x12000B8), (0x12000E0, 0x1200200), (0x1308000, 0x1338110), (0x1400000, 0x12000000)):      # `Swept` in proofs/Kept.lean, behind the programs' output
@@ -209,8 +209,10 @@ def left():      # what a command leaves behind: the memory of the system at the
             for name, z in (("the window", c), ("BOSS", e)):
                 for what in (LINE.encode(), LINE.encode("utf-16le"), LINE.upper().encode(), MARK):
                     if (p := z.find(what)) >= 0: bad.append((line, f"left in {name}", hex(p), what))
-            for name, z, lo, hi in (("records", c, 0x801000, 0xA00000), ("block", c, 0xA00000, 0xA00200), ("programs", c, 0x1100000, 0xDF00000), ("registers", e, 0xA000, 0x20000)):
+            for name, z, lo, hi in (("records", c, 0x801110, 0xA00000), ("block", c, 0xA00000, 0xA00200), ("programs", c, 0x1100000, 0xDF00000), ("registers", e, 0xA000, 0x20000)):
                 if z.count(0, lo, hi) != hi - lo: bad.append((line, "not zero", name))
+            own = c[0x800000:0x801110]; first = first or own      # the 273 records of the prompt itself, 256 of them looks for a key: the same after every command that ran
+            if line.split()[-1] == LINE and line != LINE and own != first: bad.append((line, "other records"))
     except AssertionError as e: bad.append(str(e)[-300:])
     finally: m.stop(); os.path.exists(ram) and os.remove(ram)
     return f"{'BAD ' if bad else 'ok  '} left: after a command the memory of `sys` is as before it, the page tables too; nothing of it is left in the memory of the base {bad or ''}"
