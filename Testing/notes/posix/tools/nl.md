@@ -1,7 +1,7 @@
 # nl (XCU nl (XSI); XCU 1.4; XBD 12)
 Theorem: `nl_correct`. Page read in full; XBD 9 (regular expressions) NOT read.
 
-- DONE `-b -h -f a|t|n` (defaults t, n, n); `-w -s -v -i` with defaults 6, tab, 1, 1. `nl_correct`
+- DONE `-b -h -f a|t|n` (defaults t, n, n); `-w -s -v -i` with defaults 6, tab, 1, 1; `-v` may be negative. `nl_correct`
 - DONE logical pages: lines `\\:\\:\\:`, `\\:\\:`, `\\:` start header, body, footer and give an empty line. "Line numbering shall be reset at the start of each logical page": the page starts at its header. GNU also restarts at body and footer: differs from the text. `nl_correct`
 - DONE `-n ln|rn|rz`. `nl_correct`
 - DONE `-p`: no restart at a page. `nl_correct`

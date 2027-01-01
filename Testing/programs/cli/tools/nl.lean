@@ -15,12 +15,16 @@ def mark (x : List UInt8) (i j : UInt64) (g : Buf) : UInt64 :=
   else if j - i == 4 then (if pair x i g == 1 && pair x (i + 2) g == 1 then 1 else 3)
   else if j - i == 6 then (if pair x i g == 1 && pair x (i + 2) g == 1 && pair x (i + 4) g == 1 then 0 else 3)
   else 3
+-- the number k as -n says it; k from 2^63 on stands for the negative number k - 2^64
+def minus (x : List UInt8) (neg : UInt64) (o : List UInt8) : List UInt8 := if neg == 1 then put o 45 else o
 def numOut (x : List UInt8) (k : UInt64) (g : Buf) (o : List UInt8) : List UInt8 :=
   let w : UInt64 := bget g 0
-  if bget g 5 == 0 then decPad x k w o else
-  let c : UInt64 := digitCount 20 k
+  let neg : UInt64 := if 9223372036854775808 ≤ k then 1 else 0
+  let a : UInt64 := if neg == 1 then 0 - k else k
+  let c : UInt64 := digitCount 20 a + neg
   let z : UInt64 := if c < w then w - c else 0
-  if bget g 5 == 1 then fill 4096 x z 32 (dec 20 x k o) else dec 20 x k (fill 4096 x z 48 o)
+  if bget g 5 == 0 then dec 20 x a (minus x neg (fill 4096 x z 32 o)) else
+  if bget g 5 == 1 then fill 4096 x z 32 (dec 20 x a (minus x neg o)) else dec 20 x a (fill 4096 x z 48 (minus x neg o))
 def sep (x : List UInt8) (g : Buf) (o : List UInt8) : List UInt8 :=
   if bget g 7 == 0 then put o 9 else copy (len' x) x (bget g 7) (bget g 8) o
 -- c: the section; k: the next number; b: empty lines in a row that have no number yet
@@ -109,7 +113,10 @@ def m (x : List UInt8) : List UInt8 :=
   let tb : UInt64 := style x 98 1 a
   let tf : UInt64 := style x 102 0 a
   let w : UInt64 := value x 119 6 a
-  let v : UInt64 := value x 118 1 a
+  let vp : UInt64 := placeOf (len' x) 118 0 0 a
+  let vn : UInt64 := if vp == 0 then 0 else if rd x vp == 45 then 1 else 0
+  let v : UInt64 := if vn == 1 then num x (vp + 1) else value x 118 1 a
+  let s0 : UInt64 := if vn == 1 then 0 - v else v
   let d : UInt64 := value x 105 1 a
   let l : UInt64 := value x 108 1 a
   let f : UInt64 := format x a
@@ -121,5 +128,5 @@ def m (x : List UInt8) : List UInt8 :=
   if wrong th u == 1 || wrong tb y1 == 1 || wrong tf z == 1 then put [] 1 else
   let s : UInt64 := placeOf (len' x) 115 0 0 a
   let p : UInt64 := flagIn (len' x) 112 0 a
-  let g := bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush bnew w) d) v) l) (th + 4 * tb + 16 * tf)) f) p) s) (argEnd (len' x) x s)) (q &&& 255)) (q >>> 8)
-  go (len' x) x e (len x) 1 v 0 g u y1 z (put [] 0)
+  let g := bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush bnew w) d) s0) l) (th + 4 * tb + 16 * tf)) f) p) s) (argEnd (len' x) x s)) (q &&& 255)) (q >>> 8)
+  go (len' x) x e (len x) 1 s0 0 g u y1 z (put [] 0)

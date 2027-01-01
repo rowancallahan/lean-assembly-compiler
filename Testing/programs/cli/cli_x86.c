@@ -50,7 +50,7 @@ static int die(const char *what, const char *why) { say(what, why); return faile
 static const struct take { const char *name, *opts; int how, most; } takes[] = {
     {"asa", "", 1, 255}, {"cut", "b:c:d:f:s", 1, 255}, {"expand", "t:", 0, 255}, {"fold", "bsw:", 2, 255}, {"iconv", "f:t:", 0, 255},
     {"nl", "pb:h:f:d:l:n:w:s:v:i:", 1, 255}, {"od", "A:t:j:N:bcdosxv", 0, 255}, {"sort", "rubdfinmcCk:t:", 1, 255}, {"strings", "an:t:", 1, 255}, {"tail", "n:c:rf", 0, 1}, {"tsort", "w", 0, 1},
-    {"unexpand", "at:", 0, 255}, {"uniq", "cdu", 0, 1}, {"uudecode", "", 0, 1}, {"uuencode", "m", 0, 1}};
+    {"unexpand", "at:", 0, 255}, {"uniq", "cdu", 0, 1}, {"uudecode", "o:", 0, 1}, {"uuencode", "m", 0, 1}};
 // how many of the last arguments are files; -1 for a wrong option: the program sees it too
 static int after(int argc, char **argv, const char *rest, char *seen) {
     const char *list = strchr(rest, ' ') + 1; char order[80] = "+"; int c, skip = rest[0] != '=';   // `=`: every operand is a file
@@ -93,6 +93,11 @@ int main(int argc, char **argv) {
     }
     for (int i = 1; !strcmp(tool, "tee") && i < ac && av[i][0] == '-' && av[i][1] && strcmp(av[i], "--"); i++)
         if (strchr(av[i], 'i')) signal(SIGINT, SIG_IGN);   // tee -i: nothing else is to be done with a signal
+    for (int i = 1; !strcmp(tool, "dd") && i < ac; ) {   // dd if=FILE: the file becomes stdin; the last one counts
+        if (strncmp(av[i], "if=", 3)) { i++; continue; }
+        names[0] = av[i] + 3, joined = 1;
+        memmove(av + i, av + i + 1, (ac - i - 1) * sizeof *av), ac--;
+    }
     long n = 0;
     char *only[] = {av[0], "-"};
     if (FILES == -1 && ac == 1) av[1] = only[1], ac = 2;
@@ -155,7 +160,7 @@ int main(int argc, char **argv) {
         if (!f || ferror(f)) { say(strcmp(name, "-") ? name : "standard input", strerror(errno)); if (!joined) return failed(); err = 1; if (!strcmp(tool, "sort")) return failed(); continue; }   // POSIX lets sort stop here, GNU does
         n += z, read_++;
         if (n > IN) break;
-        if (joined && t->how == 1 && z && in[n - 1] != '\n') in[n++] = '\n';
+        if (joined && t && t->how == 1 && z && in[n - 1] != '\n') in[n++] = '\n';
     }
     if (joined && !read_) return failed();
     if (n > IN) return die("input", "over 1 MiB");

@@ -13,7 +13,7 @@ def go : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt
       if b == 9 then
         let s : UInt64 := stopAfter x t p c
         if s == 0 then go n x t p (i + 1) e (c + 1) (put o 32)
-        else go n x t p (i + 1) e s (fill 4096 x (s - c) 32 o)
+        else go n x t p (i + 1) e s (fill 65536 x (s - c) 32 o)
       else go n x t p (i + 1) e (if b == 10 then 0 else if b == 8 then (if c == 0 then 0 else c - 1) else c + 1) (put o b)
     else o
 def m (x : List UInt8) : List UInt8 :=

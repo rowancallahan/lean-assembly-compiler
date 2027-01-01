@@ -8,11 +8,11 @@ def nextItem : Nat → List UInt8 → UInt64 → UInt64
 def itemEnd : Nat → List UInt8 → UInt64 → UInt64
   | 0, x, i => i
   | n + 1, x, i => if 48 ≤ rd x i && rd x i ≤ 57 then itemEnd n x (i + 1) else i
--- the number in i .. j - 1; 5000 stands for every larger one than 4096
+-- the number in i .. j - 1; 65537 stands for every larger one than 65536
 def itemValue : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
   | 0, x, i, j, v => v
   | n + 1, x, i, j, v =>
-    if i < j then itemValue n x (i + 1) j (if 4096 < v * 10 + (rd x i - 48) then 5000 else v * 10 + (rd x i - 48)) else v
+    if i < j then itemValue n x (i + 1) j (if 65536 < v * 10 + (rd x i - 48) then 65537 else v * 10 + (rd x i - 48)) else v
 -- how many stops the text from i on has, 0 if it is no list; p is the stop before, k how many were read
 def stopCount : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
   | 0, x, i, p, k => 0
@@ -22,7 +22,7 @@ def stopCount : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
     let j : UInt64 := itemEnd (len' x) x a
     if j == a then 0 else
     let v : UInt64 := itemValue (len' x) x a j 0
-    if v ≤ p || 4096 < v then 0 else stopCount n x j v (k + 1)
+    if v ≤ p || 65536 < v then 0 else stopCount n x j v (k + 1)
 -- the first stop from i on that is behind column c, 0 if there is none
 def laterStop : Nat → List UInt8 → UInt64 → UInt64 → UInt64
   | 0, x, i, c => 0

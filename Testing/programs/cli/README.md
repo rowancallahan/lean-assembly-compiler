@@ -36,7 +36,7 @@ Each of them equals the real program in the fuzzing (`tsort` and `diff`: as righ
 | `diff` | `-e`, `-f`, `-u`, `-U N`, `-q`; `-a -d` change nothing | full: the output is a way from the first file to the second, and a shortest one if there is one with up to 2000 changed lines | see below |
 | `dirname` | `NAME` | full | |
 | `echo` | | full | `-n` is a word (POSIX leaves it open) |
-| `expand` | `-t TABLIST` | full | stops up to 4096 |
+| `expand` | `-t TABLIST` | full | stops up to 65536 |
 | `expr` | `[--] EXPRESSION`: `\| &`, comparisons, `+ -`, `* / %`, `( )` | full | no `:`; numbers of 64 bits, beyond them status 3; `+ WORD` is not GNU's quoting |
 | `false`, `true` | | full | |
 | `fold` | `-b -s -w` | full | |

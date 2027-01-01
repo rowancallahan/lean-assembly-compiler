@@ -19,7 +19,10 @@ def num(k, low, high):
     v = o[k]
     if not v.isdigit() or not low <= int(v) <= high: sys.exit(1)
     return int(v)
+neg = o["v"][:1] == b"-"
+if neg: o["v"] = o["v"][1:]
 w, v, i, l = num("w", 1, 4096), num("v", 0, 2 ** 40), num("i", 0, 2 ** 30), num("l", 1, 2 ** 30)
+if neg: v = -v
 def bre(p):  # a basic regular expression as Python's; no backslash, no group
     if b"\\" in p: sys.exit(1)
     out, i = b"", 0
@@ -44,7 +47,7 @@ for line in lines:
     kind = o[section]; blank = 0 if line else blank + 1
     if kind == b"a" and (line or blank >= l) or kind == b"t" and line or kind[:1] == b"p" and pats[section].search(line):
         s = b"%d" % k
-        s = s.rjust(w) if o["n"] == b"rn" else s.ljust(w) if o["n"] == b"ln" else s.rjust(w, b"0")
+        s = s.rjust(w) if o["n"] == b"rn" else s.ljust(w) if o["n"] == b"ln" else b"%0*d" % (w, k)
         out.append(s + o["s"] + line); k += i; blank = 0
     else: out.append(line)
 sys.stdout.buffer.write(b"".join(x + b"\n" for x in out))

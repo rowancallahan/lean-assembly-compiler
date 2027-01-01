@@ -10,12 +10,12 @@ termination_by l => l.length
 decreasing_by
   · simp
   · simp; exact Nat.lt_succ_of_le (List.dropWhile_suffix _).length_le
-/-- the number an item says; 5000 stands for all above 4096 -/
-def valueFrom (v : Nat) (l : List UInt8) : Nat := l.foldl (fun v b => if 4096 < v * 10 + (b.toNat - 48) then 5000 else v * 10 + (b.toNat - 48)) v
-/-- all items are numbers, ascending from above `p`, none above 4096 -/
+/-- the number an item says; 65537 stands for all above 65536 -/
+def valueFrom (v : Nat) (l : List UInt8) : Nat := l.foldl (fun v b => if 65536 < v * 10 + (b.toNat - 48) then 65537 else v * 10 + (b.toNat - 48)) v
+/-- all items are numbers, ascending from above `p`, none above 65536 -/
 def readStops (p : Nat) : List (List UInt8) → Option (List Nat)
   | [] => some []
-  | a :: t => if a.all isDig ∧ p < valueFrom 0 a ∧ valueFrom 0 a ≤ 4096 then (readStops (valueFrom 0 a) t).map (valueFrom 0 a :: ·) else none
+  | a :: t => if a.all isDig ∧ p < valueFrom 0 a ∧ valueFrom 0 a ≤ 65536 then (readStops (valueFrom 0 a) t).map (valueFrom 0 a :: ·) else none
 /-- the stops of a `-t` value: at least one number -/
 def tabsOf (a : List UInt8) : Option (List Nat) := (readStops 0 (items a)).filter fun s => s ≠ []
 /-- the next stop behind column `c`: one number stands for all its multiples -/
@@ -79,8 +79,8 @@ theorem itemEnd_eq (l : List UInt8) : ∀ (n : Nat) (x : List UInt8) (i e : UInt
         exact one.join k1
       · rw [if_neg q, List.takeWhile_cons_of_neg q, List.dropWhile_cons_of_neg q]
         exact ⟨Seg.none h.1.le.2.2 (by have := h.1.le; omega), h⟩
-theorem itemValue_eq (l : List UInt8) : ∀ (n : Nat) (x : List UInt8) (i j v : UInt64), Seg x i j l → l.all isDig → l.length ≤ n → v.toNat ≤ 5000 →
-    (itemValue n x i j v).toNat = valueFrom v.toNat l ∧ valueFrom v.toNat l ≤ 5000 := by
+theorem itemValue_eq (l : List UInt8) : ∀ (n : Nat) (x : List UInt8) (i j v : UInt64), Seg x i j l → l.all isDig → l.length ≤ n → v.toNat ≤ 65537 →
+    (itemValue n x i j v).toNat = valueFrom v.toNat l ∧ valueFrom v.toNat l ≤ 65537 := by
   induction l with
   | nil => intro n x i j v h _ _ hv; cases n <;> simp [itemValue, h.nil, valueFrom, hv]
   | cons b l ih =>
@@ -96,13 +96,13 @@ theorem itemValue_eq (l : List UInt8) : ∀ (n : Nat) (x : List UInt8) (i j v : 
         have s : (b.toUInt64 - 48).toNat = b.toNat - 48 := by
           rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.2 (by simp; omega))]; simp
         rw [UInt64.toNat_add, UInt64.toNat_mul, s]; simp only [UInt64.reduceToNat]; omega
-      have e2 : (if 4096 < v * 10 + (b.toUInt64 - 48) then 5000 else v * 10 + (b.toUInt64 - 48)).toNat
-          = if 4096 < v.toNat * 10 + (b.toNat - 48) then 5000 else v.toNat * 10 + (b.toNat - 48) := by
-        have c : (4096 < v * 10 + (b.toUInt64 - 48)) ↔ 4096 < v.toNat * 10 + (b.toNat - 48) := by rw [lt64, e1]; rfl
-        by_cases q : 4096 < v.toNat * 10 + (b.toNat - 48)
+      have e2 : (if 65536 < v * 10 + (b.toUInt64 - 48) then 65537 else v * 10 + (b.toUInt64 - 48)).toNat
+          = if 65536 < v.toNat * 10 + (b.toNat - 48) then 65537 else v.toNat * 10 + (b.toNat - 48) := by
+        have c : (65536 < v * 10 + (b.toUInt64 - 48)) ↔ 65536 < v.toNat * 10 + (b.toNat - 48) := by rw [lt64, e1]; rfl
+        by_cases q : 65536 < v.toNat * 10 + (b.toNat - 48)
         · rw [if_pos (c.2 q), if_pos q]; rfl
         · rw [if_neg (fun r => q (c.1 r)), if_neg q, e1]
-      have := ih n x _ j (if 4096 < v * 10 + (b.toUInt64 - 48) then 5000 else v * 10 + (b.toUInt64 - 48)) h3 hd.2 (by simpa using hn) (by rw [e2]; split <;> omega)
+      have := ih n x _ j (if 65536 < v * 10 + (b.toUInt64 - 48) then 65537 else v * 10 + (b.toUInt64 - 48)) h3 hd.2 (by simpa using hn) (by rw [e2]; split <;> omega)
       rw [e2] at this
       rw [itemValue, if_pos h1, h2]; exact this
 /-- one item is a number if its digits reach to the next comma or blank -/
@@ -195,7 +195,7 @@ theorem stopCount_bad (n : Nat) (x : List UInt8) (j e p k : UInt64) (c : UInt8) 
     rw [stopCount]
     simp only [a, b, g1, beq_self_eq_true, if_true]
     rw [if_neg (by simpa using g2)]
-theorem stopCount_eq (x : List UInt8) (e : UInt64) : ∀ (n : Nat) (i p k : UInt64) (l : List UInt8), Str x i e l → l.length < n → p.toNat ≤ 4096 → k.toNat + l.length < 2 ^ 33 →
+theorem stopCount_eq (x : List UInt8) (e : UInt64) : ∀ (n : Nat) (i p k : UInt64) (l : List UInt8), Str x i e l → l.length < n → p.toNat ≤ 65536 → k.toNat + l.length < 2 ^ 33 →
     match readStops p.toNat (items l) with
     | some s => (stopCount n x i p k).toNat = k.toNat + s.length
     | none => stopCount n x i p k = 0 := by
@@ -216,10 +216,10 @@ theorem stopCount_eq (x : List UInt8) (e : UInt64) : ∀ (n : Nat) (i p k : UInt
         have v := itemValue_eq a (len' x) x q j 0 k1 ad k1.fuel (by decide)
         simp only [UInt64.toNat_zero] at v
         have c1 : (itemValue (len' x) x q j 0 ≤ p) ↔ ¬ p.toNat < valueFrom 0 a := by rw [UInt64.le_iff_toNat_le, v.1]; omega
-        have c2 : (4096 < itemValue (len' x) x q j 0) ↔ ¬ valueFrom 0 a ≤ 4096 := by
+        have c2 : (65536 < itemValue (len' x) x q j 0) ↔ ¬ valueFrom 0 a ≤ 65536 := by
           rw [lt64, v.1]; simp only [UInt64.reduceToNat]; omega
         rw [if_neg (show ¬ (j == q) = true by simpa using Ne.symm k3)]
-        by_cases good : p.toNat < valueFrom 0 a ∧ valueFrom 0 a ≤ 4096
+        by_cases good : p.toNat < valueFrom 0 a ∧ valueFrom 0 a ≤ 65536
         · rw [if_pos ⟨ad, good⟩, if_neg (by simp only [Bool.or_eq_true, decide_eq_true_eq, c1, c2]; omega)]
           have := ih j (itemValue (len' x) x q j 0) (k + 1) r k2 (by omega) (by rw [v.1]; omega) (by rw [num_succ k (by omega)]; omega)
           rw [v.1, num_succ k (by omega)] at this
@@ -266,8 +266,8 @@ theorem laterStop_eq (x : List UInt8) (e : UInt64) : ∀ (n : Nat) (i c : UInt64
           · rw [if_neg (fun z => w (c1.1 z)), List.find?_cons_of_neg (by simpa using w)]
             exact ih j c _ r t k2 (by omega) hr
       · simp at hs
-/-- the stops are ascending numbers between 1 and 4096 -/
-theorem readStops_good (l : List (List UInt8)) : ∀ p s, readStops p l = some s → ∀ v ∈ s, p < v ∧ v ≤ 4096 := by
+/-- the stops are ascending numbers between 1 and 65536 -/
+theorem readStops_good (l : List (List UInt8)) : ∀ p s, readStops p l = some s → ∀ v ∈ s, p < v ∧ v ≤ 65536 := by
   induction l with
   | nil => intro p s h v hv; simp [readStops] at h; subst h; simp at hv
   | cons a l ih =>
@@ -285,10 +285,10 @@ theorem readStops_good (l : List (List UInt8)) : ∀ p s, readStops p l = some s
     · simp at h
 /-- what `t` and `p` of a program say about the stops `s` -/
 def Stops (x : List UInt8) (t p : UInt64) (s : List Nat) : Prop :=
-  (∃ n, s = [n] ∧ t.toNat = n ∧ 0 < n ∧ n ≤ 4096) ∨
-  (t = 0 ∧ 0 < p.toNat ∧ s.length ≠ 1 ∧ (∀ v ∈ s, v ≤ 4096) ∧ ∃ e l, Str x p e l ∧ readStops 0 (items l) = some s)
+  (∃ n, s = [n] ∧ t.toNat = n ∧ 0 < n ∧ n ≤ 65536) ∨
+  (t = 0 ∧ 0 < p.toNat ∧ s.length ≠ 1 ∧ (∀ v ∈ s, v ≤ 65536) ∧ ∃ e l, Str x p e l ∧ readStops 0 (items l) = some s)
 theorem stopAfter_eq {x t p s} (h : Stops x t p s) (c : UInt64) (hc : c.toNat < 2 ^ 60) :
-    (stopAfter x t p c).toNat = (stopOf s c.toNat).getD 0 ∧ ∀ v, stopOf s c.toNat = some v → c.toNat < v ∧ v ≤ c.toNat + 4096 := by
+    (stopAfter x t p c).toNat = (stopOf s c.toNat).getD 0 ∧ ∀ v, stopOf s c.toNat = some v → c.toNat < v ∧ v ≤ c.toNat + 65536 := by
   rcases h with ⟨n, rfl, e, n0, n1⟩ | ⟨rfl, p0, one, le, e, l, h, hs⟩
   · have tz : ¬ t = 0 := fun q => by subst q; simp at e; omega
     have hm : (c % t).toNat = c.toNat % n := by rw [UInt64.toNat_mod, e]

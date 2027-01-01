@@ -7,4 +7,4 @@ Theorem: `unexpand_correct`. Page read up to APPLICATION USAGE.
 - DONE file operands (launcher, not proved; check.py `unexpand a`, fuzz_launcher.py).
 - DONE 1.4 STDERR: one line for a refusal (launcher; check.py `unexpand -Z`). It does not say why.
 - DONE unreadable stdin: message, >0 (launcher; check.py `unexpand <&-`).
-- PURPOSE N up to 4096; input up to 1 MiB; C locale.
+- PURPOSE N up to 65536; input up to 1 MiB; C locale.

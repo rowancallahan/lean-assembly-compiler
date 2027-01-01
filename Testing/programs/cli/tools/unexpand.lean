@@ -22,7 +22,7 @@ def tabsTo : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → 
   | 0, x, t, p, c, d, o => o
   | n + 1, x, t, p, c, d, o =>
     let s : UInt64 := stopAfter x t p c
-    if s != 0 && s ≤ d then tabsTo n x t p s d (put o 9) else fill 4096 x (d - c) 32 o
+    if s != 0 && s ≤ d then tabsTo n x t p s d (put o 9) else fill 65536 x (d - c) 32 o
 -- the blanks i .. j - 1, from column c to column d; w is 2 at the start of a line
 def blanks (x : List UInt8) (t p w i j c d : UInt64) (o : List UInt8) : List UInt8 :=
   let s : UInt64 := stopAfter x t p c
