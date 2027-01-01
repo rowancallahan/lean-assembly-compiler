@@ -34,7 +34,7 @@ def main(out, files, lean_side=None, in_kernel=False):
     gen = open(out + "/Gen.out").read() + "\nend User\n"
     if in_kernel:
         table = re.search(r"^theorem correct \(read : ExprSpec\.emitXs src = \.ok (.*)\) : Trial\.CodeComputes src (\S+) :=$", gen, re.M)
-        a = re.search(r"^  Rfl\.correct (.*) src (holds_\d+ same_\d+ \(by decide\)) read$", gen, re.M)
+        a = re.search(r"^  Rfl\.correct (.*) src (\S+ same_\d+ \(by decide\)) read$", gen, re.M)
         args = a[1] + " " + a[2]
         gen = gen.replace("import Sound\n", "import Sound\nimport Text\n").removesuffix("\nend User\n") + (
             f'\nrfl_text txt "{out}/text.nano" {table[1]}\n'
