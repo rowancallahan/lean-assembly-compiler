@@ -53,3 +53,7 @@ btrfs can be run as C in the box one day, but hardly be proved. Linux's file sys
 4. Snapshots: the old tree stays and can be looked at; nearly free with copy on write.
 5. Who owns a file: rights of programs only, or users as well, as POSIX has them?
 6. Capitals and small letters: different (POSIX) or the same (FAT)?
+
+## 7. CHANGE LATER (the owner asked to be reminded, 2027-01-01)
+For now a C program such as `vi` gets its file **whole**: the C library reads it into memory when it is opened and replaces it in one step when it is saved. To be changed when the real file system is chosen, or when programs can talk to each other, whichever is first: then a program asks the file manager for parts. Limits until then: a file has to fit into the program's memory; two programs cannot share a file that changes.
+**Remind the owner** when they bring their decision on the file system, and when processes and messages are begun.
