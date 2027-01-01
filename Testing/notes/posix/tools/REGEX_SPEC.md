@@ -7,7 +7,7 @@ Nothing is known to give a wrong answer. Missing, and refused with a message:
 
 Repaired: a group inside a repeated group forgets an earlier round (9.3.6). `echo aba | sed -E 's/(a(b)?)+/[\1|\2]/'` gives `[a|]`; GNU gives `[a|b]`.
 
-## To read: 211 lines
+## To read: about 220 lines
 | lines | what they say |
 |---|---|
 | `proofs/Fits.lean` 4-12 `Pat` | A pattern is: nothing, the empty text, one byte of a set, a condition on a place, a group mark, one after the other, either, or `lo` to `hi` times. |
@@ -18,8 +18,8 @@ Repaired: a group inside a repeated group forgets an earlier round (9.3.6). `ech
 | `proofs/Reading.lean` 4-17 | Basic, extended or plain; word bytes; `-i`; start and end of the line. |
 | 20-60 | `[ ]`: single characters, `[.c.]`, `[=c=]`, ranges, classes, where `-` and `]` may stand. |
 | 63-128 | The signs; `\{N,M\}`; what a backslash means. |
-| 131-150 `sign'` | Which character is special where (`*`, `^`, `$`, `(`, `|`, `+`, `?`, `{`). |
-| 153-168 `readPat`, `patternOf` | Signs are put together: a repetition binds to the last one, then sequence, then `|`; a newline is `|`. |
+| 131-157 `sign'` | Which character is special where (`*`, `^`, `$`, `(`, `|`, `+`, `?`, `{`). |
+| 159-174 `readPat`, `patternOf` | Signs are put together: a repetition binds to the last one, then sequence, then `|`; a newline is `|`. |
 | `proofs/grep.lean` `framed` (3 lines) | `-x`: start, pattern, end; `-w`: no word byte before or after. |
 
 ## Ten examples (lines in, lines out; ours and GNU agree)
