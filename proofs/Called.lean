@@ -18,12 +18,14 @@ theorem at_back : behind Code.back = backCode ++ (behind Code.back).drop backCod
 theorem at_204 : behind 204 = code204 ++ (behind 204).drop code204.length := by decide +kernel
 /-- **why the base stops behind a program**: it may fail on this input (`poor`), or it gives nothing (proofs/Gives.lean: only the one for the page tables can do that, and it runs at the start) -/
 def Fails [P : Progs] (r : List UInt8) (m : Mem) : Prop := (nat4 r 12 = 3) ∧ ((P.poor (nat4 r 0) (slice (view m) 0 (nat4 r 4))) ∨ (P.sem (nat4 r 0) (slice (view m) 0 (nat4 r 4)) = []))
+/-- the order that the base has taken last: the 16 bytes before the place of the next one say `run program k on the first n bytes` -/
+def Order (m : Mem) (k n : Nat) : Prop := let q := slice m ((ld8 m Code.V).toNat - 16) 16; (nat4 q 12 = 3) ∧ (nat4 q 0 = k) ∧ (nat4 q 4 = n)
 /-- what is to show for one record of kind 3: as `Done`; or it was `sys` that ran, and the records of its output come next -/
-def Did (r : List UInt8) (p : Nat) (m : Mem) (l : List Ins) (c : Cpu) : Prop := (Done r p m l c) ∨ ((l = behind Code.stop) ∧ (Own m c.mem) ∧ (Fails r m) ∧ (view c.mem = view m)) ∨
+def Did (r : List UInt8) (p : Nat) (m : Mem) (l : List Ins) (c : Cpu) : Prop := (Done r p m l c) ∨ ((l = behind Code.stop) ∧ (Own m c.mem) ∧ (Fails r m) ∧ (view c.mem = view m) ∧ (Order c.mem (nat4 r 0) (nat4 r 4))) ∨
   ((l = behind Code.loop) ∧ (nat4 r 0 = 0) ∧ (At (Sys.m (slice (view m) 0 (nat4 r 4))) Code.REC c) ∧ (Own m c.mem) ∧
     (∀ (d : Nat → Nat → List UInt8) (x : List UInt8), Sys.Obey (nat4 r 12) (nat4 r 0) (nat4 r 4) (nat4 r 8) ⟨view m, d, x⟩ ⟨view c.mem, d, slice (view m) 0 (nat4 r 4)⟩))
 theorem halts {r p m c} (o : Own m c.mem) (w : Odd r) : Leads (Did r p m) (behind Code.stop) c := .now (.inl (.inl ⟨rfl, o, w⟩))
-theorem fails {r p m c} (o : Own m c.mem) (w : Fails r m) (v : view c.mem = view m) : Leads (Did r p m) (behind Code.stop) c := .now (.inr (.inl ⟨rfl, o, w, v⟩))
+theorem fails {r p m c} (o : Own m c.mem) (w : Fails r m) (v : view c.mem = view m) (u : Order c.mem (nat4 r 0) (nat4 r 4)) : Leads (Did r p m) (behind Code.stop) c := .now (.inr (.inl ⟨rfl, o, w, v, u⟩))
 theorem num_WORK : WORK = 2164260864 := rfl
 /-- the bytes of a length -/
 theorem word_byte (n i : Nat) (hn : n < 18446744073709551616) (hi : i < 8) : (word (UInt64.ofNat n)).getD i 0 = (n / 256 ^ i).toUInt8 := by
@@ -36,9 +38,16 @@ theorem At.keep {r p c c'} (h : At r p c) (e : ∀ (i : Nat), (i < Code.V + 8 �
   exact ⟨by rw [← p1]; exact ld_congr fun i h1 h2 => e i (by nums at h1 h2 ⊢; omega), by rw [← p2]; exact ld_congr fun i h1 h2 => e i (by nums at h1 h2 ⊢; omega), lo, hi, by rw [← R]; simp only [R]; refine (slice_congr fun i h1 h2 => e i (by omega)).trans R, fun k hk => by rw [← tb k hk]; exact ld_congr fun i h1 h2 => e i (by nums at h1 h2 ⊢; omega)⟩
 theorem slice_view (m : Mem) (n : Nat) : slice (view m) 0 n = slice m Code.W n := by unfold slice view; simp only [Nat.zero_add]
 /-- from the return of the program on -/
-theorem back_ok {r p m c c'} (h : Got r p m c) (k : nat4 r 12 = 3) (lt : nat4 r 0 < 6) (le : nat4 r 4 ≤ 1048576) (c1 : Cpu) (m1 : c1.mem = write c.mem (Code.V + 8) (word (c.reg 8)))
+theorem order_of {r p m c} {m' : Mem} (h : Got r p m c) (start : Code.REC ≤ p) (k : nat4 r 12 = 3) (e : ∀ (i : Nat), (Code.REC ≤ i ∧ i < Code.REC + 2097152) ∨ (Code.V ≤ i ∧ i < Code.V + 8) → m' i = c.mem i) : Order m' (nat4 r 0) (nat4 r 4) := by
+  have A := h.at'; have lo := A.lo; have hi := A.hi; have pt := A.ptr; nums at lo hi pt; unfold Order; nums at e
+  have q : ld8 m' 2159017984 = UInt64.ofNat (p + 16) := by rw [← pt]; exact ld_congr fun i h1 h2 => e i (by omega)
+  have t : (ld8 m' 2159017984).toNat - 16 = p := by rw [q, UInt64.toNat_ofNat']; omega
+  have b : slice m' p 16 = r.take 16 := by
+    rw [← h.here]; refine slice_congr fun i h1 h2 => e i (.inl ?_); nums at start; omega
+  nums; rw [t, b]; exact ⟨(nat4_take _ _ (by omega)).trans k, nat4_take _ _ (by omega), nat4_take _ _ (by omega)⟩
+theorem back_ok {r p m c c'} (h : Got r p m c) (start : Code.REC ≤ p) (k : nat4 r 12 = 3) (lt : nat4 r 0 < 6) (le : nat4 r 4 ≤ 1048576) (c1 : Cpu) (m1 : c1.mem = write c.mem (Code.V + 8) (word (c.reg 8)))
     (R : Ran (nat4 r 0) (nat4 r 4) (if nat4 r 0 = 0 then Code.REC else Code.W + 2097152) c1 c') : Leads (Did r p m) (behind Code.back) c' := by
-  obtain ⟨A, M, O, a, b, n, _, nx, ba, _⟩ := h
+  have h' := h; obtain ⟨A, M, O, a, b, n, _, nx, ba, _⟩ := h
   have la := nat4_lt r 0
   have ek : ∀ (i : Nat), (i < Code.V + 8 ∨ Code.V + 16 ≤ i) → c1.mem i = c.mem i := fun i hi => by rw [m1]; exact write_off _ _ _ _ (by rw [word_len]; omega)
   have inp : slice c1.mem Code.W (nat4 r 4) = slice (view m) 0 (nat4 r 4) := by rw [slice_congr fun i h1 h2 => ek i (by nums at h1 ⊢; omega), ← slice_view, M]
@@ -49,8 +58,9 @@ theorem back_ok {r p m c c'} (h : Got r p m c) (k : nat4 r 12 = 3) (lt : nat4 r 
     have o : Own m c'.mem := fun i hi => by nums at hi; rw [(R.1 st).2 i (by rw [num_WORK]; omega), ek i (by nums; omega)]; exact O i (by nums; omega)
     have w : Fails r m := by unfold Fails; rw [← inp]; exact ⟨k, (R.1 st).1⟩
     have v : view c'.mem = view m := by rw [← M]; funext i; unfold view; nums; rw [(R.1 st).2 _ (by nums; omega), ek _ (by nums; omega)]
-    walk [st]; refine ⟨fun _ => ⟨by decide +kernel, ?_⟩, fun _ => ⟨by decide +kernel, fails o w v⟩⟩
-    rw [at_204]; apply does; unfold code204; walk [st]; exact ⟨by decide +kernel, fails o w v⟩
+    have u : Order c'.mem (nat4 r 0) (nat4 r 4) := order_of h' start k fun i hi => by nums at hi; rw [(R.1 st).2 _ (by rw [num_WORK]; omega), ek _ (by nums; omega)]
+    walk [st]; refine ⟨fun _ => ⟨by decide +kernel, ?_⟩, fun _ => ⟨by decide +kernel, fails o w v u⟩⟩
+    rw [at_204]; apply does; unfold code204; walk [st]; exact ⟨by decide +kernel, fails o w v u⟩
   obtain ⟨sm, n6, mm⟩ := R.2 st; rw [inp] at sm n6 mm
   have small : (P.sem (nat4 r 0) (slice (view m) 0 (nat4 r 4))).length ≤ (if nat4 r 0 = 0 then 2097152 else 16777216) := by
     split
@@ -68,10 +78,13 @@ theorem back_ok {r p m c c'} (h : Got r p m c) (k : nat4 r 12 = 3) (lt : nat4 r 
     walk [st, h8, z8, z]; refine ⟨by decide +kernel, ?_⟩
     rw [at_204]; apply does; unfold code204; walk [st]
     have new : ∀ (v : UInt64) (i : Nat), (i < 2159017984 ∨ (2159017992 ≤ i ∧ i < 2159018200) ∨ 2159018208 ≤ i) → write (write c'.mem 2159017984 (word 2155872256)) 2159018200 (word v) i = c'.mem i := fun v i hi => by rw [write_off _ _ _ _ (by rw [word_len]; omega), write_off _ _ _ _ (by rw [word_len]; omega)]
-    refine ⟨fun e0 => ⟨by decide +kernel, fails (fun i hi => by nums at hi; rw [← O i (by nums; omega)]; dsimp only; rw [mm i (by omega), write_off _ _ _ _ (by omega), ek i (by nums; omega)]) ⟨k, .inr ?_⟩ ?_⟩, fun _ => ⟨by decide +kernel, .now (.inr (.inr ⟨rfl, z, ⟨?_, ?_, Nat.le_refl _, ?_, ?_, fun q hq => ?_⟩, fun i hi => ?_, fun d x => .inr (.inr (.inl ⟨k, z, rfl, ?_, rfl⟩))⟩))⟩⟩
+    refine ⟨fun e0 => ⟨by decide +kernel, fails (fun i hi => by nums at hi; rw [← O i (by nums; omega)]; dsimp only; rw [mm i (by omega), write_off _ _ _ _ (by omega), ek i (by nums; omega)]) ⟨k, .inr ?_⟩ ?_ ?_⟩, fun _ => ⟨by decide +kernel, .now (.inr (.inr ⟨rfl, z, ⟨?_, ?_, Nat.le_refl _, ?_, ?_, fun q hq => ?_⟩, fun i hi => ?_, fun d x => .inr (.inr (.inl ⟨k, z, rfl, ?_, rfl⟩))⟩))⟩⟩
     · rw [ho]; have e0 : c'.reg 6 = 0 := e0
       rw [n6] at e0; have e0 := congrArg UInt64.toNat e0; simp at e0; exact List.eq_nil_of_length_eq_zero (by omega)
     · dsimp only; rw [← M]; funext i; unfold view; nums; rw [mm _ (by omega), write_off _ _ _ _ (by omega), ek _ (by nums; omega)]
+    · have e0 : c'.reg 6 = 0 := e0
+      rw [n6] at e0; have e0 := congrArg UInt64.toNat e0; simp at e0
+      exact order_of h' start k fun i hi => by nums at hi; dsimp only; rw [mm _ (by omega), write_off _ _ _ _ (by omega), ek _ (by nums; omega)]
     all_goals try dsimp only
     · nums; rw [ld_other' _ _ _ _ (by omega), ld_same]; rfl
     · nums; rw [ld_same, n6, so]; simp
@@ -100,7 +113,7 @@ theorem back_ok {r p m c c'} (h : Got r p m c) (k : nat4 r 12 = 3) (lt : nat4 r 
     · rw [← M]; unfold view; unfold Sys.CEL at h2; nums; try dsimp only
       rw [new _ (by omega), mm _ (by omega), write_off _ _ _ _ (by omega), ek _ (by nums; omega)]
 /-- **record 3** -/
-theorem run_ok {r p m c} (h : Got r p m c) (k : nat4 r 12 = 3) : Leads (Did r p m) (behind Code.run) c := by
+theorem run_ok {r p m c} (h : Got r p m c) (start : Code.REC ≤ p) (k : nat4 r 12 = 3) : Leads (Did r p m) (behind Code.run) c := by
   have h' := h; obtain ⟨A, M, O, a, b, n, _, nx, ba, _⟩ := h'
   rw [at_run]; apply does; unfold runCode
   have e8 : nat4 r 0 < 6 → ((2147500032 : UInt64) + c.reg 8 <<< 3).toNat = 2147500032 + 8 * nat4 r 0 := fun h => by
@@ -116,7 +129,7 @@ theorem run_ok {r p m c} (h : Got r p m c) (k : nat4 r 12 = 3) : Leads (Did r p 
     intro c1 m1 r9 r7 r6 r2 r4 r8
     rw [at_203]; apply does; unfold code203; walk []
     refine .run (nat4 r 0) (nat4 r 4) (if nat4 r 0 = 0 then Code.REC else Code.W + 2097152) lt (by omega) (by exact r9) (by exact r7) (by show c1.reg 6 = _; rw [r6]; exact ofNat_nat _ _ b) (by exact r2) (by exact r4) (by exact r8) rfl rfl fun c' R => ?_
-    exact back_ok h k lt (by omega) _ (by exact m1) R
+    exact back_ok h start k lt (by omega) _ (by exact m1) R
   have tb' : ld8 (write c.mem 2159017992 (word (c.reg 8))) (2147500032 + 8 * nat4 r 0) = P.at' (nat4 r 0) := by rw [ld_other' _ _ _ _ (by omega)]; exact tb
   have z8 : (c.reg 8 = 0) = (nat4 r 0 = 0) := propext ⟨fun e => by rw [← a, e]; rfl, fun e => UInt64.toNat_inj.1 (by rw [a, e]; rfl)⟩
   apply does; unfold startCode; rw [num_WORK]
@@ -134,6 +147,6 @@ theorem run_ok {r p m c} (h : Got r p m c) (k : nat4 r 12 = 3) : Leads (Did r p 
 theorem does_these {r p c} (h : At r p c) (k : nat4 r 12 = 1 ∨ nat4 r 12 = 2 ∨ nat4 r 12 = 3 ∨ (nat4 r 12 = 11 ∧ nat4 r 8 % 8 = 0)) : Leads (Did r p c.mem) (behind Code.loop) c := by
   by_cases k3 : nat4 r 12 = 3
   · refine reads h (fun _ c' e => halts (fun i _ => by rw [e]) (.inl (by assumption))) fun c' lr g => ?_
-    exact picks 3 Code.run (g.k.trans k3) (by decide +kernel) _ (by decide) rfl fun z => run_ok ⟨g.at'.move fun _ _ => rfl, g.mem, g.own, g.a, g.b, g.n, g.k, g.next, g.base, g.here, g.keep⟩ k3
+    exact picks 3 Code.run (g.k.trans k3) (by decide +kernel) _ (by decide) rfl fun z => run_ok ⟨g.at'.move fun _ _ => rfl, g.mem, g.own, g.a, g.b, g.n, g.k, g.next, g.base, g.here, g.keep⟩ h.lo k3
   · exact (does_record h (by omega)).mono fun _ _ d => .inl d
 end Sand

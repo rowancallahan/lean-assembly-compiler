@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import Joined
-import Line86
+import Hits
 import Deal
 /-! # The sandbox in one statement
 `Believed`: everything that is not proved, each line marked. `Promises`: what follows. The machine is Kraken's x86-64 with its disks; `N k` is what step `k` may do, with all that comes from outside in it: a key, the clock, what the firmware answers.
@@ -45,19 +45,12 @@ structure Believed (P : X → State MachineData → State MachineData) (phys : N
 /-- a run of `n` steps from the start; `∀ n`: one without an end -/
 def Run (N : Nat → Real → Real → Prop) (s : X86KState) (d : Disks) (n : Nat) (p : Nat → Real) : Prop := (p 0 = ⟨s, d⟩) ∧ (∀ (k : Nat), k < n → N k (p k) (p (k + 1)))
 /-- at `r` the base is at the head of its loop, and the memory of `sys` is that of the state `t`, reached from the start `b` -/
-def Stands (b t : Sys.State) (r : Real) : Prop := ∃ (c : Cpu), (Turn b t r.disks c) ∧ (Is r.cpu (behind _root_.Code.loop) c)
+def Stands (b t : Sys.State) (r : Real) : Prop := ∃ (c : Cpu), (Turn b t r.disks c) ∧ (Is r.cpu (behind Code.loop) c)
 /-- process `j` is about to go on, with the memory and the disks of `v` -/
 def Enters (j : Nat) (v : Sys.State) (r : Real) : Prop := (pcOf r.cpu = B.boss) ∧ (Question (PRC j) (TAB j) (cpuOf r.cpu)) ∧ (v.mem = view (memOf r.cpu)) ∧ (v.disk = r.disks)
 /-! What may go wrong outside of us, each with the step `i` of the run at which one sees it -/
-/-- at step `i` the base calls the firmware, which is to come back to the label `l` -/
-def Call (p : Nat → Real) (i l : Nat) : Prop := (pcOf (p i).cpu = B.gate) ∧ (rg (p i).cpu.core.data 15 = place l)
-/-- the firmware has answered the order to read or write a block with an error; or the disk is in the old IDE mode, where nothing is written, because the firmware's driver may not see its errors -/
-def Failed (p : Nat → Real) (m e : Nat) : Prop := ∃ (i : Nat), (m ≤ i) ∧ (i < e) ∧ (((pcOf (p i).cpu = B.gate) ∧ (∃ (k : Nat), rg (p i).cpu.core.data 0 = B.firm.read k ∨ rg (p i).cpu.core.data 0 = B.firm.write k) ∧ (rg (p (i + 1)).cpu.core.data 0 ≠ 0)) ∨
-  ((Call p i 236) ∧ (ld8 (memOf (p (i + 1)).cpu) (_root_.Code.V + 12352) = 0x42b526d35e948fe3)))
-/-- the firmware does not find disk `d` any more, or finds another one in its place -/
-def Gone (p : Nat → Real) (d m e : Nat) : Prop := ∃ (i : Nat), (m ≤ i) ∧ (i < e) ∧ (Call p i 267 ∨ Call p i 268) ∧ ¬ ((rg (p (i + 1)).cpu.core.data 0 = 0) ∧ (ld8 (memOf (p (i + 1)).cpu) (_root_.Code.V + 12288) = B.firm.this d))
-/-- a program of nano has begun, and needs more memory for its input than there is -/
-def Full (comp : Nat → CompiledA) (p : Nat → Real) (m e : Nat) : Prop := ∃ (i k : Nat), (m ≤ i) ∧ (i < e) ∧ (k < 6) ∧ (pcOf (p i).cpu = Pr.at' k) ∧ (_root_.Code.TOP - WORK < memoryNeeded (comp k) (Base.slice (memOf (p i).cpu) _root_.Code.W (rg (p i).cpu.core.data 6).toNat))
+/-- `Failed`, `Gone`: see Hits.lean. Here: the machine has stopped, and its last order was: run program `k` of nano on these `n` bytes (`Order`, proofs/Called.lean); and the program gives up on them: it needs more memory than there is, or a list in it gets too long (`semOf`, nano's) -/
+def Full (src : Nat → List UInt8) (comp : Nat → CompiledA) (r : Real) : Prop := ∃ (k n : Nat), (k < 6) ∧ (n ≤ 1048576) ∧ (Order (memOf r.cpu) k n) ∧ (semOf (src k) (comp k) (Base.slice (view (memOf r.cpu)) 0 n) = none)
 /-- the directory, or the volume's table on the way through it, is too long: 1938 sectors were read, and the program was not found yet -/
 def Long (p : Nat → Real) (m e : Nat) : Prop := ∃ (l : List Nat), (l.Nodup) ∧ (1938 ≤ l.length) ∧ (∀ i ∈ l, (m ≤ i) ∧ (i < e) ∧ (pcOf (p i).cpu = B.gate) ∧ (∃ (k : Nat), rg (p i).cpu.core.data 0 = B.firm.read k))
 /-- **process `j` has come back at `s`; so it goes on**: one of these, at a later step -/
@@ -92,7 +85,7 @@ inductive Started (fails gone full long : Prop) (b : Sys.State) (f : List UInt8)
   | begins (v : Sys.State) : Enters 0 v r → (v.disk = t.disk) → Fresh 0 f (Sandbox.input ws) k v → Started fails gone full long b f k ws t r
   | long : long → Ended b r → r.disks = t.disk → Started fails gone full long b f k ws t r
   | stopped : (fails ∨ gone ∨ full) → Bytes.Stopped r → r.disks = t.disk → Started fails gone full long b f k ws t r
-structure Promises (comp : Nat → CompiledA) (N : Nat → Real → Real → Prop) (s : X86KState) : Prop where
+structure Promises (src : Nat → List UInt8) (comp : Nat → CompiledA) (N : Nat → Real → Real → Prop) (s : X86KState) : Prop where
   /-- NEVER: at each step, whatever is typed and whatever a program does: no block changes that the limits on the disk do not give; and the machine does nothing that is not foreseen -/
   never : ∀ (d : Disks) (n : Nat) (p : Nat → Real), Run N s d n p → (letI S : Scope := allowed d; Alive True (p n)) ∧ (Kept d (p n).disks)
   /-- TYPED: until the prompt is back only blocks change that were typed as `w:` -/
@@ -104,10 +97,10 @@ structure Promises (comp : Nat → CompiledA) (N : Nat → Real → Real → Pro
     ∃ (e : Nat), (m ≤ e) ∧ ((e = n) ∨ ((e ≤ n) ∧ (Ended b (p e)))) ∧ (∀ (i : Nat), m ≤ i → i ≤ e → Alike (Sys.shared t k) (n8 t.mem (CEL + 72)) (p i) (q i))
   /-- SERVES: each time a process comes back to `sys`, it gets its answer, in every run in which the firmware comes back from its calls, and the programs to us (the clock sees to that): a run without an end -/
   serves : ∀ (d : Disks) (p : Nat → Real), (∀ (n : Nat), Run N s d n p) → ∀ (m j : Nat) (b t : Sys.State), Sys.Start b → Stands b t (p m) → phase t = 8 → n8 t.mem (CEL + 112) = j →
-    ∃ (e : Nat), (m < e) ∧ (let d' := n8 t.mem (CEL + 72) % 4294967296; Served (Failed p m e) (Gone p d' m e) (Full comp p m e) b d' j t (p e))
+    ∃ (e : Nat), (m < e) ∧ (let d' := n8 t.mem (CEL + 72) % 4294967296; Served (Failed p m e) (Gone p d' m e) (Full src comp (p e)) b d' j t (p e))
   /-- STARTS: if partition 1 has the program that was typed (`Sandbox.program`, spec/Program.lean: a file in its first directory, 1 byte to 1 MiB) and the rights may be given, then it begins -/
   starts : ∀ (d : Disks) (p : Nat → Real), (∀ (n : Nat), Run N s d n p) → ∀ (m : Nat) (b t : Sys.State) (k : Sandbox.Rights) (name : List UInt8) (ws : List (List UInt8)) (f : List UInt8), Typed p m b t k name ws → Given t k → Sandbox.program (Sys.blocks1 t) (Sys.part1 t) name = some f →
-    ∃ (e : Nat), (m < e) ∧ (let d' := n8 t.mem (CEL + 72) % 4294967296; Started (Failed p m e) (Gone p d' m e) (Full comp p m e) (Long p m e) b f k ws t (p e))
+    ∃ (e : Nat), (m < e) ∧ (let d' := n8 t.mem (CEL + 72) % 4294967296; Started (Failed p m e) (Gone p d' m e) (Full src comp (p e)) (Long p m e) b f k ws t (p e))
 /-! ## Three of the five, from what is proved -/
 variable {P : X → State MachineData → State MachineData} {phys : Nat} {src : Nat → List UInt8} {comp : Nat → CompiledA} {N : Nat → Real → Real → Prop} {s : X86KState}
 theorem Believed.next (A : Believed P phys src comp N s) {k : Nat} {r r' : Real} (h : N k r r') : Next r r' := by

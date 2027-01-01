@@ -41,12 +41,12 @@ theorem to_ring {r : List UInt8} {p j : Nat} {c : Cpu} (A : At r p c) (H : Home 
   walk [ba, l1, l2, ad, bo, e1, e2]; refine .now ⟨⟨rfl, rfl, rfl, f _, congrArg (· + F.add) (f _)⟩, ?_⟩
   rw [← g.mem]; funext i; exact write_off _ _ _ _ (by rw [word_len]; nums; omega)
 /-- what comes of a round that began in `t` -/
-inductive Comes [Z : Hist] (D : Nat) (s t : Sys.State) (d' : Disks) (l' : List Ins) (c' : Cpu) : Prop
+inductive Comes [Z : Hist] (L : Prop) (D : Nat) (s t : Sys.State) (d' : Disks) (l' : List Ins) (c' : Cpu) : Prop
   /-- process `j` is about to go on; `o`: the records before that -/
-  | ring (j : Nat) (o r : List UInt8) (l : List Files.Order) : j < 4 → AtRing j l' c' → Sys.m t.next = o ++ r → o.length % 16 = 0 → (nat4 r 12 = 9 ∧ nat4 r 0 = Sys.PRC j ∧ nat4 r 4 = Sys.TAB j) → Heeds D o t ⟨view c'.mem, d', t.next⟩ l → Comes D s t d' l' c'
+  | ring (j : Nat) (o r : List UInt8) (l : List Files.Order) : j < 4 → AtRing j l' c' → Sys.m t.next = o ++ r → o.length % 16 = 0 → (nat4 r 12 = 9 ∧ nat4 r 0 = Sys.PRC j ∧ nat4 r 4 = Sys.TAB j) → Heeds D o t ⟨view c'.mem, d', t.next⟩ l → Comes L D s t d' l' c'
   /-- the round is over, and no process ran in it -/
-  | turn (y : List UInt8) (l : List Files.Order) : l' = behind Code.loop → Sys.Round t ⟨view c'.mem, d', y⟩ → Heeds D (Sys.m t.next) t ⟨view c'.mem, d', y⟩ l → Turn s ⟨view c'.mem, d', y⟩ d' c' → Comes D s t d' l' c'
-  | stop : Over l' c' → Why D c'.mem → Comes D s t d' l' c'
+  | turn (y : List UInt8) (l : List Files.Order) : l' = behind Code.loop → Sys.Round t ⟨view c'.mem, d', y⟩ → Heeds D (Sys.m t.next) t ⟨view c'.mem, d', y⟩ l → Turn s ⟨view c'.mem, d', y⟩ d' c' → Comes L D s t d' l' c'
+  | stop : Over l' c' → Why L D c'.mem → Comes L D s t d' l' c'
 theorem Hist.le_refl (Z : Hist) : Z.le Z := ⟨id, fun _ => id⟩
 theorem Hist.le.trans {Z Z' Z2 : Hist} (a : Z.le Z') (b : Z'.le Z2) : Z.le Z2 := ⟨fun h => b.1 (a.1 h), fun i h => b.2 i (a.2 i h)⟩
 /-- first `T`, and from there on `T'` -/
@@ -76,7 +76,7 @@ theorem last_run {b t : Sys.State} (B : Sys.Start b) (r : Sys.Rounds b t) : (∃
     · rw [e]; exact .inl nx
     · rw [e]; exact .inr ha
 /-- a record that is not the last one of an output that `Sized` allows -/
-theorem not_last {s t : Sys.State} {d : Disks} {c : Cpu} {o r : List UInt8} {p : Nat} (b : Sys.Start s) (h : Head s d c t o r p) (l16 : 16 ≤ r.length) (sz : Sys.Takes.Sized t.next 1 (Sys.m t.next)) (n : ¬ (nat4 r 12 = 3 ∧ nat4 r 0 = 0)) : r.drop 16 ≠ [] := by
+theorem not_last {L : Prop} {s t : Sys.State} {d : Disks} {c : Cpu} {o r : List UInt8} {p : Nat} (b : Sys.Start s) (h : Head s d c t o r p) (l16 : 16 ≤ r.length) (sz : Sys.Takes.Sized L t.next 1 (Sys.m t.next)) (n : ¬ (nat4 r 12 = 3 ∧ nat4 r 0 = 0)) : r.drop 16 ≠ [] := by
   intro z
   have er : r.take 16 = r := List.take_of_length_le (List.drop_eq_nil_iff.1 z)
   have lr : r.length = 16 := by have := List.drop_eq_nil_iff.1 z; omega
@@ -87,11 +87,11 @@ theorem not_last {s t : Sys.State} {d : Disks} {c : Cpu} {o r : List UInt8} {p :
   · obtain ⟨_, _, _, a3⟩ := nat4_enc (same e)
     obtain ⟨l, e1, e2, _⟩ := sz
     obtain ⟨x, m, ex⟩ := record_at l o r (e1.symm.trans h.whole) h.even (fun e => by rw [e] at lr; cases lr)
-    obtain ⟨_, _, _, b3⟩ := nat4_enc ex; obtain ⟨⟨_, k2, k3, _⟩, _⟩ := e2 x m
+    obtain ⟨_, _, _, b3⟩ := nat4_enc ex; obtain ⟨⟨_, k2, k3, _, _⟩, _⟩ := e2 x m
     rw [a3] at b3; exact k3 (UInt64.toNat_inj.1 (by simp only [UInt64.reduceToNat, Nat.reduceMod] at b3 ⊢; omega))
 /-- **one round while a command runs** -/
-theorem lap {s t : Sys.State} {D : Nat} (b : Sys.Start s) (box : Boxed F) (sz : Sys.Takes.Sized t.next 1 (Sys.m t.next)) (our : (Sys.g t.next 9).toNat = D) (few : D < F.disks) (wh : F.whole D) :
-    ∀ (n : Nat) [Z : Hist] {d : Disks} {c : Cpu} {o r : List UInt8} {p : Nat} {l : List Files.Order}, r.length ≤ 16 * n → r ≠ [] → Head s d c t o r p → Heeds D o t ⟨view c.mem, d, t.next⟩ l → Flow (Comes D s t) d (behind Code.loop) c := by
+theorem lap {L : Prop} {s t : Sys.State} {D : Nat} (b : Sys.Start s) (box : Boxed F) (sz : Sys.Takes.Sized L t.next 1 (Sys.m t.next)) (our : (Sys.g t.next 9).toNat = D) (few : D < F.disks) (wh : F.whole D) :
+    ∀ (n : Nat) [Z : Hist] {d : Disks} {c : Cpu} {o r : List UInt8} {p : Nat} {l : List Files.Order}, r.length ≤ 16 * n → r ≠ [] → Head s d c t o r p → Heeds D o t ⟨view c.mem, d, t.next⟩ l → Flow (Comes L D s t) d (behind Code.loop) c := by
   intro n; induction n with
   | zero => intro _ d c o r p l h ne; exact absurd (List.eq_nil_of_length_eq_zero (by omega)) ne
   | succ n ih =>
@@ -100,7 +100,7 @@ theorem lap {s t : Sys.State} {D : Nat} (b : Sys.Start s) (box : Boxed F) (sz : 
     obtain ⟨xs, e1, e2, _⟩ := id sz
     obtain ⟨x, m, ex⟩ := record_at xs o r (e1.symm.trans H.whole) H.even ne
     obtain ⟨a0, a1, a2, a3⟩ := nat4_enc ex
-    obtain ⟨⟨_, k2, _, _⟩, _⟩ := e2 x m
+    obtain ⟨⟨_, k2, _, _, _⟩, _⟩ := e2 x m
     have k : nat4 r 12 = x.1.toNat := by rw [a3]; omega
     obtain ⟨f3, f0, f1, f2⟩ := Sys.field_enc x.1 x.2.1 x.2.2.1 x.2.2.2
     by_cases k9 : nat4 r 12 = 9

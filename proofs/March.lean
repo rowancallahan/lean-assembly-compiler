@@ -31,7 +31,7 @@ theorem Ahead.between {s t : Sys.State} {n : Nat} (h : Ahead s t n d c) : Betwee
 /-- after one record more: the machine has stopped, and no disk has changed, or it is at the head of the loop -/
 def Steps (s t : Sys.State) (n : Nat) (d d' : Disks) (l : List Ins) (c' : Cpu) : Prop := ((Over l c') ∧ (d' = d)) ∨ ((l = behind Code.loop) ∧ (Ahead s t n d' c'))
 /-- **why the machine stops at a record** `r`, with the memory `m`: one that the base does not take (`Odd`, `Ill`, or a kind that is not there; 7 is none, so `sys` stops the machine with it); a program had no more memory (`Fails`), and its input still lies there; the firmware said so (`Ill`, `sick`) -/
-def Ends [Z : Hist] (r : List UInt8) (m m' : Mem) : Prop := (Odd r) ∨ ((Fails r m) ∧ (view m' = view m)) ∨ (Ill r) ∨ (Z.sick) ∨ (∀ q ∈ Code.kinds, q.1 ≠ nat4 r 12)
+def Ends [Z : Hist] (r : List UInt8) (m m' : Mem) : Prop := (Odd r) ∨ ((Fails r m) ∧ (view m' = view m) ∧ (Order m' (nat4 r 0) (nat4 r 4))) ∨ (Ill r) ∨ ((Z.sick) ∧ (nat4 r 12 = 4)) ∨ (∀ q ∈ Code.kinds, q.1 ≠ nat4 r 12)
 /-- what the records that read and write say of the disk, more than `Obey`: an error has a reason; and after a write without one the block is the 512 bytes that `sys` gave; whatever the answer, it has 512 bytes -/
 def Tells [Z : Hist] (r : List UInt8) (m : Mem) (d d' : Disks) (m' : Mem) : Prop := ((nat4 r 12 = 15 ∨ nat4 r 12 = 6) → ld8 m' (Code.W + 0x1200018) ≠ 0 → Z.sick) ∧
   (nat4 r 12 = 6 → ld8 m' (Code.W + 0x1200018) = 0 → d' (nat4 r 0) (nat4 r 4 + 4294967296 * nat4 r 8) = slice m (Code.W + 0x1320000) 512) ∧

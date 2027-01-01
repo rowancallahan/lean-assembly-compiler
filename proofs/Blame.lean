@@ -9,8 +9,8 @@ namespace Sand
 open Asm Base
 open _root_.Code (Ins)
 variable [P : Progs] [F : Firm]
-/-- the three reasons; `D`: our disk; `m`: the memory when the machine has stopped: what was too much for program `k` still lies at the beginning of the memory of `sys` -/
-def Why [Z : Hist] (D : Nat) (m : Mem) : Prop := (Z.sick) ∨ (Z.gone D) ∨ (∃ (k n : Nat), (k < 6) ∧ (n ≤ 1048576) ∧ (P.poor k (slice (view m) 0 n)))
+/-- the three reasons, the first one only where `sys` reads for itself (`L`); `D`: our disk; `m`: the memory when the machine has stopped: its last order was to run program `k` on `n` bytes, they still lie there, and they were too much for it -/
+def Why [Z : Hist] (L : Prop) (D : Nat) (m : Mem) : Prop := ((L) ∧ (Z.sick)) ∨ (Z.gone D) ∨ (∃ (k n : Nat), (k < 6) ∧ (n ≤ 1048576) ∧ (Order m k n) ∧ (P.poor k (slice (view m) 0 n)))
 /-- a whole output, cut before a record: that record is one of its records -/
 theorem record_at : ∀ (l : List Sys.Rec) (o r : List UInt8), l.flatMap Sys.enc = o ++ r → o.length % 16 = 0 → r ≠ [] → ∃ x ∈ l, r.take 16 = Sys.enc x
   | [], o, r, e, _, n => absurd (List.append_eq_nil_iff.1 e.symm).2 n
@@ -42,12 +42,12 @@ theorem runs_some {s t : Sys.State} {d : Disks} {c : Cpu} {o r : List UInt8} {p 
   · dsimp only at l; rw [l]; unfold Sys.halt; rw [Sys.rcd_eq]; intro e; have := congrArg List.length e; rw [List.length_append, Sys.enc_length] at this; simp at this
 variable {s t : Sys.State} {d : Disks} {c : Cpu} {o r : List UInt8} {p : Nat}
 /-- **the stop has one of the three reasons** -/
-theorem blame [Z : Hist] {D : Nat} {m' : Mem} (b : Sys.Start s) (h : Head s d c t o r p) (ne : r ≠ []) (sz : Sys.Takes.Sized t.next 1 (Sys.m t.next)) (our : (Sys.g t.next 9).toNat = D) (few : D < F.disks) (wh : F.whole D) (low : F.disks ≤ 600) (e : Ends r c.mem m') : Why D m' := by
+theorem blame [Z : Hist] {L : Prop} {D : Nat} {m' : Mem} (b : Sys.Start s) (h : Head s d c t o r p) (ne : r ≠ []) (sz : Sys.Takes.Sized L t.next 1 (Sys.m t.next)) (our : (Sys.g t.next 9).toNat = D) (few : D < F.disks) (wh : F.whole D) (low : F.disks ≤ 600) (e : Ends r c.mem m') : Why L D m' := by
   have l16 : 16 ≤ r.length := by have := h.even'; have := List.length_pos_iff.2 ne; omega
   obtain ⟨l, e1, e2, _⟩ := sz
   obtain ⟨x, m, ex⟩ := record_at l o r (e1.symm.trans h.whole) h.even ne
   obtain ⟨a0, a1, a2, a3⟩ := nat4_enc ex
-  obtain ⟨⟨k1, k2, k3, k4⟩, z1, z2, z11, z3, zd, z8, z10⟩ := e2 x m
+  obtain ⟨⟨k1, k2, k3, k4, k5⟩, z1, z2, z11, z3, zd, z8, z10⟩ := e2 x m
   have k : nat4 r 12 = x.1.toNat := by rw [a3]; omega
   have is : ∀ (v : UInt64), nat4 r 12 = v.toNat → x.1 = v := fun v e => UInt64.toNat_inj.1 (k.symm.trans e)
   have disk : (nat4 r 12 = 4 ∨ nat4 r 12 = 15 ∨ nat4 r 12 = 6 ∨ nat4 r 12 = 14) → nat4 r 0 = D := fun q => by
@@ -62,8 +62,8 @@ theorem blame [Z : Hist] {D : Nat} {m' : Mem} (b : Sys.Start s) (h : Head s d c 
     · have := z2 (is 2 q); omega
     · have := z11 (is 11 q); omega
     · have := z3 (is 3 q); omega
-  · obtain ⟨⟨q, e⟩, v⟩ := e; rcases e with e | e
-    · have := z3 (is 3 q); exact .inr (.inr ⟨nat4 r 0, nat4 r 4, by omega, by omega, by rw [v]; exact e⟩)
+  · obtain ⟨⟨q, e⟩, v, u⟩ := e; rcases e with e | e
+    · have := z3 (is 3 q); exact .inr (.inr ⟨nat4 r 0, nat4 r 4, by omega, by omega, u, by rw [v]; exact e⟩)
     · by_cases a : nat4 r 0 = 0
       · exact absurd e (runs_some b h l16 q a)
       · have := (z3 (is 3 q)).1; exact absurd e (gives (by omega) _)
@@ -76,6 +76,6 @@ theorem blame [Z : Hist] {D : Nat} {m' : Mem} (b : Sys.Start s) (h : Head s d c 
     · exact absurd (is 13 q) k4
     · have := z8 (is 8 q); rw [a0, ow] at e; omega
     · have := z10 (is 10 q); rw [a0] at e; omega
-  · exact .inl e
+  · exact .inl ⟨k5 (is 4 e.2), e.1⟩
   · obtain ⟨q, hq, e'⟩ := all_kinds (nat4 r 12) (by omega) (by omega) (fun z => k3 (is 7 z)); exact absurd e' (e q hq)
 end Sand

@@ -235,7 +235,7 @@ theorem fill32 {n x : Nat} {c : Cpu} (h0 : c.reg 0 = 0) (h3 : (c.reg 3).toNat = 
 theorem tell_ok {c : Cpu} (q : ∀ (c' : Cpu), c'.mem = write c.mem (Code.W + 0x1200018) (word (c.reg 0)) → Leads T (behind Code.loop) c') : Leads T (behind 233) c := by
   rw [at_233]; apply does; unfold code233; walk []; exact ⟨by decide +kernel, q _ rfl⟩
 /-- from the return of the firmware on: `k`, the kind of the record, stands in number 23 of the base -/
-theorem after_read {c : Cpu} (dead : ∀ (c' : Cpu), c.reg 0 ≠ 0 → c'.mem = write c.mem 2159018176 (word (c.reg 0)) → Leads T (behind Code.dead) c') (h : ld8 c.mem (Code.V + 208) = 4 ∨ ld8 c.mem (Code.V + 208) = 15)
+theorem after_read {c : Cpu} (dead : ∀ (c' : Cpu), c.reg 0 ≠ 0 → ld8 c.mem (Code.V + 208) = 4 → c'.mem = write c.mem 2159018176 (word (c.reg 0)) → Leads T (behind Code.dead) c') (h : ld8 c.mem (Code.V + 208) = 4 ∨ ld8 c.mem (Code.V + 208) = 15)
     (q : ∀ (c' : Cpu), (ld8 c.mem (Code.V + 208) = 4 → c.reg 0 = 0) → (∀ (a : Nat), (a < Code.BUF ∨ (Code.BUF + 512 ≤ a ∧ a < Code.V + 192) ∨ (Code.V + 200 ≤ a ∧ a < Code.W + 0x1200018) ∨ (Code.W + 0x1200020 ≤ a ∧ a < Code.W + 0x1320000) ∨ Code.W + 0x1320200 ≤ a) → c'.mem a = c.mem a) →
       (∀ (j : Nat), j < 512 → c'.mem (Code.W + 0x1320000 + j) = if c.reg 0 = 0 then c.mem (Code.BUF + j) else 0) →
       (∀ (j : Nat), j < 8 → c'.mem (Code.W + 0x1200018 + j) = if ld8 c.mem (Code.V + 208) = 4 then c.mem (Code.W + 0x1200018 + j) else (word (if c.reg 0 = 0 then 0 else 0xFFFFFFFFFFFFFFFB)).getD j 0) → Leads T (behind Code.loop) c') : Leads T (behind 207) c := by
@@ -279,7 +279,7 @@ theorem after_read {c : Cpu} (dead : ∀ (c' : Cpu), c.reg 0 ≠ 0 → c'.mem = 
       fill32 (n := 15) (x := Code.BUF) rfl rfl rfl (by decide) (by decide) fun c1 m1 => .through (l := [.lab 231]) rfl (go _ (fun h => absurd h n4) (fun a ha => ?_) ?_ (fun j hj => ?_))
     · rcases h with h | h
       · have h9 : ld8 c.mem 2159018192 = 4 := h
-        walk [z, h', h9]; exact ⟨by decide +kernel, dead _ z rfl⟩
+        walk [z, h', h9]; exact ⟨by decide +kernel, dead _ z h rfl⟩
       · have h9 : ld8 c.mem 2159018192 = 15 := h
         have f := fours (by rw [h]; decide)
         rw [h9] at f; walk [z, h', h9]; exact f
@@ -308,7 +308,7 @@ theorem ld_zero {m : Mem} {a : Nat} (h : ∀ (j : Nat), j < 8 → m (a + j) = 0)
   unfold ld8; rw [e]; rfl
 theorem word_zero : ∀ (j : Nat), j < 8 → (word 0).getD j 0 = 0 := by decide
 /-- what is to show for one record that asks the disk: the machine stops, with its reason (`Ill`, `sick`), no disk has changed and the base's numbers are there, or it is at the head of the loop again, with the rest of the records, and `Obey` holds, for the disks, too; and of record 6 more than `Obey` says: if its cell says 0, the block on the disk is the 512 bytes that `sys` gave; and a block of 512 bytes stays one, whatever the cell says. And if the cell of 15 or 6 does not say 0, that has a reason -/
-def Asked [Z : Hist] (r : List UInt8) (p : Nat) (m : Mem) (d : Disks) (d' : Disks) (l : List Ins) (c : Cpu) : Prop := ((l = behind Code.stop) ∧ (d' = d) ∧ (Home c.mem) ∧ (Ill r)) ∨ ((l = behind Code.dead) ∧ (d' = d) ∧ (Home c.mem) ∧ (Z.sick)) ∨
+def Asked [Z : Hist] (r : List UInt8) (p : Nat) (m : Mem) (d : Disks) (d' : Disks) (l : List Ins) (c : Cpu) : Prop := ((l = behind Code.stop) ∧ (d' = d) ∧ (Home c.mem) ∧ (Ill r)) ∨ ((l = behind Code.dead) ∧ (d' = d) ∧ (Home c.mem) ∧ (Z.sick) ∧ (nat4 r 12 = 4)) ∨
   ((l = behind Code.loop) ∧ (At (r.drop 16) (p + 16) c) ∧ (Home c.mem) ∧ (∀ (x : List UInt8), Sys.Obey (nat4 r 12) (nat4 r 0) (nat4 r 4) (nat4 r 8) ⟨view m, d, x⟩ ⟨view c.mem, d', x⟩) ∧
     (nat4 r 12 = 6 → (ld8 c.mem (Code.W + 0x1200018) = 0 → d' (nat4 r 0) (nat4 r 4 + 4294967296 * nat4 r 8) = slice m (Code.W + 0x1320000) 512) ∧ (∀ (e b : Nat), (d e b).length = 512 → (d' e b).length = 512)) ∧
     ((nat4 r 12 = 15 ∨ nat4 r 12 = 6) → ld8 c.mem (Code.W + 0x1200018) ≠ 0 → Z.sick))
@@ -398,7 +398,7 @@ theorem load_ok {r p m d c} (h : Got r p m c) (H : Home c.mem) (k : nat4 r 12 = 
     have k2 : ld8 c2.mem (Code.V + 208) = c.reg 9 := by rw [← k1]; exact ld_congr fun a h1 h2 => m2 a (by nums at h1 h2 ⊢; omega)
     have k4 : (c.reg 9 = 4) = (nat4 r 12 = 4) := propext ⟨fun e => by rw [← k9, e]; rfl, fun e => UInt64.toNat_inj.1 (by rw [k9, e]; rfl)⟩
     have k15 : nat4 r 12 = 15 → c.reg 9 = 15 := fun e => UInt64.toNat_inj.1 (by rw [k9, e]; rfl)
-    refine .code (U := Asked r p m d' d') (after_read (fun c3 z m3 => .now (.inr (.inl ⟨rfl, rfl, H.keep fun a ha => (by nums at ha; rw [num_DEV] at ha; rw [m3, write_off _ _ _ _ (by rw [word_len]; omega), m2 a (by nums; omega), m1 a (by nums; omega)]), si z⟩))) ?_ fun c3 a3 m3 b3 w3 => ?_) fun _ _ h => .now h
+    refine .code (U := Asked r p m d' d') (after_read (fun c3 z z4 m3 => .now (.inr (.inl ⟨rfl, rfl, H.keep fun a ha => (by nums at ha; rw [num_DEV] at ha; rw [m3, write_off _ _ _ _ (by rw [word_len]; omega), m2 a (by nums; omega), m1 a (by nums; omega)]), si z, k4.mp (k2.symm.trans z4)⟩))) ?_ fun c3 a3 m3 b3 w3 => ?_) fun _ _ h => .now h
     · rw [k2]; exact k.imp (fun e => k4.mpr e) k15
     have fr : ∀ (a : Nat), (a < Code.BUF ∨ (Code.V ≤ a ∧ a < Code.V + 184) ∨ (Code.V + 216 ≤ a ∧ a < Code.V + 12288) ∨ (Code.V + 13824 ≤ a ∧ a < Code.W + 0x1200018) ∨ (Code.W + 0x1200020 ≤ a ∧ a < Code.W + 0x1320000) ∨ Code.W + 0x1320200 ≤ a) → c3.mem a = c.mem a := fun a ha => by
       nums at ha; rw [m3 a (by nums; omega), m2 a (by nums; omega), m1 a (by nums; omega)]
