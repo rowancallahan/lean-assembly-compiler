@@ -25,11 +25,10 @@ theorem e126_length (x : List UInt8) (a : List UInt64) (n : Nat)
   unfold bs
   rw [List.length_map, wl]
 
-theorem e126_ok (x : List UInt8) (a : List UInt64) (n : Nat)
-    (gen : (C.e72 16777216 (C.e70 a C.g_999) 0 == 0) = false)
-    (len : (CS.e124 (CS.ofList (C.e70 a C.g_999))).n = n) (small : n ≤ 2 ^ 20) (pos : n ≠ 0) :
+theorem e126_ok (x : List UInt8) (a : List UInt64) (gen : (C.e72 16777216 (C.e70 a C.g_999) 0 == 0) = false)
+    (len : (CS.e124 (CS.ofList (C.e70 a C.g_999))).n ≠ 0 ∧ (CS.e124 (CS.ofList (C.e70 a C.g_999))).n ≤ 2 ^ 20) :
     (C.e126 x a).length ≠ 0 ∧ (C.e126 x a).length ≤ 2 ^ 20 := by
-  rw [e126_length x a n gen len small]; exact ⟨pos, small⟩
+  rw [e126_length x a _ gen rfl len.2]; exact len
 
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 40000000 in
@@ -37,10 +36,10 @@ theorem x86_bytes : ∀ q ∈ fronts, (C.e126 q.1 q.2).length ≠ 0 ∧ (C.e126 
   intro q hq
   simp only [fronts, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl | rfl | rfl
-  · exact e126_ok _ _ 1637 (by decide +kernel) (by decide +kernel) (by omega) (by omega)
-  · exact e126_ok _ _ 2026 (by decide +kernel) (by decide +kernel) (by omega) (by omega)
-  · exact e126_ok _ _ 1694 (by decide +kernel) (by decide +kernel) (by omega) (by omega)
-  · exact e126_ok _ _ 1548 (by decide +kernel) (by decide +kernel) (by omega) (by omega)
+  · exact e126_ok _ _ (by decide +kernel) (by decide +kernel)
+  · exact e126_ok _ _ (by decide +kernel) (by decide +kernel)
+  · exact e126_ok _ _ (by decide +kernel) (by decide +kernel)
+  · exact e126_ok _ _ (by decide +kernel) (by decide +kernel)
 
 theorem x86_gives : Gives genNanoX86 := gives_of C.e126 x86_bytes
 
