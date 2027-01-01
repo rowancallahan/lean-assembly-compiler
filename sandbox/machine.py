@@ -32,8 +32,12 @@ class Machine:
         self.send("\r"); r = self.until("$ ", limit); assert r.startswith("\r\n"), r; return r[2:-2].replace("\r\n", "\n")
     def monitor(self, line):      # what QEMU says to a line for it
         s = socket.socket(socket.AF_UNIX); s.settimeout(10); s.connect(self.d + "/monitor"); r = b""
-        while not r.endswith(b"(qemu) "): r += s.recv(65536)
+        while not r.endswith(b"(qemu) "):
+            d = s.recv(65536); r += d
+            if not d: raise ConnectionResetError("QEMU has ended")
         s.sendall(line.encode() + b"\n"); r = b""
-        while not r.endswith(b"(qemu) "): r += s.recv(65536)
+        while not r.endswith(b"(qemu) "):
+            d = s.recv(65536); r += d
+            if not d: raise ConnectionResetError("QEMU has ended")
         s.close(); return r.decode().split("\n", 1)[1][:-7].replace("\r", "")
     def stop(self): self.p.terminate(); self.p.wait(); os.close(self.i); self.o.close(); shutil.rmtree(self.d)

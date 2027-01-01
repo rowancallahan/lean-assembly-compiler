@@ -39,7 +39,9 @@ def one(job):
     m = Machine(img, ("-gdb", f"unix:{g},server=on,wait=off", "-snapshot"), may_stop=True, cpu="max,family=6,model=94")
     try:
         m.until("\n$ "); s = Gdb(g); s.ask("?"); assert s.ask(f"Z1,{base + at:x},1") == "OK"; s.put("c"); m.send("loop"); m.until("loop"); m.send("\r"); assert s.get()[0] in "ST"
-        assert m.monitor("info registers").split("RIP=")[1][:16] == f"{base + at:016x}"; m.monitor(WHAT); assert s.ask(f"z1,{base + at:x},1") == "OK"; s.put("c"); t = time.time(); end = ""
+        assert m.monitor("info registers").split("RIP=")[1][:16] == f"{base + at:016x}"; t = time.time(); end = ""
+        try: m.monitor(WHAT); assert s.ask(f"z1,{base + at:x},1") == "OK"; s.put("c")
+        except (BrokenPipeError, ConnectionResetError): time.sleep(1); assert m.p.poll() is not None, "no answer, but it runs"; end = "reset"      # at once, while the debugger still held it
         while not end and time.time() - t < 16:      # a program that is not stopped ends after 10 s
             try: m.more()
             except AssertionError as e: assert "ended" in str(e), e; end = "reset"

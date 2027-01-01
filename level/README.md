@@ -167,7 +167,7 @@ Kraken's memory is flat; here every address goes through the page tables. How th
 | `ride` (`Ride.lean`) | a whole way into ring 3 and back in one run: our code, any number of the program's own instructions, a trap, our code. No byte differs but what the program may write, the marks in its page tables and our segments, and 176 bytes of our stack |
 | `boxed_ride` (`Joined.lean`) | so record 9 of `sys` changes only its process. Assumed: `Own`; that the five numbers have 64 bits; that around.S hands over and takes back as `Rides` says |
 | `rides_there` (`There.lean`) | for every memory that `sys` has ready, and every program, there is such a way; the program begins with the registers of its context, and they are there again afterwards |
-| `Believed`, `Promises` (`One.lean`) | **the sandbox in one statement**. Three of the four promises are proved; `serves` is not yet |
+| `Believed`, `Promises` (`One.lean`) | **the sandbox in one statement** (in plain words: ONE.md). Three of the four promises are proved; `serves` is not yet |
 | `believed_met`, `process_writes` (`Busy.lean`) | a machine that meets all of `Believed`, and whose process does something |
 | `begins`, `round_there` (`Begin.lean`) | there is a machine, with nano's tables and page tables of a firmware, for which all this holds; so none of these theorems is empty |
 
