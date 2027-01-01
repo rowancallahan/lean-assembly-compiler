@@ -531,6 +531,7 @@ def ActNum (x : List UInt8) (ps : List (UInt64 × Pat)) : Act → List UInt64 �
   | .gMore, l => l = [71, 0, 0, 0, 0, 0, 0]
   | .x, l => l = [120, 0, 0, 0, 0, 0, 0]
   | .first, l => l = [80, 0, 0, 0, 0, 0, 0]
+  | .app t, l => ∃ s e, l = [97, s, e, 0, 0, 0, 0] ∧ TextIs x e s t ∧ t.length < x.length
   | .ins t, l => ∃ s e, l = [105, s, e, 0, 0, 0, 0] ∧ TextIs x e s t ∧ t.length < x.length
   | .chg t, l => ∃ s e, l = [99, s, e, 0, 0, 0, 0] ∧ TextIs x e s t ∧ t.length < x.length
   | .block n, l => ∃ s, l = [123, s, 0, 0, 0, 0, 0] ∧ s.toNat = 12 * n ∧ n < 2 ^ 56
@@ -833,7 +834,7 @@ theorem command_eq {x j i l b ps} {M : Nat} (hM : 2 ^ 40 ≤ M ∧ M ≤ 2 ^ 57)
         obtain ⟨h1, h2, h3, h4⟩ := g2.cons
         have p8 := p7.more qs2
         simp only [h1, actAt, is8 115 115 rfl]
-        have q36 : ∀ z : UInt64, (c = 105 ∨ c = 99) → bare c.toUInt64 z = 0 := fun z q => by rcases q with rfl | rfl <;> simp [bare]
+        have q36 : ∀ z : UInt64, (c = 105 ∨ c = 99 ∨ c = 97) → bare c.toUInt64 z = 0 := fun z q => by rcases q with rfl | rfl | rfl <;> simp [bare]
         by_cases q3 : c = 115
         · rw [if_pos q3, if_pos (by simpa using q3)]
           have u1 := subst_eq hM k t y.t y.a w.t w.a (oneIf neg) h2 (by simp at g3; omega) s6
@@ -871,9 +872,9 @@ theorem command_eq {x j i l b ps} {M : Nat} (hM : 2 ^ 40 ≤ M ∧ M ≤ 2 ^ 57)
             refine .inr ⟨by simp at g3 ⊢; omega, [y.t, y.a, w.t, w.a, oneIf neg, c.toUInt64, 0, 0, 0, 0, 0, 0], by simp [row_eq], rfl, .inr ⟨h2.ne, h2, by simp only [sum, a0]; omega, by show List.length w.b + 48 * r3.length ≤ M; simp at g3; omega, qs ++ qs2, by simpa using s6, ?_⟩⟩
             exact ⟨_, _, _, _, _, _, rfl, by simpa using p8, rfl, fun _ => rfl, by simpa using s7, hnb, ⟨0, by rw [qb]; rfl, rfl, by decide⟩⟩
           have nb : ¬ (c.toUInt64 == 123) = true := by rw [is8 123 123 rfl]; simpa using qb
-          by_cases q6 : c = 105 ∨ c = 99
+          by_cases q6 : c = 105 ∨ c = 99 ∨ c = 97
           case pos =>
-            have isT : (c.toUInt64 == 105 || c.toUInt64 == 99) = true := by rcases q6 with rfl | rfl <;> rfl
+            have isT : (c.toUInt64 == 105 || c.toUInt64 == 99 || c.toUInt64 == 97) = true := by rcases q6 with rfl | rfl | rfl <;> rfl
             rw [if_neg q3, if_neg qb, if_pos q6, if_neg (show ¬ decide (c = 115) = true by simpa using q3), if_neg nb, if_neg (by rw [q36 w.t q6]; decide), if_pos isT]
             have i2 : i3 + 2 = i3 + 1 + 1 := by rw [UInt64.add_assoc]; rfl
             have i3' : i3 + 3 = i3 + 1 + 1 + 1 := by rw [UInt64.add_assoc, UInt64.add_assoc]; rfl
@@ -910,7 +911,7 @@ theorem command_eq {x j i l b ps} {M : Nat} (hM : 2 ^ 40 ≤ M ∧ M ≤ 2 ^ 57)
               have e1 := ended_eq u2
               have tl : tx.length < x.length := by
                 have := v2.fuel; unfold len' at this; omega
-              have a0 : (if c = 105 then Act.ins tx else Act.chg tx).room = 0 := by split <;> rfl
+              have a0 : (if c = 105 then Act.ins tx else if c = 99 then Act.chg tx else Act.app tx).room = 0 := by split; rfl; split <;> rfl
               have : ∀ (N : Nat) (l t r : List UInt8), l.length ≤ N → textAt l = some (t, r) → endAt r = some r := by
                 intro N; induction N with
                 | zero =>
@@ -935,20 +936,21 @@ theorem command_eq {x j i l b ps} {M : Nat} (hM : 2 ^ 40 ≤ M ∧ M ≤ 2 ^ 57)
                         cases m2; exact ih l t' r' (by simp at h; omega) m1
                       · obtain ⟨⟨t', r'⟩, m1, m2⟩ := Option.map_eq_some_iff.1 q
                         cases m2; exact ih (b :: l) t' r' (by simp at h ⊢; omega) m1
-              have pick : closeAt a b' neg (if c = 105 then Act.ins tx else Act.chg tx) r6 = (endAt r6).map (⟨a, b', neg, if c = 105 then .ins tx else .chg tx⟩, ·) := by
-                by_cases z : c = 105 <;> simp only [z, if_true, if_false, closeAt]
+              have pick : closeAt a b' neg (if c = 105 then Act.ins tx else if c = 99 then Act.chg tx else Act.app tx) r6 = (endAt r6).map (⟨a, b', neg, if c = 105 then .ins tx else if c = 99 then .chg tx else .app tx⟩, ·) := by
+                rcases q6 with rfl | rfl | rfl <;> simp [closeAt]
               rw [pick, this r5.length r5 tx r6 (Nat.le_refl _) ta]
               simp only [Option.map_some]
               refine .inr ⟨by simp at g3 u4 ⊢; omega, [y.t, y.a, w.t, w.a, oneIf neg, c.toUInt64, i3 + 1 + 1 + 1, e, 0, 0, 0, 0], by simp [row_eq], rfl, .inr ⟨u1, u2, by simp only [sum, a0]; omega, by simp at g3 u4; omega, qs ++ qs2, by simpa using s6, ?_⟩⟩
               refine ⟨_, _, _, _, _, _, rfl, by simpa using p8, rfl, fun _ => rfl, by simpa using s7, hnb, ?_⟩
-              rcases q6 with rfl | rfl
+              rcases q6 with rfl | rfl | rfl
+              · exact ⟨_, _, rfl, u3, tl⟩
               · exact ⟨_, _, rfl, u3, tl⟩
               · exact ⟨_, _, rfl, u3, tl⟩
           rw [if_neg q3, if_neg qb, if_neg q6, if_neg (show ¬ decide (c = 115) = true by simpa using q3), if_neg nb, act_eq c b'.isSome w.t (by rw [s7.none_iff]; cases b' <;> rfl)]
           cases q4 : actOf c b'.isSome with
           | none =>
-            have n105 : ¬ (c.toUInt64 == 105 || c.toUInt64 == 99) = true := by
-              rw [is8 105 105 rfl, is8 99 99 rfl]; simpa only [Bool.or_eq_true, decide_eq_true_eq] using q6
+            have n105 : ¬ (c.toUInt64 == 105 || c.toUInt64 == 99 || c.toUInt64 == 97) = true := by
+              rw [is8 105 105 rfl, is8 99 99 rfl, is8 97 97 rfl]; simpa only [Bool.or_eq_true, decide_eq_true_eq, or_assoc] using q6
             simp only [Option.isSome_none, Bool.false_eq_true, if_false, Option.map_none, if_neg n105]
           | some act =>
             have e1 := ended_eq h2
@@ -992,6 +994,7 @@ theorem ActNum.letter {x ps a l} (h : ActNum x ps a l) : ∃ c rest, l = c :: re
   cases a with
   | block n => obtain ⟨s, rfl, _⟩ := h; exact ⟨_, _, rfl, rfl, fun _ => ⟨n, rfl⟩, fun _ => rfl⟩
   | s s => obtain ⟨_, _, _, _, rfl, _⟩ := h; exact ⟨_, _, rfl, rfl, no _ _ (by decide) (fun _ q => by cases q)⟩
+  | app t => obtain ⟨_, _, rfl, _⟩ := h; exact ⟨_, _, rfl, rfl, no _ _ (by decide) (fun _ q => by cases q)⟩
   | ins t => obtain ⟨_, _, rfl, _⟩ := h; exact ⟨_, _, rfl, rfl, no _ _ (by decide) (fun _ q => by cases q)⟩
   | chg t => obtain ⟨_, _, rfl, _⟩ := h; exact ⟨_, _, rfl, rfl, no _ _ (by decide) (fun _ q => by cases q)⟩
   | _ => have h : l = _ := h; subst h; exact ⟨_, _, rfl, rfl, no _ _ (by decide) (fun _ q => by cases q)⟩
