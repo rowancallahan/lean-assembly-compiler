@@ -45,12 +45,13 @@ theorem Keeps.trans {a b c : St} (x : Keeps a b) (y : Keeps b c) : Keeps a c :=
 
 /-- the machine state, the code's bounds, the return address and the byte of our code there -/
 structure Q where
-  (s : St) (lo hi ra : Nat) (v : BitVec 8)
+  (s : St) (lo hi ra : Nat) (v : Option (BitVec 8))
 
 def Inside (q : Q) : Prop := ∃ c, q.s.regs.get? .PC = some c ∧ q.lo ≤ c.toNat ∧ c.toNat < q.hi
 
 def Goes (q : Q) (t : St) : Prop := Inside q ∧ q.s.regs.get? .cur_privilege = some .Machine ∧
-  (∀ n w, try_step n w q.s = .ok false t) ∧ Keeps q.s t
+  (∀ n w, try_step n w q.s = .ok false t) ∧ Keeps q.s t ∧
+  t.mem[q.ra]? = q.s.mem[q.ra]? ∧ ∀ a, 2 ^ 64 ≤ a → t.mem[a]? = q.s.mem[a]?
 
 open Classical in
 noncomputable def qStep (q : Q) : Option Q :=

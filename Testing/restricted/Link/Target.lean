@@ -19,16 +19,16 @@ noncomputable def kTarget : JTarget where
   scratch := []
   lay K C := (rvLay K C).Ok ∧ ∀ j ∈ C, word j ∈ words
   m0 (q : Q) a := if a = q.ra then none else q.s.mem[a]?
-  inv K C (q : Q) := (∀ a, 2 ^ 64 ≤ a → q.s.mem[a]? = K.m0 a) ∧ q.s.mem[q.ra]? = some q.v ∧
+  inv K C (q : Q) := (∀ a, 2 ^ 64 ≤ a → q.s.mem[a]? = K.m0 a) ∧ q.s.mem[q.ra]? = q.v ∧
     K.m0 q.ra = none ∧ ¬ wok K (q.ra - q.ra % 8) ∧ ¬ outB K q.ra ∧ ¬ io K q.ra ∧
     (q.ra + 4 ≤ K.base ∨ K.base + 4 * C.length ≤ q.ra) ∧ q.lo = K.base ∧
     q.hi = K.base + 4 * C.length ∧ q.ra < 2 ^ 64
   valid C := ∀ j ∈ C, word j ∈ words
   loader (q : Q) call code _ := q.lo = (riscvObserve q.s).programCounter.toNat ∧
-    q.hi = q.lo + code.length ∧ q.ra = call.returnAddress.toNat ∧ q.s.mem[q.ra]? = some q.v
+    q.hi = q.lo + code.length ∧ q.ra = call.returnAddress.toNat ∧ q.s.mem[q.ra]? = q.v
 
 /-- nano's layout with the byte of our code at the return address put back -/
-def back (K : SimW.LayW) (q : Q) : SimW.LayW := { K with m0 := fun a => if a = q.ra then some q.v else K.m0 a }
+def back (K : SimW.LayW) (q : Q) : SimW.LayW := { K with m0 := fun a => if a = q.ra then q.v else K.m0 a }
 
 theorem lay_back {K : SimW.LayW} {C : List J} {q : Q} (h : (rvLay K C).Ok) : (rvLay (back K q) C).Ok :=
   ⟨h.b4, h.blo, h.bhi, h.wlo, h.whi, h.cw, h.ibl, h.ibh, h.obl, h.obh, h.oc⟩
@@ -78,7 +78,7 @@ theorem relW_k {K : SimW.LayW} {C : List J} {s0 q : Q} {p : Nat × CallProbe.St}
     exact (shown q lt (fun e => ni (e ▸ ha'))).symm.trans (h.bw a ha')
   · intro a lt h1 h2
     show (riscv.observe (low q.s)).memory (UInt64.ofNat a) =
-      (if a = q.ra then some q.v else K.m0 a).map UInt8.ofBitVec
+      (if a = q.ra then q.v else K.m0 a).map UInt8.ofBitVec
     by_cases e : a = q.ra
     · rw [if_pos e, rmemR _ lt, e]
       show (q.s.mem[q.ra]?).map _ = _
@@ -99,7 +99,7 @@ theorem relW_k {K : SimW.LayW} {C : List J} {s0 q : Q} {p : Nat × CallProbe.St}
   · intro j hj h32
     exact (obs_reg_low q j).symm.trans (h.x j hj h32)
   · intro a ha
-    show q.s.mem[a]? = (if a = q.ra then some q.v else K.m0 a)
+    show q.s.mem[a]? = (if a = q.ra then q.v else K.m0 a)
     rw [if_neg (by omega)]
     exact high_ a ha
 
@@ -115,7 +115,7 @@ theorem rel_k {K : SimW.LayW} {C : List J} {s0 q : Q} {p : Nat × CallProbe.St} 
   have hih : K.ib + K.il ≤ 0x100000000 := hK.ibh
   have hoh : K.ob + K.ol ≤ 0x100000000 := hK.obh
   have r := JT.rel_of (K := back K q) (C := C) (s0 := low s0.s) (p := p) (t := low q.s) (lay_back hK) h
-  have byte : q.s.mem[q.ra]? = some q.v := by
+  have byte : q.s.mem[q.ra]? = q.v := by
     have := h.fr q.ra nw no
     exact this.trans (if_pos rfl)
   refine ⟨⟨⟨?_, ?_, ?_⟩, r.x0, ?_⟩, conf, ?_, ?_, r.bb, r.ww, ?_, ?_⟩
@@ -132,7 +132,7 @@ theorem rel_k {K : SimW.LayW} {C : List J} {s0 q : Q} {p : Nat × CallProbe.St} 
       rw [ea, if_pos e, e, none_]; rfl
     · have := r.fr a lt h1 h2
       refine (shown q lt e).trans (this.trans ?_)
-      show (if a = q.ra then some q.v else K.m0 a).map _ = _
+      show (if a = q.ra then q.v else K.m0 a).map _ = _
       rw [if_neg e]
   · intro r' hr _
     have : r' = 0 ∨ 32 ≤ r' := Classical.byContradiction fun hc => hr r' (by omega) (by omega) rfl
@@ -179,14 +179,17 @@ theorem kstep {K : SimW.LayW} {C : List J} {s0 q : Q} {pc : Nat} {st : CallProbe
     (by rw [at_]; omega) (by rw [at_]; omega) bytes acc
   obtain ⟨u0, ret, rel0⟩ := sim
   have rel' := glue ret rel0 nx did_
-  obtain ⟨-, byte, none_, nw, no, ni, apart, lo_, hi_, small⟩ := hR.inv
+  obtain ⟨high_, byte, none_, nw, no, ni, apart, lo_, hi_, small⟩ := hR.inv
   let q' : Q := { q with s := t }
+  have R : kTarget.Rel K C s0 b q' :=
+    rel_k (q := q') hl did_.conf ⟨nw, no, ni, none_, apart, lo_, hi_, small⟩ rel'
   have goes : Goes q t := by
-    refine ⟨⟨_, here, ?_, ?_⟩, hR.cfg.mach.priv, did_.step, did_.keeps⟩
+    obtain ⟨high', byte', -⟩ := R.inv
+    refine ⟨⟨_, here, ?_, ?_⟩, hR.cfg.mach.priv, did_.step, did_.keeps,
+      byte'.trans byte.symm, fun a ha => (high' a ha).trans (high_ a ha).symm⟩
     · rw [at_, lo_]; omega
     · rw [at_, hi_]; omega
-  exact ⟨q', .step (qStep_of goes) .stop,
-    rel_k (q := q') hl did_.conf ⟨nw, no, ni, none_, apart, lo_, hi_, small⟩ rel', rfl⟩
+  exact ⟨q', .step (qStep_of goes) .stop, R, rfl⟩
 
 /-- as `rv_at` of nano, for the kernel's machine -/
 theorem k_at {j : J}
@@ -395,11 +398,12 @@ theorem kLaws : kTarget.Laws where
     have same := retires_one hN.ret nx.ret
     subst same
     obtain ⟨-, -, -, -, -, -, -, lo_, hi_, -⟩ := hR.inv
+    have tm : t.mem = q.s.mem := did_.mem.trans (nx.mem.symm.trans hN.mem)
     have goes : Goes q t := by
-      refine ⟨⟨_, here, ?_, ?_⟩, hR.cfg.mach.priv, did_.step, did_.keeps⟩
+      refine ⟨⟨_, here, ?_, ?_⟩, hR.cfg.mach.priv, did_.step, did_.keeps, by rw [tm],
+        fun _ _ => by rw [tm]⟩
       · rw [at_, lo_]; omega
       · rw [at_, hi_]; omega
-    have tm : t.mem = q.s.mem := did_.mem.trans (nx.mem.symm.trans hN.mem)
     have tx : ∀ j, xval t.regs j = xval q.s.regs j := fun j => by
       have e1 : xval t.regs j = getX t' j := by rw [did_.x, nx.x, low_x]
       rw [e1, hN.x, low_x]; simp
