@@ -1,143 +1,199 @@
 /- SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only -/
-/- A step from two states that differ only in mtime, mcycle, mip ends in two such states.
-`step_clock`: for any instruction whose `execute` does so. `addi_clock`: the first kind. -/
+/- A step from two states that differ only in the registers of a set `E` ends in two such states.
+`E` is inside `mtime`, `mcycle`, `mip`, `mtimecmp`, `x6` (= t1, where box.S has just read the
+clock). -/
 import Restricted.KernelTrip
 
 namespace ClockSteps
 open LeanRV64D LeanRV64D.Functions Sail Restricted Box
-open Restricted.Kernel (clocked clocked_other)
 open Proven (xregs xval xset)
 
-theorem mach_clock {s : St} {m} (h : Mach s m) (a b c : BitVec 64) : Mach (clocked s a b c) m := by
-  have k := fun r (h1 : r ≠ Register.mtime) (h2 : r ≠ .mcycle) (h3 : r ≠ .mip) =>
-    clocked_other s a b c r h1 h2 h3
+/-- the registers that two states may differ in -/
+def loose : List Register := [.mtime, .mcycle, .mip, .mtimecmp, .x6]
+
+structure Ag (E : List Register) (m m' : Proven.Regs) : Prop where
+  same : ∀ r, r ∉ E → m'.get? r = m.get? r
+  there : ∀ r, m'.contains r = m.contains r
+
+structure Agree (E : List Register) (s s' : St) : Prop where
+  regs : Ag E s.regs s'.regs
+  mem : s'.mem = s.mem
+
+/-- what an instruction does to the registers: the same thing whatever the loose ones hold -/
+structure Write (F : Proven.Regs → Proven.Regs) : Prop where
+  agree : ∀ E m m', Ag E m m' → Ag E (F m) (F m')
+  kept : ∀ m r, r ∈ [Register.hart_state, .minstret, .minstret_increment] → (F m).get? r = m.get? r
+  stays : ∀ m r, m.contains r = true → (F m).contains r = true
+
+theorem Write.id : Write id := ⟨fun _ _ _ h => h, fun _ _ _ => rfl, fun _ _ h => h⟩
+
+theorem Write.comp {F G} (f : Write F) (g : Write G) : Write (F ∘ G) :=
+  ⟨fun E m m' h => f.agree E _ _ (g.agree E _ _ h),
+    fun m r hr => (f.kept _ r hr).trans (g.kept m r hr), fun m r h => f.stays _ r (g.stays m r h)⟩
+
+theorem Ag.insert {E m m'} (h : Ag E m m') (r : Register) (v : RegisterType r) :
+    Ag E (m.insert r v) (m'.insert r v) := by
+  refine ⟨fun q hq => ?_, fun q => ?_⟩
+  · rw [Std.ExtDHashMap.get?_insert, Std.ExtDHashMap.get?_insert, h.same q hq]
+  · rw [Std.ExtDHashMap.contains_insert, Std.ExtDHashMap.contains_insert, h.there q]
+
+theorem Write.insert (r : Register) (v : RegisterType r)
+    (hr : r ∉ [Register.hart_state, .minstret, .minstret_increment]) : Write (·.insert r v) :=
+  ⟨fun _ _ _ h => h.insert r v, fun m q hq => get_put m r q v (fun e => hr (e ▸ hq)), fun m q h => by
+    show (m.insert r v).contains q = true
+    rw [Std.ExtDHashMap.contains_insert, h, Bool.or_true]⟩
+
+theorem Write.xset (rd : Fin 32) (v : BitVec 64) : Write (Proven.xset · rd v) := by
+  refine ⟨fun E m m' h => ?_, fun m r hr => ?_, fun m r h => ?_⟩
+  · unfold Proven.xset
+    split
+    · exact h
+    all_goals (apply h.insert)
+  · refine get_xset _ _ _ _ (fun hx => ?_)
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with rfl | rfl | rfl <;> exact absurd hx (by decide)
+  · unfold Proven.xset
+    split
+    · exact h
+    all_goals (rw [Std.ExtDHashMap.contains_insert, h, Bool.or_true])
+
+theorem Agree.get {E s s'} (a : Agree E s s') (r : Register) (h : r ∉ E) :
+    s'.regs.get? r = s.regs.get? r := a.regs.same r h
+
+theorem Agree.fixed {E s s'} (a : Agree E s s') (sub : E ⊆ loose) (r : Register) (h : r ∉ loose) :
+    s'.regs.get? r = s.regs.get? r := a.get r (fun e => h (sub e))
+
+/-- an x register outside `E` reads the same -/
+theorem Agree.x {E s s'} (a : Agree E s s') (sub : E ⊆ loose) (j : Fin 32)
+    (h : j ≠ 6 ∨ Register.x6 ∉ E) : xval s'.regs j = xval s.regs j := by
+  have g : ∀ r : Register, r ∉ loose → s'.regs.get? r = s.regs.get? r := fun r hr => a.fixed sub r hr
+  obtain ⟨j, hj⟩ := j
+  match j, hj with
+  | 0, _ => rfl
+  | 6, _ =>
+    rcases h with h | h
+    · exact absurd rfl h
+    · exact congrArg (fun o : Option (BitVec 64) => o.getD 0) (a.get .x6 h)
+  | 1, _ => exact congrArg (fun o : Option (BitVec 64) => o.getD 0) (g .x1 (by decide))
+  | 2, _ => exact congrArg (fun o : Option (BitVec 64) => o.getD 0) (g .x2 (by decide))
+  | 3, _ => exact congrArg (fun o : Option (BitVec 64) => o.getD 0) (g .x3 (by decide))
+  | 4, _ => exact congrArg (fun o : Option (BitVec 64) => o.getD 0) (g .x4 (by decide))
+  | 5, _ => exact congrArg (fun o : Option (BitVec 64) => o.getD 0) (g .x5 (by decide))
+  | 7, _ => exact congrArg (fun o : Option (BitVec 64) => o.getD 0) (g .x7 (by decide))
+  | 8, _ => exact congrArg (fun o : Option (BitVec 64) => o.getD 0) (g .x8 (by decide))
+  | 9, _ => exact congrArg (fun o : Option (BitVec 64) => o.getD 0) (g .x9 (by decide))
+  | 10, _ => exact congrArg (fun o : Option (BitVec 64) => o.getD 0) (g .x10 (by decide))
+  | 11, _ => exact congrArg (fun o : Option (BitVec 64) => o.getD 0) (g .x11 (by decide))
+  | 12, _ => exact congrArg (fun o : Option (BitVec 64) => o.getD 0) (g .x12 (by decide))
+  | 13, _ => exact congrArg (fun o : Option (BitVec 64) => o.getD 0) (g .x13 (by decide))
+  | 14, _ => exact congrArg (fun o : Option (BitVec 64) => o.getD 0) (g .x14 (by decide))
+  | 15, _ => exact congrArg (fun o : Option (BitVec 64) => o.getD 0) (g .x15 (by decide))
+  | 16, _ => exact congrArg (fun o : Option (BitVec 64) => o.getD 0) (g .x16 (by decide))
+  | 17, _ => exact congrArg (fun o : Option (BitVec 64) => o.getD 0) (g .x17 (by decide))
+  | 18, _ => exact congrArg (fun o : Option (BitVec 64) => o.getD 0) (g .x18 (by decide))
+  | 19, _ => exact congrArg (fun o : Option (BitVec 64) => o.getD 0) (g .x19 (by decide))
+  | 20, _ => exact congrArg (fun o : Option (BitVec 64) => o.getD 0) (g .x20 (by decide))
+  | 21, _ => exact congrArg (fun o : Option (BitVec 64) => o.getD 0) (g .x21 (by decide))
+  | 22, _ => exact congrArg (fun o : Option (BitVec 64) => o.getD 0) (g .x22 (by decide))
+  | 23, _ => exact congrArg (fun o : Option (BitVec 64) => o.getD 0) (g .x23 (by decide))
+  | 24, _ => exact congrArg (fun o : Option (BitVec 64) => o.getD 0) (g .x24 (by decide))
+  | 25, _ => exact congrArg (fun o : Option (BitVec 64) => o.getD 0) (g .x25 (by decide))
+  | 26, _ => exact congrArg (fun o : Option (BitVec 64) => o.getD 0) (g .x26 (by decide))
+  | 27, _ => exact congrArg (fun o : Option (BitVec 64) => o.getD 0) (g .x27 (by decide))
+  | 28, _ => exact congrArg (fun o : Option (BitVec 64) => o.getD 0) (g .x28 (by decide))
+  | 29, _ => exact congrArg (fun o : Option (BitVec 64) => o.getD 0) (g .x29 (by decide))
+  | 30, _ => exact congrArg (fun o : Option (BitVec 64) => o.getD 0) (g .x30 (by decide))
+  | 31, _ => exact congrArg (fun o : Option (BitVec 64) => o.getD 0) (g .x31 (by decide))
+  | n + 32, h => exact absurd h (by omega)
+
+theorem Agree.mach {E s s' m} (a : Agree E s s') (sub : E ⊆ loose) (h : Mach s m) : Mach s' m := by
+  have g : ∀ r : Register, r ∉ loose → s'.regs.get? r = s.regs.get? r := fun r hr => a.fixed sub r hr
+  have st : ∀ r : Register, (∃ v, s.regs.get? r = some v) → ∃ v, s'.regs.get? r = some v := fun r hv => by
+    have c : s'.regs.contains r = true := by
+      rw [a.regs.there, Std.ExtDHashMap.contains_eq_isSome_get?]
+      obtain ⟨v, e⟩ := hv; rw [e]; rfl
+    rw [Std.ExtDHashMap.contains_eq_isSome_get?] at c
+    exact Option.isSome_iff_exists.1 c
   refine
-    { priv := (k _ (by decide) (by decide) (by decide)).trans h.priv
-      hart := (k _ (by decide) (by decide) (by decide)).trans h.hart
-      misa := (k _ (by decide) (by decide) (by decide)).trans h.misa
-      mstatus := (k _ (by decide) (by decide) (by decide)).trans h.mstatus
+    { priv := (g _ (by decide)).trans h.priv
+      hart := (g _ (by decide)).trans h.hart
+      misa := (g _ (by decide)).trans h.misa
+      mstatus := (g _ (by decide)).trans h.mstatus
       mie0 := h.mie0, mprv := h.mprv, sxl := h.sxl
-      mcountinhibit := (k _ (by decide) (by decide) (by decide)).trans h.mcountinhibit
-      minstretcfg := (k _ (by decide) (by decide) (by decide)).trans h.minstretcfg
-      minstret := still (k _ (by decide) (by decide) (by decide)) h.minstret
-      mideleg := still (k _ (by decide) (by decide) (by decide)) h.mideleg
-      mip := ⟨c, by simp [clocked, Std.ExtDHashMap.get?_insert]⟩
-      mie := still (k _ (by decide) (by decide) (by decide)) h.mie
-      sig_meip := still (k _ (by decide) (by decide) (by decide)) h.sig_meip
-      sig_seip := still (k _ (by decide) (by decide) (by decide)) h.sig_seip
-      elp := (k _ (by decide) (by decide) (by decide)).trans h.elp
-      mseccfg := (k _ (by decide) (by decide) (by decide)).trans h.mseccfg
-      htif := (k _ (by decide) (by decide) (by decide)).trans h.htif
-      pma := (k _ (by decide) (by decide) (by decide)).trans h.pma
-      xs := fun r hr => by
-        have := h.xs r hr
-        simp only [clocked, Std.ExtDHashMap.contains_insert, this, Bool.or_true] }
+      mcountinhibit := (g _ (by decide)).trans h.mcountinhibit
+      minstretcfg := (g _ (by decide)).trans h.minstretcfg
+      minstret := st _ h.minstret
+      mideleg := st _ h.mideleg
+      mip := st _ h.mip
+      mie := st _ h.mie
+      sig_meip := st _ h.sig_meip
+      sig_seip := st _ h.sig_seip
+      elp := (g _ (by decide)).trans h.elp
+      mseccfg := (g _ (by decide)).trans h.mseccfg
+      htif := (g _ (by decide)).trans h.htif
+      pma := (g _ (by decide)).trans h.pma
+      xs := fun r hr => (a.regs.there r).trans (h.xs r hr) }
 
-theorem code_clock {s : St} {pc w} (h : Code s pc w) (a b c : BitVec 64) :
-    Code (clocked s a b c) pc w :=
-  ⟨h.align, h.low, h.top, h.b0, h.b1, h.b2, h.b3,
-    fun u x y => h.pmp u (x.trans (clocked_other _ _ _ _ _ (by decide) (by decide) (by decide)))
-      (y.trans (clocked_other _ _ _ _ _ (by decide) (by decide) (by decide))), h.long⟩
+theorem Agree.pmpFree {E s s'} (a : Agree E s s') (sub : E ⊆ loose) {x w acc}
+    (h : PmpFree s x w acc) : PmpFree s' x w acc := fun t p q =>
+  h t (p.trans (a.fixed sub _ (by decide))) (q.trans (a.fixed sub _ (by decide)))
 
-/-- inserting another register and the clock commute -/
-theorem clocked_insert (s : St) (a b c : BitVec 64) (r : Register) (v : RegisterType r)
-    (h1 : r ≠ .mtime) (h2 : r ≠ .mcycle) (h3 : r ≠ .mip) :
-    { clocked s a b c with regs := (clocked s a b c).regs.insert r v } =
-      clocked { s with regs := s.regs.insert r v } a b c := by
-  have e : (((s.regs.insert .mtime a).insert .mcycle b).insert .mip c).insert r v =
-      (((s.regs.insert r v).insert .mtime a).insert .mcycle b).insert .mip c := by
-    apply Std.ExtDHashMap.ext_get?
-    intro q
-    simp only [Std.ExtDHashMap.get?_insert, beq_iff_eq]
-    by_cases q3 : Register.mip = q
-    · subst q3; simp [h3]
-    by_cases q2 : Register.mcycle = q
-    · subst q2; simp [h2]
-    by_cases q1 : Register.mtime = q
-    · subst q1; simp [h1]
-    simp [q1, q2, q3]
-  unfold clocked
-  simp only [e]
+theorem Agree.code {E s s' pc w} (a : Agree E s s') (sub : E ⊆ loose) (c : Code s pc w) :
+    Code s' pc w :=
+  ⟨c.align, c.low, c.top, a.mem ▸ c.b0, a.mem ▸ c.b1, a.mem ▸ c.b2, a.mem ▸ c.b3,
+    fun u x y => c.pmp u (x.trans (a.fixed sub _ (by decide))) (y.trans (a.fixed sub _ (by decide))), c.long⟩
 
-theorem next_clock (s : St) (a b c pc : BitVec 64) : next (clocked s a b c) pc = clocked (next s pc) a b c := by
-  unfold next
-  have x := clocked_insert s a b c .minstret_increment true (by decide) (by decide) (by decide)
-  have y := clocked_insert { s with regs := s.regs.insert .minstret_increment true } a b c .nextPC
-    (BitVec.addInt pc 4) (by decide) (by decide) (by decide)
-  rw [← x] at y
-  exact y
+theorem Agree.next {E s s'} (a : Agree E s s') (pc : BitVec 64) : Agree E (next s pc) (next s' pc) :=
+  ⟨(a.regs.insert _ _).insert _ _, a.mem⟩
 
-/-- the wrapper: any instruction whose `execute` commutes with the clock -/
-theorem step_clock {s t : St} {m pc w i} {n r : BitVec 64} (a b c : BitVec 64) (h : Mach s m)
-    (code : Code s pc w) (hpc : s.regs.get? .PC = some pc)
-    (decode : ∀ u, Mach u m → ext_decode w u = .ok i u) (plain : is_lpad_instruction i = false)
-    (exec : execute i (next s pc) = .ok (.Retire_Success ()) t)
-    (exec' : execute i (next (clocked s a b c) pc) = .ok (.Retire_Success ()) (clocked t a b c))
-    (hh : t.regs.get? .hart_state = some (.HART_ACTIVE ()))
-    (hn : t.regs.get? .nextPC = some n) (hm : t.regs.get? .minstret = some r)
-    (hi : t.regs.get? .minstret_increment = some true) :
-    ∃ u, try_step 0 false s = .ok false u ∧
-      try_step 0 false (clocked s a b c) = .ok false (clocked u a b c) := by
-  have k := fun q (h1 : q ≠ Register.mtime) (h2 : q ≠ .mcycle) (h3 : q ≠ .mip) =>
-    clocked_other t a b c q h1 h2 h3
-  refine ⟨_, step_way h code hpc decode plain exec hh hn hm hi, ?_⟩
-  have st := step_way (mach_clock h a b c) (code_clock code a b c)
-    ((clocked_other _ _ _ _ _ (by decide) (by decide) (by decide)).trans hpc) decode plain exec'
-    ((k _ (by decide) (by decide) (by decide)).trans hh)
-    ((k _ (by decide) (by decide) (by decide)).trans hn)
-    ((k _ (by decide) (by decide) (by decide)).trans hm)
-    ((k _ (by decide) (by decide) (by decide)).trans hi)
-  rw [st]
-  have x := clocked_insert t a b c .PC n (by decide) (by decide) (by decide)
-  have y := clocked_insert { t with regs := t.regs.insert .PC n } a b c .minstret (r + 1)
-    (by decide) (by decide) (by decide)
-  rw [← x] at y
-  exact congrArg _ y
+/-- the two states after an instruction that writes `F` and `M` -/
+def put (F : Proven.Regs → Proven.Regs) (M : Restricted.Bytes → Restricted.Bytes) (u : St) : St :=
+  { u with regs := F u.regs, mem := M u.mem }
 
-theorem clocked_xset (s : St) (a b c : BitVec 64) (rd : Fin 32) (v : BitVec 64) :
-    { clocked s a b c with regs := xset (clocked s a b c).regs rd v } =
-      clocked { s with regs := xset s.regs rd v } a b c := by
-  unfold xset
-  split
-  · rfl
-  all_goals (apply clocked_insert <;> decide)
+theorem Agree.put {E s s'} (a : Agree E s s') {F} (f : Write F) (M) :
+    Agree E (put F M s) (put F M s') :=
+  ⟨f.agree E _ _ a.regs, congrArg M a.mem⟩
 
-theorem xval_clock (s : St) (a b c : BitVec 64) (j : Fin 32) :
-    xval (clocked s a b c).regs j = xval s.regs j := by
-  unfold clocked
-  rw [Proven.xval_insert_other (by decide), Proven.xval_insert_other (by decide),
-    Proven.xval_insert_other (by decide)]
+/-- `i` does the same on both states -/
+def Same (i : instruction) (u u' : St) : Prop :=
+  ∃ F M, Write F ∧ execute i u = .ok (.Retire_Success ()) (put F M u) ∧
+    execute i u' = .ok (.Retire_Success ()) (put F M u')
 
-/-- the first kind: ADDI, any registers, any immediate -/
-theorem addi_clock {s : St} {m pc w} (a b c : BitVec 64) (imm : BitVec 12) (r1 rd : BitVec 5)
+/-- one step, from what `execute` does: the two results may agree on another set -/
+theorem step_of {E E' s s' t t' m pc w i} (a : Agree E s s') (sub : E ⊆ loose) (sub' : E' ⊆ loose)
     (h : Mach s m) (code : Code s pc w) (hpc : s.regs.get? .PC = some pc)
-    (decode : ∀ u, Mach u m → ext_decode w u = .ok (.Make_instruction_I (.ITYPE (imm, reg r1, reg rd, .ADDI))) u)
-    (minstret : ∃ r, s.regs.get? .minstret = some r) :
-    ∃ u, try_step 0 false s = .ok false u ∧
-      try_step 0 false (clocked s a b c) = .ok false (clocked u a b c) := by
-  have n := Restricted.Kernel.mach_next h pc
-  have n' : Mach (next (clocked s a b c) pc) m := Restricted.Kernel.mach_next (mach_clock h a b c) pc
-  have e := exec_addi n imm r1 rd
-  have e' := exec_addi n' imm r1 rd
-  have same : ({ next (clocked s a b c) pc with regs := (xset (next (clocked s a b c) pc).regs rd.toFin
-      (xval (next (clocked s a b c) pc).regs r1.toFin + sign_extend (m := 64) imm)) } : St) =
-      clocked { next s pc with regs := (xset (next s pc).regs rd.toFin
-        (xval (next s pc).regs r1.toFin + sign_extend (m := 64) imm)) } a b c := by
-    rw [next_clock, xval_clock]
-    exact clocked_xset _ _ _ _ _ _
-  rw [same] at e'
-  have keep : ∀ q : Register, q ∉ xregs →
-      (xset (next s pc).regs rd.toFin (xval (next s pc).regs r1.toFin + sign_extend (m := 64) imm)).get? q
-        = (next s pc).regs.get? q := fun q hq => get_xset _ _ _ _ hq
+    (decode : ∀ u, Mach u m → ext_decode w u = .ok i u) (plain : is_lpad_instruction i = false)
+    (e : execute i (next s pc) = .ok (.Retire_Success ()) t)
+    (e' : execute i (next s' pc) = .ok (.Retire_Success ()) t') (after : Agree E' t t')
+    (k : ∀ q, q ∈ [Register.hart_state, .minstret, .minstret_increment] →
+      t.regs.get? q = (next s pc).regs.get? q)
+    (np : t.regs.contains .nextPC = true) (minstret : ∃ r, s.regs.get? .minstret = some r) :
+    ∃ u u', try_step 0 false s = .ok false u ∧ try_step 0 false s' = .ok false u' ∧ Agree E' u u' := by
   obtain ⟨r, hr⟩ := minstret
-  refine step_clock a b c h code hpc decode rfl e e' (n := BitVec.addInt pc 4) (r := r)
-    ((keep _ (by decide)).trans n.hart) ?_ ?_ ?_
-  · exact (keep _ (by decide)).trans (Restricted.Kernel.next_npc s pc)
-  · refine (keep _ (by decide)).trans ?_
-    unfold next; simp [Std.ExtDHashMap.get?_insert, hr]
-  · refine (keep _ (by decide)).trans ?_
-    unfold next; simp [Std.ExtDHashMap.get?_insert]
+  have n := Restricted.Kernel.mach_next h pc
+  have hh : t.regs.get? .hart_state = some (.HART_ACTIVE ()) := (k _ (by simp)).trans n.hart
+  have hm : t.regs.get? .minstret = some r := by
+    rw [k _ (by simp)]; unfold Restricted.next; simp [Std.ExtDHashMap.get?_insert, hr]
+  have hi : t.regs.get? .minstret_increment = some true := by
+    rw [k _ (by simp)]; unfold Restricted.next; simp [Std.ExtDHashMap.get?_insert]
+  rw [Std.ExtDHashMap.contains_eq_isSome_get?] at np
+  obtain ⟨v, hn⟩ := Option.isSome_iff_exists.1 np
+  have same' : ∀ q, q ∉ loose → t'.regs.get? q = t.regs.get? q := fun q hq => after.fixed sub' q hq
+  have st := step_way h code hpc decode plain e hh hn hm hi
+  have st' := step_way (a.mach sub h) (a.code sub code) ((a.fixed sub _ (by decide)).trans hpc) decode
+    plain e' ((same' _ (by decide)).trans hh) ((same' _ (by decide)).trans hn)
+    ((same' _ (by decide)).trans hm) ((same' _ (by decide)).trans hi)
+  exact ⟨_, _, st, st', ⟨(after.regs.insert _ _).insert _ _, after.mem⟩⟩
+
+/-- one step of our code from two states that agree -/
+theorem step {E s s' m pc w i} (a : Agree E s s') (sub : E ⊆ loose) (h : Mach s m) (code : Code s pc w)
+    (hpc : s.regs.get? .PC = some pc) (decode : ∀ u, Mach u m → ext_decode w u = .ok i u)
+    (plain : is_lpad_instruction i = false) (same : Same i (next s pc) (next s' pc))
+    (minstret : ∃ r, s.regs.get? .minstret = some r) :
+    ∃ t t', try_step 0 false s = .ok false t ∧ try_step 0 false s' = .ok false t' ∧ Agree E t t' := by
+  obtain ⟨F, M, f, e, e'⟩ := same
+  refine step_of a sub sub h code hpc decode plain e e' ((a.next pc).put f M)
+    (fun q hq => f.kept _ q hq) (f.stays _ _ ?_) minstret
+  unfold Restricted.next; simp
 
 end ClockSteps
-
-#print axioms ClockSteps.addi_clock
