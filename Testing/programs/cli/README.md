@@ -61,7 +61,7 @@ Each of them equals the real program in the fuzzing (`tsort` and `diff`: as righ
 | `tr` | `-c -C -d -s`, ranges, classes, escapes, `[=c=]`, `[c*n]`, `[c*]` | full | no diagnostics; a set up to 65536 long; GNU's extra checks of classes in SET2 are missing |
 | `tsort` | | full: with status 0 the output has each word once and respects every pair; status 1 only if there is no such order, or for an odd number of words or an argument | stdin only; often another right order than GNU's, so the fuzzer checks this property and not equal bytes; no output for a loop, GNU prints a broken one; the time grows with the square of the number of words |
 | `unexpand` | `-a -t` | full | as `expand` |
-| `uniq` | `-c -d -u` | full | stdin only, no `-f -s` |
+| `uniq` | `-c -d -u -f -s` | full | no output file |
 | `uudecode` | | **partial**: gives back every input of `uuencode`, both formats | writes to stdout; what it does with damaged files is only fuzzed on good ones |
 | `uuencode` | `-m` | full | stdin only, the mode is always 644 |
 | `wc` | `-l -w -c -m`, `FILE ..` | full | `-m` is `-c`; a word is any run without white space (the GNU one wants a visible character) |
