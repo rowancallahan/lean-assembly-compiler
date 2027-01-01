@@ -1,8 +1,7 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import t_ser
 import t_ok
-import t_e70
-import t_e72
+import TreeGen
 import t_e124
 import FromTree
 import Nano.Expr.EvSem
