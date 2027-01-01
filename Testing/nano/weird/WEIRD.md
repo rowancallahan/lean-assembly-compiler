@@ -1,4 +1,79 @@
 <!-- SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only -->
+# Round twelve (the coordinator's "WEIRD round six"): Nat `+ - * / %`, before release of `keep_round1_nat4`
+
+State: `keep_round1_nat4` at exactly `500e0a0d6`, confirmed an ancestor of the release-gate commit
+`197694670` (`Testing/nano/optionnative/` is present in its tree, so Option/field combinations with `Nat`
+are in scope, not a separate lineage). Target: what is new there — `Nat` `+ - * / %`, the floored
+subtraction, the division/modulo-by-zero rule, and the new status -75 ("a number reaches 2^64") — against
+real Lean 4.35.0-rc3, **at two levels**: nano's reference front end/rule checker (`check`) plus direct
+`lean` runs, and (separately and explicitly) real compiled RISC-V/ARM machine code via `B2.bin`/`B2_arm.bin`
++ `nanorun`. **No wrong value, no wrong accept, and no confusion between the two possible stops (-12 out of
+memory, -75 a number reached 2^64) found at either level.**
+
+**Of the three program sets below, only the third ran as real machine code.** The fixed list (71 programs,
+including 8 real-binary-only OOM scenarios) and the random run (3,500 programs) ran through nano's rule
+checker and real Lean only — the random run's own first report wrongly claimed the real binary at this
+commit couldn't be built or run at all (stale: `Testing/notes/NAT_STEP4.md`'s "state" note was out of date;
+commit `4b5776c50` already replaced `B2.bin` with a Nat-feature build). That was caught and corrected before
+being written here: a dedicated 500-program sample (drawn from the random run's own generators, 28,443
+program×input pairs) plus the OOM/overflow boundary sweep below were run as genuine compiled machine code to
+close the gap, on both RISC-V and ARM.
+
+**Fixed adversarial list** (`round6/programs6.txt`, `expected6.txt`): 71 programs across 14 categories
+(boundary position, an unused-but-computed big Nat, an untaken branch, floored subtraction, div/mod by zero,
+Nat/UInt64 conversion, a loop bound computed via Nat arithmetic, successor-pattern vs. ordinary `-`, literals
+≥2^64, precedence/unary forms, comparisons, reserved names, the OOM/overflow interaction, and Nat inside a
+structure/Option). 55/70 rule-checker cases "ok" with a value matching real Lean exactly (5 of them also
+cross-checked against the real compiled binary); the rest are documented, safe refusals (below). The 8 OOM
+scenarios, run directly as machine code, all matched their predicted status.
+
+**Random run** (`round6fuzz/`): 3,500 generated programs across 7 axes — `loop_accum`, `discard`, `branch`,
+`loopbound`, `mixed_conv` (600 each), `hugelit` (300), `option_nat` (200, added once Option/field scope was
+confirmed in). Checked against Python arbitrary-precision ground truth and real Lean's `#eval` — 0 findings
+in any severity tier across ≈193,000 program×input pairs at the rule-checker/Lean level. `option_nat`:
+200/200 refused uniformly at nano's `desugar` stage, root-caused to `Nano/Lexer/DotSpec.lean`'s `OPT`
+constant (hardcodes `Option UInt64`, not a Nat payload) and `cty`'s field-type grammar (no Nat case) —
+matches `OPTION_DESIGN.md`'s own already-written note that Nat-in-a-field/Option is pending; a known,
+documented gap, not a bug.
+
+**Real machine code** (`round6fuzz/binary/`): a 500-program sample of the five rule-level axes above
+(loop_accum/discard/branch/loopbound/mixed_conv, 100 each) compiled and run as real RISC-V machine code via
+`B2.bin`+`nanorun` — 28,443 program×input pairs, 0 findings. Then the main event: the shared exit path
+between status -12 (out of work memory) and -75 (a number reached 2^64) — flagged as the single most
+mechanically plausible bug site, since both stops share a common exit tail in the generated code — tested
+to exact 8-byte granularity (a harness-only patched `nanorun` taking a literal byte budget, not just
+whole-MiB steps) across three program shapes: arithmetic before allocation, allocation before arithmetic
+(the case where OOM could physically fire first), and an interleaved loop with both orderings of a step that
+also triggers a list-block regrow. 0/6 boundary crossings showed any confusion — the reported status always
+matches whichever condition is structurally reached first in the program's own execution order, to the byte,
+confirmed by cross-checking against a non-overflowing OOM-only calibration sweep at the same commit. Then
+ARM: reachable (the first report wrongly said otherwise; `qemu-aarch64` and a cross-`gcc` are present in the
+container after one `apt-get`) — the project's own `test_arm.sh` self-test (100% pass), plus the same
+RISC-V machine code translated to ARM64 via `rv2arm` and re-swept, gave byte-for-byte identical thresholds to
+RISC-V (expected: `rv2arm` is a 1:1 instruction translator). A smaller ARM sample of axis 1 (570 pairs): 0
+findings. x86: no machine-code image with the Nat feature exists yet at this commit; left for when one does.
+
+Separately, **the `UsesNat`/`NoBig` theorem conjunct itself was audited for vacuity** (in the style of round
+ten's I1-I4): `noBig_of` (`Nano/Expr/NatUse.lean:20`, independently rebuilt, 344/344 jobs, no errors) proves
+the new conditional `(UsesNat src = true → NoBig src input)` is PROVABLY EQUIVALENT to the plain
+unconditional `NoBig src input` for every program — the `UsesNat` guard never creates extra leeway for a
+program that actually does overflow. This closes the usual under/over-approximation and degenerate-compiler
+vacuity angles outright; no genuine wrong-accept-shaped hole found in the statement, a noticeably tighter
+result than this genre's usual "too weak but safe" finding.
+
+| | What | Shown by | Proposal |
+|---|---|---|---|
+| N1 | **`Option Nat` is refused outright at this commit (stage `desugar`), confirmed with the minimal probe `let q : Option Nat := none` alone — while `Option UInt64` and a plain structure field of type `Nat` both work fine, including overflow detection through the field.** Root cause read directly: `Nano/Lexer/DotSpec.lean`'s `OPT` constant hardcodes `Option UInt64`'s shape, and `cty`'s field-type grammar has no Nat case | `round6/programs6.txt` (`option_nat_*` cases), `round6fuzz/` (`option_nat` axis, 200/200), `OPTION_DESIGN.md`'s own pending-item note, direct reads of `DotSpec.lean` | not a bug; a known, already-documented pending item (Nat-in-a-field/Option), worth a line next to it once closed so this round's probe is on record |
+| N2 | **nano's lexer (not its type checker) hard-refuses any numeral ≥ 2^64 regardless of intended type, at the exact boundary, not a digit-count heuristic.** Bisected precisely: a 20-digit literal equal to 2^64−1 lexes fine; the literal for exactly 2^64 (same digit count, one more) fails at stage `lex`. Real Lean's `Nat` has no such bound and accepts such literals unconditionally | `round6/programs6.txt` (`huge_literal_*`), `round6fuzz/` (`hugelit` axis, 300/300 refused at `lex`, matching real Lean's 300/300 acceptance) | not a bug; machine-word assumptions leaking into the lexer, already the known shape of this class of restriction (cf. round five's similar findings) — worth a line in `NEW_FOR_PROGRAMS.md` if not already covered |
+| N3 | **Successor-pattern matching generalizes inconsistently: `\| n + 1 => ..` is accepted, `\| n + 2 => ..` is refused, though real Lean accepts both (computing 17 for input 7 on the probe program).** Confirmed independently (both in the rule checker and by hand): `n+1` alone, and `n+1` combined with an ordinary `-` subtraction in the same function, both parse with no confusion between the pattern and the expression; `n+2` fails at the front end. Also: nano's *inline* `match EXPR with \| ...` syntax supports no Nat successor pattern at all — only a `def`'s own clauses do | `round6/programs6.txt` (`patmatch_two_plus_one`, `patmatch_succ_vs_sub`, `patmatch_succ_and_explicit_sub_together`); independently reproduced via a minimal 2-file probe against `check` and `lake env lean` | not a bug (total refusal, safe); worth documenting that successor-pattern support stops at `n+1`, not a general `n+k` |
+| N4 | **Harmless gap in the reserved-name check: it covers top-level `def` names only, not parameters or local `let`-bound variables.** `instSubNat` (the emitted name for nano's new floored-`Nat`-subtraction instance) is accepted as a parameter name and as a local variable name, though refused as a top-level def name. Cannot actually collide with anything nano emits, since a local/parameter shadows within its own scope the same way in real Lean | `round6/programs6.txt` (`name_instSubNat_reserved_param`, `name_instSubNat_reserved_local`) | no repair needed; noted so a future reader doesn't mistake the asymmetry for a gap |
+| N5 | **A syntax-only quirk: `let lst : List UInt8 := <expr>` (an explicit type annotation on a `List UInt8` binding) is refused outright, while the untyped `let lst := <expr>` is accepted and behaves identically.** Found by trial and error while building the binary-layer test harness; not semantic (no value/behavior difference once worked around) | `round6fuzz/binary/` (harness construction notes) | cosmetic; worth a one-line mention in front-end docs so a test-writer doesn't lose time to it again |
+
+Other already-known-shape restrictions confirmed, not new: real UInt64 negation matches Lean's own wraparound
+`Neg UInt64` instance exactly (self-corrected along the way — Lean does define one, unlike for `Nat`); `len'`
+(an internal lexer primitive) only accepts a literal bound variable as its argument, matching every real
+call site in `Nano/Lexer/*.lean`.
+
 # Round eleven (the coordinator's "WEIRD round five"): OPTION's new features, adversarial and fuzzed, before release
 
 State: `keep_round1_optionbuild` at exactly `197694670`, the commit the coordinator named for release. Target: what

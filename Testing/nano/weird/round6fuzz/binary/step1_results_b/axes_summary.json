@@ -1,0 +1,48 @@
+{
+ "summary": {
+  "total_progs": 300,
+  "total_pairs": 17100,
+  "axis_stats": {
+   "loop_accum": {
+    "progs": 60,
+    "compiled": 60,
+    "refused": 0,
+    "pairs": 3420,
+    "bad": 0
+   },
+   "discard": {
+    "progs": 60,
+    "compiled": 60,
+    "refused": 0,
+    "pairs": 3420,
+    "bad": 0
+   },
+   "branch": {
+    "progs": 60,
+    "compiled": 60,
+    "refused": 0,
+    "pairs": 3420,
+    "bad": 0
+   },
+   "loopbound": {
+    "progs": 60,
+    "compiled": 60,
+    "refused": 0,
+    "pairs": 3420,
+    "bad": 0
+   },
+   "mixed_conv": {
+    "progs": 60,
+    "compiled": 60,
+    "refused": 0,
+    "pairs": 3420,
+    "bad": 0
+   }
+  },
+  "n_findings_tier123": 0,
+  "n_oddities": 0,
+  "elapsed_s": 66.87874269485474
+ },
+ "findings": [],
+ "oddities": []
+}

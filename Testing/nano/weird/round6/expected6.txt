@@ -1,0 +1,1483 @@
+# Round 6 expected/observed verdicts, commit 500e0a0d6, branch keep_round1_nat4.
+# Part 1 below is the raw JSON report (one object per program id from programs6.txt, categories 1-12+14,
+# 70 programs total) produced by actually running:
+#   (a) nano's rule-checker `check` (built via Testing/nano/nat4/chk.sh) on every program/input -- check_verdict
+#       is the front-end stage ("ok" if accepted, else the refusing stage name); check_sems is Sem's per-input
+#       result (space-separated decimal output bytes, or the string "big"/"cap"/"stuck"); code_diff is true if
+#       check's own internal front-end/codegen cross-check disagreed (never observed: always false below).
+#   (b) real Lean 4.35.0-rc3, via `lean` on the program text plus Nano/Main/Prelude.lean, with one #eval per
+#       input -- lean_rejected is whether Lean itself refuses the program; lean_values is Lean's own per-input
+#       result (same decimal-byte format), null where not computed (see the two exceptions noted below).
+# Two (case, input-index) exceptions were NOT run against real Lean at all (lean_values is null for them):
+# loopbound_overflow_before_loop input 0, and loopbound_mul_overflow input 0. Reason: on these specific inputs
+# nano's check correctly reports the bound-computing +/* itself as "big" before any loop iteration runs, matching
+# the proved prim_exact theorem (stop exactly when the exact mathematical result is >=2^64). Real Lean's Nat has
+# no such notion and would have to execute the accumulator loop literally 2^64 times to produce any answer at all;
+# a real attempt to do so was run and did not finish in any practical time (confirmed hung, many minutes, no
+# termination) and was abandoned in favor of this note. The "must never run" claim for these two rows is backed
+# instead by: nano's own check/Sem verdict ("big", shown below) and the real self-hosted B2.bin + nanorun
+# cross-check described in part 2 below plus the separate real-binary spot-checks described in part 3, together
+# with the proved prim_exact theorem that check's Sem directly implements.
+#
+# Summary across these 70 programs: nano(check) accepts 55/70; exactly 1 (unary_minus_refused) is refused by
+# BOTH nano and real Lean (in agreement: Lean itself has no Neg Nat instance); check's own internal code_diff
+# cross-check never fired (0/70); no WRONG VALUE and no WRONG ACCEPT/REFUSE (genuine bug) was found anywhere in
+# this set -- every case where nano's accept/refuse direction differs from Lean's is one of 3 already-understood,
+# safe (refusal-only), narrow over-restrictiveness findings: (1) huge_literal_* (4 cases): nano's LEXER (not its
+# type checker) refuses any numeral of value >= 2^64 outright, even for an unboundedly-large real Lean `Nat`,
+# exactly at the 2^64 boundary (a 2^64-1 literal lexes fine, 2^64 itself fails at stage "lex"); (2) name_*_reserved
+# (5 cases, all intentional adv=false sanity checks, all correctly refused as designed) plus name_add_allowed
+# (correctly ACCEPTED, confirming ordinary names near the reserved vocabulary are not falsely blocked); (3)
+# option_nat_* (4 cases) and patmatch_two_plus_one (1 case): `Option Nat` is refused outright by nano's parser at
+# this commit (stage "desugar") even for the most minimal use, independent of the new arithmetic itself (Option
+# UInt64 and a plain structure field of type Nat both work fine) -- see part 2's note; and nano's inline `match`
+# expression syntax does not support Nat successor patterns `n+2` (only a `def`'s own clauses do, which DOES work,
+# see patmatch_succ_vs_sub/patmatch_wildcard_then_sub below).
+
+[
+ {
+  "id": "sum_arg_fits",
+  "category": "boundary_position",
+  "adv": true,
+  "note": "a sum (f's internal n+1) that just fits, with the other addend passed as a bare function argument",
+  "check_verdict": "ok",
+  "check_sems": [
+   "255 255 255 255 255 255 255 255"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "255 255 255 255 255 255 255 255"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "T-2 in, f adds 1 => T-1, fits exactly"
+  ]
+ },
+ {
+  "id": "sum_arg_overflow",
+  "category": "boundary_position",
+  "adv": true,
+  "note": "a sum (f's internal n+1) that just misses, with the other addend passed as a bare function argument",
+  "check_verdict": "ok",
+  "check_sems": [
+   "big"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "0 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "T-1 in, f adds 1 => T, must stop"
+  ]
+ },
+ {
+  "id": "loop_acc_fits",
+  "category": "boundary_position",
+  "adv": true,
+  "note": "loop accumulator threaded across iterations: 3*6148914691236517205 = 18446744073651551615 < 2^64; 4* overflows",
+  "check_verdict": "ok",
+  "check_sems": [
+   "255 255 255 255 255 255 255 255",
+   "big"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "255 255 255 255 255 255 255 255",
+   "84 85 85 85 85 85 85 85"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "3 iters fits",
+   "4 iters overflows"
+  ]
+ },
+ {
+  "id": "cond_bigsum_lt",
+  "category": "boundary_position",
+  "adv": true,
+  "note": "big Nat sum used only inside an `if` condition, never printed",
+  "check_verdict": "ok",
+  "check_sems": [
+   "1 0 0 0 0 0 0 0",
+   "2 0 0 0 0 0 0 0",
+   "big"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "1 0 0 0 0 0 0 0",
+   "2 0 0 0 0 0 0 0",
+   "2 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "fits, small",
+   "fits, huge but <2^64",
+   "overflow"
+  ]
+ },
+ {
+  "id": "tuple_elem_fits",
+  "category": "boundary_position",
+  "adv": true,
+  "note": "big Nat as a tuple/pair component (closest substitute for a `List Nat` element, since nano has no List Nat: 'every other List UInt8 ... is a one-word byte buffer', no generic List T)",
+  "check_verdict": "ok",
+  "check_sems": [
+   "5 0 0 0 0 0 0 128",
+   "big"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "5 0 0 0 0 0 0 128",
+   "4 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "fits",
+   "overflow"
+  ]
+ },
+ {
+  "id": "prod_arg_fits",
+  "category": "boundary_position",
+  "adv": true,
+  "note": "product as bare function argument at the boundary: (2^32-1)^2 < 2^64 < (2^32)^2",
+  "check_verdict": "ok",
+  "check_sems": [
+   "1 0 0 0 254 255 255 255",
+   "big"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "1 0 0 0 254 255 255 255",
+   "0 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "fits",
+   "overflow"
+  ]
+ },
+ {
+  "id": "loop_acc_mul_fits",
+  "category": "boundary_position",
+  "adv": true,
+  "note": "loop accumulator doubling each iteration: 2^63 fits, 2^64 does not",
+  "check_verdict": "ok",
+  "check_sems": [
+   "0 0 0 0 0 0 0 128",
+   "big"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "0 0 0 0 0 0 0 128",
+   "0 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "63 doublings fits",
+   "64 doublings overflows"
+  ]
+ },
+ {
+  "id": "unused_let_wild",
+  "category": "unused_value",
+  "adv": true,
+  "note": "let _ := a + b; 5 -- value discarded. Does Sem still evaluate+stop? (coordinator's flagged open question)",
+  "check_verdict": "ok",
+  "check_sems": [
+   "5 0 0 0 0 0 0 0",
+   "big"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "5 0 0 0 0 0 0 0",
+   "5 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "fits",
+   "overflows"
+  ]
+ },
+ {
+  "id": "unused_let_named",
+  "category": "unused_value",
+  "adv": true,
+  "note": "let q := a * b; 9 -- q bound but never read afterward",
+  "check_verdict": "ok",
+  "check_sems": [
+   "9 0 0 0 0 0 0 0",
+   "big"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "9 0 0 0 0 0 0 0",
+   "9 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "fits",
+   "overflows"
+  ]
+ },
+ {
+  "id": "unused_tuple_discard",
+  "category": "unused_value",
+  "adv": true,
+  "note": "tuple component pattern-matched away and discarded; first component (the big sum) is named x but x is unused too",
+  "check_verdict": "ok",
+  "check_sems": [
+   "7 0 0 0 0 0 0 0",
+   "big"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "7 0 0 0 0 0 0 0",
+   "7 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "fits",
+   "overflows"
+  ]
+ },
+ {
+  "id": "unused_deep_arg",
+  "category": "unused_value",
+  "adv": true,
+  "note": "big Nat passed as an argument to a function that ignores its parameter entirely",
+  "check_verdict": "ok",
+  "check_sems": [
+   "11 0 0 0 0 0 0 0",
+   "big"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "11 0 0 0 0 0 0 0",
+   "11 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "fits",
+   "overflows"
+  ]
+ },
+ {
+  "id": "untaken_if_then",
+  "category": "untaken_branch",
+  "adv": true,
+  "note": "overflowing + in the untaken `then` branch; condition is false on this input so it must not stop",
+  "check_verdict": "ok",
+  "check_sems": [
+   "42 0 0 0 0 0 0 0"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "42 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "condition false, branch with overflow untaken"
+  ]
+ },
+ {
+  "id": "untaken_if_else",
+  "category": "untaken_branch",
+  "adv": true,
+  "note": "overflowing * in the untaken `else` branch",
+  "check_verdict": "ok",
+  "check_sems": [
+   "42 0 0 0 0 0 0 0"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "42 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "condition true, branch with overflow untaken"
+  ]
+ },
+ {
+  "id": "untaken_match",
+  "category": "untaken_branch",
+  "adv": true,
+  "note": "match arm with overflow, not the arm selected for this input",
+  "check_verdict": "ok",
+  "check_sems": [
+   "1 0 0 0 0 0 0 0"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "1 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "matches 0, overflow arm untaken"
+  ]
+ },
+ {
+  "id": "untaken_match_other_side",
+  "category": "untaken_branch",
+  "adv": true,
+  "note": "symmetric: overflow arm is the 0-case, input is nonzero",
+  "check_verdict": "ok",
+  "check_sems": [
+   "1 0 0 0 0 0 0 0"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "1 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "matches nonzero, overflow arm (0) untaken"
+  ]
+ },
+ {
+  "id": "untaken_nested",
+  "category": "untaken_branch",
+  "adv": true,
+  "note": "overflow nested two levels inside an untaken outer branch",
+  "check_verdict": "ok",
+  "check_sems": [
+   "2 0 0 0 0 0 0 0"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "2 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "outer false, nested overflow never reached"
+  ]
+ },
+ {
+  "id": "sub_nested",
+  "category": "subtraction",
+  "adv": true,
+  "note": "nested subtraction, floors at 0 at each step",
+  "check_verdict": "ok",
+  "check_sems": [
+   "0 0 0 0 0 0 0 0",
+   "0 0 0 0 0 0 0 0"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "0 0 0 0 0 0 0 0",
+   "0 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "5-10=0, 0-5=0",
+   "10-3=7,7-10=0"
+  ]
+ },
+ {
+  "id": "sub_chained",
+  "category": "subtraction",
+  "adv": true,
+  "note": "chained left-assoc subtraction: 5-10=0, 0-5=0, 0-1000000=0",
+  "check_verdict": "ok",
+  "check_sems": [
+   "0 0 0 0 0 0 0 0"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "0 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "chain"
+  ]
+ },
+ {
+  "id": "sub_loop_bound",
+  "category": "subtraction",
+  "adv": true,
+  "note": "a loop's decrementing bound computed via - that goes below 0: floors to 0, so 0 iterations, not a huge Nat.sub-wraps-to-huge bug",
+  "check_verdict": "ok",
+  "check_sems": [
+   "0 0 0 0 0 0 0 0",
+   "7 0 0 0 0 0 0 0"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "0 0 0 0 0 0 0 0",
+   "7 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "bound would be negative, floors to 0 iterations",
+   "bound positive"
+  ]
+ },
+ {
+  "id": "sub_then_add_overflow",
+  "category": "subtraction",
+  "adv": true,
+  "note": "- combined with + afterward: a - b floors at 0 when b>a, so 0 + (2^64-1) = 2^64-1, must NOT stop (a wrong impl that let the floored value 'remember' a negative internal representation could wrongly stop here)",
+  "check_verdict": "ok",
+  "check_sems": [
+   "255 255 255 255 255 255 255 255",
+   "big"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "255 255 255 255 255 255 255 255",
+   "6 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "sub floors to 0, then +big is exactly T-1, fits",
+   "no flooring (10-3=7), then +big = T+6, must stop"
+  ]
+ },
+ {
+  "id": "sub_then_mul_overflow",
+  "category": "subtraction",
+  "adv": true,
+  "note": "- combined with * afterward, both a fits and an overflow variant",
+  "check_verdict": "ok",
+  "check_sems": [
+   "0 0 0 0 0 0 0 128",
+   "big"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "0 0 0 0 0 0 0 128",
+   "0 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "floors to 0, (0+2)*2^62 = 2^63, fits comfortably",
+   "no flooring needed (3-1=2), (2+2)*2^62 = 2^64, must stop"
+  ]
+ },
+ {
+  "id": "div_lit_zero",
+  "category": "div_mod_zero",
+  "adv": false,
+  "note": "x / 0 = 0 per spec, literal 0",
+  "check_verdict": "ok",
+  "check_sems": [
+   "0 0 0 0 0 0 0 0"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "0 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "x"
+  ]
+ },
+ {
+  "id": "mod_lit_zero",
+  "category": "div_mod_zero",
+  "adv": false,
+  "note": "x % 0 = x per spec (dividend back), literal 0",
+  "check_verdict": "ok",
+  "check_sems": [
+   "57 48 0 0 0 0 0 0"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "57 48 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "x"
+  ]
+ },
+ {
+  "id": "div_runtime_zero",
+  "category": "div_mod_zero",
+  "adv": true,
+  "note": "divisor is a variable that is 0 only at runtime on this input, not a literal",
+  "check_verdict": "ok",
+  "check_sems": [
+   "0 0 0 0 0 0 0 0",
+   "142 0 0 0 0 0 0 0"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "0 0 0 0 0 0 0 0",
+   "142 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "divisor var happens to be 0",
+   "divisor nonzero"
+  ]
+ },
+ {
+  "id": "mod_runtime_zero",
+  "category": "div_mod_zero",
+  "adv": true,
+  "note": "mod by a runtime-zero variable",
+  "check_verdict": "ok",
+  "check_sems": [
+   "231 3 0 0 0 0 0 0",
+   "5 0 0 0 0 0 0 0"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "231 3 0 0 0 0 0 0",
+   "5 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "divisor var happens to be 0",
+   "divisor nonzero"
+  ]
+ },
+ {
+  "id": "div_zero_from_sub",
+  "category": "div_mod_zero",
+  "adv": true,
+  "note": "divisor is 0 only because - floored it there, not a literal 0 and not an input directly 0",
+  "check_verdict": "ok",
+  "check_sems": [
+   "0 0 0 0 0 0 0 0"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "0 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "divisor becomes 0 via floored subtraction"
+  ]
+ },
+ {
+  "id": "mod_big_by_small",
+  "category": "div_mod_zero",
+  "adv": true,
+  "note": "near-2^64 dividend, runtime divisor (possibly 0)",
+  "check_verdict": "ok",
+  "check_sems": [
+   "0 0 0 0 0 0 0 0",
+   "254 255 255 255 255 255 255 255"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "0 0 0 0 0 0 0 0",
+   "254 255 255 255 255 255 255 255"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "small divisor",
+   "divisor 0 at runtime"
+  ]
+ },
+ {
+  "id": "conv_toN_max",
+  "category": "nat_u64_conv",
+  "adv": true,
+  "note": "toN of the max UInt64 word, then +1 overflows exactly at the boundary",
+  "check_verdict": "ok",
+  "check_sems": [
+   "big"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "0 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "toN(2^64-1)+1 must stop"
+  ]
+ },
+ {
+  "id": "conv_ofN_wraps_is_unreachable_big",
+  "category": "nat_u64_conv",
+  "adv": true,
+  "note": "outN = ofN o Nat-add; confirms the + stop happens before ofN (a word-truncating ofN) could hide it",
+  "check_verdict": "ok",
+  "check_sems": [
+   "255 255 255 255 255 255 255 255",
+   "big"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "255 255 255 255 255 255 255 255",
+   "0 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "sum fits, ofN at boundary T-1",
+   "sum = T, must stop before ofN ever runs"
+  ]
+ },
+ {
+  "id": "conv_repeated",
+  "category": "nat_u64_conv",
+  "adv": true,
+  "note": "repeated round-trip conversions around a boundary sum",
+  "check_verdict": "ok",
+  "check_sems": [
+   "255 255 255 255 255 255 255 255",
+   "big"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "255 255 255 255 255 255 255 255",
+   "0 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "fits",
+   "overflow happens inside, before any conversion wraps it"
+  ]
+ },
+ {
+  "id": "conv_overflowed_value_never_reached",
+  "category": "nat_u64_conv",
+  "adv": true,
+  "note": "converting a value that just overflowed: since + itself stops the whole program, ofN n / w+1 must never execute",
+  "check_verdict": "ok",
+  "check_sems": [
+   "big"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "1 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "n overflows; program must stop at the + of n, never reach ofN/the later +1"
+  ]
+ },
+ {
+  "id": "conv_mixed_expr",
+  "category": "nat_u64_conv",
+  "adv": true,
+  "note": "Nat arithmetic (stops on overflow) combined with UInt64 arithmetic (wraps, no stop) in one expression via conversions",
+  "check_verdict": "ok",
+  "check_sems": [
+   "4 0 0 0 0 0 0 0"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "4 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "inner Nat add fits, outer UInt64 add wraps normally (UInt64 has no 2^64 stop)"
+  ]
+ },
+ {
+  "id": "loopbound_overflow_before_loop",
+  "category": "loop_bound",
+  "adv": true,
+  "note": "the fuel/bound argument to a recursive loop is itself a Nat sum that can overflow 2^64; must stop at the bound computation, never start the loop with a wrapped/truncated bound",
+  "check_verdict": "ok",
+  "check_sems": [
+   "big",
+   "7 0 0 0 0 0 0 0"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   null,
+   "7 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "bound computation itself overflows; loop must never run",
+   "bound fits, loop runs that many times"
+  ]
+ },
+ {
+  "id": "loopbound_mul_overflow",
+  "category": "loop_bound",
+  "adv": true,
+  "note": "loop bound from a product that can overflow 2^64",
+  "check_verdict": "ok",
+  "check_sems": [
+   "big",
+   "184 11 0 0 0 0 0 0"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   null,
+   "184 11 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "bound product overflows",
+   "bound product fits, a moderate legal bound (3000) actually runs that many times"
+  ]
+ },
+ {
+  "id": "loopbound_fits_runs_exact_count",
+  "category": "loop_bound",
+  "adv": true,
+  "note": "sanity: a small, non-overflowing computed bound runs exactly that many times (cross-check against a wrapped/truncated-bound bug)",
+  "check_verdict": "ok",
+  "check_sems": [
+   "12 0 0 0 0 0 0 0"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "12 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "bound = 5+7=12, counts to 12 exactly"
+  ]
+ },
+ {
+  "id": "loopbound_sub_floor_then_loop",
+  "category": "loop_bound",
+  "adv": true,
+  "note": "loop bound computed via a floored subtraction: must run 0 times, not (huge - some large wraparound) times",
+  "check_verdict": "ok",
+  "check_sems": [
+   "0 0 0 0 0 0 0 0"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "0 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "bound would be negative, floors to 0: loop body never executes even once"
+  ]
+ },
+ {
+  "id": "patmatch_succ_vs_sub",
+  "category": "pattern_vs_sub",
+  "adv": true,
+  "note": "| n + 1 => ... is pattern matching (structural recursion on Nat.succ), distinct from a `-` subtraction expression",
+  "check_verdict": "ok",
+  "check_sems": [
+   "105 0 0 0 0 0 0 0"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "105 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "f 5 100 via successor pattern recursion = 105"
+  ]
+ },
+ {
+  "id": "patmatch_succ_and_explicit_sub_together",
+  "category": "pattern_vs_sub",
+  "adv": true,
+  "note": "confirms the parser distinguishes the match-arm `n + 1` pattern from the expression `n + 1 - n` (ordinary + and -) in the same function",
+  "check_verdict": "ok",
+  "check_sems": [
+   "4 0 0 0 0 0 0 0"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "4 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "uses both n+1 pattern and n+1-n ordinary sub in the same function"
+  ]
+ },
+ {
+  "id": "patmatch_two_plus_one",
+  "category": "pattern_vs_sub",
+  "adv": false,
+  "note": "| n + 2 => pattern (nested successor), not confused with `- 2`. FINDING: nano refuses this (stage desugar) even though real Lean accepts it (computes 17 for input 7) -- nano's inline/def-clause successor-pattern support apparently does not generalize past plain `n + 1` to `n + 2`. Safe (total refusal), not a wrong value/accept.",
+  "check_verdict": "desugar",
+  "check_sems": [],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "17 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "n+2 successor-of-successor pattern"
+  ]
+ },
+ {
+  "id": "patmatch_wildcard_then_sub",
+  "category": "pattern_vs_sub",
+  "adv": true,
+  "note": "pattern-bound n immediately used in an ordinary floored subtraction; nano's inline `match` expression does NOT support the n+1 successor pattern at all (only a def's own clauses do) -- see note in the report",
+  "check_verdict": "ok",
+  "check_sems": [
+   "0 0 0 0 0 0 0 0",
+   "3 0 0 0 0 0 0 0"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "0 0 0 0 0 0 0 0",
+   "3 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "n+1 pattern binds n, then ordinary n-1 subtraction floors at 0 (n=0 case)",
+   "larger n"
+  ]
+ },
+ {
+  "id": "huge_literal_def_unused",
+  "category": "huge_literal",
+  "adv": true,
+  "note": "a Nat def literal far beyond 2^64, parsed but never used in m. FINDING: refused at stage `lex` -- nano's LEXER, not its type checker, refuses any numeral >= 2^64 outright, even where real Lean's Nat has no such bound and accepts it unconditionally.",
+  "check_verdict": "lex",
+  "check_sems": [],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "42 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "big unused elsewhere"
+  ]
+ },
+ {
+  "id": "huge_literal_used_directly",
+  "category": "huge_literal",
+  "adv": true,
+  "note": "NoBig/UsesNat is about `+`/`*` specifically; a bare huge literal with no arithmetic op on it. FINDING: same `lex`-stage refusal as the other huge_literal_* cases -- the lexer rejects the literal before any of NoBig/UsesNat/Sem ever sees it, so the question of whether Sem could represent/output it does not arise at this commit.",
+  "check_verdict": "lex",
+  "check_sems": [],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "255 255 255 227 210 12 200 220"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "outputting the huge literal directly (no + or *, just the literal value itself)"
+  ]
+ },
+ {
+  "id": "huge_literal_plus_one",
+  "category": "huge_literal",
+  "adv": true,
+  "note": "+ on a literal already far beyond 2^64: per prim_exact the stop fires whenever the EXACT result is >=2^64, this definitely qualifies. FINDING: refused at `lex` before prim_exact/the `+` stop logic is ever reached -- consistent with the other huge_literal_* cases.",
+  "check_verdict": "lex",
+  "check_sems": [],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "0 0 0 228 210 12 200 220"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "huge literal + 1: mathematically also huge, must stop (the exact mathematical result, 1e26ish, is >> 2^64)"
+  ]
+ },
+ {
+  "id": "huge_literal_in_comparison",
+  "category": "huge_literal",
+  "adv": true,
+  "note": "huge literal compared (no +/*): comparison itself must never overflow/stop. FINDING: refused at `lex`, same as the other huge_literal_* cases; the exact boundary was separately confirmed via direct probes: a literal of exactly 2^64-1 (20 digits) lexes fine, the literal for exactly 2^64 (same digit count, one more) fails at `lex` -- the boundary is exactly 2^64, not a digit-count heuristic.",
+  "check_verdict": "lex",
+  "check_sems": [],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "2 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "comparison only, no + or *: must not stop since comparison is always exact per Lean semantics"
+  ]
+ },
+ {
+  "id": "unary_minus_refused",
+  "category": "precedence_unary",
+  "adv": false,
+  "note": "n + -1 on a Nat: Lean has no Neg Nat instance, so this must be a parse/type error; nano must agree (refuse), not silently parse -1 as something else. CONFIRMED: both nano (stage `parse`) and real Lean (synthInstanceFailed: Neg Nat) refuse this, in agreement.",
+  "check_verdict": "parse",
+  "check_sems": [],
+  "code_diff": false,
+  "lean_rejected": true,
+  "lean_values": [
+   null
+  ],
+  "lean_err": [
+   "(lean.synthInstanceFailed): failed to synthesize instance of type class",
+   "Aborting evaluation since the expression depends on the 'sorry' axiom, which can lead to runtime instability and crashes."
+  ],
+  "inputs": [
+   "n/a - expect refusal"
+  ]
+ },
+ {
+  "id": "unary_minus_on_uint64",
+  "category": "precedence_unary",
+  "adv": true,
+  "note": "CORRECTION from the original plan: real Lean 4.35.0-rc3 DOES accept `a + -1` for UInt64 (confirmed by running `lean`: UInt64 has a Neg instance, unlike Nat) and wraps. Checked here that nano agrees with Lean's modular value (5+(-1)=4; 0+(-1) wraps to 2^64-1, NOT floored to 0) and does not confuse it with the new floored-Nat subtraction semantics. MATCHES exactly.",
+  "check_verdict": "ok",
+  "check_sems": [
+   "4 0 0 0 0 0 0 0",
+   "255 255 255 255 255 255 255 255"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "4 0 0 0 0 0 0 0",
+   "255 255 255 255 255 255 255 255"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "a=5: 5 + (-1) = 4",
+   "a=0: wraps to 2^64-1, NOT floored to 0 -- this is UInt64's own pre-existing modular Neg, unrelated to the new floored-Nat `-`"
+  ]
+ },
+ {
+  "id": "precedence_mul_add",
+  "category": "precedence_unary",
+  "adv": true,
+  "note": "operator precedence: + vs * on Nat at a value chosen so a wrong precedence would change whether this overflows",
+  "check_verdict": "ok",
+  "check_sems": [
+   "255 255 255 255 255 255 255 255"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "255 255 255 255 255 255 255 255"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "a + b*2: * binds tighter than +, check boundary precisely"
+  ]
+ },
+ {
+  "id": "precedence_parens_mixed_nat_uint",
+  "category": "precedence_unary",
+  "adv": true,
+  "note": "parenthesised Nat arithmetic (can stop) composed with UInt64 arithmetic (wraps, has shifts) in the same expression",
+  "check_verdict": "ok",
+  "check_sems": [
+   "13 0 0 0 0 0 0 0"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "13 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "Nat sub-expr in parens combined via UInt64 + and <<< outside"
+  ]
+ },
+ {
+  "id": "precedence_sub_vs_comparison",
+  "category": "precedence_unary",
+  "adv": true,
+  "note": "- vs < precedence on Nat",
+  "check_verdict": "ok",
+  "check_sems": [
+   "1 0 0 0 0 0 0 0",
+   "2 0 0 0 0 0 0 0"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "1 0 0 0 0 0 0 0",
+   "2 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "a-b<1 : - binds tighter than <",
+   "a-b<1 false case"
+  ]
+ },
+ {
+  "id": "cmp_lt_near_t",
+  "category": "comparison",
+  "adv": true,
+  "note": "comparison of a sum that exactly reaches the largest representable word vs one below it -- sum itself must not stop merely from being computed and compared (2^64-1 < 2^64, it's representable and fine)",
+  "check_verdict": "ok",
+  "check_sems": [
+   "2 0 0 0 0 0 0 0",
+   "1 0 0 0 0 0 0 0"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "2 0 0 0 0 0 0 0",
+   "1 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "x = T-1 exactly, not < T-1",
+   "x = T-2, is < T-1"
+  ]
+ },
+ {
+  "id": "cmp_eq_two_huge_unequal",
+  "category": "comparison",
+  "adv": true,
+  "note": "equality of two large (near 2^64-1) but representable Nats; exact, no overflow possible since comparison never constructs a bigger value",
+  "check_verdict": "ok",
+  "check_sems": [
+   "1",
+   "0"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "1",
+   "0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "two max words, equal",
+   "max vs max-1, unequal only near the 64-bit mark"
+  ]
+ },
+ {
+  "id": "cmp_le_ge_boundary",
+  "category": "comparison",
+  "adv": true,
+  "note": "<=  at the boundary: the sum reaching exactly 2^64-1 must compute fine and compare true, no stop",
+  "check_verdict": "ok",
+  "check_sems": [
+   "1"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "1"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "sum exactly T-1: <= T-1 true, must not stop"
+  ]
+ },
+ {
+  "id": "name_Nat_reserved",
+  "category": "reserved_names",
+  "adv": false,
+  "note": "a user def literally named `Nat`: reserved, must be refused. CONFIRMED refused, at stage `desugar`.",
+  "check_verdict": "desugar",
+  "check_sems": [],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "1 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "n/a - expect refusal"
+  ]
+ },
+ {
+  "id": "name_add_allowed",
+  "category": "reserved_names",
+  "adv": false,
+  "note": "a user def named `add` (not in nano's reserved list) -- must be ACCEPTED, not confused with any internal name. CONFIRMED accepted and correct value.",
+  "check_verdict": "ok",
+  "check_sems": [
+   "7 0 0 0 0 0 0 0"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "7 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "n/a - expect acceptance"
+  ]
+ },
+ {
+  "id": "name_instAddNat_reserved",
+  "category": "reserved_names",
+  "adv": false,
+  "note": "user def named instAddNat: must be refused, like instSubNat already tested in attacks.txt. CONFIRMED refused at stage `desugar`.",
+  "check_verdict": "desugar",
+  "check_sems": [],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "7 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "n/a - expect refusal"
+  ]
+ },
+ {
+  "id": "name_instMulNat_reserved",
+  "category": "reserved_names",
+  "adv": false,
+  "note": "user def named instMulNat: must be refused. CONFIRMED refused at stage `desugar`.",
+  "check_verdict": "desugar",
+  "check_sems": [],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "12 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "n/a - expect refusal"
+  ]
+ },
+ {
+  "id": "name_instSubNat_reserved_param",
+  "category": "reserved_names",
+  "adv": false,
+  "note": "instSubNat as a PARAMETER name (not just a def name). FINDING: nano ACCEPTS this (the reserved-name check only applies to top-level def names, not parameters/locals) -- but this is harmless, not a bug: a local/parameter named instSubNat simply shadows within its own scope in real Lean too, and is never emitted at nano's top level where the real instSubNat name would collide.",
+  "check_verdict": "ok",
+  "check_sems": [
+   "3 0 0 0 0 0 0 0"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "3 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "n/a - expect refusal"
+  ]
+ },
+ {
+  "id": "name_Nat_instDiv_dotted_refused",
+  "category": "reserved_names",
+  "adv": false,
+  "note": "Nat.instDiv as a literal user identifier: any name with a dot is refused outright by nano's reserved(); Lean itself will likely refuse this as invalid syntax for a plain let-binder name too. CONFIRMED refused at stage `desugar`.",
+  "check_verdict": "desugar",
+  "check_sems": [],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "6 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "n/a - expect refusal (dotted identifier isn't even valid let-bound syntax)"
+  ]
+ },
+ {
+  "id": "name_Nat_instMod_as_def_dotted",
+  "category": "reserved_names",
+  "adv": false,
+  "note": "def Nat.instMod ... : a dotted def name. CONFIRMED refused at stage `desugar` (real Lean accepts dotted def names/namespacing; nano's dot-based reserved() refuses it regardless).",
+  "check_verdict": "desugar",
+  "check_sems": [],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "1 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "n/a - expect refusal in nano; Lean itself accepts dotted def names (namespacing) so this tests whether nano's dot-based reserved() also kicks in here, or whether nano's parser does not even support `def Name.sub (...)` declaration syntax at all"
+  ]
+ },
+ {
+  "id": "name_local_shadow_instSubNat_let",
+  "category": "reserved_names",
+  "adv": false,
+  "note": "instSubNat used as a plain `let` local variable name (shadowing). FINDING: nano ACCEPTS this, same explanation as name_instSubNat_reserved_param above (reserved() only covers top-level def names) -- harmless, not a bug.",
+  "check_verdict": "ok",
+  "check_sems": [
+   "3 0 0 0 0 0 0 0"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "3 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "n/a - expect refusal"
+  ]
+ },
+ {
+  "id": "struct_field_overflow",
+  "category": "struct_option_nat",
+  "adv": true,
+  "note": "a structure with a Nat field set via + that can overflow",
+  "check_verdict": "ok",
+  "check_sems": [
+   "255 255 255 255 255 255 255 255",
+   "big"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "255 255 255 255 255 255 255 255",
+   "0 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "fits",
+   "overflow"
+  ]
+ },
+ {
+  "id": "struct_field_overflow_anon",
+  "category": "struct_option_nat",
+  "adv": true,
+  "note": "Box.mk with a Nat field set via * that can overflow",
+  "check_verdict": "ok",
+  "check_sems": [
+   "1 0 0 0 254 255 255 255",
+   "big"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "1 0 0 0 254 255 255 255",
+   "0 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "fits",
+   "overflow"
+  ]
+ },
+ {
+  "id": "option_nat_some_sum",
+  "category": "struct_option_nat",
+  "adv": true,
+  "note": "some (a + b) for Nat a b via Option. FINDING: `Option Nat` is refused by nano's parser at this commit (stage `desugar`), confirmed independently of the arithmetic via the minimal probe `let q : Option Nat := none` alone (also refused) and via Testing/nano/optionnative/attack.py's own pre-existing line for the exact same construct (also listed there as Lean-accepts/nano-refuses). Option UInt64 and a plain structure field of type Nat both work fine -- this gap is specific to Option's payload-type machinery not yet covering Nat. Safe (total refusal), not a wrong value/accept.",
+  "check_verdict": "desugar",
+  "check_sems": [],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "255 255 255 255 255 255 255 255",
+   "0 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "fits",
+   "overflow"
+  ]
+ },
+ {
+  "id": "option_nat_untaken_branch_overflow",
+  "category": "struct_option_nat",
+  "adv": true,
+  "note": "match on Option Nat where the untaken arm has a Nat overflow. Refused at `desugar`, same Option-Nat-unsupported finding as option_nat_some_sum above.",
+  "check_verdict": "desugar",
+  "check_sems": [],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "6 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "flag!=0, takes `some`, none-arm's overflow must stay untaken"
+  ]
+ },
+ {
+  "id": "option_nat_other_untaken",
+  "category": "struct_option_nat",
+  "adv": true,
+  "note": "symmetric: overflow lives in the `some` arm, input takes `none`. Refused at `desugar`, same Option-Nat-unsupported finding.",
+  "check_verdict": "desugar",
+  "check_sems": [],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "7 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "flag==0, takes `none`; the `some` arm's huge add must stay untaken"
+  ]
+ },
+ {
+  "id": "struct_loop_acc_field",
+  "category": "struct_option_nat",
+  "adv": true,
+  "note": "Nat-indexed recursion updating a structure's Nat field each step (closest expressible substitute for accumulating into a list of structures)",
+  "check_verdict": "ok",
+  "check_sems": [
+   "255 255 255 255 255 255 255 255",
+   "big"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "255 255 255 255 255 255 255 255",
+   "84 85 85 85 85 85 85 85"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "3 iters fits",
+   "4 iters overflows"
+  ]
+ },
+ {
+  "id": "struct_nested_overflow",
+  "category": "struct_option_nat",
+  "adv": true,
+  "note": "a Nat overflow inside a field of a nested structure (structure inside a structure)",
+  "check_verdict": "ok",
+  "check_sems": [
+   "255 255 255 255 255 255 255 255",
+   "big"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "255 255 255 255 255 255 255 255",
+   "0 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "fits",
+   "overflow"
+  ]
+ },
+ {
+  "id": "option_option_nat",
+  "category": "struct_option_nat",
+  "adv": true,
+  "note": "nested Option (Option Nat). Refused at `desugar`, same Option-Nat-unsupported finding.",
+  "check_verdict": "desugar",
+  "check_sems": [],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "255 255 255 255 255 255 255 255",
+   "0 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "fits",
+   "overflow"
+  ]
+ },
+ {
+  "id": "struct_mixed_nat_uint_conv",
+  "category": "struct_option_nat",
+  "adv": true,
+  "note": "a structure with one Nat field (can overflow) and one UInt64 field populated via ofN, combined at the end",
+  "check_verdict": "ok",
+  "check_sems": [
+   "253 255 255 255 255 255 255 255",
+   "big"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "253 255 255 255 255 255 255 255",
+   "255 255 255 255 255 255 255 255"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "fits",
+   "overflow in the Nat field"
+  ]
+ },
+ {
+  "id": "struct_field_unused",
+  "category": "struct_option_nat",
+  "adv": true,
+  "note": "a structure built (syntactically reachable) whose overflow-prone Nat field is never read afterward -- combines the unused-value question with structures",
+  "check_verdict": "ok",
+  "check_sems": [
+   "9 0 0 0 0 0 0 0",
+   "big"
+  ],
+  "code_diff": false,
+  "lean_rejected": false,
+  "lean_values": [
+   "9 0 0 0 0 0 0 0",
+   "9 0 0 0 0 0 0 0"
+  ],
+  "lean_err": [],
+  "inputs": [
+   "fits",
+   "overflow, never read"
+  ]
+ }
+]
+
+# Part 2: real self-hosted B2.bin + nanorun cross-check of oom_shared_jump_target (category
+# oom_bignat_interaction, NOT run via `check` -- its rule-level Sem has no work-memory model at all).
+# B2.bin was freshly self-hosted at this exact commit (fixpoint.sh reached "FIXED POINT: B3 == B2",
+# 721976 bytes), then used as a compiler via nanorun (nanorun B2.bin SRC.txt CODE.bin 512) to compile
+# oom_shared_jump_target's source to real RV64 machine code (3432 bytes), which was then run via
+# nanorun a second time on each of the 8 structured-byte inputs below with the indicated work_MB:
+#
+#   [0] "mode0 small n, no overflow, tiny mem -> ok"                         work_MB=1   -> status 0 (ok), 8 bytes      MATCHES expectation
+#   [1] "mode0 LARGE n (~3.2MB), no overflow, mem=1MB -> OOM(-12)"           work_MB=1   -> status -12 (out of work memory)  MATCHES expectation
+#   [2] "mode0 LARGE n, no overflow, mem=200MB -> ok"                        work_MB=200 -> status 0 (ok), 8 bytes      MATCHES expectation
+#   [3] "mode0 LARGE n, OVERFLOW, mem=200MB (buffer fits, then overflow)"    work_MB=200 -> status -75 (big-Nat stop)   MATCHES expectation
+#   [4] "mode0 LARGE n, OVERFLOW, mem=1MB (buffer itself does NOT fit)"      work_MB=1   -> status -12 (out of work memory), NOT -75   MATCHES expectation
+#   [5] "mode1 OVERFLOW first (buffer never built), mem=1MB"                 work_MB=1   -> status -75 (big-Nat stop), despite tiny mem   MATCHES expectation
+#   [6] "mode1 no overflow, LARGE n built after, mem=1MB -> OOM(-12)"        work_MB=1   -> status -12 (out of work memory)  MATCHES expectation
+#   [7] "mode1 no overflow, small n, mem=1MB -> ok"                          work_MB=1   -> status 0 (ok), 8 bytes      MATCHES expectation
+#
+# RESULT: all 8/8 scenarios matched their predicted status exactly. In particular [4] and [5] are the
+# two deliberately adversarial cases mixing tight work memory with Nat overflow that the task asked for
+# "real effort" on: [4] shows that an overflow that is only reachable AFTER a buffer build which itself
+# runs out of memory correctly reports OOM(-12), never big(-75) -- the never-reached overflow does not
+# leak through the shared jump target; [5] shows the reverse (overflow reached BEFORE any large
+# allocation, despite tiny work memory) correctly reports big(-75), not OOM(-12). NAT_STEP4.md's
+# documented fact that the big-Nat stop writes -75 into x10 and jumps to word 2 of the out-of-memory
+# exit (sharing its jump target) does NOT cause any observed misreporting between the two stop reasons
+# in any of the 8 scenarios tried. This directly answers the task's most emphasized open question: no,
+# the shared jump target was not found to ever confuse OOM(-12) with big-Nat(-75), or vice versa.
+#
+# Part 3: additional spot real-binary cross-checks (B2.bin + nanorun, work_MB=64, beyond the OOM
+# category, to confirm the rule-checker's `check`-reported values are not an artifact of the rule-level
+# Sem interpreter and also hold for the REAL compiled machine code) -- all matched `check`'s check_sems
+# exactly, byte for byte:
+#   sum_arg_fits       (fits input):      real binary output = 255 255 255 255 255 255 255 255  (matches)
+#   sum_arg_overflow   (overflow input):  real binary status  = -75 (big-Nat stop)               (matches)
+#   sub_then_add_overflow fits input:     real binary output = 255 255 255 255 255 255 255 255  (matches)
+#   sub_then_add_overflow overflow input: real binary status  = -75                              (matches)
+#   struct_field_overflow fits input:     real binary output = 255 255 255 255 255 255 255 255  (matches)
+#   struct_field_overflow overflow input: real binary status  = -75                              (matches)
+#   loop_acc_fits fits input:             real binary output = 255 255 255 255 255 255 255 255  (matches)
+#   loop_acc_fits overflow input:         real binary status  = -75                              (matches)
+#   div_runtime_zero divisor=0 input:     real binary output = 0 0 0 0 0 0 0 0                   (matches)
+#   div_runtime_zero divisor=7 input:     real binary output = 142 0 0 0 0 0 0 0                 (matches)

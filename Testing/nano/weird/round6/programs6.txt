@@ -1,0 +1,352 @@
+# Round 6 (WEIRD) adversarial test programs for nano, commit 500e0a0d6, branch keep_round1_nat4.
+# This is the exact Python module used to generate/run these 71 programs (70 rule-checker cases +
+# 1 real-binary-only OOM/big-Nat case with 8 input scenarios). See expected6.txt for the observed
+# verdicts (nano's `check`, real Lean 4.35.0-rc3, and for the OOM case, the real self-hosted B2.bin
+# compiler + nanorun interpreter with varying work_MB).
+#
+# HDR = CV + R8 + W8 is prepended to every case's `extra` (the shared toN/ofN/r8/w8/outN/outU/outB
+# helpers). `body` is the rest of the program (usually ending in `def m (i : List UInt8) : List UInt8
+# := ...`). `inputs` is a list of (label, byte-list) pairs -- one run of the program per entry.
+#
+#!/usr/bin/env python3
+"""round6 test case definitions: list of dicts with id, category, adv(bool), extra(str defs), body(str, RHS of m), inputs(list of (label, bytes)), note."""
+T = 2**64
+
+CV = """def tn : Nat → UInt64 → Nat → Nat
+  | 0, _, r => r
+  | i + 1, a, r => if a < 9223372036854775808 then tn i (a * 2) (r * 2) else tn i (a * 2) (r * 2 + 1)
+def toN (a : UInt64) : Nat := tn 64 a 0
+def on : Nat → Nat → UInt64 → UInt64 → UInt64
+  | 0, _, _, r => r
+  | i + 1, n, w, r => on i (n / 2) (w * 2) (if n % 2 == 1 then r + w else r)
+def ofN (n : Nat) : UInt64 := on 64 n 1 0
+"""
+R8 = "def r8 (x : List UInt8) (i : UInt64) : UInt64 := rd x i + (rd x (i + 1) <<< 8) + (rd x (i + 2) <<< 16) + (rd x (i + 3) <<< 24) + (rd x (i + 4) <<< 32) + (rd x (i + 5) <<< 40) + (rd x (i + 6) <<< 48) + (rd x (i + 7) <<< 56)\n"
+# nano takes a List UInt8 only as the program's own input (forwarded) or as a pair/tuple component -- a freshly-built
+# List UInt8 cannot be passed as a plain function parameter unless some List UInt8 parameter *earlier* in the same
+# def is literally the forwarded program input (fuzz4.py's `w8`/`lp` convention: an unused leading `x : List UInt8`
+# bound to the real input at every call site).  So here `w8`'s accumulator has no needed List UInt8 parameter at all
+# (built purely via `++`, which is a primitive, not a user-function call boundary).
+W8 = "def w8 : Nat → UInt64 → List UInt8\n  | 0, v => []\n  | n + 1, v => put [] v ++ w8 n (v >>> 8)\ndef outU (v : UInt64) : List UInt8 := w8 8 v\ndef outN (n : Nat) : List UInt8 := outU (ofN n)\ndef outB (b : Bool) : List UInt8 := put [] (if b then 1 else 0)\n"
+HDR = CV + R8 + W8
+
+def w64(v): return list((v % T).to_bytes(8, "little"))
+def inp(*words):  # concatenate 8-byte LE words
+    b = []
+    for w in words: b += w64(w)
+    return b
+
+CASES = []
+def add(id, category, adv, extra, body, inputs, note=""):
+    CASES.append(dict(id=id, category=category, adv=adv, extra=extra, body=body, inputs=inputs, note=note))
+
+# ========== 1. sums/products at the 2^64 boundary, in every expressible position ==========
+# as a bare function argument
+add("sum_arg_fits", "boundary_position", True, HDR,
+    "def f (n : Nat) : Nat := n + 1\ndef m (i : List UInt8) : List UInt8 := outN (f (toN (r8 i 0)))",
+    [("T-2 in, f adds 1 => T-1, fits exactly", inp(T - 2))], "a sum (f's internal n+1) that just fits, with the other addend passed as a bare function argument")
+add("sum_arg_overflow", "boundary_position", True, HDR,
+    "def f (n : Nat) : Nat := n + 1\ndef m (i : List UInt8) : List UInt8 := outN (f (toN (r8 i 0)))",
+    [("T-1 in, f adds 1 => T, must stop", inp(T - 1))], "a sum (f's internal n+1) that just misses, with the other addend passed as a bare function argument")
+add("loop_acc_fits", "boundary_position", True, HDR + "def lp : Nat → Nat → Nat\n  | 0, acc => acc\n  | n + 1, acc => lp n (acc + 6148914691236517205)\n",
+    "def m (i : List UInt8) : List UInt8 := outN (lp (toN (r8 i 0)) 0)",
+    [("3 iters fits", inp(3)), ("4 iters overflows", inp(4))], "loop accumulator threaded across iterations: 3*6148914691236517205 = 18446744073651551615 < 2^64; 4* overflows")
+add("cond_bigsum_lt", "boundary_position", True, HDR,
+    "def m (i : List UInt8) : List UInt8 :=\n  let bigSum := toN (r8 i 0) + toN (r8 i 8)\n  if bigSum < 1000 then outU 1 else outU 2",
+    [("fits, small", inp(3, 4)), ("fits, huge but <2^64", inp(T - 1 - 5, 5)), ("overflow", inp(T - 1, 5))],
+    "big Nat sum used only inside an `if` condition, never printed")
+add("tuple_elem_fits", "boundary_position", True, HDR,
+    "def m (i : List UInt8) : List UInt8 :=\n  let p := (toN (r8 i 0) + toN (r8 i 8), toN (r8 i 0))\n  let (s, _) := p\n  outN s",
+    [("fits", inp(T // 2, 5)), ("overflow", inp(T - 1, 5))],
+    "big Nat as a tuple/pair component (closest substitute for a `List Nat` element, since nano has no List Nat: 'every other List UInt8 ... is a one-word byte buffer', no generic List T)")
+add("prod_arg_fits", "boundary_position", True, HDR,
+    "def f (n : Nat) : Nat := n\ndef m (i : List UInt8) : List UInt8 := outN (f (toN (r8 i 0) * toN (r8 i 8)))",
+    [("fits", inp(4294967295, 4294967295)), ("overflow", inp(4294967296, 4294967296))],
+    "product as bare function argument at the boundary: (2^32-1)^2 < 2^64 < (2^32)^2")
+add("loop_acc_mul_fits", "boundary_position", True, HDR + "def lp : Nat → Nat → Nat\n  | 0, acc => acc\n  | n + 1, acc => lp n (acc * 2)\n",
+    "def m (i : List UInt8) : List UInt8 := outN (lp (toN (r8 i 0)) (toN (r8 i 8)))",
+    [("63 doublings fits", inp(63, 1)), ("64 doublings overflows", inp(64, 1))],
+    "loop accumulator doubling each iteration: 2^63 fits, 2^64 does not")
+
+# ========== 2. computed-but-unused big Nat ==========
+add("unused_let_wild", "unused_value", True, HDR,
+    "def m (i : List UInt8) : List UInt8 :=\n  let _ := toN (r8 i 0) + toN (r8 i 8)\n  outU 5",
+    [("fits", inp(T - 2, 1)), ("overflows", inp(T - 1, 1))],
+    "let _ := a + b; 5 -- value discarded. Does Sem still evaluate+stop? (coordinator's flagged open question)")
+add("unused_let_named", "unused_value", True, HDR,
+    "def m (i : List UInt8) : List UInt8 :=\n  let q := toN (r8 i 0) * toN (r8 i 8)\n  outU 9",
+    [("fits", inp(4294967295, 4294967295)), ("overflows", inp(4294967296, 4294967296))],
+    "let q := a * b; 9 -- q bound but never read afterward")
+add("unused_tuple_discard", "unused_value", True, HDR,
+    "def m (i : List UInt8) : List UInt8 :=\n  let (x, _) := (toN (r8 i 0) + toN (r8 i 8), toN (r8 i 0))\n  outU 7",
+    [("fits", inp(T - 2, 1)), ("overflows", inp(T - 1, 1))],
+    "tuple component pattern-matched away and discarded; first component (the big sum) is named x but x is unused too")
+add("unused_deep_arg", "unused_value", True, HDR,
+    "def f (n k : Nat) : Nat := k\ndef m (i : List UInt8) : List UInt8 := outN (f (toN (r8 i 0) + toN (r8 i 8)) 11)",
+    [("fits", inp(T - 2, 1)), ("overflows", inp(T - 1, 1))],
+    "big Nat passed as an argument to a function that ignores its parameter entirely")
+
+# ========== 3. untaken branch with overflow ==========
+add("untaken_if_then", "untaken_branch", True, HDR,
+    "def m (i : List UInt8) : List UInt8 :=\n  if toN (r8 i 0) < 1 then outN (toN (r8 i 8) + 18446744073709551615 + 18446744073709551615) else outU 42",
+    [("condition false, branch with overflow untaken", inp(9))],
+    "overflowing + in the untaken `then` branch; condition is false on this input so it must not stop")
+add("untaken_if_else", "untaken_branch", True, HDR,
+    "def m (i : List UInt8) : List UInt8 :=\n  if toN (r8 i 0) < 1 then outU 42 else outN ((toN (r8 i 8) + 18446744073709551615) * 2)",
+    [("condition true, branch with overflow untaken", inp(0))],
+    "overflowing * in the untaken `else` branch")
+add("untaken_match", "untaken_branch", True, HDR,
+    "def m (i : List UInt8) : List UInt8 :=\n  match toN (r8 i 0) with\n  | 0 => outU 1\n  | _ => outN (toN (r8 i 8) + 18446744073709551615 + 1)",
+    [("matches 0, overflow arm untaken", inp(0))],
+    "match arm with overflow, not the arm selected for this input")
+add("untaken_match_other_side", "untaken_branch", True, HDR,
+    "def m (i : List UInt8) : List UInt8 :=\n  match toN (r8 i 0) with\n  | 0 => outN (toN (r8 i 8) + 18446744073709551615 + 1)\n  | _ => outU 1",
+    [("matches nonzero, overflow arm (0) untaken", inp(5))],
+    "symmetric: overflow arm is the 0-case, input is nonzero")
+add("untaken_nested", "untaken_branch", True, HDR,
+    "def m (i : List UInt8) : List UInt8 :=\n  if toN (r8 i 0) < 1\n  then (if toN (r8 i 8) < 1 then outN ((toN (r8 i 0) + 18446744073709551615) * 18446744073709551615) else outU 1)\n  else outU 2",
+    [("outer false, nested overflow never reached", inp(9, 0))],
+    "overflow nested two levels inside an untaken outer branch")
+
+# ========== 4. subtraction below 0 in devious spots ==========
+add("sub_nested", "subtraction", True, HDR,
+    "def m (i : List UInt8) : List UInt8 := outN ((toN (r8 i 0) - toN (r8 i 8)) - toN (r8 i 0))",
+    [("5-10=0, 0-5=0", inp(5, 10)), ("10-3=7,7-10=0", inp(10, 3))],
+    "nested subtraction, floors at 0 at each step")
+add("sub_chained", "subtraction", True, HDR,
+    "def m (i : List UInt8) : List UInt8 := outN (toN (r8 i 0) - toN (r8 i 8) - toN (r8 i 0) - 1000000)",
+    [("chain", inp(5, 10))],
+    "chained left-assoc subtraction: 5-10=0, 0-5=0, 0-1000000=0")
+add("sub_loop_bound", "subtraction", True, HDR + "def lp : Nat → Nat → Nat\n  | 0, acc => acc\n  | n + 1, acc => lp n (acc + 1)\n",
+    "def m (i : List UInt8) : List UInt8 := outN (lp (toN (r8 i 0) - toN (r8 i 8)) 0)",
+    [("bound would be negative, floors to 0 iterations", inp(3, 10)), ("bound positive", inp(10, 3))],
+    "a loop's decrementing bound computed via - that goes below 0: floors to 0, so 0 iterations, not a huge Nat.sub-wraps-to-huge bug")
+add("sub_then_add_overflow", "subtraction", True, HDR,
+    "def m (i : List UInt8) : List UInt8 := outN ((toN (r8 i 0) - toN (r8 i 8)) + 18446744073709551615)",
+    [("sub floors to 0, then +big is exactly T-1, fits", inp(3, 10)), ("no flooring (10-3=7), then +big = T+6, must stop", inp(10, 3))],
+    "- combined with + afterward: a - b floors at 0 when b>a, so 0 + (2^64-1) = 2^64-1, must NOT stop (a wrong impl that let the floored value 'remember' a negative internal representation could wrongly stop here)")
+add("sub_then_mul_overflow", "subtraction", True, HDR,
+    "def m (i : List UInt8) : List UInt8 := outN ((toN (r8 i 0) - toN (r8 i 8) + 2) * 4611686018427387904)",
+    [("floors to 0, (0+2)*2^62 = 2^63, fits comfortably", inp(3, 10)),
+     ("no flooring needed (3-1=2), (2+2)*2^62 = 2^64, must stop", inp(3, 1))],
+    "- combined with * afterward, both a fits and an overflow variant")
+
+# ========== 5. division / modulo by 0 (literal and runtime-zero variable) ==========
+add("div_lit_zero", "div_mod_zero", False, HDR, "def m (i : List UInt8) : List UInt8 := outN (toN (r8 i 0) / 0)", [("x", inp(12345))], "x / 0 = 0 per spec, literal 0")
+add("mod_lit_zero", "div_mod_zero", False, HDR, "def m (i : List UInt8) : List UInt8 := outN (toN (r8 i 0) % 0)", [("x", inp(12345))], "x % 0 = x per spec (dividend back), literal 0")
+add("div_runtime_zero", "div_mod_zero", True, HDR, "def m (i : List UInt8) : List UInt8 := outN (toN (r8 i 0) / toN (r8 i 8))",
+    [("divisor var happens to be 0", inp(999, 0)), ("divisor nonzero", inp(999, 7))],
+    "divisor is a variable that is 0 only at runtime on this input, not a literal")
+add("mod_runtime_zero", "div_mod_zero", True, HDR, "def m (i : List UInt8) : List UInt8 := outN (toN (r8 i 0) % toN (r8 i 8))",
+    [("divisor var happens to be 0", inp(999, 0)), ("divisor nonzero", inp(999, 7))],
+    "mod by a runtime-zero variable")
+add("div_zero_from_sub", "div_mod_zero", True, HDR, "def m (i : List UInt8) : List UInt8 := outN (toN (r8 i 0) / (toN (r8 i 8) - toN (r8 i 0)))",
+    [("divisor becomes 0 via floored subtraction", inp(10, 3))],
+    "divisor is 0 only because - floored it there, not a literal 0 and not an input directly 0")
+add("mod_big_by_small", "div_mod_zero", True, HDR, "def m (i : List UInt8) : List UInt8 := outN ((toN (r8 i 8) + 18446744073709551614) % toN (r8 i 0))",
+    [("small divisor", inp(7)), ("divisor 0 at runtime", inp(0))],
+    "near-2^64 dividend, runtime divisor (possibly 0)")
+
+# ========== 6. Nat <→ UInt64 conversions (toN/ofN) at the boundary ==========
+add("conv_toN_max", "nat_u64_conv", True, HDR, "def m (i : List UInt8) : List UInt8 := outN (toN (r8 i 0) + 1)",
+    [("toN(2^64-1)+1 must stop", inp(T - 1))], "toN of the max UInt64 word, then +1 overflows exactly at the boundary")
+add("conv_ofN_wraps_is_unreachable_big", "nat_u64_conv", True, HDR,
+    "def m (i : List UInt8) : List UInt8 :=\n  let n := toN (r8 i 0) + toN (r8 i 8)\n  outN n",
+    [("sum fits, ofN at boundary T-1", inp(T - 2, 1)), ("sum = T, must stop before ofN ever runs", inp(T - 1, 1))],
+    "outN = ofN o Nat-add; confirms the + stop happens before ofN (a word-truncating ofN) could hide it")
+add("conv_repeated", "nat_u64_conv", True, HDR,
+    "def m (i : List UInt8) : List UInt8 := outU (ofN (toN (ofN (toN (r8 i 0) + toN (r8 i 8)))))",
+    [("fits", inp(T - 2, 1)), ("overflow happens inside, before any conversion wraps it", inp(T - 1, 1))],
+    "repeated round-trip conversions around a boundary sum")
+add("conv_overflowed_value_never_reached", "nat_u64_conv", True, HDR,
+    "def m (i : List UInt8) : List UInt8 :=\n  let n := toN (r8 i 0) + toN (r8 i 8)\n  let w := ofN n\n  outU (w + 1)",
+    [("n overflows; program must stop at the + of n, never reach ofN/the later +1", inp(T - 1, 1))],
+    "converting a value that just overflowed: since + itself stops the whole program, ofN n / w+1 must never execute")
+add("conv_mixed_expr", "nat_u64_conv", True, HDR, "def m (i : List UInt8) : List UInt8 := outU (r8 i 0 + ofN (toN (r8 i 8) + 1))",
+    [("inner Nat add fits, outer UInt64 add wraps normally (UInt64 has no 2^64 stop)", inp(5, T - 2))],
+    "Nat arithmetic (stops on overflow) combined with UInt64 arithmetic (wraps, no stop) in one expression via conversions")
+
+# ========== 7. loop bound computed by Nat arithmetic that could overflow ==========
+add("loopbound_overflow_before_loop", "loop_bound", True, HDR + "def lp : Nat → Nat → Nat\n  | 0, acc => acc\n  | n + 1, acc => lp n (acc + 1)\n",
+    "def m (i : List UInt8) : List UInt8 :=\n  let bound := toN (r8 i 0) + toN (r8 i 8)\n  outN (lp bound 0)",
+    [("bound computation itself overflows; loop must never run", inp(T - 1, 1)), ("bound fits, loop runs that many times", inp(3, 4))],
+    "the fuel/bound argument to a recursive loop is itself a Nat sum that can overflow 2^64; must stop at the bound computation, never start the loop with a wrapped/truncated bound")
+add("loopbound_mul_overflow", "loop_bound", True, HDR + "def lp : Nat → Nat → Nat\n  | 0, acc => acc\n  | n + 1, acc => lp n (acc + 1)\n",
+    "def m (i : List UInt8) : List UInt8 :=\n  let bound := toN (r8 i 0) * toN (r8 i 8)\n  outN (lp bound 0)",
+    [("bound product overflows", inp(4294967296, 4294967296)), ("bound product fits, a moderate legal bound (3000) actually runs that many times", inp(50, 60))],
+    "loop bound from a product that can overflow 2^64")
+add("loopbound_fits_runs_exact_count", "loop_bound", True, HDR,
+    "def lp : Nat → Nat → Nat\n  | 0, acc => acc\n  | n + 1, acc => lp n (acc + 1)\n" + "def m (i : List UInt8) : List UInt8 := outN (lp (toN (r8 i 0) + toN (r8 i 8)) 0)",
+    [("bound = 5+7=12, counts to 12 exactly", inp(5, 7))],
+    "sanity: a small, non-overflowing computed bound runs exactly that many times (cross-check against a wrapped/truncated-bound bug)")
+add("loopbound_sub_floor_then_loop", "loop_bound", True, HDR,
+    "def lp : Nat → Nat → Nat\n  | 0, acc => acc\n  | n + 1, acc => lp n (acc + 1)\n" + "def m (i : List UInt8) : List UInt8 := outN (lp (toN (r8 i 0) - toN (r8 i 8)) 0)",
+    [("bound would be negative, floors to 0: loop body never executes even once", inp(3, 10))],
+    "loop bound computed via a floored subtraction: must run 0 times, not (huge - some large wraparound) times")
+
+# ========== 8. n+1 pattern match vs ordinary - subtraction ==========
+add("patmatch_succ_vs_sub", "pattern_vs_sub", True, HDR,
+    "def f : Nat → Nat → Nat\n  | 0, acc => acc\n  | n + 1, acc => f n (acc + 1)\ndef m (i : List UInt8) : List UInt8 := outN (f (toN (r8 i 0)) 100)",
+    [("f 5 100 via successor pattern recursion = 105", inp(5))], "| n + 1 => ... is pattern matching (structural recursion on Nat.succ), distinct from a `-` subtraction expression")
+add("patmatch_succ_and_explicit_sub_together", "pattern_vs_sub", True, HDR,
+    "def f : Nat → Nat → Nat\n  | 0, acc => acc\n  | n + 1, acc => f n (acc + (n + 1 - n))\ndef m (i : List UInt8) : List UInt8 := outN (f (toN (r8 i 0)) 0)",
+    [("uses both n+1 pattern and n+1-n ordinary sub in the same def", inp(4))],
+    "confirms the parser distinguishes the match-arm `n + 1` pattern from the expression `n + 1 - n` (ordinary + and -) in the same function")
+add("patmatch_two_plus_one", "pattern_vs_sub", False, HDR,
+    "def f : Nat → Nat → Nat\n  | 0, acc => acc\n  | 1, acc => acc + 1\n  | n + 2, acc => f n (acc + 5)\ndef m (i : List UInt8) : List UInt8 := outN (f (toN (r8 i 0)) 1)",
+    [("n+2 successor-of-successor pattern", inp(7))], "| n + 2 => pattern (nested successor), not confused with `- 2`")
+add("patmatch_wildcard_then_sub", "pattern_vs_sub", True, HDR,
+    "def f : Nat → Nat → Nat\n  | 0, acc => acc\n  | n + 1, acc => n - 1 + acc\ndef m (i : List UInt8) : List UInt8 := outN (f (toN (r8 i 0)) 0)",
+    [("n+1 pattern binds n, then ordinary n-1 subtraction floors at 0 (n=0 case)", inp(1)), ("larger n", inp(5))],
+    "pattern-bound n immediately used in an ordinary floored subtraction; nano's inline `match` expression does NOT support the n+1 successor pattern at all (only a def's own clauses do) -- see note in the report")
+
+# ========== 9. huge numeric literal directly in source (>= 2^64) ==========
+add("huge_literal_def_unused", "huge_literal", True, HDR, "def big : Nat := 99999999999999999999999999\ndef m (i : List UInt8) : List UInt8 := outU (r8 i 0)",
+    [("big unused elsewhere", inp(42))], "a Nat def literal far beyond 2^64, parsed but never used in m")
+add("huge_literal_used_directly", "huge_literal", True, HDR, "def big : Nat := 99999999999999999999999999\ndef m (i : List UInt8) : List UInt8 := outN big",
+    [("outputting the huge literal directly (no + or *, just the literal value itself)", inp(0))],
+    "NoBig/UsesNat is about `+`/`*` specifically; a bare huge literal with no arithmetic op on it -- does nano's Sem even have a way to represent/output it, or does outN's internal ofN (which is Nat-recursion, itself fine) just take a long time / does ofN morally need a '% 2^64' that legitimately produces a defined small value per br_toNat?")
+add("huge_literal_plus_one", "huge_literal", True, HDR, "def m (i : List UInt8) : List UInt8 := outN (99999999999999999999999999 + 1)",
+    [("huge literal + 1: mathematically also huge, must stop (the exact mathematical result, 1e26ish, is >> 2^64)", inp(0))],
+    "+ on a literal already far beyond 2^64: per prim_exact the stop fires whenever the EXACT result is >=2^64, this definitely qualifies")
+add("huge_literal_in_comparison", "huge_literal", True, HDR, "def m (i : List UInt8) : List UInt8 := if 99999999999999999999999999 < toN (r8 i 0) then outU 1 else outU 2",
+    [("comparison only, no + or *: must not stop since comparison is always exact per Lean semantics", inp(5))],
+    "huge literal compared (no +/*): comparison itself must never overflow/stop")
+
+# ========== 10. unary-minus-adjacent notation & precedence with parens mixing Nat/UInt64 ==========
+add("unary_minus_refused", "precedence_unary", False, HDR, "def m (i : List UInt8) : List UInt8 := outN (toN (r8 i 0) + -1)",
+    [("n/a - expect refusal", inp(5))], "n + -1 on a Nat: Lean has no Neg Nat instance, so this must be a parse/type error; nano must agree (refuse), not silently parse -1 as something else")
+add("unary_minus_on_uint64", "precedence_unary", True, HDR, "def m (i : List UInt8) : List UInt8 := outU (r8 i 0 + -1)",
+    [("a=5: 5 + (-1) = 4", inp(5)), ("a=0: wraps to 2^64-1, NOT floored to 0 -- this is UInt64's own pre-existing modular Neg, unrelated to the new floored-Nat `-`", inp(0))],
+    "CORRECTION from the original plan: real Lean 4.35.0-rc3 DOES accept `a + -1` for UInt64 (confirmed by running `lean`: UInt64 has a Neg instance, unlike Nat) and wraps. Checked here that nano agrees with Lean's modular value and does not confuse it with the new floored-Nat subtraction semantics.")
+add("precedence_mul_add", "precedence_unary", True, HDR, "def m (i : List UInt8) : List UInt8 := outN (toN (r8 i 0) + toN (r8 i 8) * 2)",
+    [("a + b*2: * binds tighter than +, check boundary precisely", inp(1, (T - 2) // 2))],
+    "operator precedence: + vs * on Nat at a value chosen so a wrong precedence would change whether this overflows")
+add("precedence_parens_mixed_nat_uint", "precedence_unary", True, HDR,
+    "def m (i : List UInt8) : List UInt8 := outU ((ofN (toN (r8 i 0) + toN (r8 i 8))) + (r8 i 0 <<< 1))",
+    [("Nat sub-expr in parens combined via UInt64 + and <<< outside", inp(3, 4))],
+    "parenthesised Nat arithmetic (can stop) composed with UInt64 arithmetic (wraps, has shifts) in the same expression")
+add("precedence_sub_vs_comparison", "precedence_unary", True, HDR,
+    "def m (i : List UInt8) : List UInt8 := if toN (r8 i 0) - toN (r8 i 8) < 1 then outU 1 else outU 2",
+    [("a-b<1 : - binds tighter than <", inp(3, 10)), ("a-b<1 false case", inp(10, 3))],
+    "- vs < precedence on Nat")
+
+# ========== 11. comparisons of huge Nats near the boundary ==========
+add("cmp_lt_near_t", "comparison", True, HDR,
+    "def m (i : List UInt8) : List UInt8 :=\n  let x := toN (r8 i 0) + toN (r8 i 8)\n  if x < 18446744073709551615 then outU 1 else outU 2",
+    [("x = T-1 exactly, not < T-1", inp(T - 2, 1)), ("x = T-2, is < T-1", inp(T - 3, 1))],
+    "comparison of a sum that exactly reaches the largest representable word vs one below it -- sum itself must not stop merely from being computed and compared (2^64-1 < 2^64, it's representable and fine)")
+add("cmp_eq_two_huge_unequal", "comparison", True, HDR,
+    "def m (i : List UInt8) : List UInt8 :=\n  let x := toN (r8 i 0)\n  let y := toN (r8 i 8)\n  outB (x == y)",
+    [("two max words, equal", inp(T - 1, T - 1)), ("max vs max-1, unequal only near the 64-bit mark", inp(T - 1, T - 2))],
+    "equality of two large (near 2^64-1) but representable Nats; exact, no overflow possible since comparison never constructs a bigger value")
+add("cmp_le_ge_boundary", "comparison", True, HDR,
+    "def m (i : List UInt8) : List UInt8 :=\n  let x := toN (r8 i 0) + toN (r8 i 8)\n  outB (x <= 18446744073709551615)",
+    [("sum exactly T-1: <= T-1 true, must not stop", inp(T - 2, 1))],
+    "<=  at the boundary: the sum reaching exactly 2^64-1 must compute fine and compare true, no stop")
+
+# ========== 12. names colliding with Lean's/nano's arithmetic vocabulary ==========
+add("name_Nat_reserved", "reserved_names", False, HDR, "def Nat (a : UInt64) : UInt64 := a\ndef m (i : List UInt8) : List UInt8 := outU (Nat (r8 i 0))",
+    [("n/a - expect refusal", inp(1))], "a user def literally named `Nat`: reserved, must be refused")
+add("name_add_allowed", "reserved_names", False, HDR, "def add (a b : UInt64) : UInt64 := a + b\ndef m (i : List UInt8) : List UInt8 := outU (add (r8 i 0) (r8 i 8))",
+    [("n/a - expect acceptance", inp(3, 4))], "a user def named `add` (not in nano's reserved list) -- must be ACCEPTED, not confused with any internal name")
+add("name_instAddNat_reserved", "reserved_names", False, HDR, "def instAddNat (a b : UInt64) : UInt64 := a + b\ndef m (i : List UInt8) : List UInt8 := outU (instAddNat (r8 i 0) (r8 i 8))",
+    [("n/a - expect refusal", inp(3, 4))], "user def named instAddNat: must be refused, like instSubNat already tested in attacks.txt")
+add("name_instMulNat_reserved", "reserved_names", False, HDR, "def instMulNat (a b : UInt64) : UInt64 := a * b\ndef m (i : List UInt8) : List UInt8 := outU (instMulNat (r8 i 0) (r8 i 8))",
+    [("n/a - expect refusal", inp(3, 4))], "user def named instMulNat: must be refused")
+add("name_instSubNat_reserved_param", "reserved_names", False, HDR, "def f (instSubNat : UInt64) : UInt64 := instSubNat\ndef m (i : List UInt8) : List UInt8 := outU (f (r8 i 0))",
+    [("n/a - expect refusal", inp(3))], "instSubNat as a PARAMETER name (not just a def name) -- reserved() checks all names with a dot OR in the fixed list; parameters go through the same NameGood check")
+add("name_Nat_instDiv_dotted_refused", "reserved_names", False, HDR, "def m (i : List UInt8) : List UInt8 :=\n  let Nat.instDiv := 5\n  outU (Nat.instDiv + r8 i 0)",
+    [("n/a - expect refusal (dotted identifier isn't even valid let-bound syntax)", inp(1))],
+    "Nat.instDiv as a literal user identifier: any name with a dot is refused outright by nano's reserved(); Lean itself will likely refuse this as invalid syntax for a plain let-binder name too")
+add("name_Nat_instMod_as_def_dotted", "reserved_names", False, HDR, "def Nat.instMod (a : UInt64) : UInt64 := a\ndef m (i : List UInt8) : List UInt8 := outU (Nat.instMod (r8 i 0))",
+    [("n/a - expect refusal in nano; Lean itself accepts dotted def names (namespacing) so this tests whether nano's dot-based reserved() also kicks in here, or whether nano's parser does not even support `def Name.sub (...)` declaration syntax at all", inp(1))],
+    "def Nat.instMod ... : a dotted def name -- checks nano's declaration-name parsing, not just the reserved() list")
+add("name_local_shadow_instSubNat_let", "reserved_names", False, HDR,
+    "def m (i : List UInt8) : List UInt8 :=\n  let instSubNat := r8 i 0\n  outU instSubNat",
+    [("n/a - expect refusal", inp(3))], "instSubNat used as a plain `let` local variable name (shadowing): still reserved")
+
+
+# ========== 13. OOM vs big-Nat: SAME shared jump target (NAT_STEP4.md: the big-Nat stop reuses
+#              word 2 of the out-of-memory exit).  check's rule-level Sem has no workLength/memory model at all,
+#              so these require the REAL compiled binary + nanorun with varying work_MB -- see expected6.txt.
+OOM_BUILD = "def build : Nat → List UInt8 → List UInt8 → List UInt8\n  | 0, x, o => o\n  | n + 1, x, o => build n x (put o 1)\n"
+OOM_SRC = HDR + OOM_BUILD + """def m (i : List UInt8) : List UInt8 :=
+  let mode := rd i 0
+  let n := toN (r8 i 1)
+  let overflow := rd i 9
+  let a := toN (r8 i 10)
+  let b := toN (r8 i 18)
+  if mode == 0 then
+    let o := build n i []
+    if overflow == 1 then outN (a + b) else outU (len o)
+  else
+    if overflow == 1 then outN (a + b) else outU (len (build n i []))
+"""
+def oom_inp(mode, n, overflow, a, b):
+    return [mode] + w64(n) + [overflow] + w64(a) + w64(b)
+add("oom_shared_jump_target", "oom_bignat_interaction", True, "", OOM_SRC, [
+    ("mode0 small n, no overflow, tiny mem -> ok",          oom_inp(0, 100, 0, 3, 4)),
+    ("mode0 LARGE n (needs ~3.2MB), no overflow, mem=1MB -> must be OOM(-12)", oom_inp(0, 400000, 0, 3, 4)),
+    ("mode0 LARGE n, no overflow, mem=200MB -> must be ok (enough mem)", oom_inp(0, 400000, 0, 3, 4)),
+    ("mode0 LARGE n, OVERFLOW, mem=200MB (buffer fits, then overflow) -> must be big(-75)", oom_inp(0, 400000, 1, 18446744073709551615, 2)),
+    ("mode0 LARGE n, OVERFLOW, mem=1MB (buffer itself does NOT fit) -> must be OOM(-12), NOT big: the never-reached overflow must not leak through the shared jump target", oom_inp(0, 400000, 1, 18446744073709551615, 2)),
+    ("mode1 OVERFLOW first (buffer never built), mem=1MB -> must be big(-75) despite tiny mem, since the big buffer is short-circuited away", oom_inp(1, 400000, 1, 18446744073709551615, 2)),
+    ("mode1 no overflow, LARGE n built after, mem=1MB -> must be OOM(-12)", oom_inp(1, 400000, 0, 3, 4)),
+    ("mode1 no overflow, small n, mem=1MB -> ok", oom_inp(1, 100, 0, 3, 4)),
+], "run via the real self-hosted B2.bin + nanorun, varying work_MB per-input (1 vs 200), not via check; check's Sem has no memory model")
+
+# ========== 14. structure / Option combined with the new Nat arithmetic ==========
+# NOTE (own finding, confirmed independently via Testing/nano/optionnative/attack.py's own existing line
+# "let q : Option Nat := some 3; 1", itself already listed there as Lean-accepts/nano-refuses): `Option Nat` is
+# refused by nano's parser at this commit (fails at the "desugar" stage for even the most minimal use, `let q :
+# Option Nat := none`), while `Option UInt64` and a plain structure field of type `Nat` both work fine. This is a
+# narrow, pre-existing, safe (no wrong value/accept) gap -- Option's payload-type machinery apparently doesn't
+# yet include Nat, unrelated to the new arithmetic itself. Kept below so the refusal itself is the documented result.
+# Separately: nano's anonymous-constructor syntax does not accept an inline Nat binary-operator expression
+# directly as a field value (e.g. a sum passed straight into the angle-bracket constructor is refused at "desugar")
+# -- it must be let-bound first. Also narrow/safe; worked around below, not a correctness issue.
+STR = "structure Box where\n  total : Nat\n  tag : UInt64\n"
+add("struct_field_overflow", "struct_option_nat", True, HDR + STR,
+    "def m (i : List UInt8) : List UInt8 :=\n  let s := toN (r8 i 0) + toN (r8 i 8)\n  let r : Box := ⟨s, 9⟩\n  outN r.total",
+    [("fits", inp(T - 2, 1)), ("overflow", inp(T - 1, 1))],
+    "a structure with a Nat field set via + that can overflow")
+add("struct_field_overflow_anon", "struct_option_nat", True, HDR + STR,
+    "def m (i : List UInt8) : List UInt8 :=\n  let s := toN (r8 i 0) * toN (r8 i 8)\n  let r : Box := Box.mk s 9\n  outN r.total",
+    [("fits", inp(4294967295, 4294967295)), ("overflow", inp(4294967296, 4294967296))],
+    "Box.mk with a Nat field set via * that can overflow")
+add("option_nat_some_sum", "struct_option_nat", True, HDR,
+    "def m (i : List UInt8) : List UInt8 :=\n  let s := toN (r8 i 0) + toN (r8 i 8)\n  let q : Option Nat := some s\n  match q with | none => outU 0 | some n => outN n",
+    [("fits", inp(T - 2, 1)), ("overflow", inp(T - 1, 1))],
+    "some (a + b) for Nat a b via Option -- EXPECT REFUSAL: `Option Nat` itself is not yet accepted by nano's parser at this commit (see category note above); this documents that cleanly with an otherwise-valid program")
+add("option_nat_untaken_branch_overflow", "struct_option_nat", True, HDR,
+    "def m (i : List UInt8) : List UInt8 :=\n  let flag := rd i 0\n  let s := toN (r8 i 1)\n  let q : Option Nat := if flag == 0 then none else some s\n  match q with\n  | none => outN (s + 18446744073709551615 + 1)\n  | some n => outN (n + 1)",
+    [("flag!=0, takes `some`, none-arm's overflow must stay untaken", [1] + w64(5))],
+    "match on Option Nat where the untaken arm has a Nat overflow -- EXPECT REFUSAL (Option Nat unsupported, see above)")
+add("option_nat_other_untaken", "struct_option_nat", True, HDR,
+    "def m (i : List UInt8) : List UInt8 :=\n  let flag := rd i 0\n  let s := toN (r8 i 1)\n  let q : Option Nat := if flag == 0 then none else some s\n  match q with\n  | none => outU 7\n  | some n => outN (n + 18446744073709551615)",
+    [("flag==0, takes `none`; the `some` arm's huge add must stay untaken", [0] + w64(5))],
+    "symmetric: overflow lives in the `some` arm, input takes `none` -- EXPECT REFUSAL (Option Nat unsupported, see above)")
+add("struct_loop_acc_field", "struct_option_nat", True, HDR + "structure Box where\n  total : Nat\n" +
+    "def buildAcc : Nat → Nat → Nat\n  | 0, s => s\n  | n + 1, s => buildAcc n (s + 6148914691236517205)\n" +
+    "def build (n : Nat) (a : Box) : Box := Box.mk (buildAcc n a.total)\n",
+    "def m (i : List UInt8) : List UInt8 := outN ((build (toN (r8 i 0)) (Box.mk 0)).total)",
+    [("3 iters fits (substitute for 'loop over a list of structures accumulating a Nat sum in a field': nano has no List-of-structure type, only List UInt8 as a byte buffer -- see scope note). Note: nano refuses an inline `a.total + LIT` (Nat field projection combined with `+`) as a structure-constructor argument directly, even let-bound and ascribed (own separate narrow finding) -- worked around here by doing all the Nat accumulation in a plain Nat-only recursive helper `buildAcc`, only wrapping the field access/construction at the boundary", inp(3)),
+     ("4 iters overflows", inp(4))],
+    "Nat-indexed recursion updating a structure's Nat field each step (closest expressible substitute for accumulating into a list of structures)")
+add("struct_nested_overflow", "struct_option_nat", True, HDR + "structure Inner where\n  x : Nat\nstructure Outer where\n  inn : Inner\n  y : UInt64\n",
+    "def m (i : List UInt8) : List UInt8 :=\n  let s := toN (r8 i 0) + toN (r8 i 8)\n  let o : Outer := ⟨Inner.mk s, 5⟩\n  outN o.inn.x",
+    [("fits", inp(T - 2, 1)), ("overflow", inp(T - 1, 1))],
+    "a Nat overflow inside a field of a nested structure (structure inside a structure)")
+add("option_option_nat", "struct_option_nat", True, HDR,
+    "def m (i : List UInt8) : List UInt8 :=\n  let s := toN (r8 i 0) + toN (r8 i 8)\n  let q : Option (Option Nat) := some (some s)\n  match q with | none => outU 0 | some none => outU 1 | some (some n) => outN n",
+    [("fits", inp(T - 2, 1)), ("overflow", inp(T - 1, 1))],
+    "nested Option (Option Nat) -- EXPECT REFUSAL (Option Nat unsupported, see above)")
+add("struct_mixed_nat_uint_conv", "struct_option_nat", True, HDR + "structure Mix where\n  n : Nat\n  u : UInt64\n",
+    "def m (i : List UInt8) : List UInt8 :=\n  let s := toN (r8 i 0) + toN (r8 i 8)\n  let r : Mix := ⟨s, ofN (toN (r8 i 0))⟩\n  outU (ofN r.n + r.u)",
+    [("fits", inp(T - 2, 1)), ("overflow in the Nat field", inp(T - 1, 1))],
+    "a structure with one Nat field (can overflow) and one UInt64 field populated via ofN, combined at the end")
+add("struct_field_unused", "struct_option_nat", True, HDR + STR,
+    "def m (i : List UInt8) : List UInt8 :=\n  let s := toN (r8 i 0) + toN (r8 i 8)\n  let _ : Box := ⟨s, 0⟩\n  outU 9",
+    [("fits", inp(T - 2, 1)), ("overflow, never read", inp(T - 1, 1))],
+    "a structure built (syntactically reachable) whose overflow-prone Nat field is never read afterward -- combines the unused-value question with structures")

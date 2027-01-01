@@ -1,0 +1,81 @@
+{
+ "arm_reachable": true,
+ "sanity": {
+  "shapeB_in0": {
+   "arm_status": 0,
+   "rv_status": 0,
+   "output_match": "MATCH"
+  },
+  "shapeB_in1": {
+   "arm_status": -75,
+   "rv_status": -75,
+   "output_match": "n/a"
+  },
+  "shapeC_in0": {
+   "arm_status": 0,
+   "rv_status": 0,
+   "output_match": "MATCH"
+  },
+  "shapeC_in1": {
+   "arm_status": -75,
+   "rv_status": -75,
+   "output_match": "n/a"
+  },
+  "interA9_in0": {
+   "arm_status": -75,
+   "rv_status": -75,
+   "output_match": "n/a"
+  },
+  "interA9_in1": {
+   "arm_status": -75,
+   "rv_status": -75,
+   "output_match": "n/a"
+  },
+  "interB9_in0": {
+   "arm_status": -75,
+   "rv_status": -75,
+   "output_match": "n/a"
+  },
+  "interB9_in1": {
+   "arm_status": -75,
+   "rv_status": -75,
+   "output_match": "n/a"
+  }
+ },
+ "shapeC_arm_sweep": {
+  "n_points": 101,
+  "transitions": [
+   [
+    3440,
+    -12,
+    3448,
+    -75
+   ]
+  ],
+  "unexpected": []
+ },
+ "interA9_arm_sweep": {
+  "n_points": 76,
+  "transitions": [
+   [
+    2472,
+    -12,
+    2480,
+    -75
+   ]
+  ],
+  "unexpected": []
+ },
+ "interB9_arm_sweep": {
+  "n_points": 76,
+  "transitions": [
+   [
+    2616,
+    -12,
+    2624,
+    -75
+   ]
+  ],
+  "unexpected": []
+ }
+}

@@ -1,0 +1,168 @@
+{
+ "tmin_floor": {
+  "largest_failing": 2376,
+  "smallest_succeeding": 2384
+ },
+ "shapeB_u0": {
+  "largest_failing": 3400,
+  "smallest_succeeding": 3408
+ },
+ "shapeB_u0_value_check": {
+  "work_bytes": 3408,
+  "status": 0,
+  "value": 18446744073709551615,
+  "expected": 18446744073709551615,
+  "match": true
+ },
+ "shapeB_u1_sweep": {
+  "n_points": 179,
+  "non_m75_count": 24,
+  "non_m75_sample": [
+   [
+    2184,
+    -12
+   ],
+   [
+    2192,
+    -12
+   ],
+   [
+    2200,
+    -12
+   ],
+   [
+    2208,
+    -12
+   ],
+   [
+    2216,
+    -12
+   ],
+   [
+    2224,
+    -12
+   ],
+   [
+    2232,
+    -12
+   ],
+   [
+    2240,
+    -12
+   ],
+   [
+    2248,
+    -12
+   ],
+   [
+    2256,
+    -12
+   ],
+   [
+    2264,
+    -12
+   ],
+   [
+    2272,
+    -12
+   ],
+   [
+    2280,
+    -12
+   ],
+   [
+    2288,
+    -12
+   ],
+   [
+    2296,
+    -12
+   ],
+   [
+    2304,
+    -12
+   ],
+   [
+    2312,
+    -12
+   ],
+   [
+    2320,
+    -12
+   ],
+   [
+    2328,
+    -12
+   ],
+   [
+    2336,
+    -12
+   ]
+  ],
+  "range": [
+   2184,
+   3608
+  ]
+ },
+ "shapeC_u0": {
+  "largest_failing": 3440,
+  "smallest_succeeding": 3448
+ },
+ "shapeC_u0_value_check": {
+  "work_bytes": 3448,
+  "status": 0,
+  "value": 18446744073709551615,
+  "expected": 18446744073709551615,
+  "match": true
+ },
+ "shapeC_u1_sweep": {
+  "n_points": 101,
+  "range": [
+   3048,
+   3848
+  ],
+  "transitions": [
+   [
+    3440,
+    -12,
+    3448,
+    -75
+   ]
+  ],
+  "below_threshold_wrong": [],
+  "at_above_wrong": [],
+  "CONFUSED_STOP_FOUND": false
+ },
+ "noovf_8": {
+  "largest_failing": 2600,
+  "smallest_succeeding": 2608
+ },
+ "noovf_9": {
+  "largest_failing": 2872,
+  "smallest_succeeding": 2880
+ },
+ "interA9_sweep": {
+  "n_points": 111,
+  "transitions": [
+   [
+    2476,
+    -12,
+    2484,
+    -75
+   ]
+  ],
+  "unexpected": []
+ },
+ "interB9_sweep": {
+  "n_points": 111,
+  "transitions": [
+   [
+    2620,
+    -12,
+    2628,
+    -75
+   ]
+  ],
+  "unexpected": []
+ }
+}

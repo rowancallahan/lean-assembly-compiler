@@ -1,0 +1,49 @@
+{
+ "by_axis": {
+  "loop_accum": {
+   "n": 600,
+   "nano_ok": 600,
+   "lean_rejects": 0,
+   "bad": 0
+  },
+  "discard": {
+   "n": 600,
+   "nano_ok": 600,
+   "lean_rejects": 0,
+   "bad": 0
+  },
+  "branch": {
+   "n": 600,
+   "nano_ok": 600,
+   "lean_rejects": 0,
+   "bad": 0
+  },
+  "loopbound": {
+   "n": 600,
+   "nano_ok": 600,
+   "lean_rejects": 0,
+   "bad": 0
+  },
+  "mixed_conv": {
+   "n": 600,
+   "nano_ok": 597,
+   "lean_rejects": 0,
+   "bad": 0
+  }
+ },
+ "hugelit": {
+  "n": 300,
+  "lean_ok": 300,
+  "nano_refused_lex": 300,
+  "nano_ok": 0
+ },
+ "option_nat": {
+  "n": 200,
+  "nano_refused_desugar": 200,
+  "nano_ok": 0,
+  "lean_rejects": 0
+ },
+ "total": 3500,
+ "bad_count": 0,
+ "bad": []
+}

@@ -1,0 +1,56 @@
+{
+ "summary": {
+  "total_progs": 200,
+  "total_pairs": 11343,
+  "axis_stats": {
+   "loop_accum": {
+    "progs": 40,
+    "compiled": 40,
+    "refused": 0,
+    "pairs": 2280,
+    "bad": 0
+   },
+   "discard": {
+    "progs": 40,
+    "compiled": 40,
+    "refused": 0,
+    "pairs": 2280,
+    "bad": 0
+   },
+   "branch": {
+    "progs": 40,
+    "compiled": 40,
+    "refused": 0,
+    "pairs": 2280,
+    "bad": 0
+   },
+   "loopbound": {
+    "progs": 40,
+    "compiled": 40,
+    "refused": 0,
+    "pairs": 2280,
+    "bad": 0
+   },
+   "mixed_conv": {
+    "progs": 40,
+    "compiled": 39,
+    "refused": 1,
+    "pairs": 2223,
+    "bad": 0
+   }
+  },
+  "n_findings_tier123": 0,
+  "n_oddities": 1,
+  "elapsed_s": 51.60010075569153
+ },
+ "findings": [],
+ "oddities": [
+  {
+   "axis": "mixed_conv",
+   "name": "mixed_conv[near=18446744073709551618,op=*,small=1]",
+   "event": "compile_refused",
+   "rc": 4,
+   "stderr": "nano: program refused\nnanorun: 6660690 instructions\n"
+  }
+ ]
+}
