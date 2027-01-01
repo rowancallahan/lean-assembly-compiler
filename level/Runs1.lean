@@ -2,6 +2,7 @@
 import Player
 import Stood
 import Stays
+import Flushless
 /-! # There is always a next step
 `play K r`: the run of the example's machine from `r` on, if `K k` is pressed at step `k`. Where the base's code leads (`Flow`), the run gets there, step by step, each of them one of `Plays`: no question is without an answer, and no process is called that cannot go on. -/
 set_option autoImplicit false
@@ -226,6 +227,15 @@ open Sys (phase n8)
 def Put1 (b : Sys.State) : Prop := (n8 b.mem 0x1300010 = 0x10000000) ∧ (n8 b.mem 0x1300018 = 0x100000000)
 /-- the round that begins in `t` has no record 14 -/
 def No14 (t : Sys.State) : Prop := ∀ (o r : List UInt8), Sys.m t.next = o ++ r → o.length % 16 = 0 → Base.nat4 r 12 ≠ 14
+/-- what `Flushless.lean` says, for the base -/
+theorem no_14 {t : Sys.State} (h : Sys.NoSync.Shut False (Sys.m t.next)) : No14 t := fun o r e ev k => by
+  have l16 : 16 ≤ r.length := by
+    obtain ⟨l, el, _⟩ := Sys.m_made t.next
+    have h1 := congrArg List.length (el.symm.trans e); rw [Sys.records_length, List.length_append] at h1
+    rcases Nat.eq_zero_or_pos r.length with z | z
+    · rw [List.eq_nil_of_length_eq_zero z] at k; cases k
+    · omega
+  exact Sys.NoSync.shut_14 h (show Sys.m t.next = o ++ (r.take 16 ++ r.drop 16) by rw [e, List.take_append_drop]) ev (by rw [List.length_take]; omega) (by rw [field_nat r 3 (by decide)]; exact k)
 theorem opened_mine (q0 : Prop) {b t : Sys.State} (S : Sys.Start b) (pu : Put1 b) (no : q0 ∨ No14 t) : Opened (F := Boots.firm (B := able)) (S := mine q0) b t :=
   ⟨fun _ _ => trivial, fun _ _ => trivial, fun {d c o r p j} H hj k9 Rt => by
     obtain ⟨a, b⟩ := H.cells S k9; exact ⟨j, hj, rfl, rfl, Rt, b.trans pu.2, a.trans pu.1⟩, fun {d c o r p} H k => no.elim id fun no => (no o r H.whole H.even k).elim⟩
