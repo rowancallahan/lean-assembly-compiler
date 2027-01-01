@@ -482,7 +482,7 @@ theorem first_unified (c n : Nat) (s : List Step) (i j : Nat) (h1 : i + (old s).
     refine ⟨by simp, ?_⟩
     rw [pl_line (unified_nl _ _ _ _) pp1.2, firstPiece, unified_head (by omega) (by omega), if_pos (by simp)]
 /-- **patch undoes what diff wrote.** `out` is what `diff` prints for the files `f` and `g` in the normal or the unified form (`diff_correct`); then `patch` makes `g` of `f` and `out`, with status 0. The names may not have a newline in them -/
-theorem patch_of_diff (args : List (List UInt8)) (f g out : List UInt8) (status : UInt8) (form : Form) (p q : List UInt8) (h : Does args f g out status) (ha : asked args = some (form, p, q)) (hform : form ≠ .quiet) (hp : 10 ∉ p) (hq : 10 ∉ q)
+theorem patch_of_diff (args : List (List UInt8)) (f g out : List UInt8) (status : UInt8) (form : Form) (p q : List UInt8) (h : Does args f g out status) (ha : asked args = some (form, p, q)) (hform : form = .normal ∨ ∃ c, form = .unified c) (hp : 10 ∉ p) (hq : 10 ∉ q)
     (hf : f.length ≤ 2 ^ 40) (hg : g.length ≤ 2 ^ 40) : patched true true f out = (0, g) := by
   rw [Does, ha] at h; simp only at h
   by_cases e : f = g
@@ -497,7 +497,9 @@ theorem patch_of_diff (args : List (List UInt8)) (f g out : List UInt8) (status 
   have ne : old s ≠ new s := fun r => e (by rw [← cuts_flat f, ← cuts_flat g, ← W.from', ← W.to', r])
   have last : ∀ {t : List UInt8}, Ends t → t ≠ [] → ¬ t.getLast? ≠ some 10 := fun h h' q => h.elim h' q
   cases form with
-  | quiet => exact absurd rfl hform
+  | quiet => rcases hform with h | ⟨_, h⟩ <;> cases h
+  | ed => rcases hform with h | ⟨_, h⟩ <;> cases h
+  | forward => rcases hform with h | ⟨_, h⟩ <;> cases h
   | normal =>
     rw [Form.shows, patched]
     rcases first_normal s 0 0 (by omega) (by omega) W.clean G1 G2 with ⟨_, r⟩ | ⟨h1, h2⟩

@@ -129,26 +129,27 @@ theorem way_eq {x p f g} (h : Both x p (cuts f) (cuts g)) (hne : f ≠ g) {a b :
         congr 1; omega, by rw [hA]; exact s2, by rw [hB]; exact s3, s4, fun s' h3 h4 => .inr ?_⟩
       have := least s' (by rw [← hA]; exact h3) (by rw [← hB]; exact h4)
       exact Classical.byContradiction fun q => h2 ⟨_, by omega, this⟩
+theorem either (C : Prop) [Decidable C] (X : List UInt8) (h : X = [] ++ [2]) : (if C then put [] 2 else X) = [] ++ [2] := by
+  split; rfl; exact h
 theorem say_text (n : Nat) (x : List UInt8) (s : UInt64) (o t : List UInt8) (h : unpack n s = t) : say n x s o = o ++ t := by rw [say_eq, h]
 /-- **`diff` does what `Does` says, and its last byte is the exit status.** For all arguments without a 0 byte, at most 255, and all files -/
 theorem diff_correct (args : List (List UInt8)) (f g : List UInt8) (h : Fine args [f, g] []) : ∃ out status, m (block args [f, g] []) = out ++ [status] ∧ Does args f g out status := by
-  have op := fun q => opt_eq (f := 0x75716461) (w := 0x55) (F := [97, 100, 113, 117]) (W := [85]) h (packed _ _ (by decide)) (packed _ _ (by decide)) q
+  have op := fun q => opt_eq (f := 0x666575716461) (w := 0x55) (F := [97, 100, 113, 117, 101, 102]) (W := [85]) h (packed _ _ (by decide)) (packed _ _ (by decide)) q
   obtain ⟨p1, p2⟩ := two_files (block_at h).2.1
   have hx := h.size
   have hw := (block_at h).1.le
   generalize block args [f, g] [] = x at *
-  have opU := op 85; have opQ := op 113; have opu := op 117
-  simp only [show UInt8.toUInt64 85 = 85 from rfl, show UInt8.toUInt64 113 = 113 from rfl, show UInt8.toUInt64 117 = 117 from rfl] at opU opQ opu
+  have opU := op 85; have opQ := op 113; have opu := op 117; have ope := op 101; have opf := op 102
+  simp only [show UInt8.toUInt64 85 = 85 from rfl, show UInt8.toUInt64 113 = 113 from rfl, show UInt8.toUInt64 117 = 117 from rfl, show UInt8.toUInt64 101 = 101 from rfl, show UInt8.toUInt64 102 = 102 from rfl] at opU opQ opu ope opf
   delta m
   have pos : (argsEnd x + 4).toNat = (argsEnd x).toNat + 4 := add_nat _ _ (by simp; omega)
-  extract_lets S y r c r1 r2 e p0 a pp b gg q' d ok o h' i j f' o1 o2
+  extract_lets S y ed fw r c r1 r2 e p0 a pp b gg q' d ok o h' i j f' o1 o2
   change Right x S _ _ _ y _ at opU
   change Right x S _ _ _ _ _ at opQ
   change Right x S _ _ _ _ _ at opu
   simp only [Does, asked]
-  generalize optOf x 0x75716461 0x55 113 = yq at *
-  generalize optOf x 0x75716461 0x55 117 = yu at *
-  match ho : options [97, 100, 113, 117] [85] [] args with
+  generalize optOf x 0x666575716461 0x55 113 = yq at *
+  match ho : options [97, 100, 113, 117, 101, 102] [85] [] args with
   | none => rw [ho] at opU; have h0 : r = 0 := opU; exact ⟨[], 2, by rw [if_pos (by simp [h0])]; rfl, rfl, rfl⟩
   | some (l, []) => rw [ho] at opU; exact ⟨[], 2, by rw [if_pos (by have : r = S := (ops_end opU.2.1).2 rfl; simp [this])]; rfl, rfl, rfl⟩
   | some (l, [p]) =>
@@ -157,7 +158,7 @@ theorem diff_correct (args : List (List UInt8)) (f g : List UInt8) (h : Fine arg
     have n1 : ¬ r = S := by rw [ops_end k1]; simp
     obtain ⟨g1, g2, g3, g4⟩ := arg_step k1 (k2 p (by simp))
     change Seg x r r1 p at g1; change Seg x (r1 + 1) S _ at g3
-    exact ⟨[], 2, by rw [if_neg (by simp [k0, n1]), if_pos (by simp [g3.nil_eq])]; rfl, rfl, rfl⟩
+    exact ⟨[], 2, by rw [if_neg (by simp [k0, n1])]; exact either _ _ (by rw [if_pos (by simp [g3.nil_eq])]; rfl), rfl, rfl⟩
   | some (l, p :: q :: z :: ws) =>
     rw [ho] at opU; obtain ⟨k0, k1, k2, _⟩ := opU
     change r ≠ 0 at k0; change Seg x r S _ at k1
@@ -168,11 +169,12 @@ theorem diff_correct (args : List (List UInt8)) (f g : List UInt8) (h : Fine arg
     change Seg x (r1 + 1) r2 q at u1; change Seg x (r2 + 1) S _ at u3
     refine ⟨[], 2, ?_, rfl, rfl⟩
     rw [if_neg (by simp [k0, n1])]
+    refine either _ _ ?_
     by_cases w : (r1 + 1 == S || decide (1099511627776 < c)) = true
     · rw [if_pos w]; rfl
     · rw [if_neg w, if_pos (by simp; rw [ops_end u3]; simp)]; rfl
   | some (l, [p, q]) =>
-    rw [ho] at opU opQ opu
+    rw [ho] at opU opQ opu ope opf
     have vU := opU.given; have vQ := opQ.given; have vu := opu.given
     have nU := numOpt_eq 85 3 (by decide) opU
     obtain ⟨k0, k1, k2, _⟩ := opU
@@ -183,6 +185,35 @@ theorem diff_correct (args : List (List UInt8)) (f g : List UInt8) (h : Fine arg
     obtain ⟨u1, u2, u3, u4⟩ := arg_step g3 (k2 q (by simp))
     change Seg x (r1 + 1) r2 q at u1; change Seg x (r2 + 1) S _ at u3
     rw [if_neg (by simp [k0, n1])]
+    have flag : ∀ (c : UInt64) (q : UInt8), ((optOf x 0x666575716461 0x55 c).val = 0 ↔ valueOf q l = none) → optOn x c = (if has q l then 1 else 0) := fun c q h => by
+      unfold optOn has
+      by_cases z : (optOf x 0x666575716461 0x55 c).val = 0
+      · rw [if_pos (by simpa using z), h.1 z]; rfl
+      · rw [if_neg (by simpa using z)]
+        cases v : valueOf q l with
+        | none => exact absurd (h.2 v) z
+        | some _ => rfl
+    have hed : ed = (if has 101 l then 1 else 0) := flag 101 101 (by rw [ope.given])
+    have hfw : fw = (if has 102 l then 1 else 0) := flag 102 102 (by rw [opf.given])
+    have h117 : optOn x 117 = (if has 117 l then 1 else 0) := flag 117 117 (by rw [vu])
+    have hy : (y.val != 0) = has 85 l := by
+      have z : (y.val == 0) = !has 85 l := by
+        unfold has
+        cases v : valueOf 85 l with
+        | none => rw [beq_iff_eq.2 (vU.2 v)]; rfl
+        | some _ => rw [beq_eq_false_iff_ne.2 (fun q => by rw [vU.1 q] at v; cases v)]; rfl
+      rw [bne, z, Bool.not_not]
+    have confl : (ed + fw == 2 || ed + fw == 1 && (y.val != 0 || optOn x 117 == 1)) = (has 101 l && has 102 l || (has 101 l || has 102 l) && (has 85 l || has 117 l)) := by
+      rw [hed, hfw, h117, hy]
+      cases has 101 l <;> cases has 102 l <;> cases has 117 l <;> rfl
+    by_cases bad : (has 101 l && has 102 l || (has 101 l || has 102 l) && (has 85 l || has 117 l)) = true
+    · have yes : (ed + fw == 2 || ed + fw == 1 && (y.val != 0 || optOn x 117 == 1)) = true := by rw [confl]; exact bad
+      refine ⟨[], 2, by rw [if_pos yes]; rfl, ?_⟩
+      dsimp only
+      generalize numberOr 3 (valueOf 85 l) = nn
+      cases nn <;> (try simp only [if_pos bad]) <;> first | exact ⟨rfl, rfl⟩ | exact ⟨trivial, trivial⟩
+    have no : ¬ (ed + fw == 2 || ed + fw == 1 && (y.val != 0 || optOn x 117 == 1)) = true := by rw [confl]; exact bad
+    rw [if_neg no]
     have nc : c.toNat = (numberOr 3 (valueOf 85 l)).getD 2199023255552 := nU
     have w1 : (r1 + 1 == S) = false := by rw [beq_eq_false_iff_ne]; exact fun z => by have := (ops_end g3).1 z; simp at this
     rw [w1, Bool.false_or]
@@ -195,7 +226,7 @@ theorem diff_correct (args : List (List UInt8)) (f g : List UInt8) (h : Fine arg
         | none => rw [hv] at hn; simp [numberOr] at hn; omega
         | some a => rw [hv] at hn; exact number_le hn
       rw [if_neg (by simp [lt64]; omega), if_neg (by simp [u3.nil_eq])]
-      simp only [hn]
+      simp only [hn, if_neg bad]
       -- the lines
       have fit := two_fit p1 p2
       have hx' : len' x < 2 ^ 33 := by unfold len'; omega
@@ -242,6 +273,20 @@ theorem diff_correct (args : List (List UInt8)) (f g : List UInt8) (h : Fine arg
         have tl := tidy_len W.clean
         rw [W.from', W.to'] at tl
         have H : Here (cuts f) (cuts g) f' (0 : UInt64).toNat (0 : UInt64).toNat s := ⟨⟨[], [], by rw [m1]; rfl, rfl, rfl⟩, by simpa using W.from', by simpa using W.to', by simp, by simp⟩
+        have e1 : (ed == 1) = has 101 l := by rw [hed]; cases has 101 l <;> rfl
+        have e2 : (fw == 1) = has 102 l := by rw [hfw]; cases has 102 l <;> rfl
+        by_cases he : has 101 l = true
+        · refine ⟨_, 1, ?_, rfl, s, W, rfl⟩
+          rw [if_pos (by rw [e1]; exact he)]
+          have U := edScript_eq B ha hb 1099511627776 0 0 s [] H W.clean (by omega) (by omega)
+          rw [U]; simp only [if_neg hq, if_pos he, Form.shows, put_eq]; rfl
+        rw [if_neg (by rw [e1]; exact he)]
+        by_cases hf2 : has 102 l = true
+        · refine ⟨_, 1, ?_, rfl, s, W, rfl⟩
+          rw [if_pos (by rw [e2]; exact hf2)]
+          have U := forward_eq B ha hb 1099511627776 0 0 s [] H W.clean (by omega) (by omega)
+          rw [U]; simp only [if_neg hq, if_neg he, if_pos hf2, Form.shows, put_eq]; rfl
+        rw [if_neg (by rw [e2]; exact hf2)]
         by_cases hu : has 85 l || has 117 l
         · refine ⟨_, 1, ?_, rfl, s, W, rfl⟩
           rw [if_neg (by simp only [Bool.and_eq_true, beq_iff_eq, vU, vu]; intro r; simp [has, r.1, r.2] at hu)]
@@ -250,8 +295,8 @@ theorem diff_correct (args : List (List UInt8)) (f g : List UInt8) (h : Fine arg
           have r2' : o2 = text "--- " ++ p ++ text "\n+++ " ++ q ++ [10] := by
             show put (copy (len' x) x (r1 + 1) r2 (say 8 x 0x202b2b2b (put (copy (len' x) x y.ops r1 (say 8 x 0x202d2d2d [])) 10))) 10 = _
             rw [copy_all g1, copy_all u1, say_text 8 x _ _ (text "+++ ") (by decide), say_text 8 x _ _ (text "--- ") (by decide), show text "\n+++ " = 10 :: text "+++ " by decide]; simp [put]
-          rw [r2']; simp only [if_neg hq, if_pos hu, Form.shows, put_eq]; rfl
+          rw [r2']; simp only [if_neg hq, if_neg he, if_neg hf2, if_pos hu, Form.shows, put_eq]; rfl
         · refine ⟨_, 1, ?_, rfl, s, W, rfl⟩
           rw [if_pos (by simp only [Bool.and_eq_true, beq_iff_eq, vU, vu]; simpa [has] using hu)]
           have U := normal_eq B ha hb 1099511627776 0 0 s [] H W.clean (by omega) (by omega)
-          rw [U]; simp only [if_neg hq, if_neg hu, Form.shows, put_eq]; rfl
+          rw [U]; simp only [if_neg hq, if_neg he, if_neg hf2, if_neg hu, Form.shows, put_eq]; rfl
