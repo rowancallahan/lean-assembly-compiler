@@ -464,7 +464,7 @@ s_mathlib() {  # the nano math library (Testing/notes/PRELUDE_MATH.md): proofs, 
   [ "$(wc -l < "$W/axl.txt")" = 11 ]
   ! grep -v -E "\[(propext|Classical.choice|Quot.sound)(, (propext|Classical.choice|Quot.sound))*\]" "$W/axl.txt" || exit 1
   ( cd bridge && lake build Bridge.Close.Final Bridge.Close.ProgCkEmit ) > "$W/mathe2e.build" 2>&1 || { tail -20 "$W/mathe2e.build"; exit 1; }
-  ( cd bridge && lake env lean ../Testing/nano/lib/MathE2E.lean ) | tee "$W/mathe2e.out"
+  ( cd bridge && lake env lean --load-dynlib=.lake/packages/con-leche/.lake/build/lib/libcon_x2dleche_ConLecheNative.so ../Testing/nano/lib/MathE2E.lean ) | tee "$W/mathe2e.out"
   grep -q "^MathE2E: .* programs, emitXs ok" "$W/mathe2e.out"
   python3 Testing/nano/lib/math_diff.py "$SEED" "${NL:-12}" "$W/ml"
 }
