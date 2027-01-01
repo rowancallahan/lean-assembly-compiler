@@ -2,6 +2,7 @@
    edge FILE: what a program can see of the table's answers. It prints them; the test compares with Linux. FILE: at least 10000 bytes. */
 #include <errno.h>
 #include <fcntl.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -33,5 +34,8 @@ int main(int argc, char **argv) {
   char *m = mmap(0, 100000, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0); show(m == MAP_FAILED); show(m[99999]); show(munmap(m, 100000));
   int z = open("/dev/null", O_RDWR); show(z >= 0); show(write(z, "gone", 4)); show(read(z, b, 4)); show(fstat(z, &s)); show(S_ISCHR(s.st_mode)); show(close(z));
   umask(027); show(umask(022)); show(waitpid(-1, 0, 0));
+  int e[2]; show(pipe(e)); show(write(e[1], "through", 7)); show(fstat(e[0], &s)); show(S_ISFIFO(s.st_mode)); show(read(e[0], b, 3)); show(read(e[0], b + 3, 100)); show(memcmp(b, "through", 7));
+  show(write(e[0], "x", 1)); show(close(e[1])); show(read(e[0], b, 1)); show(close(e[0])); show(pipe(e)); show(close(e[0])); signal(SIGPIPE, SIG_IGN); show(write(e[1], "x", 1)); show(close(e[1]));
+  show(fcntl(1, F_SETFL, O_APPEND));
   fputs("to stderr\n", stderr); return 3;
 }
