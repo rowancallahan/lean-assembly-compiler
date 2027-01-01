@@ -12,4 +12,4 @@
 4. What can be proved: the mixing is the function in the specification; no program reads the state. What cannot: that a source is random. That stays an assumption and is named.
 5. Look at what Linux does (`drivers/char/random.c`, GPL-2.0) and give credit.
 
-**Until then** nothing may be called ready that makes or uses keys: SSH, OpenSSL, the login with the encrypted disk. Look for this file before every release.
+**Until then** nothing may be called ready that makes or uses keys: SSH, OpenSSL. (The encrypted disk does not use it: its key and salt are made by `disk.py` on another computer.) Look for this file before every release.
