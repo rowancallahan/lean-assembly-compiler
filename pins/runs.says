@@ -386,3 +386,15 @@ Sand.Bytes.process_writes
 Sand.Bytes.process_begins
 ∀ {s0 : Proven.Top.X86KState}, Sand.Bytes.Room s0 → ∃ s, Sand.Bytes.Room s ∧ Sand.Bytes.pcOf s = Sand.Bytes.busy.boss ∧ Sand.Bytes.Begins 0 (Sand.Bytes.cpuOf s)
 
+Level.files_ok
+∀ {phys R B j x : Nat} {r0 r1 r2 r3 : ByteArray} {s e : Level.State MachineData},
+  j < 4 →
+    s.mem = Level.memIn r1 →
+      e.mem = Level.memIn r2 →
+        (∀ (b : String × Bool), b ∈ Level.handed phys R B j x (Level.sysIn r0 R B) s (Level.equal r1 r0 R R fun x => Bool.false) → b.snd = Bool.true) →
+          (∀ (b : String × Bool), b ∈ Level.taken B j (Level.afterwards R B j r0 r3) e (Level.equal r3 r2 R R (Level.but j)) (Level.same4 R B j r3 r0) (Level.high4 B r3 r0) → b.snd = Bool.true) →
+            Level.Handed phys R B j x (Level.sysIn r0 R B) s (Level.frameIn s (B + 135168)) (Level.regsIn s (B + 135168)) ∧
+              Level.Taken R B j (Level.sysIn r0 R B) (Level.afterwards R B j r0 r3) e ∧
+                (∀ (i : Nat), i < Sys.TAB j ∨ Sys.TAB j + 16384 ≤ i → Level.sysIn r3 R B i = Level.afterwards R B j r0 r3 i) ∧
+                  ∀ (i : Nat), i < 16384 → Level.sysIn r3 R B (Sys.TAB j + i) &&& Sand.kept i = Level.afterwards R B j r0 r3 (Sys.TAB j + i) &&& Sand.kept i
+

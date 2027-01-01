@@ -63,4 +63,4 @@ And four more there that are not for the firmware: `xsetbv`, `xsave`, `xrstor`, 
 | takes the 5 marks out of the segments | the memory is not as the proofs say | planted twice: `obey.py` |
 | the firmware's cr4 cr3 cr0, tables, gates, segments; `iretq` into its cs; our tables; the context back into the window | the firmware fails, or its interrupts do | planted: `rounds`; every test |
 
-**How an NMI or a hardware error looks:** the screen stays as it is, and no key answers. Only the power switch helps. `sweep.py` tries both at each of the 233 instructions of the way: the machine halts or resets, and never goes on.
+**How an NMI or a hardware error looks:** the screen stays as it is, and no key answers. Only the power switch helps. `sweep.py` tries both at each of the 240 instructions of the way: the machine halts or resets, and never goes on.

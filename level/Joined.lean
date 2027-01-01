@@ -36,7 +36,7 @@ structure Handed (phys R B j x : Nat) (m : Sys.Mem) (s : State MachineData) (f :
   /-- and it is that of the context: its registers, its stack; its flags, but only those that ring 3 may have; it goes on where it was -/
   context : (∀ (i : Nat), i < 16 → i ≠ 4 → (regs i).toNat = Sys.kept m j i) ∧ (f.rsp = Sys.kept m j 4) ∧ (f.flags = (Sys.kept m j 17 &&& 0x254DD5) ||| 0x202) ∧ (canonical (Sys.kept m j 16) = true → f.rip = Sys.kept m j 16)
   ring3 : (f.cs = 0x23) ∧ (f.ss = 0x1B) ∧ (plain f = true) ∧ (loaded f.flags = f.flags) ∧ (Wide f)
-/-- **what around.S makes of it afterwards**: it changes nothing but the context of the process, and takes the marks of the processor out again, from its page tables and from our segments -/
+/-- **what around.S makes of it afterwards**: it changes nothing but the context of the process, and takes the marks of the processor out of our segments again. Those in the page tables of the process the base takes out, right after (`Back`, proofs/Disks.lean, leaves them open): `m9` is without them -/
 structure Taken (R B j : Nat) (m m9 : Sys.Mem) (e : State MachineData) : Prop where
   memory : ∀ (i : Nat), i < 0x12000000 → (i < Sys.PRC j ∨ Sys.PRC j + 1024 ≤ i) → (i < Sys.TAB j ∨ Sys.TAB j + 16384 ≤ i) → m9 i = e.mem (R + i)
   tables : ∀ (i : Nat), Sys.TAB j ≤ i → i < Sys.TAB j + 16384 → m9 i = m i

@@ -28,7 +28,7 @@ Without the fourth, a system that refuses everything, or ends every program, wou
 | 3 | Our own code runs as Kraken says | believed of the processor; compared with QEMU and partly with sail-x86 |
 | 4 | The firmware does what UEFI says of each call, and nothing else to our memory and the disks | believed of the firmware; tested |
 | 5 | The same machine does the same again (for 3, Blind, only) | believed of both; tested |
-| 6 | around.S (155 instructions) hands the program over to the proved switch and takes it back | tested as a whole; each line of it on our image: **not yet** |
+| 6 | around.S (155 instructions) hands the program over to the proved switch and takes it back | tested on our image, each line, on nine ways there and back; Lean has proved that the test asks exactly this |
 | 7 | nano's compiler gives the six programs that are in the image | proved for `words`; the other five: run, the same bytes |
 | 8 | At the start our memory, five registers and the tables are as entry.S leaves them | tested with every start |
 

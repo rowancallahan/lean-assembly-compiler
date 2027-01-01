@@ -26,7 +26,7 @@ structure Believed (P : X → State MachineData → State MachineData) (phys : N
   gate : ∀ (k : Nat) (r r' : Real), N k r r' → pcOf r.cpu = B.gate → Gate r r'
   /-- tested (obey.py, test.py): around.S takes the process out of the memory of `sys` and puts it back -/
   enter : ∀ (k : Nat) (r r' : Real), N k r r' → pcOf r.cpu = B.boss → (Enter r.cpu r'.cpu) ∧ (r'.disks = r.disks)
-  /-- tested (obey.py): between, around.S hands over to way.S as `Handed` says, and takes back as `Taken` says. What way.S and the program do there is proved (`ride`) -/
+  /-- tested (real_assumed.sh, each line): between, around.S hands over to way.S as `Handed` says, and takes back as `Taken` says. What way.S and the program do there is proved (`ride`) -/
   ring : ∀ (a b : Nat) (m m9 : Sys.Mem), B.ring a b m m9 → Rides P phys a b m m9
   /-- tested (every start): `begin` of around.S leaves our memory alone -/
   begun : ∀ (k : Nat) (r r' : Real), N k r r' → pcOf r.cpu = B.boss + 16 → (Begun r.cpu r'.cpu) ∧ (r'.disks = r.disks)

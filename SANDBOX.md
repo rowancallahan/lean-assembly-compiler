@@ -342,7 +342,7 @@ All of them stand in one structure, `Believed` (`level/One.lean`); what follows 
 | `code` | believed of the processor: our code runs as Kraken says | `way.py`, `trip.py`, sail-x86 for most of way.S |
 | `gate` | believed of the firmware: a call does what UEFI says | `obey.py`: our memory and all blocks after each record |
 | `enter` | tested: around.S takes the process out of our memory and puts it back | `obey.py` |
-| `ring` | tested: what around.S hands to way.S, and what it takes back (`Handed`, `Taken`) | each line of its own: **not yet** |
+| `ring` | tested: what around.S hands to way.S, and what it takes back (`Handed`, `Taken`) | **each line, on nine ways into ring 3 and back, also of hostile programs and of a child of a child** (`level/real_assumed.sh`): the check is proved to be the assumption itself (`files_ok`); four planted mistakes are noticed |
 | `begun` | tested: `begin` leaves our memory alone | with each start, not alone |
 | `same` | believed of both: the same machine does the same again | `twin.py` |
 | `programs` | the image: nano's compiler gives these programs: proved for `words`, run for the other five (`made.sh`). That each text means what our Lean functions say: proved for all six (`texts/`) | `made.sh`: the same bytes |

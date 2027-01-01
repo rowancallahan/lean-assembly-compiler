@@ -168,6 +168,7 @@ Kraken's memory is flat; here every address goes through the page tables. How th
 | `boxed_ride` (`Joined.lean`) | so record 9 of `sys` changes only its process. Assumed: `Own`; that the five numbers have 64 bits; that around.S hands over and takes back as `Rides` says |
 | `rides_there` (`There.lean`) | for every memory that `sys` has ready, and every program, there is such a way; the program begins with the registers of its context, and they are there again afterwards |
 | `Believed`, `Promises` (`One.lean`) | **the sandbox in one statement** (in plain words: ONE.md). Three of the four promises are proved; `serves` is not yet |
+| `files_ok` (`Assumed.lean`), `real_assumed.sh` | what is assumed of around.S, computed on the memory of the running image; if all lines say yes, the assumption holds there |
 | `believed_met`, `process_writes` (`Busy.lean`) | a machine that meets all of `Believed`, and whose process does something |
 | `begins`, `round_there` (`Begin.lean`) | there is a machine, with nano's tables and page tables of a firmware, for which all this holds; so none of these theorems is empty |
 
