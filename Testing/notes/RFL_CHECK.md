@@ -65,3 +65,44 @@ where a byte wraps, loop step off by one, zero clause, loop count. All 8 refused
 * Enums, `Option`, sum types, `let` of a comparison's value as a `Bool`, `Int`, `Nat` arithmetic: not in `Tm`.
 * Structures: as pairs. The statement then says `pairs_T (f ..)`.
 * `Testing/trialexport` stays the main path; this one is for reading.
+
+## One complete program (`cli/tools/upper.lean`)
+
+The program (nano's text and Lean's source are the same lines):
+
+```lean
+def up (c : UInt64) : UInt64 := if 97 <= c && c <= 122 then c - 32 else c
+def go : Nat → List UInt8 → UInt64 → List UInt8 → List UInt8
+  | 0, x, i, o => o
+  | n + 1, x, i, o => go n x (i + 1) (put o (up (rd x i)))
+def m (x : List UInt8) : List UInt8 := go (len' x) x 0 []
+```
+
+The typed expression, from nano's table (`.var` counts binders from the innermost, as the table does):
+
+```lean
+def d_0 : Def [] ⟨"up", [.u64], .u64⟩ :=
+  .plain (.ite (.tru (.and (.dec (.cmp .le .u64 (.lit 97) (.var .z))) (.dec (.cmp .le .u64 (.var .z) (.lit 122)))))
+    (.bin .sub (.var .z) (.lit 32)) (.var .z))
+def z_1 := .var .z                                   -- go, clause 0
+def s_1 :=                                           -- go, clause n+1
+  .self (.cons (.var (.s (.s (.s .z)))) (.cons (.bin .add (.var (.s (.s .z))) (.lit 1))
+    (.cons (.prim .put (.cons (.var (.s .z)) (.cons (.call .z (.cons (.prim .rd
+      (.cons (.var (.s (.s (.s .z)))) (.cons (.var (.s (.s .z))) .nil))) .nil)) .nil))) .nil)))
+def d_1 := .loop z_1 s_1
+def d_2 : Def _ ⟨"m", [.bytes], .bytes⟩ :=
+  .plain (.call .z (.cons (.prim .len' (.cons (.var .z) .nil)) (.cons (.var .z) (.cons (.lit 0) (.cons .nil .nil)))))
+```
+
+Its meaning is Lean's definitions (types shortened):
+
+```lean
+theorem same_0 (a0) : d_0.den F_0 (a0, ()) = up a0 := by rfl
+theorem zero_1 (b0 b1 b2) : z_1.den F_1 () (b2, b1, b0, 0, ()) = go 0 b0 b1 b2 := by rfl
+theorem step_1 (n b0 b1 b2) :
+    s_1.den F_1 (fun e => go n e.1 e.2.1 e.2.2.1) (n, b2, b1, b0, n + 1, ()) = go (n + 1) b0 b1 b2 := by rfl
+theorem same_2 (a0) (_ : a0.length < 2 ^ 64) : d_2.den F_2 (a0, ()) = m a0 := by rfl
+```
+
+So, by `Rfl.correct` and the kernel's proof of "nano reads the text as this table" (`--text-in-kernel`):
+`theorem full : Trial.CodeComputes src m`.
