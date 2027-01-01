@@ -158,4 +158,216 @@ theorem via_until {v blocks u d0} {P : Mc → Prop} {n : Nat} {s s'' : St}
     | io _ at_ _ => exact absurd at_ (nd _ (by simp))
     | put _ at_ _ => exact absurd at_ (nd _ (by simp))
 
+/- The 8 bytes at an address, as a word. -/
+def byteAt (m : Bytes) (a : Nat) : BitVec 8 := (m[a]?).getD 0
+
+def wordAt (m : Bytes) (a : Nat) : UInt64 :=
+  UInt64.ofBitVec (byteAt m (a + 7) ++ byteAt m (a + 6) ++ byteAt m (a + 5) ++ byteAt m (a + 4) ++
+    byteAt m (a + 3) ++ byteAt m (a + 2) ++ byteAt m (a + 1) ++ byteAt m a)
+
+theorem wordAt_byte (m : Bytes) (a k : Nat) (h : k < 8) :
+    (wordAt m a).toBitVec.extractLsb' (8 * k) 8 = byteAt m (a + k) := by
+  have : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 ∨ k = 6 ∨ k = 7 := by omega
+  unfold wordAt
+  rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+    simp (discharger := omega) only [UInt64.toBitVec_ofBitVec, BitVec.extractLsb'_append_eq_of_add_le,
+      BitVec.extractLsb'_append_eq_of_le, BitVec.extractLsb'_eq_self, Nat.mul_zero, Nat.add_zero,
+      Nat.reduceMul, Nat.reduceSub]
+
+theorem wordAt_word {m : Bytes} {a : Nat} {v : BitVec 64} (h : Word m a v) :
+    (wordAt m a).toBitVec = v := by
+  have g : ∀ k < 8, byteAt m (a + k) = v.extractLsb' (8 * k) 8 := fun k hk => by
+    unfold byteAt; rw [h k hk]; rfl
+  have z : byteAt m a = v.extractLsb' 0 8 := g 0 (by decide)
+  unfold wordAt
+  simp only [g 7 (by decide), g 6 (by decide), g 5 (by decide), g 4 (by decide), g 3 (by decide),
+    g 2 (by decide), g 1 (by decide), z]
+  exact bytes8 v
+
+/-- what is known of the kernel's state when the box has given it back -/
+structure Trapped (u : Setup) (z : St) : Prop where
+  own : Own z
+  here : atM z (ip 27)
+  s0 : xval z.regs 8 = at_P
+  rep : ∃ a, Rep z a ∧ (∀ i < 64, a.cfg[i]! = 0#8) ∧
+    _get_Mstatus_MPP (a.m &&& 18446744073709551607#64) ≠ 2#2
+  loaded : Loaded z
+  input : ∃ p : List UInt64, p.length = 50 ∧ Holds z 0x80100000 (encode u p) ∧
+    (p.getD 0 0).toNat % 2 = 0
+  ram : Present z 0x80000000 0x82000000
+
+theorem encode_split (u : Setup) (p : List UInt64) : encode u p =
+    words [u.start, u.length, u.blocks, u.read.length.toUInt64, u.write.length.toUInt64] ++
+      words p ++ words (pairs u.read ++ pairs u.write) := by
+  simp [encode, words]
+
+/-- the input of `decide` after the box: as before, but for the saved registers -/
+theorem input_after {u : Setup} (fit : Fits image u) {old z : Bytes} {p : List UInt64}
+    (hp : p.length = 50)
+    (before : ∀ (i : Nat) (h : i < (encode u p).length),
+      old[0x80100000 + i]? = some ((encode u p)[i]).toBitVec)
+    (same : ∀ a, 0x80100000 ≤ a → a < 0x801001d8 → a < 0x80100028 ∨ 0x801001b8 ≤ a →
+      z[a]? = old[a]?)
+    (there : ∀ j < 400, (z[0x80100028 + j]?).isSome = true) :
+    ∀ (i : Nat) (h : i < (encode u ((List.range 50).map fun j => wordAt z (0x80100028 + 8 * j))).length),
+      z[0x80100000 + i]? =
+        some ((encode u ((List.range 50).map fun j => wordAt z (0x80100028 + 8 * j)))[i]).toBitVec := by
+  intro i hi
+  generalize hq : ((List.range 50).map fun j => wordAt z (0x80100028 + 8 * j)) = q at hi ⊢
+  have ql : q.length = 50 := by rw [← hq]; simp
+  have len := encode_length u q ql fit
+  have len' := encode_length u p hp fit
+  by_cases out : i < 40 ∨ 440 ≤ i
+  · rw [same _ (by omega) (by omega) (by omega), before i (by omega)]
+    have head : (words [u.start, u.length, u.blocks, u.read.length.toUInt64,
+        u.write.length.toUInt64]).length = 40 := rfl
+    have g : (encode u p)[i]? = (encode u q)[i]? := by
+      rw [encode_split, encode_split]
+      exact middle _ _ _ _ i (by rw [words_length, words_length, hp, ql])
+        (by rw [head, words_length, hp]; omega)
+    rw [List.getElem?_eq_getElem (by omega), List.getElem?_eq_getElem hi] at g
+    rw [Option.some.inj g]
+  · obtain ⟨j, k, hk, e⟩ : ∃ j k, k < 8 ∧ i = 8 * (5 + j) + k :=
+      ⟨i / 8 - 5, i % 8, by omega, by omega⟩
+    have hj : j < 50 := by omega
+    have g := words_get (inWords u q) (5 + j) k (by
+      have := fit.count
+      simp [inWords, pairs_length, ql]; omega) hk
+    have w : (inWords u q)[5 + j]? = some (wordAt z (0x80100028 + 8 * j)) := by
+      rw [inWords_reg u q ql j hj, ← hq]
+      simp [List.getD_eq_getElem?_getD, hj]
+    obtain ⟨_, w'⟩ := List.getElem?_eq_some_iff.1 w
+    rw [w', ← encode_words, ← e] at g
+    obtain ⟨_, g'⟩ := List.getElem?_eq_some_iff.1 g
+    have g'' : (encode u q)[i]'hi = (le8 (wordAt z (0x80100028 + 8 * j)))[k]'(by
+        simpa [le8] using hk) := g'
+    rw [g'', le8_bits _ _ hk, wordAt_byte _ _ _ hk]
+    have t := there (8 * j + k) (by omega)
+    rw [show 0x80100000 + i = 0x80100028 + 8 * j + k by omega]
+    rw [show 0x80100028 + (8 * j + k) = 0x80100028 + 8 * j + k by omega] at t
+    unfold byteAt
+    obtain ⟨b, eb⟩ := Option.isSome_iff_exists.1 t
+    rw [eb]; rfl
+
+theorem UserRun.snoc {n : Nat} {t u w : St} (r : UserRun n t u) (one : StepTo u w) (hw : User w) :
+    UserRun (n + 1) t w := by
+  induction r with
+  | nil h => exact .cons h one (.nil hw)
+  | cons h first _ ih => exact .cons h first (ih one)
+
+/-- the program runs -/
+structure InUser (u : Setup) (d0 : Disk) (c : Mc) : Prop where
+  way : ∃ t k, UserRun k t c.s ∧ ∀ k' x w, UserRun k' t x → StepTo x w →
+    w.regs.get? .cur_privilege ≠ some .User →
+    ∃ z, Via at_decideEnd.toNat 58 w z ∧ Trapped u z
+  disk : ∀ b, ¬ may u.write b → c.disk b = d0 b
+
+/-- where every path leads safely: the top of the loop, or the program running -/
+def Check (u : Setup) (d0 : Disk) (c : Mc) : Prop := Top u d0 c ∨ InUser u d0 c
+
+/-- from the first instruction of box.S: 78 of them, and the program runs -/
+theorem into_box [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {v blocks u d0} {c : Mc}
+    (top : Top u d0 c) (fit : Fits image u) {s' : St} (d : AtDown c.s s') (x : Mc)
+    (disk : ∀ b, ¬ may u.write b → x.disk b = d0 b) :
+    Until image v blocks (Good image v blocks u d0) (Check u d0) { x with s := s' } := by
+  obtain ⟨a, p, vals, hp, input, start, ax, am⟩ := at_start_of_box top d
+  have ra : a.x 1 = ip 27 := by rw [ax]; exact d.ra
+  obtain ⟨t, down, box, _, _, entered, next⟩ :=
+    box_trip_via start (by rw [ra]; decide +kernel)
+  refine via_until down x disk (.here _ (.inr ⟨⟨t, 0, .nil box.user, ?_⟩, disk⟩))
+  intro k y w run one left
+  obtain ⟨z, a', noLoss, up, rz, pc, saved, _, _, priv, closed, mpp, words_, outside⟩ :=
+    next k y w run one left
+  refine ⟨z, up, ?_⟩
+  have zm : z.mem = a'.mem := rz.1.mem
+  have P : at_P.toNat = 0x80100028 := by decide +kernel
+  have lo : (0x80400000#64 : BitVec 64).toNat = 0x80400000 := rfl
+  have keeps8 : ∀ (mm : Bytes) (k : Nat) v' (j : Nat), (mm[j]?).isSome = true →
+      ((put8 mm k v')[j]?).isSome = true := fun mm k v' j h => by
+    rw [get_put8]; split
+    · rfl
+    · exact h
+  have tm : t.mem = saveOurs a.mem at_P a.x := entered.mem
+  have ram : Present z 0x80000000 0x82000000 := fun j h1 h2 => by
+    rw [zm, ← zm]
+    refine noLoss j ?_
+    rw [tm]
+    unfold saveOurs
+    repeat' apply keeps8
+    rw [am]; exact top.ram j h1 h2
+  have same : ∀ j, (j < 0x80400000 ∨ 0x80410000 ≤ j) → (j < 0x80100028 ∨ 0x801001b8 ≤ j) →
+      z.mem[j]? = c.s.mem[j]? := fun j h1 h2 => by
+    rw [zm, outside j (by rw [lo]; exact h1) (by rw [P]; omega), tm, ← am]
+    have far : ∀ (mm : Bytes) (n : Nat) (v' : BitVec 64), n + 8 ≤ 400 →
+        (put8 mm (at_P + BitVec.ofNat 64 n).toNat v')[j]? = mm[j]? := fun mm n v' hn => by
+      have e : (at_P + BitVec.ofNat 64 n).toNat = 0x80100028 + n := by
+        rw [BitVec.toNat_add, P, BitVec.toNat_ofNat]; omega
+      rw [get_put8, if_neg (by omega)]
+    unfold saveOurs
+    simp (discharger := decide) only [far]
+  have loaded : Loaded z := fun q hq => by
+    have := code_below hq
+    rw [same q.1 (.inl (by omega)) (.inl (by omega))]
+    exact top.loaded q hq
+  have own : Own z := ⟨⟨a'.m, rz.1.mach⟩, ⟨a'.cfg, rz.1.cfg, closed⟩, ⟨a'.pa, rz.1.pa⟩, rz.1.nextPC⟩
+  refine
+    { own := own
+      here := ⟨show z.regs.get? .PC = some (ip 27) by rw [rz.2, pc, ra], priv⟩
+      s0 := by
+        show xval z.regs 8 = at_P
+        rw [rz.1.x 8, saved 8 288 (by simp), ax]; exact d.s0
+      rep := ⟨a', rz, closed, by
+        have m0 : _get_Mstatus_MPP (a'.m &&& 18446744073709551607#64) = _get_Mstatus_MPP a'.m := by
+          unfold _get_Mstatus_MPP Sail.BitVec.extractLsb
+          ext i hi
+          simp
+          have : i = 0 ∨ i = 1 := by omega
+          rcases this with rfl | rfl <;> simp
+        rw [m0]; exact mpp⟩
+      loaded := loaded
+      input := ?_
+      ram := ram }
+  refine ⟨(List.range 50).map fun j => wordAt z.mem (0x80100028 + 8 * j), by simp, ?_, ?_⟩
+  · refine input_after fit hp (old := c.s.mem) input (fun j h1 h2 h3 => ?_)
+      (fun j hj => ram _ (by omega) (by omega))
+    exact same j (.inl (by omega)) h3
+  · obtain ⟨cause, mepc, mtval, _, _, _, w_⟩ := words_
+    have w0 := w_ 0 (Sail.BitVec.update mepc 0 0#1) (by simp [progWords])
+    have e : (at_P + BitVec.ofNat 64 0).toNat = 0x80100028 := by
+      rw [BitVec.add_zero]; exact P
+    rw [e, ← zm] at w0
+    have q : ((List.range 50).map fun j => wordAt z.mem (0x80100028 + 8 * j)).getD 0 0 =
+        wordAt z.mem 0x80100028 := by simp [List.getD_eq_getElem?_getD]
+    rw [q]
+    show (wordAt z.mem 0x80100028).toBitVec.toNat % 2 = 0
+    rw [wordAt_word w0]
+    have : (Sail.BitVec.update mepc 0 0#1).getLsbD 0 = false := by
+      simp [Sail.BitVec.update, Sail.BitVec.updateSubrange']
+    rw [BitVec.getLsbD, Nat.testBit_zero, decide_eq_false_iff_not] at this
+    omega
+
+/-- while the program runs: every step is safe; a trap leads back to the kernel -/
+theorem user_again {v blocks u d0}
+    (after : ∀ (z : St) (x : Mc), Trapped u z → (∀ b, ¬ may u.write b → x.disk b = d0 b) →
+      Until image v blocks (Good image v blocks u d0) (Check u d0) { x with s := z })
+    (c : Mc) (h : InUser u d0 c) : Good image v blocks u d0 c ∧
+      ∀ y, Step image v blocks c y →
+        Until image v blocks (Good image v blocks u d0) (Check u d0) y := by
+  obtain ⟨t, k, run, back⟩ := h.way
+  have user : User c.s := UserRun.last run
+  have no : ∀ d, ¬ atM c.s d := fun d at_ => by
+    have := at_.2.symm.trans user
+    cases this
+  refine ⟨⟨h.disk, no _, fun m => absurd (m.symm.trans user) (by simp)⟩, fun y st => ?_⟩
+  cases st with
+  | cpu s2 one _ round _ keeps =>
+    rw [keeps (no _)]
+    by_cases still : s2.regs.get? .cur_privilege = some .User
+    · exact .here _ (.inr ⟨⟨t, k + 1, UserRun.snoc run one still, back⟩, h.disk⟩)
+    · obtain ⟨z, up, tr⟩ := back k c.s s2 run one still
+      exact via_until up c h.disk (after z c tr h.disk)
+  | init _ at_ _ => exact absurd at_ (no _)
+  | io _ at_ _ => exact absurd at_ (no _)
+  | put _ at_ _ => exact absurd at_ (no _)
+
 end Restricted.Kernel
