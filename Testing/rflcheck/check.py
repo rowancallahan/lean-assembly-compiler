@@ -121,6 +121,23 @@ def module_reads(module):
 def module_computes(module):
     return "User.computes" if module == "Check" else "(fun input _ => NanoUser.nano.computes input)"
 
+def memory(out):
+    """measured: the least work memory (a power of two, MB) at which nanorun's code gives an answer"""
+    row = []
+    for what, inp in (("16 bytes", b"hello world\nb a\n"), ("64 KiB", b"hello world\nb a\n" * 4096)):
+        open(out + "/in", "wb").write(inp)
+        need = "more than 1024 MB, or it does not end in 300 s"
+        for mb in (2 ** k for k in range(11)):
+            try:
+                p = subprocess.run([out + "/nanorun", out + "/code.bin", out + "/in", out + "/answer", str(mb)], capture_output=True, text=True, timeout=300)
+            except subprocess.TimeoutExpired:
+                break
+            if int(re.search(r"a0 = (-?\d+)", p.stderr)[1]) >= 0:
+                need = f"{mb} MB"
+                break
+        row.append(f"an input of {what}: {need}")
+    return "memory (least power of two): " + "; ".join(row)
+
 def test_run(m, out):
     """a concrete run, as a TEST: nano's code on the C interpreter against Lean's `m`"""
     inp = list(b"hello world\nb a\n")
@@ -150,7 +167,9 @@ def main(program, out):
     ok = bool(proof and code and top)
     version = sha(open(B2, "rb").read())
     label = proof[0] if ok else "ONLY TESTED" if code else "NOT CHECKED"
-    page = [f"PROGRAM  {name}", f"LABEL    {label}" + ("" if ok else "  (NOT CHECKED: no theorem)"),
+    headline = "If the processor is as Sail says and this file is what nano made of this text, every run ends with Lean's answer or a named error." \
+        if ok else "NOT PROVED: nothing below says what this file does on every input."
+    page = [headline, "", f"PROGRAM  {name}", f"LABEL    {label}" + ("" if ok else "  (NOT CHECKED: no theorem)"),
             f"text     sha256 {sha(text)}  ({len(text)} bytes: {', '.join(os.path.relpath(f, R) for f in files)})",
             f"code     riscv sha256 {sha(code)}  ({len(code)} bytes; nano: B2.bin {version[:12]})" if code else "code     NOT CHECKED: nano refuses the text",
             "", "THE TEXT", text.decode().rstrip(), "", "PROVED, in Lean's kernel", "", "1. nano reads each def of the text as Lean does:"]
@@ -167,9 +186,10 @@ def main(program, out):
              "* the processor model (Sail's RISC-V model, as Spec/Riscv uses it) is the processor;",
              "* the file's bytes are `mC` of the text. Checked only by running nano (B2.bin on the C interpreter nanorun) twice and",
              "  comparing, which catches a run that is not deterministic, not a wrong compiler.",
-             "  On x86-64 this link is proved in the kernel for two programs (branch keep_round1_sixtexts, texts/made/TREE.md; not rerun here)."]
+             "  On x86-64 this link is proved in the kernel for four programs (branch keep_round1_sixtexts, texts/made/TREE.md; not rerun here)."]
     if code and proof:
-        page += ["", test_run(proof[5].removeprefix("User.").removeprefix("NanoUser."), out)]
+        page += ["", "WHICH RUNS GET THE ANSWER is not said by the theorem (a program that always ran out of memory would meet it). Measured, not proved:",
+                 test_run(proof[5].removeprefix("User.").removeprefix("NanoUser."), out), memory(out)]
     page = "\n".join(page) + "\n"
     open(out + "/page.txt", "w").write(page)
     print(page)
