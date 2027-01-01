@@ -4,15 +4,14 @@ Branch `keep_round1_nat4`. Base: release 5afd23403 merged in 1f1d996fc. Lean 4.3
 **No full gate has run on this version.** What changed for the user and the owner's approval: NAT_OWNER_PAGE.md. Statements before and after: NAT_STATEMENTS.md.
 
 ## Built
-<!-- built: filled in again when the last build ends -->
-| what | state at 21:15Z |
+| what | state at 22:41Z (all builds ended without errors) |
 |---|---|
 | compiler's own certificates and source link (`CExpr`, `Num`, `Top`) | built |
 | RISC-V: JointCloseRV, JointAcceptRV | built |
-| RISC-V beside it: `Nano.Expr.CLean` | **not built** (killed for lack of memory), runs alone after ARM |
+| RISC-V beside it: `Nano.Expr.CLean` | built, alone (an earlier try ran out of memory); then the whole default target `Nano` too |
 | SelfInQuiet, SelfInPath | built, after their numbers were made anew |
 | x86-64: JointCloseX86, JointAcceptX86 | built |
-| ARM: JointCloseDM, JointAcceptDM | **building** |
+| ARM: JointCloseDM, JointAcceptDM | built |
 
 Passed on this version: type_place, type_place_struct, stages, texts, why, generated, spec, selfhost, terms (before its last two extensions; the new part alone passes), test_registry.
 **Never run to the end on it:** every other step, above all regress, numrule, leanc, structnative, enumnative, optionnative, crossnative, deadarm, byhand, own, and every replay by leanchecker.
