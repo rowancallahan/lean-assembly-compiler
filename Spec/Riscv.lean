@@ -6,13 +6,16 @@ namespace Proven
 
 abbrev St := SequentialState RegisterType trivialChoiceSource
 
+/-- the full processor: the one `misa` value with every extension this code may use -/
+def fullMisa (misa : BitVec 64) : Prop := misa = 0x800000000014112F#64
+
 /-- The control state we fix (Sail reset values): M-mode, hart active, `mstatus.MIE = 0` (no
 interrupts), PMP entries off, `mseccfg = 0`, no HTIF, one PMA region = RAM `[0x80000000, 0x100000000)` (rwx),
 instret counting on, no landing pad pending.  Everything else is arbitrary but must be present. -/
-structure Cfg (s : St) : Prop where
+structure CfgFor (F : BitVec 64 → Prop) (s : St) : Prop where
   priv : s.regs.get? .cur_privilege = some .Machine
   hart : s.regs.get? .hart_state = some (.HART_ACTIVE ())
-  misa : s.regs.get? .misa = some 0x800000000014112F#64
+  misa : ∃ misa, s.regs.get? .misa = some misa ∧ F misa
   mstatus : s.regs.get? .mstatus = some 0x0000000A00000000#64
   mcountinhibit : s.regs.get? .mcountinhibit = some 0#32
   minstretcfg : s.regs.get? .minstretcfg = some 0#64
@@ -26,6 +29,9 @@ structure Cfg (s : St) : Prop where
     .x1, .x2, .x3, .x4, .x5, .x6, .x7, .x8, .x9, .x10, .x11, .x12, .x13, .x14, .x15, .x16, .x17,
     .x18, .x19, .x20, .x21, .x22, .x23, .x24, .x25, .x26, .x27, .x28, .x29, .x30, .x31],
     s.regs.contains r
+
+/-- the control state on the full processor. `CfgFor` takes another set of `misa` values. -/
+abbrev Cfg (s : St) : Prop := CfgFor fullMisa s
 
 /-- One instruction retires: `try_step` finishes normally and the hart's step result was
 `Retire_Success` (no trap, no model error).  `run_hart_active` never reads `minstret_increment`,

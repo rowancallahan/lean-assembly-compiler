@@ -39,7 +39,7 @@ theorem register_of {value : Option (BitVec 64)} {target : UInt64} (hsome : valu
   | none => simp at hsome
   | some v => subst h; simp
 
-theorem isSome_of_cfg {state : St} (configured : Cfg state) {register : Register}
+theorem isSome_of_cfg {F : BitVec 64 → Prop} {state : St} (configured : CfgFor F state) {register : Register}
     (hregister : register ∈ [Register.mideleg, .mip, .mie, .sig_meip, .sig_seip, .pmpaddr_n, .minstret, .PC,
       .x1, .x2, .x3, .x4, .x5, .x6, .x7, .x8, .x9, .x10, .x11, .x12, .x13, .x14, .x15, .x16, .x17,
       .x18, .x19, .x20, .x21, .x22, .x23, .x24, .x25, .x26, .x27, .x28, .x29, .x30, .x31]) :

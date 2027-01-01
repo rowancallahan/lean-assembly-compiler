@@ -90,12 +90,20 @@ theorem in_ram {a : BitVec 64} {n : Nat} (hn : n < 2 ^ 12) (lo : 0x80000000 ≤ 
     range_subset a (BitVec.ofNat 64 n) 0x80000000#64 0x80000000#64 = true := by
   simp [range_subset, zopz0zIzJ_u, toNatInt_eq, BitVec.toNat_sub, BitVec.toNat_add]; omega
 
+/-- what the step lemmas need of a set `F` of processors: C, M and S -/
+class Cms (F : BitVec 64 → Prop) : Prop where
+  has : ∀ m, F m → _get_Misa_C m = 1#1 ∧ _get_Misa_M m = 1#1 ∧ _get_Misa_S m = 1#1
+
+instance : Cms fullMisa := ⟨fun m h => by cases (h : m = _); decide⟩
+
+variable {Mi : BitVec 64 → Prop} [Cms Mi]
+
 /-! ## `Cfg` bookkeeping -/
 
 def ctrlRegs : List Register := [.cur_privilege, .hart_state, .misa, .mstatus, .mcountinhibit,
   .minstretcfg, .pmpcfg_n, .htif_tohost_base, .elp, .mseccfg, .pma_regions]
 
-theorem Cfg.get {s : St} (h : Cfg s) {r : Register} (hr : r ∈ [Register.mideleg, .mip, .mie, .sig_meip,
+theorem CfgFor.get {s : St} (h : CfgFor Mi s) {r : Register} (hr : r ∈ [Register.mideleg, .mip, .mie, .sig_meip,
     .sig_seip, .pmpaddr_n, .minstret, .PC, .x1, .x2, .x3, .x4, .x5, .x6, .x7, .x8, .x9, .x10, .x11,
     .x12, .x13, .x14, .x15, .x16, .x17, .x18, .x19, .x20, .x21, .x22, .x23, .x24, .x25, .x26, .x27,
     .x28, .x29, .x30, .x31]) : ∃ v, s.regs.get? r = some v := by
@@ -103,8 +111,8 @@ theorem Cfg.get {s : St} (h : Cfg s) {r : Register} (hr : r ∈ [Register.midele
   rw [Std.ExtDHashMap.contains_eq_isSome_get?] at this
   exact Option.isSome_iff_exists.mp this
 
-theorem Cfg.insert {s : St} (h : Cfg s) {r : Register} {v} (hr : r ∉ ctrlRegs) :
-    Cfg { s with regs := s.regs.insert r v } := by
+theorem CfgFor.insert {s : St} (h : CfgFor Mi s) {r : Register} {v} (hr : r ∉ ctrlRegs) :
+    CfgFor Mi { s with regs := s.regs.insert r v } := by
   simp only [ctrlRegs, List.mem_cons, not_or] at hr
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, -⟩ := hr
   obtain ⟨a, b, hp, hx⟩ := h.pma
@@ -113,18 +121,18 @@ theorem Cfg.insert {s : St} (h : Cfg s) {r : Register} {v} (hr : r ∉ ctrlRegs)
     simp [Std.ExtDHashMap.get?_insert, *, h.priv, h.hart, h.misa,
       h.mstatus, h.mcountinhibit, h.minstretcfg, h.pmpcfg, h.htif, h.elp, h.mseccfg]
 
-theorem Cfg.setMem {s : St} (h : Cfg s) (m) : Cfg { s with mem := m } :=
+theorem CfgFor.setMem {s : St} (h : CfgFor Mi s) (m) : CfgFor Mi { s with mem := m } :=
   ⟨h.1, h.2, h.3, h.4, h.5, h.6, h.7, h.8, h.9, h.10, h.11, h.12⟩
 
 enum_lemmas R K over [(x1, 1), (x2, 2), (x3, 3), (x4, 4), (x5, 5), (x6, 6), (x7, 7), (x8, 8), (x9, 9), (x10, 10), (x11, 11), (x12, 12), (x13, 13), (x14, 14), (x15, 15), (x16, 16), (x17, 17), (x18, 18), (x19, 19), (x20, 20), (x21, 21), (x22, 22), (x23, 23), (x24, 24), (x25, 25), (x26, 26), (x27, 27), (x28, 28), (x29, 29), (x30, 30), (x31, 31)] in
-theorem Cfg.R {s : St} (h : Cfg s) : s.regs.get? .R = some (getX s K) := by
+theorem CfgFor.R {s : St} (h : CfgFor Mi s) : s.regs.get? .R = some (getX s K) := by
   obtain ⟨v, hv⟩ := h.get (r := .R) (by simp); simp [xval, hv]
 
 /-! ## Summaries of the instruction-independent parts of a step -/
 
 theorem fetch_ok (s : St) (a : PMA) (b : Bool) (pc : BitVec 64) (b0 b1 b2 b3 : BitVec 8)
     (hpriv : s.regs.get? .cur_privilege = some .Machine) (hpc : s.regs.get? .PC = some pc)
-    (hmisa : s.regs.get? .misa = some 0x800000000014112F#64)
+    (misa : BitVec 64) (hmisa : s.regs.get? .misa = some misa) (hC : _get_Misa_C misa = 1#1)
     (hmst : s.regs.get? .mstatus = some 0x0000000A00000000#64)
     (hpma : s.regs.get? .pma_regions = some [⟨0x80000000#64, 0x80000000#64, a, b⟩])
     (hx : a.executable = true)
@@ -152,7 +160,8 @@ theorem pmp_none (s : St) (a : BitVec 64) (w : Nat) (acc : MemoryAccessType mem_
   all_goals rfl
 
 theorem dispatch_none (s : St) (hpriv : s.regs.get? .cur_privilege = some .Machine)
-    (hmisa : s.regs.get? .misa = some 0x800000000014112F#64) (hmst : s.regs.get? .mstatus = some 0x0000000A00000000#64)
+    (misa : BitVec 64) (hmisa : s.regs.get? .misa = some misa) (hS : _get_Misa_S misa = 1#1)
+    (hmst : s.regs.get? .mstatus = some 0x0000000A00000000#64)
     {v1 v2 v3 v4 v5 : _} (h1 : s.regs.get? .mideleg = some v1) (h2 : s.regs.get? .mip = some v2)
     (h3 : s.regs.get? .mie = some v3) (h4 : s.regs.get? .sig_meip = some v4)
     (h5 : s.regs.get? .sig_seip = some v5) :
@@ -160,7 +169,7 @@ theorem dispatch_none (s : St) (hpriv : s.regs.get? .cur_privilege = some .Machi
   sail_eval [*]
 
 /-- `try_step` from a retiring `run_hart_active`. -/
-theorem try_step_of {s s₁ : St} {w : BitVec 32} (h : Cfg s)
+theorem try_step_of {s s₁ : St} {w : BitVec 32} (h : CfgFor Mi s)
     (hr : run_hart_active 0 { s with regs := s.regs.insert .minstret_increment true } =
       .ok (.Step_Execute (.Retire_Success (), w)) s₁)
     {n m : BitVec 64} (hh : s₁.regs.get? .hart_state = some (.HART_ACTIVE ()))
@@ -172,8 +181,8 @@ theorem try_step_of {s s₁ : St} {w : BitVec 32} (h : Cfg s)
 
 /-- `run_hart_active` lemma + bookkeeping facts ⇒ `Retires`. -/
 theorem retires_of {s : St} {w : BitVec 32} {F : St → St} {P : St → Prop}
-    (hr : ∀ s, Cfg s → P s → run_hart_active 0 s = .ok (.Step_Execute (.Retire_Success (), w)) (F s))
-    (h : Cfg s) (hP : P s) (hP' : P { s with regs := s.regs.insert .minstret_increment true })
+    (hr : ∀ s, CfgFor Mi s → P s → run_hart_active 0 s = .ok (.Step_Execute (.Retire_Success (), w)) (F s))
+    (h : CfgFor Mi s) (hP : P s) (hP' : P { s with regs := s.regs.insert .minstret_increment true })
     {n m : BitVec 64}
     (hh : (F { s with regs := s.regs.insert .minstret_increment true }).regs.get? .hart_state =
       some (.HART_ACTIVE ()))
@@ -187,7 +196,7 @@ theorem retires_of {s : St} {w : BitVec 32} {F : St → St} {P : St → Prop}
   ⟨⟨_, _, hr s h hP⟩, try_step_of h (hr _ (h.insert (by decide)) hP') hh hn hm hi⟩
 
 /-- Introduce every `Cfg` fact as a hypothesis (for `sail_eval [*]`). -/
-macro "cfg_facts " h:ident : tactic => `(tactic| (have := ($h).priv; have := ($h).hart; have := ($h).misa; have := ($h).mstatus; have := ($h).mcountinhibit; have := ($h).minstretcfg; have := ($h).pmpcfg; have := ($h).htif; have := ($h).elp; have := ($h).mseccfg; have := ($h).x1; have := ($h).x2; have := ($h).x3; have := ($h).x4; have := ($h).x5; have := ($h).x6; have := ($h).x7; have := ($h).x8; have := ($h).x9; have := ($h).x10; have := ($h).x11; have := ($h).x12; have := ($h).x13; have := ($h).x14; have := ($h).x15; have := ($h).x16; have := ($h).x17; have := ($h).x18; have := ($h).x19; have := ($h).x20; have := ($h).x21; have := ($h).x22; have := ($h).x23; have := ($h).x24; have := ($h).x25; have := ($h).x26; have := ($h).x27; have := ($h).x28; have := ($h).x29; have := ($h).x30; have := ($h).x31))
+macro "cfg_facts " h:ident : tactic => `(tactic| (have := ($h).priv; have := ($h).hart; obtain ⟨misaV, hMisa, hF⟩ := ($h).misa; obtain ⟨hMisaC, hMisaM, hMisaS⟩ := Proven.Cms.has _ hF; have := ($h).mstatus; have := ($h).mcountinhibit; have := ($h).minstretcfg; have := ($h).pmpcfg; have := ($h).htif; have := ($h).elp; have := ($h).mseccfg; have := ($h).x1; have := ($h).x2; have := ($h).x3; have := ($h).x4; have := ($h).x5; have := ($h).x6; have := ($h).x7; have := ($h).x8; have := ($h).x9; have := ($h).x10; have := ($h).x11; have := ($h).x12; have := ($h).x13; have := ($h).x14; have := ($h).x15; have := ($h).x16; have := ($h).x17; have := ($h).x18; have := ($h).x19; have := ($h).x20; have := ($h).x21; have := ($h).x22; have := ($h).x23; have := ($h).x24; have := ($h).x25; have := ($h).x26; have := ($h).x27; have := ($h).x28; have := ($h).x29; have := ($h).x30; have := ($h).x31))
 
 /-! ## Per-instruction step lemmas -/
 
@@ -198,7 +207,7 @@ def instrAt (s : St) (pc : BitVec 64) (w : BitVec 32) : Prop :=
   s.mem[pc.toNat]? = some (w.extractLsb' 0 8) ∧ s.mem[pc.toNat + 1]? = some (w.extractLsb' 8 8) ∧
   s.mem[pc.toNat + 2]? = some (w.extractLsb' 16 8) ∧ s.mem[pc.toNat + 3]? = some (w.extractLsb' 24 8)
 
-theorem fetch_cfg {s : St} (h : Cfg s) {pc : BitVec 64} {w : BitVec 32} (hpc : s.regs.get? .PC = some pc)
+theorem fetch_cfg {s : St} (h : CfgFor Mi s) {pc : BitVec 64} {w : BitVec 32} (hpc : s.regs.get? .PC = some pc)
     (hok : pcOK pc) (hi : instrAt s pc w)
     (hrvc : isRVC (BitVec.setWidth 16 (w.extractLsb' 24 8 ++ w.extractLsb' 16 8 ++
       w.extractLsb' 8 8 ++ w.extractLsb' 0 8)) = false) :
@@ -206,16 +215,18 @@ theorem fetch_cfg {s : St} (h : Cfg s) {pc : BitVec 64} {w : BitVec 32} (hpc : s
       w.extractLsb' 0 8)) s := by
   obtain ⟨a, b, hp, hx, -⟩ := h.pma
   obtain ⟨pa, hpa⟩ := h.get (r := .pmpaddr_n) (by simp)
-  exact fetch_ok s a b pc _ _ _ _ h.priv hpc h.misa h.mstatus hp hx h.pmpcfg hpa h.htif hok.1 hok.2.1
+  obtain ⟨m, hm, hF⟩ := h.misa
+  exact fetch_ok s a b pc _ _ _ _ h.priv hpc m hm (Cms.has _ hF).1 h.mstatus hp hx h.pmpcfg hpa h.htif hok.1 hok.2.1
     hok.2.2 hi.1 hi.2.1 hi.2.2.1 hi.2.2.2 hrvc
 
-theorem dispatch_cfg {s : St} (h : Cfg s) : dispatchInterrupt .Machine s = .ok none s := by
+theorem dispatch_cfg {s : St} (h : CfgFor Mi s) : dispatchInterrupt .Machine s = .ok none s := by
   obtain ⟨_, h1⟩ := h.get (r := .mideleg) (by simp)
   obtain ⟨_, h2⟩ := h.get (r := .mip) (by simp)
   obtain ⟨_, h3⟩ := h.get (r := .mie) (by simp)
   obtain ⟨_, h4⟩ := h.get (r := .sig_meip) (by simp)
   obtain ⟨_, h5⟩ := h.get (r := .sig_seip) (by simp)
-  exact dispatch_none s h.priv h.misa h.mstatus h1 h2 h3 h4 h5
+  obtain ⟨m, hm, hF⟩ := h.misa
+  exact dispatch_none s h.priv m hm (Cms.has _ hF).2.2 h.mstatus h1 h2 h3 h4 h5
 
 theorem ctrl_ne : ∀ r ∈ ctrlRegs, r ∉ xregs ∧ r ≠ .PC ∧ r ≠ .minstret ∧ r ≠ .nextPC ∧
     r ≠ .minstret_increment := by decide
@@ -226,8 +237,8 @@ theorem ctrl_ne : ∀ r ∈ ctrlRegs, r ∉ xregs ∧ r ≠ .PC ∧ r ≠ .minst
     xval (m.insert .nextPC b) j = xval m j := xval_insert_other (by decide) j
 
 /-- `Cfg` only looks at non-`x` registers, plus presence. -/
-theorem Cfg.of {s s' : St} (h : Cfg s) (hg : ∀ r ∈ ctrlRegs, s'.regs.get? r = s.regs.get? r)
-    (hc : ∀ r, s.regs.contains r → s'.regs.contains r) : Cfg s' := by
+theorem CfgFor.of {s s' : St} (h : CfgFor Mi s) (hg : ∀ r ∈ ctrlRegs, s'.regs.get? r = s.regs.get? r)
+    (hc : ∀ r, s.regs.contains r → s'.regs.contains r) : CfgFor Mi s' := by
   obtain ⟨a, b, hp, hx⟩ := h.pma
   simp only [ctrlRegs, List.mem_cons, forall_eq_or_imp] at hg
   obtain ⟨g1, g2, g3, g4, g5, g6, g7, g8, g9, g10, g11, -⟩ := hg
@@ -241,9 +252,9 @@ def stepF (rd : Fin 32) (v npc : St → BitVec 64) (mem : St → Std.ExtHashMap 
 
 /-- `s'` is `s` after one retired instruction that set `pc := pc'`, `x[rd] := v`, `mem := m`. -/
 structure Next (s s' : St) (pc' : BitVec 64) (rd : Fin 32) (v : BitVec 64)
-    (m : Std.ExtHashMap Nat (BitVec 8)) : Prop where
+    (m : Std.ExtHashMap Nat (BitVec 8)) (F : BitVec 64 → Prop := fullMisa) : Prop where
   ret : Retires s s'
-  cfg : Cfg s'
+  cfg : CfgFor F s'
   pc : s'.regs.get? .PC = some pc'
   x : ∀ j, getX s' j = if j = rd ∧ j ≠ 0 then v else getX s j
   mem : s'.mem = m
@@ -252,15 +263,15 @@ structure Next (s s' : St) (pc' : BitVec 64) (rd : Fin 32) (v : BitVec 64)
 not depend on `minstret_increment` (the register `try_step` writes first). -/
 theorem next_of {s : St} {pc : BitVec 64} {w : BitVec 32} {rd : Fin 32} {v npc : St → BitVec 64}
     {mem : St → Std.ExtHashMap Nat (BitVec 8)} {Q : St → Prop}
-    (hr : ∀ s, Cfg s → s.regs.get? .PC = some pc → instrAt s pc w → Q s →
+    (hr : ∀ s, CfgFor Mi s → s.regs.get? .PC = some pc → instrAt s pc w → Q s →
       run_hart_active 0 s = .ok (.Step_Execute (.Retire_Success (), w)) (stepF rd v npc mem s))
-    (h : Cfg s) (hpc : s.regs.get? .PC = some pc) (hi : instrAt s pc w) (hQ : Q s)
+    (h : CfgFor Mi s) (hpc : s.regs.get? .PC = some pc) (hi : instrAt s pc w) (hQ : Q s)
     (hQ' : Q { s with regs := s.regs.insert .minstret_increment true })
     (hv : v { s with regs := s.regs.insert .minstret_increment true } = v s)
     (hn : npc { s with regs := s.regs.insert .minstret_increment true } = npc s)
     (hm : mem { s with regs := s.regs.insert .minstret_increment true } = mem s) :
-    ∃ s', Next s s' (npc s) rd (v s) (mem s) := by
-  have hr' : ∀ s, Cfg s → (s.regs.get? .PC = some pc ∧ instrAt s pc w ∧ Q s) →
+    ∃ s', Next s s' (npc s) rd (v s) (mem s) Mi := by
+  have hr' : ∀ s, CfgFor Mi s → (s.regs.get? .PC = some pc ∧ instrAt s pc w ∧ Q s) →
       run_hart_active 0 s = .ok (.Step_Execute (.Retire_Success (), w)) (stepF rd v npc mem s) :=
     fun s h ⟨a, b, c⟩ => hr s h a b c
   have hP : s.regs.get? .PC = some pc ∧ instrAt s pc w ∧ Q s := ⟨hpc, hi, hQ⟩
@@ -309,14 +320,14 @@ macro "step_word_core" : tactic => `(tactic| (
   all_goals simp))
 
 open Lean Meta Elab Tactic in
-/-- Prove `∃ s', Next s s' npc rd v m` for one concrete instruction word, from `h : Cfg s`,
+/-- Prove `∃ s', Next s s' npc rd v m` for one concrete instruction word, from `h : CfgFor Mi s`,
 `hpc : s.regs.get? .PC = some pc`, `hok : pcOK pc`, `hi : instrAt s pc w`; every other hypothesis
 mentioning `s` (e.g. a branch condition, a load address in RAM) is passed on as a side condition. -/
 elab "step_word" : tactic => withMainContext do
   let ty ← instantiateMVars (← (← getMainGoal).getType)
   let .app _ (.lam _ _ body _) := ty | throwError "step_word: expected ∃ s', Next s s' .."
   let args := body.getAppArgs
-  unless body.isAppOfArity ``Next 6 do throwError "step_word: expected ∃ s', Next s s' .."
+  unless body.isAppOfArity ``Next 7 do throwError "step_word: expected ∃ s', Next s s' .."
   let s := args[0]!
   let fn (e : Expr) : TacticM Term := do
     if e.hasLooseBVars then throwError "step_word: {e} mentions s'"
@@ -333,7 +344,7 @@ elab "step_word" : tactic => withMainContext do
   let q ← Term.exprToSyntax (← mkLambdaFVars #[s] qBody)
   let hq ← Term.exprToSyntax qPf
   let sT ← Term.exprToSyntax s
-  evalTactic (← `(tactic| refine Proven.next_of (s := $sT) (npc := $npc) (v := $v) (mem := $mem)
+  evalTactic (← `(tactic| refine Proven.next_of (Mi := _) (s := $sT) (npc := $npc) (v := $v) (mem := $mem)
     (Q := $q) ?_ $(mkIdent `h) $(mkIdent `hpc) $(mkIdent `hi) $hq
     (by set_option linter.unnecessarySimpa false in simpa using $hq) ?_ ?_ ?_))
   evalTactic (← `(tactic| step_word_core))

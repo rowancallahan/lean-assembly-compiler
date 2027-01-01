@@ -26,10 +26,11 @@ theorem tick_alarm (s : St) (m c ip cy : BitVec 64)
     (time : s.regs.get? .mtime = some m) (cmp : s.regs.get? .mtimecmp = some c)
     (pend : s.regs.get? .mip = some ip) (menv : s.regs.get? .menvcfg = some 0#64)
     (meip : ∃ b, s.regs.get? .sig_meip = some b) (seip : ∃ b, s.regs.get? .sig_seip = some b)
-    (misa : s.regs.get? .misa = some 0x800000000014112F#64)
+    (misa : HasMisa s)
     (due : c.toNat ≤ (m + 1#64).toNat) :
     tick_clock () s = .ok () { s with regs := ticked s.regs cy m ip } := by
   obtain ⟨a, ha⟩ := meip; obtain ⟨b, hb⟩ := seip
+  obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := misa
   have rings : zopz0zIzJ_u c (m + 1#64) = true := by
     unfold zopz0zIzJ_u
     rw [Proven.toNatInt_eq, Proven.toNatInt_eq]
@@ -77,7 +78,7 @@ theorem timer_fires [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s 
   have top := m.base.top
   have len := length_box
   obtain ⟨w, step, mach, cause⟩ := timer_step u ip mi mu pcu (BitVec.ofNat 64 (B + 4 * 78)) due
-    (bit7 mi mtie) r.user hart (get _ (by simp [rightsRegs]) _ e.misa) hmu
+    (bit7 mi mtie) r.user hart (by obtain ⟨v, is, ok⟩ := e.misa; exact ⟨v, get _ (by simp [rightsRegs]) _ is, ok⟩) hmu
     (get _ (by simp [rightsRegs]) _ e.mideleg) hip (get _ (by simp [rightsRegs]) _ hmi)
     (has _ (e.held _ (by simp))) (has _ (e.held _ (by simp)))
     (get _ (by simp [rightsRegs]) _ e.mcountinhibit)

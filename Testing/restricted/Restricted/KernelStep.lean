@@ -148,7 +148,7 @@ theorem one {s t : St} {m : BitVec 64} {pc n : BitVec 64} {w : BitVec 32} {i : i
   · exact
       { priv := (f .cur_privilege (by decide)).trans h.priv
         hart := (f .hart_state (by decide)).trans h.hart
-        misa := (f .misa (by decide)).trans h.misa
+        misa := h.misa.of (f .misa (by decide))
         mstatus := (f .mstatus (by decide)).trans h.mstatus
         mie0 := h.mie0, mprv := h.mprv, sxl := h.sxl
         mcountinhibit := (f .mcountinhibit (by decide)).trans h.mcountinhibit
@@ -191,7 +191,7 @@ theorem mach_next {s : St} {m} (h : Mach s m) (pc : BitVec 64) : Mach (next s pc
   exact
     { priv := (g _ (by decide) (by decide)).trans h.priv
       hart := (g _ (by decide) (by decide)).trans h.hart
-      misa := (g _ (by decide) (by decide)).trans h.misa
+      misa := h.misa.of (g _ (by decide) (by decide))
       mstatus := (g _ (by decide) (by decide)).trans h.mstatus
       mie0 := h.mie0, mprv := h.mprv, sxl := h.sxl
       mcountinhibit := (g _ (by decide) (by decide)).trans h.mcountinhibit
@@ -384,7 +384,7 @@ theorem one_ms {s t : St} {m m' : BitVec 64} {pc n : BitVec 64} {w : BitVec 32} 
   · exact
       { priv := (f .cur_privilege (by decide)).trans h.priv
         hart := (f .hart_state (by decide)).trans h.hart
-        misa := (f .misa (by decide)).trans h.misa
+        misa := h.misa.of (f .misa (by decide))
         mstatus := ms
         mie0 := mie, mprv := mprv, sxl := sxl
         mcountinhibit := (f .mcountinhibit (by decide)).trans h.mcountinhibit
@@ -451,7 +451,7 @@ theorem one_mi {s t : St} {m : BitVec 64} {pc n : BitVec 64} {w : BitVec 32} {i 
   · exact
       { priv := (f .cur_privilege (by decide)).trans h.priv
         hart := (f .hart_state (by decide)).trans h.hart
-        misa := (f .misa (by decide)).trans h.misa
+        misa := h.misa.of (f .misa (by decide))
         mstatus := (f .mstatus (by decide)).trans h.mstatus
         mie0 := h.mie0, mprv := h.mprv, sxl := h.sxl
         mcountinhibit := (f .mcountinhibit (by decide)).trans h.mcountinhibit

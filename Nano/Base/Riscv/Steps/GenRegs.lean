@@ -15,7 +15,7 @@ namespace Proven
 /-- all of `x1 .. x31` are present (reads of them do not fail) -/
 def xpresent (m : Regs) : Prop := ∀ r ∈ xregs, m.contains r = true
 
-theorem Cfg.xpresent {s : St} (h : Cfg s) : xpresent s.regs := by
+theorem CfgFor.xpresent {s : St} {Mi : BitVec 64 → Prop} [Cms Mi] (h : CfgFor Mi s) : xpresent s.regs := by
   intro r hr; apply h.present; simp only [xregs, List.mem_cons] at hr ⊢; simp [hr]
   rcases hr with h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h |
     h | h | h | h | h | h | h | h <;> simp_all

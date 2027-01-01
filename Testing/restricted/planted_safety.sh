@@ -42,3 +42,11 @@ sed -i 's/^  (0x80000000 ≤ a.toNat ∧ a.toNat < 0x800017a0) ∨/  (0x80000000
 if cmp -s $kp $keep3; then echo "PLANT NOT APPLIED"; exit 1; fi
 if lake build Restricted.KernelSafe >/dev/null 2>&1; then echo "NOT CAUGHT: known"; exit 1; fi
 echo "caught: box.S is not counted as a place where our code runs"
+cp $keep3 $kp
+sm=Restricted/Kernel.lean
+cp $keep2 $sm
+lake -f lakefile-link.toml build Link.SameMeaning >/dev/null
+sed -i 's/^def fullMisa (misa : BitVec 64) : Prop := misa = 0x800000000014112F#64/def fullMisa (misa : BitVec 64) : Prop := misa = 0x800000000014112D#64/' $sm
+if cmp -s $sm $keep2; then echo "PLANT NOT APPLIED"; exit 1; fi
+if lake -f lakefile-link.toml build Link.SameMeaning >/dev/null 2>&1; then echo "NOT CAUGHT: misa"; exit 1; fi
+echo "caught: the full processor is another one than before"

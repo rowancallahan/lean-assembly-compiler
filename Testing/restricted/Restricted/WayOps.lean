@@ -57,7 +57,7 @@ theorem exec_csrr_mscratch {u : St} {m} (h : Mach u m) (rd : BitVec 5) (v : BitV
     (hv : u.regs.get? .mscratch = some v) :
     execute (.Make_instruction_C (.CSRReg (0x340#12, reg 0#5, reg rd, .CSRRS))) u =
       .ok (.Retire_Success ()) { u with regs := xset u.regs rd.toFin v } := by
-  have := h.priv; have := h.misa; have := h.mstatus
+  have := h.priv; obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := h.misa; have := h.mstatus
   have hx := h.xs
   unfold reg; op_eval
 
@@ -66,7 +66,7 @@ theorem exec_csrr_mepc {u : St} {m} (h : Mach u m) (rd : BitVec 5) (v : BitVec 6
     execute (.Make_instruction_C (.CSRReg (0x341#12, reg 0#5, reg rd, .CSRRS))) u =
       .ok (.Retire_Success ())
       { u with regs := xset u.regs rd.toFin (Sail.BitVec.update v 0 0#1) } := by
-  have := h.priv; have := h.misa; have := h.mstatus
+  have := h.priv; obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := h.misa; have := h.mstatus
   have hx := h.xs
   unfold reg; op_eval
 
@@ -74,7 +74,7 @@ theorem exec_csrr_mcause {u : St} {m} (h : Mach u m) (rd : BitVec 5) (v : BitVec
     (hv : u.regs.get? .mcause = some v) :
     execute (.Make_instruction_C (.CSRReg (0x342#12, reg 0#5, reg rd, .CSRRS))) u =
       .ok (.Retire_Success ()) { u with regs := xset u.regs rd.toFin v } := by
-  have := h.priv; have := h.misa; have := h.mstatus
+  have := h.priv; obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := h.misa; have := h.mstatus
   have hx := h.xs
   unfold reg; op_eval
 
@@ -82,7 +82,7 @@ theorem exec_csrr_mtval {u : St} {m} (h : Mach u m) (rd : BitVec 5) (v : BitVec 
     (hv : u.regs.get? .mtval = some v) :
     execute (.Make_instruction_C (.CSRReg (0x343#12, reg 0#5, reg rd, .CSRRS))) u =
       .ok (.Retire_Success ()) { u with regs := xset u.regs rd.toFin v } := by
-  have := h.priv; have := h.misa; have := h.mstatus
+  have := h.priv; obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := h.misa; have := h.mstatus
   have hx := h.xs
   unfold reg; op_eval
 
@@ -92,18 +92,19 @@ theorem exec_swap {u : St} {m} (h : Mach u m) (v : BitVec 64)
     execute (.Make_instruction_C (.CSRReg (0x340#12, reg 31#5, reg 31#5, .CSRRW))) u =
       .ok (.Retire_Success ())
       { u with regs := xset (u.regs.insert .mscratch (xval u.regs 31)) 31 v } := by
-  have := h.priv; have := h.misa; have := h.mstatus
+  have := h.priv; obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := h.misa; have := h.mstatus
   have hx := h.xs
   have acc : csr_access_type .CSRRW ((reg 31#5) == zreg) ((reg 31#5) == zreg) = .CSRReadWrite := by rfl
   unfold reg at *
   op_eval
 
-theorem nominal {t : St} {b : BitVec 2} (h : t.regs.get? .misa = some 0x800000000014112F#64) :
+theorem nominal {t : St} {b : BitVec 2} (h : HasMisa t) :
     have_nominal_privLevel b t = .ok (b != 2#2) t := by
   have : b = 0#2 ∨ b = 1#2 ∨ b = 2#2 ∨ b = 3#2 := by revert b; decide
   rcases this with rfl | rfl | rfl | rfl <;>
     · unfold have_nominal_privLevel
-      sail_eval [h, hartSupports, Functions.not]
+      obtain ⟨_, is, c, m, s, u, x⟩ := h
+      sail_eval [is, c, m, s, u, x, hartSupports, Functions.not]
       all_goals rfl
 
 theorem exec_cli {u : St} {m} (h : Mach u m)
@@ -112,7 +113,7 @@ theorem exec_cli {u : St} {m} (h : Mach u m)
         x &&& keptMask = m &&& keptMask) ∧
       execute (.Make_instruction_C (.CSRImm (0x300#12, 8#5, reg 0#5, .CSRRC))) u =
       .ok (.Retire_Success ()) { u with regs := u.regs.insert .mstatus x } := by
-  have := h.priv; have := h.misa; have := h.mstatus
+  have := h.priv; obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := h.misa; have := h.mstatus
   have hx := h.xs
   have priv := fun (b : BitVec 2) => nominal (b := b) h.misa
   have whole : ∀ x : BitVec 64, Sail.BitVec.extractLsb x (↑Functions.xlen - 1 : Int).toNat 0 = x :=
@@ -160,7 +161,7 @@ theorem exec_jalr {u : St} {m} (h : Mach u m) (rs1 : BitVec 5) (t : BitVec 64)
     (next : ∃ v, u.regs.get? .nextPC = some v) :
     execute (.Make_instruction_J (.JALR (0#12, reg rs1, reg 0#5))) u = .ok (.Retire_Success ())
       { u with regs := u.regs.insert .nextPC t } := by
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
+  have := h.priv; obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := h.misa; have := h.mstatus; have := h.mseccfg
   have hx := h.xs
   obtain ⟨np, hnp⟩ := next
   have e : Sail.BitVec.update (t + 0#64) 0 0#1 = t := by
@@ -207,7 +208,7 @@ theorem exec_ld {u : St} {m} (h : Mach u m) (imm : BitVec 12) (r1 rd : BitVec 5)
     simp only [Proven.pm_transform_PA_0, Proven.bits_of_virtaddr_mk, Proven.zero_extend_64,
       Proven.bits_of_physaddr_mk, Proven.addInt_zero]
     exact d.pmp u rfl rfl
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mprv; have := h.pma
+  have := h.priv; obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := h.misa; have := h.mstatus; have := h.mprv; have := h.pma
   have := h.htif; have := h.mseccfg
   have hx := h.xs
   unfold reg
@@ -238,7 +239,7 @@ theorem exec_ld_mtime {u : St} {m} (h : Mach u m) (imm : BitVec 12) (r1 rd : Bit
     simp only [Proven.pm_transform_PA_0, Proven.bits_of_virtaddr_mk, Proven.zero_extend_64,
       Proven.bits_of_physaddr_mk, Proven.addInt_zero]
     exact pm u rfl rfl
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mprv; have := h.pma
+  have := h.priv; obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := h.misa; have := h.mstatus; have := h.mprv; have := h.pma
   have := h.htif; have := h.mseccfg
   have hx := h.xs
   unfold reg
@@ -283,7 +284,7 @@ theorem exec_sd_mtimecmp {u : St} {m} (h : Mach u m) (imm : BitVec 12) (r2 r1 : 
     simp only [Proven.pm_transform_PA_0, Proven.bits_of_virtaddr_mk, Proven.zero_extend_64,
       Proven.bits_of_physaddr_mk, Proven.addInt_zero]
     exact pm u rfl rfl
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mprv; have := h.pma
+  have := h.priv; obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := h.misa; have := h.mstatus; have := h.mprv; have := h.pma
   have := h.htif; have := h.mseccfg
   obtain ⟨v, hv⟩ := old; obtain ⟨t, ht⟩ := now
   obtain ⟨ip, hip⟩ := h.mip; obtain ⟨ie, hie⟩ := h.mie; obtain ⟨dl, hdl⟩ := h.mideleg
@@ -300,8 +301,8 @@ theorem exec_sd_mtimecmp {u : St} {m} (h : Mach u m) (imm : BitVec 12) (r2 r1 : 
     simp [Std.ExtDHashMap.get?_insert, hie]
   have g5 : ∀ y : BitVec 64, (u.regs.insert .mtimecmp y).get? .mideleg = some dl := fun y => by
     simp [Std.ExtDHashMap.get?_insert, hdl]
-  have g6 : ∀ y : BitVec 64, (u.regs.insert .mtimecmp y).get? .misa = some 0x800000000014112F#64 :=
-    fun y => by simp [Std.ExtDHashMap.get?_insert, h.misa]
+  have g6 : ∀ y : BitVec 64, HasMisa { u with regs := u.regs.insert .mtimecmp y } :=
+    fun y => h.misa.of (by simp [Std.ExtDHashMap.get?_insert])
   obtain ⟨sm, hsm⟩ := h.sig_meip; obtain ⟨ss, hss⟩ := h.sig_seip
   have k1 : ∀ (y : BitVec 64) z, ((u.regs.insert .mtimecmp y).insert .mip z).get? .sig_meip = some sm :=
     fun y z => by simp [Std.ExtDHashMap.get?_insert, hsm]

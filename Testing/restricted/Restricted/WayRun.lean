@@ -197,6 +197,7 @@ theorem Body.put {u a} (h : Body u a) (r : Register) (v : RegisterType r)
       | exact still (get_put _ _ _ _ (by decide)) h.mach.mie
       | exact still (get_put _ _ _ _ (by decide)) h.mach.sig_meip
       | exact still (get_put _ _ _ _ (by decide)) h.mach.sig_seip
+      | exact h.mach.misa.of (get_put _ _ _ _ (by decide))
       | (rw [get_put _ _ _ _ (by decide)]; keep h)
       | (simp [Std.ExtDHashMap.get?_insert]; keep h)
 
@@ -220,6 +221,7 @@ theorem Body.gpr {u a} (h : Body u a) (i : Fin 32) (v : BitVec 64) :
       | exact still (get_xset _ _ _ _ (by decide)) h.mach.mie
       | exact still (get_xset _ _ _ _ (by decide)) h.mach.sig_meip
       | exact still (get_xset _ _ _ _ (by decide)) h.mach.sig_seip
+      | exact h.mach.misa.of (get_xset _ _ _ _ (by decide))
       | (rw [get_xset _ _ _ _ (by decide)]; keep h)
       | (simp only [get_xset _ _ _ _ (show Register.minstret ∉ Proven.xregs by decide),
           get_xset _ _ _ _ (show Register.mideleg ∉ Proven.xregs by decide),
@@ -259,6 +261,7 @@ macro "write1" q:ident : tactic => `(tactic| (
     | exact still (get_put _ _ _ _ (by decide)) h.mach.mie
     | exact still (get_put _ _ _ _ (by decide)) h.mach.sig_meip
     | exact still (get_put _ _ _ _ (by decide)) h.mach.sig_seip
+    | exact h.mach.misa.of (get_put _ _ _ _ (by decide))
     | (rw [get_put _ _ _ _ (by decide)]; keep h)
     | (simp [Std.ExtDHashMap.get?_insert]; keep h)))
 

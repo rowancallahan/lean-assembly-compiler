@@ -121,7 +121,7 @@ theorem Agree.mach {E s s' m} (a : Agree E s s') (sub : E ⊆ loose) (h : Mach s
   refine
     { priv := (g _ (by decide)).trans h.priv
       hart := (g _ (by decide)).trans h.hart
-      misa := (g _ (by decide)).trans h.misa
+      misa := h.misa.of (g _ (by decide))
       mstatus := (g _ (by decide)).trans h.mstatus
       mie0 := h.mie0, mprv := h.mprv, sxl := h.sxl
       mcountinhibit := (g _ (by decide)).trans h.mcountinhibit

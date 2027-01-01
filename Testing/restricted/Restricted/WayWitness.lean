@@ -162,7 +162,10 @@ theorem start_rep : Rep startState startA := by
         rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
         rfl | rfl | rfl <;> decide
     exact all r hr
-  all_goals (reg_is <;> rfl)
+  all_goals first
+    | (reg_is <;> rfl)
+    | refine ⟨0x800000000014112F#64, ?_, by unfold MisaOk; decide⟩
+      reg_is <;> rfl
 
 theorem x_start (j : Fin 32) : startA.x j =
     if j = 10 then 0x80001000#64 else if j = 11 then 0x80002000#64 else

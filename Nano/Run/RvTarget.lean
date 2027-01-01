@@ -22,18 +22,25 @@ noncomputable def rvTarget : JTarget where
   valid _ := True
   loader _ _ _ _ := True
 
+/-- `rvTarget` on another set of processors: only what `configured` asks differs -/
+noncomputable def rvFor (F : BitVec 64 → Prop) : JTarget :=
+  { rvTarget with M := { riscv with configured := Proven.CfgFor F } }
+
 theorem obs_mem (t : Proven.St) {a : Nat} (ha : a < 2 ^ 64) :
     (riscvObserve t).memory (UInt64.ofNat a) = (t.mem[a]?).map UInt8.ofBitVec := by
   simp [riscvObserve, Nat.mod_eq_of_lt ha]
 
-theorem rmem (t : Proven.St) {a : Nat} (ha : a < 2 ^ 64) :
-    (rvTarget.M.observe t).memory (UInt64.ofNat a) = (t.mem[a]?).map UInt8.ofBitVec := obs_mem t ha
+theorem rmem {Mi : BitVec 64 → Prop} (t : Proven.St) {a : Nat} (ha : a < 2 ^ 64) :
+    ((rvFor Mi).M.observe t).memory (UInt64.ofNat a) = (t.mem[a]?).map UInt8.ofBitVec := obs_mem t ha
 
 theorem rmemR (t : Proven.St) {a : Nat} (ha : a < 2 ^ 64) :
     (riscv.observe t).memory (UInt64.ofNat a) = (t.mem[a]?).map UInt8.ofBitVec := obs_mem t ha
 
-theorem rreg {t : Proven.St} (h : Cfg t) (j : Fin 32) (h0 : j ≠ 0) :
-    (rvTarget.M.observe t).register j.val = UInt64.ofBitVec (getX t j) := Top.obs_reg h j h0
+theorem rmemF {Mi : BitVec 64 → Prop} (t : Proven.St) {a : Nat} (ha : a < 2 ^ 64) :
+    ((rvFor Mi).M.observe t).memory (UInt64.ofNat a) = (t.mem[a]?).map UInt8.ofBitVec := obs_mem t ha
+
+theorem rreg {Mi : BitVec 64 → Prop} [Proven.Cms Mi] {t : Proven.St} (h : CfgFor Mi t) (j : Fin 32) (h0 : j ≠ 0) :
+    ((rvFor Mi).M.observe t).register j.val = UInt64.ofBitVec (getX t j) := Top.obs_reg h j h0
 
 theorem omap_inj {x y : Option (BitVec 8)} (h : x.map UInt8.ofBitVec = y.map UInt8.ofBitVec) : x = y := by
   cases x <;> cases y <;> simp_all
@@ -53,8 +60,8 @@ theorem reg_none (t : Proven.St) {r : Nat} (h : r = 0 ∨ 32 ≤ r) : (riscvObse
 theorem rnone (t : Proven.St) {r : Nat} (h : r = 0 ∨ 32 ≤ r) : (rvTarget.M.observe t).register r = 0 := reg_none t h
 
 /-- `Rel` (generic, through `observe`) gives SimW's `RelW` -/
-theorem relW_of {K : LayW} {C : List J} {s0 : Proven.St} {p : Nat × CallProbe.St} {t : Proven.St} (hl : rvTarget.lay K C)
-    (h : rvTarget.Rel K C s0 p t) : RelW (rvLay K C) p t := by
+theorem relW_of {Mi : BitVec 64 → Prop} [Proven.Cms Mi] {K : LayW} {C : List J} {s0 : Proven.St} {p : Nat × CallProbe.St} {t : Proven.St} (hl : rvTarget.lay K C)
+    (h : (rvFor Mi).Rel K C s0 p t) : RelW (rvLay K C) p t Mi := by
   have hK : (rvLay K C).Ok := hl
   have hb : K.base + 4 * C.length ≤ 0x100000000 := by simpa using hK.bhi
   have hwh : K.hi ≤ 0x100000000 := hK.whi
@@ -63,14 +70,14 @@ theorem relW_of {K : LayW} {C : List J} {s0 : Proven.St} {p : Nat × CallProbe.S
   refine ⟨h.cfg, ?_, ?_, h.x0, h.bb, h.ww, ?_, ?_, ?_, ?_⟩
   · have hp := h.pc
     have hs := Top.isSome_of_cfg h.cfg (register := .PC) (by simp)
-    have := Top.register_of hs (by simpa [rvTarget, riscv, riscvObserve] using hp)
-    rw [this]; congr 1; apply BitVec.eq_of_toNat_eq; simp [JTarget.addr]
+    have := Top.register_of hs (by simpa [rvFor, rvTarget, riscv, riscvObserve] using hp)
+    rw [this]; congr 1; apply BitVec.eq_of_toNat_eq; simp [JTarget.addr, rvFor, rvTarget]
   · intro i hi
     have hiC : i < C.length := by simpa using hi
     have hwi : (rvLay K C).W[i] = encJX C[i] := by simp
     show instrAt t (BitVec.ofNat 64 (K.base + 4 * i)) (BitVec.ofNat 32 (rvLay K C).W[i])
-    have hc := fun b (hb' : b < 4) => h.code i hiC 0 (by simp [rvTarget]) b hb'
-    simp only [rvTarget, JTarget.addr, List.getElem_cons_zero] at hc
+    have hc := fun b (hb' : b < 4) => h.code i hiC 0 (by simp [rvFor, rvTarget]) b hb'
+    simp only [rvFor, rvTarget, JTarget.addr, List.getElem_cons_zero] at hc
     have ha : ∀ b, b < 4 → K.base + 4 * 1 * i + 4 * 0 + b < 2 ^ 64 := fun b hb' => by
       omega
     have e : ∀ b, b < 4 → t.mem[K.base + 4 * i + b]? = some ((BitVec.ofNat 32 (encJX C[i])).extractLsb' (8 * b) 8) := by
@@ -88,7 +95,7 @@ theorem relW_of {K : LayW} {C : List J} {s0 : Proven.St} {p : Nat × CallProbe.S
     · subst h0; simp [getX, xval, h.x0]
     · have hj : 0 < j.val := by have := Fin.val_ne_of_ne h0; omega
       have := h.x j.val hj j.isLt
-      rw [show rvTarget.reg j.val = j.val from rfl, rreg h.cfg j h0] at this
+      rw [show (rvFor Mi).reg j.val = j.val from rfl, rreg h.cfg j h0] at this
       rw [← this]
   · intro a ha k hk
     replace ha : wok K a := ha
@@ -106,8 +113,8 @@ theorem relW_of {K : LayW} {C : List J} {s0 : Proven.St} {p : Nat × CallProbe.S
     · exact h.inv a (by omega)
 
 /-- SimW's `RelW` gives `Rel` (any entry state: RISC-V blocks clobber nothing outside x1..x31) -/
-theorem rel_of {K : LayW} {C : List J} {s0 : Proven.St} {p : Nat × CallProbe.St} {t : Proven.St} (hl : rvTarget.lay K C)
-    (h : RelW (rvLay K C) p t) : rvTarget.Rel K C s0 p t := by
+theorem rel_of {Mi : BitVec 64 → Prop} [Proven.Cms Mi] {K : LayW} {C : List J} {s0 : Proven.St} {p : Nat × CallProbe.St} {t : Proven.St} (hl : rvTarget.lay K C)
+    (h : RelW (rvLay K C) p t Mi) : (rvFor Mi).Rel K C s0 p t := by
   have hK : (rvLay K C).Ok := hl
   have hb : K.base + 4 * C.length ≤ 0x100000000 := by simpa using hK.bhi
   have hwh : K.hi ≤ 0x100000000 := hK.whi
@@ -124,12 +131,13 @@ theorem rel_of {K : LayW} {C : List J} {s0 : Proven.St} {p : Nat × CallProbe.St
     rw [rmem t hlt, h.fr a h1 h2]
   · intro r hr _
     have : r = 0 ∨ 32 ≤ r := Classical.byContradiction fun hc => hr r (by omega) (by omega) rfl
-    rw [rnone t this, rnone s0 this]
+    rw [show ((rvFor Mi).M.observe t).register r = ((rvFor Mi).M.observe s0).register r from
+      (reg_none t this).trans (reg_none s0 this).symm]
   · show ((t.regs.get? .PC).map UInt64.ofBitVec).getD 0 = UInt64.ofNat (K.base + 4 * 1 * p.1)
     rw [h.pc]; apply UInt64.toNat_inj.1
     simp only [Option.map_some, Option.getD_some, UInt64.toNat_ofBitVec, BitVec.toNat_ofNat, UInt64.toNat_ofNat']
   · intro i hiC k hk b hb'
-    simp only [rvTarget, List.length_singleton] at hk
+    simp only [rvFor, rvTarget, List.length_singleton] at hk
     have hk0 : k = 0 := by omega
     subst hk0
     have hi : i < (rvLay K C).W.length := by simpa using hiC
@@ -138,7 +146,7 @@ theorem rel_of {K : LayW} {C : List J} {s0 : Proven.St} {p : Nat × CallProbe.St
     rw [hwi] at hc; unfold instrAt at hc
     have hpc : (BitVec.ofNat 64 (K.base + 4 * i)).toNat = K.base + 4 * i := by simp; omega
     rw [hpc] at hc
-    simp only [rvTarget, JTarget.addr, List.getElem_cons_zero]
+    simp only [rvFor, rvTarget, JTarget.addr, List.getElem_cons_zero]
     have hlt : K.base + 4 * i + b < 2 ^ 64 := by omega
     rw [show K.base + 4 * 1 * i + 4 * 0 + b = K.base + 4 * i + b by omega, rmemR t hlt]
     obtain ⟨c0, c1, c2, c3⟩ := hc
@@ -148,7 +156,7 @@ theorem rel_of {K : LayW} {C : List J} {s0 : Proven.St} {p : Nat × CallProbe.St
     · rw [c2]; rfl
     · rw [c3]; rfl
   · intro j hj h32
-    show (rvTarget.M.observe t).register (⟨j, h32⟩ : Fin 32).val = _
+    show ((rvFor Mi).M.observe t).register (⟨j, h32⟩ : Fin 32).val = _
     rw [rreg h.cfg ⟨j, h32⟩ (by intro e; simp [Fin.ext_iff] at e; omega), h.x ⟨j, h32⟩]
   · intro a ha
     exact h.fr a (show ¬ wok K (a - a % 8) by unfold wok; omega) (show ¬ outB K a by unfold outB; omega)
@@ -160,8 +168,8 @@ theorem rv_at {j : J}
       C[pc]? = some j → CallProbe.step C (pc, s) = some b → ∃ t', Retires t t' ∧ RelW K b t') :
     rvTarget.StepAt j := by
   intro K C s0 pc st s b hl hR hc hS hs
-  obtain ⟨t', hr, hR'⟩ := h (K := rvLay K C) hl (relW_of hl hR) (by simp [hc]) (by simp) hS hc hs
-  exact ⟨t', .step (Top.step_of_retires hr) .stop, rel_of hl hR'⟩
+  obtain ⟨t', hr, hR'⟩ := h (K := rvLay K C) hl (relW_of (Mi := Proven.fullMisa) hl hR) (by simp [hc]) (by simp) hS hc hs
+  exact ⟨t', .step (Top.step_of_retires hr) .stop, rel_of (Mi := Proven.fullMisa) hl hR'⟩
 
 /-- **RISC-V, one J instruction kind at a time**: each is one retired Sail instruction (SimW/SimX's `sim_*`) -/
 theorem rvSteps : rvTarget.StepLaws where
@@ -233,8 +241,8 @@ theorem rvLaws : rvTarget.Laws where
   addi_ok := by
     intro K C s0 pc st s rd rs imm hl hR hC h1 h2 h3 h4
     have hWc : (rvLay K C).W[pc]? = some (encJ (.addi rd rs imm)) := by simp [hC, encJX]
-    obtain ⟨t', hr, hR'⟩ := sim_addiN hl (relW_of hl hR) hWc h1 h2 h3 h4
-    exact ⟨t', .step (Top.step_of_retires hr) .stop, rel_of hl hR'⟩
+    obtain ⟨t', hr, hR'⟩ := sim_addiN hl (relW_of (Mi := Proven.fullMisa) hl hR) hWc h1 h2 h3 h4
+    exact ⟨t', .step (Top.step_of_retires hr) .stop, rel_of (Mi := Proven.fullMisa) hl hR'⟩
   ret_ok := by
     intro K C s0 pc st s hl hR hC h4
     have hW := relW_of hl hR
@@ -250,7 +258,8 @@ theorem rvLaws : rvTarget.Laws where
       · have h32 : r < 32 := by omega
         have h0 : (⟨r, h32⟩ : Fin 32) ≠ 0 := by intro e; simp [Fin.ext_iff] at e; omega
         show (rvTarget.M.observe t').register (⟨r, h32⟩ : Fin 32).val = (rvTarget.M.observe s).register (⟨r, h32⟩ : Fin 32).val
-        rw [rreg hN.cfg _ h0, rreg hR.cfg _ h0, hN.x]; simp
+        show (riscvObserve t').register (⟨r, h32⟩ : Fin 32).val = (riscvObserve s).register (⟨r, h32⟩ : Fin 32).val
+        rw [Top.obs_reg hN.cfg _ h0, Top.obs_reg hR.cfg _ h0, hN.x]; simp
     · show (riscvObserve t').memory = (riscvObserve s).memory
       funext a; simp [riscvObserve, hN.mem]
 

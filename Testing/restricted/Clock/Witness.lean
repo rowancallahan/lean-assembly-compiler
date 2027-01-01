@@ -24,14 +24,14 @@ theorem mach_clocked {s : St} {m} (h : Mach s m) (t c p : BitVec 64) : Mach (tic
   unfold ticked
   constructor <;> (try simp [Std.ExtDHashMap.get?_insert]) <;>
     first
-      | exact h.priv | exact h.hart | exact h.misa | exact h.mstatus | exact h.mie0 | exact h.mprv
+      | exact h.priv | exact h.hart | exact h.misa.of (by simp [Std.ExtDHashMap.get?_insert]) | exact h.mstatus | exact h.mie0 | exact h.mprv
       | exact h.sxl | exact h.mcountinhibit | exact h.minstretcfg | exact h.minstret | exact h.mideleg
       | exact h.mie | exact h.sig_meip | exact h.sig_seip | exact h.elp | exact h.mseccfg
       | exact h.htif | exact h.pma
       | exact fun r hr => by simp [Std.ExtDHashMap.contains_insert, h.xs r hr]
 
 /-- from any boot state, with any two settings of the clocks: one step of the first word -/
-theorem first_word {u program x} (b : Boot image u program x) (t c p t' c' p' : BitVec 64) :
+theorem first_word {u program x} (b : BootFor MisaOk image u program x) (t c p t' c' p' : BitVec 64) :
     ∃ y y', try_step 0 false (ticked x.s t c p) = .ok false y ∧
       try_step 0 false (ticked x.s t' c' p') = .ok false y' ∧ Agree [.mtime, .mcycle, .mip] y y' := by
   obtain ⟨a, r, own0, -⟩ := boot_own b

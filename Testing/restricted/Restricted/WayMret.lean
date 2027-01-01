@@ -26,7 +26,7 @@ theorem exec_mret [SilentCancel] {u : St} {m} (h : Mach u m) (e : BitVec 64)
       t.regs.get? .elp = some 0#1 ∧
       ∀ r, r ≠ .mstatus → r ≠ .cur_privilege → r ≠ .elp → r ≠ .nextPC →
         t.regs.get? r = u.regs.get? r := by
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
+  have := h.priv; obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := h.misa; have := h.mstatus; have := h.mseccfg
   have hc := SilentCancel.cancel
   have pp : _get_Mstatus_MPP (Sail.BitVec.updateSubrange (Sail.BitVec.updateSubrange m 3 3
       (_get_Mstatus_MPIE m)) 7 7 1#1) = 0#2 := by

@@ -142,7 +142,7 @@ theorem code_below {p : Nat × BitVec 8} (h : p ∈ image.code) : p.1 < 0x801000
   have := text_small
   subst e; show 0x80000000 + k < _; omega
 
-theorem top_of_start {u program} {x c : Mc} (b : Boot image u program x) (fit : Fits image u)
+theorem top_of_start {u program} {x c : Mc} (b : BootFor MisaOk image u program x) (fit : Fits image u)
     (h : AtRun (noMenv x.s) c.s) (bl : Blocks u.blocks c.s) (disk : c.disk = x.disk) :
     Top u x.disk c := by
   obtain ⟨a, r, cfg, mpp⟩ := b.machine

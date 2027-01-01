@@ -110,16 +110,16 @@ theorem wX_bits_mul (s : St) (i : BitVec 5) (a b : BitVec 64) :
 
 /-! ## Step lemmas -/
 
-variable {s : St} (h : Cfg s) {pc : BitVec 64} (hpc : s.regs.get? .PC = some pc) (hok : pcOK pc)
+variable {Mi : BitVec 64 → Prop} [Cms Mi] {s : St} (h : CfgFor Mi s) {pc : BitVec 64} (hpc : s.regs.get? .PC = some pc) (hok : pcOK pc)
 include h hpc hok
 
 theorem step_mul (rd rs1 rs2 : Fin 32) (hi : instrAt s pc (encR 1 0 rd rs1 rs2)) :
-    ∃ s', Next s s' (pc + 4) rd (getX s rs1 * getX s rs2) s.mem := by
+    ∃ s', Next (F := Mi) s s' (pc + 4) rd (getX s rs1 * getX s rs2) s.mem := by
   genc; have hmul := @wX_bits_mul; gstep
 theorem step_divu (rd rs1 rs2 : Fin 32) (hi : instrAt s pc (encR 1 5 rd rs1 rs2)) :
-    ∃ s', Next s s' (pc + 4) rd (divu (getX s rs1) (getX s rs2)) s.mem := by genc; gstep
+    ∃ s', Next (F := Mi) s s' (pc + 4) rd (divu (getX s rs1) (getX s rs2)) s.mem := by genc; gstep
 theorem step_remu (rd rs1 rs2 : Fin 32) (hi : instrAt s pc (encR 1 7 rd rs1 rs2)) :
-    ∃ s', Next s s' (pc + 4) rd (getX s rs1 % getX s rs2) s.mem := by genc; gstep
+    ∃ s', Next (F := Mi) s s' (pc + 4) rd (getX s rs1 % getX s rs2) s.mem := by genc; gstep
 
 end G
 end Proven

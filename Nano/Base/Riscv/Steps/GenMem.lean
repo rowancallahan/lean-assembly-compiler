@@ -139,9 +139,9 @@ open Lean Meta Elab Tactic in
 /-- `step_word` for words with symbolic fields (same interface) -/
 elab "gmem" : tactic => withMainContext do
   let ty := (← instantiateMVars (← (← getMainGoal).getType)).consumeMData
-  let .app _ (.lam _ _ body _) := ty | throwError "gmem: expected ∃ s', Next s s' .."
+  let .app _ (.lam _ _ body _) := ty | throwError "gmem: expected ∃ s', Next (F := Mi) s s' .."
   let args := body.getAppArgs
-  unless body.isAppOfArity ``Next 6 do throwError "gmem: expected ∃ s', Next s s' .."
+  unless body.isAppOfArity ``Next 7 do throwError "gmem: expected ∃ s', Next (F := Mi) s s' .."
   let s := args[0]!
   let fn (e : Expr) : TacticM Term := do
     if e.hasLooseBVars then throwError "gmem: {e} mentions s'"
@@ -157,12 +157,12 @@ elab "gmem" : tactic => withMainContext do
   let q ← Term.exprToSyntax (← mkLambdaFVars #[s] qBody)
   let hq ← Term.exprToSyntax qPf
   let sT ← Term.exprToSyntax s
-  evalTactic (← `(tactic| refine Proven.next_of (s := $sT) (npc := $npc) (v := $v) (mem := $mem)
+  evalTactic (← `(tactic| refine Proven.next_of (Mi := _) (s := $sT) (npc := $npc) (v := $v) (mem := $mem)
     (Q := $q) ?_ $(mkIdent `h) $(mkIdent `hpc) $(mkIdent `hi) $hq
     (by set_option linter.unnecessarySimpa false in simpa using $hq) ?_ ?_ ?_))
   evalTactic (← `(tactic| gmem_core))
 
-variable {s : St} (h : Cfg s) {pc : BitVec 64} (hpc : s.regs.get? .PC = some pc) (hok : pcOK pc)
+variable {Mi : BitVec 64 → Prop} [Cms Mi] {s : St} (h : CfgFor Mi s) {pc : BitVec 64} (hpc : s.regs.get? .PC = some pc) (hok : pcOK pc)
 include h hpc hok
 
 set_option hygiene false in
@@ -175,7 +175,7 @@ macro "genm" : tactic => `(tactic| (
 theorem step_lbu (rd rs1 : Fin 32) (imm : BitVec 12) (hi : instrAt s pc (encL 4 imm rd rs1)) {A : BitVec 64}
     (hA : getX s rs1 + imm.signExtend 64 = A) (ha : 0x80000000 ≤ A.toNat ∧ A.toNat + 1 ≤ 0x100000000)
     {b : BitVec 8} (hb : s.mem[A.toNat]? = some b) :
-    ∃ s', Next s s' (pc + 4) rd (b.setWidth 64) s.mem := by genm; gmem
+    ∃ s', Next (F := Mi) s s' (pc + 4) rd (b.setWidth 64) s.mem := by genm; gmem
 
 theorem step_ld (rd rs1 : Fin 32) (imm : BitVec 12) (hi : instrAt s pc (encL 3 imm rd rs1)) {A : BitVec 64}
     (hA : getX s rs1 + imm.signExtend 64 = A) (ha : 0x80000000 ≤ A.toNat ∧ A.toNat + 8 ≤ 0x100000000)
@@ -183,19 +183,19 @@ theorem step_ld (rd rs1 : Fin 32) (imm : BitVec 12) (hi : instrAt s pc (encL 3 i
     (h0 : s.mem[A.toNat]? = some b0) (h1 : s.mem[A.toNat + 1]? = some b1) (h2 : s.mem[A.toNat + 2]? = some b2)
     (h3 : s.mem[A.toNat + 3]? = some b3) (h4 : s.mem[A.toNat + 4]? = some b4) (h5 : s.mem[A.toNat + 5]? = some b5)
     (h6 : s.mem[A.toNat + 6]? = some b6) (h7 : s.mem[A.toNat + 7]? = some b7) :
-    ∃ s', Next s s' (pc + 4) rd (b7 ++ b6 ++ b5 ++ b4 ++ b3 ++ b2 ++ b1 ++ b0) s.mem := by genm; gmem
+    ∃ s', Next (F := Mi) s s' (pc + 4) rd (b7 ++ b6 ++ b5 ++ b4 ++ b3 ++ b2 ++ b1 ++ b0) s.mem := by genm; gmem
 
 
 /-! ## Stores -/
 
 theorem step_sb (rs2 rs1 : Fin 32) (imm : BitVec 12) (hi : instrAt s pc (encS 0 imm rs2 rs1)) {A : BitVec 64}
     (hA : getX s rs1 + imm.signExtend 64 = A) (ha : 0x80000000 ≤ A.toNat ∧ A.toNat + 1 ≤ 0x100000000) :
-    ∃ s', Next s s' (pc + 4) 0 0 (s.mem.insert A.toNat ((getX s rs2).setWidth 8)) := by genm; gmem
+    ∃ s', Next (F := Mi) s s' (pc + 4) 0 0 (s.mem.insert A.toNat ((getX s rs2).setWidth 8)) := by genm; gmem
 
 theorem step_sd (rs2 rs1 : Fin 32) (imm : BitVec 12) (hi : instrAt s pc (encS 3 imm rs2 rs1)) {A : BitVec 64}
     (hA : getX s rs1 + imm.signExtend 64 = A) (ha : 0x80000000 ≤ A.toNat ∧ A.toNat + 8 ≤ 0x100000000)
     (hal : A.toNat % 8 = 0) :
-    ∃ s', Next s s' (pc + 4) 0 0 (storeBytes s.mem A.toNat (le8 (getX s rs2))) := by genm; gmem
+    ∃ s', Next (F := Mi) s s' (pc + 4) 0 0 (storeBytes s.mem A.toNat (le8 (getX s rs2))) := by genm; gmem
 
 
 end G

@@ -101,8 +101,17 @@ theorem perform_right (v : Driver) (good : v.Good) (u : Setup) (t : Nat) (call :
     simp only [h, if_true, d, perform]
     refine ⟨⟨e, lo, hi, going, rfl⟩, ?_, ?_, ?_⟩ <;> first | trivial | rfl
 
-theorem serves [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] : Serves image := by
-  refine ⟨fun v good u program x y fit nano start reach back q hq regs w wl win => ?_⟩
+/-- `Serves`, from a start on any processor with C, M, S, U -/
+theorem serves_weak [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] :
+    ∀ (v : Driver), v.Good → ∀ (u : Setup) program x y, Fits image u → NanoDoes image →
+    BootFor MisaOk image u program x → Reach image v u.blocks x y → atM y.s 0x8000006c →
+    ∀ q : List UInt64, q.length = 50 → Holds y.s image.P.toNat (words q) →
+    ∀ w : List UInt8, w.length = winSize → Holds y.s window w →
+    First image v u.blocks (fun z => ∃ b,
+      Shows image (if reg y.s 10 = 8 then image.stop else image.killed) y.round b z ∧
+      Right v u (y.round - 1) (decide (reg y.s 10 = 8)) (callIn q)
+        ⟨q, w, y.disk, y.out, false⟩ b) y := by
+  intro v good u program x y fit nano start reach back q hq regs w wl win
   refine (one_round v good u program x y fit nano start reach back answers rfl rfl q hq regs w wl
     win).mono (fun z h => ?_)
   obtain ⟨q', w', ended, l1, h1, l2, h2, phase, n, e⟩ := h
@@ -112,6 +121,9 @@ theorem serves [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] : Serves
     ⟨q, w, y.disk, y.out, false⟩ rfl
   simp only [decide_eq_true_eq] at r
   exact r
+
+theorem serves [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] : Serves image :=
+  ⟨fun v good u program x y fit nano start => serves_weak v good u program x y fit nano start.ok⟩
 
 /- Planted: three systems that `Right` refuses. The setting: one block, all rights, 512 bytes of
 memory holding ones, a disk of zeros that does as asked. -/

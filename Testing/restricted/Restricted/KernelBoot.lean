@@ -75,7 +75,7 @@ theorem boot_rep (program : List UInt8) : Rep (bootState program) (bootA program
   have ok : ∀ {q : Register} {v : Option (RegisterType q)}, Register.mhartid ≠ q →
       startState.regs.get? q = v → (bootState program).regs.get? q = v :=
     fun ne e => (g _ ne).trans e
-  refine ⟨⟨⟨ok (by decide) h.mach.priv, ok (by decide) h.mach.hart, ok (by decide) h.mach.misa,
+  refine ⟨⟨⟨ok (by decide) h.mach.priv, ok (by decide) h.mach.hart, h.mach.misa.of (g _ (by decide)),
     ok (by decide) h.mach.mstatus, h.mach.mie0, h.mach.mprv, h.mach.sxl,
     ok (by decide) h.mach.mcountinhibit, ok (by decide) h.mach.minstretcfg,
     still (g _ (by decide)) h.mach.minstret, still (g _ (by decide)) h.mach.mideleg,
@@ -102,7 +102,10 @@ theorem boot_witness (program : List UInt8) (len : program.length = winSize) :
   have h := (boot_rep program).1.mach
   refine ⟨⟨⟨rfl, rfl⟩, rfl⟩, ?_⟩
   refine
-    { menv := ⟨0#64, (boot_rep program).1.menvcfg, by decide⟩
+    { misa := ⟨0x800000000014112F#64, by
+        show (startRegs.insert .mhartid 0#64).get? .misa = some 0x800000000014112F#64
+        simp [startRegs, Std.ExtDHashMap.get?_insert], rfl⟩
+      menv := ⟨0#64, (boot_rep program).1.menvcfg, by decide⟩
       machine := ⟨bootA program, by
         have same : (bootState program).regs.insert .menvcfg (0#64 : BitVec 64) =
             (bootState program).regs := by

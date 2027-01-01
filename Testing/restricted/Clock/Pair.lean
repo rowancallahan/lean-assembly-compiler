@@ -47,7 +47,7 @@ theorem inv_driver {x y y' : Mc} (i : Inv x y)
 same step, and for an instruction of ours with any `mtime`, `mcycle`, `mip` -/
 theorem pair_machine [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {v : Driver}
     (good : v.Good) {u : Setup} {program : List UInt8} {m0 x y y' : Mc} (fit : Fits image u)
-    (boot : Boot image u program m0) (r : Reach image v u.blocks m0 y) (i : Inv x y)
+    (boot : BootFor MisaOk image u program m0) (r : Reach image v u.blocks m0 y) (i : Inv x y)
     (priv : y.s.regs.get? .cur_privilege = some .Machine)
     (st : Step image v u.blocks y y') (ta tb tc : BitVec 64) :
     ∃ x', StepReal image v u.blocks x x' ∧ Inv x' y' ∧
@@ -148,7 +148,7 @@ theorem real_xset {x x' t : St} {m pc w i} (mach : Mach x m) (code : Code x pc w
 
 theorem slice_words [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {v : Driver}
     (good : v.Good) {u : Setup} {program : List UInt8} {m0 x y : Mc} (fit : Fits image u)
-    (boot : Boot image u program m0) (r : Reach image v u.blocks m0 y) (i : Inv x y)
+    (boot : BootFor MisaOk image u program m0) (r : Reach image v u.blocks m0 y) (i : Inv x y)
     (priv : y.s.regs.get? .cur_privilege = some .Machine) {k : Nat} (k39 : 39 ≤ k) (k42 : k ≤ 42)
     (at_ : y.s.regs.get? .PC = some (BitVec.ofNat 64 (boxAt + 4 * k))) (ta tb tc : BitVec 64)
     (x' : St) (real : StepTo (ticked x.s ta tb tc) x')
@@ -261,7 +261,7 @@ theorem slice_words [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {v 
 /-- word 43, `sd t1, 0(t0)`: the alarm is what `x` has in t1 -/
 theorem alarm_43 [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {v : Driver}
     (good : v.Good) {u : Setup} {program : List UInt8} {m0 x y : Mc} (fit : Fits image u)
-    (boot : Boot image u program m0) (r : Reach image v u.blocks m0 y) (i : Inv x y)
+    (boot : BootFor MisaOk image u program m0) (r : Reach image v u.blocks m0 y) (i : Inv x y)
     (priv : y.s.regs.get? .cur_privilege = some .Machine)
     (at_ : y.s.regs.get? .PC = some (BitVec.ofNat 64 (boxAt + 4 * 43))) (ta tb tc : BitVec 64)
     (x' : St)
@@ -354,7 +354,7 @@ to a state that pairs with `t` and has `mtimecmp = c`. The walk is all in Machin
 nothing to a log. -/
 theorem walk_down [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {v : Driver}
     (good : v.Good) {u : Setup} {program : List UInt8} {m0 x d : Mc} (fit : Fits image u)
-    (boot : Boot image u program m0) (r : Reach image v u.blocks m0 d) (i : Inv x d)
+    (boot : BootFor MisaOk image u program m0) (r : Reach image v u.blocks m0 d) (i : Inv x d)
     (priv : d.s.regs.get? .cur_privilege = some .Machine)
     (pc0 : d.s.regs.get? .PC = some (BitVec.ofNat 64 boxAt)) {t : St}
     (down : Via boxAt 78 d.s t) (c : BitVec 64) :

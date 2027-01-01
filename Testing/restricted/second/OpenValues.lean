@@ -1,4 +1,6 @@
 /- Sample values for the 74 functions that the Sail model leaves open. Only check.sh uses them. -/
+import Link.Qemu
+import Link.SameMeaning
 import Restricted.KernelSafe
 import Restricted.KernelOneRound
 import Restricted.KernelTwo

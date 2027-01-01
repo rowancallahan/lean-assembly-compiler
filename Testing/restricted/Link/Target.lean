@@ -8,7 +8,7 @@ set_option maxRecDepth 100000
 
 namespace Link
 open LeanRV64D LeanRV64D.Functions Sail Restricted Proven.Top JT
-open Proven (xval getX Retires Cfg)
+open Proven (xval getX Retires CfgFor)
 open SimW
 open CallProbe (J)
 
@@ -60,14 +60,14 @@ theorem not_ra {K : SimW.LayW} {q : Q} (hw : ¬ wok K (q.ra - q.ra % 8)) {a k : 
   exact hw (by rw [show q.ra - q.ra % 8 = a by omega]; exact h)
 
 theorem relW_k {K : SimW.LayW} {C : List J} {s0 q : Q} {p : Nat × CallProbe.St} (hl : kTarget.lay K C)
-    (h : kTarget.Rel K C s0 p q) : RelW (rvLay (back K q) C) p (low q.s) := by
+    (h : kTarget.Rel K C s0 p q) : RelW (rvLay (back K q) C) p (low q.s) MisaOk := by
   have hK : (rvLay K C).Ok := hl.1
   obtain ⟨high_, byte, none_, nw, no, ni, apart, -, -, small⟩ := h.inv
   have hb : K.base + 4 * C.length ≤ 0x100000000 := by simpa using hK.bhi
   have hwh : K.hi ≤ 0x100000000 := hK.whi
   have hih : K.ib + K.il ≤ 0x100000000 := hK.ibh
   have hoh : K.ob + K.ol ≤ 0x100000000 := hK.obh
-  refine JT.relW_of (K := back K q) (C := C) (s0 := low s0.s) (p := p) (t := low q.s) (lay_back hK) ?_
+  refine JT.relW_of (Mi := MisaOk) (K := back K q) (C := C) (s0 := low s0.s) (p := p) (t := low q.s) (lay_back hK) ?_
   refine ⟨⟨⟨?_, ?_, ?_⟩, h.x0, ?_⟩, cfg_low h.cfg, ?_, ?_, h.bb, h.ww, ?_, ?_⟩
   · intro a ha k hk
     have ha' : wok K a := ha
@@ -91,7 +91,7 @@ theorem relW_k {K : SimW.LayW} {C : List J} {s0 q : Q} {p : Nat × CallProbe.St}
     rw [reg_none _ this, reg_none _ this]
   · exact (obs_pc_low q).symm.trans h.pc
   · intro i hi k hk b hb'
-    have hk0 : k = 0 := by simp [rvTarget] at hk; omega
+    have hk0 : k = 0 := by simp [JT.rvFor, rvTarget] at hk; omega
     have lt : kTarget.addr K.base i + 4 * k + b < 2 ^ 64 := by
       simp only [JTarget.addr, kTarget]; omega
     have ne : kTarget.addr K.base i + 4 * k + b ≠ q.ra := by
@@ -108,14 +108,14 @@ theorem rel_k {K : SimW.LayW} {C : List J} {s0 q : Q} {p : Nat × CallProbe.St} 
     (conf : Conf q.s) (side : ¬ wok K (q.ra - q.ra % 8) ∧ ¬ outB K q.ra ∧ ¬ io K q.ra ∧
       K.m0 q.ra = none ∧ (q.ra + 4 ≤ K.base ∨ K.base + 4 * C.length ≤ q.ra) ∧ q.lo = K.base ∧
       q.hi = K.base + 4 * C.length ∧ q.ra < 2 ^ 64)
-    (h : RelW (rvLay (back K q) C) p (low q.s)) : kTarget.Rel K C s0 p q := by
+    (h : RelW (rvLay (back K q) C) p (low q.s) MisaOk) : kTarget.Rel K C s0 p q := by
   have hK : (rvLay K C).Ok := hl.1
   obtain ⟨nw, no, ni, none_, apart, lo_, hi_, small⟩ := side
   have hb : K.base + 4 * C.length ≤ 0x100000000 := by simpa using hK.bhi
   have hwh : K.hi ≤ 0x100000000 := hK.whi
   have hih : K.ib + K.il ≤ 0x100000000 := hK.ibh
   have hoh : K.ob + K.ol ≤ 0x100000000 := hK.obh
-  have r := JT.rel_of (K := back K q) (C := C) (s0 := low s0.s) (p := p) (t := low q.s) (lay_back hK) h
+  have r := JT.rel_of (Mi := MisaOk) (K := back K q) (C := C) (s0 := low s0.s) (p := p) (t := low q.s) (lay_back hK) h
   have byte : q.s.mem[q.ra]? = q.v := by
     have := h.fr q.ra nw no
     exact this.trans (if_pos rfl)
@@ -157,7 +157,7 @@ theorem rel_k {K : SimW.LayW} {C : List J} {s0 q : Q} {p : Nat × CallProbe.St} 
 theorem kstep {K : SimW.LayW} {C : List J} {s0 q : Q} {pc : Nat} {st : CallProbe.St} {b : Nat × CallProbe.St}
     {j : J} (hl : kTarget.lay K C) (hR : kTarget.Rel K C s0 (pc, st) q) (hj : C[pc]? = some j)
     (acc : Acc q.s (word j))
-    (sim : ∃ u0, Retires (low q.s) u0 ∧ RelW (rvLay (back K q) C) b u0) :
+    (sim : ∃ u0, Retires (low q.s) u0 ∧ RelW (rvLay (back K q) C) b u0 MisaOk) :
     ∃ q', Runs kTarget.M q q' ∧ kTarget.Rel K C s0 b q' ∧ q'.ra = q.ra := by
   have hK : (rvLay K C).Ok := hl.1
   have rel := relW_k hl hR
@@ -199,8 +199,8 @@ theorem kstep {K : SimW.LayW} {C : List J} {s0 q : Q} {pc : Nat} {st : CallProbe
 /-- as `rv_at` of nano, for the kernel's machine -/
 theorem k_at {j : J}
     (h : ∀ {K : LayRv} {C : List J} {pc : Nat} {s : CallProbe.St} {t : Proven.St} {b : Nat × CallProbe.St},
-      K.Ok → RelW K (pc, s) t → K.W[pc]? = some (encJX j) → C.length = K.W.length → SafeX K C (pc, s) →
-      C[pc]? = some j → CallProbe.step C (pc, s) = some b → ∃ t', Retires t t' ∧ RelW K b t') :
+      K.Ok → RelW K (pc, s) t MisaOk → K.W[pc]? = some (encJX j) → C.length = K.W.length → SafeX K C (pc, s) →
+      C[pc]? = some j → CallProbe.step C (pc, s) = some b → ∃ t', Retires t t' ∧ RelW K b t' MisaOk) :
     kTarget.StepAt j := by
   intro K C s0 pc st q b hl hR hc hS hs
   have rel := relW_k hl hR

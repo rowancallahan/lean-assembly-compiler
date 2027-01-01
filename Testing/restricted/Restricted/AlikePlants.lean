@@ -28,8 +28,8 @@ theorem two_starts : Fits image kernelSetup ∧
     zeros 100 ≠ other 100 := by
   obtain ⟨fit, h⟩ := boot_witness (List.replicate winSize 0) List.length_replicate
   refine ⟨fit, ⟨?_, ?_, rfl, fun b r => ?_⟩, fun e => ?_⟩
-  · exact ⟨h.menv, h.machine, h.hart0, h.at_start, h.code, h.input, h.window, h.devices, h.fresh, h.ram⟩
-  · exact ⟨h.menv, h.machine, h.hart0, h.at_start, h.code, h.input, h.window, h.devices, h.fresh, h.ram⟩
+  · exact ⟨h.misa, h.menv, h.machine, h.hart0, h.at_start, h.code, h.input, h.window, h.devices, h.fresh, h.ram⟩
+  · exact ⟨h.misa, h.menv, h.machine, h.hart0, h.at_start, h.code, h.input, h.window, h.devices, h.fresh, h.ram⟩
   · have ne : b ≠ 100 := fun e => hidden100 (e ▸ r)
     simp [start, zeros, other, ne]
   · have := congrArg (fun v : Block => v[0]) e

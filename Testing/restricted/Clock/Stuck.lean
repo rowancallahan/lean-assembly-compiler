@@ -161,7 +161,7 @@ theorem alarm_named {s u t : St} {pc w i mm} (hpc : s.regs.get? .PC = some pc) (
 /-- an instruction of ours can be taken, whatever the clocks and t1 hold -/
 theorem can_step [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {v : Driver}
     (good : v.Good) {u : Setup} {program : List UInt8} {m0 m : Mc} (fit : Fits image u)
-    (boot : Boot image u program m0) {y : St} (r : Reach image v u.blocks m0 m)
+    (boot : BootFor MisaOk image u program m0) {y : St} (r : Reach image v u.blocks m0 m)
     (priv : m.s.regs.get? .cur_privilege = some .Machine) (alike : Alike m.s y)
     (nd : ∀ d ∈ [image.blkInit, image.blkIo, image.putn], ¬ atM m.s d) :
     ∀ ta tb tc : BitVec 64, ∃ y', StepTo (ticked y ta tb tc) y' ∧
@@ -282,7 +282,7 @@ theorem not_stuck_real [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] 
     NotStuckReal image := by
   intro v good u program x0 x fit boot run machine
   obtain ⟨l, ran⟩ := (runs_iff_ran _ _ _ _ _).1 run
-  obtain ⟨m, mran, i⟩ := simulation good fit boot .here (inv_boot boot) ran
+  obtain ⟨m, mran, i⟩ := simulation good fit boot.ok .here (inv_boot boot.ok) ran
   have reach : Reach image v u.blocks x0 m := (reach_iff_ran _ _ _ _ _).2 ⟨_, mran⟩
   have priv : m.s.regs.get? .cur_privilege = some .Machine :=
     (i.alike.get _ priv_loose.1 priv_loose.2).symm.trans machine
@@ -312,7 +312,7 @@ theorem not_stuck_real [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] 
       · exact i.has _ (by simp [needed])
       · exact i.has _ (by simp [needed])
       · exact inc
-    obtain ⟨mz, step⟩ := Link.not_stuck v good u program x0 m fit boot reach priv
+    obtain ⟨mz, step⟩ := (good_for_ever v good u program x0 m fit Link.nanoDoes boot.ok reach).2.2.1 priv
     have atx := (i.alike.at_ d).2 at_
     cases step with
     | cpu s' _ nd => exact absurd at_ (nd d hd)
@@ -320,7 +320,7 @@ theorem not_stuck_real [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] 
       exact ⟨_, .init _ _ ((i.alike.at_ _).2 a)
         (init_weaker (back_init ag kept h.there h i.disk i.out i.round))⟩
     | io _ a h =>
-      have asked := asked_of_reach good fit boot reach a
+      have asked := asked_of_reach good fit boot.ok reach a
       exact ⟨_, .io _ _ ((i.alike.at_ _).2 a)
         (io_weaker (back_io ag kept (h asked).ret.there h i.disk i.out i.round))⟩
     | put _ a h =>
@@ -329,7 +329,7 @@ theorem not_stuck_real [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] 
     | time user => rw [priv] at user; cases user
   · have nd : ∀ d ∈ [image.blkInit, image.blkIo, image.putn], ¬ atM m.s d :=
       fun d hd h => driver ⟨d, hd, h⟩
-    obtain ⟨y', one, -⟩ := can_step good fit boot reach priv i.alike nd 0#64 0#64 0#64
+    obtain ⟨y', one, -⟩ := can_step good fit boot.ok reach priv i.alike nd 0#64 0#64 0#64
     refine ⟨{ x with s := y', round := if pc x.s = some image.run then x.round + 1 else x.round },
       .cpu x _ _ _ y' one (fun d hd h => nd d hd ((i.alike.at_ d).1 h)) _ (fun a => ?_)
         (fun a => ?_)⟩
@@ -339,7 +339,7 @@ theorem not_stuck_real [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] 
 /-- away from the drivers' entries the machine facts hold at every state in Machine mode -/
 theorem mach_of_reach [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {v : Driver}
     (good : v.Good) {u : Setup} {program : List UInt8} {m0 m : Mc} (fit : Fits image u)
-    (boot : Boot image u program m0) (r : Reach image v u.blocks m0 m)
+    (boot : BootFor MisaOk image u program m0) (r : Reach image v u.blocks m0 m)
     (priv : m.s.regs.get? .cur_privilege = some .Machine)
     (nd : ∀ d ∈ [image.blkInit, image.blkIo, image.putn], ¬ atM m.s d) : ∃ mm, Mach m.s mm := by
   obtain ⟨-, at_, hpc, -, -, known, box⟩ :=
@@ -364,7 +364,7 @@ theorem mach_of_reach [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {
 /-- every register that the induction asks for is there at every reachable state of today's -/
 theorem has_of_reach [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {v : Driver}
     (good : v.Good) {u : Setup} {program : List UInt8} {m0 m : Mc} (fit : Fits image u)
-    (boot : Boot image u program m0) (r : Reach image v u.blocks m0 m) : Inv m m := by
+    (boot : BootFor MisaOk image u program m0) (r : Reach image v u.blocks m0 m) : Inv m m := by
   suffices h : (∀ q ∈ needed, m.s.regs.contains q = true) ∧
       (m.s.regs.contains .minstret_increment = true ∨
         (m.s.regs.get? .cur_privilege = some .Machine ∧ pc m.s = some image.start)) from
@@ -439,7 +439,7 @@ theorem first_not_user {I v blocks post} {y : Mc} (h : First I v blocks post y) 
 /-- at box.S's word 43 every reachable state of today's has the timer's address in t0 -/
 theorem t0_of_reach [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {v : Driver}
     (good : v.Good) {u : Setup} {program : List UInt8} {m0 m : Mc} (fit : Fits image u)
-    (boot : Boot image u program m0) (r : Reach image v u.blocks m0 m)
+    (boot : BootFor MisaOk image u program m0) (r : Reach image v u.blocks m0 m)
     (priv : m.s.regs.get? .cur_privilege = some .Machine)
     (at43 : m.s.regs.get? .PC = some (BitVec.ofNat 64 (boxAt + 4 * 43))) :
     xval m.s.regs 5 = 0x2004000#64 := by
@@ -462,7 +462,7 @@ theorem end_carries [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] :
     EndCarries image := by
   intro v good u program x0 x y post fit boot run reach rel first
   have i : Inv x y := by
-    have own := has_of_reach good fit boot reach
+    have own := has_of_reach good fit boot.ok reach
     refine ⟨?_, rel.disk, rel.out, rel.round, own.has, own.counts⟩
     have same : ∀ q, q ∉ .x6 :: loose → x.s.regs.get? q = y.s.regs.get? q := fun q h =>
       rel.regs q (fun c => h (List.mem_cons_of_mem _ c)) (fun c => h (c ▸ List.mem_cons_self ..))
@@ -476,7 +476,7 @@ theorem end_carries [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] :
     rw [at_ k (by omega)] at p
     have ag : Agree (.x6 :: loose) y.s x.s :=
       ⟨⟨same, rel.there⟩, rel.mem, rel.rest⟩
-    exact .inr ⟨⟨priv, k, lo, hi, p⟩, ag, fun w => t0_of_reach good fit boot reach priv w⟩
+    exact .inr ⟨⟨priv, k, lo, hi, p⟩, ag, fun w => t0_of_reach good fit boot.ok reach priv w⟩
   clear rel
   induction first generalizing x with
   | here y arrived p =>
@@ -489,7 +489,7 @@ theorem end_carries [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] :
     · exact .inr (.inr ((i.alike.at_ _).2 a))
   | step y not_there some_ all ih =>
     have priv : y.s.regs.get? .cur_privilege = some .Machine := by
-      rcases priv_of_reach good fit boot reach with h | h
+      rcases priv_of_reach good fit boot.ok reach with h | h
       · exact h
       exact absurd h (first_not_user (.step y not_there some_ all))
     have xpriv : x.s.regs.get? .cur_privilege = some .Machine :=
@@ -501,7 +501,7 @@ theorem end_carries [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] :
       · exact .inl ((i.alike.at_ _).1 a)
       · exact .inr (.inl ((i.alike.at_ _).1 a))
       · exact .inr (.inr ((i.alike.at_ _).1 a))
-    obtain ⟨y', step, i'⟩ := system_step good fit boot reach i priv st
+    obtain ⟨y', step, i'⟩ := system_step good fit boot.ok reach i priv st
     exact ih y' step x' (.more _ _ run st) (.more _ _ reach step) i'
 
 theorem FirstReal.mono {I v blocks} {P Q : Mc → Prop} (f : ∀ z, P z → Q z) {x : Mc}

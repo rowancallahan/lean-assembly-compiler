@@ -107,7 +107,7 @@ theorem mono {E E' s t pc_ w i m} (hpc : s.regs.get? .PC = some pc_) (mach : Mac
 section
 variable [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
   {v : Driver} (good : v.Good) {u : Setup} {program : List UInt8} {m0 : Mc}
-  (fit : Fits image u) (boot : Boot image u program m0)
+  (fit : Fits image u) (boot : BootFor MisaOk image u program m0)
 include good fit boot
 
 theorem priv_of_reach {m : Mc} (r : Reach image v u.blocks m0 m) :
@@ -129,8 +129,8 @@ theorem asked_of_reach {m : Mc} (r : Reach image v u.blocks m0 m) (at_ : atM m.s
   intro no
   let bad : Mc := { m with s := { m.s with regs := m.s.regs.insert .PC image.panic } }
   have step : Step image v u.blocks m bad := .io m bad at_ (fun a => absurd a no)
-  refine Restricted.Kernel.safety.no_panic v good u program m0 bad fit Link.nanoDoes boot
-    (.more _ _ r step) ⟨?_, ?_⟩
+  refine (Restricted.Kernel.good_for_ever v good u program m0 bad fit Link.nanoDoes boot
+    (.more _ _ r step)).2.1 ⟨?_, ?_⟩
   · show (m.s.regs.insert .PC image.panic).get? .PC = some image.panic
     simp
   · show (m.s.regs.insert .PC image.panic).get? .cur_privilege = some .Machine
@@ -476,7 +476,7 @@ namespace ClockReal
 open Box Restricted Restricted.Kernel ClockSteps
 
 section
-variable {u : Setup} {program : List UInt8} {x : Mc} (boot : Boot image u program x)
+variable {u : Setup} {program : List UInt8} {x : Mc} (boot : BootFor MisaOk image u program x)
 include boot
 
 theorem boot_needed : ∀ r ∈ needed, x.s.regs.contains r = true := by
@@ -528,7 +528,7 @@ theorem noClock_rep {x : Mc} {a : A} (r : Rep x.s a) :
   have mach : Mach (noClock x).s a.m :=
     { priv := keep _ _ (by decide) (by decide) (by decide) m.priv
       hart := keep _ _ (by decide) (by decide) (by decide) m.hart
-      misa := keep _ _ (by decide) (by decide) (by decide) m.misa
+      misa := m.misa.of (get _ (by decide) (by decide) (by decide))
       mstatus := keep _ _ (by decide) (by decide) (by decide) m.mstatus
       mie0 := m.mie0, mprv := m.mprv, sxl := m.sxl
       mcountinhibit := keep _ _ (by decide) (by decide) (by decide) m.mcountinhibit
@@ -576,8 +576,8 @@ theorem noClock_rep {x : Mc} {a : A} (r : Rep x.s a) :
       rest := fun _ _ => rfl }
 
 /-- the state with its clock registers at 0 is also a start -/
-theorem boot_noClock {u program x} (boot : Boot image u program x) :
-    Boot image u program (noClock x) := by
+theorem boot_noClock {F u program x} (boot : BootFor F image u program x) :
+    BootFor F image u program (noClock x) := by
   obtain ⟨a, r, rest⟩ := boot.machine
   have get : ∀ q : Register, Register.mtime ≠ q → Register.mcycle ≠ q → Register.mip ≠ q →
       (noClock x).s.regs.get? q = x.s.regs.get? q := fun q h1 h2 h3 => by
@@ -597,7 +597,10 @@ theorem boot_noClock {u program x} (boot : Boot image u program x) :
   have zeroed := noClock_rep (x := { x with s := noMenv x.s }) r
   rw [← swap] at zeroed
   refine
-    { menv := by
+    { misa := by
+        obtain ⟨m, e, ok⟩ := boot.misa
+        exact ⟨m, (get .misa (by decide) (by decide) (by decide)).trans e, ok⟩
+      menv := by
         obtain ⟨o, e, z⟩ := boot.menv
         exact ⟨o, (get .menvcfg (by decide) (by decide) (by decide)).trans e, z⟩
       machine := ⟨_, zeroed, rest⟩
@@ -617,7 +620,7 @@ theorem boot_noClock {u program x} (boot : Boot image u program x) :
 /-- `Logged.here`, and with it `Simulates` -/
 theorem logged_here [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] (v : Driver)
     (good : v.Good) (u : Setup) (program : List UInt8) (x : Mc) (l : List (Option Tick)) (y : Mc)
-    (fit : Fits image u) (boot : Boot image u program x) (r : RanReal image v u.blocks x l y) :
+    (fit : Fits image u) (boot : BootFor MisaOk image u program x) (r : RanReal image v u.blocks x l y) :
     ∃ m, Ran (Step image v u.blocks) x l m ∧ Rel image y m := by
   obtain ⟨m, ran, i⟩ := simulation good fit boot .here (inv_boot boot) r
   exact ⟨m, ran, Alike.rel i⟩
@@ -626,7 +629,7 @@ theorem logged_here [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] (v 
 statement fails: `noClock` adds the register, and `Rel.there` wants it in the real state) -/
 theorem logged_down [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] (v : Driver)
     (good : v.Good) (u : Setup) (program : List UInt8) (x : Mc) (l : List (Option Tick)) (y : Mc)
-    (fit : Fits image u) (boot : Boot image u program x)
+    (fit : Fits image u) (boot : BootFor MisaOk image u program x)
     (mcycle : x.s.regs.contains .mcycle = true) (r : RanReal image v u.blocks x l y) :
     ∃ m, Ran (Step image v u.blocks) (noClock x) l m ∧ Rel image y m := by
   obtain ⟨a, ⟨body, -⟩, -⟩ := boot.machine
@@ -654,7 +657,7 @@ theorem simulates [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] :
     Simulates image (StepReal image) := by
   intro v good u program x0 x fit boot r
   obtain ⟨l, run⟩ := (runs_iff_ran _ _ _ _ _).1 r
-  obtain ⟨m, ran, rel⟩ := logged_here v good u program x0 l x fit boot run
+  obtain ⟨m, ran, rel⟩ := logged_here v good u program x0 l x fit boot.ok run
   exact ⟨m, (reach_iff_ran _ _ _ _ _).2 ⟨l, ran⟩, rel⟩
 
 /-- `changes_nothing` and `no_panic` on the machine with a moving clock -/

@@ -43,7 +43,7 @@ theorem second_round [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] (v
   let x : Mc := ⟨bootState oneCall, d, [], 0⟩
   have fit : Fits image kernelSetup := w0.1
   have b : Boot image kernelSetup oneCall x :=
-    ⟨w0.2.menv, w0.2.machine, w0.2.hart0, w0.2.at_start, w0.2.code, w0.2.input, w0.2.window, w0.2.devices,
+    ⟨w0.2.misa, w0.2.menv, w0.2.machine, w0.2.hart0, w0.2.at_start, w0.2.code, w0.2.input, w0.2.window, w0.2.devices,
       ⟨rfl, rfl⟩, w0.2.ram⟩
   have nano : NanoDoes image := nanoDoes
   have rep := boot_rep oneCall
@@ -54,9 +54,9 @@ theorem second_round [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] (v
         Reach image v kernelSetup.blocks x c) x := by
     have p : Restricted.Kernel.Path image (Restricted.Kernel.Step image v kernelSetup.blocks) (fun c => (AtRun (noMenv x.s) c.s ∧
         Blocks kernelSetup.blocks c.s) ∧ c.disk = x.disk ∧ c.out = x.out ∧ c.round = x.round) x :=
-      start_run_gen b closed_path (fun c h => .here c h)
+      start_run_gen b.ok closed_path (fun c h => .here c h)
     exact (p.reach .here).bind (fun c ⟨⟨⟨at_, bl⟩, dk, _, rn⟩, r⟩ =>
-      .here c ⟨at_, top_of_start b fit at_ bl dk, rn, r⟩)
+      .here c ⟨at_, top_of_start b.ok fit at_ bl dk, rn, r⟩)
   obtain ⟨z0, ⟨run0, top0, round0, reach0⟩, ran0⟩ := p0.reached
   /- the words at `P` are still as loaded, and so is the window -/
   have keep : ∀ a, 0x80100028 ≤ a → (a < 0x80100200 ∨ 0x80400000 ≤ a) →
@@ -280,7 +280,7 @@ theorem two_second_rounds [QuietHooks] [QuietMemory] [QuietDevices] [SilentCance
   let other : Disk := fun n => if n = 8 then Vector.replicate 512 1 else Vector.replicate 512 0
   have w0 := boot_witness oneCall oneCall_length
   have boot : ∀ d : Disk, Boot image kernelSetup oneCall ⟨bootState oneCall, d, [], 0⟩ := fun d =>
-    ⟨w0.2.menv, w0.2.machine, w0.2.hart0, w0.2.at_start, w0.2.code, w0.2.input, w0.2.window, w0.2.devices,
+    ⟨w0.2.misa, w0.2.menv, w0.2.machine, w0.2.hart0, w0.2.at_start, w0.2.code, w0.2.input, w0.2.window, w0.2.devices,
       ⟨rfl, rfl⟩, w0.2.ram⟩
   have hidden : ¬ may kernelSetup.read 8 := by
     rintro ⟨r, m, lo, hi⟩

@@ -39,7 +39,7 @@ theorem same_regs {s : St} {p q : List UInt64} (hp : p.length = 50) (hq : q.leng
 ends the run. -/
 theorem one_round [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
     (v : Driver) (good : v.Good) (u : Setup) (program : List UInt8) (x y : Mc)
-    (fit : Fits image u) (nano : NanoDoes image) (b : Boot image u program x)
+    (fit : Fits image u) (nano : NanoDoes image) (b : BootFor MisaOk image u program x)
     (r : Reach image v u.blocks x y) (at_ : atM y.s afterDown)
     {S : Type} (a : Adapter (List UInt64) S) (call : a.call = callIn) (answer : a.answer = answerP)
     (q : List UInt64) (hq : q.length = 50) (regs : Holds y.s image.P.toNat (words q))

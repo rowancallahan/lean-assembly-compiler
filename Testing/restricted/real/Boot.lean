@@ -26,7 +26,10 @@ def present : List String := ["mscratch", "mtvec", "medeleg", "mideleg", "satp",
 
 def bootLines (d : Dump) : List (String × Bool) :=
   [ ("machine.priv: Machine mode", eq64 d "priv" 3),
-    ("machine.misa = 0x800000000014112F", eq64 d "misa" 0x800000000014112F#64),
+    ("machine.misa: there, C M S U, 64-bit", (d.named "misa").isSome &&
+      (_get_Misa_C (val d "misa") == 1#1 && _get_Misa_M (val d "misa") == 1#1 &&
+       _get_Misa_S (val d "misa") == 1#1 && _get_Misa_U (val d "misa") == 1#1 &&
+       _get_Misa_MXL (val d "misa") == 2#2)),
     ("machine.mstatus there", (d.named "mstatus").isSome),
     ("machine.mstatus.MIE = 0", _get_Mstatus_MIE (val d "mstatus") == 0#1),
     ("machine.mstatus.MPRV = 0", _get_Mstatus_MPRV (val d "mstatus") == 0#1),
@@ -220,12 +223,16 @@ theorem ram_of (d : Dump) (size : d.ram.size = 0x2000000) :
 
 attribute [local irreducible] base memOf xs val bytesAt in
 theorem boot_is (d : Dump) (h : All (bootLines d)) :
-    Boot image kernelSetup (programOf d) (bootMc d) := by
+    BootFor MisaOk image kernelSetup (programOf d) (bootMc d) := by
   simp only [All, bootLines, List.forall_mem_cons, List.not_mem_nil, false_implies, implies_true,
     and_true] at h
   obtain ⟨priv, misa, -, mie0, mprv, sxl, mpp, kept, inh, menv, cfg0, cfg2, there, hart, at_, ram_,
     code, inp, out⟩ := h
   have size : d.ram.size = 0x2000000 := by simpa using ram_
+  have misaOk : MisaOk (val d "misa") := by
+    simp only [Bool.and_eq_true, beq_iff_eq] at misa
+    obtain ⟨-, ⟨⟨⟨⟨c, m⟩, s⟩, u⟩, x⟩⟩ := misa
+    exact ⟨c, m, s, u, x⟩
   have pr : d.named "priv" = some 3 := by
     unfold eq64 at priv
     have e := of_decide_eq_true priv
@@ -262,8 +269,8 @@ theorem boot_is (d : Dump) (h : All (bootLines d)) :
     refine
       { priv := lookN _ _ (by decide) (by decide) (by simp [bootCsrs, Std.ExtDHashMap.get?_insert, pr])
         hart := lookN _ _ (by decide) (by decide) (by simp [bootCsrs, Std.ExtDHashMap.get?_insert])
-        misa := lookN _ _ (by decide) (by decide)
-          (by simp [bootCsrs, Std.ExtDHashMap.get?_insert, val_of misa])
+        misa := ⟨val d "misa", lookN _ _ (by decide) (by decide)
+          (by simp [bootCsrs, Std.ExtDHashMap.get?_insert]), misaOk⟩
         mstatus := lookN _ _ (by decide) (by decide) (by simp [bootCsrs, Std.ExtDHashMap.get?_insert])
         mie0 := by simpa using mie0
         mprv := by simpa using mprv
@@ -307,7 +314,9 @@ theorem boot_is (d : Dump) (h : All (bootLines d)) :
         simp [a, bootCsrs, Std.ExtDHashMap.get?_insert,
           show d.pc.toBitVec = at_start by simpa using at_]
   refine
-    { menv := by
+    { misa := ⟨val d "misa", reg _ _ (by decide) (by decide)
+        (by simp [bootCsrs, Std.ExtDHashMap.get?_insert]), misaOk⟩
+      menv := by
         simp only [Bool.and_eq_true, beq_iff_eq] at menv
         exact ⟨val d "menvcfg", reg _ _ (by decide) (by decide)
           (by simp [bootCsrs, Std.ExtDHashMap.get?_insert]), menv.2⟩

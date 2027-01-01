@@ -20,7 +20,7 @@ def Clocked (r : Mc) : Prop := ∀ q ∈ clockRegs, r.s.regs.contains q = true
 /-- NOT PROVED. From box.S's door the real machine gets to the program with any alarm `c` that we
 like (by choosing the clock that box.S reads). -/
 def Walk (v : Driver) (u : Setup) : Prop :=
-  ∀ program m0 (Q : Mc → Prop) (d x : Mc) (c : BitVec 64), Fits image u → Boot image u program m0 →
+  ∀ program m0 (Q : Mc → Prop) (d x : Mc) (c : BitVec 64), Fits image u → BootFor MisaOk image u program m0 →
     (∀ q ∈ clockRegs, m0.s.regs.contains q = true) →
     Reach image v u.blocks m0 d → Door v u Q d → Inv x d → (∀ z, Q z → User z.s) →
     ∃ x' y, Q y ∧ RanReal image v u.blocks x [] x' ∧ Inv x' y ∧
@@ -359,7 +359,7 @@ theorem sched_stretch [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {
 section
 variable [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {v : Driver} (good : v.Good)
   {u : Setup} {program : List UInt8} {m0 : Mc} (fit : Fits image u)
-  (boot : Boot image u program m0)
+  (boot : BootFor MisaOk image u program m0)
 include good fit boot
 
 /-- one step of the real system is one of today's -/
@@ -443,7 +443,7 @@ section
 variable [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
   [LocalHooks Restricted.Kernel.window (Restricted.Kernel.window + winSize)]
   {v : Driver} (good : v.Good) {u : Setup} {program : List UInt8} {m0 m0' : Mc}
-  (fit : Fits image u) (starts : TwoStarts image u program m0 m0') (walk : Walk v u)
+  (fit : Fits image u) (starts : TwoStartsFor MisaOk image u program m0 m0') (walk : Walk v u)
   (clocks' : ∀ q ∈ clockRegs, m0'.s.regs.contains q = true)
 include good fit starts walk clocks'
 
@@ -574,7 +574,7 @@ theorem main_round (pl : Place) : ∀ n (l : List (Option Tick)), l.length = n �
 end
 
 /-- the real start beside today's start without clocks -/
-theorem inv_start {u : Setup} {program : List UInt8} {x : Mc} (boot : Boot image u program x)
+theorem inv_start {u : Setup} {program : List UInt8} {x : Mc} (boot : BootFor MisaOk image u program x)
     (mcycle : x.s.regs.contains .mcycle = true) : Inv x (noClock x) := by
   have boot' := boot_noClock boot
   obtain ⟨a, ⟨body, -⟩, -⟩ := boot.machine
@@ -599,17 +599,17 @@ theorem second [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
     [LocalHooks Restricted.Kernel.window (Restricted.Kernel.window + winSize)]
     (walk : ∀ (v : Driver), v.Good → ∀ u, Walk v u) : Second image := by
   intro v good u program x x' l y _ p fit t run h _ _
-  have starts : TwoStarts image u program (noClock x) (noClock x') :=
-    ⟨boot_noClock t.boot, boot_noClock t.boot', t.regs, t.disk⟩
+  have starts : TwoStartsFor MisaOk image u program (noClock x) (noClock x') :=
+    ⟨boot_noClock t.boot.ok, boot_noClock t.boot'.ok, t.regs, t.disk⟩
   have clocks : ∀ q ∈ clockRegs, (noClock x').s.regs.contains q = true := fun q h => by
     show (((x'.s.regs.insert .mtime 0#64).insert .mcycle 0#64).insert .mip 0#64).contains q = true
     simp only [clockRegs, List.mem_cons, List.not_mem_nil, or_false] at h
     rcases h with rfl | rfl | rfl <;> simp [Std.ExtDHashMap.contains_insert]
   obtain ⟨Q, Q', P, P', first⟩ := start_k (v := v) fit starts
   obtain ⟨w, xw, q, -, iw, run2⟩ := along_real good fit starts.boot P x y l .here
-    (inv_start t.boot t.mcycle) run (arrived_of p h)
+    (inv_start t.boot.ok t.mcycle) run (arrived_of p h)
   obtain ⟨w', xw', q', -, iw', run2'⟩ := drive good fit starts.boot' P' x' .here
-    (inv_start t.boot' t.mcycle')
+    (inv_start t.boot'.ok t.mcycle')
   have goes := after_round good fit starts (walk v good u) clocks p l
     (fun b _ => main_round good fit starts (walk v good u) clocks p b.length b rfl) (first _ _ q q')
     iw iw' run2 h

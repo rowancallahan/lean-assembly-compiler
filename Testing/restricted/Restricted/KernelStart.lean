@@ -122,7 +122,7 @@ theorem mach_raw {s : St} {m : BitVec 64} (h : Mach (noMenv s) m) : Mach s m := 
   exact
     { priv := (back _ (by decide)).symm.trans h.priv
       hart := (back _ (by decide)).symm.trans h.hart
-      misa := (back _ (by decide)).symm.trans h.misa
+      misa := h.misa.of (back _ (by decide)).symm
       mstatus := (back _ (by decide)).symm.trans h.mstatus
       mie0 := h.mie0, mprv := h.mprv, sxl := h.sxl
       mcountinhibit := (back _ (by decide)).symm.trans h.mcountinhibit
@@ -144,7 +144,7 @@ theorem mach_raw {s : St} {m : BitVec 64} (h : Mach (noMenv s) m) : Mach s m := 
         rwa [back _ n] at c }
 
 /-- a boot state is in the order that the kernel's code needs; `menvcfg` plays no part -/
-theorem boot_own {u program} {x : Mc} (b : Boot image u program x) :
+theorem boot_own {u program} {x : Mc} (b : BootFor MisaOk image u program x) :
     ∃ a, Rep (noMenv x.s) a ∧ Own x.s ∧ ∀ i < 64, a.cfg[i]! = 0#8 := by
   obtain ⟨a, r, cfg, _, _⟩ := b.machine
   have back := noMenv_get x.s
@@ -153,7 +153,7 @@ theorem boot_own {u program} {x : Mc} (b : Boot image u program x) :
     ⟨a.pa, (back _ (by decide)).symm.trans r.1.pa⟩, v, (back _ (by decide)).symm.trans h⟩, cfg⟩
 
 /-- of a reset state, up to the call of the disk driver: ten instructions -/
-theorem start_init_gen {v blocks u program} {x : Mc} (b : Boot image u program x)
+theorem start_init_gen {v blocks u program} {x : Mc} (b : BootFor MisaOk image u program x)
     {G : Mc → Prop} (hG : Closed v blocks u x.disk G)
     (done_ : ∀ c, (fun c => AtInit (noMenv x.s) c.s ∧ c.disk = x.disk ∧ c.out = x.out ∧
       c.round = x.round) c → G c) :
@@ -344,7 +344,7 @@ theorem start_init_gen {v blocks u program} {x : Mc} (b : Boot image u program x
     rfl
   · exact (a11.x 1).trans (set_same _ _ _ (by decide))
 
-theorem start_init {v blocks u program} {x : Mc} (b : Boot image u program x) :
+theorem start_init {v blocks u program} {x : Mc} (b : BootFor MisaOk image u program x) :
     Until image v blocks (Good image v blocks u x.disk)
       (fun c => AtInit (noMenv x.s) c.s ∧ c.disk = x.disk ∧ c.out = x.out ∧ c.round = x.round) x :=
   start_init_gen b closed_until (fun c h => .here c h)
@@ -379,7 +379,7 @@ theorem own_after {s t : St} (own : Own s) (csr : ∀ r, r ∉ Proven.xregs → 
   · exact
       { priv := (f .cur_privilege (by decide)).trans h.priv
         hart := (f .hart_state (by decide)).trans h.hart
-        misa := (f .misa (by decide)).trans h.misa
+        misa := h.misa.of (f .misa (by decide))
         mstatus := (f .mstatus (by decide)).trans h.mstatus
         mie0 := h.mie0, mprv := h.mprv, sxl := h.sxl
         mcountinhibit := (f .mcountinhibit (by decide)).trans h.mcountinhibit
@@ -454,7 +454,7 @@ structure AtRun (s0 s : St) : Prop where
 /-- the number of blocks is where `decide` reads it -/
 def Blocks (blocks : UInt64) (s : St) : Prop := Word s.mem 0x80100010 (BitVec.ofNat 64 blocks.toNat)
 
-theorem start_run_gen {v : Driver} {blocks : UInt64} {u program} {x : Mc} (b : Boot image u program x)
+theorem start_run_gen {v : Driver} {blocks : UInt64} {u program} {x : Mc} (b : BootFor MisaOk image u program x)
     {G : Mc → Prop} (hG : Closed v blocks u x.disk G)
     (done_ : ∀ c, (fun c => (AtRun (noMenv x.s) c.s ∧ Blocks blocks c.s) ∧ c.disk = x.disk ∧ c.out = x.out ∧
          c.round = x.round) c → G c) :
@@ -617,7 +617,7 @@ theorem start_run_gen {v : Driver} {blocks : UInt64} {u program} {x : Mc} (b : B
         exact (Nat.mod_eq_of_lt blocks.toNat_lt).symm
       rw [e, Nat.add_sub_cancel_left]
 
-theorem start_run {v : Driver} {blocks : UInt64} {u program} {x : Mc} (b : Boot image u program x) :
+theorem start_run {v : Driver} {blocks : UInt64} {u program} {x : Mc} (b : BootFor MisaOk image u program x) :
     Until image v blocks (Good image v blocks u x.disk)
       (fun c => (AtRun (noMenv x.s) c.s ∧ Blocks blocks c.s) ∧ c.disk = x.disk ∧ c.out = x.out ∧
         c.round = x.round) x :=

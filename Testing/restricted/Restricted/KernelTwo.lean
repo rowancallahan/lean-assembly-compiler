@@ -93,7 +93,7 @@ run that ends, ends at the same place in both (`stop` or `killed`). -/
 theorem round_alike [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
     (v : Driver) (good : v.Good) (u : Setup) (fit : Fits image u) (nano : NanoDoes image)
     (program program' : List UInt8) (x y x' y' : Mc)
-    (b : Boot image u program x) (b' : Boot image u program' x')
+    (b : BootFor MisaOk image u program x) (b' : BootFor MisaOk image u program' x')
     (r : Reach image v u.blocks x y) (r' : Reach image v u.blocks x' y')
     (at_ : atM y.s afterDown) (at' : atM y'.s afterDown)
     (q q' : List UInt64) (hq : q.length = 50) (hq' : q'.length = 50) (own : q.take 32 = q'.take 32)
@@ -111,7 +111,7 @@ theorem round_alike [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
       then perform answers v (m.round - 1) ⟨q, w, m.disk, m.out, false⟩ (decideCall u (callIn q))
       else ⟨q, w, m.disk, m.out, true⟩
   have half : ∀ (q : List UInt64), q.length = 50 → ∀ (program : List UInt8) (x y : Mc),
-      Boot image u program x → Reach image v u.blocks x y → atM y.s afterDown →
+      BootFor MisaOk image u program x → Reach image v u.blocks x y → atM y.s afterDown →
       Holds y.s image.P.toNat (words q) → Holds y.s window w → First image v u.blocks
         (Shows image (if reg y.s 10 = 8 then image.stop else image.killed) y.round (world q y)) y := by
     intro q hq program x y b r at_ regs win

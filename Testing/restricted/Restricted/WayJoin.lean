@@ -120,7 +120,7 @@ structure Entered (t : St) (a : A) (B : Nat) (P lo hi pc0 : BitVec 64) : Prop wh
   rest : ∀ r, Kept r → t.regs.get? r = a.rest r
   priv : t.regs.get? .cur_privilege = some .User
   hart : t.regs.get? .hart_state = some (.HART_ACTIVE ())
-  misa : t.regs.get? .misa = some 0x800000000014112F#64
+  misa : HasMisa t
   mstatus : ∃ m, t.regs.get? .mstatus = some m ∧ _get_Mstatus_MPRV m = 0#1 ∧
     _get_Mstatus_SXL m = 2#2 ∧ _get_Mstatus_FS m = 0#2 ∧ _get_Mstatus_VS m = 0#2
   mideleg : t.regs.get? .mideleg = some 0#64
@@ -318,7 +318,7 @@ theorem box_trip_via [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s
       pa := openPa a.pa lo hi, tlb := tlb, mip := mip, mie := mie,
       minstret := count, mcounteren := cnten, rest := fun r => w.regs.get? r }
   have rep : Rep w a' := by
-    refine ⟨⟨⟨off.1.1, off.2, get _ (by simp [rightsRegs]) _ misa, hms, mie0, mprv0, sxl,
+    refine ⟨⟨⟨off.1.1, off.2, (by obtain ⟨v, e, ok⟩ := misa; exact ⟨v, get _ (by simp [rightsRegs]) _ e, ok⟩), hms, mie0, mprv0, sxl,
       get _ (by simp [rightsRegs]) _ mci, get _ (by simp [rightsRegs]) _ mic,
       held .minstret (by simp), ⟨_, get _ (by simp [rightsRegs]) _ mideleg⟩, held .mip (by simp),
       held .mie (by simp), held .sig_meip (by simp), held .sig_seip (by simp), off.1.2.2,

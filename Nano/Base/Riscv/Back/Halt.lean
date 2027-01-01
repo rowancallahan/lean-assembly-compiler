@@ -15,7 +15,7 @@ theorem fetch_none {s : St} (h : Cfg s) {pc : BitVec 64} (hpc : s.regs.get? .PC 
   obtain ⟨a, b, hp, hx, -⟩ := h.pma
   obtain ⟨pa, hpa⟩ := h.get (r := .pmpaddr_n) (by simp)
   obtain ⟨hal, hlo, hhi⟩ := hok
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.pmpcfg; have := h.htif
+  have := h.priv; obtain ⟨_, misaIs, misaFull⟩ := h.misa; cases (misaFull : _ = _); have := h.mstatus; have := h.pmpcfg; have := h.htif
   have := access0 hal; have := access1 hal; have := aligned_v hal; have := aligned_p hal
   have := in_ram (n := 4) (by decide) hlo hhi
   sail_eval [*, hartSupports, matching_pma_region, matching_pma_region_bits_range, override_PMA, Functions.not]

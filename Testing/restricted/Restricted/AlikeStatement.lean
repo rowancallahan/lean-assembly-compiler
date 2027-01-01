@@ -64,11 +64,12 @@ structure SameEnd (I : Image) (u : Setup) (p : Place) (y y' : Mc) : Prop where
   disk : ∀ b, may u.read b → y.disk b = y'.disk b
 
 /-- two starts that a program with the rights `u` must not be able to tell apart -/
-structure TwoStarts (I : Image) (u : Setup) (program : List UInt8) (x x' : Mc) : Prop where
+structure TwoStartsFor (F : BitVec 64 → Prop) (I : Image) (u : Setup) (program : List UInt8)
+    (x x' : Mc) : Prop where
   /-- each is a machine just after reset, with the system, the same program and the same rights
   loaded (`Boot`, Kernel.lean) -/
-  boot : Boot I u program x
-  boot' : Boot I u program x'
+  boot : BootFor F I u program x
+  boot' : BootFor F I u program x'
   /-- every register has the same value -/
   regs : x.s.regs = x'.s.regs
   /-- the disks hold the same in every block that the program may read -/
@@ -76,7 +77,8 @@ structure TwoStarts (I : Image) (u : Setup) (program : List UInt8) (x x' : Mc) :
 
 /-- THE PROGRAM LEARNS NOTHING. `sys v blocks` is the system's step; for the kernel it is
 `Step I v blocks`. -/
-structure LearnsNothing (I : Image) (sys : Driver → UInt64 → Mc → Mc → Prop) : Prop where
+structure LearnsNothingFor (F : BitVec 64 → Prop) (I : Image)
+    (sys : Driver → UInt64 → Mc → Mc → Prop) : Prop where
   printed : ∀ (v : Driver),
     /- the disk and its driver do as `Driver.Good` says (Box/Interface.lean). Among that: whether
     a read or a write fails does not depend on what the blocks hold. -/
@@ -87,18 +89,33 @@ structure LearnsNothing (I : Image) (sys : Driver → UInt64 → Mc → Mc → P
     /- the rights fit this kernel: the program's memory is the window -/
     Fits I u →
     /- the two starts, above -/
-    TwoStarts I u program x x' →
+    TwoStartsFor F I u program x x' →
     /- `y` is reached from `x` with the log `l`, and `y'` from `x'` with the same log -/
     Ran (sys v u.blocks) x l y → Ran (sys v u.blocks) x' l y' →
     y.out <+: y'.out ∨ y'.out <+: y.out
   ends : ∀ (v : Driver), v.Good → ∀ u program x x' l y y' (p p' : Place), Fits I u →
-    TwoStarts I u program x x' → Ran (sys v u.blocks) x l y → Ran (sys v u.blocks) x' l y' →
+    TwoStartsFor F I u program x x' → Ran (sys v u.blocks) x l y → Ran (sys v u.blocks) x' l y' →
     /- `y` is where a round ends, at `p`, and `y'` at `p'` -/
     atM y.s (p.addr I) → atM y'.s (p'.addr I) →
     p = p' ∧ SameEnd I u p y y'
   both : ∀ (v : Driver), v.Good → ∀ u program x x' l y (p : Place), Fits I u →
-    TwoStarts I u program x x' → Ran (sys v u.blocks) x l y → atM y.s (p.addr I) →
+    TwoStartsFor F I u program x x' → Ran (sys v u.blocks) x l y → atM y.s (p.addr I) →
     ∃ y', Ran (sys v u.blocks) x' l y' ∧ atM y'.s (p.addr I)
+
+/-- two starts of the full processor -/
+abbrev TwoStarts := TwoStartsFor fullMisa
+
+/-- the statement for the full processor -/
+abbrev LearnsNothing := LearnsNothingFor fullMisa
+
+theorem TwoStartsFor.ok {F I u program x x'} (t : TwoStartsFor F I u program x x') :
+    TwoStartsFor MisaOk I u program x x' := ⟨t.boot.ok, t.boot'.ok, t.regs, t.disk⟩
+
+/-- proved for every processor with C, M, S, U: holds for any smaller set `F` -/
+theorem LearnsNothingFor.of {F I sys} (h : LearnsNothingFor MisaOk I sys) : LearnsNothingFor F I sys :=
+  ⟨fun v g u p x x' l y y' f t => h.printed v g u p x x' l y y' f t.ok,
+    fun v g u p x x' l y y' q q' f t => h.ends v g u p x x' l y y' q q' f t.ok,
+    fun v g u p x x' l y q f t => h.both v g u p x x' l y q f t.ok⟩
 
 /-- What is to be proved about the linked kernel. -/
 def Goal : Prop :=

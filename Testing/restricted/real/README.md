@@ -50,18 +50,13 @@ Limits:
     python3 -I real/boot.py OUT       # OUT must not exist
 
 `Boot.lean`: every clause of `Boot` as a line over a dump at the first instruction (`bootLines`),
-and `boot_is`: the lines give `Boot image kernelSetup` of the model state made from the dump.
+and `boot_is`: the lines give `BootFor MisaOk image kernelSetup` of the model state made from the dump.
 
-## Result (QEMU 8.2.2, 2027-01-01): `Boot` is false of the real start
+## Result (QEMU 8.2.2, 2027-01-01): every line of `BootFor MisaOk` is true of the real start
 
-| line | QEMU default CPU | `-cpu rv64,h=false,svadu=false` |
-|---|---|---|
-| `misa = 0x800000000014112F` | false: `0x80000000001411AD` (H on, no B) | false: `0x800000000014112D` (no B) |
-| `menvcfg` has no unnamed bit | true (only bit 61, ADUE) | true |
-
-QEMU 8.2 has no B bit in `misa`, so no run of it meets `Boot`. The start code writes
-`menvcfg = 0` (`kernel.S`), so `Boot` takes the firmware's value. The other 17 lines are true. With `misa` forced in the dump of the pinned CPU all lines
-are true, so nothing else stands between that start and `Boot`.
+On both the default CPU (`misa` 0x80000000001411AD) and `-cpu rv64,h=false,svadu=false`
+(0x800000000014112D). `Boot`, the full processor (0x800000000014112F), is false of both: QEMU 8.2
+has no B. Planted starts are refused: `misa` without U, without C, and six more.
 
 `TwoStarts` asks that all registers be equal in the two starts: `mcycle`, `minstret`, `cycle`,
 `time`, `instret` differ between two runs. Every other register that the stub shows, and the 32 MiB

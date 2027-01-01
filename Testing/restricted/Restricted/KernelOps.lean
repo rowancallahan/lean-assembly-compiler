@@ -52,7 +52,7 @@ theorem exec_jal {u : St} {m} (h : Mach u m) (i : BitVec 21) (rd : BitVec 5) (pc
     (al : (pc + sign_extend (m := 64) i).toNat % 4 = 0) :
     execute (.Make_instruction_J (.JAL (i, reg rd))) u = .ok (.Retire_Success ())
       { u with regs := xset (u.regs.insert .nextPC (pc + sign_extend (m := 64) i)) rd.toFin np } := by
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
+  have := h.priv; obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := h.misa; have := h.mstatus; have := h.mseccfg
   have hx := h.xs
   have a0 := Proven.access0 al; have a1 := Proven.access1 al
   unfold reg
@@ -66,7 +66,7 @@ theorem exec_jalr_link {u : St} {m} (h : Mach u m) (i : BitVec 12) (rs1 rd : Bit
     (al : to_.toNat % 4 = 0) (hnp : u.regs.get? .nextPC = some np) :
     execute (.Make_instruction_J (.JALR (i, reg rs1, reg rd))) u = .ok (.Retire_Success ())
       { u with regs := xset (u.regs.insert .nextPC to_) rd.toFin np } := by
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
+  have := h.priv; obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := h.misa; have := h.mstatus; have := h.mseccfg
   have hx := h.xs
   have e : Sail.BitVec.update to_ 0 0#1 = to_ := Proven.update0_even to_ (by omega)
   unfold reg
@@ -90,7 +90,7 @@ theorem exec_branch {u : St} {m} (h : Mach u m) (i : BitVec 13) (r2 r1 : BitVec 
     execute (.Make_instruction_B (.BTYPE (i, reg r2, reg r1, op))) u = .ok (.Retire_Success ())
       (if taken op (xval u.regs r1.toFin) (xval u.regs r2.toFin)
        then { u with regs := u.regs.insert .nextPC (pc + sign_extend (m := 64) i) } else u) := by
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
+  have := h.priv; obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := h.misa; have := h.mstatus; have := h.mseccfg
   have hx := h.xs
   have a0 := Proven.access0 al; have a1 := Proven.access1 al
   unfold reg
@@ -136,7 +136,7 @@ theorem exec_lbu {u : St} {m} (h : Mach u m) (imm : BitVec 12) (r1 rd : BitVec 5
     simp only [Proven.pm_transform_PA_0, Proven.bits_of_virtaddr_mk, Proven.zero_extend_64,
       Proven.bits_of_physaddr_mk, Proven.addInt_zero]
     exact d.pmp u rfl rfl
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mprv; have := h.pma
+  have := h.priv; obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := h.misa; have := h.mstatus; have := h.mprv; have := h.pma
   have := h.htif; have := h.mseccfg
   have hx := h.xs
   unfold reg
@@ -166,7 +166,7 @@ theorem exec_sb {u : St} {m} (h : Mach u m) (imm : BitVec 12) (r2 r1 : BitVec 5)
     simp only [Proven.pm_transform_PA_0, Proven.bits_of_virtaddr_mk, Proven.zero_extend_64,
       Proven.bits_of_physaddr_mk, Proven.addInt_zero]
     exact d.pmp u rfl rfl
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mprv; have := h.pma
+  have := h.priv; obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := h.misa; have := h.mstatus; have := h.mprv; have := h.pma
   have := h.htif; have := h.mseccfg
   have hx := h.xs
   unfold reg
@@ -181,13 +181,13 @@ theorem exec_csrr_mhartid {u : St} {m} (h : Mach u m) (rd : BitVec 5) (v : BitVe
     (hv : u.regs.get? .mhartid = some v) :
     execute (.Make_instruction_C (.CSRReg (0xF14#12, reg 0#5, reg rd, .CSRRS))) u =
       .ok (.Retire_Success ()) { u with regs := xset u.regs rd.toFin v } := by
-  have := h.priv; have := h.misa; have := h.mstatus
+  have := h.priv; obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := h.misa; have := h.mstatus
   have hx := h.xs
   unfold reg; op_eval
 
 theorem exec_fencei {u : St} {m} (h : Mach u m) (i : BitVec 12) (r1 rd : BitVec 5) :
     execute (.Make_instruction_F (.FENCEI (i, reg r1, reg rd))) u = .ok (.Retire_Success ()) u := by
-  have := h.priv; have := h.misa; have := h.mstatus
+  have := h.priv; obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := h.misa; have := h.mstatus
   have hx := h.xs
   unfold reg; op_eval
 
@@ -197,7 +197,7 @@ theorem exec_csrr_pmpcfg {u : St} {m} (h : Mach u m) (rd : BitVec 5) (csr : BitV
     (off : u.regs.get? .pmpcfg_n = some (Vector.replicate 64 0#8)) :
     execute (.Make_instruction_C (.CSRReg (csr, reg 0#5, reg rd, .CSRRS))) u =
       .ok (.Retire_Success ()) { u with regs := xset u.regs rd.toFin 0#64 } := by
-  have := h.priv; have := h.misa; have := h.mstatus
+  have := h.priv; obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := h.misa; have := h.mstatus
   have hx := h.xs
   rcases hc with rfl | rfl <;> (unfold reg; op_eval)
 
@@ -226,7 +226,7 @@ theorem exec_sw_exit {u : St} {m} (h : Mach u m) (imm : BitVec 12) (r2 r1 : BitV
     simp only [Proven.pm_transform_PA_0, Proven.bits_of_virtaddr_mk, Proven.zero_extend_64,
       Proven.bits_of_physaddr_mk, Proven.addInt_zero]
     exact free u rfl rfl
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mprv; have := h.pma
+  have := h.priv; obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := h.misa; have := h.mstatus; have := h.mprv; have := h.pma
   have := h.htif; have := h.mseccfg
   have hx := h.xs
   unfold reg
@@ -244,7 +244,7 @@ theorem exec_sw_exit {u : St} {m} (h : Mach u m) (imm : BitVec 12) (r2 r1 : BitV
 theorem exec_csrw_minstret {u : St} {m} (h : Mach u m) :
     execute (csrw 0xB02#12 0#5) u = .ok (.Retire_Success ())
       { u with regs := (u.regs.insert .minstret 0#64).insert .minstret_increment false } := by
-  have := h.priv; have := h.misa; have := h.mstatus
+  have := h.priv; obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := h.misa; have := h.mstatus
   have hx := h.xs
   obtain ⟨r, hr⟩ := h.minstret
   csr_eval
@@ -260,14 +260,14 @@ theorem exec_csrw_minstret {u : St} {m} (h : Mach u m) :
 theorem exec_csrw_mcause {u : St} {m} (h : Mach u m) :
     execute (csrw 0x342#12 0#5) u = .ok (.Retire_Success ())
       { u with regs := u.regs.insert .mcause 0#64 } := by
-  have := h.priv; have := h.misa; have := h.mstatus
+  have := h.priv; obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := h.misa; have := h.mstatus
   have hx := h.xs
   csr_run
 
 theorem exec_csrw_mtval {u : St} {m} (h : Mach u m) :
     execute (csrw 0x343#12 0#5) u = .ok (.Retire_Success ())
       { u with regs := u.regs.insert .mtval 0#64 } := by
-  have := h.priv; have := h.misa; have := h.mstatus
+  have := h.priv; obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := h.misa; have := h.mstatus
   have hx := h.xs
   csr_run
 

@@ -41,7 +41,7 @@ theorem Kept.up {r : Register} (k : Kept r) : r ∉ upWrites := fun h => by
 to the end), and there the registers that the system never writes are what they were. -/
 theorem trap_to_start [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
     (v : Driver) (good : v.Good) (u : Setup) (program : List UInt8) (x y : Mc)
-    (fit : Fits image u) (nano : NanoDoes image) (b : Boot image u program x)
+    (fit : Fits image u) (nano : NanoDoes image) (b : BootFor MisaOk image u program x)
     (r : Reach image v u.blocks x y) (at_ : atM y.s afterDown) :
     Until image v u.blocks (Good image v u.blocks u x.disk)
       (fun z => (InUser u x.disk z ∨ atM z.s image.stop ∨ atM z.s image.killed) ∧
@@ -70,7 +70,7 @@ theorem trap_to_start [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
 are as at reset. -/
 theorem boot_to_start [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
     (v : Driver) (u : Setup) (program : List UInt8) (x : Mc) (fit : Fits image u)
-    (b : Boot image u program x) :
+    (b : BootFor MisaOk image u program x) :
     Until image v u.blocks (Good image v u.blocks u x.disk)
       (fun z => InUser u x.disk z ∧ ∀ q, Kept q → z.s.regs.get? q = x.s.regs.get? q) x := by
   refine (start_run b).then_ fun c h => ?_
@@ -96,7 +96,7 @@ open Box
 the same registers at the top of the loop, but for `scratch`. -/
 theorem round_regs [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
     (v : Driver) (good : v.Good) (u : Setup) (program : List UInt8) (x y : Mc)
-    (fit : Fits image u) (nano : NanoDoes image) (b : Boot image u program x)
+    (fit : Fits image u) (nano : NanoDoes image) (b : BootFor MisaOk image u program x)
     (r : Reach image v u.blocks x y) (at_ : atM y.s afterDown) :
     First image v u.blocks (fun z => atM z.s image.run →
       (∀ q, q ∉ roundWrites → z.s.regs.get? q = y.s.regs.get? q) ∧

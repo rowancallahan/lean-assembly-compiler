@@ -13,8 +13,8 @@ variable [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
 theorem logged : Logged image :=
   ⟨fun _ _ _ boot => boot_noClock boot,
    fun v good u program x l y fit boot mcycle r =>
-     logged_down v good u program x l y fit boot mcycle r,
-   fun v good u program x l y fit boot r => logged_here v good u program x l y fit boot r⟩
+     logged_down v good u program x l y fit boot.ok mcycle r,
+   fun v good u program x l y fit boot r => logged_here v good u program x l y fit boot.ok r⟩
 
 /-- on the moving-clock machine: what is shown, and where a round ends, do not depend on what the
 program may not read. No assumption but the ones `learns` has. NOT that the second run exists. -/

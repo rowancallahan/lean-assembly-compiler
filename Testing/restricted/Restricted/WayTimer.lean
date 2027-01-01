@@ -22,13 +22,14 @@ theorem bit7 (x : BitVec 64) (h : _get_Minterrupts_MTI x = 1#1) : x.getLsbD 7 = 
 
 theorem timer_dispatch (t : St) (ip mi : BitVec 64) (mti : ip.getLsbD 7 = true) (mte : mi.getLsbD 7 = true)
     (priv : t.regs.get? .cur_privilege = some .User)
-    (misa : t.regs.get? .misa = some 0x800000000014112F#64)
+    (misa : HasMisa t)
     (mideleg : t.regs.get? .mideleg = some 0#64)
     (mip : t.regs.get? .mip = some ip) (mie : t.regs.get? .mie = some mi)
     (meip : ∃ b, t.regs.get? .sig_meip = some b) (seip : ∃ b, t.regs.get? .sig_seip = some b)
     (mstatus : ∃ m, t.regs.get? .mstatus = some m) :
     ∃ i, dispatchInterrupt .User t = .ok (some (i, .Machine)) t := by
   obtain ⟨a, ha⟩ := meip; obtain ⟨b, hb⟩ := seip; obtain ⟨m, hm⟩ := mstatus
+  obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := misa
   have ne : (Mk_Minterrupts (ip ||| _update_Minterrupts_SEI (_update_Minterrupts_MEI (0#64) a) b) &&&
       (mi &&& 18446744073709551615#64) != zeros (n := 64)) = true := by
     rw [bne_iff_ne]
@@ -61,7 +62,7 @@ theorem timer_step (t : St) (ip mi ms pc vec : BitVec 64)
     (mti : ip.getLsbD 7 = true) (mte : mi.getLsbD 7 = true)
     (priv : t.regs.get? .cur_privilege = some .User)
     (hart : t.regs.get? .hart_state = some (.HART_ACTIVE ()))
-    (misa : t.regs.get? .misa = some 0x800000000014112F#64)
+    (misa : HasMisa t)
     (mstatus : t.regs.get? .mstatus = some ms)
     (mideleg : t.regs.get? .mideleg = some 0#64)
     (mip : t.regs.get? .mip = some ip) (mie : t.regs.get? .mie = some mi)
@@ -77,7 +78,7 @@ theorem timer_step (t : St) (ip mi ms pc vec : BitVec 64)
   obtain ⟨r, hr⟩ := ret; obtain ⟨c, hc⟩ := mcause; obtain ⟨tv, htv⟩ := mtval
   obtain ⟨ep, hep⟩ := mepc; obtain ⟨np, hnp⟩ := next; obtain ⟨el, hel⟩ := elp
   have d : ∀ u : St, u.regs.get? .cur_privilege = some .User →
-      u.regs.get? .misa = some 0x800000000014112F#64 → u.regs.get? .mideleg = some 0#64 →
+      HasMisa u → u.regs.get? .mideleg = some 0#64 →
       u.regs.get? .mip = some ip → u.regs.get? .mie = some mi →
       (∃ b, u.regs.get? .sig_meip = some b) → (∃ b, u.regs.get? .sig_seip = some b) →
       (∃ m, u.regs.get? .mstatus = some m) →
@@ -86,8 +87,8 @@ theorem timer_step (t : St) (ip mi ms pc vec : BitVec 64)
   have h1 : ∃ i, dispatchInterrupt .User
       { t with regs := t.regs.insert .minstret_increment true } =
         .ok (some (i, .Machine)) { t with regs := t.regs.insert .minstret_increment true } := by
-    refine d _ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ <;>
-      simp [Std.ExtDHashMap.get?_insert, priv, misa, mideleg, mip, mie, meip, seip, mstatus]
+    refine d _ ?_ (misa.of (by simp [Std.ExtDHashMap.get?_insert])) ?_ ?_ ?_ ?_ ?_ ?_ <;>
+      simp [Std.ExtDHashMap.get?_insert, priv, mideleg, mip, mie, meip, seip, mstatus]
   obtain ⟨i, hi⟩ := h1
   refine ⟨?w, ?run, ?facts⟩
   case run =>

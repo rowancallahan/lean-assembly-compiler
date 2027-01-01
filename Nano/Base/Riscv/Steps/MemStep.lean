@@ -81,7 +81,7 @@ elab "mem_word" : tactic => withMainContext do
   let ty ← instantiateMVars (← (← getMainGoal).getType)
   let .app _ (.lam _ _ body _) := ty | throwError "mem_word: expected ∃ s', Next s s' .."
   let args := body.getAppArgs
-  unless body.isAppOfArity ``Next 6 do throwError "mem_word: expected ∃ s', Next s s' .."
+  unless body.isAppOfArity ``Next 7 do throwError "mem_word: expected ∃ s', Next s s' .."
   let s := args[0]!
   let fn (e : Expr) : TacticM Term := do
     if e.hasLooseBVars then throwError "mem_word: {e} mentions s'"
@@ -97,7 +97,7 @@ elab "mem_word" : tactic => withMainContext do
   let q ← Term.exprToSyntax (← mkLambdaFVars #[s] qBody)
   let hq ← Term.exprToSyntax qPf
   let sT ← Term.exprToSyntax s
-  evalTactic (← `(tactic| refine Proven.next_of (s := $sT) (npc := $npc) (v := $v) (mem := $mem)
+  evalTactic (← `(tactic| refine Proven.next_of (Mi := _) (s := $sT) (npc := $npc) (v := $v) (mem := $mem)
     (Q := $q) ?_ $(mkIdent `h) $(mkIdent `hpc) $(mkIdent `hi) $hq
     (by set_option linter.unnecessarySimpa false in simpa using $hq) ?_ ?_ ?_))
   evalTactic (← `(tactic| mem_word_core))

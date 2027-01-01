@@ -14,7 +14,7 @@ open Proven Proven.Top.Alloc
 
 
 /-- the observed value of an integer register of a configured state -/
-theorem obs_reg {s : St} (h : Cfg s) : ∀ (j : Fin 32), j ≠ 0 →
+theorem obs_reg {F : BitVec 64 → Prop} [Cms F] {s : St} (h : CfgFor F s) : ∀ (j : Fin 32), j ≠ 0 →
     (riscvObserve s).register j.val = UInt64.ofBitVec (getX s j)
   | ⟨0, _⟩, hj => absurd rfl hj
   | ⟨1, _⟩, _ => by simp [riscvObserve, riscvRegister, h.x1]

@@ -148,7 +148,7 @@ theorem csrw_mcounteren_same (r : BitVec 5) (o : Rd E r.toFin) (hz : xval u.regs
       execute (csrw 0x306#12 r) w = .ok (.Retire_Success ()) { w with regs := w.regs.insert .mcounteren x } := by
     refine ⟨?x, fun w hw hr hq => ?run⟩
     case run =>
-      have := hw.priv; have := hw.misa; have := hw.mstatus
+      have := hw.priv; obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := hw.misa; have := hw.mstatus
       have hx := hw.xs
       have hzw : xval w.regs r.toFin = 0#64 := hr.trans hz
       have hwv : w.regs.get? .mcounteren = some v := (hq .mcounteren (by decide)).trans hv
@@ -167,7 +167,7 @@ theorem csrw_mie_same (r : BitVec 5) (o : Rd E r.toFin) (hz : xval u.regs r.toFi
       execute (csrw 0x304#12 r) w = .ok (.Retire_Success ()) { w with regs := w.regs.insert .mie x } := by
     refine ⟨?x, fun w hw hr hq => ?run⟩
     case run =>
-      have := hw.priv; have := hw.misa; have := hw.mstatus
+      have := hw.priv; obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := hw.misa; have := hw.mstatus
       have hx := hw.xs
       have hzw : xval w.regs r.toFin = 128#64 := hr.trans hz
       have hwv : w.regs.get? .mie = some v := (hq .mie (by decide)).trans hv
@@ -184,7 +184,7 @@ theorem csrw_mstatus_same (r : BitVec 5) (o : Rd E r.toFin) (hz : xval u.regs r.
       execute (csrw 0x300#12 r) w = .ok (.Retire_Success ()) { w with regs := w.regs.insert .mstatus x } := by
     refine ⟨?x, fun w hw hr hq => ?run⟩
     case run =>
-      have := hw.priv; have := hw.misa; have := hw.mstatus
+      have := hw.priv; obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := hw.misa; have := hw.mstatus
       have hx := hw.xs
       have hzw : xval w.regs r.toFin = 0#64 := hr.trans hz
       clear hq
@@ -203,7 +203,7 @@ theorem csrw_senvcfg_same (r : BitVec 5) (o : Rd E r.toFin) (hz : xval u.regs r.
       execute (csrw 0x10a#12 r) w = .ok (.Retire_Success ()) { w with regs := w.regs.insert .senvcfg x } := by
     refine ⟨?x, fun w hw hr hq => ?run⟩
     case run =>
-      have := hw.priv; have := hw.misa; have := hw.mstatus
+      have := hw.priv; obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := hw.misa; have := hw.mstatus
       have hx := hw.xs
       have hzw : xval w.regs r.toFin = 0#64 := hr.trans hz
       have hwv : w.regs.get? .senvcfg = some v := (hq .senvcfg (by decide)).trans hv
@@ -230,7 +230,7 @@ theorem cli_same (mpp : _get_Mstatus_MPP (m &&& 18446744073709551607#64) ≠ 2#2
         .ok (.Retire_Success ()) { w with regs := w.regs.insert .mstatus x } := by
     refine ⟨?x, fun w h => ?run⟩
     case run =>
-      have := h.priv; have := h.misa; have := h.mstatus
+      have := h.priv; obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := h.misa; have := h.mstatus
       have hx := h.xs
       have priv := fun (b : BitVec 2) => nominal (b := b) h.misa
       have whole : ∀ x : BitVec 64, Sail.BitVec.extractLsb x (↑Functions.xlen - 1 : Int).toNat 0 = x :=
@@ -258,8 +258,8 @@ theorem mret_both [SilentCancel] (e : BitVec 64) (mpp : _get_Mstatus_MPP m = 0#2
   have he' := (a.fixed sub .mepc (by decide)).trans he
   have menv' := (a.fixed sub .menvcfg (by decide)).trans menv
   have senv' := (a.fixed sub .senvcfg (by decide)).trans senv
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
-  have := h'.priv; have := h'.misa; have := h'.mstatus; have := h'.mseccfg
+  have := h.priv; obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := h.misa; have := h.mstatus; have := h.mseccfg
+  have := h'.priv; obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := h'.misa; have := h'.mstatus; have := h'.mseccfg
   have hc := SilentCancel.cancel
   have pp : _get_Mstatus_MPP (Sail.BitVec.updateSubrange (Sail.BitVec.updateSubrange m 3 3
       (_get_Mstatus_MPIE m)) 7 7 1#1) = 0#2 := by

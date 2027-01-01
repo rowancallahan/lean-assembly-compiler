@@ -42,7 +42,7 @@ structure Ready2 (u : Setup) (z z' : Mc) : Prop where
 
 /-- A (proved in AlikeFirst.lean). From two starts, both first starts of the program agree. -/
 def FirstStart : Prop :=
-  ∀ (v : Driver), v.Good → ∀ u program x x' t t', Fits image u → TwoStarts image u program x x' →
+  ∀ (v : Driver), v.Good → ∀ u program x x' t t', Fits image u → TwoStartsFor MisaOk image u program x x' →
     Sys image v u.blocks x t → User t.s → Sys image v u.blocks x' t' → User t'.s →
     Started u t t'
 
@@ -96,7 +96,7 @@ theorem top_regs {u : Setup} {w w' y y' z z' : St}
 /-- C (proved in AlikeNext.lean). From the top of the loop, ready, both next starts agree. -/
 def NextStart : Prop :=
   ∀ (v : Driver), v.Good → ∀ u program x x' z z' t t', Fits image u →
-    TwoStarts image u program x x' →
+    TwoStartsFor MisaOk image u program x x' →
     Reach image v u.blocks x z → Reach image v u.blocks x' z' → Ready2 u z z' →
     Top u x.disk z → Top u x'.disk z' →
     Sys image v u.blocks z t → User t.s → Sys image v u.blocks z' t' → User t'.s →

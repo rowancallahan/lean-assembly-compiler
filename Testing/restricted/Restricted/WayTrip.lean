@@ -243,7 +243,7 @@ theorem down_via [SilentCancel] {s : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec
       (t.regs.get? .pmpcfg_n = some (openCfg8 a.cfg) ∧
         t.regs.get? .pmpaddr_n = some (openPa a.pa lo hi) ∧
         t.regs.get? .menvcfg = some 0#64 ∧ t.regs.get? .mseccfg = some 0#64 ∧
-        t.regs.get? .misa = some 0x800000000014112F#64 ∧
+        HasMisa t ∧
         t.regs.get? .htif_tohost_base = some none ∧
         (∃ ip, t.regs.get? .mip = some ip ∧ _get_Minterrupts_MTI ip
           = bool_to_bit (zopz0zIzJ_u (a.mtime + a.x 13) a.mtime)) ∧
@@ -376,7 +376,7 @@ theorem down_via [SilentCancel] {s : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec
     ⟨get _ _ (by simp) body.mach.mcountinhibit, get _ _ (by simp) body.mach.minstretcfg,
       get _ _ (by simp) body.mach.pma⟩,
     ⟨cfg, pa, get _ _ (by simp) body.menvcfg, get _ _ (by simp) body.mach.mseccfg,
-      get _ _ (by simp) body.mach.misa, htif,
+      (by obtain ⟨v, e, ok⟩ := body.mach.misa; exact ⟨v, get _ _ (by simp) e, ok⟩), htif,
       ⟨ip, get _ _ (by simp) (by rw [body.mip, n8]), by rw [n5] at qp; simp only [x5_13] at qp; exact qp.1⟩,
       ⟨mi, get _ _ (by simp) (by rw [body.mie, n8]), qi.1,
         fun z => qi.2.1 (by rw [n4]; exact z)⟩,
@@ -491,7 +491,7 @@ theorem down_ok [SilentCancel] {s : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec 
       (t.regs.get? .pmpcfg_n = some (openCfg8 a.cfg) ∧
         t.regs.get? .pmpaddr_n = some (openPa a.pa lo hi) ∧
         t.regs.get? .menvcfg = some 0#64 ∧ t.regs.get? .mseccfg = some 0#64 ∧
-        t.regs.get? .misa = some 0x800000000014112F#64 ∧
+        HasMisa t ∧
         t.regs.get? .htif_tohost_base = some none ∧
         (∃ ip, t.regs.get? .mip = some ip ∧ _get_Minterrupts_MTI ip
           = bool_to_bit (zopz0zIzJ_u (a.mtime + a.x 13) a.mtime)) ∧

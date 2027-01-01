@@ -27,6 +27,12 @@ Not promised: that the disk ever succeeds, or how long anything takes.
 `DOPPIO=.../checker/bin/doppio second/check.sh Restricted.Kernel.safety Restricted.Kernel.serves ...`
 (about 2 min after `lake build`). See the head of `second/check.sh` for what a yes does not say.
 
+## QEMU's processor (Link/Qemu.lean)
+The same promises for any `misa` with C, M, S, U and 64-bit (`MisaOk`); `Link/SameMeaning.lean`
+proves the full processor's assumptions mean what they did. Not yet there: the moving-clock
+theorems (Clock/) for `MisaOk`. QEMU's clock moves, so the QEMU statements speak of a machine
+that QEMU is not.
+
 ## The pieces below them: one stay in User mode
 
 Model: the Sail RV64 model the repository pins (`../deps/sail-riscv-lean-435`). Not edited.

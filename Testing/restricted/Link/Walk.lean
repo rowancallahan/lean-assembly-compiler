@@ -39,7 +39,7 @@ theorem goes_straight : ∀ k, k < 77 → (boxInstr[k]?.map straight) = some tru
 section
 variable [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {v : Driver} (good : v.Good)
   {u : Setup} {program : List UInt8} {m0 : Mc} (fit : Fits image u)
-  (boot : Boot image u program m0) (clocks : ∀ q ∈ clockRegs, m0.s.regs.contains q = true)
+  (boot : BootFor MisaOk image u program m0) (clocks : ∀ q ∈ clockRegs, m0.s.regs.contains q = true)
 include good fit boot
 
 /-- no step of today's machine loses a register -/

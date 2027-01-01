@@ -159,8 +159,14 @@ def regs0 : List UInt64 :=
 /-- `s` with `menvcfg` 0, as it is after the system's start code -/
 def noMenv (s : St) : St := { s with regs := s.regs.insert .menvcfg 0#64 }
 
-/-- the state after a reset, with the system and a program loaded -/
-structure Boot (I : Image) (u : Setup) (program : List UInt8) (x : Mc) : Prop where
+/-- the full processor: the one `misa` value with every extension this code may use -/
+def fullMisa (misa : BitVec 64) : Prop := misa = 0x800000000014112F#64
+
+/-- the state after a reset, with the system and a program loaded, on a processor whose `misa`
+is in `F`. Whatever `F` is, `machine` asks `MisaOk`. -/
+structure BootFor (F : BitVec 64 → Prop) (I : Image) (u : Setup) (program : List UInt8) (x : Mc) :
+    Prop where
+  misa : ∃ misa, x.s.regs.get? .misa = some misa ∧ F misa
   /-- `menvcfg` is the firmware's: any value of its named fields. The system writes 0 itself. -/
   menv : ∃ o, x.s.regs.get? .menvcfg = some o ∧ o &&& menvWpri = 0#64
   /-- Machine mode, the registers that box.S needs are there (`Rep`), MPP a legal mode. The bits
@@ -178,11 +184,21 @@ structure Boot (I : Image) (u : Setup) (program : List UInt8) (x : Mc) : Prop wh
   /-- the memory that the kernel uses is there -/
   ram : Present x.s 0x80000000 0x82000000
 
+/-- the state after a reset of the full processor, with the system and a program loaded -/
+abbrev Boot := BootFor fullMisa
+
 theorem noMenv_get (s : St) (q : Register) (h : Register.menvcfg ≠ q) :
     (noMenv s).regs.get? q = s.regs.get? q := get_put _ _ _ _ h
 
+/-- every such start is one of a processor with C, M, S, U: `Rep` asks it already -/
+theorem BootFor.ok {F I u program} {x : Mc} (b : BootFor F I u program x) :
+    BootFor MisaOk I u program x := by
+  obtain ⟨a, r, _⟩ := b.machine
+  have m : HasMisa x.s := r.1.mach.misa.of (noMenv_get x.s .misa (by decide)).symm
+  exact { b with misa := m }
+
 /-- a register that is there after the start code's write was there at reset -/
-theorem Boot.has {I u program} {x : Mc} (b : Boot I u program x) (r : Register)
+theorem BootFor.has {F I u program} {x : Mc} (b : BootFor F I u program x) (r : Register)
     (c : (noMenv x.s).regs.contains r = true) : x.s.regs.contains r = true := by
   by_cases h : Register.menvcfg = r
   · subst h

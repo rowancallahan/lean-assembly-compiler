@@ -47,8 +47,9 @@ structure LayRv.Ok (K : LayRv) : Prop where
   obh : K.ob + K.ol ≤ 0x100000000
   oc : K.ob + K.ol ≤ K.base ∨ K.base + 4 * K.W.length ≤ K.ob
 
-structure RelW (K : LayRv) (p : Nat × CallProbe.St) (t : Proven.St) : Prop where
-  cfg : Proven.Cfg t
+structure RelW (K : LayRv) (p : Nat × CallProbe.St) (t : Proven.St)
+    (F : BitVec 64 → Prop := Proven.fullMisa) : Prop where
+  cfg : Proven.CfgFor F t
   pc : t.regs.get? .PC = some (BitVec.ofNat 64 (K.base + 4 * p.1))
   code : ∀ i (h : i < K.W.length), instrAt t (BitVec.ofNat 64 (K.base + 4 * i)) (BitVec.ofNat 32 K.W[i])
   x0 : p.2.x 0 = 0
@@ -60,7 +61,9 @@ structure RelW (K : LayRv) (p : Nat × CallProbe.St) (t : Proven.St) : Prop wher
   bw : ∀ a, io K a → t.mem[a]? = some ((p.2.m (a - a % 8)).toBitVec.extractLsb' (8 * (a % 8)) 8)
   fr : ∀ a, ¬ wok K (a - a % 8) → ¬ outB K a → t.mem[a]? = K.m0 a
 
-theorem RelW.w4 {K : LayRv} {p : Nat × CallProbe.St} {t : Proven.St} (hR : RelW K p t) (n : Nat) : p.2.lo n = 4 * n := by
+variable {Mi : BitVec 64 → Prop} [Cms Mi]
+
+theorem RelW.w4 {K : LayRv} {p : Nat × CallProbe.St} {t : Proven.St} (hR : RelW K p t Mi) (n : Nat) : p.2.lo n = 4 * n := by
   rw [CallProbe.St.lo_lin hR.ww]
 
 theorem pcOKW {K : LayRv} (hK : K.Ok) {pc : Nat} (h : pc < K.W.length) : pcOK (BitVec.ofNat 64 (K.base + 4 * pc)) := by
@@ -68,16 +71,16 @@ theorem pcOKW {K : LayRv} (hK : K.Ok) {pc : Nat} (h : pc < K.W.length) : pcOK (B
   have hlt : K.base + 4 * pc < 2 ^ 64 := by omega
   simp only [pcOK, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt]; omega
 
-theorem codeW {K : LayRv} {p : Nat × CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K p t) {w : Nat}
+theorem codeW {K : LayRv} {p : Nat × CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K p t Mi) {w : Nat}
     (hC : K.W[p.1]? = some w) :
     instrAt t (BitVec.ofNat 64 (K.base + 4 * p.1)) (BitVec.ofNat 32 w) ∧ pcOK (BitVec.ofNat 64 (K.base + 4 * p.1)) := by
   obtain ⟨h1, h2⟩ := List.getElem?_eq_some_iff.1 hC
   exact ⟨h2 ▸ hR.code _ h1, pcOKW hK h1⟩
 
 /-- a retired instruction that writes `rd` (J's `wr`) and steps the pc -/
-theorem rel_regW {K : LayRv} {pc : Nat} {s : CallProbe.St} {t t' : Proven.St} (hR : RelW K (pc, s) t) (rd : Fin 32)
-    (v : UInt64) (hN : Next t t' (BitVec.ofNat 64 (K.base + 4 * pc) + 4) rd v.toBitVec t.mem) :
-    RelW K (pc + 1, CallProbe.wr s rd.val v) t' where
+theorem rel_regW {K : LayRv} {pc : Nat} {s : CallProbe.St} {t t' : Proven.St} (hR : RelW K (pc, s) t Mi) (rd : Fin 32)
+    (v : UInt64) (hN : Next (F := Mi) t t' (BitVec.ofNat 64 (K.base + 4 * pc) + 4) rd v.toBitVec t.mem) :
+    RelW K (pc + 1, CallProbe.wr s rd.val v) t' Mi where
   cfg := hN.cfg
   bb := by rw [CallProbe.wr_b]; exact hR.bb
   ww := by rw [CallProbe.wr_w]; exact hR.ww
@@ -115,11 +118,11 @@ theorem addi_val (b : UInt64) (imm : Int) (h0 : 0 ≤ (b.toNat : Int) + imm) (h1
   omega
 
 /-- **addi** -/
-theorem sim_addi {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K (pc, s) t)
+theorem sim_addi {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K (pc, s) t Mi)
     {rd a : Nat} {imm : Int} (hC : K.W[pc]? = some (I.i .addi rd a imm).enc) (hrd : rd < 32) (ha : a < 32)
     (hi1 : -2048 ≤ imm) (hi2 : imm < 2048)
     (h0 : 0 ≤ ((s.x a).toNat : Int) + imm) (h1 : ((s.x a).toNat : Int) + imm < 2 ^ 64) :
-    ∃ t', Retires t t' ∧ RelW K (pc + 1, CallProbe.wr s rd (UInt64.ofNat (CallProbe.ea (s.x a) imm))) t' := by
+    ∃ t', Retires t t' ∧ RelW K (pc + 1, CallProbe.wr s rd (UInt64.ofNat (CallProbe.ea (s.x a) imm))) t' Mi := by
   obtain ⟨hi, hok⟩ := codeW hK hR hC
   let RD : Fin 32 := ⟨rd, hrd⟩
   let A : Fin 32 := ⟨a, ha⟩
@@ -132,18 +135,18 @@ theorem sim_addi {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK :
   exact ⟨t', hN.ret, rel_regW hR RD _ hN⟩
 
 /-- the hardware effective address is J's `ea` when it does not wrap -/
-theorem eaW {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hR : RelW K (pc, s) t) (A : Fin 32) (off : Int)
+theorem eaW {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hR : RelW K (pc, s) t Mi) (A : Fin 32) (off : Int)
     (h1 : -2048 ≤ off) (h2 : off < 2048) (h0 : 0 ≤ ((s.x A.val).toNat : Int) + off)
     (hl : ((s.x A.val).toNat : Int) + off < 2 ^ 64) :
     getX t A + (BitVec.ofNat 12 (bits off 12)).signExtend 64 = BitVec.ofNat 64 (CallProbe.ea (s.x A.val) off) := by
   rw [hR.x A, sext_bits off h1 h2, ← UInt64.toBitVec_add, ← addi_val _ _ h0 hl]; rfl
 
 /-- **ld** (the address is a work cell) -/
-theorem sim_ld {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K (pc, s) t)
+theorem sim_ld {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K (pc, s) t Mi)
     {rd a : Nat} {off : Int} (hC : K.W[pc]? = some (I.ld rd a off).enc) (hrd : rd < 32) (ha : a < 32)
     (hi1 : -2048 ≤ off) (hi2 : off < 2048) (h0 : 0 ≤ ((s.x a).toNat : Int) + off)
     (hw : wok K (CallProbe.ea (s.x a) off)) :
-    ∃ t', Retires t t' ∧ RelW K (pc + 1, CallProbe.wr s rd (s.m (CallProbe.ea (s.x a) off))) t' := by
+    ∃ t', Retires t t' ∧ RelW K (pc + 1, CallProbe.wr s rd (s.m (CallProbe.ea (s.x a) off))) t' Mi := by
   obtain ⟨hi, hok⟩ := codeW hK hR hC
   let RD : Fin 32 := ⟨rd, hrd⟩
   let A : Fin 32 := ⟨a, ha⟩
@@ -163,12 +166,12 @@ theorem sim_ld {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K
   exact ⟨t', hN.ret, rel_regW hR RD _ hN⟩
 
 /-- **sd** (the address is a work cell; code and other cells unchanged) -/
-theorem sim_sd {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K (pc, s) t)
+theorem sim_sd {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K (pc, s) t Mi)
     {b a : Nat} {off : Int} (hC : K.W[pc]? = some (I.sd b a off).enc) (hb : b < 32) (ha : a < 32)
     (hi1 : -2048 ≤ off) (hi2 : off < 2048) (h0 : 0 ≤ ((s.x a).toNat : Int) + off)
     (hw : wok K (CallProbe.ea (s.x a) off)) :
     ∃ t', Retires t t' ∧
-      RelW K (pc + 1, { s with m := CallProbe.upd s.m (CallProbe.ea (s.x a) off) (s.x b) }) t' := by
+      RelW K (pc + 1, { s with m := CallProbe.upd s.m (CallProbe.ea (s.x a) off) (s.x b) }) t' Mi := by
   obtain ⟨hi, hok⟩ := codeW hK hR hC
   let B : Fin 32 := ⟨b, hb⟩
   let A : Fin 32 := ⟨a, ha⟩
@@ -225,9 +228,9 @@ theorem sim_sd {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K
       · rw [store8_out _ _ _ _ (by omega)]; exact hR.fr c h1 h2 }
 
 /-- a retired control transfer that changes only the pc (and possibly writes `rd` with `v`) -/
-theorem rel_jumpW {K : LayRv} {pc pc' : Nat} {s : CallProbe.St} {t t' : Proven.St} (hR : RelW K (pc, s) t)
-    (rd : Fin 32) (v : UInt64) (hN : Next t t' (BitVec.ofNat 64 (K.base + 4 * pc')) rd v.toBitVec t.mem) :
-    RelW K (pc', CallProbe.wr s rd.val v) t' where
+theorem rel_jumpW {K : LayRv} {pc pc' : Nat} {s : CallProbe.St} {t t' : Proven.St} (hR : RelW K (pc, s) t Mi)
+    (rd : Fin 32) (v : UInt64) (hN : Next (F := Mi) t t' (BitVec.ofNat 64 (K.base + 4 * pc')) rd v.toBitVec t.mem) :
+    RelW K (pc', CallProbe.wr s rd.val v) t' Mi where
   cfg := hN.cfg
   bb := by rw [CallProbe.wr_b]; exact hR.bb
   ww := by rw [CallProbe.wr_w]; exact hR.ww
@@ -255,10 +258,10 @@ theorem rel_jumpW {K : LayRv} {pc pc' : Nat} {s : CallProbe.St} {t t' : Proven.S
   fr := fun a h1 h2 => by rw [hN.mem]; exact hR.fr a h1 h2
 
 /-- **bgeu a, b, +8** (C's checked push: skip the OOM `jal` when t6 ≥ t5); J's offset is 2 instructions -/
-theorem sim_bgeu8 {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K (pc, s) t)
+theorem sim_bgeu8 {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K (pc, s) t Mi)
     {a b : Nat} (hC : K.W[pc]? = some (I.br .bgeu a b 8).enc) (ha : a < 32) (hb : b < 32) :
     ∃ t', Retires t t' ∧
-      RelW K (if (s.x b).toNat ≤ (s.x a).toNat then ((pc : Int) + 2).toNat else pc + 1, s) t' := by
+      RelW K (if (s.x b).toNat ≤ (s.x a).toNat then ((pc : Int) + 2).toNat else pc + 1, s) t' Mi := by
   obtain ⟨hi, hok⟩ := codeW hK hR hC
   let A : Fin 32 := ⟨a, ha⟩
   let B : Fin 32 := ⟨b, hb⟩
@@ -297,10 +300,10 @@ theorem pc_plus16 (b pc : Nat) : BitVec.ofNat 64 (b + 4 * pc) + 16#64 = BitVec.o
   apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_add]; omega
 
 /-- **bgeu a, b, +12** (RD's range check) -/
-theorem sim_bgeu12 {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K (pc, s) t)
+theorem sim_bgeu12 {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K (pc, s) t Mi)
     {a b : Nat} (hC : K.W[pc]? = some (I.br .bgeu a b 12).enc) (ha : a < 32) (hb : b < 32) :
     ∃ t', Retires t t' ∧
-      RelW K (if (s.x b).toNat ≤ (s.x a).toNat then ((pc : Int) + 3).toNat else pc + 1, s) t' := by
+      RelW K (if (s.x b).toNat ≤ (s.x a).toNat then ((pc : Int) + 3).toNat else pc + 1, s) t' Mi := by
   obtain ⟨hi, hok⟩ := codeW hK hR hC
   let A : Fin 32 := ⟨a, ha⟩
   let B : Fin 32 := ⟨b, hb⟩
@@ -322,10 +325,10 @@ theorem sim_bgeu12 {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK
     rw [ite_eq_left (by omega), show ((pc : Int) + 3).toNat = pc + 3 by omega]; exact ⟨t', hN.ret, this⟩
 
 /-- **bgeu a, b, +16** (BGET / BSET range checks) -/
-theorem sim_bgeu16 {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K (pc, s) t)
+theorem sim_bgeu16 {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K (pc, s) t Mi)
     {a b : Nat} (hC : K.W[pc]? = some (I.br .bgeu a b 16).enc) (ha : a < 32) (hb : b < 32) :
     ∃ t', Retires t t' ∧
-      RelW K (if (s.x b).toNat ≤ (s.x a).toNat then ((pc : Int) + 4).toNat else pc + 1, s) t' := by
+      RelW K (if (s.x b).toNat ≤ (s.x a).toNat then ((pc : Int) + 4).toNat else pc + 1, s) t' Mi := by
   obtain ⟨hi, hok⟩ := codeW hK hR hC
   let A : Fin 32 := ⟨a, ha⟩
   let B : Fin 32 := ⟨b, hb⟩
@@ -347,9 +350,9 @@ theorem sim_bgeu16 {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK
     rw [ite_eq_left (by omega), show ((pc : Int) + 4).toNat = pc + 4 by omega]; exact ⟨t', hN.ret, this⟩
 
 /-- **beq a, b, +8** (IF on `==`) -/
-theorem sim_beq8 {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K (pc, s) t)
+theorem sim_beq8 {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K (pc, s) t Mi)
     {a b : Nat} (hC : K.W[pc]? = some (I.br .beq a b 8).enc) (ha : a < 32) (hb : b < 32) :
-    ∃ t', Retires t t' ∧ RelW K (if s.x a = s.x b then ((pc : Int) + 2).toNat else pc + 1, s) t' := by
+    ∃ t', Retires t t' ∧ RelW K (if s.x a = s.x b then ((pc : Int) + 2).toNat else pc + 1, s) t' Mi := by
   obtain ⟨hi, hok⟩ := codeW hK hR hC
   let A : Fin 32 := ⟨a, ha⟩
   let B : Fin 32 := ⟨b, hb⟩
@@ -371,9 +374,9 @@ theorem sim_beq8 {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK :
     rw [w0] at this; rw [ite_eq_right hc]; exact ⟨t', hN.ret, this⟩
 
 /-- **bltu a, b, +8** (IF on `<`) -/
-theorem sim_bltu8 {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K (pc, s) t)
+theorem sim_bltu8 {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K (pc, s) t Mi)
     {a b : Nat} (hC : K.W[pc]? = some (I.br .bltu a b 8).enc) (ha : a < 32) (hb : b < 32) :
-    ∃ t', Retires t t' ∧ RelW K (if (s.x a).toNat < (s.x b).toNat then ((pc : Int) + 2).toNat else pc + 1, s) t' := by
+    ∃ t', Retires t t' ∧ RelW K (if (s.x a).toNat < (s.x b).toNat then ((pc : Int) + 2).toNat else pc + 1, s) t' Mi := by
   obtain ⟨hi, hok⟩ := codeW hK hR hC
   let A : Fin 32 := ⟨a, ha⟩
   let B : Fin 32 := ⟨b, hb⟩
@@ -395,10 +398,10 @@ theorem sim_bltu8 {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK 
     rw [w0] at this; rw [ite_eq_right hc]; exact ⟨t', hN.ret, this⟩
 
 /-- **blt a, b, +8** (signed IF: the biased compare `a + 2^63 <u b + 2^63`) -/
-theorem sim_blt8 {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K (pc, s) t)
+theorem sim_blt8 {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K (pc, s) t Mi)
     {a b : Nat} (hC : K.W[pc]? = some (encBt 4 a b 8)) (ha : a < 32) (hb : b < 32) :
     ∃ t', Retires t t' ∧ RelW K (if (s.x a + 9223372036854775808).toNat < (s.x b + 9223372036854775808).toNat
-      then ((pc : Int) + 2).toNat else pc + 1, s) t' := by
+      then ((pc : Int) + 2).toNat else pc + 1, s) t' Mi := by
   obtain ⟨hi, hok⟩ := codeW hK hR hC
   let A : Fin 32 := ⟨a, ha⟩
   let B : Fin 32 := ⟨b, hb⟩
@@ -421,11 +424,11 @@ theorem sim_blt8 {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK :
     rw [w0] at this; rw [ite_eq_right hc]; exact ⟨t', hN.ret, this⟩
 
 /-- **jal rd, off** (C's `g5 d (4·off)`; J offsets are in instructions): writes the byte return address -/
-theorem sim_jal {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K (pc, s) t)
+theorem sim_jal {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K (pc, s) t Mi)
     {d : Nat} {off : Int} (hd : d < 32) (hC : K.W[pc]? = some (C.g5 (UInt64.ofNat d) (UInt64.ofInt (4 * off))).toNat)
     (ho1 : -2 ^ 18 ≤ off) (ho2 : off < 2 ^ 18) (ht0 : 0 ≤ (pc : Int) + off) :
     ∃ t', Retires t t' ∧
-      RelW K (((pc : Int) + off).toNat, CallProbe.wr s d (UInt64.ofNat (s.b + s.lo (pc + 1)))) t' := by
+      RelW K (((pc : Int) + off).toNat, CallProbe.wr s d (UInt64.ofNat (s.b + s.lo (pc + 1)))) t' Mi := by
   obtain ⟨hi, hok⟩ := codeW hK hR hC
   have hdN : (UInt64.ofNat d).toNat = d := by simp; omega
   have hd' : (UInt64.ofNat d).toNat < 32 := by omega
@@ -448,10 +451,10 @@ theorem sim_jal {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : 
   exact ⟨t', hN.ret, this⟩
 
 /-- **jalr x0, 0(rs)** (C's return `g2 103 0 0 a 0`): to the byte address in `rs`, which is `base + 4·j` -/
-theorem sim_jalr {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K (pc, s) t)
+theorem sim_jalr {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K (pc, s) t Mi)
     {a j : Nat} (ha : a < 32) (hC : K.W[pc]? = some (C.g2 C.g_103 0 0 (UInt64.ofNat a) 0).toNat)
     (hra : (s.x a).toNat = K.base + 4 * j) :
-    ∃ t', Retires t t' ∧ RelW K (j, s) t' := by
+    ∃ t', Retires t t' ∧ RelW K (j, s) t' Mi := by
   obtain ⟨hi, hok⟩ := codeW hK hR hC
   have haN : (UInt64.ofNat a).toNat = a := by simp; omega
   rw [Bridge.g2_jalr _ (by omega), haN] at hi
@@ -475,10 +478,10 @@ theorem sim_jalr {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK :
 /-! ## ALU, slli, lbu (expression templates) -/
 
 /-- **R-type** (any `ROp`; `add`/`or` with rd = 0 decode as hints, so rd ≠ 0 there) -/
-theorem sim_rW {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K (pc, s) t)
+theorem sim_rW {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K (pc, s) t Mi)
     {f : ROp} {rd a b : Nat} (hC : K.W[pc]? = some (I.r f rd a b).enc) (hrd : rd < 32) (ha : a < 32) (hb : b < 32)
     (hadd : (f = .add ∨ f = .or) → rd ≠ 0) :
-    ∃ t', Retires t t' ∧ RelW K (pc + 1, CallProbe.wr s rd (f.eval (s.x a) (s.x b))) t' := by
+    ∃ t', Retires t t' ∧ RelW K (pc + 1, CallProbe.wr s rd (f.eval (s.x a) (s.x b))) t' Mi := by
   obtain ⟨hi, hok⟩ := codeW hK hR hC
   let RD : Fin 32 := ⟨rd, hrd⟩
   let A : Fin 32 := ⟨a, ha⟩
@@ -522,16 +525,16 @@ theorem sim_rW {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K
     rw [xa, xb, ← UInt64.toBitVec_mod] at hN; exact ⟨t', hN.ret, rel_regW hR RD _ hN⟩
 
 /-- **alu** (Gen's BIN numbering 1..10; 9 divu, 10 remu) -/
-theorem sim_aluW {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K (pc, s) t)
+theorem sim_aluW {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K (pc, s) t Mi)
     {op rd a b : Nat} (hC : K.W[pc]? = some (I.r (ropOf op) rd a b).enc) (hrd : rd < 32) (ha : a < 32) (hb : b < 32)
     (hop : OpTab.OpOk op) (hrd0 : rd ≠ 0) :
-    ∃ t', Retires t t' ∧ RelW K (pc + 1, CallProbe.wr s rd (CallProbe.aluf op (s.x a) (s.x b))) t' := by
+    ∃ t', Retires t t' ∧ RelW K (pc + 1, CallProbe.wr s rd (CallProbe.aluf op (s.x a) (s.x b))) t' Mi := by
   rw [aluf_eval op _ _ hop]; exact sim_rW hK hR hC hrd ha hb (fun _ => hrd0)
 
 /-- **slli** -/
-theorem sim_slliW {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K (pc, s) t)
+theorem sim_slliW {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K (pc, s) t Mi)
     {rd a sh : Nat} (hC : K.W[pc]? = some (I.i .slli rd a (sh : Int)).enc) (hrd : rd < 32) (ha : a < 32) (hsh : sh < 64) :
-    ∃ t', Retires t t' ∧ RelW K (pc + 1, CallProbe.wr s rd (s.x a <<< sh.toUInt64)) t' := by
+    ∃ t', Retires t t' ∧ RelW K (pc + 1, CallProbe.wr s rd (s.x a <<< sh.toUInt64)) t' Mi := by
   obtain ⟨hi, hok⟩ := codeW hK hR hC
   let RD : Fin 32 := ⟨rd, hrd⟩
   let A : Fin 32 := ⟨a, ha⟩
@@ -556,11 +559,11 @@ theorem lbm_bv (m : UInt64) (k : Nat) (hk : k < 8) :
   exact Nat.mod_eq_of_lt (by omega : m.toNat / 2 ^ (8 * k) % 2 ^ 8 < 2 ^ 64)
 
 /-- **lbu**: the byte at the effective address, from the aligned cell that contains it (a work cell) -/
-theorem sim_lbuW {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K (pc, s) t)
+theorem sim_lbuW {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K (pc, s) t Mi)
     {rd a : Nat} {off : Int} (hC : K.W[pc]? = some (I.lbu rd a off).enc) (hrd : rd < 32) (ha : a < 32)
     (hi1 : -2048 ≤ off) (hi2 : off < 2048) (h0 : 0 ≤ ((s.x a).toNat : Int) + off)
     (hw : bok K (CallProbe.ea (s.x a) off)) :
-    ∃ t', Retires t t' ∧ RelW K (pc + 1, CallProbe.wr s rd (CallProbe.lbm s.m (CallProbe.ea (s.x a) off))) t' := by
+    ∃ t', Retires t t' ∧ RelW K (pc + 1, CallProbe.wr s rd (CallProbe.lbm s.m (CallProbe.ea (s.x a) off))) t' Mi := by
   obtain ⟨hi, hok⟩ := codeW hK hR hC
   let RD : Fin 32 := ⟨rd, hrd⟩
   let A : Fin 32 := ⟨a, ha⟩

@@ -34,7 +34,7 @@ theorem not_stuck_holds [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
 /-- from every boot state the moving-clock machine reaches a state of the program -/
 theorem real_reaches_user [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {v : Driver}
     (good : v.Good) {u : Setup} {program : List UInt8} {x0 : Mc} (fit : Fits image u)
-    (boot : Boot image u program x0) :
+    (boot : BootFor MisaOk image u program x0) :
     ∃ x, Runs (StepReal image v u.blocks) x0 x ∧ User x.s := by
   have path : Until image v u.blocks (Good image v u.blocks u x0.disk) (InUser u x0.disk) x0 :=
     (start_run boot).then_ fun c h =>
@@ -52,7 +52,7 @@ theorem real_reaches_user [QuietHooks] [QuietMemory] [QuietDevices] [SilentCance
       exact ⟨x, run, (i.alike.get _ priv_loose.1 priv_loose.2).trans ran.user⟩
     | step y _ here _ ih =>
       intro x run reach i
-      obtain ⟨z, st⟩ := Link.not_stuck v good u program x0 y fit boot reach here.priv
+      obtain ⟨z, st⟩ := (good_for_ever v good u program x0 y fit Link.nanoDoes boot reach).2.2.1 here.priv
       obtain ⟨x', real, i', -⟩ :=
         pair_machine good fit boot reach i here.priv st 0#64 0#64 0#64
       exact ih z st x' (.more _ _ run real) (.more _ _ reach st) i'

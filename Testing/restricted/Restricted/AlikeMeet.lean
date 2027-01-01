@@ -22,7 +22,7 @@ theorem starts_meetable [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
   let other : Disk := fun n => if n = 8 then Vector.replicate 512 1 else x.disk n
   let x' : Mc := { x with disk := other }
   have b' : Boot image u program x' :=
-    ⟨b.menv, b.machine, b.hart0, b.at_start, b.code, b.input, b.window, b.devices, b.fresh, b.ram⟩
+    ⟨b.misa, b.menv, b.machine, b.hart0, b.at_start, b.code, b.input, b.window, b.devices, b.fresh, b.ram⟩
   have hidden : ¬ may u.read 8 := by
     rw [ku]
     rintro ⟨r, m, lo, hi⟩
@@ -40,7 +40,7 @@ theorem starts_meetable [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
     intro e
     have := congrArg (fun b : Block => b[0]) e
     simp [other] at this
-  obtain ⟨Q, Q', P, P', both⟩ := start_k (v := v) fit starts
+  obtain ⟨Q, Q', P, P', both⟩ := start_k (v := v) fit starts.ok
   have trans : ∀ x z a, Sys image v u.blocks x z → Sys image v u.blocks z a →
       Sys image v u.blocks x a := fun x z a xz za => by
     induction za with

@@ -5,10 +5,12 @@ import Nano.Run.SimW
 namespace SimW
 open Proven Nano.V2B
 
+variable {Mi : BitVec 64 → Prop} [Cms Mi]
+
 /-- **srli rd, a, sh** -/
-theorem sim_srliW {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K (pc, s) t)
+theorem sim_srliW {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K (pc, s) t Mi)
     {rd a sh : Nat} (hC : K.W[pc]? = some (I.i .srli rd a (sh : Int)).enc) (hrd : rd < 32) (ha : a < 32) (hsh : sh < 64) :
-    ∃ t', Retires t t' ∧ RelW K (pc + 1, CallProbe.wr s rd (s.x a >>> sh.toUInt64)) t' := by
+    ∃ t', Retires t t' ∧ RelW K (pc + 1, CallProbe.wr s rd (s.x a >>> sh.toUInt64)) t' Mi := by
   obtain ⟨hi, hok⟩ := codeW hK hR hC
   let RD : Fin 32 := ⟨rd, hrd⟩
   let A : Fin 32 := ⟨a, ha⟩
@@ -31,9 +33,9 @@ theorem pc_plus28 (b pc : Nat) : BitVec.ofNat 64 (b + 4 * pc) + 28#64 = BitVec.o
   apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_add]; omega
 
 /-- **beq a, b, +28** (the start code's copy-loop exit) -/
-theorem sim_beq28 {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K (pc, s) t)
+theorem sim_beq28 {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K (pc, s) t Mi)
     {a b : Nat} (hC : K.W[pc]? = some (I.br .beq a b 28).enc) (ha : a < 32) (hb : b < 32) :
-    ∃ t', Retires t t' ∧ RelW K (if s.x a = s.x b then ((pc : Int) + 7).toNat else pc + 1, s) t' := by
+    ∃ t', Retires t t' ∧ RelW K (if s.x a = s.x b then ((pc : Int) + 7).toNat else pc + 1, s) t' Mi := by
   obtain ⟨hi, hok⟩ := codeW hK hR hC
   let A : Fin 32 := ⟨a, ha⟩
   let B : Fin 32 := ⟨b, hb⟩
@@ -55,9 +57,9 @@ theorem sim_beq28 {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK 
     rw [w0] at this; rw [ite_eq_right hc]; exact ⟨t', hN.ret, this⟩
 
 /-- **bne a, b, +16** (the start code's empty-buffer check) -/
-theorem sim_bne16 {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K (pc, s) t)
+theorem sim_bne16 {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K (pc, s) t Mi)
     {a b : Nat} (hC : K.W[pc]? = some (I.br .bne a b 16).enc) (ha : a < 32) (hb : b < 32) :
-    ∃ t', Retires t t' ∧ RelW K (if s.x a ≠ s.x b then ((pc : Int) + 4).toNat else pc + 1, s) t' := by
+    ∃ t', Retires t t' ∧ RelW K (if s.x a ≠ s.x b then ((pc : Int) + 4).toNat else pc + 1, s) t' Mi := by
   obtain ⟨hi, hok⟩ := codeW hK hR hC
   let A : Fin 32 := ⟨a, ha⟩
   let B : Fin 32 := ⟨b, hb⟩
@@ -99,12 +101,12 @@ theorem sbm_extract (x v : UInt64) (k j : Nat) (hk : k < 8) (hj : j < 8) :
     · rw [g255e _ (by omega)]; simp [show ¬ 8 * j + i - 8 * k < 8 by omega]
 
 /-- **sb b, off(a)** (the start code's output copy): the byte lands in its aligned word cell (`sbm`) -/
-theorem sim_sbW {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K (pc, s) t)
+theorem sim_sbW {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K (pc, s) t Mi)
     {b a : Nat} {off : Int} (hC : K.W[pc]? = some (I.sb b a off).enc) (hb : b < 32) (ha : a < 32)
     (hi1 : -2048 ≤ off) (hi2 : off < 2048) (h0 : 0 ≤ ((s.x a).toNat : Int) + off)
     (hw : sok K (CallProbe.ea (s.x a) off)) :
     ∃ t', Retires t t' ∧
-      RelW K (pc + 1, { s with m := CallProbe.sbm s.m (CallProbe.ea (s.x a) off) (s.x b) }) t' := by
+      RelW K (pc + 1, { s with m := CallProbe.sbm s.m (CallProbe.ea (s.x a) off) (s.x b) }) t' Mi := by
   obtain ⟨hi, hok⟩ := codeW hK hR hC
   let B : Fin 32 := ⟨b, hb⟩
   let A : Fin 32 := ⟨a, ha⟩

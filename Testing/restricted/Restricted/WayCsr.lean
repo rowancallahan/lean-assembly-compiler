@@ -36,7 +36,7 @@ macro "csr_run" : tactic => `(tactic| (
 theorem exec_csrw_mscratch {u : St} {m} (h : Mach u m) (r : BitVec 5) :
     execute (csrw 0x340#12 r) u = .ok (.Retire_Success ())
       { u with regs := u.regs.insert .mscratch (xval u.regs r.toFin) } := by
-  have := h.priv; have := h.misa; have := h.mstatus
+  have := h.priv; obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := h.misa; have := h.mstatus
   have hx := h.xs
   csr_run
 
@@ -44,7 +44,7 @@ theorem exec_csrw_mtvec {u : St} {m} (h : Mach u m) (r : BitVec 5) (hz : _get_Mt
     (old : ∃ v, u.regs.get? .mtvec = some v) :
     execute (csrw 0x305#12 r) u = .ok (.Retire_Success ())
       { u with regs := u.regs.insert .mtvec (xval u.regs r.toFin) } := by
-  have := h.priv; have := h.misa; have := h.mstatus
+  have := h.priv; obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := h.misa; have := h.mstatus
   have hx := h.xs
   obtain ⟨v, hv⟩ := old
   csr_eval
@@ -54,7 +54,7 @@ theorem exec_csrw_medeleg {u : St} {m} (h : Mach u m) (r : BitVec 5) (hz : xval 
     (old : ∃ v, u.regs.get? .medeleg = some v) :
     execute (csrw 0x302#12 r) u = .ok (.Retire_Success ())
       { u with regs := u.regs.insert .medeleg 0#64 } := by
-  have := h.priv; have := h.misa; have := h.mstatus
+  have := h.priv; obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := h.misa; have := h.mstatus
   have hx := h.xs
   obtain ⟨v, hv⟩ := old
   csr_eval
@@ -64,7 +64,7 @@ theorem exec_csrw_mideleg {u : St} {m} (h : Mach u m) (r : BitVec 5) (hz : xval 
     (old : ∃ v, u.regs.get? .mideleg = some v) :
     execute (csrw 0x303#12 r) u = .ok (.Retire_Success ())
       { u with regs := u.regs.insert .mideleg 0#64 } := by
-  have := h.priv; have := h.misa; have := h.mstatus
+  have := h.priv; obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := h.misa; have := h.mstatus
   have hx := h.xs
   obtain ⟨v, hv⟩ := old
   csr_eval
@@ -74,7 +74,7 @@ theorem exec_csrw_satp {u : St} {m} (h : Mach u m) (r : BitVec 5) (hz : xval u.r
     (old : ∃ v, u.regs.get? .satp = some v) :
     execute (csrw 0x180#12 r) u = .ok (.Retire_Success ())
       { u with regs := u.regs.insert .satp 0#64 } := by
-  have := h.priv; have := h.misa; have := h.mstatus
+  have := h.priv; obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := h.misa; have := h.mstatus
   have hx := h.xs
   obtain ⟨v, hv⟩ := old
   have arch := arch_s h.mstatus h.sxl
@@ -118,7 +118,7 @@ theorem exec_csrw_menvcfg {u : St} {m} (h : Mach u m) (r : BitVec 5) (hz : xval 
     (old : ∃ o, u.regs.get? .menvcfg = some o ∧ o &&& menvWpri = 0#64) :
     execute (csrw 0x30a#12 r) u = .ok (.Retire_Success ())
       { u with regs := u.regs.insert .menvcfg 0#64 } := by
-  have := h.priv; have := h.misa; have := h.mstatus
+  have := h.priv; obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := h.misa; have := h.mstatus
   have hx := h.xs
   obtain ⟨o, ho, wpri⟩ := old
   have key : ∃ x, x = 0#64 ∧ execute (csrw 0x30a#12 r) u = .ok (.Retire_Success ())
@@ -147,7 +147,7 @@ theorem exec_csrw_senvcfg {u : St} {m} (h : Mach u m) (r : BitVec 5) (hz : xval 
     ∃ x, (_get_SEnvcfg_SSE x = 0#1 ∧ _get_SEnvcfg_LPE x = 0#1 ∧
         ∀ o, u.regs.get? .senvcfg = some o → x = o &&& senvKeep) ∧ execute (csrw 0x10a#12 r) u = .ok (.Retire_Success ())
       { u with regs := u.regs.insert .senvcfg x } := by
-  have := h.priv; have := h.misa; have := h.mstatus
+  have := h.priv; obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := h.misa; have := h.mstatus
   have hx := h.xs
   obtain ⟨v, hv⟩ := old
   obtain ⟨me, hme⟩ := menv
@@ -177,7 +177,7 @@ theorem exec_csrw_mepc {u : St} {m} (h : Mach u m) (r : BitVec 5) (hz : (xval u.
     (old : ∃ v, u.regs.get? .mepc = some v) :
     execute (csrw 0x341#12 r) u = .ok (.Retire_Success ())
       { u with regs := u.regs.insert .mepc (xval u.regs r.toFin) } := by
-  have := h.priv; have := h.misa; have := h.mstatus
+  have := h.priv; obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := h.misa; have := h.mstatus
   have hx := h.xs
   obtain ⟨v, hv⟩ := old
   have e : legalize_xepc (xval u.regs r.toFin) = xval u.regs r.toFin := by
@@ -191,7 +191,7 @@ theorem exec_csrw_mcounteren {u : St} {m} (h : Mach u m) (r : BitVec 5) (hz : xv
     (old : ∃ v, u.regs.get? .mcounteren = some v) :
     execute (csrw 0x306#12 r) u = .ok (.Retire_Success ())
       { u with regs := u.regs.insert .mcounteren 0#32 } := by
-  have := h.priv; have := h.misa; have := h.mstatus
+  have := h.priv; obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := h.misa; have := h.mstatus
   have hx := h.xs
   obtain ⟨v, hv⟩ := old
   csr_eval
@@ -203,7 +203,7 @@ theorem exec_csrw_mie {u : St} {m} (h : Mach u m) (r : BitVec 5) (hz : xval u.re
       { u with regs := u.regs.insert .mie x } ∧ _get_Minterrupts_MTI x = 1#1 ∧
         (u.regs.get? .mie = some 0#64 → x = 128#64) ∧
         ∀ o, u.regs.get? .mie = some o → x = (o &&& mieKeep) ||| 128#64 := by
-  have := h.priv; have := h.misa; have := h.mstatus
+  have := h.priv; obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := h.misa; have := h.mstatus
   have hx := h.xs
   obtain ⟨v, hv⟩ := old
   refine ⟨?x, ?run, ?mti, ?exact, fun o ho => ?val⟩
@@ -266,7 +266,7 @@ theorem field_past (v : BitVec 64) (lo w lo' w' : Nat) (y : BitVec w') (h : lo +
 theorem exec_csrw_mstatus {u : St} {m} (h : Mach u m) (r : BitVec 5) (hz : xval u.regs r.toFin = 0#64) :
     ∃ x, Zeroed m x ∧ execute (csrw 0x300#12 r) u = .ok (.Retire_Success ())
       { u with regs := u.regs.insert .mstatus x } := by
-  have := h.priv; have := h.misa; have := h.mstatus
+  have := h.priv; obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := h.misa; have := h.mstatus
   have hx := h.xs
   refine ⟨?x, ?z, ?run⟩
   case run => csr_run
@@ -308,7 +308,7 @@ theorem exec_csrw_pmpaddr0 {u : St} {m} (h : Mach u m) (r : BitVec 5)
     (c0 : c[0] = 0#8) (c1 : c[1] = 0#8) :
     execute (csrw 0x3b0#12 r) u = .ok (.Retire_Success ())
       { u with regs := u.regs.insert .pmpaddr_n (vectorUpdate v 0 (pmpKeep (xval u.regs r.toFin))) } := by
-  have := h.priv; have := h.misa; have := h.mstatus
+  have := h.priv; obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := h.misa; have := h.mstatus
   have hx := h.xs
   have w : ∀ a x : BitVec 64, pmpWriteAddr (pmpLocked c[0]!) (pmpTORLocked c[1]!) a x = pmpKeep x := by
     intro a x
@@ -325,7 +325,7 @@ theorem exec_csrw_pmpaddr1 {u : St} {m} (h : Mach u m) (r : BitVec 5)
     (c0 : c[1] = 0#8) (c1 : c[2] = 0#8) :
     execute (csrw 0x3b1#12 r) u = .ok (.Retire_Success ())
       { u with regs := u.regs.insert .pmpaddr_n (vectorUpdate v 1 (pmpKeep (xval u.regs r.toFin))) } := by
-  have := h.priv; have := h.misa; have := h.mstatus
+  have := h.priv; obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := h.misa; have := h.mstatus
   have hx := h.xs
   have w : ∀ a x : BitVec 64, pmpWriteAddr (pmpLocked c[1]!) (pmpTORLocked c[2]!) a x = pmpKeep x := by
     intro a x
@@ -364,7 +364,7 @@ theorem exec_csrw_pmpcfg0 {u : St} {m} (h : Mach u m) (r : BitVec 5)
     (free : ∀ i < 16, pmpLocked c[i]! = false) (hz : xval u.regs r.toFin = 0#64) :
     execute (csrw 0x3a0#12 r) u = .ok (.Retire_Success ())
       { u with regs := u.regs.insert .pmpcfg_n (set8 c 0 0#8 0#8) } := by
-  have := h.priv; have := h.misa; have := h.mstatus
+  have := h.priv; obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := h.misa; have := h.mstatus
   have hx := h.xs
   have f0 := free 0 (by decide); have f1 := free 1 (by decide)
   have f2 := free 2 (by decide); have f3 := free 3 (by decide)
@@ -390,7 +390,7 @@ theorem exec_csrw_pmpcfg0_on {u : St} {m} (h : Mach u m) (r : BitVec 5)
     (free : ∀ i < 16, pmpLocked c[i]! = false) (hz : xval u.regs r.toFin = 0x0F00#64) :
     execute (csrw 0x3a0#12 r) u = .ok (.Retire_Success ())
       { u with regs := u.regs.insert .pmpcfg_n (set8 c 0 0#8 15#8) } := by
-  have := h.priv; have := h.misa; have := h.mstatus
+  have := h.priv; obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := h.misa; have := h.mstatus
   have hx := h.xs
   have f0 := free 0 (by decide); have f1 := free 1 (by decide)
   have f2 := free 2 (by decide); have f3 := free 3 (by decide)
@@ -416,7 +416,7 @@ theorem exec_csrw_pmpcfg2 {u : St} {m} (h : Mach u m) (r : BitVec 5)
     (free : ∀ i < 16, pmpLocked c[i]! = false) (hz : xval u.regs r.toFin = 0#64) :
     execute (csrw 0x3a2#12 r) u = .ok (.Retire_Success ())
       { u with regs := u.regs.insert .pmpcfg_n (set8 c 8 0#8 0#8) } := by
-  have := h.priv; have := h.misa; have := h.mstatus
+  have := h.priv; obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := h.misa; have := h.mstatus
   have hx := h.xs
   have f0 := free 8 (by decide); have f1 := free 9 (by decide)
   have f2 := free 10 (by decide); have f3 := free 11 (by decide)

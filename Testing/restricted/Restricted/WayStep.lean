@@ -15,11 +15,23 @@ def PmpFree (s : St) (a : BitVec 64) (w : Nat) (acc : MemoryAccessType mem_paylo
     t.regs.get? .pmpaddr_n = s.regs.get? .pmpaddr_n →
     pmpCheck (.Physaddr a) w acc .Machine t = .ok none t
 
+/-- what is asked of `misa`: 64-bit, with C, M, S and U. QEMU 8.2's start has these. -/
+def MisaOk (v : BitVec 64) : Prop :=
+  _get_Misa_C v = 1#1 ∧ _get_Misa_M v = 1#1 ∧ _get_Misa_S v = 1#1 ∧ _get_Misa_U v = 1#1 ∧
+    _get_Misa_MXL v = 2#2
+
+def HasMisa (s : St) : Prop := ∃ v, s.regs.get? .misa = some v ∧ MisaOk v
+
+theorem HasMisa.of {s t : St} (h : HasMisa s) (e : t.regs.get? .misa = s.regs.get? .misa) :
+    HasMisa t := by
+  obtain ⟨v, a, ok⟩ := h
+  exact ⟨v, e.trans a, ok⟩
+
 /-- Machine mode, running, interrupts off (`MIE = 0`), no MPRV, no `tohost`. -/
 structure Mach (s : St) (m : BitVec 64) : Prop where
   priv : s.regs.get? .cur_privilege = some .Machine
   hart : s.regs.get? .hart_state = some (.HART_ACTIVE ())
-  misa : s.regs.get? .misa = some 0x800000000014112F#64
+  misa : HasMisa s
   mstatus : s.regs.get? .mstatus = some m
   mie0 : _get_Mstatus_MIE m = 0#1
   mprv : _get_Mstatus_MPRV m = 0#1
@@ -72,7 +84,7 @@ theorem fetch_way {s : St} {m pc w} (h : Mach s m) (c : Code s pc w)
       (bits_of_virtaddr (.Virtaddr pc))))) 0 = pc := by
     simp [Proven.bits_of_physaddr_mk, Proven.bits_of_virtaddr_mk]
   have := c.pmp s rfl rfl
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.pma; have := h.htif
+  have := h.priv; obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := h.misa; have := h.mstatus; have := h.pma; have := h.htif
   have := word_bytes w
   sail_eval frozen[LeanRV64D.Functions.pmpCheck, LeanRV64D.Functions.range_subset]
     [*, addr, ram, hartSupports, matching_pma_region, matching_pma_region_bits_range, override_PMA,
@@ -83,7 +95,7 @@ theorem no_interrupt {s : St} {m} (h : Mach s m) :
     dispatchInterrupt .Machine s = .ok none s := by
   obtain ⟨a, ha⟩ := h.mideleg; obtain ⟨b, hb⟩ := h.mip; obtain ⟨c, hc⟩ := h.mie
   obtain ⟨d, hd⟩ := h.sig_meip; obtain ⟨e, he⟩ := h.sig_seip
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mie0
+  have := h.priv; obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := h.misa; have := h.mstatus; have := h.mie0
   sail_eval [*]
   all_goals rfl
 
@@ -103,7 +115,7 @@ theorem step_way {s t : St} {m pc w i} {n r : BitVec 64} (h : Mach s m) (c : Cod
   have h1 : Mach { s with regs := s.regs.insert .minstret_increment true } m := by
     constructor <;> (try simp [Std.ExtDHashMap.get?_insert]) <;>
       first
-        | exact h.priv | exact h.hart | exact h.misa | exact h.mstatus | exact h.mie0 | exact h.mprv | exact h.sxl
+        | exact h.priv | exact h.hart | exact h.misa.of (by simp [Std.ExtDHashMap.get?_insert]) | exact h.mstatus | exact h.mie0 | exact h.mprv | exact h.sxl
         | exact h.mcountinhibit | exact h.minstretcfg | exact h.minstret | exact h.mideleg
         | exact h.mip | exact h.mie | exact h.sig_meip | exact h.sig_seip | exact h.elp
         | exact h.mseccfg | exact h.htif | exact h.pma
@@ -137,7 +149,7 @@ theorem step_quiet {s t : St} {m pc w i} {n : BitVec 64} (h : Mach s m) (c : Cod
   have h1 : Mach { s with regs := s.regs.insert .minstret_increment true } m := by
     constructor <;> (try simp [Std.ExtDHashMap.get?_insert]) <;>
       first
-        | exact h.priv | exact h.hart | exact h.misa | exact h.mstatus | exact h.mie0 | exact h.mprv | exact h.sxl
+        | exact h.priv | exact h.hart | exact h.misa.of (by simp [Std.ExtDHashMap.get?_insert]) | exact h.mstatus | exact h.mie0 | exact h.mprv | exact h.sxl
         | exact h.mcountinhibit | exact h.minstretcfg | exact h.minstret | exact h.mideleg
         | exact h.mip | exact h.mie | exact h.sig_meip | exact h.sig_seip | exact h.elp
         | exact h.mseccfg | exact h.htif | exact h.pma

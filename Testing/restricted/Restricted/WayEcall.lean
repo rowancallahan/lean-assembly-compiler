@@ -69,7 +69,7 @@ theorem ecall_step (t : St) (ip ms pc vec sv : BitVec 64) (c : Vector (BitVec 8)
     (quiet : ip.getLsbD 7 = false)
     (priv : t.regs.get? .cur_privilege = some .User)
     (hart : t.regs.get? .hart_state = some (.HART_ACTIVE ()))
-    (misa : t.regs.get? .misa = some 0x800000000014112F#64)
+    (misa : HasMisa t)
     (mstatus : t.regs.get? .mstatus = some ms)
     (mprv : _get_Mstatus_MPRV ms = 0#1) (sxl : _get_Mstatus_SXL ms = 2#2)
     (mideleg : t.regs.get? .mideleg = some 0#64) (medeleg : t.regs.get? .medeleg = some 0#64)
@@ -98,6 +98,7 @@ theorem ecall_step (t : St) (ip ms pc vec sv : BitVec 64) (c : Vector (BitVec 8)
   obtain ⟨b1, h1⟩ := meip; obtain ⟨b2, h2⟩ := seip; obtain ⟨r, hr⟩ := ret
   obtain ⟨mc, hmc⟩ := mcause; obtain ⟨tv, htv⟩ := mtval; obtain ⟨ep, hep⟩ := mepc
   obtain ⟨np, hnp⟩ := next
+  obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := misa
   have still : Mk_Minterrupts (ip ||| _update_Minterrupts_SEI (_update_Minterrupts_MEI (0#64) b1) b2)
       &&& 128#64 = 0#64 := by
     apply BitVec.eq_of_getLsbD_eq

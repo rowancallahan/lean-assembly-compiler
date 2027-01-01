@@ -7,7 +7,7 @@ set_option maxRecDepth 1000000
 
 namespace Link
 open LeanRV64D LeanRV64D.Functions Sail Restricted Proven.Top
-open Proven (xregs xval xset getX Next Retires Cfg)
+open Proven (xregs xval xset getX Next Retires CfgFor)
 open SimW (RelW LayRv)
 open Restricted.Kernel (next_x next_xs xpresent_xset)
 
@@ -93,7 +93,7 @@ theorem did {s : St} {pc w i} (c : Conf s) (a : Ins s pc w i) (npc : BitVec 64) 
   have conf : Conf t := by
     refine ⟨⟨keep _ (by decide) (by decide) (by decide) (by decide) (by decide) h.priv,
       keep _ (by decide) (by decide) (by decide) (by decide) (by decide) h.hart,
-      keep _ (by decide) (by decide) (by decide) (by decide) (by decide) h.misa,
+      h.misa.of (csr _ (by decide) (by decide) (by decide) (by decide) (by decide)),
       keep _ (by decide) (by decide) (by decide) (by decide) (by decide) h.mstatus,
       h.mie0, h.mprv, h.sxl,
       keep _ (by decide) (by decide) (by decide) (by decide) (by decide) h.mcountinhibit,
@@ -131,13 +131,16 @@ theorem did {s : St} {pc w i} (c : Conf s) (a : Ins s pc w i) (npc : BitVec 64) 
   · subst e4; rw [hi]; rfl
   rw [other q x e3 e4]; exact hq
 
+/-- nano's step lemmas need C, M and S; the box has them -/
+instance : Proven.Cms MisaOk := ⟨fun _ h => ⟨h.1, h.2.1, h.2.2.1⟩⟩
+
 /-- nano's region gives nano's `Cfg` -/
-theorem cfg_low {s : St} (c : Conf s) : Cfg (low s) := by
+theorem cfg_low {s : St} (c : Conf s) : CfgFor MisaOk (low s) := by
   have h := c.mach
   have g : ∀ q : Register, Register.pma_regions ≠ q → (low s).regs.get? q = s.regs.get? q :=
     fun q ne => get_put s.regs .pma_regions q [high] ne
   refine ⟨(g _ (by decide)).trans h.priv, (g _ (by decide)).trans h.hart,
-    (g _ (by decide)).trans h.misa, (g _ (by decide)).trans h.mstatus,
+    h.misa.of (g _ (by decide)), (g _ (by decide)).trans h.mstatus,
     (g _ (by decide)).trans h.mcountinhibit, (g _ (by decide)).trans h.minstretcfg,
     (g _ (by decide)).trans c.off, (g _ (by decide)).trans h.htif, (g _ (by decide)).trans h.elp,
     (g _ (by decide)).trans h.mseccfg,
@@ -182,8 +185,8 @@ theorem retires_one {s a b : St} (x : Retires s a) (y : Retires s b) : a = b := 
 /-- GLUE: nano's step lemma says what `execute` did on the low state, ours on ours; if they did the
 same, what nano's simulation says of its state holds of ours -/
 theorem glue {K : LayRv} {b : Nat × CallProbe.St} {s t u0 u : St} {npc : BitVec 64} {rd : Fin 32}
-    {v : BitVec 64} {mem : Restricted.Bytes} (sim : Retires (low s) u0) (rel : RelW K b u0)
-    (theirs : Next (low s) u npc rd v mem) (ours : Did s t npc rd v mem) : RelW K b (low t) := by
+    {v : BitVec 64} {mem : Restricted.Bytes} (sim : Retires (low s) u0) (rel : RelW K b u0 MisaOk)
+    (theirs : Next (F := MisaOk) (low s) u npc rd v mem) (ours : Did s t npc rd v mem) : RelW K b (low t) MisaOk := by
   have e := retires_one sim theirs.ret
   subst e
   have m : (low t).mem = u0.mem := ours.mem.trans theirs.mem.symm

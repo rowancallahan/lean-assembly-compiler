@@ -195,7 +195,7 @@ theorem step_out {v : Driver} {blocks : UInt64} (a b : Mc) (h : Step image v blo
 also at `panic`, which `safety` excludes -/
 theorem asked_of_reach [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {v : Driver}
     (good : v.Good) {u : Setup} {program : List UInt8} {x a : Mc} (fit : Fits image u)
-    (nano : NanoDoes image) (b : Boot image u program x) (r : Reach image v u.blocks x a)
+    (nano : NanoDoes image) (b : BootFor MisaOk image u program x) (r : Reach image v u.blocks x a)
     (at_ : atM a.s image.blkIo) : Asked u.blocks a := by
   refine Classical.byContradiction fun no => ?_
   let regs : Std.ExtDHashMap Register RegisterType :=
@@ -219,7 +219,7 @@ variable [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {v : Driver} {
 
 /-- the program leaves User mode: the system finishes the round, alike in both -/
 theorem trap_k (good : v.Good) (fit : Fits image u) (nano : NanoDoes image)
-    (starts : TwoStarts image u program x x') {y y' : Mc} (at_ : AtK u v x x' y y')
+    (starts : TwoStartsFor MisaOk image u program x x') {y y' : Mc} (at_ : AtK u v x x' y y')
     {a : List (Option Tick)} {ws ws' : St} (sc : Restricted.Sched a y.s ws)
     (sc' : Restricted.Sched a y'.s ws')
     (agw : Agree Kernel.window (Kernel.window + winSize) ws ws') :
@@ -228,7 +228,7 @@ theorem trap_k (good : v.Good) (fit : Fits image u) (nano : NanoDoes image)
       ∀ c c', Q c → Q' c' → EndK u v x x' p c c' := by
   obtain ⟨my, my', started⟩ := at_
   /- each side: from the trap through box.S's way back -/
-  have side : ∀ (x y : Mc) (ws : St), Boot image u program x → Moment u v x y →
+  have side : ∀ (x y : Mc) (ws : St), BootFor MisaOk image u program x → Moment u v x y →
       Restricted.Sched a y.s ws → ∃ z, Trapped u z ∧ (∀ r, r ∉ upWrites →
         z.regs.get? r = ws.regs.get? r) ∧ (∀ cause mepc mtval,
           ws.regs.get? .mcause = some cause → ws.regs.get? .mepc = some mepc →
@@ -292,7 +292,7 @@ theorem trap_k (good : v.Good) (fit : Fits image u) (nano : NanoDoes image)
     (windowOf z.mem) (by simp [windowOf, winSize]) win win' a0 started.out started.round dsame
   let halt := if reg z 10 = 8 then image.stop else image.killed
   /- each side's end of the round -/
-  have end_ : ∀ (x y : Mc) (z : St) (R : World (List UInt64)) (n : Nat), Boot image u program x → Trapped u z →
+  have end_ : ∀ (x y : Mc) (z : St) (R : World (List UInt64)) (n : Nat), BootFor MisaOk image u program x → Trapped u z →
       Reach image v u.blocks x { y with s := z } → (∀ b, ¬ may u.write b → y.disk b = x.disk b) →
       First image v u.blocks (Shows image halt n R) { y with s := z } →
       Path image (Step image v u.blocks) (fun c => ((Arrive u x.disk v u.blocks c ∧
@@ -355,7 +355,7 @@ theorem trap_k (good : v.Good) (fit : Fits image u) (nano : NanoDoes image)
     exact ⟨arr.ended (not_run c at1c), arr'.ended (not_run c' at2c)⟩
 
 /-- two program moments reached from two round ends are a pair of moments -/
-theorem at_of (good : v.Good) (fit : Fits image u) (starts : TwoStarts image u program x x')
+theorem at_of (good : v.Good) (fit : Fits image u) (starts : TwoStartsFor MisaOk image u program x x')
     (next : NextStart) {c c' : Mc} (E : EndK u v x x' .run c c') {y y' : Mc}
     (h : InUser u x.disk y ∧ Reach image v u.blocks x y ∧ Sys image v u.blocks c y)
     (h' : InUser u x'.disk y' ∧ Reach image v u.blocks x' y' ∧ Sys image v u.blocks c' y') :
@@ -373,7 +373,7 @@ theorem at_of (good : v.Good) (fit : Fits image u) (starts : TwoStarts image u p
 
 /-- from the top of the loop to the program -/
 theorem again_k (good : v.Good) (fit : Fits image u) (nano : NanoDoes image)
-    (starts : TwoStarts image u program x x') (next : NextStart) {c c' : Mc} (E : EndK u v x x' .run c c') :
+    (starts : TwoStartsFor MisaOk image u program x x') (next : NextStart) {c c' : Mc} (E : EndK u v x x' .run c c') :
     ¬ User c.s ∧ ¬ User c'.s ∧ (∃ s, Step image v u.blocks c s) ∧
       (∃ s, Step image v u.blocks c' s) ∧
       ∃ Q Q', (∀ s, Step image v u.blocks c s → Path image (Step image v u.blocks) Q s) ∧
@@ -382,7 +382,7 @@ theorem again_k (good : v.Good) (fit : Fits image u) (nano : NanoDoes image)
   obtain ⟨ready2, top, top'⟩ := E.run rfl
   have nu : ∀ c : Mc, atM c.s image.run → ¬ User c.s := fun c h => not_user_of_priv h.2
   /- one side: from every next state, every run gets to the program -/
-  have side : ∀ (x c : Mc), Boot image u program x → Reach image v u.blocks x c →
+  have side : ∀ (x c : Mc), BootFor MisaOk image u program x → Reach image v u.blocks x c →
       Top u x.disk c → atM c.s image.run →
       (∃ s, Step image v u.blocks c s) ∧ ∀ s, Step image v u.blocks c s →
         Path image (Step image v u.blocks) (fun y => InUser u x.disk y ∧
@@ -413,7 +413,7 @@ def Door (v : Driver) (u : Setup) (Q : Mc → Prop) (d : Mc) : Prop :=
     (a.x 1).toNat % 4 = 0) ∧ Path image (Step image v u.blocks) Q d
 
 /-- `again_k` for one side, by way of box.S's door -/
-theorem door_k (fit : Fits image u) {x c : Mc} (b : Boot image u program x)
+theorem door_k (fit : Fits image u) {x c : Mc} (b : BootFor MisaOk image u program x)
     (reach : Reach image v u.blocks x c) (top : Top u x.disk c) (at_ : atM c.s image.run) :
     (∃ s, Step image v u.blocks c s) ∧ ∀ s, Step image v u.blocks c s →
       Path image (Step image v u.blocks) (fun d => Door v u (fun y => InUser u x.disk y ∧
@@ -441,10 +441,10 @@ theorem door_k (fit : Fits image u) {x c : Mc} (b : Boot image u program x)
   exact inner.bind (fun y k => .here y ⟨k.1.1, k.1.2, k.2⟩)
 
 /-- the first round end: the top of the loop, before the program has run -/
-theorem start_k (fit : Fits image u) (starts : TwoStarts image u program x x') :
+theorem start_k (fit : Fits image u) (starts : TwoStartsFor MisaOk image u program x x') :
     ∃ Q Q', Path image (Step image v u.blocks) Q x ∧ Path image (Step image v u.blocks) Q' x' ∧
       ∀ c c', Q c → Q' c' → EndK u v x x' .run c c' := by
-  have side : ∀ x : Mc, Boot image u program x → Path image (Step image v u.blocks)
+  have side : ∀ x : Mc, BootFor MisaOk image u program x → Path image (Step image v u.blocks)
       (fun c => AtRun (noMenv x.s) c.s ∧ Top u x.disk c ∧ c.disk = x.disk ∧ c.out = x.out ∧
         c.round = x.round ∧ Reach image v u.blocks x c) x := by
     intro x b
@@ -468,7 +468,7 @@ theorem start_k (fit : Fits image u) (starts : TwoStarts image u program x x') :
     have P : image.P.toNat = 0x80100028 := by decide +kernel
     have inb : image.inbuf.toNat = 0x80100000 := by decide +kernel
     have len : regs0.length = 50 := by decide +kernel
-    have held : ∀ x : Mc, Boot image u program x → Holds x.s 0x80100028 (words regs0) :=
+    have held : ∀ x : Mc, BootFor MisaOk image u program x → Holds x.s 0x80100028 (words regs0) :=
       fun x b => holds_regs (u := { u with blocks := 0 }) len (inb ▸ b.input)
     intro i hi
     rw [P, keep x c at_ _ (by omega) (by omega), keep x' c' at_' _ (by omega) (by omega)]
@@ -506,8 +506,9 @@ theorem start_k (fit : Fits image u) (starts : TwoStarts image u program x x') :
 end
 
 /-- THE PROGRAM LEARNS NOTHING, from what the next start of the program looks like -/
-theorem learns (next : NextStart) : Goal := by
-  intro _ _ _ _ _ nano
+theorem learnsFor (next : NextStart) [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
+    [LocalHooks Kernel.window (Kernel.window + winSize)] (nano : NanoDoes image) :
+    LearnsNothingFor MisaOk image (Step image) := by
   refine learns_of_turns Kernel.window (Kernel.window + winSize)
     (fun v good u program x x' fit starts => ?_)
   obtain ⟨Q, Q', P, P', starting⟩ := start_k (v := v) fit starts
@@ -543,5 +544,9 @@ theorem learns (next : NextStart) : Goal := by
     obtain ⟨rfl, e⟩ := both.2 (arrived_of p' h)
     exact ⟨apart h there, rfl, e⟩
   · exact apart h h'
+
+theorem learns (next : NextStart) : Goal := by
+  intro _ _ _ _ _ nano
+  exact (learnsFor next nano).of
 
 end Restricted.Kernel

@@ -50,7 +50,7 @@ theorem fetch_absent {s : St} {m} (h : Mach s m) (hpc : s.regs.get? .PC = some a
     simp [Proven.bits_of_physaddr_mk, Proven.bits_of_virtaddr_mk]
   simp only [at_decide] at *
   have := pmp_absent s 0x80000210#64 4 (.InstructionFetch ()) hc hn
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.pma; have := h.htif
+  have := h.priv; obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := h.misa; have := h.mstatus; have := h.pma; have := h.htif
   sail_eval frozen[LeanRV64D.Functions.pmpCheck, LeanRV64D.Functions.range_subset]
     [*, addr, ram, hartSupports, matching_pma_region, matching_pma_region_bits_range, override_PMA,
       Functions.not]
@@ -65,7 +65,7 @@ theorem no_step (s : St) (m : BitVec 64) (h : Mach s m) (hpc : s.regs.get? .PC =
       (s.regs.insert .minstret_increment true).get? q = s.regs.get? q :=
     fun q ne => get_put s.regs .minstret_increment q true ne
   have h1 : Mach { s with regs := s.regs.insert .minstret_increment true } m :=
-    ⟨(g _ (by decide)).trans h.priv, (g _ (by decide)).trans h.hart, (g _ (by decide)).trans h.misa,
+    ⟨(g _ (by decide)).trans h.priv, (g _ (by decide)).trans h.hart, h.misa.of (g _ (by decide)),
       (g _ (by decide)).trans h.mstatus, h.mie0, h.mprv, h.sxl,
       (g _ (by decide)).trans h.mcountinhibit, (g _ (by decide)).trans h.minstretcfg,
       still (g _ (by decide)) h.minstret, still (g _ (by decide)) h.mideleg,
@@ -92,7 +92,7 @@ theorem mach_bad (program : List UInt8) : Mach (bad program) 0x0000000A00000000#
   have ms : (bad program).regs.get? .mstatus = some 0x0000000A00000000#64 := by
     simp [bad, badRegs, Std.ExtDHashMap.get?_insert]
   refine ⟨(keep _ (by decide)).trans h.priv, (keep _ (by decide)).trans h.hart,
-    (keep _ (by decide)).trans h.misa, ms, by decide, by decide, by decide,
+    h.misa.of (keep _ (by decide)), ms, by decide, by decide, by decide,
     (keep _ (by decide)).trans h.mcountinhibit, (keep _ (by decide)).trans h.minstretcfg,
     still (keep _ (by decide)) h.minstret, still (keep _ (by decide)) h.mideleg,
     still (keep _ (by decide)) h.mip, still (keep _ (by decide)) h.mie,

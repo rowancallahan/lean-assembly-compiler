@@ -110,14 +110,14 @@ theorem range_byte (hK : K.Ok) {a : Nat} (h : SimW.sok K a ∨ SimW.bok K a) :
     rcases h with (h | h) | (h | (h | h)) <;> (try simp only [SimW.wok, SimW.outB] at h) <;> omega
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega
 
-theorem addr (hR : RelW K (pc, st) (low s)) (A : Fin 32) (off : Int) (h1 : -2048 ≤ off)
+theorem addr (hR : RelW K (pc, st) (low s) MisaOk) (A : Fin 32) (off : Int) (h1 : -2048 ≤ off)
     (h2 : off < 2048) (h0 : 0 ≤ ((st.x A.val).toNat : Int) + off)
     (hl : ((st.x A.val).toNat : Int) + off < 2 ^ 64) :
     xval s.regs A + (BitVec.ofNat 12 (bits off 12)).signExtend 64 =
       BitVec.ofNat 64 (CallProbe.ea (st.x A.val) off) := by
   rw [← low_x]; exact SimW.eaW hR A off h1 h2 h0 hl
 
-theorem byte_there (hR : RelW K (pc, st) (low s)) {a : Nat} (h : SimW.bok K a) :
+theorem byte_there (hR : RelW K (pc, st) (low s) MisaOk) {a : Nat} (h : SimW.bok K a) :
     (s.mem[a]?).isSome = true := by
   rcases h with h | h
   · have := hR.w _ h (a % 8) (Nat.mod_lt _ (by decide))
@@ -128,7 +128,7 @@ theorem byte_there (hR : RelW K (pc, st) (low s)) {a : Nat} (h : SimW.bok K a) :
     rw [hR.bw a h]; rfl
 
 /-- every instruction that nano's side conditions allow asks only what they give -/
-theorem acc_of (hK : K.Ok) (hR : RelW K (pc, st) (low s)) {C : List J} {j : J}
+theorem acc_of (hK : K.Ok) (hR : RelW K (pc, st) (low s) MisaOk) {C : List J} {j : J}
     (hS : SimW.SafeX K C (pc, st)) (hj : C[pc]? = some j) : Acc s (word j) := by
   unfold SimW.SafeX at hS
   simp only [hj] at hS

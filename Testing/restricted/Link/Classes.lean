@@ -10,7 +10,7 @@ set_option maxHeartbeats 1000000
 
 namespace Link
 open LeanRV64D LeanRV64D.Functions Sail Restricted Proven.Top
-open Proven (xregs xval xset getX Next Retires Cfg storeBytes le8)
+open Proven (xregs xval xset getX Next Retires CfgFor storeBytes le8)
 open Proven.G
 open Proven (wB wJ)
 
@@ -81,7 +81,7 @@ theorem next_data {s : St} {c : Conf s} (pc a : BitVec 64) (n : Nat)
 theorem pick (s : St) (w : BitVec 32) (pc : BitVec 64) (c : Conf s) (hw : w ∈ decWords)
     (here : s.regs.get? .PC = some pc) (al : pc.toNat % 4 = 0) (lo : 0x80000000 ≤ pc.toNat)
     (hi : pc.toNat + 4 ≤ 0x100000000) (bytes : Proven.instrAt s pc w) (acc : Acc s w) :
-    ∃ t u npc rd v mem, Did s t npc rd v mem ∧ Next (low s) u npc rd v mem := by
+    ∃ t u npc rd v mem, Did s t npc rd v mem ∧ Next (F := MisaOk) (low s) u npc rd v mem := by
   have sh := shapes w hw
   unfold shape at sh
   rw [Bool.and_eq_true, beq_iff_eq] at sh
@@ -105,8 +105,8 @@ theorem pick (s : St) (w : BitVec 32) (pc : BitVec 64) (c : Conf s) (hw : w ∈ 
   have reg : ∀ (rd : Fin 32) (v : BitVec 64),
       execute (decodeW w) (next s pc) = .ok (.Retire_Success ())
         { next s pc with regs := xset (next s pc).regs rd v } →
-      (∃ u, Next (low s) u (pc + 4) rd v s.mem) →
-      ∃ t u npc rd v mem, Did s t npc rd v mem ∧ Next (low s) u npc rd v mem := by
+      (∃ u, Next (F := MisaOk) (low s) u (pc + 4) rd v s.mem) →
+      ∃ t u npc rd v mem, Did s t npc rd v mem ∧ Next (F := MisaOk) (low s) u npc rd v mem := by
     intro rd v ex ⟨u, nx⟩
     obtain ⟨t, d⟩ := did c ins (BitVec.addInt pc 4) rd v s.mem
       (by rw [eff_reg]; exact ex) same
@@ -284,8 +284,8 @@ theorem pick (s : St) (w : BitVec 32) (pc : BitVec 64) (c : Conf s) (hw : w ∈ 
       (next_pc s pc pc here) target
     rw [x, x] at ex
     have go : ∀ (taken_ : Bool), taken (branchOp (f3 w)) (xval s.regs (rs1N w)) (xval s.regs (rs2N w)) = taken_ →
-        (∃ u, Next (low s) u (if taken_ then pc + (immB w).signExtend 64 else pc + 4) 0 0 s.mem) →
-        ∃ t u npc rd v mem, Did s t npc rd v mem ∧ Next (low s) u npc rd v mem := by
+        (∃ u, Next (F := MisaOk) (low s) u (if taken_ then pc + (immB w).signExtend 64 else pc + 4) 0 0 s.mem) →
+        ∃ t u npc rd v mem, Did s t npc rd v mem ∧ Next (F := MisaOk) (low s) u npc rd v mem := by
       intro b hb ⟨u, nx⟩
       obtain ⟨t, dd⟩ := did c ins (if b then pc + (immB w).signExtend 64 else BitVec.addInt pc 4) 0 0 s.mem
         (by

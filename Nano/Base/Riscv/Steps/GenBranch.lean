@@ -26,7 +26,7 @@ theorem jalr_eq (rd rs1 : Fin 32) (imm : BitVec 12) :
   simp only [fI, BitVec.getLsbD_ofNat, BitVec.getLsbD_or, Nat.testBit_or, Nat.testBit_shiftLeft]
   enc_bits
 
-variable {s : St} (h : Cfg s) {pc : BitVec 64} (hpc : s.regs.get? .PC = some pc) (hok : pcOK pc)
+variable {Mi : BitVec 64 → Prop} [Cms Mi] {s : St} (h : CfgFor Mi s) {pc : BitVec 64} (hpc : s.regs.get? .PC = some pc) (hok : pcOK pc)
 include h hpc hok
 
 set_option hygiene false in
@@ -37,37 +37,37 @@ macro "genb" : tactic => `(tactic| (
 /-! ## Conditional branches: taken / not taken -/
 
 theorem beq_t (rs1 rs2 : Fin 32) (o : BitVec 12) (hi : instrAt s pc (wB 0 (.ofFin rs1) (.ofFin rs2) o))
-    (hc : getX s rs1 = getX s rs2) : ∃ s', Next s s' (pc + boff o) 0 0 s.mem := by genb; gstep
+    (hc : getX s rs1 = getX s rs2) : ∃ s', Next (F := Mi) s s' (pc + boff o) 0 0 s.mem := by genb; gstep
 theorem beq_n (rs1 rs2 : Fin 32) (o : BitVec 12) (hi : instrAt s pc (wB 0 (.ofFin rs1) (.ofFin rs2) o))
-    (hc : ¬getX s rs1 = getX s rs2) : ∃ s', Next s s' (pc + 4) 0 0 s.mem := by genb; gstep
+    (hc : ¬getX s rs1 = getX s rs2) : ∃ s', Next (F := Mi) s s' (pc + 4) 0 0 s.mem := by genb; gstep
 theorem bne_t (rs1 rs2 : Fin 32) (o : BitVec 12) (hi : instrAt s pc (wB 1 (.ofFin rs1) (.ofFin rs2) o))
-    (hc : ¬getX s rs1 = getX s rs2) : ∃ s', Next s s' (pc + boff o) 0 0 s.mem := by genb; gstep
+    (hc : ¬getX s rs1 = getX s rs2) : ∃ s', Next (F := Mi) s s' (pc + boff o) 0 0 s.mem := by genb; gstep
 theorem bne_n (rs1 rs2 : Fin 32) (o : BitVec 12) (hi : instrAt s pc (wB 1 (.ofFin rs1) (.ofFin rs2) o))
-    (hc : getX s rs1 = getX s rs2) : ∃ s', Next s s' (pc + 4) 0 0 s.mem := by genb; gstep
+    (hc : getX s rs1 = getX s rs2) : ∃ s', Next (F := Mi) s s' (pc + 4) 0 0 s.mem := by genb; gstep
 theorem blt_t (rs1 rs2 : Fin 32) (o : BitVec 12) (hi : instrAt s pc (wB 4 (.ofFin rs1) (.ofFin rs2) o))
-    (hc : (getX s rs1).toInt < (getX s rs2).toInt) : ∃ s', Next s s' (pc + boff o) 0 0 s.mem := by genb; gstep
+    (hc : (getX s rs1).toInt < (getX s rs2).toInt) : ∃ s', Next (F := Mi) s s' (pc + boff o) 0 0 s.mem := by genb; gstep
 theorem blt_n (rs1 rs2 : Fin 32) (o : BitVec 12) (hi : instrAt s pc (wB 4 (.ofFin rs1) (.ofFin rs2) o))
-    (hc : ¬(getX s rs1).toInt < (getX s rs2).toInt) : ∃ s', Next s s' (pc + 4) 0 0 s.mem := by genb; gstep
+    (hc : ¬(getX s rs1).toInt < (getX s rs2).toInt) : ∃ s', Next (F := Mi) s s' (pc + 4) 0 0 s.mem := by genb; gstep
 theorem bltu_t (rs1 rs2 : Fin 32) (o : BitVec 12) (hi : instrAt s pc (wB 6 (.ofFin rs1) (.ofFin rs2) o))
-    (hc : (getX s rs1).toNat < (getX s rs2).toNat) : ∃ s', Next s s' (pc + boff o) 0 0 s.mem := by genb; gstep
+    (hc : (getX s rs1).toNat < (getX s rs2).toNat) : ∃ s', Next (F := Mi) s s' (pc + boff o) 0 0 s.mem := by genb; gstep
 theorem bltu_n (rs1 rs2 : Fin 32) (o : BitVec 12) (hi : instrAt s pc (wB 6 (.ofFin rs1) (.ofFin rs2) o))
-    (hc : ¬(getX s rs1).toNat < (getX s rs2).toNat) : ∃ s', Next s s' (pc + 4) 0 0 s.mem := by genb; gstep
+    (hc : ¬(getX s rs1).toNat < (getX s rs2).toNat) : ∃ s', Next (F := Mi) s s' (pc + 4) 0 0 s.mem := by genb; gstep
 theorem bgeu_t (rs1 rs2 : Fin 32) (o : BitVec 12) (hi : instrAt s pc (wB 7 (.ofFin rs1) (.ofFin rs2) o))
-    (hc : ¬(getX s rs1).toNat < (getX s rs2).toNat) : ∃ s', Next s s' (pc + boff o) 0 0 s.mem := by genb; gstep
+    (hc : ¬(getX s rs1).toNat < (getX s rs2).toNat) : ∃ s', Next (F := Mi) s s' (pc + boff o) 0 0 s.mem := by genb; gstep
 theorem bgeu_n (rs1 rs2 : Fin 32) (o : BitVec 12) (hi : instrAt s pc (wB 7 (.ofFin rs1) (.ofFin rs2) o))
-    (hc : (getX s rs1).toNat < (getX s rs2).toNat) : ∃ s', Next s s' (pc + 4) 0 0 s.mem := by genb; gstep
+    (hc : (getX s rs1).toNat < (getX s rs2).toNat) : ∃ s', Next (F := Mi) s s' (pc + 4) 0 0 s.mem := by genb; gstep
 
 /-! ## Jumps -/
 
 /-- `jal rd, 2*o`: `x[rd] := pc + 4` -/
 theorem step_jal (rd : Fin 32) (o : BitVec 20) (hi : instrAt s pc (wJ (.ofFin rd) o)) :
-    ∃ s', Next s s' (pc + joff o) rd (pc + 4) s.mem := by genb; gstep
+    ∃ s', Next (F := Mi) s s' (pc + joff o) rd (pc + 4) s.mem := by genb; gstep
 
 /-- `jalr rd, imm(rs1)` to an even target (`x[rd] := pc + 4`; `rd = rs1` is fine: `rs1` is read first) -/
 theorem step_jalr (rd rs1 : Fin 32) (imm : BitVec 12) (hi : instrAt s pc (BitVec.ofNat 32 (imm.toNat <<< 20 |||
     rs1.val <<< 15 ||| rd.val <<< 7 ||| 0x67)))
     (he : (getX s rs1 + imm.signExtend 64).toNat % 2 = 0) :
-    ∃ s', Next s s' (getX s rs1 + imm.signExtend 64) rd (pc + 4) s.mem := by
+    ∃ s', Next (F := Mi) s s' (getX s rs1 + imm.signExtend 64) rd (pc + 4) s.mem := by
   rw [jalr_eq] at hi
   replace he : evenB (getX s rs1 + imm.signExtend 64) := he
   gstep

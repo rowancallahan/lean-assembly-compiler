@@ -59,7 +59,7 @@ theorem windowOf_holds {s : St} (ram : Present s 0x80000000 0x82000000) :
 /-- from a start, whatever happens, every state is on a safe way to a checkpoint -/
 theorem way_for_ever [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
     (v : Driver) (good : v.Good) (u : Setup) (program : List UInt8) (x y : Mc)
-    (fit : Fits image u) (nano : NanoDoes image) (b : Boot image u program x)
+    (fit : Fits image u) (nano : NanoDoes image) (b : BootFor MisaOk image u program x)
     (r : Reach image v u.blocks x y) :
     Until image v u.blocks (Good image v u.blocks u x.disk) (Safe_ u x.disk) y ∧
       (Safe_ u x.disk y → Good image v u.blocks u x.disk y) := by
@@ -105,7 +105,7 @@ theorem way_for_ever [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
 /-- from a start, whatever happens, every state is good -/
 theorem good_for_ever [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
     (v : Driver) (good : v.Good) (u : Setup) (program : List UInt8) (x y : Mc)
-    (fit : Fits image u) (nano : NanoDoes image) (b : Boot image u program x)
+    (fit : Fits image u) (nano : NanoDoes image) (b : BootFor MisaOk image u program x)
     (r : Reach image v u.blocks x y) : Good image v u.blocks u x.disk y := by
   have way := way_for_ever v good u program x y fit nano b r
   cases way.1 with
@@ -116,7 +116,7 @@ theorem good_for_ever [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
 (`Known`), and outside `decide` and box.S its `Mach` holds (`Here`) -/
 theorem here_of_reach [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
     (v : Driver) (good : v.Good) (u : Setup) (program : List UInt8) (x y : Mc)
-    (fit : Fits image u) (nano : NanoDoes image) (b : Boot image u program x)
+    (fit : Fits image u) (nano : NanoDoes image) (b : BootFor MisaOk image u program x)
     (r : Reach image v u.blocks x y)
     (machine : y.s.regs.get? .cur_privilege = some .Machine) : Here y.s := by
   cases (way_for_ever v good u program x y fit nano b r).1 with
@@ -136,9 +136,9 @@ theorem here_of_reach [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
 /-- SAFETY of the linked system -/
 theorem safety [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] : Safety image where
   changes_nothing v good u program x y fit nano b r :=
-    (good_for_ever v good u program x y fit nano b r).1
-  no_panic v good u program x y fit nano b r := (good_for_ever v good u program x y fit nano b r).2.1
-  not_stuck v good u program x y fit nano b r := (good_for_ever v good u program x y fit nano b r).2.2.1
+    (good_for_ever v good u program x y fit nano b.ok r).1
+  no_panic v good u program x y fit nano b r := (good_for_ever v good u program x y fit nano b.ok r).2.1
+  not_stuck v good u program x y fit nano b r := (good_for_ever v good u program x y fit nano b.ok r).2.2.1
   boot_meetable := boot_meetable
 
 end Restricted.Kernel

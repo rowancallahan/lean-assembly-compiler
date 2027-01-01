@@ -26,7 +26,7 @@ theorem mach_good (program : List UInt8) : Mach (good program) 0x0000000A0000000
   have keep : ∀ r, r ≠ Register.pmpaddr_n → r ≠ .x1 →
       (good program).regs.get? r = (bad program).regs.get? r := get_good program
   refine ⟨(keep _ (by decide) (by decide)).trans h.priv, (keep _ (by decide) (by decide)).trans h.hart,
-    (keep _ (by decide) (by decide)).trans h.misa, (keep _ (by decide) (by decide)).trans h.mstatus,
+    h.misa.of (keep _ (by decide) (by decide)), (keep _ (by decide) (by decide)).trans h.mstatus,
     h.mie0, h.mprv, h.sxl, (keep _ (by decide) (by decide)).trans h.mcountinhibit,
     (keep _ (by decide) (by decide)).trans h.minstretcfg,
     still (keep _ (by decide) (by decide)) h.minstret, still (keep _ (by decide) (by decide)) h.mideleg,

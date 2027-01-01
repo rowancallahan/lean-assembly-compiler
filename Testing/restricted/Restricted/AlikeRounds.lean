@@ -447,13 +447,13 @@ end
 round ends alike, lets the program learn nothing. -/
 theorem learns_of_turns [QuietHooks] [QuietMemory] (lo hi : Nat) [LocalHooks lo hi] {I : Image}
     {sys : Driver → UInt64 → Mc → Mc → Prop}
-    (kernel : ∀ (v : Driver), v.Good → ∀ u program x x', Fits I u → TwoStarts I u program x x' →
+    (kernel : ∀ (v : Driver), v.Good → ∀ u program x x', Fits I u → TwoStartsFor MisaOk I u program x x' →
       ∃ J At End, J x ∧ J x' ∧ Turns I u (sys v u.blocks) lo hi J At End ∧
         ∃ Q Q', Path I (sys v u.blocks) Q x ∧ Path I (sys v u.blocks) Q' x' ∧
           ∀ y y', Q y → Q' y' → End .run y y') :
-    LearnsNothing I sys := by
+    LearnsNothingFor MisaOk I sys := by
   have two : ∀ (v : Driver), v.Good → ∀ u program x x' l y y', Fits I u →
-      TwoStarts I u program x x' → Ran (sys v u.blocks) x l y → Ran (sys v u.blocks) x' l y' →
+      TwoStartsFor MisaOk I u program x x' → Ran (sys v u.blocks) x l y → Ran (sys v u.blocks) x' l y' →
       Same I u y y' := by
     intro v good u program x x' l y y' fit starts r r'
     obtain ⟨J, At, End, j, j', T, Q, Q', P, P', first⟩ := kernel v good u program x x' fit starts

@@ -33,7 +33,7 @@ theorem exec_sd {u : St} {m} (h : Mach u m) (imm : BitVec 12) (r2 r1 : BitVec 5)
     simp only [Proven.pm_transform_PA_0, Proven.bits_of_virtaddr_mk, Proven.zero_extend_64,
       Proven.bits_of_physaddr_mk, Proven.addInt_zero]
     exact d.pmp u rfl rfl
-  have := h.priv; have := h.misa; have := h.mstatus; have := h.mprv; have := h.pma
+  have := h.priv; obtain ⟨_, misaIs, misaC, misaM, misaS, misaU, misaX⟩ := h.misa; have := h.mstatus; have := h.mprv; have := h.pma
   have := h.htif; have := h.mseccfg
   have hx := h.xs
   sail_eval frozen[LeanRV64D.Functions.pmpCheck, LeanRV64D.Functions.range_subset,

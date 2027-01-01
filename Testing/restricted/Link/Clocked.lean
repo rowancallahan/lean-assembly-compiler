@@ -41,7 +41,7 @@ theorem mach_keeps {s t : St} {m} (h : Mach s m) (k : Keeps s t) : Mach t m := b
   exact
     { priv := (f _ (by decide) (by decide) (by decide) (by decide) (by decide)).trans h.priv
       hart := (f _ (by decide) (by decide) (by decide) (by decide) (by decide)).trans h.hart
-      misa := (f _ (by decide) (by decide) (by decide) (by decide) (by decide)).trans h.misa
+      misa := h.misa.of (f _ (by decide) (by decide) (by decide) (by decide) (by decide))
       mstatus := (f _ (by decide) (by decide) (by decide) (by decide) (by decide)).trans h.mstatus
       mie0 := h.mie0, mprv := h.mprv, sxl := h.sxl
       mcountinhibit := (f _ (by decide) (by decide) (by decide) (by decide) (by decide)).trans h.mcountinhibit
