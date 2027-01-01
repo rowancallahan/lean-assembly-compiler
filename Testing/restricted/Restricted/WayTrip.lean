@@ -58,7 +58,8 @@ theorem run_mret_user [SilentCancel] {s : St} {a : A} (r : Rep s a) {w : BitVec 
   have fine : ClockSteps.Fine (.Make_instruction_M (.MRET ())) (next s a.pc) a.m :=
     fun E _ _ => ⟨E, .mret inferInstance a.mepc a.senvcfg mpp p.mepc al p.menvcfg p.senvcfg lpe⟩
   refine ⟨_, ⟨⟨0, false, false, step⟩, k, hk, _, a.m, r.1.mem ▸ codeAt, hp ▸ r.2, r.1.mach,
-    hp ▸ hw ▸ code, hw ▸ dec, by rfl, hp ▸ fine, fun h => by cases h⟩,
+    hp ▸ hw ▸ code, hw ▸ dec, by rfl, hp ▸ fine, (fun h => by cases h),
+    fun e => (r.1.x 5).trans (c.timer (hw.trans e))⟩,
     mem.trans r.1.mem, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · simp [Std.ExtDHashMap.get?_insert, user]
   · simp [Std.ExtDHashMap.get?_insert]

@@ -379,23 +379,48 @@ theorem first_not_user {I v blocks post} {y : Mc} (h : First I v blocks post y) 
       get_put _ _ _ _ (by decide)]
     exact user
 
-/-- `EndCarries` from states outside box.S's window (where `Serves` starts). In the window `Rel`
-alone does not say that t0 holds the timer's address at word 43, which the proof needs. -/
-theorem end_carries [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {v : Driver}
-    (good : v.Good) {u : Setup} {program : List UInt8} {x0 x y : Mc} {post : Mc → Prop}
-    (fit : Fits image u) (boot : Boot image u program x0)
-    (run : Runs (StepReal image v u.blocks) x0 x) (reach : Reach image v u.blocks x0 y)
-    (rel : Rel image x y) (out : ¬ Late image y.s) (first : First image v u.blocks post y) :
-    FirstReal image v u.blocks (fun x' => ∃ y', Rel image x' y' ∧ post y') x := by
+/-- at box.S's word 43 every reachable state of today's has the timer's address in t0 -/
+theorem t0_of_reach [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {v : Driver}
+    (good : v.Good) {u : Setup} {program : List UInt8} {m0 m : Mc} (fit : Fits image u)
+    (boot : Boot image u program m0) (r : Reach image v u.blocks m0 m)
+    (priv : m.s.regs.get? .cur_privilege = some .Machine)
+    (at43 : m.s.regs.get? .PC = some (BitVec.ofNat 64 (boxAt + 4 * 43))) :
+    xval m.s.regs 5 = 0x2004000#64 := by
+  obtain ⟨-, at_, hpc, -, -, -, box⟩ :=
+    here_of_reach v good u program m0 m fit Link.nanoDoes boot r priv
+  have e : at_ = BitVec.ofNat 64 (boxAt + 4 * 43) := Option.some.inj (hpc.symm.trans at43)
+  obtain ⟨_, d⟩ := box (by rw [e]; unfold InBoxText boxAt; decide)
+  obtain ⟨k, hk, _, _, -, p, -, -, -, -, -, -, timer⟩ := d.why
+  have k43 : k = 43 := by
+    have k136 : k < 136 := by simpa [boxCode] using hk
+    have q := congrArg BitVec.toNat (Option.some.inj (p.symm.trans at43))
+    unfold boxAt at q
+    simp only [BitVec.toNat_ofNat] at q
+    omega
+  subst k43
+  exact timer rfl
+
+/-- `EndCarries` -/
+theorem end_carries [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] :
+    EndCarries image := by
+  intro v good u program x0 x y post fit boot run reach rel first
   have i : Inv x y := by
-    have t1 : x.s.regs.get? .x6 = y.s.regs.get? .x6 := rel.t1.resolve_right out
     have own := has_of_reach good fit boot reach
-    refine ⟨.inl ⟨⟨fun q h => ?_, rel.there⟩, rel.mem, rel.rest⟩, rel.disk, rel.out, rel.round,
-      own.has, own.counts⟩
-    by_cases e : q = .x6
-    · subst e; exact t1
-    · exact rel.regs q h e
-  clear rel out
+    refine ⟨?_, rel.disk, rel.out, rel.round, own.has, own.counts⟩
+    have same : ∀ q, q ∉ .x6 :: loose → x.s.regs.get? q = y.s.regs.get? q := fun q h =>
+      rel.regs q (fun c => h (List.mem_cons_of_mem _ c)) (fun c => h (c ▸ List.mem_cons_self ..))
+    rcases rel.t1 with t1 | ⟨priv, k, lo, hi, p⟩
+    · refine .inl ⟨⟨fun q h => ?_, rel.there⟩, rel.mem, rel.rest⟩
+      by_cases e : q = .x6
+      · subst e; exact t1
+      · exact rel.regs q h e
+    have at_ : ∀ k < 52, image.decideEnd + BitVec.ofNat 64 (4 * k)
+        = BitVec.ofNat 64 (boxAt + 4 * k) := by decide +kernel
+    rw [at_ k (by omega)] at p
+    have ag : Agree (.x6 :: loose) y.s x.s :=
+      ⟨⟨same, rel.there⟩, rel.mem, rel.rest⟩
+    exact .inr ⟨⟨priv, k, lo, hi, p⟩, ag, fun w => t0_of_reach good fit boot reach priv w⟩
+  clear rel
   induction first generalizing x with
   | here y arrived p =>
     have i' := i
@@ -420,7 +445,7 @@ theorem end_carries [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {v 
       · exact .inr (.inl ((i.alike.at_ _).1 a))
       · exact .inr (.inr ((i.alike.at_ _).1 a))
     obtain ⟨y', step, i'⟩ := system_step good fit boot reach i priv st
-    exact ih y' step (.more _ _ run st) (.more _ _ reach step) i'
+    exact ih y' step x' (.more _ _ run st) (.more _ _ reach step) i'
 
 theorem FirstReal.mono {I v blocks} {P Q : Mc → Prop} (f : ∀ z, P z → Q z) {x : Mc}
     (h : FirstReal I v blocks P x) : FirstReal I v blocks Q x := by
@@ -460,7 +485,7 @@ theorem serves_real [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] :
   have served := Link.serves_all v good u program x0 y fit boot reach aty q qlen (holds _ _ hq)
     w wlen (holds _ _ hw)
   rw [a10, ← rel.round, ← rel.disk, ← rel.out] at served
-  refine (end_carries good fit boot run reach rel not_late served).mono (fun z h => ?_)
+  refine (end_carries v good u program x0 x y _ fit boot run reach rel served).mono (fun z h => ?_)
   obtain ⟨y', rel', b, shows_, right_⟩ := h
   refine ⟨b, ?_, right_⟩
   obtain ⟨len, words_, mlen, mem_, disk_, out_, where_, round_⟩ := shows_
@@ -473,6 +498,7 @@ theorem serves_real [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] :
   · exact .inr ⟨s, (rel_at rel' _).2 a⟩
 
 #print axioms not_stuck_real
+#print axioms t0_of_reach
 #print axioms end_carries
 #print axioms serves_real
 

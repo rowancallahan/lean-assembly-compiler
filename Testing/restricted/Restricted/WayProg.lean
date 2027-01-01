@@ -70,14 +70,16 @@ theorem gate_free {b e cfg pa} (g : Gate b e cfg pa) (a : BitVec 64) (w : Nat)
 theorem fetch_at {a : A} {B k : Nat} {b e : BitVec 64} (base : Base B) (code : CodeAt a.mem B)
     (hk : k < boxCode.length) (pc : a.pc = BitVec.ofNat 64 (B + 4 * k))
     (g : Gate b e a.cfg a.pa) (apart : B + 4 * boxCode.length ≤ 4 * b.toNat ∨ 4 * e.toNat ≤ B)
-    (long : isRVC ((boxCode[k]).setWidth 16) = false) : Fetch B a boxCode[k] := by
+    (long : isRVC ((boxCode[k]).setWidth 16) = false)
+    (timer : boxCode[k] = 0x0062b023#32 → a.x 5 = 0x2004000#64 := by
+      exact fun h => absurd h (by decide)) : Fetch B a boxCode[k] := by
   have len := length_box
   have top := base.top
   have al := base.align
   have low := base.low
   have n : a.pc.toNat = B + 4 * k := by
     rw [pc, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-  refine ⟨⟨k, hk, code, pc, rfl⟩, by omega, by omega, by omega, ?_, ?_, ?_, ?_, ?_, long⟩
+  refine ⟨⟨k, hk, code, pc, rfl⟩, by omega, by omega, by omega, ?_, ?_, ?_, ?_, ?_, long, timer⟩
   · simpa [n] using code k hk 0 (by omega)
   · simpa [n] using code k hk 1 (by omega)
   · simpa [n] using code k hk 2 (by omega)
