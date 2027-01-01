@@ -1,5 +1,5 @@
 # grep (XCU grep; XCU 1.4; XBD 12)
-Theorem: `grep_correct`. Page read up to APPLICATION USAGE; XBD 9 (regular expressions) NOT read.
+Theorem: `grep_correct`. Page read up to APPLICATION USAGE; XBD 9 read; differences in `REGEX_SPEC.md`.
 
 - DONE basic and extended expressions, `-F`; several patterns by newline or `-e`; `-i -v -x -n -c -l -q`; output formats with file names and `(standard input)`. `grep_correct`
 - DONE status 0 / 1 / >1. Patterns over 65536 parts are refused (our limit).

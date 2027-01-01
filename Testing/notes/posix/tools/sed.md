@@ -1,5 +1,5 @@
 # sed (XCU sed; XCU 1.4; XBD 12)
-Theorem: `sed_correct`. Page read up to APPLICATION USAGE; XBD 9 NOT read. `unproved/sed2.lean` has most missing commands, without proof.
+Theorem: `sed_correct`. Page read up to APPLICATION USAGE; XBD 9 read; see `REGEX_SPEC.md`. `unproved/sed2.lean` has most missing commands, without proof.
 
 - DONE `-n -E -e`, file operands as one stream; line, `$`, `/re/`, `\cREc` addresses, ranges, `!`; `;` and blanks between commands. `sed_correct`
 - DONE `d p q =`; `s` with any delimiter, `&`, `\1`..`\9`, newline in the new text, flags `g p n`.
@@ -22,3 +22,5 @@ Theorem: `sed_correct`. Page read up to APPLICATION USAGE; XBD 9 NOT read. `unpr
 - OPEN 1.4 STDERR: a diagnostic for a wrong script or option. `sed k f` is silent. small
 - OPEN (launcher, SONNET-POSIX) unreadable stdin: message, >0. `sed p <&-`
 - PURPOSE input up to 1 MiB; C locale.
+- OPEN `*?` `+?` `??` `{m,n}?` must take the shortest match. `echo aaa | sed -E 's/a*?/x/'`. middle
+- OPEN a group inside a repeated group keeps an earlier round. `echo ab | sed -E 's/((a)|b)*/[\1,\2]/'`. middle
