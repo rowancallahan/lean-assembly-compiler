@@ -238,12 +238,14 @@ vectors:
 #define XN0 (1 << 54)
 #define DEVICE 0x401                       /* AF, block */
 #define NORMAL 0x705                       /* AF, inner shareable, normal, block */
-    .balign 4096
+/* Each table is written out to all of its 512 entries: in a code section the assembler pads with
+   nop words, and those read as valid entries. */
+    .balign 4096, 0
 table1:                                    /* 1 GiB each */
     .quad 0 + DEVICE + XN0 + XN1           /* devices: UART, GIC, virtio */
     .quad 0
     .quad table2 + 3
-    .balign 4096
+    .fill 509, 8, 0
 table2:                                    /* 2 MiB each, from 0x80000000 */
     .quad 0x80000000 + NORMAL + 0x80 + XN0         /* our code, tables, programs */
     .quad 0x80200000 + NORMAL + XN0 + XN1          /* our data */
@@ -254,14 +256,17 @@ table2:                                    /* 2 MiB each, from 0x80000000 */
     .quad a + NORMAL + XN0 + XN1
     .set a, a + 0x200000
     .endr
-    .balign 4096
+    .fill 496, 8, 0
 table3:                                    /* 4 KiB each */
     .set a, WINDOW
     .rept WINSIZE / 4096
     .quad a + NORMAL + 2 + 0x40 + XN1             /* EL0: read, write, execute */
     .set a, a + 4096
     .endr
-    .balign 4096
+    .fill 512 - WINSIZE / 4096, 8, 0
+    .if . - table1 != 3 * 4096
+    .error "a page table does not have 512 entries"
+    .endif
     .ltorg
 
     .section .bss
