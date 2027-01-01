@@ -153,7 +153,10 @@ enough:
  2. it carries no log;
  3. `m'`'s run may let time pass twice before an instruction, where the log of `x` says that the
     program idled after the first. `StepReal` cannot let time pass without a step. So it must be
-    shown that `x'` idles exactly where `x` did (lockstep, as `sched_same` does for `Step`). -/
+    shown that `x'` idles exactly where `x` did (lockstep, as `sched_same` does for `Step`);
+ 4. the log holds `x`'s alarms. The second run must produce the same ones, so it must choose the
+    `mtime` that box.S reads on the way down. A still clock (`step_back`) does not do that: it
+    needs a walk of box.S under `StepReal` with a chosen `mtime`. -/
 def Second (I : Image) : Prop :=
   ∀ (v : Driver), v.Good → ∀ u program x x' l y m' (p : Place), Fits I u →
     TwoStartsReal I u program x x' → RanReal I v u.blocks x l y → atM y.s (p.addr I) →
