@@ -132,7 +132,9 @@ def memory(out):
                 p = subprocess.run([out + "/nanorun", out + "/code.bin", out + "/in", out + "/answer", str(mb)], capture_output=True, text=True, timeout=300)
             except subprocess.TimeoutExpired:
                 break
-            if int(re.search(r"a0 = (-?\d+)", p.stderr)[1]) >= 0:
+            status = int(re.search(r"status (-?\d+)", p.stderr)[1])
+            assert status in (0, -12), p.stderr
+            if status == 0:
                 need = f"{mb} MB"
                 break
         row.append(f"an input of {what}: {need}")
@@ -147,8 +149,8 @@ def test_run(m, out):
     assert rc == 0, log[-3000:]
     want = bytes(eval(re.search(r"^OUT (\[.*\])$", log, re.M)[1]))
     p = subprocess.run([out + "/nanorun", out + "/code.bin", out + "/in", out + "/answer", "16"], capture_output=True, text=True, timeout=300)
-    status = int(re.search(r"a0 = (-?\d+)", p.stderr)[1])
-    assert status >= 0 and open(out + "/answer", "rb").read() == want, (status, want, p.stderr)
+    status = int(re.search(r"status (-?\d+)", p.stderr)[1])
+    assert status == 0 and open(out + "/answer", "rb").read() == want, (status, want, p.stderr)
     return f"TEST (one run, not a theorem): input {bytes(inp)!r}, 16 MB: status {status}, answer {want[:60]!r}" + (" ..." if len(want) > 60 else "")
 
 def main(program, out):

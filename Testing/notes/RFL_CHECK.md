@@ -119,9 +119,9 @@ Only RISC-V so far. Needs the Sail model.
 
 ## The last theorem (`Last.lean`), and what a reader of it trusts
 
-`AnswerOrError`: if `mC src = code` and the start is correct, every run of `code` ends with too little memory (status -1), the
-answer `m input` (status 0, or 1 if empty), or the answer too long for the output block (status -3); nothing else in memory
-changed. nano's size limit (-2) does not occur. It does not say which runs get the answer: the page adds one test run.
+`AnswerOrError`: if `mC src = code` and the start is correct, every run of `code` ends with too little memory (status -12), the
+answer `m input` (status 0, also if empty), or the answer too long for the output block (status -34); nothing else in memory
+changed. nano's size limit (-105) does not occur. It does not say which runs get the answer: the page adds one test run.
 
 `trust_closure` on the statement: 59 constants, 130 lines (Spec/Top, Alloc, Machines 90; `StopsWith`, `EndsWith`, `roomStatus`
 in Nano/Main/CleanStop 27; the statement 13). No reading rule. Not counted: the machine model, `m` with the prelude, and `mC`

@@ -7,10 +7,10 @@ open ExprSpec NanoMain ParSpec Proven.Top Proven.Top.Alloc
 namespace Rfl
 
 /-- **answer or a named error**: if `code` is what the compiler makes of `src`, every correctly started run of `code` ends in one of
-* too little work memory (status −1);
-* the answer `m input` in the output block (status 0; 1 if the answer is empty);
-* the answer is longer than the output block (status −3).
-Nano's own size limit (status −2) does not occur. `StopsWith` / `EndsWith` say that nothing else in memory changed.
+* too little work memory (status −12);
+* the answer `m input` in the output block (status 0, also if the answer is empty);
+* the answer is longer than the output block (status −34).
+Nano's own size limit (status −105) does not occur. `StopsWith` / `EndsWith` say that nothing else in memory changed.
 It does NOT say which runs get the answer. -/
 def AnswerOrError (M : Machine) (loaded : M.State → Call → List UInt8 → List UInt8 → Prop) (gen : List UInt8 → List UInt8)
     (src : List UInt8) (m : List UInt8 → List UInt8) : Prop :=

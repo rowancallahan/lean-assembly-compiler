@@ -10,8 +10,10 @@ here = os.path.dirname(os.path.abspath(__file__))
 
 def lean(file, *a):
     """`file` with its folder on LEAN_PATH"""
-    p = subprocess.run(["lake", "env", "sh", "-c", 'LEAN_PATH="$0:$LEAN_PATH" exec lean "$@"', os.path.dirname(file), "-M", os.environ.get("RFL_MB", "13000"), "-DmaxRecDepth=100000", "-DmaxHeartbeats=2000000", *a, file],
-                       cwd=here, capture_output=True, text=True, timeout=int(os.environ.get("RFL_TIMEOUT", "900")))
+    path = subprocess.run(["lake", "env", "printenv", "LEAN_PATH"], cwd=here, capture_output=True, text=True, check=True).stdout.strip()
+    # `lean` itself, not `lake env lean`: a timeout then kills it
+    p = subprocess.run(["lean", "-M", os.environ.get("RFL_MB", "13000"), "-DmaxRecDepth=100000", "-DmaxHeartbeats=2000000", *a, file],
+                       cwd=here, env=dict(os.environ, LEAN_PATH=os.path.dirname(file) + ":" + path), capture_output=True, text=True, timeout=int(os.environ.get("RFL_TIMEOUT", "900")))
     return p.returncode, p.stdout + p.stderr
 
 def main(out, files, lean_side=None, in_kernel=True):
