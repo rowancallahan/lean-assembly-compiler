@@ -57,7 +57,8 @@ def tokens (ts : List UInt64) : Option (List Tok) := detok (ts.length + 1) (ts.m
 
 /-! ## shapes, types, resolved nodes -/
 /-- leaves: `uw` UInt64, `bf` Buf, `ls` List UInt8 (as a value), `nt` Nat (fuel only: numerals and `len'`), `b8` UInt8 (the word that holds it, below 256); `big`: no type that
-a text can write, but a plain number from 256 on, which is no `UInt8` -/
+a text can write, but a plain number from 256 on, which is no `UInt8`
+(`OpSpec` relies on it: 2^64 - 1 beside a `UInt8` must be refused, or `UInt64.add b b` for a `UInt8` `b` is accepted; test: type_place.py) -/
 inductive Sh | uw | bf | ls | nt | b8 | big | p (a b : Sh) deriving DecidableEq, Repr
 def Sh.width : Sh → Nat | .p a b => a.width + b.width | _ => 1
 

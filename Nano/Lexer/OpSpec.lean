@@ -7,9 +7,11 @@ PREFIX OPERATORS.  Lean (Init/Notation.lean, 4.35.0-rc3):
 
 both `unop%`: the operand and the operator belong to the operator tree around them (Lean/Elab/Extra.lean), so a numeral
 in `-5 + a` has the type of `a`.  `ops ts = some ts'`: the token words `ts` (lexer tokens 54 = `~~~`, 11 = `-`, 55 = `.`)
-become `ts'` without these forms.  A prefix operator is one binary operator (`uop`), M = 2^64 - 1:
+become `ts'` without these forms.  M = 2^64 - 1:
 
-    `~~~ E`  is  `( E ^^^ M )`  (`compl_eq`)          `- E`  is  `( E * M )`  (`neg_eq`)
+    `~~~ E`  is  `( E ^^^ M )`  (`compl_eq`)          `- E`  is  `( E - 1 ^^^ M )`  (`neg_eq`; `-` binds tighter than `^^^`)
+
+`^^^` with M is an operator of `UInt64` only: a `Nat` has none, M is no `UInt8`.  So `-n` of a `Nat` is refused, as in Lean (`E * M` would be a product of Nats).
 
 M is a numeral in the same operator tree, on the right.  So the rewrite gives no operand a type it does not have in Lean: a
 tree of numerals stays one (`-5` alone: Lean's `Int`; nano: arithmetic on untyped numerals, rejected by NumSpec).
@@ -22,7 +24,10 @@ Narrower than Lean on purpose (rejected, never read differently): the operand ma
 
 NAMES.  For the operators of `methods` (`add` is `+`, .., `shiftLeft` is `<<<`), A and B one token or a parenthesis:
 
-    `UInt64.add A B`  is  `( A + B )`                 (`UInt64.add` is the instance's `+`: `rfl`)
+    `UInt64.add A B`  is  `( A + B &&& M )`           (`UInt64.add` is the instance's `+`: `rfl`; `and_eq`)
+
+* `&&& M` changes nothing and says that the operands are `UInt64`: M is no `UInt8`, and a `Nat` has no `&&&` (`|||` and `^^^` bind weaker than `&&&`: `( A ||| (B &&& M) )`,
+  the same value and the same types).
 
 * In Lean the arguments and the value of `UInt64.add` are `UInt64`; in the rewrite numerals may stay untyped
   (`UInt64.sub 3 5`), and then NumSpec rejects arithmetic on them: nano is narrower there, never different.
@@ -43,8 +48,11 @@ theorem compl_eq (x : UInt64) : ~~~x = x ^^^ 18446744073709551615 := by
   apply UInt64.toBitVec_inj.1
   rw [UInt64.toBitVec_not, UInt64.toBitVec_xor,
     show (18446744073709551615 : UInt64).toBitVec = BitVec.allOnes 64 by rfl, BitVec.xor_allOnes]
-theorem neg_eq (x : UInt64) : -x = x * 18446744073709551615 := by
-  rw [show (18446744073709551615 : UInt64) = -1 by decide, UInt64.mul_neg, UInt64.mul_one]
+theorem neg_eq (x : UInt64) : -x = x - 1 ^^^ 18446744073709551615 := by
+  rw [← compl_eq, UInt64.neg_eq_not_add]; apply UInt64.toBitVec_inj.1; exact BitVec.not_sub_one_eq_not_add_one.symm
+theorem and_eq (x : UInt64) : x &&& 18446744073709551615 = x := by
+  apply UInt64.toBitVec_inj.1
+  rw [UInt64.toBitVec_and, show (18446744073709551615 : UInt64).toBitVec = BitVec.allOnes 64 by rfl, BitVec.and_allOnes]
 
 theorem max_eq (x y : UInt64) : max x y = if x < y then y else x := by
   show (if x ≤ y then y else x) = _
@@ -59,11 +67,9 @@ theorem min_eq (x y : UInt64) : min x y = if y < x then y else x := by
   · rw [ite_eq_left h, ite_eq_right (UInt64.not_le.2 h)]
   · rw [ite_eq_right h, ite_eq_left (UInt64.not_lt.1 h)]
 
-/-- one row per prefix operator, by its cell: the binary operator of its rewrite (1: `-`, `*`; 2: `~~~`, `^^^`) -/
-def uop (c : Nat) : UInt64 := if c = 1 then 12 else 22
-
-/-- `op M )`: the end of a prefix operator's rewrite -/
-def close (c : Nat) : List UInt64 := [uop c, 5, 255, 255, 255, 255, 255, 255, 255, 255, 7]
+/-- the end of a rewrite, by its cell: 1 (`-`) `- 1 ^^^ M )`, 2 (`~~~`) `^^^ M )`, 3 (a named operator) `&&& M )` -/
+def close (c : Nat) : List UInt64 :=
+  (if c = 1 then [11, 5, 1, 0, 0, 0, 0, 0, 0, 0] else []) ++ [if c = 3 then 26 else 22, 5, 255, 255, 255, 255, 255, 255, 255, 255, 7]
 
 /-- one row per operator with a name: the characters of its name in Lean's `UInt64` namespace, and its token -/
 def methods : List (List UInt64 × UInt64) :=
@@ -130,7 +136,7 @@ def go : Nat → List UInt64 → List Nat → Nat → Option (List UInt64)
   | 0, _, _, _ => none
   | f + 1, ts, cs, q =>
     if q = 6 then
-      if cs.headD 0 = 3 then (go f ts cs.tail 1).map ([7] ++ ·)
+      if cs.headD 0 = 3 then (go f ts cs.tail 1).map (close 3 ++ ·)
       else if cs.headD 0 < 3 then none
       else (go f ts (3 :: cs.tail) 5).map ([UInt64.ofNat (cs.headD 0 - 3)] ++ ·)
     else if ts = [] then (if q ≤ 1 ∧ (pop false cs).2.length = 1 then some (pop false cs).1 else none)
