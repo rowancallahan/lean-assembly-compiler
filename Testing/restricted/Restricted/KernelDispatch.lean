@@ -1,0 +1,473 @@
+/- SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only -/
+/- From the trap to the next turn of the loop: every request path is safe. -/
+import Restricted.KernelCalls
+open LeanRV64D LeanRV64D.Functions Sail Sail.ConcurrencyInterfaceV1
+
+set_option maxRecDepth 1000000
+
+namespace Restricted.Kernel
+open Proven (xval xset)
+open Box
+
+local macro "W" k:num d:ident : term =>
+  `((⟨by decide +kernel, $d, rfl, by decide⟩ : Word_ $k _ _))
+
+/-- the bytes `l` lie at `a` -/
+def HoldsM (m : Bytes) (a : Nat) (l : List UInt8) : Prop :=
+  ∀ (i : Nat) (h : i < l.length), m[a + i]? = some (l[i]).toBitVec
+
+/-- what stays known of the state that the trap left, once mstatus is zeroed -/
+structure Base_ (z : St) : Prop where
+  own : Own z
+  rep : ∃ a, Rep z a ∧ (∀ i < 64, a.cfg[i]! = 0#8) ∧ a.m = 0x0000000A00000000#64
+
+/-- the kernel at work on a request -/
+structure Mid (u : Setup) (d0 : Disk) (z : St) (c : Mc) (k : Nat) (x : Fin 32 → BitVec 64)
+    (m : Bytes) : Prop where
+  at_ : At_ z c.s k x m
+  base : Base_ z
+  s0 : x 8 = at_P
+  code : Code_ m
+  input : ∃ p : List UInt64, p.length = 50 ∧ HoldsM m 0x80100000 (encode u p) ∧
+    (p.getD 0 0).toNat % 2 = 0
+  ram : Ram m
+  disk : ∀ b, ¬ may u.write b → c.disk b = d0 b
+
+theorem rep_of {z s k x m} (b : Base_ z) (h : At_ z s k x m) :
+    ∃ a, Rep s a ∧ (∀ i < 64, a.cfg[i]! = 0#8) ∧ a.m = 0x0000000A00000000#64 := by
+  obtain ⟨a, r, cfg, am⟩ := b.rep
+  obtain ⟨m', mh⟩ := h.own.mach
+  have k_ := fun q (c1 : q ∉ Proven.xregs ∧ q ≠ .PC ∧ q ≠ .nextPC ∧ q ≠ .minstret ∧
+      q ≠ .minstret_increment) v (e : z.regs.get? q = v) =>
+    (h.same q c1.1 c1.2.1 c1.2.2.1 c1.2.2.2.1 c1.2.2.2.2).trans e
+  have me : m' = a.m := by
+    have e := k_ .mstatus (by decide) _ r.1.mach.mstatus
+    rw [mh.mstatus] at e
+    exact Option.some.inj e
+  subst me
+  refine ⟨{ a with pc := ip k, x := xval s.regs, mem := s.mem }, ⟨{
+    mach := mh, x := fun _ => rfl, mem := rfl
+    mscratch := k_ _ (by decide) _ r.1.mscratch
+    mtvec := ?_
+    medeleg := k_ _ (by decide) _ r.1.medeleg
+    mideleg := k_ _ (by decide) _ r.1.mideleg
+    satp := k_ _ (by decide) _ r.1.satp
+    senvcfg := k_ _ (by decide) _ r.1.senvcfg
+    mepc := k_ _ (by decide) _ r.1.mepc
+    mcause := k_ _ (by decide) _ r.1.mcause
+    mtval := k_ _ (by decide) _ r.1.mtval
+    mtime := k_ _ (by decide) _ r.1.mtime
+    mtimecmp := k_ _ (by decide) _ r.1.mtimecmp
+    cfg := k_ _ (by decide) _ r.1.cfg
+    pa := k_ _ (by decide) _ r.1.pa
+    menvcfg := k_ _ (by decide) _ r.1.menvcfg
+    tlb := k_ _ (by decide) _ r.1.tlb
+    mip := k_ _ (by decide) _ r.1.mip
+    mie := k_ _ (by decide) _ r.1.mie
+    mcounteren := by
+      obtain ⟨v, e⟩ := r.1.mcounteren
+      exact ⟨v, k_ _ (by decide) _ e⟩
+    nextPC := ?_ }, h.here⟩, cfg, am⟩
+  · exact k_ _ (by decide) _ r.1.mtvec
+  · exact h.own.npc
+
+/- The way back to the top of the loop. -/
+
+theorem to_top {u d0 z c x m} (h : Mid u d0 z c 16 x m) : Top u d0 c := by
+  obtain ⟨p, hp, input, even⟩ := h.input
+  obtain ⟨a, r, cfg, am⟩ := rep_of h.base h.at_
+  obtain ⟨m', mh⟩ := h.at_.own.mach
+  refine
+    { own := h.at_.own
+      here := ⟨by show c.s.regs.get? .PC = _; rw [h.at_.here]; decide +kernel, mh.priv⟩
+      s0 := by rw [h.at_.x]; exact h.s0
+      rep := ⟨a, r, cfg, by rw [am]; decide, by rw [am]; decide⟩
+      loaded := fun q hq => by rw [h.at_.mem]; exact h.code q hq
+      input := ⟨p, hp, fun i hi => by rw [h.at_.mem]; exact input i hi, even⟩
+      ram := fun j h1 h2 => by rw [h.at_.mem]; exact h.ram j h1 h2
+      disk := h.disk }
+
+theorem input_word {u m p} (hp : p.length = 50) (input : HoldsM m 0x80100000 (encode u p))
+    (i : Nat) (hi : i < 50) : Word m (0x80100028 + 8 * i) (p.getD i 0).toBitVec := by
+  let s : St := { (default : St) with mem := m }
+  exact reg_word (s := s) hp input i hi
+
+/-- `answer`: the result goes into the program's a0, its pc passes the ecall; then `run` -/
+theorem answer {v blocks u d0 z c x m} (h : Mid u d0 z c 66 x m) (fit : Fits image u) :
+    Until image v blocks (Good image v blocks u d0) (Safe_ u d0) c := by
+  obtain ⟨p, hp, input, even⟩ := h.input
+  have P80 : at_P.toNat + 80 = 0x80100078 := by decide +kernel
+  refine go h.at_ (by unfold Ours; omega) h.disk
+    (i_sd h.at_ h.code (by decide) 19#5 8#5 80#12 (W 66 dec_05343823) 0x80100078#64
+      (by show x 8 + _ = _; rw [h.s0]; decide +kernel) (by decide) (by decide) (by decide))
+    (fun s1 h1 => ?_)
+  generalize e1 : put8 m (0x80100078#64).toNat (x (19#5 : BitVec 5).toFin) = m1 at h1
+  have m1out : ∀ a, ¬ (0x80100078 ≤ a ∧ a < 0x80100080) → m1[a]? = m[a]? := fun a na => by
+    rw [← e1, get_put8, if_neg (by exact na)]
+  have c1 : Code_ m1 := by rw [← e1]; exact code_put8 h.code _ _ (.inr (by decide))
+  have pc1 : Word m1 0x80100028 (p.getD 0 0).toBitVec := fun i hi => by
+    rw [m1out _ (by omega)]; exact input_word hp input 0 (by decide) i hi
+  refine go h1 (by unfold Ours; omega) h.disk
+    (i_ld h1 c1 (by decide) 5#5 8#5 0#12 (W 67 dec_00043283) 0x80100028#64 (p.getD 0 0).toBitVec
+      (by show x 8 + _ = _; rw [h.s0]; decide +kernel) (by decide) (by decide) (by decide) pc1)
+    (fun s2 h2 => ?_)
+  refine go h2 (by unfold Ours; omega) h.disk
+    (i_addi h2 c1 (by decide) 5#5 5#5 4#12 (W 68 dec_00428293) ((p.getD 0 0).toBitVec + 4#64)
+      (by simp [Kernel.set]; rfl)) (fun s3 h3 => ?_)
+  refine go h3 (by unfold Ours; omega) h.disk
+    (i_sd h3 c1 (by decide) 5#5 8#5 0#12 (W 69 dec_00543023) 0x80100028#64
+      (by simp [Kernel.set, h.s0]; decide +kernel) (by decide) (by decide) (by decide))
+    (fun s4 h4 => ?_)
+  generalize e2 : put8 m1 (0x80100028#64).toNat _ = m2 at h4
+  have m2out : ∀ a, ¬ (0x80100028 ≤ a ∧ a < 0x80100030) → m2[a]? = m1[a]? := fun a na => by
+    rw [← e2, get_put8, if_neg (by exact na)]
+  have c2 : Code_ m2 := by rw [← e2]; exact code_put8 c1 _ _ (.inr (by decide))
+  have ram2 : Ram m2 := by rw [← e2, ← e1]; exact ram_put8 (ram_put8 h.ram _ _) _ _
+  have pc2 : Word m2 0x80100028 ((p.getD 0 0).toBitVec + 4#64) := by
+    have v : Word m2 0x80100028 (set (set x (5#5).toFin (p.getD 0 0).toBitVec) (5#5).toFin
+        ((p.getD 0 0).toBitVec + 4#64) (5#5).toFin) := by
+      rw [← e2]; exact Word.same _ _ _
+    simpa [Kernel.set] using v
+  refine go h4 (by unfold Ours; omega) h.disk
+    (i_jal h4 c2 (by decide) 0#5 2096936#21 (W 70 dec_f29ff06f) 16 (by decide +kernel)
+      (by decide +kernel)) (fun s5 h5 => ?_)
+  refine .here _ (.inl (.inl (to_top (x := _) (m := m2)
+    { at_ := h5, base := h.base, s0 := by simp [Kernel.set, h.s0], code := c2, ram := ram2,
+      disk := h.disk, input := ?_ })))
+  refine ⟨(List.range 50).map fun j => wordAt m2 (0x80100028 + 8 * j), by simp, ?_, ?_⟩
+  · refine input_after fit hp (old := m) input (fun a a1 a2 a3 => ?_)
+      (fun j hj => ram2 _ (by omega) (by omega))
+    rw [m2out a (by omega), m1out a (by omega)]
+  · have q : ((List.range 50).map fun j => wordAt m2 (0x80100028 + 8 * j)).getD 0 0 =
+        wordAt m2 0x80100028 := by simp [List.getD_eq_getElem?_getD]
+    rw [q]
+    show (wordAt m2 0x80100028).toBitVec.toNat % 2 = 0
+    rw [wordAt_word pc2, BitVec.toNat_add]
+    have e : (p.getD 0 0).toBitVec.toNat % 2 = 0 := even
+    generalize (p.getD 0 0).toBitVec.toNat = n at e ⊢
+    have four : (4#64 : BitVec 64).toNat = 4 := rfl
+    omega
+
+/-- `stop` -/
+theorem stop_ {v blocks u d0 z c x m} (h : Mid u d0 z c 117 x m) :
+    Until image v blocks (Good image v blocks u d0) (Safe_ u d0) c := by
+  have w : Word m 0x80100078 (wordAt m 0x80100078).toBitVec := fun i hi => by
+    rw [wordAt_byte _ _ _ hi]
+    have := h.ram (0x80100078 + i) (by omega) (by omega)
+    obtain ⟨b, e⟩ := Option.isSome_iff_exists.1 this
+    unfold byteAt; rw [e]; rfl
+  refine go h.at_ (by unfold Ours; omega) h.disk
+    (i_ld h.at_ h.code (by decide) 10#5 8#5 80#12 (W 117 dec_05043503) 0x80100078#64 _
+      (by show x 8 + _ = _; rw [h.s0]; decide +kernel) (by decide) (by decide) (by decide) w)
+    (fun s1 h1 => ?_)
+  refine go h1 (by unfold Ours; omega) h.disk
+    (i_jal h1 h.code (by decide) 0#5 16#21 (W 118 dec_0100006f) 122 (by decide +kernel)
+      (by decide +kernel)) (fun s2 h2 => ?_)
+  exact finish h2 h.code h.disk
+
+/- Calls of the drivers, and of copy512. -/
+
+/-- a change of memory that touches neither the code nor the input, and loses no byte -/
+structure Keeps_ (m m' : Bytes) : Prop where
+  low : ∀ a, 0x80000000 ≤ a → a < 0x801001d8 → m'[a]? = m[a]?
+  there : ∀ a : Nat, (m[a]?).isSome = true → (m'[a]?).isSome = true
+
+theorem Keeps_.refl (m : Bytes) : Keeps_ m m := ⟨fun _ _ _ => rfl, fun _ h => h⟩
+
+theorem Mid.move {u d0 z c x m k} (h : Mid u d0 z c k x m) (fit : Fits image u) {c' : Mc}
+    {k' x' m'}
+    (at_ : At_ z c'.s k' x' m') (eight : x' 8 = x 8) (keep : Keeps_ m m')
+    (disk : ∀ b, ¬ may u.write b → c'.disk b = d0 b) : Mid u d0 z c' k' x' m' := by
+  obtain ⟨p, hp, input, even⟩ := h.input
+  refine
+    { at_ := at_, base := h.base, s0 := eight.trans h.s0
+      code := code_same h.code (fun a a1 a2 => keep.low a a1 (by omega))
+      input := ⟨p, hp, fun i hi => ?_, even⟩
+      ram := fun j a b => keep.there j (h.ram j a b), disk := disk }
+  have len := encode_length u p hp fit
+  rw [keep.low _ (by omega) (by omega)]; exact input i hi
+
+/-- a driver or copy512 has come back to `ra` -/
+theorem back_of {z s t : St} {k k' x m} (h : At_ z s k x m) (r : Returns s t)
+    (ra : x 1 = ip k') :
+    At_ z t k' (xval t.regs) t.mem ∧ ∀ j ∈ [(2 : Fin 32), 3, 4, 8, 9, 18, 19, 20, 21, 22, 23, 24,
+      25, 26, 27], xval t.regs j = x j := by
+  refine ⟨⟨?_, own_after h.own r.csr r.there, fun _ => rfl, rfl, fun q c1 c2 c3 c4 c5 =>
+    (r.csr q c1 c2 c3 c4 c5).trans (h.same q c1 c2 c3 c4 c5)⟩,
+    fun j hj => (r.saved j hj).trans (h.x j)⟩
+  have b : t.regs.get? .PC = some (xval s.regs 1) := r.back
+  rw [b, h.x, ra]
+
+theorem xset_there (regs : Proven.Regs) (rd : Fin 32) (v : BitVec 64) (r : Register)
+    (h : regs.contains r = true) : (xset regs rd v).contains r = true := by
+  unfold Proven.xset
+  split <;> first | exact h | simp [Std.ExtDHashMap.contains_insert, h]
+
+/-- the state after a driver: `a0` may hold a result, the memory is `m'` -/
+def retS (s : St) (back : BitVec 64) (a0 : Option (BitVec 64)) (m' : Bytes) : St :=
+  { s with regs := (match a0 with | some v => xset s.regs 10 v | none => s.regs).insert .PC back,
+           mem := m' }
+
+theorem retS_returns {s : St} {back a0 m'} (h : back = xval s.regs 1)
+    (there : ∀ a : Nat, (s.mem[a]?).isSome = true → (m'[a]?).isSome = true) :
+    Returns s (retS s back a0 m') := by
+  have other : ∀ q, q ≠ Register.PC → q ∉ Proven.xregs →
+      (retS s back a0 m').regs.get? q = s.regs.get? q := fun q h1 h2 => by
+    unfold retS
+    show ((match a0 with | some v => xset s.regs 10 v | none => s.regs).insert .PC back).get? q = _
+    rw [get_put _ _ _ _ (Ne.symm h1)]
+    cases a0 with
+    | none => rfl
+    | some v => exact get_xset _ _ _ _ h2
+  have xs : ∀ j : Fin 32, j ≠ 10 → xval (retS s back a0 m').regs j = xval s.regs j := fun j hj => by
+    unfold retS
+    show xval ((match a0 with | some v => xset s.regs 10 v | none => s.regs).insert .PC back) j = _
+    rw [Proven.xval_insert_other (by decide)]
+    cases a0 with
+    | none => rfl
+    | some v =>
+      show xval (xset s.regs 10 v) j = _
+      rw [Proven.xval_xset, if_neg (by rintro ⟨e, _⟩; exact hj e)]
+  refine
+    { back := by
+        show (retS s back a0 m').regs.get? .PC = some (xval s.regs 1)
+        unfold retS
+        simp [Std.ExtDHashMap.get?_insert, h]
+      saved := fun j hj => xs j (fun e => by subst e; revert hj; decide)
+      csr := fun r a b _ _ _ => other r b a
+      there := fun r hr => by
+        unfold retS
+        show ((match a0 with | some v => xset s.regs 10 v | none => s.regs).insert .PC back).contains r
+          = true
+        rw [Std.ExtDHashMap.contains_insert]
+        cases a0 with
+        | none => simp [hr]
+        | some v => simp [xset_there _ _ _ _ hr]
+      bytes := there }
+
+/-- copy512: it ends at `ra`, having changed no byte but the 512 at `dst`, and t0, t1, a0, a1 -/
+theorem copy {v blocks u d0} {z : St} {r : Nat} (dst src : Nat) (low : 0x801001d8 ≤ dst)
+    (top : dst + 512 ≤ 0x82000000) (slow : 0x80000000 ≤ src) (stop : src + 512 ≤ 0x82000000)
+    (al : (ip r).toNat % 4 = 0) :
+    ∀ n, 1 ≤ n → n ≤ 512 → ∀ (c : Mc) (x : Fin 32 → BitVec 64) (m : Bytes),
+    At_ z c.s 110 x m → x 1 = ip r → x 5 = BitVec.ofNat 64 n →
+    x 10 = BitVec.ofNat 64 (dst + (512 - n)) → x 11 = BitVec.ofNat 64 (src + (512 - n)) →
+    Code_ m → Ram m → (∀ b, ¬ may u.write b → c.disk b = d0 b) →
+    (∀ (t : St) (x' : Fin 32 → BitVec 64) (m' : Bytes), At_ z t r x' m' →
+      (∀ j : Fin 32, j ≠ 5 → j ≠ 6 → j ≠ 10 → j ≠ 11 → x' j = x j) →
+      (∀ a, a < dst ∨ dst + 512 ≤ a → m'[a]? = m[a]?) → Ram m' →
+      Until image v blocks (Good image v blocks u d0) (Safe_ u d0) { c with s := t }) →
+    Until image v blocks (Good image v blocks u d0) (Safe_ u d0) c := by
+  intro n
+  induction n with
+  | zero => intro h; omega
+  | succ n ih =>
+    intro _ le c x m h ra x5 x10 x11 code ram disk next_
+    have ours : ∀ k, 110 ≤ k → k < 117 → Ours k := fun k a b => by unfold Ours; omega
+    have to_ : ∀ a : Nat, a < 2 ^ 64 → (BitVec.ofNat 64 a).toNat = a := fun a h => by
+      rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]
+    have sa : (BitVec.ofNat 64 (src + (512 - (n + 1)))).toNat = src + (512 - (n + 1)) :=
+      to_ _ (by omega)
+    have da : (BitVec.ofNat 64 (dst + (512 - (n + 1)))).toNat = dst + (512 - (n + 1)) :=
+      to_ _ (by omega)
+    obtain ⟨b, eb⟩ := Option.isSome_iff_exists.1
+      (ram (src + (512 - (n + 1))) (by omega) (by omega))
+    refine go h (ours 110 (by omega) (by omega)) disk
+      (i_lbu h code (by decide) 6#5 11#5 0#12 (W 110 dec_0005c303) (BitVec.ofNat 64
+        (src + (512 - (n + 1)))) b (by show x 11 + _ = _; rw [x11]; simp [sign_extend,
+          Sail.BitVec.signExtend]) (by omega) (by omega) (by rw [sa]; exact eb)) (fun s1 h1 => ?_)
+    refine go h1 (ours 111 (by omega) (by omega)) disk
+      (i_sb h1 code (by decide) 6#5 10#5 0#12 (W 111 dec_00650023)
+        (BitVec.ofNat 64 (dst + (512 - (n + 1))))
+        (by simp [Kernel.set, x10, sign_extend, Sail.BitVec.signExtend]) (by omega) (by omega))
+      (fun s2 h2 => ?_)
+    generalize e1 : m.insert (BitVec.ofNat 64 (dst + (512 - (n + 1)))).toNat _ = m1 at h2
+    have m1out : ∀ a, a ≠ dst + (512 - (n + 1)) → m1[a]? = m[a]? := fun a na => by
+      rw [← e1, Std.ExtHashMap.getElem?_insert, if_neg (by rw [da, beq_iff_eq]; exact Ne.symm na)]
+    have code1 : Code_ m1 := code_same code (fun a a1 a2 => m1out a (by omega))
+    have ram1 : Ram m1 := fun j a1 a2 => by
+      rw [← e1, Std.ExtHashMap.getElem?_insert]; split
+      · rfl
+      · exact ram j a1 a2
+    refine go h2 (ours 112 (by omega) (by omega)) disk
+      (i_addi h2 code1 (by decide) 10#5 10#5 1#12 (W 112 dec_00150513)
+        (BitVec.ofNat 64 (dst + (512 - n))) (by
+          simp [Kernel.set, x10]
+          apply BitVec.eq_of_toNat_eq
+          have one : (sign_extend (m := 64) (1#12)).toNat = 1 := by decide
+          rw [BitVec.toNat_add, one, to_ _ (by omega), to_ _ (by omega)]
+          omega)) (fun s3 h3 => ?_)
+    refine go h3 (ours 113 (by omega) (by omega)) disk
+      (i_addi h3 code1 (by decide) 11#5 11#5 1#12 (W 113 dec_00158593)
+        (BitVec.ofNat 64 (src + (512 - n))) (by
+          simp [Kernel.set, x11]
+          apply BitVec.eq_of_toNat_eq
+          have one : (sign_extend (m := 64) (1#12)).toNat = 1 := by decide
+          rw [BitVec.toNat_add, one, to_ _ (by omega), to_ _ (by omega)]
+          omega)) (fun s4 h4 => ?_)
+    refine go h4 (ours 114 (by omega) (by omega)) disk
+      (i_addi h4 code1 (by decide) 5#5 5#5 4095#12 (W 114 dec_fff28293) (BitVec.ofNat 64 n) (by
+          simp [Kernel.set, x5]
+          apply BitVec.eq_of_toNat_eq
+          have minus : (sign_extend (m := 64) (4095#12)).toNat = 2 ^ 64 - 1 := by decide
+          rw [BitVec.toNat_add, minus, to_ _ (by omega), to_ _ (by omega)]
+          omega)) (fun s5 h5 => ?_)
+    generalize e5 : set (set (set (set x _ _) _ _) _ _) _ _ = y at h5
+    have y5 : y 5 = BitVec.ofNat 64 n := by rw [← e5]; simp [Kernel.set]
+    have y10 : y 10 = BitVec.ofNat 64 (dst + (512 - n)) := by rw [← e5]; simp [Kernel.set]
+    have y11 : y 11 = BitVec.ofNat 64 (src + (512 - n)) := by rw [← e5]; simp [Kernel.set]
+    have yo : ∀ j : Fin 32, j ≠ 5 → j ≠ 6 → j ≠ 10 → j ≠ 11 → y j = x j := fun j a b c d => by
+      rw [← e5]
+      simp [Kernel.set, a, b, c, d]
+    have keep1 : ∀ a, a < dst ∨ dst + 512 ≤ a → m1[a]? = m[a]? := fun a out =>
+      m1out a (by omega)
+    by_cases last : n = 0
+    · refine go h5 (ours 115 (by omega) (by omega)) disk
+        (i_untaken h5 code1 (by decide) 5#5 0#5 8172#13 .BNE (W 115 dec_fe0296e3)
+          (by decide +kernel) (by
+            show (y 5 != y 0) = false
+            have y0 : y 0 = 0#64 := (h5.x 0).symm
+            rw [y5, y0, last]; rfl)) (fun s6 h6 => ?_)
+      refine go h6 (ours 116 (by omega) (by omega)) disk
+        (i_jalr h6 code1 (by decide) 0#5 1#5 0#12 (W 116 dec_00008067) r (by
+          show y 1 + _ = _
+          rw [yo 1 (by decide) (by decide) (by decide) (by decide), ra]
+          simp [sign_extend, Sail.BitVec.signExtend]) al) (fun s7 h7 => ?_)
+      refine next_ s7 _ m1 h7 (fun j a b c d => ?_) keep1 ram1
+      have : Kernel.set y (0#5).toFin (ip (116 + 1)) j = y j := by
+        show (if j = 0 ∧ j ≠ 0 then _ else y j) = y j
+        rw [if_neg (by rintro ⟨e, f⟩; exact f e)]
+      rw [this, yo j a b c d]
+    · refine go h5 (ours 115 (by omega) (by omega)) disk
+        (i_taken h5 code1 5#5 0#5 8172#13 .BNE (W 115 dec_fe0296e3) 110 (by decide +kernel)
+          (by decide +kernel) (by
+            show (y 5 != y 0) = true
+            have y0 : y 0 = 0#64 := (h5.x 0).symm
+            rw [y5, y0, bne_iff_ne]
+            intro e
+            have := congrArg BitVec.toNat e
+            rw [to_ _ (by omega)] at this
+            exact last (by simpa using this))) (fun s6 h6 => ?_)
+      refine ih (by omega) (by omega) { c with s := s6 } y m1 h6 ?_ y5 y10 y11 code1 ram1 disk
+        (fun t x' m' ht reg_ mem_ ram_ => next_ t x' m' ht (fun j a b c d => ?_)
+          (fun a out => (mem_ a out).trans (keep1 a out)) ram_)
+      · rw [yo 1 (by decide) (by decide) (by decide) (by decide), ra]
+      · rw [reg_ j a b c d, yo j a b c d]
+
+theorem within_nat (u : Setup) (fit : Fits image u) {o n : UInt64} (w : Within u o n) :
+    n.toBitVec.toNat ≤ 65536 ∧ o.toBitVec.toNat + n.toBitVec.toNat ≤ 65536 := by
+  obtain ⟨a, b⟩ := w
+  have len : u.length.toNat = 65536 := by rw [fit.window.2]; rfl
+  have a' := UInt64.le_iff_toNat_le.1 a
+  have b' := UInt64.le_iff_toNat_le.1 b
+  rw [UInt64.toNat_sub_of_le _ _ a] at b'
+  show n.toNat ≤ 65536 ∧ o.toNat + n.toNat ≤ 65536
+  omega
+
+theorem window_at (o : BitVec 64) (h : o.toNat ≤ 65536) :
+    (0x80400000#64 + o).toNat = 0x80400000 + o.toNat := by
+  rw [BitVec.toNat_add, show (0x80400000#64 : BitVec 64).toNat = 0x80400000 from rfl]; omega
+
+/-- a driver's entry: only the driver can step -/
+theorem only_driver {v blocks} {c y : Mc} {d : BitVec 64} (here : atM c.s d)
+    (which : d ∈ [image.blkInit, image.blkIo, image.putn]) (h : Step image v blocks c y) :
+    (d = image.blkInit ∧ InitDoes image blocks c y) ∨ (d = image.blkIo ∧ IoDoes image v blocks c y) ∨
+      (d = image.putn ∧ PutDoes c y) := by
+  have same : ∀ e, atM c.s e → e = d := fun e at_ =>
+    Option.some.inj (at_.1.symm.trans here.1)
+  cases h with
+  | cpu s2 _ nd _ _ _ => exact absurd here (nd d which)
+  | init _ at_ h => exact .inl ⟨(same _ at_).symm, h⟩
+  | io _ at_ h => exact .inr (.inl ⟨(same _ at_).symm, h⟩)
+  | put _ at_ h => exact .inr (.inr ⟨(same _ at_).symm, h⟩)
+
+/-- `print`: putn shows bytes of the window; the answer is how many -/
+theorem print_ {v blocks u d0 z c x m} (h : Mid u d0 z c 71 x m) (fit : Fits image u)
+    {a b : UInt64} (xa : x 19 = a.toBitVec) (xb : x 20 = b.toBitVec) (w : Within u a b) :
+    Until image v blocks (Good image v blocks u d0) (Safe_ u d0) c := by
+  have ours : ∀ k, 71 ≤ k → k < 79 → Ours k := fun k a b => by unfold Ours; omega
+  obtain ⟨len, fits⟩ := within_nat u fit w
+  refine go h.at_ (ours 71 (by omega) (by omega)) h.disk
+    (i_addiw h.at_ h.code (by decide) 5#5 0#5 513#12 (W 71 dec_2010029b) 513#64 (by
+      have x0 : x (0#5).toFin = 0#64 := (h.at_.x 0).symm
+      rw [x0]; decide +kernel)) (fun s1 h1 => ?_)
+  refine go h1 (ours 72 (by omega) (by omega)) h.disk
+    (i_slli h1 h.code (by decide) 5#5 5#5 22#6 (W 72 dec_01629293) 0x80400000#64
+      (by simp [Kernel.set])) (fun s2 h2 => ?_)
+  refine go h2 (ours 73 (by omega) (by omega)) h.disk
+    (i_add h2 h.code (by decide) 10#5 5#5 19#5 (W 73 dec_01328533) (0x80400000#64 + a.toBitVec)
+      (by simp [Kernel.set, xa])) (fun s3 h3 => ?_)
+  refine go h3 (ours 74 (by omega) (by omega)) h.disk
+    (i_addi h3 h.code (by decide) 11#5 20#5 0#12 (W 74 dec_000a0593) b.toBitVec
+      (by simp [Kernel.set, xb, sign_extend, Sail.BitVec.signExtend])) (fun s4 h4 => ?_)
+  refine go h4 (ours 75 (by omega) (by omega)) h.disk
+    (i_auipc h4 h.code (by decide) 1#5 1#20 (W 75 dec_00001097) 0x8000112c#64
+      (by decide +kernel)) (fun s5 h5 => ?_)
+  refine go h5 (ours 76 (by omega) (by omega)) h.disk
+    (i_jalr h5 h.code (by decide) 1#5 1#5 1652#12 (W 76 dec_674080e7) 1512
+      (by simp [Kernel.set]; decide +kernel) (by decide +kernel)) (fun s6 h6 => ?_)
+  generalize e6 : Kernel.set (Kernel.set (Kernel.set (Kernel.set (Kernel.set (Kernel.set x _ _)
+    _ _) _ _) _ _) _ _) _ _ = y at h6
+  have y1 : y 1 = ip 77 := by rw [← e6]; simp [Kernel.set]
+  have y10 : y 10 = 0x80400000#64 + a.toBitVec := by rw [← e6]; simp [Kernel.set]
+  have y11 : y 11 = b.toBitVec := by rw [← e6]; simp [Kernel.set]
+  have yo : ∀ j : Fin 32, j = 8 ∨ j = 19 ∨ j = 20 → y j = x j := fun j hj => by
+    rw [← e6]
+    rcases hj with rfl | rfl | rfl <;> simp [Kernel.set]
+  obtain ⟨m', mh⟩ := h6.own.mach
+  have here : atM s6 image.putn :=
+    ⟨show s6.regs.get? .PC = _ by rw [h6.here]; decide +kernel, mh.priv⟩
+  have put : ∃ t, PutDoes { c with s := s6 } t := by
+    have r10 : (Kernel.reg s6 10).toNat = 0x80400000 + a.toBitVec.toNat := by
+      show (xval s6.regs 10).toNat = _
+      rw [h6.x, y10, window_at _ (by omega)]
+    have r11 : (Kernel.reg s6 11).toNat = b.toBitVec.toNat := by
+      show (xval s6.regs 11).toNat = _
+      rw [h6.x, y11]
+    let l : List UInt8 := List.ofFn fun i : Fin b.toBitVec.toNat =>
+      UInt8.ofBitVec (byteAt s6.mem (0x80400000 + a.toBitVec.toNat + i.val))
+    refine ⟨{ c with s := retS s6 (ip 77) none s6.mem, out := c.out ++ l }, ?_⟩
+    refine
+      { ret := retS_returns (a0 := none) (by rw [h6.x, y1]) (fun _ h => h)
+        mem := rfl
+        out := ⟨l, by rw [show (Kernel.reg ({ c with s := s6 } : Mc).s 11).toNat =
+          b.toBitVec.toNat from r11]; simp [l], fun i hi => ?_, rfl⟩
+        rest := ⟨rfl, rfl⟩ }
+    have il : i < b.toBitVec.toNat := by simpa [l] using hi
+    show s6.mem[(Kernel.reg s6 10).toNat + i]? = some (l[i]).toBitVec
+    rw [r10]
+    have := h.ram (0x80400000 + a.toBitVec.toNat + i) (by omega) (by omega)
+    rw [← h6.mem] at this
+    obtain ⟨q, e⟩ := Option.isSome_iff_exists.1 this
+    have lv : l[i] = UInt8.ofBitVec (byteAt s6.mem (0x80400000 + a.toBitVec.toNat + i)) := by
+      simp [l]
+    rw [lv, e]
+    unfold byteAt; rw [e]; rfl
+  refine .step _ ⟨h.disk, fun at_ => ?_, fun _ => ?_⟩ fun t st => ?_
+  · have : image.panic = image.putn := Option.some.inj (at_.1.symm.trans here.1)
+    exact absurd this (by decide +kernel)
+  · obtain ⟨t, p⟩ := put
+    exact ⟨t, Step.put _ _ here p⟩
+  rcases only_driver here (by simp) st with ⟨e, _⟩ | ⟨e, _⟩ | ⟨_, p⟩
+  · exact absurd e (by decide +kernel)
+  · exact absurd e (by decide +kernel)
+  obtain ⟨back, saved⟩ := back_of h6 (k' := 77) p.ret y1
+  have mt : t.s.mem = m := p.mem.trans h6.mem
+  rw [mt] at back
+  have tdisk : ∀ n, ¬ may u.write n → t.disk n = d0 n := fun n w => by
+    rw [p.rest.1]; exact h.disk n w
+  refine go back (ours 77 (by omega) (by omega)) tdisk
+    (i_addi back h.code (by decide) 19#5 20#5 0#12 (W 77 dec_000a0993) b.toBitVec
+      (by
+        show xval t.s.regs 20 + _ = _
+        rw [saved 20 (by decide), yo 20 (by simp), xb]
+        simp [sign_extend, Sail.BitVec.signExtend])) (fun s7 h7 => ?_)
+  refine go h7 (ours 78 (by omega) (by omega)) tdisk
+    (i_jal h7 h.code (by decide) 0#5 2097104#21 (W 78 dec_fd1ff06f) 66 (by decide +kernel)
+      (by decide +kernel)) (fun s8 h8 => ?_)
+  refine answer (h.move fit (c' := { t with s := s8 }) h8 ?_ (Keeps_.refl m) tdisk) fit
+  show Kernel.set (Kernel.set (xval t.s.regs) _ _) _ _ 8 = x 8
+  have : xval t.s.regs 8 = x 8 := by rw [saved 8 (by decide), yo 8 (by simp)]
+  simp [Kernel.set, this]
+
+end Restricted.Kernel
