@@ -38,3 +38,12 @@ sed -i 's/^  (z.out <+: z'"'"'.out ∨ z'"'"'.out <+: z.out) ∧$/  z.out = z'"'
 ! cmp -s $r $keep4
 if lake build Restricted.AlikeRounds >/dev/null 2>&1; then echo "NOT CAUGHT: rounds"; exit 1; fi
 echo "caught: at every moment both have shown exactly the same"
+k=Restricted/AlikeKernel.lean
+keep5=$(mktemp); cp $k $keep5
+trap 'cp $keep $f; cp $keep2 $g; cp $keep3 $h; cp $keep4 $r; cp $keep5 $k; rm -f $keep $keep2 $keep3 $keep4 $keep5' EXIT
+cp $keep4 $r
+lake build Restricted.AlikeKernel >/dev/null
+sed -i 's/^  disk : ∀ b, may u.read b → c.disk b = c'"'"'.disk b$//; s/^  have disk : ∀ b, may u.read b → c.disk b = c'"'"'.disk b := fun b m => by$/  have disk : ∀ b, c.disk b = c'"'"'.disk b := fun b => by/' $k
+! cmp -s $k $keep5
+if lake build Restricted.AlikeKernel >/dev/null 2>&1; then echo "NOT CAUGHT: kernel"; exit 1; fi
+echo "caught: the two disks are equal in every block, also unreadable ones"
