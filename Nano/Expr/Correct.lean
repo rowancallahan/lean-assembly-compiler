@@ -395,11 +395,15 @@ theorem ev_nat {cx op a b env r} (hop : NatOp op) (h : ev cx (if op = 9 ∨ op =
       first
         | (split at h2
            · rename_i hl; cases h2
-             exact ⟨_, rfl, by simp only [binName, binNV]; first | rw [UInt64.toNat_add, Nat.mod_eq_of_lt hl] | rw [UInt64.toNat_mul, Nat.mod_eq_of_lt hl]⟩
+             exact ⟨_, rfl, by
+               first
+               | (show some (x.toNat + y.toNat) = some (x + y).toNat; rw [UInt64.toNat_add, Nat.mod_eq_of_lt hl])
+               | (show some (x.toNat * y.toNat) = some (x * y).toNat; rw [UInt64.toNat_mul, Nat.mod_eq_of_lt hl])⟩
            · cases h2)
         | (cases h2
            refine ⟨_, rfl, ?_⟩
-           simp only [binName, binNV, Option.some.injEq]
+           show some (x.toNat - y.toNat) = some _
+           refine congrArg some ?_
            split
            · rename_i q; rw [UInt64.lt_iff_toNat_lt] at q; show _ = 0; omega
            · rename_i q; rw [UInt64.lt_iff_toNat_lt] at q; rw [UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le]; omega)])
@@ -412,7 +416,9 @@ theorem ev_nat {cx op a b env r} (hop : NatOp op) (h : ev cx (if op = 9 ∨ op =
     refine ⟨_, _, h5, h6, fun x' y' e1 e2 => ?_⟩
     cases e1; cases e2
     simp [binop] at h7; subst h7
-    exact ⟨_, rfl, by simp [binName, binNV, OpTab.row]⟩
+    first
+    | exact ⟨_, rfl, (by show some (x.toNat / y.toNat) = some (x / y).toNat; rw [UInt64.toNat_div])⟩
+    | exact ⟨_, rfl, (by show some (x.toNat % y.toNat) = some (x % y).toNat; rw [UInt64.toNat_mod])⟩
 
 theorem nat_ok {P cx cxe res k Kont op a b} (ha : NodeOK P cx cxe res k Kont a) (hb : NodeOK P cx cxe res k Kont b) :
     NodeOK P cx cxe res k Kont (.nat op a b) := by

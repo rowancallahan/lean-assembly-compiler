@@ -81,7 +81,7 @@ theorem ok_539 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073
 theorem ok_540 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 540) :
     Spec540 inp (defMean inp κC ms PC.d540) := by
   intro a0 a1
-  refine defMean_den (C.v221 a0 a1) PC.b540 ([.b a0, .w a1]) rfl rfl (by decide) rfl rfl rfl ?_
+  refine defMean_den (C.v400 a0 a1) PC.b540 ([.b a0, .w a1] ++ List.replicate 1 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
   unfold PC.b540
   den_unfold
   den
@@ -89,8 +89,16 @@ theorem ok_540 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073
 theorem ok_541 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 541) :
     Spec541 inp (defMean inp κC ms PC.d541) := by
   intro a0 a1
-  refine defMean_den (C.v222 a0 a1) PC.b541 ([.b a0, .w a1] ++ List.replicate 2 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  refine defMean_den (C.v221 a0 a1) PC.b541 ([.b a0, .w a1]) rfl rfl (by decide) rfl rfl rfl ?_
   unfold PC.b541
+  den_unfold
+  den
+
+theorem ok_542 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 542) :
+    Spec542 inp (defMean inp κC ms PC.d542) := by
+  intro a0 a1
+  refine defMean_den (C.v222 a0 a1) PC.b542 ([.b a0, .w a1] ++ List.replicate 2 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b542
   den_unfold
   den
 

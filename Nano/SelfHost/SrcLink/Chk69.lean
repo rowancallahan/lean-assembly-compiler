@@ -45,5 +45,9 @@ theorem lex543 : lexAll (x543.length + 1) x543 = some w543 := by decide +kernel
 theorem tok543 : tokens w543 = some S543 := by decide +kernel
 theorem nl543 : x543.getLast? = some 10 := by decide +kernel
 theorem chk543 : chkDef (pDef F D543 T543) di543 d543 T544 = true := by decide +kernel
+theorem lex544 : lexAll (x544.length + 1) x544 = some w544 := by decide +kernel
+theorem tok544 : tokens w544 = some S544 := by decide +kernel
+theorem nl544 : x544.getLast? = some 10 := by decide +kernel
+theorem chk544 : chkDef (pDef F D544 T544) di544 d544 T545 = true := by decide +kernel
 
 end SrcGen

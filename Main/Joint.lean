@@ -8,6 +8,7 @@ machine whose compiler-correctness theorem `H` is given, the compiled code write
 * ARM (DeepMind): `C_correct_native_release_armDM` (CompileCorrectLoaded), applied in Main/JointCloseDM.lean
 * x86-64 (Kraken, opt-in build): `X86K.C_correct_release_x86K`, applied in Main/JointCloseX86.lean
 Earlier forms (`joint_gen`, `joint_gen_loaded`, `joint_close`): Main/Side/Corollaries/Joint.lean (not in the main line). -/
+import Nano.Expr.NatUse
 import Nano.Expr.Chk
 import Nano.Expr.EntrySrc
 import Bridge.Gen.Frag
@@ -51,6 +52,7 @@ theorem nano_close_ckN (V : Type w) [SetTheory V] {machine : Machine} {compile :
         Denotes M.cval (Close.envClose envPre kf (Close.renameProg o)) φ ρ (tr (Gen.genDef d.1 d.2.1 d.2.2).1.val) (M.cval (trName d.1) φ)) ∧
       ∀ (compiled : CompiledA) (inp v : List UInt8) (startState : machine.State) (call : Call),
         compile ⟨src⟩ = some compiled → inp.length < 2 ^ 64 → NoCap src inp →
+        (UsesNat src = true → NoBig src inp) →
         Ev (progOf o) [.l inp] mainX (.l v) →
         StartCorrect machine startState call compiled.code inp → v.length ≤ call.outputLength →
         memoryNeeded compiled inp ≤ call.workLength →
@@ -59,7 +61,7 @@ theorem nano_close_ckN (V : Type w) [SetTheory V] {machine : Machine} {compile :
   by
   obtain ⟨M, hP, hδ, hden, henc, -⟩ := Close.close_prog V o hpre.acc hpre.ok hprog
   exact ⟨M, hP, hδ, fun compiled inp v s call hc hin hcap hev hst hfit hmem =>
-    ⟨entrySrc H hemit hc hin hcap hev hst hfit hmem, denotesMainV_of (hden inp v hev) (henc v)⟩⟩
+    ⟨entrySrc H hemit hc hin hcap (noBig_of hbig) hev hst hfit hmem, denotesMainV_of (hden inp v hev) (henc v)⟩⟩
 
 /-- **The end-to-end theorem at given fuels `K kf`, from the evaluable check `Close.ProgCkE`** (machine-generic;
 `nano_close` below chooses the fuels and needs no program check at all).
@@ -91,6 +93,7 @@ Quantitative assumptions carried by the back-end premises (trust statement: Test
 * `compile` returns `none` for source text over 2^20 bytes; the ARM machines' RAM window is `0x80000000..0xC0000000`;
 * `NoCap src inp`: no buffer reaches `κC = 2^28` words in the reference semantics `Sem` (checked by running
   `Sem`; not derived from sizes);
+* `UsesNat src = true → NoBig src inp`: if the source has `+` or `*` on `Nat`s, no number reaches 2^64 on this input; true by computing for any other source;
 * `memoryNeeded compiled inp ≤ call.workLength`: `memoryNeeded` is `spaceC`, the least sufficient work size (noncomputable). -/
 theorem nano_close_ck (V : Type w) [SetTheory V] {machine : Machine} {compile : SrcC → Option CompiledA}
     (H : CompileCorrect machine compile) (src : List UInt8) {o : List (String × X × X)}
@@ -102,6 +105,7 @@ theorem nano_close_ck (V : Type w) [SetTheory V] {machine : Machine} {compile : 
         Denotes M.cval (Close.envClose envPre kf (Close.renameProg o)) φ ρ (tr (Gen.genDef d.1 d.2.1 d.2.2).1.val) (M.cval (trName d.1) φ)) ∧
       ∀ (compiled : CompiledA) (inp v : List UInt8) (startState : machine.State) (call : Call),
         compile ⟨src⟩ = some compiled → inp.length < 2 ^ 64 → NoCap src inp →
+        (UsesNat src = true → NoBig src inp) →
         Ev (progOf o) [.l inp] mainX (.l v) →
         StartCorrect machine startState call compiled.code inp → v.length ≤ call.outputLength →
         memoryNeeded compiled inp ≤ call.workLength →
@@ -122,6 +126,7 @@ theorem nano_close (V : Type w) [SetTheory V] {machine : Machine} {compile : Src
         Denotes M.cval (Close.envClose envPre kf (Close.renameProg o)) φ ρ (tr (Gen.genDef d.1 d.2.1 d.2.2).1.val) (M.cval (trName d.1) φ)) ∧
       ∀ (compiled : CompiledA) (inp v : List UInt8) (startState : machine.State) (call : Call),
         compile ⟨src⟩ = some compiled → inp.length < 2 ^ 64 → NoCap src inp →
+        (UsesNat src = true → NoBig src inp) →
         Ev (progOf o) [.l inp] mainX (.l v) →
         StartCorrect machine startState call compiled.code inp → v.length ≤ call.outputLength →
         memoryNeeded compiled inp ≤ call.workLength →
@@ -142,14 +147,15 @@ theorem nano_close_loaded_ckN (V : Type w) [SetTheory V] {machine : Machine} {Xp
         Denotes M.cval (Close.envClose envPre kf (Close.renameProg o)) φ ρ (tr (Gen.genDef d.1 d.2.1 d.2.2).1.val) (M.cval (trName d.1) φ)) ∧
       ∀ (compiled : CompiledA) (inp v : List UInt8) (startState : machine.State) (call : Call),
         compile ⟨src⟩ = some compiled → inp.length < 2 ^ 64 → NoCap src inp →
+        (UsesNat src = true → NoBig src inp) →
         Ev (progOf o) [.l inp] mainX (.l v) →
         StartCorrect machine startState call compiled.code inp → LoaderMaps Xp Wp startState call compiled.code →
         v.length ≤ call.outputLength → memoryNeeded compiled inp ≤ call.workLength →
         (∃ finishState, Finishes machine startState call v finishState) ∧
         DenotesMainV M inp v := by
   obtain ⟨M, hP, hδ, hden, henc, -⟩ := Close.close_prog V o hpre.acc hpre.ok hprog
-  exact ⟨M, hP, hδ, fun compiled inp v s call hc hin hcap hev hst hload hfit hmem =>
-    ⟨entrySrc_loaded H hemit hc hin hcap hev hst hload hfit hmem, denotesMainV_of (hden inp v hev) (henc v)⟩⟩
+  exact ⟨M, hP, hδ, fun compiled inp v s call hc hin hcap hbig hev hst hload hfit hmem =>
+    ⟨entrySrc_loaded H hemit hc hin hcap (noBig_of hbig) hev hst hload hfit hmem, denotesMainV_of (hden inp v hev) (henc v)⟩⟩
 
 /-- **`nano_close` with a loader contract** (the DeepMind ARM back-end's form, as `joint_gen_loaded`). Same prelude
 fact (`PreludeOk`) and the same program-only check; the machine half is `entrySrc_loaded`. -/
@@ -163,6 +169,7 @@ theorem nano_close_loaded_ck (V : Type w) [SetTheory V] {machine : Machine} {Xp 
         Denotes M.cval (Close.envClose envPre kf (Close.renameProg o)) φ ρ (tr (Gen.genDef d.1 d.2.1 d.2.2).1.val) (M.cval (trName d.1) φ)) ∧
       ∀ (compiled : CompiledA) (inp v : List UInt8) (startState : machine.State) (call : Call),
         compile ⟨src⟩ = some compiled → inp.length < 2 ^ 64 → NoCap src inp →
+        (UsesNat src = true → NoBig src inp) →
         Ev (progOf o) [.l inp] mainX (.l v) →
         StartCorrect machine startState call compiled.code inp → LoaderMaps Xp Wp startState call compiled.code →
         v.length ≤ call.outputLength → memoryNeeded compiled inp ≤ call.workLength →
@@ -183,6 +190,7 @@ theorem nano_close_loaded (V : Type w) [SetTheory V] {machine : Machine} {Xp Wp 
         Denotes M.cval (Close.envClose envPre kf (Close.renameProg o)) φ ρ (tr (Gen.genDef d.1 d.2.1 d.2.2).1.val) (M.cval (trName d.1) φ)) ∧
       ∀ (compiled : CompiledA) (inp v : List UInt8) (startState : machine.State) (call : Call),
         compile ⟨src⟩ = some compiled → inp.length < 2 ^ 64 → NoCap src inp →
+        (UsesNat src = true → NoBig src inp) →
         Ev (progOf o) [.l inp] mainX (.l v) →
         StartCorrect machine startState call compiled.code inp → LoaderMaps Xp Wp startState call compiled.code →
         v.length ≤ call.outputLength → memoryNeeded compiled inp ≤ call.workLength →
@@ -196,14 +204,15 @@ theorem nano_close_loaded (V : Type w) [SetTheory V] {machine : Machine} {Xp Wp 
 The same theorem as `nano_close`, with the plumbing inside: the fuel, `Ev`, and the per-definition clause are not in
 the statement. The per-definition clause is a field of `EmittedModel`. -/
 
-/-- every accepted source has an `Ev` value on every input, unless the reference semantics stops at the capacity -/
+/-- every accepted source has an `Ev` value on every input, unless the reference semantics stops at the capacity or at a `Nat` of 2^64 or more -/
 theorem ev_exists {src : List UInt8} {o : List (String × X × X)} (hemit : emitXs src = .ok o) {inp : List UInt8}
-    (hin : inp.length < 2 ^ 64) (hc : NoCap src inp) : ∃ v, Ev (progOf o) [.l inp] mainX (.l v) := by
+    (hin : inp.length < 2 ^ 64) (hc : NoCap src inp) (hb : NoBig src inp) : ∃ v, Ev (progOf o) [.l inp] mainX (.l v) := by
   obtain ⟨p, ds, st, dm, hp, he, hnd, -, hm, hmn, hmp, hmr⟩ := emitXs_slice hemit
   rcases hs : Sem κC p inp with e | out
   · cases e
     · exact absurd hs (hc p hp)
     · exact absurd hs (sem_not_stuck hp κC inp)
+    · exact absurd ⟨κC, hs⟩ (hb p hp)
   · exact ⟨out, eval_emit he hnd hin hm hmn hmp hmr hs⟩
 
 /-- **a con-leche model of the EMITTED program**: the prelude's environment extended by the program's emitted
@@ -241,7 +250,7 @@ theorem EmittedModel.out_unique {V : Type w} [SetTheory V] {envPre : Env} {o : L
 /-- **THE HEADLINE THEOREM** (machine-generic). For a source the compiler accepts (`emitXs src = .ok o`) and the one
 prelude fact (`Close.PreludeOk`), there is a con-leche model `S` of the emitted program such that: on every correctly
 started machine (`StartCorrect`) with enough work memory, for every input on which the reference semantics does not
-stop at the capacity (`NoCap`), there is a byte list `v` with
+stop at the capacity (`NoCap`) and, if the source adds or multiplies `Nat`s (`UsesNat`), no number reaches 2^64 (`NoBig`), there is a byte list `v` with
 * `S.MainDenotes inp v`: the emitted main applied to the input denotes what `v` denotes, and
 * if `v` fits the output block, the code compiled from `src` finishes with `v` there (`Finishes`: the full
   `CompileCorrect` conclusion).
@@ -258,16 +267,17 @@ theorem nano_correct (V : Type w) [SetTheory V] {machine : Machine} {compile : S
     ∃ S : EmittedModel V envPre o,
       ∀ (compiled : CompiledA) (inp : List UInt8) (startState : machine.State) (call : Call),
         compile ⟨src⟩ = some compiled → NoCap src inp →
+        (UsesNat src = true → NoBig src inp) →
         StartCorrect machine startState call compiled.code inp →
         memoryNeeded compiled inp ≤ call.workLength →
         ∃ v : List UInt8, S.MainDenotes inp v ∧
           (v.length ≤ call.outputLength → ∃ finishState, Finishes machine startState call v finishState) := by
   obtain ⟨K, kf, hE⟩ := Close.progCkE_of_suf hemit (Close.sufOften_emitXs hemit)
   obtain ⟨M, hP, hδ, hden, henc, hsep⟩ := Close.close_prog V o hpre.acc hpre.ok (Close.progCkN_of_emit hemit hE)
-  refine ⟨⟨kf, M, hP, hδ, hsep⟩, fun compiled inp s call hc hcap hst hmem => ?_⟩
+  refine ⟨⟨kf, M, hP, hδ, hsep⟩, fun compiled inp s call hc hcap hbig hst hmem => ?_⟩
   have hin : inp.length < 2 ^ 64 := Nat.lt_of_le_of_lt hst.inputSmall (by decide)
-  obtain ⟨v, hev⟩ := ev_exists hemit hin hcap
-  exact ⟨v, denotesMainV_of (hden inp v hev) (henc v), fun hfit => entrySrc H hemit hc hin hcap hev hst hfit hmem⟩
+  obtain ⟨v, hev⟩ := ev_exists hemit hin hcap (noBig_of hbig)
+  exact ⟨v, denotesMainV_of (hden inp v hev) (henc v), fun hfit => entrySrc H hemit hc hin hcap (noBig_of hbig) hev hst hfit hmem⟩
 
 /-- **`nano_correct` with a loader contract** (the DeepMind ARM back-end's form): the extra premise is `LoaderMaps`. -/
 theorem nano_correct_loaded (V : Type w) [SetTheory V] {machine : Machine} {Xp Wp : machine.State → Nat → Prop}
@@ -277,6 +287,7 @@ theorem nano_correct_loaded (V : Type w) [SetTheory V] {machine : Machine} {Xp W
     ∃ S : EmittedModel V envPre o,
       ∀ (compiled : CompiledA) (inp : List UInt8) (startState : machine.State) (call : Call),
         compile ⟨src⟩ = some compiled → NoCap src inp →
+        (UsesNat src = true → NoBig src inp) →
         StartCorrect machine startState call compiled.code inp →
         LoaderMaps Xp Wp startState call compiled.code →
         memoryNeeded compiled inp ≤ call.workLength →
@@ -284,10 +295,10 @@ theorem nano_correct_loaded (V : Type w) [SetTheory V] {machine : Machine} {Xp W
           (v.length ≤ call.outputLength → ∃ finishState, Finishes machine startState call v finishState) := by
   obtain ⟨K, kf, hE⟩ := Close.progCkE_of_suf hemit (Close.sufOften_emitXs hemit)
   obtain ⟨M, hP, hδ, hden, henc, hsep⟩ := Close.close_prog V o hpre.acc hpre.ok (Close.progCkN_of_emit hemit hE)
-  refine ⟨⟨kf, M, hP, hδ, hsep⟩, fun compiled inp s call hc hcap hst hload hmem => ?_⟩
+  refine ⟨⟨kf, M, hP, hδ, hsep⟩, fun compiled inp s call hc hcap hbig hst hload hmem => ?_⟩
   have hin : inp.length < 2 ^ 64 := Nat.lt_of_le_of_lt hst.inputSmall (by decide)
-  obtain ⟨v, hev⟩ := ev_exists hemit hin hcap
-  exact ⟨v, denotesMainV_of (hden inp v hev) (henc v), fun hfit => entrySrc_loaded H hemit hc hin hcap hev hst hload hfit hmem⟩
+  obtain ⟨v, hev⟩ := ev_exists hemit hin hcap (noBig_of hbig)
+  exact ⟨v, denotesMainV_of (hden inp v hev) (henc v), fun hfit => entrySrc_loaded H hemit hc hin hcap (noBig_of hbig) hev hst hload hfit hmem⟩
 
 /-! ## The headline, restated (`nano_theorem`)
 
@@ -296,7 +307,7 @@ one for the run. Same content; proved from `nano_correct` in two lines. -/
 
 /-- **THE HEADLINE THEOREM, as stated to a reader** (machine-generic; `nano_correct` restated).
 If the compiler accepts the source and the prelude fact holds, there is a con-leche model `S` of the emitted program
-such that, for every run that is compiled, does not stop at the capacity, starts correctly and has enough work
+such that, for every run that is compiled, does not stop at the capacity, reaches no `Nat` of 2^64 (asked only of a program that uses them), starts correctly and has enough work
 memory, there is an output `out` with: the emitted main applied to `input` denotes what `out` denotes, and, if `out`
 fits the output block, the machine finishes with `out` there.
 TRUST BOUNDARY: as for `nano_correct` (the link to Lean is at the level of the emitted expressions).
@@ -313,12 +324,13 @@ theorem nano_theorem (V : Type w) [SetTheory V] (machine : Machine) (compile : S
     ∃ S : EmittedModel V envPre o,
       ∀ (compiled : CompiledA) (input : List UInt8) (startState : machine.State) (call : Call),
         ((compile (SrcC.mk src) = some compiled) ∧ (NoCap src input) ∧
+          (UsesNat src = true → NoBig src input) ∧
           (StartCorrect machine startState call compiled.code input) ∧
           (memoryNeeded compiled input ≤ call.workLength)) →
         ∃ out : List UInt8, (S.MainDenotes input out) ∧
           ((out.length ≤ call.outputLength) → (∃ finishState, Finishes machine startState call out finishState)) := by
   obtain ⟨S, hS⟩ := nano_correct V H src h.1 h.2
-  exact ⟨S, fun compiled input s call hr => hS compiled input s call hr.1 hr.2.1 hr.2.2.1 hr.2.2.2⟩
+  exact ⟨S, fun compiled input s call hr => hS compiled input s call hr.1 hr.2.1 hr.2.2.1 hr.2.2.2.1 hr.2.2.2.2⟩
 
 /-- **`nano_theorem` with a loader contract** (`nano_correct_loaded` restated): the run premises include `LoaderMaps`. -/
 theorem nano_theorem_loaded (V : Type w) [SetTheory V] (machine : Machine) (Xp Wp : machine.State → Nat → Prop)
@@ -328,12 +340,13 @@ theorem nano_theorem_loaded (V : Type w) [SetTheory V] (machine : Machine) (Xp W
     ∃ S : EmittedModel V envPre o,
       ∀ (compiled : CompiledA) (input : List UInt8) (startState : machine.State) (call : Call),
         ((compile (SrcC.mk src) = some compiled) ∧ (NoCap src input) ∧
+          (UsesNat src = true → NoBig src input) ∧
           (StartCorrect machine startState call compiled.code input) ∧
           (LoaderMaps Xp Wp startState call compiled.code) ∧
           (memoryNeeded compiled input ≤ call.workLength)) →
         ∃ out : List UInt8, (S.MainDenotes input out) ∧
           ((out.length ≤ call.outputLength) → (∃ finishState, Finishes machine startState call out finishState)) := by
   obtain ⟨S, hS⟩ := nano_correct_loaded V H src h.1 h.2
-  exact ⟨S, fun compiled input s call hr => hS compiled input s call hr.1 hr.2.1 hr.2.2.1 hr.2.2.2.1 hr.2.2.2.2⟩
+  exact ⟨S, fun compiled input s call hr => hS compiled input s call hr.1 hr.2.1 hr.2.2.1 hr.2.2.2.1 hr.2.2.2.2.1 hr.2.2.2.2.2⟩
 
 end Joint

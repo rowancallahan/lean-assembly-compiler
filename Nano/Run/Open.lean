@@ -294,7 +294,9 @@ theorem cl_prim {K : SC} {o : Nat} {S S' : SemWX} (pn : Nat) (h : o + 1 ≤ 250)
         · obtain ⟨_, -, rfl⟩ := Option.map_eq_some_iff.1 e; exact .refl
         · cases e
       · cases e; exact .refl
-    · exact keep_push e
+    · split at e
+      · obtain ⟨_, -, rfl⟩ := Option.map_eq_some_iff.1 (ok_ofO e); exact .refl
+      · exact keep_push e
 
 /-! ## the nodes -/
 section

@@ -105,6 +105,7 @@ theorem nano_correct_lean (V : Type w) [SetTheory V] {machine : Machine} {compil
     ∃ S : EmittedModel V envPre o,
       ∀ (compiled : CompiledA) (inp : List UInt8) (startState : machine.State) (call : Call),
         compile ⟨src⟩ = some compiled → NoCap src inp →
+        (UsesNat src = true → NoBig src inp) →
         StartCorrect machine startState call compiled.code inp →
         memoryNeeded compiled inp ≤ call.workLength →
         ∃ v : List UInt8, S.MainDenotes inp v ∧

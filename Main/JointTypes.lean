@@ -18,7 +18,8 @@ theorem nano_theorem_types (V : Type w) [SetTheory V] (machine : Machine) (compi
       ((TypeRec.typeRecs src = some rs) ∧ (TypeRec.Describes rs src)) ∧
       ∃ S : EmittedModel V envPre o,
         ∀ (input : List UInt8) (startState : machine.State) (call : Call),
-          ((NoCap src input) ∧ (StartCorrect machine startState call compiled.code input) ∧
+          ((NoCap src input) ∧ (UsesNat src = true → NoBig src input) ∧
+            (StartCorrect machine startState call compiled.code input) ∧
             (memoryNeeded compiled input ≤ call.workLength)) →
           ∃ out : List UInt8, (S.MainDenotes input out) ∧
             ((out.length ≤ call.outputLength) → (∃ finishState, Finishes machine startState call out finishState)) :=

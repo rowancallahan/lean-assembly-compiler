@@ -17,6 +17,7 @@ theorem prim_len {cx : Ctx} {p : Nat} {as v : List W} (h : prim cx p as = .ok v)
   split at h <;> first
     | (cases h; rfl)
     | (unfold push at h; split at h <;> cases h; rfl)
+    | (split at h <;> cases h; rfl)
     | cases h
 
 mutual

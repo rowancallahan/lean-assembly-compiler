@@ -219,8 +219,9 @@ theorem outcome_of_masked {ldM : ∀ ret b, (masked M ret b).State → Call → 
     (h : ∀ ret b, CompileOutcome (masked M ret b) (fun s call code x => (ldM ret b s call code x) ∧ (call.returnAddress = ret)) compile) : CompileOutcome M ld compile := by
   intro src compiled input s call ⟨h1, sc, h3⟩
   obtain ⟨a, b⟩ := h call.returnAddress _ src compiled input s call ⟨h1, sc.masked hr, hl sc h3 _, rfl⟩
-  refine ⟨fun q => (a q).imp fun _ q => stops_unmasked rfl q, fun q p hp => ⟨fun e => ((b q p hp).1 e).imp fun _ q => stops_unmasked rfl q, fun out e => ?_⟩⟩
-  obtain ⟨c1, c2, c3⟩ := (b q p hp).2 out e
+  refine ⟨fun q => (a q).imp fun _ q => stops_unmasked rfl q, fun q p hp => ⟨fun e => ((b q p hp).1 e).imp fun _ q => stops_unmasked rfl q,
+    fun n e => ((b q p hp).2.1 n e).imp fun _ q => stops_unmasked rfl q, fun out e => ?_⟩⟩
+  obtain ⟨c1, c2, c3⟩ := (b q p hp).2.2 out e
   exact ⟨c1, fun q => (c2 q).imp fun _ q => ends_unmasked rfl q, fun q => (c3 q).imp fun _ q => stops_unmasked rfl q⟩
 
 /-! ## too little work memory, or the output does not fit (Spec's `CompileReports`) -/
@@ -241,7 +242,7 @@ theorem reports_run (H : CompileOutcome M ld compile) {program : SrcC} {compiled
   obtain ⟨r1, r2⟩ := H program.text compiled (eI a) s call ⟨h1, sc, hl⟩
   by_cases hm : call.workLength < memoryNeeded compiled (eI a)
   · rw [ite_eq_left hm]; exact r1 hm
-  · rw [ite_eq_right hm]; exact ((r2 (Nat.le_of_not_lt hm) p hp).2 _ hS).2.2 (bad.resolve_left hm)
+  · rw [ite_eq_right hm]; exact ((r2 (Nat.le_of_not_lt hm) p hp).2.2 _ hS).2.2 (bad.resolve_left hm)
 
 theorem reports_of_outcome (H : CompileOutcome M (fun _ _ _ _ => True) compile) : CompileReports M compile :=
   fun _ _ _ _ _ a _ _ h1 h2 sc bad => reports_run H a h1 h2 sc trivial bad

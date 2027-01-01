@@ -5,6 +5,7 @@
 How: `Clos P`: a property of a value that depends on the capacity κ (the length a list may have) and that every step of the evaluator keeps; three such properties are used. -/
 import Nano.SelfHost.Bridge.TyFree
 import Nano.Main.SemStable
+import Nano.SelfHost.Bridge.MainSelfGuard
 namespace NanoMain
 open ParSpec
 
@@ -273,6 +274,33 @@ theorem means_P {inp : List UInt8} : ∀ (p : List DefA) {F : List (Nat → List
     refine ⟨F', h1, fun κ => ?_⟩
     rw [← h2 κ]; simp only [means, List.map_append, List.map_cons, List.map_nil]
 
+/-- the meaning of def `k` has the property, when the defs up to it have what it needs -/
+theorem means_at {p : List DefA} {k : Nat} (hk : k < p.length) (h : ∀ d ∈ p.take (k + 1), Q ∨ nb d.body = true) (hS : ∀ (i : Nat) d, p[i]? = some d → SelfOK i d = true)
+    (inp : List UInt8) : ∃ g : Nat → List W → Except Stop (List W), (∀ xs, P fun κ => g κ xs) ∧ ∀ κ, (means inp κ [] p)[k]? = some (g κ) := by
+  obtain ⟨F, h1, h2⟩ := means_P C (inp := inp) (p.take (k + 1)) (F := []) (by simp) h (fun i d hd => by
+    rw [List.getElem?_take] at hd; split at hd
+    · simpa using hS i d hd
+    · cases hd)
+  have h2 : ∀ κ, means inp κ [] (p.take (k + 1)) = F.map (· κ) := h2
+  have app : ∀ κ (q r : List DefA) ms, means inp κ ms (q ++ r) = means inp κ (means inp κ ms q) r := fun κ q => by
+    induction q with
+    | nil => intro r ms; rfl
+    | cons d q ih => intro r ms; simp only [List.cons_append, means]; exact ih r _
+  have pre : ∀ κ (r : List DefA) ms, ∃ q, means inp κ ms r = ms ++ q := fun κ r => by
+    induction r with
+    | nil => exact fun ms => ⟨[], by simp [means]⟩
+    | cons d r ih => intro ms; obtain ⟨q, e⟩ := ih (ms ++ [defMeanX inp κ ms d]); exact ⟨defMeanX inp κ ms d :: q, by rw [means, e]; simp⟩
+  have len : ∀ κ (r : List DefA) ms, (means inp κ ms r).length = ms.length + r.length := fun κ r => by
+    induction r with
+    | nil => intro ms; simp [means]
+    | cons d r ih => intro ms; rw [means, ih]; simp; omega
+  have hl : k < F.length := by
+    have := len 0 (p.take (k + 1)) []; rw [h2, List.length_map, List.length_take] at this; simp at this; omega
+  refine ⟨F[k], h1 _ (List.getElem_mem hl), fun κ => ?_⟩
+  obtain ⟨q, e⟩ := pre κ (p.drop (k + 1)) (means inp κ [] (p.take (k + 1)))
+  rw [← List.take_append_drop (k + 1) p, app, e, h2, List.getElem?_append_left (by simpa using hl)]
+  simp [hl]
+
 /-- **the meaning of a program has the property** -/
 theorem sem_P {p : List DefA} (h : ∀ d ∈ p, Q ∨ nb d.body = true) (hS : ∀ (i : Nat) d, p[i]? = some d → SelfOK i d = true) (inp : List UInt8) :
     P fun κ => Sem κ p inp := by
@@ -297,10 +325,7 @@ theorem sem_P {p : List DefA} (h : ∀ d ∈ p, Q ∨ nb d.body = true) (hS : �
 end
 
 /-! ## the two properties -/
-/-- **without `+` and `*` between Nats there is no such stop** -/
-theorem sem_no_big {p : List DefA} (h : ∀ d ∈ p, nb d.body = true) (hS : ∀ (i : Nat) d, p[i]? = some d → SelfOK i d = true) (κ : Nat) (inp : List UInt8) :
-    Sem κ p inp ≠ .error .big :=
-  sem_P (P := fun x => ∀ κ, x κ ≠ .error .big) (Q := False) {
+theorem noBigC : Clos (fun {α : Type} (x : Nat → Except Stop α) => ∀ κ, x κ ≠ .error .big) False := {
     ok := fun a κ h => by cases h
     stuck := fun κ h => by cases h
     bind := fun {α β x f} h1 h2 κ h => by
@@ -309,14 +334,17 @@ theorem sem_no_big {p : List DefA} (h : ∀ d ∈ p, nb d.body = true) (hS : ∀
       | error e => rw [hx] at h; cases h; exact h1 κ hx
       | ok a => rw [hx] at h; exact h2 a κ h
     push := fun l v κ h => by simp only [push] at h; split at h <;> cases h
-    big := False.elim } (fun d hd => .inr (h d hd)) hS inp κ
+    big := False.elim }
+/-- **without `+` and `*` between Nats there is no such stop** -/
+theorem sem_no_big {p : List DefA} (h : ∀ d ∈ p, nb d.body = true) (hS : ∀ (i : Nat) d, p[i]? = some d → SelfOK i d = true) (κ : Nat) (inp : List UInt8) :
+    Sem κ p inp ≠ .error .big :=
+  sem_P noBigC (fun d hd => .inr (h d hd)) hS inp κ
 
 /-- the result settles: from some capacity on no list is full, and a result that is no full list stays as it is with more capacity -/
 def Settles {α : Type} (x : Nat → Except Stop α) : Prop := (∃ K, x K ≠ .error .cap) ∧ ∀ κ κ', κ ≤ κ' → x κ ≠ .error .cap → x κ' = x κ
 theorem Settles.const {α : Type} (a : Except Stop α) (h : a ≠ .error .cap) : Settles fun _ => a := ⟨⟨0, h⟩, fun _ _ _ _ => rfl⟩
 
-theorem sem_settles {p : List DefA} (hS : ∀ (i : Nat) d, p[i]? = some d → SelfOK i d = true) (inp : List UInt8) : Settles fun κ => Sem κ p inp :=
-  sem_P (P := Settles) (Q := True) {
+theorem settlesC : Clos (fun {α : Type} => @Settles α) True := {
     ok := fun a => .const _ (by simp)
     stuck := .const _ (by simp)
     bind := fun {α β x f} h1 h2 => by
@@ -344,7 +372,9 @@ theorem sem_settles {p : List DefA} (hS : ∀ (i : Nat) d, p[i]? = some d → Se
       split at hc
       · rename_i q; rw [ite_eq_left q, ite_eq_left (by omega)]
       · exact absurd rfl hc
-    big := fun _ => .const _ (by simp) } (fun _ _ => .inl trivial) hS inp
+    big := fun _ => .const _ (by simp) }
+theorem sem_settles {p : List DefA} (hS : ∀ (i : Nat) d, p[i]? = some d → SelfOK i d = true) (inp : List UInt8) : Settles fun κ => Sem κ p inp :=
+  sem_P settlesC (fun _ _ => .inl trivial) hS inp
 
 /-- **the program reaches a Nat of 2^64 or more on this input**, if its lists may be long enough (a full list could only hide this stop) -/
 def BigNat (p : List DefA) (inp : List UInt8) : Prop := ∃ κ, Sem κ p inp = .error .big
@@ -357,85 +387,31 @@ theorem BigNat.not_ok {p : List DefA} {inp : List UInt8} (h : BigNat p inp) (hS 
   have e2 := (sem_settles hS inp).2 κ' (max κ κ') (Nat.le_max_right ..) (by simp only [h]; simp)
   simp only [ho, h] at e1 e2; rw [e1] at e2; cases e2
 
-/-- two programs that give the same values stop for a big Nat together: a full list only hides which stop comes first, and with more capacity none is full -/
-theorem big_same {p p' : List DefA} {inp : List UInt8} (hS : ∀ (i : Nat) d, p[i]? = some d → SelfOK i d = true)
-    (hS' : ∀ (i : Nat) d, p'[i]? = some d → SelfOK i d = true) (ns : ∀ κ, Sem κ p inp ≠ .error .stuck)
-    (sem : ∀ κ out, Sem κ p' inp = .ok out ↔ Sem κ p inp = .ok out) {κ : Nat} (hb : Sem κ p' inp = .error .big) : BigNat p inp := by
-  obtain ⟨⟨K, hK⟩, h1⟩ := sem_settles hS inp
+/-- two results that agree where they are values: where one is a big Nat, so is the other, at some capacity.  A full list only hides which stop comes first, and with more
+capacity none is full -/
+theorem settles_big {α : Type} {x x' : Nat → Except Stop α} (h : Settles x) (h' : Settles x') (ns : ∀ κ, x κ ≠ .error .stuck) (ok : ∀ κ out, x κ = .ok out → x' κ = .ok out)
+    {κ : Nat} (hb : x' κ = .error .big) : ∃ κ', x κ' = .error .big := by
+  obtain ⟨⟨K, hK⟩, h1⟩ := h
   have e := h1 K (max K κ) (Nat.le_max_left ..) hK
-  have e' := (sem_settles hS' inp).2 κ (max K κ) (Nat.le_max_right ..) (by simp only [hb]; simp)
-  simp only at hK e e'
+  have e' := h'.2 κ (max K κ) (Nat.le_max_right ..) (by rw [hb]; simp)
   refine ⟨max K κ, ?_⟩
-  rcases hx : Sem (max K κ) p inp with s | out
+  rcases hx : x (max K κ) with s | out
   · cases s with
     | cap => rw [hx] at e; exact absurd e.symm hK
     | stuck => exact absurd hx (ns _)
     | big => rfl
-  · rw [(sem _ out).2 hx, hb] at e'; cases e'
+  · rw [ok _ out hx, hb] at e'; cases e'
+/-- two programs that give the same values stop for a big Nat together -/
+theorem big_same {p p' : List DefA} {inp : List UInt8} (hS : ∀ (i : Nat) d, p[i]? = some d → SelfOK i d = true)
+    (hS' : ∀ (i : Nat) d, p'[i]? = some d → SelfOK i d = true) (ns : ∀ κ, Sem κ p inp ≠ .error .stuck)
+    (sem : ∀ κ out, Sem κ p' inp = .ok out ↔ Sem κ p inp = .ok out) {κ : Nat} (hb : Sem κ p' inp = .error .big) : BigNat p inp :=
+  settles_big (sem_settles hS inp) (sem_settles hS' inp) ns (fun κ out h => (sem κ out).2 h) hb
 
-/-! ## `free` for 0 keeps the calls -/
-mutual
-theorem callsLt_un {k : Nat} : ∀ e, callsLt k e = true → callsLt k (unF e) = true
-  | .const _, _ => rfl
-  | .loc _ _, _ => rfl
-  | .bin _ a b, h => by simp only [callsLt, unF, Bool.and_eq_true] at h ⊢; exact ⟨callsLt_un a h.1, callsLt_un b h.2⟩
-  | .ite _ a b t e, h => by
-    simp only [callsLt, unF, Bool.and_eq_true] at h ⊢; exact ⟨⟨⟨callsLt_un a h.1.1.1, callsLt_un b h.1.1.2⟩, callsLt_un t h.1.2⟩, callsLt_un e h.2⟩
-  | .letE _ _ v b, h => by
-    simp only [callsLt, unF, Bool.and_eq_true] at h ⊢
-    refine ⟨?_, callsLt_un b h.2⟩
-    split
-    · rfl
-    · exact callsLt_un v h.1
-  | .pair cs, h => by simp only [callsLt, unF] at h ⊢; exact callsLtL_un cs h
-  | .call _ as, h => by simp only [callsLt, unF, Bool.and_eq_true] at h ⊢; exact ⟨h.1, callsLtL_un as h.2⟩
-  | .prim _ as, h => by simp only [callsLt, unF] at h ⊢; exact callsLtL_un as h
-  | .loop z s, h => by simp only [callsLt, unF, Bool.and_eq_true] at h ⊢; exact ⟨callsLt_un z h.1, callsLt_un s h.2⟩
-  | .cont e, h => by simp only [callsLt, unF] at h ⊢; exact callsLt_un e h
-theorem callsLtL_un {k : Nat} : ∀ cs, callsLtL k cs = true → callsLtL k (unFL cs) = true
-  | [], _ => rfl
-  | c :: cs, h => by simp only [callsLtL, unFL, Bool.and_eq_true] at h ⊢; exact ⟨callsLt_un c h.1, callsLtL_un cs h.2⟩
-end
-mutual
-theorem selfOkS_un {k : Nat} : ∀ e, selfOkS k e = true → selfOkS k (unF e) = true
-  | .const _, _ => rfl
-  | .loc _ _, _ => rfl
-  | .bin _ a b, h => by simp only [selfOkS, unF, Bool.and_eq_true] at h ⊢; exact ⟨selfOkS_un a h.1, selfOkS_un b h.2⟩
-  | .ite _ a b t e, h => by
-    simp only [selfOkS, unF, Bool.and_eq_true] at h ⊢; exact ⟨⟨⟨selfOkS_un a h.1.1.1, selfOkS_un b h.1.1.2⟩, selfOkS_un t h.1.2⟩, selfOkS_un e h.2⟩
-  | .letE _ _ v b, h => by
-    simp only [selfOkS, unF, Bool.and_eq_true] at h ⊢
-    refine ⟨⟨h.1.1, ?_⟩, selfOkS_un b h.2⟩
-    split
-    · rfl
-    · exact selfOkS_un v h.1.2
-  | .pair cs, h => by simp only [selfOkS, unF] at h ⊢; exact selfOkSL_un cs h
-  | .call i as, h => by
-    rw [selfOkS_call] at h
-    simp only [unF]
-    rw [selfOkS_call]
-    split at h
-    · rename_i hi
-      have hasL : selfOkSL k as = true := by obtain ⟨rest, e, hr⟩ := selfArgs h; rw [e]; simp [selfOkSL, selfOkS, hr]
-      have hu := selfOkSL_un as hasL
-      obtain ⟨rest, rfl, -⟩ := selfArgs h
-      rw [ite_eq_left hi]
-      simp only [unFL, unF, selfOkSL, selfOkS, Bool.true_and] at hu ⊢; exact hu
-    · rename_i hi
-      rw [ite_eq_right hi]
-      simp only [Bool.and_eq_true] at h ⊢; exact ⟨h.1, selfOkSL_un as h.2⟩
-  | .prim _ as, h => by simp only [selfOkS, unF] at h ⊢; exact selfOkSL_un as h
-  | .loop _ _, h => by simp only [selfOkS] at h; cases h
-  | .cont e, h => by simp only [selfOkS, unF] at h ⊢; exact selfOkS_un e h
-theorem selfOkSL_un {k : Nat} : ∀ cs, selfOkSL k cs = true → selfOkSL k (unFL cs) = true
-  | [], _ => rfl
-  | c :: cs, h => by simp only [selfOkSL, unFL, Bool.and_eq_true] at h ⊢; exact ⟨selfOkS_un c h.1, selfOkSL_un cs h.2⟩
-end
 theorem SelfOK_un {k : Nat} {d : DefA} (h : SelfOK k d = true) : SelfOK k (unD d) = true := by
   unfold SelfOK at h ⊢
   unfold unD
   cases hb : d.body <;> simp only [hb] at h ⊢ <;>
-    first | (simp only [unF, Bool.and_eq_true] at h ⊢; exact ⟨callsLt_un _ h.1, selfOkS_un _ h.2⟩) | exact callsLt_un _ h
+    first | (simp only [unF, Bool.and_eq_true] at h ⊢; exact ⟨callsLt_un _ _ h.1, selfOkS_un _ _ h.2⟩) | exact callsLt_un _ _ h
 
 /-- **the program with frees and the program of the text stop together for a big Nat**, whatever the frees change in the order of the steps -/
 theorem big_code {p p' : List DefA} {sigs : List Sig} {G : Nat → Prop} (ht : TyGProg p' sigs G) (hS' : ∀ (i : Nat) d, p'[i]? = some d → SelfOK i d = true)

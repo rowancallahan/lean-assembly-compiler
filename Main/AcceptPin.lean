@@ -23,7 +23,8 @@ example (V : Type w) [SetTheory V] (machine : Machine) (compile : SrcC → Optio
     ∃ o : List (String × X × X), (emitXs src = .ok o) ∧
       ∃ S : EmittedModel V envPre o,
         ∀ (input : List UInt8) (startState : machine.State) (call : Call),
-          ((NoCap src input) ∧ (StartCorrect machine startState call compiled.code input) ∧
+          ((NoCap src input) ∧ (UsesNat src = true → NoBig src input) ∧
+            (StartCorrect machine startState call compiled.code input) ∧
             (memoryNeeded compiled input ≤ call.workLength)) →
           ∃ out : List UInt8, (S.MainDenotes input out) ∧
             ((out.length ≤ call.outputLength) → (∃ finishState, Finishes machine startState call out finishState)) :=
@@ -36,7 +37,8 @@ example (V : Type w) [SetTheory V] (machine : Machine) (Xp Wp : machine.State �
     ∃ o : List (String × X × X), (emitXs src = .ok o) ∧
       ∃ S : EmittedModel V envPre o,
         ∀ (input : List UInt8) (startState : machine.State) (call : Call),
-          ((NoCap src input) ∧ (StartCorrect machine startState call compiled.code input) ∧
+          ((NoCap src input) ∧ (UsesNat src = true → NoBig src input) ∧
+            (StartCorrect machine startState call compiled.code input) ∧
             (LoaderMaps Xp Wp startState call compiled.code) ∧ (memoryNeeded compiled input ≤ call.workLength)) →
           ∃ out : List UInt8, (S.MainDenotes input out) ∧
             ((out.length ≤ call.outputLength) → (∃ finishState, Finishes machine startState call out finishState)) :=

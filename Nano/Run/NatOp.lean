@@ -137,7 +137,7 @@ theorem fin2_natK {Inv G : St → Prop} {p : Nat} {fk : Fail} {tg : Nat} {pn : N
       C[k + 2]? = some (.jal 0 (((2 : Nat) : Int) - ((k + 2 : Nat) : Int))) → s4.m = s2.m → (∀ r, r ≠ 5 → r ≠ 6 → r ≠ 7 → r ≠ 14 → r ≠ 31 → s4.x r = s2.x r) →
       ∃ s3 : St, SStarX KL C (q, s2) (2, s3) ∧ G s3 ∧ Z0 .big s3 := fun k s4 r4 d0 d1 d2 m4 x4 => by
     have z4 : s4.x 0 = 0 := by rw [x4 0 (by decide) (by decide) (by decide) (by decide) (by decide), z2]
-    have r5 := r4.trans (Templates.SStarX.addi d0 4 (by rw [z4]; rfl) (by decide) (by decide) (Templates.SStarX.alu d1 (by decide) (Templates.SStarX.jmp d2 2 (by omega) h2 (.refl _))))
+    have r5 := r4.trans (Templates.SStarX.addi d0 75 (by rw [z4]; rfl) (by decide) (by decide) (Templates.SStarX.alu d1 (by decide) (Templates.SStarX.jmp d2 2 (by omega) h2 (.refl _))))
     refine ⟨_, r5, hG _ (hI s2 _ I2 ?_ ?_ ?_ r5.star.b r5.star.w (fun y _ => by simp only [put_m, m4])), ?_, fun _ => ?_⟩
     · simp [x4 8]
     · simp [x4 28]

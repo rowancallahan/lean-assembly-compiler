@@ -121,9 +121,9 @@ theorem chk_prog : ∀ (p' p : List DefA) (Ks : List (List Nat)) {D sl : List Si
     · cases hO
 
 /-! ## the numbers -/
-theorem ar_g33 {p : Nat} (h1 : 1 ≤ p) (h : p ≤ 10) : (C.o11 (OwnP.u p)).toNat = (C.g33 p.toUInt64).toNat := by
-  rcases (by omega : p = 1 ∨ p = 2 ∨ p = 3 ∨ p = 4 ∨ p = 5 ∨ p = 6 ∨ p = 7 ∨ p = 8 ∨ p = 9 ∨ p = 10) with
-    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
+theorem ar_g33 {p : Nat} (h1 : 1 ≤ p) (h : p ≤ 13) : (C.o11 (OwnP.u p)).toNat = (C.g33 p.toUInt64).toNat := by
+  rcases (by omega : p = 1 ∨ p = 2 ∨ p = 3 ∨ p = 4 ∨ p = 5 ∨ p = 6 ∨ p = 7 ∨ p = 8 ∨ p = 9 ∨ p = 10 ∨ p = 11 ∨ p = 12 ∨ p = 13) with
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
 mutual
 theorem nb_g {D : List Sig} {G : Nat → Prop} {g : Prop} (np : Nat) (hD : D.length < 2 ^ 32) : ∀ {Γ S e ks}, TyG D G g Γ S e ks → Γ.length < 2 ^ 32 → (S ≠ none → 1 ≤ np) → WA e → NB np e
   | _, _, _, _, .const, _, _, _ => trivial

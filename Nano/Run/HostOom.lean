@@ -154,7 +154,7 @@ theorem host_stop (L : T.Laws) {ov : Nat → Option HandRun} {p : List DefA} (I 
   · -- a Nat of 2^64 or more: the status is in a0, and the run is at the second word of the stub for missing memory
     subst hb
     obtain ⟨s2, h2, m12, m8, ⟨z2, z10⟩, k2, -⟩ := hr
-    exact stop_gen (b := 1) (imm := -1) L sc hld hv (by omega) (by decide) (by decide) (At.dt hst 1 5 (by rw [stubJ_len]; unfold stubN; omega)) rfl
+    exact stop_gen (b := 1) (imm := -12) L sc hld hv (by omega) (by decide) (by decide) (At.dt hst 1 5 (by rw [stubJ_len]; unfold stubN; omega)) rfl
       ⟨s2, h2, m12, m8, z2, k2, .inr ⟨rfl, by rw [z10 rfl]; decide⟩⟩
   refine stop_on L sc hld hv (by omega) (by cases fk <;> decide) (by cases fk <;> decide) ?_ hr.stopAt
   cases fk with

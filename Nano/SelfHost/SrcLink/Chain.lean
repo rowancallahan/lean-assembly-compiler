@@ -117,13 +117,33 @@ import Nano.SelfHost.SrcLink.Data114
 namespace SrcGen
 open ParSpec SrcLink
 
-def F : Nat := 888496
-def T838 : List Tok := []
-def X837 : List UInt8 := x837
-def W837 : List UInt64 := w837
-def Ls838 : List DefA := []
+def F : Nat := 892648
+def T843 : List Tok := []
+def X842 : List UInt8 := x842
+def W842 : List UInt64 := w842
+def Ls843 : List DefA := []
+def T842 : List Tok := S842 ++ T843
+def Ls842 : List DefA := d842 :: Ls843
+def T841 : List Tok := S841 ++ T842
+def Ls841 : List DefA := d841 :: Ls842
+def X841 : List UInt8 := x841 ++ X842
+def W841 : List UInt64 := w841 ++ W842
+def T840 : List Tok := S840 ++ T841
+def Ls840 : List DefA := d840 :: Ls841
+def X840 : List UInt8 := x840 ++ X841
+def W840 : List UInt64 := w840 ++ W841
+def T839 : List Tok := S839 ++ T840
+def Ls839 : List DefA := d839 :: Ls840
+def X839 : List UInt8 := x839 ++ X840
+def W839 : List UInt64 := w839 ++ W840
+def T838 : List Tok := S838 ++ T839
+def Ls838 : List DefA := d838 :: Ls839
+def X838 : List UInt8 := x838 ++ X839
+def W838 : List UInt64 := w838 ++ W839
 def T837 : List Tok := S837 ++ T838
 def Ls837 : List DefA := d837 :: Ls838
+def X837 : List UInt8 := x837 ++ X838
+def W837 : List UInt64 := w837 ++ W838
 def T836 : List Tok := S836 ++ T837
 def Ls836 : List DefA := d836 :: Ls837
 def X836 : List UInt8 := x836 ++ X837
@@ -4311,5 +4331,10 @@ def D835 : List DefI := D834 ++ [di834]
 def D836 : List DefI := D835 ++ [di835]
 def D837 : List DefI := D836 ++ [di836]
 def D838 : List DefI := D837 ++ [di837]
+def D839 : List DefI := D838 ++ [di838]
+def D840 : List DefI := D839 ++ [di839]
+def D841 : List DefI := D840 ++ [di840]
+def D842 : List DefI := D841 ++ [di841]
+def D843 : List DefI := D842 ++ [di842]
 
 end SrcGen

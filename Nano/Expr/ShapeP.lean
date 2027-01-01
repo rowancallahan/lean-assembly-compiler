@@ -270,6 +270,7 @@ theorem no255 (f : Nat) : HB (fun _ _ _ _ _ _ e _ _ _ => e ≠ .pair [.const 255
     case pair => intro cs h1 _ e; cases e; exact h1 rfl
     case blt => intro t p ps rs xs hp ht _ _; rcases bltSig_split hp ht with ⟨-, rfl, -⟩ | ⟨-, rfl, -⟩ | ⟨-, rfl, -⟩ <;> simp [bltNd]
     case hid => intro a _; simp [hide]
+    case nat => intro op a b c hc _ _; rcases natNd_cases hc with ⟨-, rfl⟩ | ⟨-, rfl⟩ <;> simp
     all_goals (intros; simp)) f).2.1
 
 /-- the parts of an operator on two bytes -/
@@ -315,7 +316,7 @@ theorem join_bot {a b : Ty} (h : a.join b = some .bot) : a = .bot := by
 /-- a CONTINUE stands in tail position only -/
 theorem STy.nbot {C : SC} {bs tl nx a y nx'} (h : STy C bs tl nx a y nx') : y = .bot → tl = true := by
   refine STy.rec (C := C) (motive_1 := fun _ tl _ _ y _ _ => y = .bot → tl = true) (motive_2 := fun _ _ _ _ _ _ => True)
-    ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ h <;> intros <;> first | rfl | trivial | (rename_i e; cases e; done) | skip
+    ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ h <;> intros <;> first | rfl | trivial | (rename_i e; cases e; done) | skip
   · rename_i hj _ _ ih _ e; subst e; exact ih (join_bot hj)
   · rename_i ih e; exact ih e
   · rename_i ih e; exact ih e
@@ -339,7 +340,7 @@ theorem STy.cl {C : SC} {bs tl nx a y nx'} (h : STy C bs tl nx a y nx') : ClT y 
   have k : ∀ {s : Sh}, Cl s → ClT (.s s) := fun h x e => by cases e; exact h
   have k0 : ∀ {t : Ty}, (∀ s, t ≠ .s s) → ClT t := fun h x e => absurd e (h x)
   refine STy.rec (C := C) (motive_1 := fun _ _ _ _ y _ _ => ClT y) (motive_2 := fun _ _ _ _ _ _ => True)
-    ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ h <;> intros <;> first
+    ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ h <;> intros <;> first
     | trivial
     | (refine k0 ?_; intro s e; cases e; done)
     | (refine k ?_; simp [Cl]; done)
@@ -647,7 +648,7 @@ theorem sh_all (f : Nat) :
         rcases natNd_cases hc with ⟨rfl | rfl | rfl, rfl⟩ | ⟨rfl | rfl, rfl⟩ <;> exact ⟨by decide, rfl⟩
       obtain ⟨hop', rfl⟩ := key
       exact nl bs st n0 (.nat op a0 b1) false (hE.mono (mB hb)) (by rw [annot_nat hop', h1]; simp only [Option.bind_some, h4]; rfl)
-        (fun tl' _ => .nat hop' (h2 false (by simp)) (h5 false (by simp)) hj) (by simp)
+        (fun tl' _ => .nat hop' (h2 false (by simp)) (h5 false (by simp)) (wTy_join hj)) (by simp)
   case A.mark =>
     intro cx tl t r nx a ta r1 nx1 e ty ht ha hm na bs hE
     obtain ⟨a1, h1, h2⟩ := na bs hE

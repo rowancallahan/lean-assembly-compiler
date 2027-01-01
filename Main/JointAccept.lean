@@ -39,7 +39,8 @@ theorem nano_theorem_compiled (V : Type w) [SetTheory V] (machine : Machine) (co
     ∃ o : List (String × X × X), (emitXs src = .ok o) ∧
       ∃ S : EmittedModel V envPre o,
         ∀ (input : List UInt8) (startState : machine.State) (call : Call),
-          ((NoCap src input) ∧ (StartCorrect machine startState call compiled.code input) ∧
+          ((NoCap src input) ∧ (UsesNat src = true → NoBig src input) ∧
+            (StartCorrect machine startState call compiled.code input) ∧
             (memoryNeeded compiled input ≤ call.workLength)) →
           ∃ out : List UInt8, (S.MainDenotes input out) ∧
             ((out.length ≤ call.outputLength) → (∃ finishState, Finishes machine startState call out finishState)) := by
@@ -56,7 +57,8 @@ theorem nano_theorem_compiled_loaded (V : Type w) [SetTheory V] (machine : Machi
     ∃ o : List (String × X × X), (emitXs src = .ok o) ∧
       ∃ S : EmittedModel V envPre o,
         ∀ (input : List UInt8) (startState : machine.State) (call : Call),
-          ((NoCap src input) ∧ (StartCorrect machine startState call compiled.code input) ∧
+          ((NoCap src input) ∧ (UsesNat src = true → NoBig src input) ∧
+            (StartCorrect machine startState call compiled.code input) ∧
             (LoaderMaps Xp Wp startState call compiled.code) ∧ (memoryNeeded compiled input ≤ call.workLength)) →
           ∃ out : List UInt8, (S.MainDenotes input out) ∧
             ((out.length ≤ call.outputLength) → (∃ finishState, Finishes machine startState call out finishState)) := by

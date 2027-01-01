@@ -202,7 +202,7 @@ theorem primSF_lo {K : SC} {pn L : Nat} {SA : SemWX} (h : ∀ env, LoS K.hb L (S
     unfold primF2F; split
     · exact same_lo fun sp H r e => bgetF_top e
     split
-    · exact same_lo fun sp H r e => by obtain ⟨_, -, rfl⟩ := Option.map_eq_some_iff.1 e; rfl
+    · exact fun sp H _ h2 => Lo.ofO (by decide) fun r hr => by obtain ⟨_, -, rfl⟩ := Option.map_eq_some_iff.1 hr; exact h2
     · exact bpushFF_lo a b
 
 mutual
