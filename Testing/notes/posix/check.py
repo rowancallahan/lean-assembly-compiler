@@ -97,6 +97,7 @@ for o in ("-c", "-C", "-n", "-f", "-d", "-i", "-b", "-m", "-cu"): c("sort", o, "
 c("sort", "-c", "a", "b")
 for k in (["-k", "2"], ["-k2,2n"], ["-t", ":", "-k2"], ["-k", "1.2,1.3"], ["-k0"], ["-t", "ab"]): c("sort", *k, "n")
 c("nl", "-h", "a", "-b", "a", i=b"\\\\:\\\\:\\\\:\nh\n\\\\:\\\\:\nb\n"); c("nl", "-n", "rz", "-w", "3", "a"); c("nl", "-l", "2", "-b", "a", i=b"\n\n\n\n"); c("nl", "-d", "ab", i=b"x\nabab\ny\n")
+c("join", "-a", "1", "-a", "2", "j1", "j2"); c("join", "-1", "2", "-2", "2", "j1", "j2"); c("join", "-a", "2", "-o", "0,1.2,2.2", "-e", "E", "j1", "j2")
 c("basename", "--", "a/b"); c("dirname", "--", "a/b"); c("echo", "--", "a")
 
 # Most tools here read stdin only. The cases above that give such a tool one file are run a second way, with the file's
