@@ -304,8 +304,176 @@ theorem alarm_43 [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {v : D
   rw [reg6] at al
   exact al.trans (congrArg some (tx 6))
 
+/-! ## the walk down through box.S, with the alarm chosen -/
+
+def notStore8 : instruction → Bool
+  | .Make_instruction_S (.STORE (_, _, _, 8)) => false
+  | _ => true
+
+theorem timerReg_none (u : St) {i : instruction} (h : notStore8 i = true) : timerReg u i = none := by
+  unfold timerReg
+  split
+  · exact absurd h (by simp [notStore8])
+  · rfl
+
+theorem no_store_after_43 : ∀ j < 78, 44 ≤ j → (boxInstr[j]?.map notStore8) = some true := by
+  decide +kernel
+
+/-- what `x` holds on the way down, before word `j` -/
+def Walked (c : BitVec 64) (j : Nat) (x : St) : Prop :=
+  (j = 40 → xval x.regs 5 = 0x200C000#64) ∧
+  (j = 41 → xval x.regs 6 + xval x.regs 13 = c) ∧
+  (j = 42 ∨ j = 43 → xval x.regs 6 = c) ∧
+  (44 ≤ j → x.regs.get? .mtimecmp = some c)
+
+/-- no driver and not the loop's top: none of these is a word of box.S -/
+theorem not_in_box (k : Nat) (k136 : k < 136) (a : BitVec 64)
+    (ha : a ∈ [image.blkInit, image.blkIo, image.putn, image.run]) :
+    a ≠ BitVec.ofNat 64 (boxAt + 4 * k) := by
+  intro e
+  have n := congrArg BitVec.toNat e
+  have far : a.toNat < 0x80001580 ∨ 0x800017a0 ≤ a.toNat := by
+    have e1 : image.blkInit = 0x800017cc#64 := rfl
+    have e2 : image.blkIo = 0x800018a8#64 := rfl
+    have e3 : image.putn = 0x800017a0#64 := rfl
+    have e4 : image.run = 0x80000040#64 := rfl
+    rw [e1, e2, e3, e4] at ha
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
+    rcases ha with rfl | rfl | rfl | rfl
+    · right; decide
+    · right; decide
+    · right; decide
+    · left; decide
+  unfold boxAt at n
+  rw [BitVec.toNat_ofNat] at n
+  omega
+
+/-- FROM BOX.S'S FIRST WORD TO THE PROGRAM, WITH ANY ALARM. `x` (moving clock) pairs with `d`
+(today's) at word 0, and `t` is where today's 78 steps down end (`box_trip_via`). Then `x` can walk
+to a state that pairs with `t` and has `mtimecmp = c`. The walk is all in Machine mode, so it adds
+nothing to a log. -/
+theorem walk_down [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {v : Driver}
+    (good : v.Good) {u : Setup} {program : List UInt8} {m0 x d : Mc} (fit : Fits image u)
+    (boot : Boot image u program m0) (r : Reach image v u.blocks m0 d) (i : Inv x d)
+    (priv : d.s.regs.get? .cur_privilege = some .Machine)
+    (pc0 : d.s.regs.get? .PC = some (BitVec.ofNat 64 boxAt)) {t : St}
+    (down : Via boxAt 78 d.s t) (c : BitVec 64) :
+    ∃ x', (∀ z l, RanReal image v u.blocks z l x → RanReal image v u.blocks z l x') ∧
+      Runs (StepReal image v u.blocks) x x' ∧
+      Reach image v u.blocks m0 { d with s := t } ∧ Inv x' { d with s := t } ∧
+      x'.s.regs.get? .mtimecmp = some c := by
+  have walk : ∀ n (e t : St), Via boxAt n e t → ∀ (j : Nat), j + n = 78 → ∀ (x : Mc),
+      (j < 78 → e.regs.get? .PC = some (BitVec.ofNat 64 (boxAt + 4 * j))) →
+      (j < 78 → e.regs.get? .cur_privilege = some .Machine) →
+      Reach image v u.blocks m0 { d with s := e } → Inv x { d with s := e } → Walked c j x.s →
+      ∃ x', (∀ z l, RanReal image v u.blocks z l x → RanReal image v u.blocks z l x') ∧
+        Runs (StepReal image v u.blocks) x x' ∧
+        Reach image v u.blocks m0 { d with s := t } ∧ Inv x' { d with s := t } ∧
+        x'.s.regs.get? .mtimecmp = some c := by
+    intro n e t via
+    induction via with
+    | nil e =>
+      intro j n78 x _ _ reach inv w
+      exact ⟨x, fun _ _ h => h, .here, reach, inv, w.2.2.2 (by omega)⟩
+    | @cons n e e' t _ one _ ih =>
+      intro j n78 x hpc0 hpriv0 reach inv w
+      have hpriv := hpriv0 (by omega)
+      have hpc := hpc0 (by omega)
+      have j78 : j < 78 := by omega
+      obtain ⟨k, k136, pck, -, -, ahead⟩ := box_step one
+      have kj : k = j := by
+        have q := congrArg BitVec.toNat (Option.some.inj (pck.symm.trans hpc))
+        unfold boxAt at q
+        simp only [BitVec.toNat_ofNat] at q
+        omega
+      subst kj
+      have not_at : ∀ a ∈ [image.blkInit, image.blkIo, image.putn, image.run],
+          ¬ atM e a := fun a ha h =>
+        not_in_box k k136 a ha (Option.some.inj (h.1.symm.trans hpc))
+      have nd : ∀ a ∈ [image.blkInit, image.blkIo, image.putn], ¬ atM e a := fun a ha =>
+        not_at a (by
+          simp only [List.mem_cons, List.not_mem_nil, or_false] at ha ⊢
+          rcases ha with h | h | h
+          · exact .inl h
+          · exact .inr (.inl h)
+          · exact .inr (.inr (.inl h)))
+      have not_run : ¬ atM e image.run := not_at image.run (by
+        simp only [List.mem_cons, true_or, or_true])
+      have st : Step image v u.blocks { d with s := e } { d with s := e' } :=
+        .cpu { d with s := e } e' one.step nd d.round (fun h => absurd h not_run) (fun _ => rfl)
+      obtain ⟨x', real, inv', follow⟩ := pair_machine good fit boot reach inv hpriv st
+        (c - xval x.s.regs 13) 0#64 0#64
+      obtain ⟨stepped, alarm⟩ := follow nd
+      have w' : Walked c (k + 1) x'.s := by
+        have words : 39 ≤ k → k ≤ 42 →
+            (k = 40 → xval x.s.regs 5 = 0x200C000#64) → _ := fun lo hi t0 =>
+          slice_words good fit boot reach inv hpriv lo hi hpc (c - xval x.s.regs 13) 0#64 0#64 x'.s
+            stepped t0
+        refine ⟨fun h => ?_, fun h => ?_, fun h => ?_, fun h => ?_⟩
+        · exact (words (by omega) (by omega) (fun q => absurd q (by omega))).1 (by omega)
+        · have q := words (by omega) (by omega) (fun _ => w.1 (by omega))
+          rw [q.2.1 (by omega), q.2.2.2.2]
+          exact BitVec.sub_add_cancel c _
+        · by_cases k41 : k = 41
+          · have q := words (by omega) (by omega) (fun h => absurd h (by omega))
+            exact (q.2.2.1 k41).trans (w.2.1 k41)
+          have k42 : k = 42 := by omega
+          have q := words (by omega) (by omega) (fun h => absurd h (by omega))
+          exact (q.2.2.2.1 k42).trans (w.2.2.1 (.inl k42))
+        · by_cases k43 : k = 43
+          · subst k43
+            exact (alarm_43 good fit boot reach inv hpriv hpc _ _ _ x'.s alarm).trans
+              (congrArg some (w.2.2.1 (.inr rfl)))
+          obtain ⟨wd, hk, ins, mm, -, p, mach, code, dec, -⟩ := one.why
+          have wk : wd = k := by
+            have w136 : wd < 136 := by simpa [boxCode] using hk
+            have q := congrArg BitVec.toNat (Option.some.inj (p.symm.trans hpc))
+            unfold boxAt at q
+            simp only [BitVec.toNat_ofNat] at q
+            omega
+          subst wd
+          have hb : k < boxInstr.length := by rw [boxInstr_length]; omega
+          have ie : ins = boxInstr[k] := by
+            have h := (dec e mach).symm.trans (box_decodes k hk e mm mach)
+            injection h
+          have ns : notStore8 ins = true := by
+            have q := no_store_after_43 k j78 (by omega)
+            rw [List.getElem?_eq_getElem hb] at q
+            rw [ie]
+            exact Option.some.inj q
+          have al := alarm _ _ _ _ p code mach dec
+          unfold Alarm at al
+          rw [timerReg_none _ ns] at al
+          refine al.trans ?_
+          have same : (ticked x.s (c - xval x.s.regs 13) 0#64 0#64).regs.get? .mtimecmp
+              = x.s.regs.get? .mtimecmp := by
+            unfold ticked
+            simp only
+            rw [get_put _ _ _ _ (by decide), get_put _ _ _ _ (by decide),
+              get_put _ _ _ _ (by decide)]
+          exact same.trans (w.2.2.2 (by omega))
+      have reach' := Reach.more _ _ reach st
+      have next : k + 1 < 78 → e'.regs.get? .PC = some (BitVec.ofNat 64 (boxAt + 4 * (k + 1))) ∧
+          e'.regs.get? .cur_privilege = some .Machine := fun h => ahead (by omega) (by omega)
+      obtain ⟨x'', ran, runs, reach'', inv'', cmp⟩ :=
+        ih (k + 1) (by omega) x' (fun h => (next h).1) (fun h => (next h).2) reach' inv' w'
+      have user : ¬ User x.s := fun h => by
+        have p := (inv.alike.get _ priv_loose.1 priv_loose.2).trans hpriv
+        rw [show _ = _ from h] at p
+        cases p
+      refine ⟨x'', fun z l h => ran z l (.system h user real), ?_, reach'', inv'', cmp⟩
+      have front : ∀ y, Runs (StepReal image v u.blocks) x' y →
+          Runs (StepReal image v u.blocks) x y := fun y h => by
+        induction h with
+        | here => exact .more _ _ .here real
+        | more y z _ s ih => exact .more _ _ ih s
+      exact front _ runs
+  exact walk 78 d.s t down 0 rfl x (fun _ => pc0) (fun _ => priv) r i
+    ⟨nofun, nofun, fun h => absurd h (by omega), fun h => absurd h (by omega)⟩
+
 #print axioms pair_machine
 #print axioms slice_words
 #print axioms alarm_43
+#print axioms walk_down
 
 end ClockReal
