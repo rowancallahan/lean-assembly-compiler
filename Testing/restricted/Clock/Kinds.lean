@@ -10,9 +10,6 @@ open Proven (xregs xval xset storeBytes le8)
 
 set_option maxRecDepth 1000000
 
-/-- register `j` reads the same: it is not t1, or t1 is not loose now -/
-abbrev Rd (E : List Register) (j : Fin 32) : Prop := j ≠ 6 ∨ Register.x6 ∉ E
-
 variable {E : List Register} {u u' : St} {m : BitVec 64} (a : Agree E u u') (sub : E ⊆ loose)
   (h : Mach u m)
 include a sub h

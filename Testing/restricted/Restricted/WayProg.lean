@@ -2,6 +2,7 @@
 the writes of two registers. -/
 import Restricted.WayRun
 import Restricted.BoxCode
+import Restricted.Ready
 open LeanRV64D LeanRV64D.Functions Sail Sail.ConcurrencyInterfaceV1
 
 set_option maxRecDepth 1000000
@@ -10,7 +11,6 @@ set_option maxHeartbeats 0
 namespace Restricted
 open Proven (xval xset storeBytes le8)
 
-abbrev Bytes := Std.ExtHashMap Nat (BitVec 8)
 
 /-- `mem` after `sd` of `v` at `a`. -/
 @[irreducible] def put8 (m : Bytes) (a : Nat) (v : BitVec 64) : Bytes := storeBytes m a (le8 v)
@@ -30,10 +30,6 @@ theorem get_put8 (m : Bytes) (a k : Nat) (v : BitVec 64) :
     have n0 : ¬ a = k := by simpa using n 0 (by omega)
     simp [Std.ExtHashMap.getElem?_insert, n0, n 1 (by omega), n 2 (by omega), n 3 (by omega),
       n 4 (by omega), n 5 (by omega), n 6 (by omega), n 7 (by omega)]
-
-/-- The 64-bit word `v` is at `a`. -/
-def Word (m : Bytes) (a : Nat) (v : BitVec 64) : Prop :=
-  ∀ i < 8, m[a + i]? = some (v.extractLsb' (8 * i) 8)
 
 theorem Word.same (m : Bytes) (a : Nat) (v : BitVec 64) : Word (put8 m a v) a v := fun i hi => by
   rw [get_put8, if_pos (by omega)]; simp

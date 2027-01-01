@@ -3,13 +3,11 @@
 `E` is inside `mtime`, `mcycle`, `mip`, `mtimecmp`, `x6` (= t1, where box.S has just read the
 clock). -/
 import Restricted.KernelTrip
+import Restricted.Ready
 
 namespace ClockSteps
 open LeanRV64D LeanRV64D.Functions Sail Restricted Box
 open Proven (xregs xval xset)
-
-/-- the registers that two states may differ in -/
-def loose : List Register := [.mtime, .mcycle, .mip, .mtimecmp, .x6]
 
 structure Ag (E : List Register) (m m' : Proven.Regs) : Prop where
   same : ∀ r, r ∉ E → m'.get? r = m.get? r
