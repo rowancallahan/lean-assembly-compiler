@@ -479,7 +479,7 @@ s_leanc() {
 }
 s_terms() {  # nano's term = Lean's term, per def (Testing/notes/TERM_CHECK.md); or a kernel-checked proof that they are equal
   local rp=$R; [ -d "$R/../deps/sail-riscv-lean-435" ] || rp=$R/Main
-  ( cd "$rp" && lake build Nano.Expr.ExprSpec )
+  ( cd "$rp" && lake build Nano.Expr.ExprSpec ); ( cd Testing/trialexport && lake build Oracle )   # the proof tool: programs with structures (terms_struct.py)
   SABOTAGE=1 REFPKG=$rp python3 Testing/nano/expr/terms.py "${TERMS:-fast}" "$W/terms_sab"   # self-test: every change of meaning is reported
   [ "${TERMS:-fast}" != full ] || Testing/nano/expr/check_E.sh "$SEED" 40   # the self-hosted emitter E.bin writes what the reference emitter writes (about 14 min)
   REFPKG=$rp python3 Testing/nano/expr/terms.py "${TERMS:-fast}" "$W/terms"
