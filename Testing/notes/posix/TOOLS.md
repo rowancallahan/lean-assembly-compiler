@@ -1,10 +1,10 @@
 # The utilities of XCU, and what we have
 
-Read: POSIX.1-2017 utility pages (`manpages-posix` 2017a): SYNOPSIS, EXIT STATUS, and for a few STDERR / consequences of
-errors. NOT read: 2024, XCU chapters 1 (defaults) and 2 (shell), XBD 12 (option syntax): claims on those are **M** (memory).
-So the "options we lack" column is from the SYNOPSIS lines, not from every sentence of each page; **no utility here is
-claimed to conform**. The list of 155 names is the one of `Testing/programs/cli/POSIX.md` (2024 list partly from memory);
-the 15 special built-ins of the shell are not in it; many utilities belong to POSIX options (XSI, SCCS, UUCP, batch), M.
+Read: **POSIX.1-2024** (Issue 8): the SYNOPSIS and EXIT STATUS of the utilities we have, XCU 1.4 (defaults), XCU 2.8
+(shell errors and statuses), XBD 12 (option syntax), and single sentences of some utility pages. Not every sentence of every
+page was read, so the "lack" column may be short of things; **no utility here is claimed to conform**. **R** = read in 2024,
+**M** = from memory. The 155 names are those of the 2024 utility index (**R**; they match `Testing/programs/cli/POSIX.md`
+exactly); the shell's special built-ins are not among them; many utilities belong to options (XSI, UP, FR ..).
 
 Where: **T** command line tools, keep_round1_tools `Testing/programs/cli/tools/NAME.lean` (this branch has an older set without
 awk, diff, patch and with fewer options). **S** the trusted screen, keep_round1_gpl-os `spec/Session.lean`, `spec/Operands.lean`
@@ -15,6 +15,13 @@ Errors: compare with ERRNO.md part B. **P** = on purpose.
 * A file name that begins with `-` is refused (S). A file never runs. An unknown tool or variable is refused before anything runs.
 * awk has whole numbers only. No streaming: all input is read first, at most 1 MiB (T), 900,000 bytes (S).
 * No locales: everything is the POSIX (C) locale.
+
+## What XCU 1.4 asks of every utility, unless its page says otherwise (**R**)
+* An unknown option or a missing option-argument: a message on standard error, status >0.
+* An operand (file ..) that cannot be handled: message, **go on with the next**, final status >0.
+* A message on standard error whenever an error occurs.
+* `-t4` must be accepted where `-t 4` is written (ours do, in the cases tried). `--` ends the options (XBD 12.2 guideline 10);
+  a utility with operands and no options takes a first `--` and drops it.
 
 ## In all T tools, not on purpose
 * **No diagnostic on standard error** for wrong options, operands or content; only the launcher's few lines, which name no file
@@ -44,7 +51,7 @@ Errors: compare with ERRNO.md part B. **P** = on purpose.
 | chown | - | | all: file properties | | | |
 | **cksum** | T S | (stdin) | file operands | 0/>0; **0 on unreadable stdin** | none | `--` refused |
 | **cmp** | T S | -s, two files, - | -l | 0/1/>1; ok | launcher only; **required `cmp: EOF on NAME` missing** (R) |  |
-| **comm** | T S | -123 | (-) | 0/>0; unsorted input: ours 0, GNU 1 (unspecified, M) | none |  |
+| **comm** | T S | -123 | (-) | 0/>0; unsorted input: ours 0, GNU 1 (unspecified, R) | none |  |
 | command | - | | all: state of the shell, processes | | | |
 | compress | - | | all: the coder alone (LZW), stdin to stdout; no file replaced | | | |
 | **cp** | F | source target | -P -f -i -p -R -H -L, many sources, directory target | 0/>0; ours 1 | one line, on the output (no stderr) | only FAT 8.3 names |
@@ -77,10 +84,10 @@ Errors: compare with ERRNO.md part B. **P** = on purpose.
 | get | - | | all: SCCS: writes files | | | |
 | getconf | - | | all: the system's limits | | | |
 | getopts | - | | all: the parsing is bytes in, bytes out; as a tool it sets shell variables | | | |
-| **gettext** | T S | [domain] msgid | -e -n -E, environment (M: new in 2024) | not checked against text | none | always as without a catalogue |
+| **gettext** | T S | [domain] msgid | -d -e -E -n -s, message catalogues (R) | 0/>0; ok | none | always as without a catalogue |
 | **grep** | T S | -E -F -c -l -q -i -n -s -v -x -e, files; also -G -w -h -H | -f; back-references in basic patterns | 0/1/>1; **-q with a match and a bad file: 2, must be 0** | none; **no message for a missing file** | one bad file: no output; pattern size limit |
 | hash | - | | all: state of the shell | | | |
-| **head** | T S | -n -c (stdin in T; files in S) | file operands (T) | 0/>0; **0 on unreadable stdin** | none | -c is not in 2017 (M: 2024) |
+| **head** | T S | -n -c (stdin in T; files in S) | file operands (T) | 0/>0; **0 on unreadable stdin** | none | |
 | **iconv** | T S | -f LATIN1 -t UTF-8 | -c -s -l, other codes, files (T) | 0/>0; ok | none | one code pair |
 | id | - | | all: users and groups | | | |
 | ipcrm | - | | all: shared memory | | | |
@@ -108,7 +115,7 @@ Errors: compare with ERRNO.md part B. **P** = on purpose.
 | msgfmt | - | | all: text in, binary out | | | |
 | **mv** | F | source target | -i -f; other directory; many sources | 0/>0; ours 1 | one line on output | **P?** same directory only |
 | newgrp | - | | all: users, processes | | | |
-| **ngettext** | T S | [domain] id plural n | as gettext | not checked | none |  |
+| **ngettext** | T S | [domain] id plural n | as gettext | 0/>0; ok | none |  |
 | nice | - | | all: processes | | | |
 | **nl** | T S | -b a/t/n -w -s -v -i | -p -d -f -h -l -n, -b pREGEX | 0/>0; **0 on unreadable stdin** | none | no logical pages |
 | nm | - | | all: the same: reads an object file | | | |
@@ -116,7 +123,7 @@ Errors: compare with ERRNO.md part B. **P** = on purpose.
 | **od** | T S | -A -t -b -c -v, one format | -j -N -d -o -s -x, offset, several -t, widths 4 and 8, float | 0/>0; **0 on unreadable stdin** | none | **several -t: last only, status 0** |
 | **paste** | T S | -d -s, exactly two files | 1 or >2 files (R: at least 12) | 0/>0; ok | launcher only | **`- -` wrong** |
 | **patch** | T S | -n -u -s, -o - FILE | -b -c -e -l -N -R -d -D -i -p -r; writing the file | 0/1/>1; ok, but 1 leaves no reject file | none | **P** exact place only; file never written |
-| **pathchk** | T S | -p -P | checks against the file system | 0/>0; **without -p always 1** | **none** (a message per bad name is wanted, M) |  |
+| **pathchk** | T S | -p -P | checks against the file system | 0/>0; **without -p always 1** | **none** (a message per bad name is wanted, R) |  |
 | pax | - | | all: directories, writing files | | | |
 | pr | - | | all: without the date in the header | | | |
 | **printf** | T S | %s %c %d %i %%, escapes | widths, precision, flags, %b %o %u %x %X, hex/octal/quote arguments | 0/>0; ok | **none** (R: required) | **on a bad argument no output** |
@@ -127,13 +134,13 @@ Errors: compare with ERRNO.md part B. **P** = on purpose.
 | readlink | - | | all: links | | | |
 | realpath | - | | all: links, the current directory | | | |
 | renice | - | | all: processes | | | |
-| **rm** | F | file | -f -i -R -r, many | 0/>0; ours 1 | one line on output | **P** rm and rmdir apart |
+| **rm** | F | file | -d -f -i -R -r -v, many | 0/>0; ours 1 | one line on output | **P** rm and rmdir apart |
 | rmdel | - | | all: SCCS: writes history files | | | |
 | **rmdir** | F | dir | -p, many | 0/>0; ours 1 | one line on output |  |
 | sact | - | | all: SCCS: files | | | |
 | sccs | - | | all: SCCS: processes | | | |
-| **sed** | T S | -n -e; d p q = s; addresses; files | -f; a b c D g G h H i l n N P r t w x y : { } # | 0/>0; ok | none | **P** w and r: a file is never written; `sed2` (unproved) has most |
-| **sh** | S | quotes, pipes, ; && \|\| if for x=, <, * ? | see files/spec/SHELL.md | 127/126 never given; ours 2 | screen messages | **P** a file never runs; no `>`, no while; unknown tool/variable refused |
+| **sed** | T S | -n -e; d p q = s; addresses; files | -f; a b c D g G h H i l n N P r t w x y : { } #; s flag i | 0/>0; ok | none | **P** w and r: a file is never written; `sed2` (unproved) has most |
+| **sh** | S | quotes, pipes, ; && \|\| if for x=, <, * ? | see files/spec/SHELL.md | 127/126 never given; ours 2 (R 2.8.2) | screen messages | **P** a file never runs; no `>`, no while; unknown tool/variable refused |
 | sleep | - | | all: the time | | | |
 | **sort** | T S | -r -u, whole lines | -m -o -b -d -f -i -n -t -k -c -C; file operands (T) | 0/1/>1; ours 2; **0 on unreadable stdin** | none | size limit |
 | split | - | | all: cutting works, but it writes many files | | | |
@@ -141,17 +148,17 @@ Errors: compare with ERRNO.md part B. **P** = on purpose.
 | strip | - | | all: bytes in, bytes out on an object file; the format is work | | | |
 | stty | - | | all: terminal | | | |
 | tabs | - | | all: terminal | | | |
-| **tail** | T S | -n -c | -f; file operand (T) | 0/>0; **0 on unreadable stdin** | none |  |
+| **tail** | T S | -n -c | -f -r; file operand (T) | 0/>0; **0 on unreadable stdin** | none |  |
 | talk | - | | all: terminal, network | | | |
 | **tee** | T | -a -i | **file operands** | 0/>0; 1 for an operand | none | **P** writes no file; -i effect not checked |
-| **test** | T S | strings, numbers, ! ( ), 4 arguments | all file tests, `[`, string < > | 0/1/>1; ok | none | -a -o refused (XSI, marked obsolete, M) |
+| **test** | T S | strings, numbers, ! ( ), 4 arguments | all file tests, `[`, string < > | 0/1/>1; ok | none | no -a -o, as POSIX since 2024 (R) |
 | time | - | | all: processes, the time | | | |
 | timeout | - | | all: processes, the time | | | |
 | **touch** | F | file | -a -c -m -r -t -d, many | 0/>0; ours 1 | one line on output | no times |
 | tput | - | | all: terminal, a table of terminals | | | |
 | **tr** | T S | -c -C -d -s, ranges, classes, escapes | [=c=], [x*n] | 0/>0; ok | none | **[c*] taken literally**; bad class in SET1 accepted |
 | **true** | T S | - | - | 0; **2 if stdout is closed** | launcher |  |
-| **tsort** | T S | (stdin) | file operand | 0/>0; ok | **none** (a cycle should be named, M) | any right order |
+| **tsort** | T S | (stdin) | -w, file operand | 0/>0, with -w the number of cycles; ok | **none** (a cycle must be named on stderr, R) | any right order |
 | tty | - | | all: terminal | | | |
 | type | - | | all: state of the shell | | | |
 | ulimit | - | | all: state of the shell | | | |
@@ -196,7 +203,7 @@ Errors: compare with ERRNO.md part B. **P** = on purpose.
 ## (b) Missing and easy (no system needed)
 1. **File operands for the stdin-only tools** (`cksum cut dd expand fold head iconv nl od sort strings tail tsort unexpand uniq wc asa`,
    and `-`): the launcher already reads files for others, and S has it. This is the largest single gap: 148 of the differences.
-2. `cat -u`; `cmp -l`; `uniq -f -s`; `cut -n`; `join -a 2 -1 -2 -e -o`; `paste` with 1 or many files; tab lists for `expand unexpand`;
+2. `cat -u`; `tail -r`; `tsort -w`; `cmp -l`; `uniq -f -s`; `cut -n`; `join -a 2 -1 -2 -e -o`; `paste` with 1 or many files; tab lists for `expand unexpand`;
    `strings -t`; `od -j -N`; `sort -n -c -C -m -b -f -d -i -t -k`; `printf` widths and `%b %o %u %x %X`, output before a bad argument;
    `expr` with more operators and `:` (the patterns exist); `tr [=c=] [x*n]`; `sed a c i y { } n N h g G H x : b t` (in `sed2`, unproved);
    `grep -f`, `sed -f`, `awk -f` (they only read a file); `diff -c -e -b`.

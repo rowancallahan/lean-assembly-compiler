@@ -28,7 +28,7 @@ Each of them equals the real program in the fuzzing (`tsort` and `diff`: as righ
 | `basename` | `NAME [SUFFIX]` | full | |
 | `cal` | `MONTH YEAR` | full: the days are counted from the year 1 on | needs both; no whole year, no month names |
 | `cat` | `FILE ..`, `-` | full, for files | no options; the launcher reads the files |
-| `cksum` | | full: the CRC bit by bit | stdin only |
+| `cksum` | `FILE ..` | full: the CRC bit by bit | |
 | `cmp` | `-s` | full | two files, no `-l` |
 | `comm` | `-1 -2 -3` | full | does not say that the input is not sorted |
 | `cut` | `-b -c -f -d -s` | full | no `-n`; a repeated option is no error |
@@ -42,13 +42,13 @@ Each of them equals the real program in the fuzzing (`tsort` and `diff`: as righ
 | `fold` | `-b -s -w` | full | |
 | `gettext`, `ngettext` | with or without a domain | full | always as if there were no catalogue: the text itself, or one of the two by the number |
 | `grep` | `PATTERN [FILE ..]`, `-e PATTERN ..`, `-E -F -G -c -l -q -i -n -s -v -x -w -h -H` | full: exactly the lines with a piece that the pattern fits | patterns: see below. No `-f`, `-o`, `-r`; `-h` wins over `-H`, `-q` over `-l` over `-c`; a missing file: status 2 and no output at all; at most 255 arguments |
-| `head` | `-n -c` | full | both at once: status 1 |
+| `head` | `-n -c`, `FILE ..` | full | both at once: status 1 |
 | `iconv` | `-f LATIN1 -t UTF-8` | full | only this pair of names |
-| `join` | `-t`, `-a 1`, `-v 1`, `-v 2` | full: all pairs of lines with the same key | first field only, no `-o`, no `-a 2`. The time is lines times lines; the input need not be sorted |
+| `join` | `-t`, `-a 1`, `-v 1`, `-v 2`, both `-v` | full: all pairs of lines with the same key | first field only, no `-o`, no `-a 2`. The time is lines times lines; the input need not be sorted |
 | `more` | `FILE ..` | full, for as many names as files | only what it does when it does not write to a terminal, with the headings of the Linux one |
 | `nl` | `-b a/t/n -w -s -v -i` | full | no pages (`\:`), no patterns, `-w` up to 4096 |
 | `od` | `-A -t -b -c -v` | full | one format of 1 or 2 bytes at a time, no `-j -N` |
-| `paste` | `-d -s` | full | exactly two files |
+| `paste` | `-d -s`, `- -` | full | exactly two files |
 | `patch` | `-o - FILE`, the patch on stdin; `-n -u -s` | full, and it undoes `diff`: patch (a, diff a b) = b | see below |
 | `pathchk` | `-p -P` | full | without `-p` it would need the file system: status 1 |
 | `printf` | POSIX `printf` without floats: `%[n$]` flags, width, precision, `%s %b %c %d %i %u %o %x %X`, C constants | full | the status comes after the output; no diagnostics; width and precision at most 1000000; `\c` after an error still gives status 1 |
@@ -64,9 +64,9 @@ Each of them equals the real program in the fuzzing (`tsort` and `diff`: as righ
 | `uniq` | `-c -d -u` | full | stdin only, no `-f -s` |
 | `uudecode` | | **partial**: gives back every input of `uuencode`, both formats | writes to stdout; what it does with damaged files is only fuzzed on good ones |
 | `uuencode` | `-m` | full | stdin only, the mode is always 644 |
-| `wc` | `-l -w -c -m` | full | stdin only, `-m` is `-c` |
+| `wc` | `-l -w -c -m`, `FILE ..` | full | `-m` is `-c`; a word is any run without white space (the GNU one wants a visible character) |
 
-For all: options come before the operands, `--` ends them; if an option is given twice the last one counts; numbers from 2^40 on count as 2^40; `-` is a file name for stdin only where files are read; no messages, only the exit status (a missing file: status 2 from the launcher; a tool that must say why it stopped has `-- status: reason`: its last byte is the status and the byte before it says 1 if the output is a reason, which the launcher then writes to stderr, or 0; both bytes are part of the theorem; so far only `awk` uses it).
+For all: options come before the operands, `--` ends them; if an option is given twice the last one counts; numbers from 2^40 on count as 2^40; `-` is a file name for stdin only where files are read. **Done by the launcher, not proved:** file operands for the tools that read stdin only (`asa cut expand fold iconv nl od sort strings tail tsort unexpand uniq uudecode uuencode`: the files are their stdin; `fold` runs once for each); a file that cannot be read is named on stderr, the others go on (`wc` and `head` get it as an empty name without bytes, so that they still count it) (status 1; 2 for `grep cmp diff sort awk patch`); a status other than 0 with nothing written gets one line on stderr; a first `--` of `basename dirname expr cat more` is dropped. A tool that must say why it stopped has `-- status: reason`: its last byte is the status and the byte before it says 1 if the output is a reason, which the launcher then writes to stderr, or 0; both bytes are part of the theorem; so far only `awk` uses it.
 
 ### Patterns (`grep`; the pieces `lib/Pat`, `lib/Read` are for `sed` and `awk` too)
 * **What a pattern is and what it fits:** `Pat` and `Fits` in [proofs/Fits.lean](proofs/Fits.lean), 30 lines. **How a text is read as one:** `sign'` and `readPat` in [proofs/Reading.lean](proofs/Reading.lean): basic and extended ones of POSIX, and from GNU `\|`, `\+`, `\?`, `\w \W \s \S`, `\< \> \b \B`, `{,N}`.

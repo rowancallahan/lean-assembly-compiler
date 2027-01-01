@@ -1,8 +1,8 @@
 # Every error and status number, against POSIX names
 
-Review only; no code changed. Text read: **POSIX.1-2017** (Debian/Ubuntu `manpages-posix`, `manpages-posix-dev` 2017a-2;
-the pages carry IEEE/Open Group terms and are not copied here). The 2024 text was NOT read (pubs.opengroup.org is refused
-by this machine's network). Marks: **R** = read in those pages, **M** = from memory, not checked.
+Review only; no code changed. Text: **POSIX.1-2024** (Issue 8, pubs.opengroup.org): `<errno.h>`, XCU 2.8, `_Exit`, `fork`,
+`kill`, and the utility pages. It was first written from the 2017 pages (`manpages-posix` 2017a) and then re-checked.
+Marks: **R** = read in 2024, **R17** = read only in the 2017 pages, **M** = from memory, not checked.
 
 Branches: `here` = keep_round1_posix, else `keep_round1_<name>`. Line numbers as of 2027-01-01.
 
@@ -20,7 +20,7 @@ Branches: `here` = keep_round1_posix, else `keep_round1_<name>`. Line numbers as
 | where | value | meaning today | POSIX name, number | note |
 |---|---|---|---|---|
 | here `Spec/Alloc.lean:57` `oomFlag`; used :91, :142 | 2^64-1 (-1) | work memory too small | **ENOMEM** -12 | -1 read as errno is EPERM: wrong today |
-| here `Nano/Main/CleanStop.lean:11` `capStatus` | -2 | a buffer/list is at its capacity (ARM only now, `Nano/Codegen/GenArm.lean:2`) | **ENOMEM** -12 | -2 is ENOENT. If -1 and -2 both become -12, callers and the two theorems `nano_stop_memory`/`_capacity` no longer tell them apart. To keep them apart: ENOBUFS (105 Linux) is the other name; POSIX describes it for sockets (**M**) |
+| here `Nano/Main/CleanStop.lean:11` `capStatus` | -2 | a buffer/list is at its capacity (ARM only now, `Nano/Codegen/GenArm.lean:2`) | **ENOMEM** -12 | -2 is ENOENT. If -1 and -2 both become -12, callers and the two theorems `nano_stop_memory`/`_capacity` no longer tell them apart. To keep them apart: ENOBUFS (105 Linux) is the other name; POSIX describes it for socket operations (**R**, XSH 2.3) |
 | here `Nano/Main/CleanStop.lean:13` `roomStatus`; `Nano/Run/GenMain.lean:73`, `HostOom.lean:128`, `Nano/Main/TopOn.lean:190,260` (`ofInt (-3)`) | -3 | output longer than the output block | **ERANGE** -34 ("Result too large", **R**) | -3 is ESRCH |
 | here `Nano/Main/CleanStop.lean:34` | 0 / 1 | success / success with **empty output** | none: not an error | 1 read as errno or exit status says "failed". A caller must treat 0 and 1 alike |
 
@@ -92,7 +92,7 @@ All end with exit status 1 (`files/process/run.S:306-316`); the numbers below ne
 | 9 | the system answered r2 not 0 | from the answer: 1 EACCES, 2 EIO | |
 | 10 missing | a name is missing | none (usage error) | exit status, not errno |
 | 11 name | not a name | EINVAL, ENAMETOOLONG | |
-| 12 elsewhere | `mv` to another directory | ENOTSUP | EXDEV means another file system (**M**), not this |
+| 12 elsewhere | `mv` to another directory | ENOTSUP | EXDEV is "Improper hard link" (**R**), not this |
 | 13 many | too many words | none (usage) | |
 | 14 long | more than 255 names in a path | ENAMETOOLONG | |
 | 15 | disk cannot say that a block is written | ENOTSUP / EIO | |
@@ -103,8 +103,8 @@ No errno: refusals are text and status 2 (`Shell.lean:356-361`; part B). A file 
 
 # B. Exit statuses of tools and runners (not errno)
 
-POSIX, **R**: `env`, `nohup` pages: 126 found but cannot be run, 127 not found. `wait`: ended by a signal gives a status
-above 128, exact value not fixed (**M**: 128+signal is what shells do; 2024 may say more). `kill`: fixes signal numbers
+POSIX, **R**: XCU 2.8.2: command not found 127; found but not executable 126; ended by a signal: above 128, which signal
+is shown in an implementation-defined way, and it may be above 255 (so 128+signal is custom, not required). `kill`: fixes signal numbers
 1 HUP, 2 INT, 3 QUIT, 6 ABRT, 9 KILL, 14 ALRM, 15 TERM. Each utility fixes its own statuses (see TOOLS.md); mostly
 0 / >0; `grep`, `cmp`, `diff`: 0 / 1 / >1.
 
@@ -122,8 +122,8 @@ above 128, exact value not fixed (**M**: 128+signal is what shells do; 2024 may 
 | `shim/shim_{x86,rv,arm}.c:23-56` | 0, 1, 2, 3 | done, program stopped, setup, write failed | not a POSIX utility |
 | `shim/shim_min_{rv,arm}.c:21-67` | 0, 1, 2, 3 | same, as raw `exit` | |
 | here `Testing/programs/drivers/box.c:84-98` (UEFI, no OS) | 0..255, -1; `why` 1..9 | program's status; any failure | -1 is not a status POSIX can carry (low byte 255) |
-| gpl-os shell `spec/Shell.lean:357-361` | 2 | line refused, too long, work limit, unknown tool, unknown variable | **on purpose**. POSIX shell: unknown command is 127 and the rest runs (**M** for §2.8.2, that chapter is not in the man pages) |
-| gpl-os `spec/Shell.lean:318` | 1 | file after `<` is not there | allowed (1-125, **M**) |
+| gpl-os shell `spec/Shell.lean:357-361` | 2 | line refused, too long, work limit, unknown tool, unknown variable | **on purpose**. POSIX shell: unknown command is 127, with a message; a script may go on or exit (**R**, 2.8.1, 2.8.2) |
+| gpl-os `spec/Shell.lean:318` | 1 | file after `<` is not there | allowed (**R** 2.8.2 and `sh`: 1-125) |
 | gpl-os `spec/Shell.lean:324` | 2 | disk was taken out | |
 | gpl-os `spec/Operands.lean:35,99-100` | 2 (`no`, `big`) for every tool | refusals of the launcher: `-` name, >900000 bytes, >250 words | `cmp`/`grep`/`diff` >1 = error: ok. `test`: ok |
 

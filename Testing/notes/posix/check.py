@@ -85,6 +85,11 @@ for t in "grep sed".split():
     c(t, "p", "|>", "<d"); c(t, "p", "|>", "<&-")
 c("cat", "/dev/null"); c("cat", "/proc/version"); c("cmp", "/dev/null", "e"); c("wc", "-c", "|>", "</dev/null")
 
+# lines of the issue sheets (tools/NAME.md) that the launcher does
+c("true", "|>", ">&-"); c("true", *(["x"] * 300)); c("false", *(["x"] * 300)); c("true", "--", "-x"); c("false", "--help")
+c("cat", "-u", "a"); c("cat", "-u", "--", "-x"); c("cat", "-uu", "a"); c("cat", "nofile", "a"); c("cat", "--", "a", "b"); c("cat", "-", "a", "-", i=b"q\n")
+c("basename", "--", "a/b"); c("dirname", "--", "a/b"); c("echo", "--", "a")
+
 # Most tools here read stdin only. The cases above that give such a tool one file are run a second way, with the file's
 # bytes on stdin, so that the options are tested and not only the missing file operand.
 STDIN_ONLY = "cksum cut dd expand fold head nl od sort strings tail uniq wc unexpand tsort tee iconv".split()

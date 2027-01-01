@@ -138,10 +138,10 @@ def path(): return "".join(R.choices(R.choice(["/a", "/ab.", "/"]), k=R.randint(
 def _(): return [path()] + ([word() if R.random() < .3 else path()[-R.randint(1, 3):]] if R.random() < .6 else []) + ["x"] * (R.random() < .05), [], b""
 @tool("dirname", lambda a, f: ["dirname", "--"] + a)
 def _(): return [path()] if R.random() < .97 else [], [], b""
-@tool("wc")
-def _(): return bad(some("-l", "-w", "-c", "-m", "-lw", "-wc")), [], data([bytes(range(256)), b"ab \n", b"a \t\v\f\r\n\0"])
+@tool("wc", lambda a, f: ["python3", os.path.join(H, "wcmodel.py")] + a + f)
+def _(): return bad(some("-l", "-w", "-c", "-m", "-lw", "-wc"), ("-Q",)) + ["-"] * (R.random() < .1), [data([bytes(range(256)), b"ab \n", b"a \t\v\f\r\n\0\1\200"]) for _ in range(R.choice([0, 0, 1, 1, 2, 3]))], data([bytes(range(256)), b"ab \n", b"a \t\v\f\r\n\0"])
 @tool("head")
-def _(): return bad(R.choice([[], val("-n", count()), val("-c", count())])), [], data()
+def _(): return bad(R.choice([[], val("-n", count()), val("-c", count())]), ("-Q",)) + ["-"] * (R.random() < .1), [data() for _ in range(R.choice([0, 0, 1, 1, 2, 3]))], data()
 @tool("tail")
 def _(): s = R.choice(["", "", "-", "+"]); return (R.choice([[], val("-n", s + count()), val("-c", s + count())]) or ["-n", "2"]) if R.random() < .9 else R.choice([["-Q"], ["-n", "x"], ["-c", ""], ["-n"], ["x"], ["-n", "1", "-n", "2"]]), [], data()
 @tool("tee")
@@ -162,7 +162,7 @@ def asa(a, f, i):  # no such program here: written from the text of the standard
 @tool("asa", asa)
 def _(): return bad([]), [], data([b"01+ \n", b"01+ a\n", b"01+ abc\n\n", b"\n+"])
 @tool("cksum")
-def _(): return bad([], ["-Q"]), [], data()
+def _(): return bad([], ["-Q"]), [data() for _ in range(R.choice([0, 0, 1, 2, 3]))], data()
 @tool("strings", lambda a, f: ["strings", "-a"] + a)
 def _(): return bad(some("-a") + (val("-n", R.choice(["1", "2", "3", "7", "0"])) if R.random() < .7 else []), ["-Q"]), [], data([bytes(range(256)), b"ab \t\0", b"abcd~\x7f \n\r", b"abcdefgh\n"])
 def cutlist(): return ",".join(R.choice(["1", "2", "3", "1-2", "2-4", "3-", "-2", "5", "2-2", "7-9", "10-", "1-"] + ["0", "3-1", "-", "", "a", "1-2-3", "1 3"] * (R.random() < .1)) for _ in range(R.randint(1, 3)))

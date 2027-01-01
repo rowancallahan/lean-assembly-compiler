@@ -3,9 +3,11 @@ Theorem: `wc_correct`. Page read up to APPLICATION USAGE; XBD 5 and 7 NOT read.
 
 - DONE lines, words, bytes of stdin; `-l -w -c`, only what is asked, in that order, no name. `wc_correct`
 - DONE `-m`: one byte is one character in the C locale. `wc_correct`
-- OPEN a word is any run without white space; we need a visible ASCII character in it. `printf '\001 \200\n' | wc -w` (2; we write 0). small
-- OPEN (launcher, SONNET-POSIX) file operands, `-`. `wc file`
-- OPEN each file's name behind its numbers, and a `total` line for more than one. `wc a b`. middle, with the line above
-- OPEN 1.4 STDERR: a diagnostic for every error. `wc -Z` is silent. small (needs stderr from the tool)
-- OPEN (launcher, SONNET-POSIX) unreadable stdin: message, >0. `wc <&-` (status 0, as for empty input)
-- PURPOSE numbers padded to 7 places, as the real one. Input up to 1 MiB; C locale.
+- DONE a word is any run without white space. `wc_correct`; `wcmodel.py` in fuzz.py (GNU counts only words with a visible character)
+- DONE file operands, `-` is stdin. `wc_correct`, check.py `wc a b`
+- DONE each file's name behind its numbers, and a `total` line for more than one. `wc_correct`
+- DONE the `total` line is written also when one of several operands cannot be read (launcher; check.py `wc a nofile b`).
+- DONE 1.4: after a file that cannot be read the others go on, then 1 (launcher).
+- DONE 1.4 STDERR: one line for every error (launcher). It does not say which option.
+- DONE unreadable stdin: message, >0 (launcher; check.py `wc <&-`).
+- PURPOSE numbers padded as the GNU one pads them (the format of the standard has one space). Input up to 1 MiB; C locale.

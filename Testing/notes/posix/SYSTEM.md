@@ -1,7 +1,7 @@
 # What LeanBox needs from XSH, at the least
 
 XSH = the system interfaces of POSIX. This is a list of the smallest set the tools of TOOLS.md would call. The choice is a
-judgment (**M**); the interfaces' pages were not all read. "Have" means: something does the job, **not** that it has the
+judgment (**M**); the interfaces' pages were not read (only `_Exit`, `fork`, and the error entries of XSH 2.3, 2024). "Have" means: something does the job, **not** that it has the
 POSIX form. No LeanBox interface has the POSIX form today: no file descriptors, no paths in the system, no errno.
 
 Sources: requests of the x86 sandbox (keep_round1_sandbox `guest/README.md:20`, `sandbox/sys.lean:201-220`); plan of the
