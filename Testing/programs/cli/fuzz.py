@@ -294,9 +294,26 @@ def table(c):
     L.sort(key=lambda l: (l.split() or [""])[0] if c == " " else l.split(c)[0]); return "\n".join(L).encode() + b"\n" * (R.random() < .9 or not L or not L[-1])
 @tool("join")
 def _():
-    c = R.choice([" ", ":", "a", "\t"]); a = ([] if c == " " else val("-t", c)) + R.choice([[], val("-a", "1"), val("-v", "1"), val("-v", "2")])
-    return bad(a, ["-Q", "-ax", "-v3", "-v0", "-a", "-txy"]), [table(c), table(c)], b""
-
+    c = R.choice([" ", ":", "a", "\t"]); a = [] if c == " " else val("-t", c)
+    f = [R.choice([1, 1, 2, 3]), R.choice([1, 1, 2, 3])]
+    for n in (0, 1):
+        if f[n] != 1 or R.random() < .1: a += val("-%d" % (n + 1), str(f[n]))
+    r = R.random()
+    if r < .55: a += sum((val("-a" if r < .3 else "-v", R.choice("12")) for _ in range(R.randint(1, 2))), [])
+    if R.random() < .35:
+        a += val("-o", R.choice([",", " "]).join(R.choice(["0", "1.1", "1.2", "1.3", "2.1", "2.2", "2.4"]) for _ in range(R.randint(1, 4))))
+        if R.random() < .6: a += val("-e", R.choice(["E", "", "--", ":"]))  # without -o GNU uses it too, the standard does not
+    def file(field):  # sorted by the join field
+        rows = []
+        for _ in range(R.choice([0, 1, 2, 3, 5, 8])):
+            words = ["".join(R.choice("bcd") for _ in range(R.choice([0, 1, 1, 2] if c != " " else [1, 1, 2]))) for _ in range(R.choice([0, 1, 2, 2, 3, 4]))]
+            rows.append(R.choice(["", "", "  ", "\t"]) + R.choice([" ", "  ", "\t"]).join(words) + R.choice(["", "", "  "]) if c == " " else c.join(words))
+        def key(l):
+            p = l.split() if c == " " else l.split(c) if l else []
+            return p[field - 1] if len(p) >= field else ""
+        t = "".join(x + "\n" for x in sorted(rows, key=key))
+        return (t[:-1] if t and R.random() < .1 else t).encode()
+    return bad(a, ["-Q", "-ax", "-v3", "-v0", "-a", "-txy"]), [file(f[0]), file(f[1])], b""
 @tool("cal")
 def _():
     y = str(R.choice([R.randint(1, 9999), R.randint(1745, 1760), R.randint(1890, 2110), R.randint(1, 20)]))

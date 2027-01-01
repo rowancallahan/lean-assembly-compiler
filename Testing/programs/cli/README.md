@@ -44,7 +44,7 @@ Each of them equals the real program in the fuzzing (`tsort` and `diff`: as righ
 | `grep` | `PATTERN [FILE ..]`, `-e PATTERN ..`, `-E -F -G -c -l -q -i -n -s -v -x -w -h -H` | full: exactly the lines with a piece that the pattern fits | patterns: see below. No `-f`, `-o`, `-r`; `-h` wins over `-H`, `-q` over `-l` over `-c`; a missing file: status 2 and no output at all; at most 255 arguments |
 | `head` | `-n -c`, `FILE ..` | full | both at once: status 1 |
 | `iconv` | `-f LATIN1 -t UTF-8` | full | only this pair of names |
-| `join` | `-t`, `-a 1`, `-v 1`, `-v 2`, both `-v` | full: all pairs of lines with the same key | first field only, no `-o`, no `-a 2`. The time is lines times lines; the input need not be sorted |
+| `join` | `-t -a -v -1 -2 -o -e` | full (files sorted by their join field) | `-e` only with `-o`, as the standard says |
 | `more` | `FILE ..` | full, for as many names as files | only what it does when it does not write to a terminal, with the headings of the Linux one |
 | `nl` | `-p -b -h -f -d -l -n -w -s -v -i` | full; the standard where GNU differs | no `-b p` (a pattern) |
 | `od` | `-A -j -N -t -v -bcdosx`, types `a c d o u x` of 1, 2, 4, 8 bytes, several at a time | full | no `-t f`, no offset operand |
