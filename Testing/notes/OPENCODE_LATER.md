@@ -17,6 +17,14 @@ Bun can also compile ahead of time without making code at run time (1.5, Decembe
 
 **Steps.** 1. A small agent of our own in C or MicroPython: one model, read file, propose a change, run one allowed program. It needs little more than curl and files, and shows whether the rights are the right ones. 2. Git and a shell. 3. OpenCode itself, when processes, threads and memory are there.
 
+**The small agent, the owner's sketch (2027-01-01, no rush):** talks to the Claude API; runs MicroPython for most things, and our commands (cat, ls, grep, later ash). One loop: send the talk, get back an answer or a wish to use a tool, run it, send the result. First tools: read a file, write a file, run a script, run a command. Needs: network with TLS, real files, starting programs one after the other (`share:`). Not needed for it: several programs at once, threads, pipes.
+
+**Asking for approval (owner, later):** `approval_request:` is a right of its own, off by default, because the rights are meant to be set at the start. With it a program may ask, for example, for one more file; the user or a manager says yes or no. And: requests for files can be recorded (audit).
+- The question stands on the system's own row or screen, in the system's words: which program, which file, read or write. The program's own reason beside it, marked as its words.
+- A yes is for this one thing, once or for a time. No answer is no. A limit on how often it may ask, so that nobody is worn down into saying yes.
+- **Without touching "the rights of a program never change while it runs":** the program does not get the right; a manager program, which has it, does this one thing for it and hands over the result. Then the proved sentence stays, and only messages between programs are needed.
+- The record: written by the system or the manager, only added to, out of reach of the program.
+
 **The rights, the reason to do it here.** An agent reads text from strangers and can be talked into things, so its own questions ("may I run this?") are no protection. What LeanBox gives holds whatever the model says:
 - read and write one project folder, nothing else; keys and passwords are never in reach
 - network only to the address of the model, through the firewall process. Until there is one: everything it can read can leave the machine
