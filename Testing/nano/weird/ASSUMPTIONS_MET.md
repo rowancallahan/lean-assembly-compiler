@@ -14,25 +14,30 @@ dropped.
 
 ## Two findings to report at once
 
-**1. ARM64 has two machine models in the trunk, and only one has a compiler-correctness theorem.**
-`Spec/ARM/Sail.lean` defines a full second `Machine`, `armSail`, on Sail's own Lean-generated
-ARMv9.4-A model (30+ pinned system registers, `ArmSailConfigured`/`ArmSailPins`). It is referenced
-**only inside its own file** — no `StartCorrect`, `CompileCorrect`, or any instantiation exists for
-it anywhere in the repository. "nano on three processors" in practice means x86 (Kraken), ARM
-(DeepMind's model only), and RISC-V (Sail) — `armSail` is an unconnected fourth machine, not a
-second, independent check on the ARM side. Classification: **neither** (no attempt, not even a
-witness) — this is an absence, not a wrong claim, so the new fourth category does not apply; its
-own header comment ("Built by Arm/sail, not the root project") confirms it is a standalone model,
-not a deliberately-parked design with its own disclaimer against use.
+**1. CORRECTED by the coordinator: not a gap, history.** First reported as "`armSail` has no
+compiler-correctness theorem at all." Wrong: it had one, `ArmSail.C_correct_armSail`
+(`Arm/sail/ArmSail/Top.lean`), until the owner froze the whole Sail-ARM side off the main line
+(`168bdbb74`, "F2 (owner-approved)", tag `sail-arm-frozen`) — `Arm/sail` and the rest of that
+tree were removed, and `Spec/ARM/Sail.lean` itself "stays in Spec/, unchanged and not built
+(owner)" by that commit's own words. The real, still-live problem: `Spec/ARM/README.md` was not
+updated by the freeze and still describes `ArmSail.C_correct_armSail`/`Arm/sail/ArmSail/Top.lean`
+in its "Role" and "Checked" sections as if the proof is still there. Classification: the frozen
+claim about `armSail` itself is **true only with a reading that stands in a comment elsewhere**
+(the freeze commit's own message, not anything in `Spec/ARM/Sail.lean` or the README) — the
+README's description is simply **stale**, a documentation bug, not a proof gap. Lesson: check
+`git log` for a directory before reporting that a theorem for it was never attempted.
 
-**2. 49 of the POSIX command-line tools (`keep_round1_posix2`) have no theorem at all connecting
-their Lean-level correctness proofs to the binary that actually runs.** Every `<tool>_correct`
-proves a hand-written Lean function equal to its spec; `tools/build.sh`'s own comment calls the
-step that compiles that Lean source into the binary "**UNPROVEN GLUE around the compiler**." This
-parallels a gap the x86 trusted-screen's `ASSUMPTIONS.md` already discloses for its own, disjoint
-23-program set — but that disclosure does not cover these 49 tools, and nothing here discloses it
-for them. Classification: **neither** for the compile-link specifically (the Lean-level proofs
-themselves are closed, no `sorry`/`axiom`, across all 49).
+**2. CORRECTED by the coordinator: true, but said too much.** First reported as "no theorem at all
+connects the 49 tools' Lean proofs to the compiled binary." That is too strong — `nano_theorem`
+(proved once, for every compiled program) already *is* the text-to-machine-code step; "the code
+does what some Lean function says" is not missing for any of the 49. What is genuinely missing is
+narrower: **`FrontEndOk`** — that nano's own parse of a tool's *source text* gives exactly the
+Lean function `<tool>_correct` is stated about, per tool. Today that link is tested but not proved
+for most of the 49; `Testing/trialexport` (`keep_round1_rflcheck`) now proves it per program for a
+growing subset (count to be added, from SONNET-RFL). `tools/build.sh`'s "UNPROVEN GLUE" comment is
+a real, separate concern — the scripts around the compiler, not the compiler's own correctness —
+and should not be conflated with `FrontEndOk`. Classification: **neither**, but only for
+`FrontEndOk` specifically, and only for the tools `trialexport` has not yet reached.
 
 ## Area 1: nano on three processors
 
@@ -43,13 +48,15 @@ themselves are closed, no `sorry`/`axiom`, across all 49).
 | x86-64 `C_correct_release_x86K` | Yes, `Main/JointCloseX86.lean` | — | Yes | — |
 | ↳ decoder fidelity (Kraken vs real silicon) | — | — | — | x86's own `ASSUMPTIONS.md`: "the file calls itself a proposal: nano's owner has not yet reviewed and approved it" — already disclosed, not new |
 | ARM64-DeepMind `C_correct_native_release_armDM` | Yes, `Main/JointCloseDM.lean` | — | Yes | — |
-| **ARM64-Sail `armSail`** | — | — | — | **Neither — see finding 1 above** |
+| **ARM64-Sail `armSail`, `C_correct_armSail`** | Yes, was proved (`Arm/sail/ArmSail/Top.lean`, removed `168bdbb74`) | — | historical — the frozen side is no longer built at all | see finding 1: only the README is stale, not the claim |
 
 ## Area 2: the command-line tools
 
 | Theorem / hypothesis | Proved | Witness | Holds for our image | Note |
 |---|---|---|---|---|
-| `sort_correct`, `grep_correct`, `echo_join`, and 20 more `Correct m spec`-pattern tools | Lean-level, yes (closed, no `sorry`/`axiom`) | — | — | **see finding 2**: the link from `m` to the compiled binary is the missing piece, for all 49, not any one tool's own proof |
+| `sort_correct`, `grep_correct`, `echo_join`, and 20 more `Correct m spec`-pattern tools | Lean-level, yes (closed, no `sorry`/`axiom`) | — | — | — |
+| `nano_theorem` applied per tool (text → machine code, for whichever Lean function nano's front end actually produces) | Yes, generically, for every compiled program | — | — | this part is NOT what finding 2 is about — corrected |
+| `FrontEndOk` per tool (nano's parse of the tool's *text* = the Lean function `<tool>_correct` is about) | proved for a growing subset by `Testing/trialexport` (`keep_round1_rflcheck`) — count pending from SONNET-RFL | tested only, for the rest | — | **see finding 2**, corrected scope |
 | `awk_correct` | partial (disjunction: spec output or a pinned `NoRoom` message, not unconditional equality) | — | — | `awk.md` itself: POSIX chapters XBD 9/5 "NOT read" — disclosed scope limit, not a silent gap |
 | Round-8 items (leading `*` in ERE, POSIX leftmost-longest grouping, `\w`/`-w` shared predicate) | reconfirmed, unchanged | — | — | not revisited beyond a sanity check; no new evidence against them |
 
