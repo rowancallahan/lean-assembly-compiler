@@ -194,4 +194,222 @@ theorem top_of_start {u program} {x c : Mc} (b : Boot image u program x) (fit : 
   refine ⟨h.own, h.here, h.p, ⟨a', rep, cfg, mpp⟩, loaded,
     ⟨regs0, by simp [regs0], input, by decide⟩, h.ram, fun _ _ => by rw [disk]⟩
 
+/-- the state at the first instruction of box.S -/
+structure AtDown (s s' : St) : Prop where
+  own : Own s'
+  here : atM s' at_decideEnd
+  ra : xval s'.regs 1 = ip 27
+  a0 : xval s'.regs 10 = at_P
+  a1 : xval s'.regs 11 = 0x80400000#64
+  a2 : xval s'.regs 12 = 0x80410000#64
+  s0 : xval s'.regs 8 = at_P
+  mem : s'.mem = s.mem
+  frame : ∀ r, r ∉ Proven.xregs → r ≠ .PC → r ≠ .nextPC → r ≠ .minstret → r ≠ .minstret_increment →
+    s'.regs.get? r = s.regs.get? r
+
+/-- the first instruction of a round: the counter goes up -/
+theorem adv_run {v blocks u d0} {P : Mc → Prop} {x : Mc} {t : St} {b : Bool} (own : Own x.s)
+    (here : x.s.regs.get? .PC = some image.run) (st : try_step 0 false x.s = .ok b t)
+    (disk : ∀ n, ¬ may u.write n → x.disk n = d0 n)
+    (k : Until image v blocks (Good image v blocks u d0) P { x with s := t, round := x.round + 1 }) :
+    Until image v blocks (Good image v blocks u d0) P x := by
+  have at_ : atM x.s image.run := by
+    obtain ⟨m, h⟩ := own.mach; exact ⟨here, h.priv⟩
+  have no : ∀ d, image.run ≠ d → ¬ atM x.s d := fun d n h =>
+    n (Option.some.inj (here.symm.trans h.1))
+  have nd : ∀ d ∈ [image.blkInit, image.blkIo, image.putn], ¬ atM x.s d := fun d hd => by
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hd
+    rcases hd with rfl | rfl | rfl <;> exact no _ (by decide +kernel)
+  refine .step x ⟨disk, no _ (by decide +kernel), fun _ => ⟨_, Step.cpu x t ⟨0, false, b, st⟩ nd
+    (x.round + 1) (fun _ => rfl) (fun h => absurd at_ h)⟩⟩ fun y h => ?_
+  obtain ⟨round, e, counts, _⟩ := only_next own st nd h
+  rw [counts at_] at e
+  subst e
+  exact k
+
+/-- from the top of the loop into box.S: eleven instructions -/
+theorem to_down {v blocks u d0} {P : Mc → Prop} {c : Mc} (t : Top u d0 c)
+    (next_ : ∀ s', AtDown c.s s' → Until image v blocks (Good image v blocks u d0) P
+      { c with s := s', round := c.round + 1 }) :
+    Until image v blocks (Good image v blocks u d0) P c := by
+  have a0 : After c.s c.s (ip 16) (xval c.s.regs) c.s.mem :=
+    ⟨t.here.1, fun _ => rfl, rfl, fun _ _ _ _ _ _ _ => rfl, t.own⟩
+  have h0 : c.s.regs.get? .PC = some (ip 16) := a0.pc
+  have l0 : Loaded c.s := t.loaded
+  have k0 : ∀ b, ¬ may u.write b → c.disk b = d0 b := t.disk
+  obtain ⟨s1, st1, a1⟩ := step_mem a0.own
+    (atk a0.own l0 16 h0 0x0000100f#32 (by decide +kernel) _ dec_0000100f rfl (by decide))
+    c.s.mem (fun u m h e => by
+      have same : { u with mem := c.s.mem } = u := by rw [e]; rfl
+      rw [same]; exact exec_fencei h 0#12 0#5 0#5)
+  refine adv_run a0.own h0 st1 k0 ?_
+  have h1 : s1.regs.get? .PC = some (ip 17) := a1.pc.trans (by rw [pc_plus 16 (by decide)])
+  have l1 : Loaded s1 := fun p hp => by rw [a1.mem]; exact l0 p hp
+  have k1 : ∀ b, ¬ may u.write b → c.disk b = d0 b := k0
+  obtain ⟨s2, st2, a2⟩ := step_reg a1.own
+    (atk a1.own l1 17 h1 0x00040513#32 (by decide +kernel) _ dec_00040513 rfl (by decide))
+    10 at_P (fun u m h e => by
+      have w : xval u.regs (8#5 : BitVec 5).toFin + sign_extend (m := 64) (0#12) = at_P := by
+        show xval u.regs 8 + _ = _
+        rw [e, next_x, a1.x 8, t.s0]; decide +kernel
+      have := exec_addi h 0#12 8#5 10#5
+      rw [w] at this; exact this)
+  refine adv a1.own h1 st2 (by decide +kernel) (k1) ?_
+  have h2 : s2.regs.get? .PC = some (ip 18) := a2.pc.trans (by rw [pc_plus 17 (by decide)])
+  have l2 : Loaded s2 := fun p hp => by rw [a2.mem]; exact l1 p hp
+  have k2 : ∀ b, ¬ may u.write b → c.disk b = d0 b := k1
+  have x2 : xval s2.regs 10 = at_P := (a2.x 10).trans (set_same _ _ _ (by decide))
+  obtain ⟨s3, st3, a3⟩ := step_reg a2.own
+    (atk a2.own l2 18 h2 0x2010059b#32 (by decide +kernel) _ dec_2010059b rfl (by decide))
+    11 513#64 (fun u m h e => by
+      have w : sign_extend (m := 64) ((xval u.regs (0#5 : BitVec 5).toFin +
+          sign_extend (m := 64) (513#12)).truncate 32) = 513#64 := by
+        show sign_extend (m := 64) ((0#64 + sign_extend (m := 64) (513#12)).truncate 32) = _
+        decide +kernel
+      have := exec_addiw h 513#12 0#5 11#5
+      rw [w] at this; exact this)
+  refine adv a2.own h2 st3 (by decide +kernel) (k2) ?_
+  have h3 : s3.regs.get? .PC = some (ip 19) := a3.pc.trans (by rw [pc_plus 18 (by decide)])
+  have l3 : Loaded s3 := fun p hp => by rw [a3.mem]; exact l2 p hp
+  have k3 : ∀ b, ¬ may u.write b → c.disk b = d0 b := k2
+  have x3 : xval s3.regs 11 = 513#64 := (a3.x 11).trans (set_same _ _ _ (by decide))
+  have x3_10 : xval s3.regs 10 = at_P := (a3.x 10).trans ((set_other _ _ _ _ (by decide)).trans x2)
+  obtain ⟨s4, st4, a4⟩ := step_reg a3.own
+    (atk a3.own l3 19 h3 0x01659593#32 (by decide +kernel) _ dec_01659593 rfl (by decide))
+    11 0x80400000#64 (fun u m h e => by
+      have w : xval u.regs (11#5 : BitVec 5).toFin <<< (22#6 : BitVec 6).toNat = 0x80400000#64 := by
+        show xval u.regs 11 <<< _ = _
+        rw [e, next_x, x3]; decide +kernel
+      have := exec_slli h 22#6 11#5 11#5
+      rw [w] at this; exact this)
+  refine adv a3.own h3 st4 (by decide +kernel) (k3) ?_
+  have h4 : s4.regs.get? .PC = some (ip 20) := a4.pc.trans (by rw [pc_plus 19 (by decide)])
+  have l4 : Loaded s4 := fun p hp => by rw [a4.mem]; exact l3 p hp
+  have k4 : ∀ b, ¬ may u.write b → c.disk b = d0 b := k3
+  have x4 : xval s4.regs 11 = 0x80400000#64 := (a4.x 11).trans (set_same _ _ _ (by decide))
+  have x4_10 : xval s4.regs 10 = at_P := (a4.x 10).trans ((set_other _ _ _ _ (by decide)).trans x3_10)
+  obtain ⟨s5, st5, a5⟩ := step_reg a4.own
+    (atk a4.own l4 20 h4 0x00008637#32 (by decide +kernel) _ dec_00008637 rfl (by decide))
+    12 0x8000#64 (fun u m h e => by
+      have w : sign_extend (m := 64) ((8#20 : BitVec 20) ++ (0#12 : BitVec 12)) = 0x8000#64 := by
+        decide +kernel
+      have := exec_lui h 8#20 12#5
+      rw [w] at this; exact this)
+  refine adv a4.own h4 st5 (by decide +kernel) (k4) ?_
+  have h5 : s5.regs.get? .PC = some (ip 21) := a5.pc.trans (by rw [pc_plus 20 (by decide)])
+  have l5 : Loaded s5 := fun p hp => by rw [a5.mem]; exact l4 p hp
+  have k5 : ∀ b, ¬ may u.write b → c.disk b = d0 b := k4
+  have x5 : xval s5.regs 12 = 0x8000#64 := (a5.x 12).trans (set_same _ _ _ (by decide))
+  have x5_10 : xval s5.regs 10 = at_P := (a5.x 10).trans ((set_other _ _ _ _ (by decide)).trans x4_10)
+  have x5_11 : xval s5.regs 11 = 0x80400000#64 := (a5.x 11).trans ((set_other _ _ _ _ (by decide)).trans x4)
+  obtain ⟨s6, st6, a6⟩ := step_reg a5.own
+    (atk a5.own l5 21 h5 0x0416061b#32 (by decide +kernel) _ dec_0416061b rfl (by decide))
+    12 0x8041#64 (fun u m h e => by
+      have w : sign_extend (m := 64) ((xval u.regs (12#5 : BitVec 5).toFin +
+          sign_extend (m := 64) (65#12)).truncate 32) = 0x8041#64 := by
+        show sign_extend (m := 64) ((xval u.regs 12 + _).truncate 32) = _
+        rw [e, next_x, x5]; decide +kernel
+      have := exec_addiw h 65#12 12#5 12#5
+      rw [w] at this; exact this)
+  refine adv a5.own h5 st6 (by decide +kernel) (k5) ?_
+  have h6 : s6.regs.get? .PC = some (ip 22) := a6.pc.trans (by rw [pc_plus 21 (by decide)])
+  have l6 : Loaded s6 := fun p hp => by rw [a6.mem]; exact l5 p hp
+  have k6 : ∀ b, ¬ may u.write b → c.disk b = d0 b := k5
+  have x6 : xval s6.regs 12 = 0x8041#64 := (a6.x 12).trans (set_same _ _ _ (by decide))
+  have x6_10 : xval s6.regs 10 = at_P := (a6.x 10).trans ((set_other _ _ _ _ (by decide)).trans x5_10)
+  have x6_11 : xval s6.regs 11 = 0x80400000#64 := (a6.x 11).trans ((set_other _ _ _ _ (by decide)).trans x5_11)
+  obtain ⟨s7, st7, a7⟩ := step_reg a6.own
+    (atk a6.own l6 22 h6 0x01061613#32 (by decide +kernel) _ dec_01061613 rfl (by decide))
+    12 0x80410000#64 (fun u m h e => by
+      have w : xval u.regs (12#5 : BitVec 5).toFin <<< (16#6 : BitVec 6).toNat = 0x80410000#64 := by
+        show xval u.regs 12 <<< _ = _
+        rw [e, next_x, x6]; decide +kernel
+      have := exec_slli h 16#6 12#5 12#5
+      rw [w] at this; exact this)
+  refine adv a6.own h6 st7 (by decide +kernel) (k6) ?_
+  have h7 : s7.regs.get? .PC = some (ip 23) := a7.pc.trans (by rw [pc_plus 22 (by decide)])
+  have l7 : Loaded s7 := fun p hp => by rw [a7.mem]; exact l6 p hp
+  have k7 : ∀ b, ¬ may u.write b → c.disk b = d0 b := k6
+  have x7 : xval s7.regs 12 = 0x80410000#64 := (a7.x 12).trans (set_same _ _ _ (by decide))
+  have x7_10 : xval s7.regs 10 = at_P := (a7.x 10).trans ((set_other _ _ _ _ (by decide)).trans x6_10)
+  have x7_11 : xval s7.regs 11 = 0x80400000#64 := (a7.x 11).trans ((set_other _ _ _ _ (by decide)).trans x6_11)
+  obtain ⟨s8, st8, a8⟩ := step_reg a7.own
+    (atk a7.own l7 23 h7 0x009896b7#32 (by decide +kernel) _ dec_009896b7 rfl (by decide))
+    13 0x989000#64 (fun u m h e => by
+      have w : sign_extend (m := 64) ((2441#20 : BitVec 20) ++ (0#12 : BitVec 12)) = 0x989000#64 := by
+        decide +kernel
+      have := exec_lui h 2441#20 13#5
+      rw [w] at this; exact this)
+  refine adv a7.own h7 st8 (by decide +kernel) (k7) ?_
+  have h8 : s8.regs.get? .PC = some (ip 24) := a8.pc.trans (by rw [pc_plus 23 (by decide)])
+  have l8 : Loaded s8 := fun p hp => by rw [a8.mem]; exact l7 p hp
+  have k8 : ∀ b, ¬ may u.write b → c.disk b = d0 b := k7
+  have x8 : xval s8.regs 13 = 0x989000#64 := (a8.x 13).trans (set_same _ _ _ (by decide))
+  have x8_10 : xval s8.regs 10 = at_P := (a8.x 10).trans ((set_other _ _ _ _ (by decide)).trans x7_10)
+  have x8_11 : xval s8.regs 11 = 0x80400000#64 := (a8.x 11).trans ((set_other _ _ _ _ (by decide)).trans x7_11)
+  have x8_12 : xval s8.regs 12 = 0x80410000#64 := (a8.x 12).trans ((set_other _ _ _ _ (by decide)).trans x7)
+  obtain ⟨s9, st9, a9⟩ := step_reg a8.own
+    (atk a8.own l8 24 h8 0x6806869b#32 (by decide +kernel) _ dec_6806869b rfl (by decide))
+    13 10000000#64 (fun u m h e => by
+      have w : sign_extend (m := 64) ((xval u.regs (13#5 : BitVec 5).toFin +
+          sign_extend (m := 64) (1664#12)).truncate 32) = 10000000#64 := by
+        show sign_extend (m := 64) ((xval u.regs 13 + _).truncate 32) = _
+        rw [e, next_x, x8]; decide +kernel
+      have := exec_addiw h 1664#12 13#5 13#5
+      rw [w] at this; exact this)
+  refine adv a8.own h8 st9 (by decide +kernel) (k8) ?_
+  have h9 : s9.regs.get? .PC = some (ip 25) := a9.pc.trans (by rw [pc_plus 24 (by decide)])
+  have l9 : Loaded s9 := fun p hp => by rw [a9.mem]; exact l8 p hp
+  have k9 : ∀ b, ¬ may u.write b → c.disk b = d0 b := k8
+  have x9 : xval s9.regs 13 = 10000000#64 := (a9.x 13).trans (set_same _ _ _ (by decide))
+  have x9_10 : xval s9.regs 10 = at_P := (a9.x 10).trans ((set_other _ _ _ _ (by decide)).trans x8_10)
+  have x9_11 : xval s9.regs 11 = 0x80400000#64 := (a9.x 11).trans ((set_other _ _ _ _ (by decide)).trans x8_11)
+  have x9_12 : xval s9.regs 12 = 0x80410000#64 := (a9.x 12).trans ((set_other _ _ _ _ (by decide)).trans x8_12)
+  obtain ⟨s10, st10, a10⟩ := step_reg a9.own
+    (atk a9.own l9 25 h9 0x00001097#32 (by decide +kernel) _ dec_00001097 rfl (by decide))
+    1 0x80001064#64 (fun u m h e => by
+      have hpc : u.regs.get? .PC = some (ip 25) := by rw [e, next_pc]; exact h9
+      have w : ip 25 + sign_extend (m := 64) ((1#20 : BitVec 20) ++ (0#12 : BitVec 12)) =
+          0x80001064#64 := by decide +kernel
+      have := exec_auipc h 1#20 1#5 (ip 25) hpc
+      rw [w] at this; exact this)
+  refine adv a9.own h9 st10 (by decide +kernel) (k9) ?_
+  have h10 : s10.regs.get? .PC = some (ip 26) := a10.pc.trans (by rw [pc_plus 25 (by decide)])
+  have l10 : Loaded s10 := fun p hp => by rw [a10.mem]; exact l9 p hp
+  have k10 : ∀ b, ¬ may u.write b → c.disk b = d0 b := k9
+  have x10 : xval s10.regs 1 = 0x80001064#64 := (a10.x 1).trans (set_same _ _ _ (by decide))
+  have x10_10 : xval s10.regs 10 = at_P := (a10.x 10).trans ((set_other _ _ _ _ (by decide)).trans x9_10)
+  have x10_11 : xval s10.regs 11 = 0x80400000#64 := (a10.x 11).trans ((set_other _ _ _ _ (by decide)).trans x9_11)
+  have x10_12 : xval s10.regs 12 = 0x80410000#64 := (a10.x 12).trans ((set_other _ _ _ _ (by decide)).trans x9_12)
+  have x10_13 : xval s10.regs 13 = 10000000#64 := (a10.x 13).trans ((set_other _ _ _ _ (by decide)).trans x9)
+  obtain ⟨s11, st11, a11⟩ := step_jump a10.own
+    (atk a10.own l10 26 h10 0x51c080e7#32 (by decide +kernel) _ dec_51c080e7 rfl (by decide))
+    at_decideEnd 1 (ip 27) (fun u m h e => by
+      have v : xval u.regs (1#5 : BitVec 5).toFin + sign_extend (m := 64) (1308#12) =
+          at_decideEnd := by
+        show xval u.regs 1 + _ = _
+        rw [e, next_x, x10]; decide +kernel
+      have np : u.regs.get? .nextPC = some (ip 27) := by rw [e, next_npc, pc_plus 26 (by decide)]
+      exact exec_jalr_link h 1308#12 1#5 1#5 at_decideEnd (ip 27) v (by decide +kernel) np)
+  refine adv a10.own h10 st11 (by decide +kernel) (k10) ?_
+  have frame : ∀ r, r ∉ Proven.xregs → r ≠ .PC → r ≠ .nextPC → r ≠ .minstret → r ≠ .minstret_increment →
+      s11.regs.get? r = c.s.regs.get? r := fun q c1 c2 c3 c4 c5 =>
+    (a11.frame q c1 c2 c3 c4 c5 c2).trans ((a10.frame q c1 c2 c3 c4 c5 c2).trans ((a9.frame q c1 c2 c3 c4 c5 c2).trans ((a8.frame q c1 c2 c3 c4 c5 c2).trans ((a7.frame q c1 c2 c3 c4 c5 c2).trans ((a6.frame q c1 c2 c3 c4 c5 c2).trans ((a5.frame q c1 c2 c3 c4 c5 c2).trans ((a4.frame q c1 c2 c3 c4 c5 c2).trans ((a3.frame q c1 c2 c3 c4 c5 c2).trans ((a2.frame q c1 c2 c3 c4 c5 c2).trans (a1.frame q c1 c2 c3 c4 c5 c2))))))))))
+  have mem : s11.mem = c.s.mem := by
+    rw [a11.mem, a10.mem, a9.mem, a8.mem, a7.mem, a6.mem, a5.mem, a4.mem, a3.mem, a2.mem, a1.mem]
+  refine next_ s11 { own := a11.own, here := ?_, ra := ?_, a0 := ?_, a1 := ?_, a2 := ?_, s0 := ?_,
+                     mem := mem, frame := frame }
+  · obtain ⟨m, h⟩ := a11.own.mach; exact ⟨a11.pc, h.priv⟩
+  · exact (a11.x 1).trans (set_same _ _ _ (by decide))
+  · exact (a11.x 10).trans ((set_other _ _ _ _ (by decide)).trans x10_10)
+  · exact (a11.x 11).trans ((set_other _ _ _ _ (by decide)).trans x10_11)
+  · exact (a11.x 12).trans ((set_other _ _ _ _ (by decide)).trans x10_12)
+  · refine (a11.x 8).trans ((set_other _ _ _ _ (by decide)).trans ?_)
+    rw [a10.x 8, set_other _ _ _ _ (by decide), a9.x 8, set_other _ _ _ _ (by decide),
+      a8.x 8, set_other _ _ _ _ (by decide), a7.x 8, set_other _ _ _ _ (by decide),
+      a6.x 8, set_other _ _ _ _ (by decide), a5.x 8, set_other _ _ _ _ (by decide),
+      a4.x 8, set_other _ _ _ _ (by decide), a3.x 8, set_other _ _ _ _ (by decide),
+      a2.x 8, set_other _ _ _ _ (by decide), a1.x 8]
+    exact t.s0
+
 end Restricted.Kernel
