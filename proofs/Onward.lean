@@ -17,6 +17,8 @@ inductive Stage (M : Mem) (B T R : Nat) (D : Nat → Nat → List UInt8) (t : St
   | mark (d : Nat) : Good (ED M D B T R d) True NO D d t → n8 t.mem (CEL + 32) = 14 → (∀ (j : Nat), j < 512 → t.mem (BLK + j) = look (D (n8 t.mem (CEL + 88) % 4294967296) 0) j) → Stage M B T R D t
   | limits (d : Nat) : Good (ED M D B T R d) True NO D d t → n8 t.mem (CEL + 32) = 18 → d < 600 → (∀ (j : Nat), j < 512 → t.mem (BLK + j) = look (D (d % 4294967296) 1) j) → n8 t.mem (BLK + 528) = behind (D (d % 4294967296) 0) → (∀ (j : Nat), j < 16 → t.mem (BLK + 544 + j) = M (0x1300040 + 48 * d + j)) → Stage M B T R D t
   | runs (d : Nat) (L : Rights) : Good (EL M D B T R d) False L D d t → Ours (D (d % 4294967296) 0) → L = table (look (D (d % 4294967296) 1)) 16 → (∀ (b : Nat), Sandbox.may L.write b → behind (D (d % 4294967296) 0) ≤ b) → Whole (lowOf M d) (perOf M d) L.write → d < 600 → Stage M B T R D t
+theorem Stage.good {M : Mem} {B T R : Nat} {D : Nat → Nat → List UInt8} {t : State} (h : Stage M B T R D t) : ∃ (E : Mem → Prop) (Z : Prop) (L : Rights) (d : Nat), (Good E Z L D d t) := by
+  cases h <;> exact ⟨_, _, _, _, by assumption⟩
 theorem inv_new {E' : Mem → Prop} {t u : State} (h : Inv E L D d t) (hd : u.disk = t.disk) (hm : ∀ (i : Nat), Kept i → ¬ Extra i → u.mem i = t.mem i) (e : E' u.mem) (l : ∀ (m m' : Mem), (∀ (i : Nat), Extra i → m' i = m i) → E' m → E' m') : Inv E' L D d u := by
   refine ⟨?_, fun j hj => ?_, ?_, ?_, ?_, e, l, by rw [hd]; exact h.disk⟩
   · obtain ⟨e, f⟩ := few_same (m' := u.mem) (fun i h1 h2 => hm i (by unfold Kept; unfold LIM at h1 h2; omega) (by unfold Extra; unfold LIM at h1 h2; omega)) h.limit.2; exact ⟨e.trans h.limit.1, f⟩

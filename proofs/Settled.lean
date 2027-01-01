@@ -17,6 +17,9 @@ theorem track_rounds {b t : State} {F : Nat → Nat → Prop} (h : Track b F t) 
   induction h with
   | none => exact .none _
   | more _ r ih => exact .more ih r
+theorem start_phase {s : State} (b : Start s) : phase s = 0 := by
+  have z := fun i h => b.1 i (.inl h)
+  unfold phase n8; unfold CEL; rw [z _ (by omega), z _ (by omega), z _ (by omega), z _ (by omega), z _ (by omega), z _ (by omega), z _ (by omega), z _ (by omega)]; rfl
 /-- once since the start the system has asked for a flush and the answer was not 0: `settled` in sys.lean says so to the user -/
 def Refused (b t : State) : Prop := ∃ (w : State), (Rounds b w) ∧ (Rounds w t) ∧ (phase w = 19) ∧ (said w ≠ 0)
 section

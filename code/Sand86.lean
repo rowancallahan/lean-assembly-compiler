@@ -464,7 +464,7 @@ theorem stopped_still (hP : Programs P src comp C) (aw : Away C) (n : Nat) (p : 
 theorem kept_touched {d0 d d' : Disks} (h : Kept d0 d) (t : Touched (S := allowed d0) d d') : Kept d0 d' := fun e q => (t e q).elim (fun x => (h e q).imp x.trans id) .inr
 theorem Between.mem {s : Sys.State} {d : Disks} {c c' : Cpu} (h : Between s d c) (e : c'.mem = c.mem) : Between s d c' := by
   obtain ⟨t, o, r, p, H⟩ := h
-  exact ⟨t, o, r, p, H.rounds, H.whole, H.even, by rw [e]; exact H.done, H.at'.move fun a _ => congrFun e a, H.home.keep fun a _ => congrFun e a, H.place⟩
+  exact ⟨t, o, r, p, H.rounds, H.whole, H.even, by rw [e]; exact H.tale, H.at'.move fun a _ => congrFun e a, H.home.keep fun a _ => congrFun e a, H.place, H.back⟩
 /-- the loop, for any number of steps -/
 theorem loop_ok (hP : Programs P src comp C) (aw : Away C) (box : Boxed (Boots.firm)) {s0 : Sys.State} (b : Sys.Start s0) (n : Nat) (p : Nat → Real) (c : Cpu) (w : Between s0 (p 0).disks c) (I : Is (p 0).cpu (behind Code.loop) c) (hc : (p 0).cpu.code = C) (hp : Path n p) :
     Until n p (fun r => (Alive (S := allowed s0.disk) True r) ∧ (Kept s0.disk r.disks)) (fun r => (Stopped r) ∧ (Kept s0.disk r.disks)) := by
