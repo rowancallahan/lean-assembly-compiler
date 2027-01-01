@@ -10,7 +10,7 @@ open LeanRV64D LeanRV64D.Functions Sail Box
 
 /-- where the linker put things, and the bytes of the system as loaded -/
 structure Image where
-  (start run decide blkInit blkIo putn panic : BitVec 64)
+  (start run decide decideEnd blkInit blkIo putn stop killed panic : BitVec 64)
   (inbuf outbuf blockbuf P work workTop queue queueEnd : BitVec 64)
   code : List (Nat × BitVec 8)
 
@@ -51,8 +51,12 @@ structure InitDoes (I : Image) (blocks : UInt64) (x y : Mc) : Prop where
   mem : SameOutside x.s y.s [(I.queue.toNat, I.queueEnd.toNat)]
   rest : y.disk = x.disk ∧ y.out = x.out ∧ y.round = x.round
 
+/-- the driver is asked only for a read (a0 = 0) or a write (a0 = 1) of a block of the disk -/
+def Asked (blocks : UInt64) (x : Mc) : Prop :=
+  (reg x.s 10 = 0 ∨ reg x.s 10 = 1) ∧ (reg x.s 11).toNat < blocks.toNat
+
 /-- blk_io(a0 = 0 read / 1 write, a1 = block): changes only its queue and, on a read, blockbuf -/
-structure IoDoes (I : Image) (v : Driver) (x y : Mc) : Prop where
+structure IoGives (I : Image) (v : Driver) (x y : Mc) : Prop where
   ret : Returns x.s y.s
   read : reg x.s 10 = 0 →
     y.disk = x.disk ∧
@@ -67,6 +71,10 @@ structure IoDoes (I : Image) (v : Driver) (x y : Mc) : Prop where
       let r := v.write (x.round - 1) x.disk (reg x.s 11).toNat.toUInt64 b
       y.disk = r.1 ∧ (reg y.s 10 = 0 ↔ r.2 = true)
   rest : y.out = x.out ∧ y.round = x.round
+
+/-- nothing is assumed of a call that was not asked for as above: `y` may then be anything -/
+def IoDoes (I : Image) (v : Driver) (blocks : UInt64) (x y : Mc) : Prop :=
+  Asked blocks x → IoGives I v x y
 
 /-- putn(a0 = address, a1 = how many): shows those bytes; changes no memory -/
 structure PutDoes (x y : Mc) : Prop where
@@ -83,7 +91,7 @@ inductive Step (I : Image) (v : Driver) (blocks : UInt64) : Mc → Mc → Prop w
       Step I v blocks x { x with s := s', round := if pc x.s = some I.run then x.round + 1
                                           else x.round }
   | init (x y : Mc) (at_ : pc x.s = some I.blkInit) (h : InitDoes I blocks x y) : Step I v blocks x y
-  | io (x y : Mc) (at_ : pc x.s = some I.blkIo) (h : IoDoes I v x y) : Step I v blocks x y
+  | io (x y : Mc) (at_ : pc x.s = some I.blkIo) (h : IoDoes I v blocks x y) : Step I v blocks x y
   | put (x y : Mc) (at_ : pc x.s = some I.putn) (h : PutDoes x y) : Step I v blocks x y
 
 inductive Reach (I : Image) (v : Driver) (blocks : UInt64) (x : Mc) : Mc → Prop where
@@ -91,7 +99,8 @@ inductive Reach (I : Image) (v : Driver) (blocks : UInt64) (x : Mc) : Mc → Pro
   | more (y z : Mc) : Reach I v blocks x y → Step I v blocks y z → Reach I v blocks x z
 
 /-- ASSUMED, the one link to nano: its code for Box/Program.lean, called at `decide` with an input
-as built here, returns the bytes that the Lean function `m` gives. -/
+as built here, returns the bytes that the Lean function `m` gives; and the call is deterministic and
+until it first comes back to `ra` the program counter stays in decide's code. -/
 def NanoDoes (I : Image) : Prop :=
   ∀ (s : St) (u : Setup) (p : List UInt64) (mst : BitVec 64), p.length = 50 →
     u.read.length + u.write.length ≤ 128 → Mach s mst →
@@ -99,7 +108,10 @@ def NanoDoes (I : Image) : Prop :=
     pc s = some I.decide → reg s 10 = I.inbuf → (reg s 11).toNat = (encode u p).length →
     reg s 12 = I.work → reg s 13 = I.outbuf → reg s 2 = I.workTop → (reg s 1).toNat % 4 = 0 →
     Holds s I.inbuf.toNat (encode u p) →
-    ∃ k s', Steps k s s' ∧ Returns s s' ∧ reg s' 10 = 0 ∧ reg s' 11 = 24 ∧
+    ∃ k s', Steps k s s' ∧
+      (∀ j t, j ≤ k → Steps j s t → (j = k → t = s') ∧
+        (j < k → ∃ c, pc t = some c ∧ I.decide.toNat ≤ c.toNat ∧ c.toNat < I.decideEnd.toNat)) ∧
+      Returns s s' ∧ reg s' 10 = 0 ∧ reg s' 11 = 24 ∧
       Holds s' I.outbuf.toNat (_root_.m (encode u p)) ∧
       SameOutside s s' [(I.outbuf.toNat, I.outbuf.toNat + 64), (I.work.toNat, I.workTop.toNat)]
 
@@ -131,17 +143,22 @@ structure Claim (I : Image) : Prop where
   /-- our own code never gives up -/
   no_panic : ∀ (v : Driver), v.Good → ∀ u program x y, Fits u → NanoDoes I →
     Boot I u program x → Reach I v u.blocks x y → pc y.s ≠ some I.panic
-  /-- it is the abstract box: every arrival at the top of the loop is `Box.play` after as many
-  rounds. The adapter depends only on the registers at reset (they hold the clocks), not on memory
-  or disk. So `Box.Promise` (learns nothing) applies to two starts with the same registers. -/
+  /-- the claims above are not about nothing: there is a start -/
+  boot_meetable : ∃ u program x, Fits u ∧ Boot I u program x
+  /-- it is the abstract box: every arrival at the top of the loop (`run`), and the arrival at
+  `stop` or `killed` where a run ends, is `Box.play` after as many rounds. (After that the kernel
+  only says why it stopped.) The adapter depends only on the registers at reset (they hold the
+  clocks), not on memory or disk. So `Box.Promise` applies to two starts with the same registers. -/
   is_the_box : ∃ a : (∀ r : Register, Option (RegisterType r)) → Adapter (List UInt64) St,
     (∀ g, (a g).Good) ∧
-    ∀ (v : Driver), v.Good → ∀ u program x y, Fits u → NanoDoes I → Boot I u program x →
-    Reach I v u.blocks x y → pc y.s = some I.run →
+    ∀ (v : Driver), v.Good → ∀ u program x y (ended : Bool), Fits u → NanoDoes I →
+    Boot I u program x → Reach I v u.blocks x y →
+    (ended = false ∧ pc y.s = some I.run) ∨
+      (ended = true ∧ (pc y.s = some I.stop ∨ pc y.s = some I.killed)) →
     ∃ sys : Nat → St, ∀ regs : List UInt64, regs.length = 50 →
       Holds y.s I.P.toNat (words regs) →
       ∃ memory, memory.length = winSize ∧ Holds y.s window memory ∧
         play (a x.s.regs.get?) v decideCall u sys ⟨regs0, program, x.disk, [], false⟩ y.round =
-          ⟨regs, memory, y.disk, y.out, false⟩
+          ⟨regs, memory, y.disk, y.out, ended⟩
 
 end Restricted.Kernel
