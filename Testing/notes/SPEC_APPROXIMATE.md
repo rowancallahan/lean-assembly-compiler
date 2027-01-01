@@ -4,7 +4,7 @@ The owner, 2027-01-01: they will write the specification anew later and join it 
 
 **Stays exact, and comes to the owner before it changes:** `nano_theorem` and its three machine versions, what they stand on (`CompileCorrect`, `StartCorrect`, `Finishes`, `NoCap`, `memoryNeeded`, `MainIs`, `Consts`, `PreludeOk`), how a run may end, and the rules that say what a text means: a rule may refuse too much, never read a text otherwise than Lean.
 
-**May be rough:** wording, names, doubles and helper statements outside of that. They may change without a question if each place is written down here, with what the new spec should say instead. Rough never means false: no promise that is not proved, and nothing weaker under the same name.
+**May be rough, but the owner is still asked before any change:** ("ask me before changing spec though", the same day). Wording, names, doubles and helper statements outside of that need not be perfect, because the new spec replaces them. Nothing in `Spec/` changes without the owner's yes to the old and the new text. Each rough place is written down here, with what the new spec should say instead. Rough never means false: no promise that is not proved, and nothing weaker under the same name.
 
 | place | what is rough | for the new spec |
 |---|---|---|
