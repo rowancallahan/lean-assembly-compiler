@@ -29,7 +29,7 @@ Each of them equals the real program in the fuzzing (`tsort` and `diff`: as righ
 | `cal` | `[month] year` | full | not the month of today |
 | `cat` | `FILE ..`, `-` | full, for files | no options; the launcher reads the files |
 | `cksum` | `FILE ..` | full: the CRC bit by bit | |
-| `cmp` | `-s` | full | two files, no `-l` |
+| `cmp` | `-l -s` | full, stdout and stderr | two files; `-l` without the padding of the GNU one |
 | `comm` | `-1 -2 -3` | full | does not say that the input is not sorted |
 | `cut` | `-b -c -f -d -s` | full | no `-n`; a repeated option is no error |
 | `dd` | `bs= skip= count=`, `conv=lcase`, `conv=ucase` | full | stdin only, plain numbers up to 1048576, no report on stderr |
@@ -66,7 +66,7 @@ Each of them equals the real program in the fuzzing (`tsort` and `diff`: as righ
 | `uuencode` | `-m` | full | stdin only, the mode is always 644 |
 | `wc` | `-l -w -c -m`, `FILE ..` | full | `-m` is `-c`; a word is any run without white space (the GNU one wants a visible character) |
 
-For all: options come before the operands, `--` ends them; if an option is given twice the last one counts; numbers from 2^40 on count as 2^40; `-` is a file name for stdin only where files are read. **Done by the launcher, not proved:** file operands for the tools that read stdin only (`asa cut expand fold iconv nl od sort strings tail tsort unexpand uniq uudecode uuencode`: the files are their stdin; `fold` runs once for each); a file that cannot be read is named on stderr, the others go on (`wc` and `head` get it as an empty name without bytes, so that they still count it) (status 1; 2 for `grep cmp diff sort awk patch`); a status other than 0 with nothing written gets one line on stderr; a first `--` of `basename dirname expr cat more` is dropped. A tool that must say why it stopped has `-- status: reason`: its last byte is the status and the byte before it says 1 if the output is a reason, which the launcher then writes to stderr, or 0; both bytes are part of the theorem; so far only `awk` uses it.
+For all: options come before the operands, `--` ends them; if an option is given twice the last one counts; numbers from 2^40 on count as 2^40; `-` is a file name for stdin only where files are read. **Done by the launcher, not proved:** file operands for the tools that read stdin only (`asa cut expand fold iconv nl od sort strings tail tsort unexpand uniq uudecode uuencode`: the files are their stdin; `fold` runs once for each); a file that cannot be read is named on stderr, the others go on (`wc` and `head` get it as an empty name without bytes, so that they still count it) (status 1; 2 for `grep cmp diff sort awk patch`); a status other than 0 with nothing written gets one line on stderr; a first `--` of `basename dirname expr cat more` is dropped. A tool that must say why it stopped has `-- status: reason`: its last byte is the status and the byte before it says 1 if the output is a reason, which the launcher then writes to stderr, or 0; both bytes are part of the theorem; so far only `awk` uses it. With `-- status: both` (`cmp`) the output is stdout, a 0 byte, stderr and the status.
 
 ### Patterns (`grep`; the pieces `lib/Pat`, `lib/Read` are for `sed` and `awk` too)
 * **What a pattern is and what it fits:** `Pat` and `Fits` in [proofs/Fits.lean](proofs/Fits.lean), 30 lines. **How a text is read as one:** `sign'` and `readPat` in [proofs/Reading.lean](proofs/Reading.lean): basic and extended ones of POSIX, and from GNU `\|`, `\+`, `\?`, `\w \W \s \S`, `\< \> \b \B`, `{,N}`.
