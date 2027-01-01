@@ -14,9 +14,10 @@ mkdir -p $W/set/ex $W/set/fz
 for f in $V/examples/*.lean; do grep -v '^--' $f > $W/set/ex/$(basename $f .lean).src; done
 python3 $V/fuzz/nanogen.py ${1:-1} ${2:-300} $W/set/fz
 run() {  # run SRC... : E.bin on each (prefix P<i>. when several, as emit_ref.lean)
+  # without NANO_ACCEPTED: E.bin is no compiler, it has an output for programs that the compiler refuses too
   local i=0
   for f in "$@"; do
-    $QRV $W/shim_rv $W/E.bin < $f 2>> $W/run.log | python3 $D/expand.py > $W/one
+    env -u NANO_ACCEPTED $QRV $W/shim_rv $W/E.bin < $f 2>> $W/run.log | python3 $D/expand.py > $W/one
     if [ "$(cat $W/one)" = "R" ]; then echo "R $i"
     elif [ $# -gt 1 ]; then sed "s/^D /D P$i./" $W/one; else cat $W/one; fi
     i=$((i+1))
