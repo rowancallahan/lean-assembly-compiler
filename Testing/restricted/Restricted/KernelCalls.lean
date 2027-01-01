@@ -81,16 +81,16 @@ theorem _root_.Restricted.Steps.snoc {k s t w} (h : Steps k s t) (one : StepTo t
   | cons f _ ih => exact .cons f (ih one)
 
 /-- nano's code runs to its end, whatever is chosen on the way -/
-theorem nano_until {v blocks u d0} {P : Mc → Prop} {x : Mc} {s s' : St} {k : Nat}
+theorem nano_until {v blocks u d0} {G : Mc → Prop} (hG : Closed v blocks u d0 G) {x : Mc}
+    {s s' : St} {k : Nat}
     (path : Steps k s s')
     (each : ∀ j t, j ≤ k → Steps j s t → (j = k → t = s') ∧
       (j < k → (∃ c, pc t = some c ∧ image.decide.toNat ≤ c.toNat ∧ c.toNat < image.decideEnd.toNat) ∧
         ∃ t', ∀ n w, try_step n w t = .ok false t'))
     (disk : ∀ n, ¬ may u.write n → x.disk n = d0 n)
-    (next_ : Until image v blocks (Good image v blocks u d0) P { x with s := s' }) :
-    Until image v blocks (Good image v blocks u d0) P { x with s := s } := by
+    (next_ : G { x with s := s' }) : G { x with s := s } := by
   have all : ∀ d j t, k - j = d → j ≤ k → Steps j s t →
-      Until image v blocks (Good image v blocks u d0) P { x with s := t } := by
+      G { x with s := t } := by
     intro d
     induction d with
     | zero =>
@@ -108,12 +108,15 @@ theorem nano_until {v blocks u d0} {P : Mc → Prop} {x : Mc} {s s' : St} {k : N
         rcases ha with rfl | rfl | rfl <;> exact no _ (by decide +kernel)
       have notrun := no image.run (by decide +kernel)
       have one : StepTo t t' := ⟨0, false, false, step 0 false⟩
-      refine .step _ ⟨disk, no _ (by decide +kernel), fun _ => ⟨_, Step.cpu { x with s := t } t'
-        one nd x.round (fun h => absurd h notrun) (fun _ => rfl)⟩,
-        not_back here (fun e => by
-          have d : image.decide.toNat = 0x80000210 := by decide +kernel
-          have b : (ip 27).toNat = 0x8000006c := by decide +kernel
-          rw [e, b, d] at lo; omega)⟩ fun y h => ?_
+      have next : ∃ y, Step image v blocks { x with s := t } y :=
+        ⟨_, Step.cpu { x with s := t } t' one nd x.round (fun h => absurd h notrun) (fun _ => rfl)⟩
+      have bd : (ip 27).toNat = 0x8000006c ∧ image.decide.toNat = 0x80000210 ∧
+          image.run.toNat < image.decide.toNat ∧ image.stop.toNat < image.decide.toNat ∧
+          image.killed.toNat < image.decide.toNat := by decide +kernel
+      have arrive : c ≠ image.run ∧ c ≠ image.stop ∧ c ≠ image.killed := by
+        refine ⟨?_, ?_, ?_⟩ <;> intro e <;> rw [e] at lo <;> omega
+      refine hG _ ⟨disk, no _ (by decide +kernel), fun _ => next,
+        not_back here (fun e => by rw [e] at lo; omega)⟩ (quiet_at here arrive) next fun y h => ?_
       cases h with
       | cpu s2 h2 _ round _ keeps =>
         obtain ⟨n2, w2, b2, e2⟩ := h2

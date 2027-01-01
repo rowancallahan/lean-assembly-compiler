@@ -258,4 +258,76 @@ theorem go {v blocks u d0} {P : Mc → Prop} {c : Mc} {z : St} {k k' x m x' m'}
   obtain ⟨t, st, a⟩ := d
   exact adv h.own h.here st (ours_ne ours) disk (rest t a)
 
+/-- a claim about states that holds of a state if it is good, is not at an arrival, can step, and
+the claim holds of every next state. Both "safe from here" and "the round ends so" are such. -/
+def Closed (v : Driver) (blocks : UInt64) (u : Setup) (d0 : Disk) (G : Mc → Prop) : Prop :=
+  ∀ c, Good image v blocks u d0 c → ¬ Arrived image c.s → (∃ y, Step image v blocks c y) →
+    (∀ y, Step image v blocks c y → G y) → G c
+
+theorem quiet_at {s : St} {a : BitVec 64} (here : s.regs.get? .PC = some a)
+    (ne : a ≠ image.run ∧ a ≠ image.stop ∧ a ≠ image.killed) : ¬ Arrived image s := by
+  have e : ∀ b, a ≠ b → ¬ atM s b := fun b n h => n (Option.some.inj (here.symm.trans h.1))
+  intro h
+  rcases h with h | h | h
+  · exact e _ ne.1 h
+  · exact e _ ne.2.1 h
+  · exact e _ ne.2.2 h
+
+/-- one instruction of ours, then the rest, for any closed claim -/
+theorem go' {v blocks u d0} {G : Mc → Prop} (hG : Closed v blocks u d0 G) {c : Mc} {z : St}
+    {k k' x m x' m'} (h : At_ z c.s k x m) (ours : Ours k)
+    (disk : ∀ n, ¬ may u.write n → c.disk n = d0 n) (d : Does z c.s k' x' m')
+    (rest : ∀ t, At_ z t k' x' m' → G { c with s := t })
+    (quiet : k ≠ 16 ∧ k ≠ 117 ∧ k ≠ 119 := by omega) : G c := by
+  obtain ⟨t, st, a⟩ := d
+  have ne := ours_ne ours
+  have kb : k < 0x100000 := by unfold Ours at ours; omega
+  have no : ∀ b, ip k ≠ b → ¬ atM c.s b := fun b n at_ =>
+    n (Option.some.inj (h.here.symm.trans at_.1))
+  have nd : ∀ a ∈ [image.blkInit, image.blkIo, image.putn], ¬ atM c.s a := fun a ha => by
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
+    rcases ha with rfl | rfl | rfl
+    · exact no _ ne.1
+    · exact no _ ne.2.1
+    · exact no _ ne.2.2.1
+  have notrun := no _ ne.2.2.2.1
+  have arrive : ip k ≠ image.run ∧ ip k ≠ image.stop ∧ ip k ≠ image.killed := by
+    have e := ip_toNat k kb
+    have a : image.stop.toNat = 0x80000000 + 4 * 117 ∧
+        image.killed.toNat = 0x80000000 + 4 * 119 := by decide +kernel
+    refine ⟨ne.2.2.2.1, fun q => ?_, fun q => ?_⟩ <;> rw [q] at e <;> omega
+  have next : ∃ y, Step image v blocks c y := ⟨_, Step.cpu c t ⟨0, false, false, st⟩ nd c.round
+    (fun h => absurd h notrun) (fun _ => rfl)⟩
+  refine hG c ⟨disk, no _ ne.2.2.2.2.1, fun _ => next, not_back h.here ne.2.2.2.2.2⟩
+    (quiet_at h.here arrive) next (fun y hy => ?_)
+  obtain ⟨round, e, _, keeps⟩ := only_next h.own st nd hy
+  rw [keeps notrun] at e
+  subst e
+  exact rest t a
+
+/-- the same for a step at any address of ours, with the clause about `Trapped` given -/
+theorem adv' {v blocks u d0} {G : Mc → Prop} (hG : Closed v blocks u d0 G) {c : Mc} {t : St}
+    {p : BitVec 64} {b : Bool} (own : Own c.s) (here : c.s.regs.get? .PC = some p)
+    (st : try_step 0 false c.s = .ok b t)
+    (ne : p ≠ image.blkInit ∧ p ≠ image.blkIo ∧ p ≠ image.putn ∧ p ≠ image.run ∧ p ≠ image.panic)
+    (quiet : p ≠ image.stop ∧ p ≠ image.killed) (mark : atM c.s (ip 27) → Trapped u c.s)
+    (disk : ∀ n, ¬ may u.write n → c.disk n = d0 n) (rest : G { c with s := t }) : G c := by
+  have no : ∀ b, p ≠ b → ¬ atM c.s b := fun b n at_ =>
+    n (Option.some.inj (here.symm.trans at_.1))
+  have nd : ∀ a ∈ [image.blkInit, image.blkIo, image.putn], ¬ atM c.s a := fun a ha => by
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
+    rcases ha with rfl | rfl | rfl
+    · exact no _ ne.1
+    · exact no _ ne.2.1
+    · exact no _ ne.2.2.1
+  have notrun := no _ ne.2.2.2.1
+  have next : ∃ y, Step image v blocks c y := ⟨_, Step.cpu c t ⟨0, false, b, st⟩ nd c.round
+    (fun h => absurd h notrun) (fun _ => rfl)⟩
+  refine hG c ⟨disk, no _ ne.2.2.2.2, fun _ => next, mark⟩
+    (quiet_at here ⟨ne.2.2.2.1, quiet.1, quiet.2⟩) next (fun y hy => ?_)
+  obtain ⟨round, e, _, keeps⟩ := only_next own st nd hy
+  rw [keeps notrun] at e
+  subst e
+  exact rest
+
 end Restricted.Kernel

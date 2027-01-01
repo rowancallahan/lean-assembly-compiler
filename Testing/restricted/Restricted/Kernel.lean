@@ -1,6 +1,6 @@
 /- SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only -/
 /- WHAT IS PROVED about leanbox/kernel.S, and what is not: the definitions. `Safety` is proved
-(KernelSafe.lean); `Alike` is not. The processor is the Sail model. The disk and the serial line are
+(KernelSafe.lean), and `one_round` (KernelOneRound.lean); `Alike` is not. The processor is the Sail model. The disk and the serial line are
 not in it, so a call of a driver is one step that is assumed to do what its contract says. -/
 import Restricted.WayJoin
 import Box.Nano
@@ -160,6 +160,12 @@ structure Fits (I : Image) (u : Setup) : Prop where
   window : u.start = Kernel.window.toUInt64 ∧ u.length = winSize.toUInt64
   /-- as many ranges as the system was built with: it passes `decide` an input of that length -/
   count : u.read.length + u.write.length = I.ranges
+
+/-- where a round of the loop ends: at the top again, or where the run ends -/
+def Arrived (I : Image) (s : St) : Prop := atM s I.run ∨ atM s I.stop ∨ atM s I.killed
+
+/-- the saved registers with the result in a0 (x10), and the pc (word 0) past the ecall -/
+def answerP (r : List UInt64) (v : UInt64) : List UInt64 := (r.set 10 v).set 0 (r.getD 0 0 + 4)
 
 /- For the linked image `I`, under the four assumptions about the Sail model that `box_trip` uses
 (README.md). `Safety` is proved; `Alike` is not yet. -/

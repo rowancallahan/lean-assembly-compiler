@@ -42,7 +42,12 @@ Assumed:
 * `Boot`: also the bits of mstatus that nothing can write are as after a reset.
 * The QEMU machine is the Sail model. One hart. Nothing is said about time or about what leaks.
 
-Not proved: that it does what the abstract box does (`Alike`), and that any program gets service.
+`one_round` (`../Restricted/KernelOneRound.lean`): from the moment the program gives the processor
+back, every run reaches the next turn of the loop or the end, and the world has changed as
+`Box.perform` says.
+
+Not proved: that the whole run is the abstract box's (`Alike`), and that the program ever gives the
+processor back.
 
 `../planted_safety.sh` plants two one-register mistakes in the kernel; the proof then fails to
 build. That shows the proof reads those instructions, not that the claim is false for them.

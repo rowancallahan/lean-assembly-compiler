@@ -3,8 +3,56 @@
 import Restricted.KernelDispatch
 open LeanRV64D LeanRV64D.Functions Sail
 
+set_option maxRecDepth 1000000
+
 namespace Restricted.Kernel
 open Box
+open Proven (xval)
+
+local macro "W" k:num d:ident : term =>
+  `((⟨by decide +kernel, $d, rfl, by decide⟩ : Word_ $k _ _))
+
+/-- a run that ends, at `stop` or `killed`, leaves QEMU safely -/
+theorem ending_safe {v blocks u d0 c} (e : Ending u d0 c) :
+    Until image v blocks (Good image v blocks u d0) (Safe_ u d0) c := by
+  obtain ⟨z, k, x, m, which, h, code, s0, ram⟩ := e.at_
+  rcases which with rfl | rfl
+  · have w : Word m 0x80100078 (wordAt m 0x80100078).toBitVec := fun i hi => by
+      rw [wordAt_byte _ _ _ hi]
+      have := ram (0x80100078 + i) (by omega) (by omega)
+      obtain ⟨b, e⟩ := Option.isSome_iff_exists.1 this
+      unfold byteAt; rw [e]; rfl
+    refine go h (by unfold Ours; omega) e.disk
+      (i_ld h code (by decide) 10#5 8#5 80#12 (W 117 dec_05043503) 0x80100078#64 _
+        (by show x 8 + _ = _; rw [s0]; decide +kernel) (by decide) (by decide) (by decide) w)
+      (fun s1 h1 => ?_)
+    refine go h1 (by unfold Ours; omega) e.disk
+      (i_jal h1 code (by decide) 0#5 16#21 (W 118 dec_0100006f) 122 (by decide +kernel)
+        (by decide +kernel)) (fun s2 h2 => ?_)
+    exact finish h2 code e.disk
+  · refine go h (by unfold Ours; omega) e.disk
+      (i_addi h code (by decide) 10#5 10#5 100#12 (W 119 dec_06450513) _ rfl) (fun s1 h1 => ?_)
+    refine go h1 (by unfold Ours; omega) e.disk
+      (i_jal h1 code (by decide) 0#5 8#21 (W 120 dec_0080006f) 122 (by decide +kernel)
+        (by decide +kernel)) (fun s2 h2 => ?_)
+    exact finish h2 code e.disk
+
+/-- an adapter that answers as kernel.S does (nothing is said of how it runs the program) -/
+def answers : Adapter (List UInt64) Unit :=
+  { enter := fun _ _ r m => (.fault, r, m), call := callIn, answer := answerP }
+
+/-- the window as it is in memory -/
+def windowOf (m : Bytes) : List UInt8 :=
+  (List.range 65536).map fun i => UInt8.ofBitVec (byteAt m (0x80400000 + i))
+
+theorem windowOf_holds {s : St} (ram : Present s 0x80000000 0x82000000) :
+    Holds s 0x80400000 (windowOf s.mem) := fun i hi => by
+  have il : i < 65536 := by simpa [windowOf] using hi
+  have := ram (0x80400000 + i) (by omega) (by omega)
+  obtain ⟨b, e⟩ := Option.isSome_iff_exists.1 this
+  rw [e]
+  simp only [windowOf, List.getElem_map, List.getElem_range, byteAt, e]
+  rfl
 
 /-- from a start, whatever happens, every state is good -/
 theorem good_for_ever [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
@@ -26,7 +74,15 @@ theorem good_for_ever [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
         have e := mh.priv.symm.trans (UserRun.last run)
         cases e
       | step _ safe next => exact ⟨safe, fun y st => (next y st).then_ fun c h => .here _ (user_ c h)⟩
-    · exact user_again user_ (fun z c' t dk => after_trap good rfl fit nano z c' t dk) c user
+    · refine user_again user_ (fun z c' t dk => ?_) c user
+      obtain ⟨p, hp, input, even⟩ := t.input
+      refine after_trap (G := Until image v u.blocks (Good image v u.blocks u x.disk) (Safe_ u x.disk))
+        (fun c g _ _ n => .step c g n) (ad := answers) (fun _ _ => rfl) good rfl fit nano z c' t dk
+        p hp input even (windowOf z.mem) (by simp [windowOf]) (windowOf_holds t.ram)
+        (fun c'' r => ?_)
+      rcases r.phase with ⟨_, top⟩ | ⟨_, e⟩
+      · exact .here _ (.inl (.inl top))
+      · exact ending_safe e
     · exact spin_again c spin
   have boot : Until image v u.blocks (Good image v u.blocks u x.disk) (Safe_ u x.disk) x := by
     refine (start_run b).then_ fun c h => ?_

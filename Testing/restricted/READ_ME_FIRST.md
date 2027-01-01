@@ -2,13 +2,19 @@
 
 Proved: `theorem safety : Safety image` (`Restricted/KernelSafe.lean`). Whatever the program does,
 no block outside its write rights changes, the kernel never reaches `panic`, and in Machine mode
-there is always a next step. Not proved: `Alike`.
+there is always a next step.
+
+Also proved: `theorem one_round` (`Restricted/KernelOneRound.lean`). From the moment the program
+gives the processor back, every run gets to the top of the loop again or to the end, and the disk,
+the output, the window and the saved registers have then changed exactly as `Box.perform` says.
+Not proved: `Alike` (the whole run of the program, and that it learns nothing).
 
 ## Read, in this order
 | file | lines | what |
 |---|---|---|
 | `Box/Interface.lean` | 124 | rights, requests, what the box should do (`Promise`, `Serves`) |
-| `Restricted/Kernel.lean` | 202 | driver contracts, `Step`, `NanoDoes`, `Boot`, `Fits`, `Safety` |
+| `Restricted/Kernel.lean` | 208 | driver contracts, `Step`, `NanoDoes`, `Boot`, `Fits`, `Safety` |
+| `Restricted/KernelOneRound.lean` | 60 lines to the end of `one_round`'s statement | `First`, `one_round` |
 
 ## Assumed
 1. The Sail model is the processor: QEMU and any chip behave as it does, with one hart.
@@ -26,4 +32,5 @@ there is always a next step. Not proved: `Alike`.
 13. `Restricted/KernelImage.lean` is the linked system: a script checks this, not Lean (`python3 gen_kernel.py --check`).
 
 ## Nobody has to read
-Every other file in `Restricted/`, `Box/Decide.lean`, `Box/Proof.lean`: Lean checks the proofs.
+Every other file in `Restricted/`, the proofs in `KernelOneRound.lean`, `Box/Decide.lean`,
+`Box/Proof.lean`: Lean checks them.
