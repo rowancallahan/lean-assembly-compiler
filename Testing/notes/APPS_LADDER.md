@@ -1,0 +1,33 @@
+# Programs for LeanBox: the order, and the viewer
+
+The owner's order of 2027-01-01. C programs are compiled unchanged through our musl layer wherever that works.
+
+1. `vi`: keys, waiting, screen (approved, being built)
+2. `ping`, then `wget` and `curl` without encryption; Lua beside it, as a test of interpreters
+3. **Files** with folders and rights. The owner decides: file system, rights per folder or file, what survives a power cut
+4. A right to draw **pixels** (proposed: `screen:` with pixels, the system keeps its edge)
+5. TeX (plain first, then LaTeX) and Python (reading and writing files is enough at first)
+6. Git
+7. NumPy, built into Python; loading code while a program runs comes later, if at all
+
+`https` and SSH: the encryption from pyca/verified-garbage (proved assembly, used under BSD), the TLS talk from a small C library (mbedTLS), not proved.
+
+## The viewer: one app, written by us
+One program for SVG (lean-svg), PNG, JPEG, and PDF with basic fonts.
+
+**Shape.** One small list of drawing orders in the middle: fill a path, place a picture, clip, move and scale. Each format is a reader, from bytes to that list; one painter makes pixels of it. A new format is then a new reader, and the painter is proved once. TeX's own output (DVI) is one more reader.
+
+| step | needs | promise |
+|---|---|---|
+| PNG | inflate, the filters | the pixels are those of the standard |
+| painter + SVG | paths, curves, edges; nano needs arrays | the painter does what the list says |
+| letters | outlines of TrueType and Type 1 | a letter is the path in the font file |
+| DVI | letters | each letter at the place the file gives |
+| JPEG, the common kind | Huffman, cosine transform | within the rounding that the standard allows |
+| PDF, a small part | all above, the file's table of objects, inflate | what is not known is refused with a sentence, never drawn wrong |
+
+**PDF: what "small" means.** Pages with text in built-in fonts, lines, filled shapes, PNG-like and JPEG pictures. Not: forms, scripts, signatures, encryption, transparency, missing fonts. Test: all pages that our own TeX makes, then a collection of real files, with the share that opens.
+
+**Safety.** A reader runs in the box and gets the one file to read and the picture to draw, nothing else.
+
+Open: pixels right; whether the first version uses a C reader (`stb_image`, public domain or MIT) until the Lean one is there.
