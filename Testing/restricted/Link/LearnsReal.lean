@@ -6,8 +6,8 @@ The log gets them before each of the program's steps, and with them the alarm (`
 our code sets from the clock: only runs with the same alarms are compared. Clock values of our own
 steps are not logged.
 
-CONDITIONAL. `Logged` and `Second` below are not proved. `ClockReal.Simulates` alone is not
-enough: it does not keep the log (`Logged` implies it, `simulates_of_logged`). -/
+CONDITIONAL on `Second` below. `Logged` is proved (Link/LearnsProved.lean, from Clock/Induct.lean).
+`ClockReal.Simulates` alone would not be enough: it does not keep the log. -/
 import Clock.Real
 import Restricted.AlikeStatement
 import Restricted.AlikeLog
@@ -122,6 +122,9 @@ structure TwoStartsReal (I : Image) (u : Setup) (program : List UInt8) (x x' : M
   boot' : Boot I u program x'
   regs : (noClock x).s.regs = (noClock x').s.regs
   disk : ∀ b, may u.read b → x.disk b = x'.disk b
+  /-- the cycle counter is there. `Boot` does not say so; on a real processor it is -/
+  mcycle : x.s.regs.contains .mcycle = true
+  mcycle' : x'.s.regs.contains .mcycle = true
 
 /-- `LearnsNothing` with `RanReal` and `TwoStartsReal` -/
 structure LearnsNothingReal (I : Image) : Prop where
@@ -137,11 +140,11 @@ structure LearnsNothingReal (I : Image) : Prop where
     TwoStartsReal I u program x x' → RanReal I v u.blocks x l y → atM y.s (p.addr I) →
     ∃ y', RanReal I v u.blocks x' l y' ∧ atM y'.s (p.addr I)
 
-/-- NOT PROVED: the simulation, keeping the log -/
+/-- the simulation, keeping the log. Proved: `logged` (Link/LearnsProved.lean) -/
 structure Logged (I : Image) : Prop where
   start : ∀ u program x, Boot I u program x → Boot I u program (noClock x)
   down : ∀ (v : Driver), v.Good → ∀ u program x l y, Fits I u → Boot I u program x →
-    RanReal I v u.blocks x l y → ∃ m, Ran (Step I v u.blocks) (noClock x) l m ∧ Rel I y m
+    x.s.regs.contains .mcycle = true → RanReal I v u.blocks x l y → ∃ m, Ran (Step I v u.blocks) (noClock x) l m ∧ Rel I y m
   /- also from `x` itself, for `ClockReal.Simulates` -/
   here : ∀ (v : Driver), v.Good → ∀ u program x l y, Fits I u → Boot I u program x →
     RanReal I v u.blocks x l y → ∃ m, Ran (Step I v u.blocks) x l m ∧ Rel I y m
@@ -182,13 +185,13 @@ theorem learns_real {I : Image} (sim : Logged I) (second : Second I)
     ⟨sim.start _ _ _ t.boot, sim.start _ _ _ t.boot', t.regs, t.disk⟩
   refine ⟨?_, ?_, ?_⟩
   · intro v good u program x x' l y y' fit t r r'
-    obtain ⟨m, rm, s⟩ := sim.down v good u program x l y fit t.boot r
-    obtain ⟨m', rm', s'⟩ := sim.down v good u program x' l y' fit t.boot' r'
+    obtain ⟨m, rm, s⟩ := sim.down v good u program x l y fit t.boot t.mcycle r
+    obtain ⟨m', rm', s'⟩ := sim.down v good u program x' l y' fit t.boot' t.mcycle' r'
     rw [s.out, s'.out]
     exact safe.printed v good u program _ _ l m m' fit (two _ _ _ _ t) rm rm'
   · intro v good u program x x' l y y' p p' fit t r r' a a'
-    obtain ⟨m, rm, s⟩ := sim.down v good u program x l y fit t.boot r
-    obtain ⟨m', rm', s'⟩ := sim.down v good u program x' l y' fit t.boot' r'
+    obtain ⟨m, rm, s⟩ := sim.down v good u program x l y fit t.boot t.mcycle r
+    obtain ⟨m', rm', s'⟩ := sim.down v good u program x' l y' fit t.boot' t.mcycle' r'
     obtain ⟨e, same⟩ := safe.ends v good u program _ _ l m m' p p' fit (two _ _ _ _ t) rm rm'
       ((rel_at s _).1 a) ((rel_at s' _).1 a')
     refine ⟨e, ⟨(rel_at s' _).2 same.there, ?_, ?_, ?_, ?_, ?_⟩⟩
@@ -198,7 +201,7 @@ theorem learns_real {I : Image} (sim : Logged I) (second : Second I)
     · rw [s.mem, s'.mem]; exact same.window
     · rw [s.disk, s'.disk]; exact same.disk
   · intro v good u program x x' l y p fit t r a
-    obtain ⟨m, rm, s⟩ := sim.down v good u program x l y fit t.boot r
+    obtain ⟨m, rm, s⟩ := sim.down v good u program x l y fit t.boot t.mcycle r
     obtain ⟨m', rm', a'⟩ := safe.both v good u program _ _ l m p fit (two _ _ _ _ t) rm
       ((rel_at s _).1 a)
     exact second v good u program x x' l y m' p fit t r a rm' a'
