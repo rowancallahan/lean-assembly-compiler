@@ -56,11 +56,13 @@ theorem windowOf_holds {s : St} (ram : Present s 0x80000000 0x82000000) :
   simp only [windowOf, List.getElem_map, List.getElem_range, byteAt, e]
   rfl
 
-/-- from a start, whatever happens, every state is good -/
-theorem good_for_ever [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
+/-- from a start, whatever happens, every state is on a safe way to a checkpoint -/
+theorem way_for_ever [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
     (v : Driver) (good : v.Good) (u : Setup) (program : List UInt8) (x y : Mc)
     (fit : Fits image u) (nano : NanoDoes image) (b : Boot image u program x)
-    (r : Reach image v u.blocks x y) : Good image v u.blocks u x.disk y := by
+    (r : Reach image v u.blocks x y) :
+    Until image v u.blocks (Good image v u.blocks u x.disk) (Safe_ u x.disk) y ∧
+      (Safe_ u x.disk y → Good image v u.blocks u x.disk y) := by
   have again : ∀ c, Safe_ u x.disk c → Good image v u.blocks u x.disk c ∧
       ∀ y, Step image v u.blocks c y →
         Until image v u.blocks (Good image v u.blocks u x.disk) (Safe_ u x.disk) y := by
@@ -91,11 +93,41 @@ theorem good_for_ever [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
     refine (start_run b).then_ fun c h => ?_
     obtain ⟨⟨at_, bl⟩, dk, _, _⟩ := h
     exact .here _ (.inl (.inl (top_of_start b fit at_ bl dk)))
-  refine safe_for_ever (C := Until image v u.blocks (Good image v u.blocks u x.disk) (Safe_ u x.disk))
-    (fun c h => ?_) boot r
-  cases h with
-  | here _ p => exact ⟨(again c p).1, fun y st => .here _ ((again c p).2 y st)⟩
-  | step _ safe _ next => exact ⟨safe, fun y st => .here _ (next y st)⟩
+  have key : Until image v u.blocks (Good image v u.blocks u x.disk) (Safe_ u x.disk) y := by
+    induction r with
+    | here => exact boot
+    | more y z _ st ih =>
+      cases ih with
+      | here _ p => exact (again y p).2 z st
+      | step _ _ _ next => exact next z st
+  exact ⟨key, fun p => (again y p).1⟩
+
+/-- from a start, whatever happens, every state is good -/
+theorem good_for_ever [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
+    (v : Driver) (good : v.Good) (u : Setup) (program : List UInt8) (x y : Mc)
+    (fit : Fits image u) (nano : NanoDoes image) (b : Boot image u program x)
+    (r : Reach image v u.blocks x y) : Good image v u.blocks u x.disk y := by
+  have way := way_for_ever v good u program x y fit nano b r
+  cases way.1 with
+  | step _ safe _ _ => exact safe
+  | here _ p => exact way.2 p
+
+/-- WHERE OUR CODE IS: every reachable state in Machine mode is at an address of our code
+(`Known`), and outside `decide` and box.S its `Mach` holds (`Here`) -/
+theorem here_of_reach [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
+    (v : Driver) (good : v.Good) (u : Setup) (program : List UInt8) (x y : Mc)
+    (fit : Fits image u) (nano : NanoDoes image) (b : Boot image u program x)
+    (r : Reach image v u.blocks x y)
+    (machine : y.s.regs.get? .cur_privilege = some .Machine) : Here y.s := by
+  cases (way_for_ever v good u program x y fit nano b r).1 with
+  | step _ _ here _ => exact here
+  | here _ p =>
+    rcases p with (top | user) | spin
+    · exact here_own top.own top.here.1 (by decide +kernel)
+    · obtain ⟨_, _, _, run, _⟩ := user.way
+      exact absurd (machine.symm.trans run.user) (by simp)
+    · obtain ⟨z, xs, m, h, _⟩ := spin.at_
+      exact here_own h.own h.here (by decide +kernel)
 
 /-- SAFETY of the linked system -/
 theorem safety [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] : Safety image where

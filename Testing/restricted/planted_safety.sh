@@ -32,3 +32,12 @@ sed -i 's/insert .mip mip }$/insert .mip mip |>.insert .mtvec mtime }/' $stm
 ! cmp -s $stm $keep2
 if lake build Restricted.KernelOneRound >/dev/null 2>&1; then echo "NOT CAUGHT: time"; exit 1; fi
 echo "caught: time passing also moves the trap vector"
+kp=Restricted/KernelPath.lean
+keep3=$(mktemp); cp $kp $keep3
+trap 'cp $keep $img; cp $keep2 $stm; cp $keep3 $kp; rm -f $keep $keep2 $keep3' EXIT
+cp $keep2 $stm
+lake build Restricted.KernelSafe >/dev/null
+sed -i 's/^  (0x80000000 ≤ a.toNat ∧ a.toNat < 0x800017a0) ∨/  (0x80000000 ≤ a.toNat ∧ a.toNat < 0x80001580) ∨/' $kp
+! cmp -s $kp $keep3
+if lake build Restricted.KernelSafe >/dev/null 2>&1; then echo "NOT CAUGHT: known"; exit 1; fi
+echo "caught: box.S is not counted as a place where our code runs"

@@ -479,6 +479,7 @@ theorem to_down {v blocks u d0} {P : Mc → Prop} {c : Mc} (t : Top u d0 c)
   have h := to_down_gen closed_until t next_
   have at_ : c.s.regs.get? .PC = some image.run := t.here.1
   exact .step c ⟨t.disk, fun p => absurd (Option.some.inj (at_.symm.trans p.1))
-    (by decide +kernel), fun _ => h.1, not_back at_ (by decide +kernel)⟩ t.here.2 h.2
+    (by decide +kernel), fun _ => h.1, not_back at_ (by decide +kernel)⟩
+    (here_own t.own at_ (by decide +kernel)) h.2
 
 end Restricted.Kernel

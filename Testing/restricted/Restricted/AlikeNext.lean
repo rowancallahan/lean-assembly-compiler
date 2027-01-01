@@ -43,7 +43,7 @@ theorem shape [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {v : Driv
       (fun c => ∀ y, Sys image v u.blocks c y → User y.s → Shape z y) := by
     intro c _ priv _ _ next y p uy
     rcases p.peel with e | ⟨_, w, st, rest⟩
-    · subst e; exact absurd uy (not_user_of_priv priv)
+    · subst e; exact absurd uy (not_user_of_priv priv.priv)
     · exact next w st y rest uy
   have down : ∀ s', AtDown z.s s' → ∀ y, Sys image v u.blocks
       { z with s := s', round := z.round + 1 } y → User y.s → Shape z y := by
