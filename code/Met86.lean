@@ -57,6 +57,8 @@ structure Fair (B : Boots) : Prop where
   others : ∀ f ∈ [B.fn 40, B.fn 96, B.fn 152, B.fn 248, B.fn 256, B.fn 312, B.fn 360, B.w8 (B.text + 48), B.w8 (B.text + 8), B.w8 (B.text + 40), B.w8 (B.keys + 8), B.boss + 8], B.copy ≠ f
   forward : ∀ (n : Nat), n < 256 → B.copy ≠ B.boss + UInt64.ofNat (4 * n) + 0x5800
   apart : ∀ (a b : Nat), a < LIMIT → b < 0x200000 → UInt64.ofNat a + B.add ≠ B.boss + UInt64.ofNat b
+  sick : B.sick
+  gone : ∀ (i : Nat), B.gone i
 theorem num_one {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) (e : UInt64.ofNat a = UInt64.ofNat b) : a = b := by
   have := congrArg UInt64.toNat e; simp at this; omega
 theorem real_one {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) (e : UInt64.ofNat a + B.add = UInt64.ofNat b + B.add) : a = b :=
@@ -73,7 +75,7 @@ theorem gate_same (H : Fair B) {s : X86KState} (R : Room s) : ∃ (s' : X86KStat
     obtain ⟨s', h1, h2, h3⟩ := window_met R Code.REC [] 1 (Nat.le_refl _) (by decide)
     have m : (cpuOf s').mem = (cpuOf s).mem := by show memOf s' = memOf s; rw [h3]; exact write_nil _ _
     have z : ¬ (cpuOf s').reg 0 = 0 := by show ¬ rg s'.core.data 0 = 0; rw [h2]; decide
-    refine ⟨s', fun d => ⟨h1, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, fun _ => rfl⟩⟩
+    refine ⟨s', fun d => ⟨h1, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, fun _ _ _ _ _ => H.sick, fun _ _ => H.sick, fun i _ _ _ => H.gone i.toNat⟩, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, fun _ => rfl⟩⟩
     · exact fun _ _ _ _ => ⟨rfl, fun _ _ => by rw [m], fun h => absurd h z⟩
     · exact fun _ _ _ _ => ⟨m, fun _ _ _ => rfl, fun h => absurd h z, fun _ _ h => h⟩
     · exact fun _ _ _ _ => ⟨rfl, fun _ _ => by rw [m]⟩
@@ -111,7 +113,7 @@ theorem gate_same (H : Fair B) {s : X86KState} (R : Room s) : ∃ (s' : X86KStat
       have one : ∀ (x k : Nat), (cpuOf s).reg 1 = UInt64.ofNat x + B.add → (cpuOf s).reg 8 = UInt64.ofNat k → x + k ≤ 2 ^ 63 → (x = a) ∧ (k = n) := fun x k e1 e8 l => ⟨real_one (by omega) (by omega) (e1.symm.trans h1), num_one (by omega) (by omega) (e8.symm.trans h8)⟩
       have off : ∀ (x k : Nat), (cpuOf s).reg 1 = UInt64.ofNat x + B.add → (cpuOf s).reg 8 = UInt64.ofNat k → Sand.Room x k → ∀ (y : Nat), (y < x ∨ x + k ≤ y) → (cpuOf s').mem y = (cpuOf s).mem y := fun x k e1 e8 rm y hy => by
         obtain ⟨rfl, rfl⟩ := one x k e1 e8 (by unfold Sand.Room at rm; nums at rm; omega); rw [m]; unfold Base.write; rw [if_neg (by rw [ln]; omega)]
-      refine ⟨s', fun d => ⟨k1, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, fun _ => rfl⟩⟩
+      refine ⟨s', fun d => ⟨k1, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, fun _ _ _ _ _ => H.sick, fun _ _ => H.sick, fun i _ _ _ => H.gone i.toNat⟩, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, fun _ => rfl⟩⟩
       · exact fun _ _ _ e => w1 e
       · exact fun _ _ _ e => w2 e
       · exact fun _ e => absurd e (f (B.fn 152) (by simp))
@@ -140,7 +142,7 @@ theorem gate_same (H : Fair B) {s : X86KState} (R : Room s) : ∃ (s' : X86KStat
       have m : (cpuOf s').mem = Base.write (cpuOf s).mem (Code.W + Sys.BOS + b) (Base.slice (cpuOf s).mem (Code.W + a) n) := k3
       have nw : ∀ {A : Prop} {x : Nat}, x < LIMIT → (cpuOf s).reg 1 = UInt64.ofNat x + B.add → A := fun hx e => absurd (e.symm.trans h1) (H.apart _ b hx (by omega))
       have nr : ∀ {A : Prop} {x k : Nat}, Sand.Room x k → (cpuOf s).reg 1 = UInt64.ofNat x + B.add → A := fun rm e => nw (by unfold Sand.Room at rm; nums at rm ⊢; omega) e
-      refine ⟨s', fun d => ⟨k1, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, fun _ => rfl⟩⟩
+      refine ⟨s', fun d => ⟨k1, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, fun _ _ _ _ _ => H.sick, fun _ _ => H.sick, fun i _ _ _ => H.gone i.toNat⟩, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, fun _ => rfl⟩⟩
       · exact fun _ _ _ e => w1 e
       · exact fun _ _ _ e => w2 e
       · exact fun _ e => absurd e (f (B.fn 152) (by simp))
@@ -205,7 +207,7 @@ theorem gate_writes {s : X86KState} (R : Room s) {i a o : Nat} {q : UInt64} {h :
   have f : ∀ g ∈ [B.copy, B.fn 40, B.fn 96, B.fn 152, B.fn 248, B.fn 256, B.fn 312, B.fn 360, B.w8 (B.text + 48), B.w8 (B.text + 8), B.w8 (B.text + 40), B.w8 (B.keys + 8), B.boss + 8], ¬ (cpuOf s).reg 0 = g := fun g hg e => N.others g hg (g0.symm.trans e)
   have one : ∀ {j : Nat} {q' : UInt64}, Calls j q' (cpuOf s) → (j = i) ∧ (q' = q) := fun c' => by
     obtain ⟨_, _, _, a1, _, a2, _⟩ := cl; obtain ⟨_, _, lt, b1, _, b2, _⟩ := c'; exact ⟨(N.this _ lt (a1.symm.trans b1)).symm, b2.symm.trans a2⟩
-  refine ⟨⟨s', seen h'⟩, h', ⟨k1, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩, rfl, k2, ?_, ?_⟩
+  refine ⟨⟨s', seen h'⟩, h', ⟨k1, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, fun _ _ _ _ n => absurd k2 n, fun e => absurd (g15.symm.trans e) (by decide +kernel), fun _ e => e.elim (fun e => absurd (g15.symm.trans e) (by decide +kernel)) fun e => absurd (g15.symm.trans e) (by decide +kernel)⟩, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩, rfl, k2, ?_, ?_⟩
   · exact fun j _ _ e => absurd (g0.symm.trans e) (N.read j)
   · intro j q' c' _; obtain ⟨rfl, rfl⟩ := one c'
     refine ⟨m, off, fun _ => at', fun e b l => ?_⟩

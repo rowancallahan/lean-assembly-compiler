@@ -58,29 +58,30 @@ theorem called {s : X86KState} {src : Nat → List UInt8} {comp : Nat → Compil
         exact ite_congr rfl (fun g => by nums at g; rw [bo] at g; rw [dm1, old _ (by nums; omega) (by nums; omega) (by nums; simp only [num_WORK]; omega)]) fun _ => rfl
     · show rg s'.core.data k = (if k < 16 then _ else _); rw [if_pos hk]; unfold rg; rw [g2.regs]
   -- it gave up: then rdi is not 0, and nothing has changed but its work memory
-  have none' : ∀ (s1 : X86KState) (st : UInt64), StopsWith x86K st s0 (callOf n o) s1 → (st = 0xFFFFFFFFFFFFFFFF ∨ st = 0xFFFFFFFFFFFFFFFE) → ∃ s', (Runs x86K s s') ∧ (s'.code = s.code) ∧ (Is s' (behind Code.back) (cpuOf s')) ∧ (Ran k n o c (cpuOf s')) := by
-    intro s1 st ⟨e1, e2, e3, e4, e5, _⟩ hst
+  have none' : ∀ (s1 : X86KState) (st : UInt64), StopsWith x86K st s0 (callOf n o) s1 → (st = 0xFFFFFFFFFFFFFFFF ∨ st = 0xFFFFFFFFFFFFFFFE) → (P.poor k (Base.slice c.mem Code.W n)) → ∃ s', (Runs x86K s s') ∧ (s'.code = s.code) ∧ (Is s' (behind Code.back) (cpuOf s')) ∧ (Ran k n o c (cpuOf s')) := by
+    intro s1 st ⟨e1, e2, e3, e4, e5, _⟩ hst po
     obtain ⟨s', a1, a2, a3, a4, a5⟩ := fin s1 [] (by simp) e1 e2 rfl (fun a _ w => e5 a w)
-    refine ⟨s', a1, a2, a3, fun _ i w => (a4 i w).trans (by rw [write_nil]), fun z => ?_⟩
+    refine ⟨s', a1, a2, a3, fun _ => ⟨.inl po, fun i w => (a4 i w).trans (by rw [write_nil])⟩, fun z => ?_⟩
     rw [a5 7 (by decide)] at z; change (x86K.observe s1).register 7 = _ at e3; rw [e3] at z; rcases hst with rfl | rfl <;> exact absurd z (by decide)
   have small : ¬ 2 ^ 20 < (Base.slice c.mem Code.W n).length := by have := C.small; simp [Base.slice]; omega
+  have po := hP.poor k hk (Base.slice c.mem Code.W n) (by omega)
   by_cases room : Code.TOP - WORK < memoryNeeded (comp k) (Base.slice c.mem Code.W n)
-  · obtain ⟨s1, e⟩ := O.1 room; exact none' s1 _ e (.inl rfl)
+  · obtain ⟨s1, e⟩ := O.1 room; exact none' s1 _ e (.inl rfl) (po (by unfold semOf; rw [if_pos (.inr room)]))
   · obtain ⟨p, hp⟩ := parsed (hP.made k hk)
     obtain ⟨O1, O2⟩ := O.2 (Nat.le_of_not_lt room) p hp
     rcases hs : Sem κC p (Base.slice c.mem Code.W n) with e | l
     · cases e with
-      | cap => obtain ⟨s1, e⟩ := O1 hs; exact none' s1 _ e (.inr rfl)
+      | cap => obtain ⟨s1, e⟩ := O1 hs; exact none' s1 _ e (.inr rfl) (po (by rw [semOf, if_neg (fun q => q.elim small room), hp]; simp only [hs]))
       | stuck => exact absurd hs (sem_not_stuck hp κC _)
     · obtain ⟨len, O3⟩ := O2 l hs
       obtain ⟨s1, e1, e2, e3, e4, e5, e6, _⟩ := O3 len
       obtain ⟨s', a1, a2, a3, a4, a5⟩ := fin s1 l len e1 e2 e4 e6
       have hl : l = P.sem k (Base.slice c.mem Code.W n) := hP.sem k hk _ l (by rw [semOf, if_neg (fun q => q.elim small room), hp]; simp only [hs])
-      subst hl; exact ⟨s', a1, a2, a3, fun z i w => (a4 i w).trans (by
+      subst hl; exact ⟨s', a1, a2, a3, fun z => by
         have r7 : (cpuOf s').reg 7 = if P.sem k (Base.slice c.mem Code.W n) = [] then 1 else 0 := (a5 7 (by decide)).trans e3
         by_cases y : P.sem k (Base.slice c.mem Code.W n) = []
-        · rw [y, write_nil]
-        · rw [if_neg y] at r7; exact absurd r7 z), fun _ => ⟨fun _ => by have : (callOf n o).outputLength = 2097152 := rfl; omega, (a5 6 (by decide)).trans (e5.trans (by simp)), a4⟩⟩
+        · exact ⟨.inr y, fun i w => (a4 i w).trans (by rw [y, write_nil])⟩
+        · rw [if_neg y] at r7; exact absurd r7 z, fun _ => ⟨fun _ => by have : (callOf n o).outputLength = 2097152 := rfl; omega, (a5 6 (by decide)).trans (e5.trans (by simp)), a4⟩⟩
 end
 /-! ## The whole machine: the processor with its memory, the disks, and behind two addresses the firmware and around.S -/
 section
@@ -165,9 +166,9 @@ theorem carry_leads {src : Nat → List UInt8} {comp : Nat → CompiledA} {C : U
 /-- the calls, asked with a state that says the same -/
 theorem Like.reply {c c2 c' : Cpu} {d d' : Disks} (e : Like c c2) (h : Reply d c2 d' c') : Reply d c d' c' := by
   have r0 := e.reg 0 (by decide); have r1 := e.reg 1 (by decide); have r2 := e.reg 2 (by decide); have r8 := e.reg 8 (by decide); have r9 := e.reg 9 (by decide); have r10 := e.reg 10 (by decide); have r15 := e.reg 15 (by decide); have m := e.mem
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩ := h
-  unfold Flushing at h5; unfold Calls at h1 h2; simp only [← r0, ← r1, ← r2, ← r8, ← r9, ← r10, ← r15, ← m] at h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11
-  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14⟩ := h
+  unfold Flushing at h5; unfold Calls at h1 h2 h12; simp only [← r0, ← r1, ← r2, ← r8, ← r9, ← r10, ← r15, ← m] at h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14
+  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14⟩
 theorem Like.asks {R W : Nat → Nat → Prop} {c c2 : Cpu} (e : Like c c2) (h : Asks R W c) : Asks R W c2 := by
   have r0 := e.reg 0 (by decide); have r1 := e.reg 1 (by decide); have r2 := e.reg 2 (by decide); have r8 := e.reg 8 (by decide); have r9 := e.reg 9 (by decide); have r10 := e.reg 10 (by decide); have r15 := e.reg 15 (by decide); have m := e.mem
   cases h with

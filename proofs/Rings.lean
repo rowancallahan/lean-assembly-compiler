@@ -67,8 +67,8 @@ theorem clean_ok {n x : Nat} {c : Cpu} (h1 : c.reg 1 = 0xFFFFFFFFFFFFFF9F) (h3 :
       by_cases z : i = 0
       · rw [if_pos z, if_pos (by omega)]
       · rw [if_neg z, if_neg (by omega)]
-/-- what comes of record 9: the machine stops, or the memory of `sys` is as `ring` says, and nothing else has changed -/
-def Rang (r : List UInt8) (p : Nat) (m : Mem) (d d' : Disks) (l : List Ins) (c : Cpu) : Prop := ((l = behind Code.stop) ∧ (d' = d) ∧ (Home c.mem)) ∨
+/-- what comes of record 9: the machine stops, because there is no record, or the memory of `sys` is as `ring` says, and nothing else has changed -/
+def Rang (r : List UInt8) (p : Nat) (m : Mem) (d d' : Disks) (l : List Ins) (c : Cpu) : Prop := ((l = behind Code.stop) ∧ (d' = d) ∧ (Home c.mem) ∧ (r.length < 16)) ∨
   ((l = behind Code.loop) ∧ (At (r.drop 16) (p + 16) c) ∧ (Home c.mem) ∧ (d' = d) ∧ (F.ring (nat4 r 0) (nat4 r 4) (view m) (view c.mem)))
 /-- **record 9**: `free`: in what `ring` leaves, the page tables have no marks -/
 theorem enter_ok {r : List UInt8} {p : Nat} {m : Mem} {d : Disks} {c : Cpu} (h : Got r p m c) (H : Home c.mem) (ha : nat4 r 0 + 1024 ≤ Code.OWN) (hb : nat4 r 4 + 16384 ≤ Code.OWN)
@@ -111,9 +111,9 @@ theorem enter_ok {r : List UInt8} {p : Nat} {m : Mem} {d : Disks} {c : Cpu} (h :
 theorem does_ring {r : List UInt8} {p : Nat} {d : Disks} {c : Cpu} (h : At r p c) (H : Home c.mem) (k : nat4 r 12 = 9) (ha : nat4 r 0 + 1024 ≤ Code.OWN) (hb : nat4 r 4 + 16384 ≤ Code.OWN)
     (free : ∀ (m9 : Sys.Mem), F.ring (nat4 r 0) (nat4 r 4) (view c.mem) m9 → ∀ (i : Nat), i < 16384 → m9 (nat4 r 4 + i) &&& kept i = m9 (nat4 r 4 + i)) : Flows (Rang r p c.mem d) d (behind Code.loop) c := by
   have small : ∀ q ∈ Code.kinds, q.1 < 100 := by decide
-  refine .code (U := fun l c1 => ((l = behind Code.stop) ∧ (c1.mem = c.mem)) ∨ ((l = behind Code.enter) ∧ (Got r p c.mem c1))) (reads h (fun _ _ e => .now (.inl ⟨rfl, e⟩)) fun c1 lr g => picks 9 Code.enter (g.k.trans k) (by decide +kernel) _ small rfl fun z => .now (.inr ⟨rfl, ⟨g.at'.move fun _ _ => rfl, g.mem, g.own, g.a, g.b, g.n, g.k, g.next, g.base, g.here, g.keep⟩⟩)) ?_
-  intro l c1 u; rcases u with ⟨u, e⟩ | ⟨rfl, g⟩
-  · exact .now (.inl ⟨u, rfl, by rw [e]; exact H⟩)
+  refine .code (U := fun l c1 => ((l = behind Code.stop) ∧ (c1.mem = c.mem) ∧ (r.length < 16)) ∨ ((l = behind Code.enter) ∧ (Got r p c.mem c1))) (reads h (fun sh _ e => .now (.inl ⟨rfl, e, sh⟩)) fun c1 lr g => picks 9 Code.enter (g.k.trans k) (by decide +kernel) _ small rfl fun z => .now (.inr ⟨rfl, ⟨g.at'.move fun _ _ => rfl, g.mem, g.own, g.a, g.b, g.n, g.k, g.next, g.base, g.here, g.keep⟩⟩)) ?_
+  intro l c1 u; rcases u with ⟨u, e, sh⟩ | ⟨rfl, g⟩
+  · exact .now (.inl ⟨u, rfl, by rw [e]; exact H, sh⟩)
   · exact enter_ok g (H.keep fun a ha => g.keep a (by rw [num_DEV] at ha; nums at ha ⊢; omega)) ha hb free
 theorem Flows.mono {T T' : Disks → List Ins → Cpu → Prop} {d : Disks} {l : List Ins} {c : Cpu} (h : Flows T d l c) (w : ∀ (d : Disks) (l : List Ins) (c : Cpu), T d l c → T' d l c) : Flows T' d l c := by
   induction h with

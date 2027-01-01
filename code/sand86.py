@@ -31,7 +31,7 @@ make(["Sem86.lean", "Calls86.lean"], "SandCalls", HEAD + "import SandBytes\nimpo
   ("0xA0000000 - 0x88000000", "0x8E000000 - 0x81000000"), ("start/base.lean", "sandbox/base.lean"),
   ("open Proven.Top Proven.Top.Alloc X86K Code Asm JT NanoMain ExprSpec\n", "open Asm JT\n" + OPEN + "variable [F : Firm]\ntheorem num_TOP : Code.TOP = 2382364672 := rfl\n"),
   ("the 23 programs", "the 6 programs"), ("k < 23", "k < 6"), ("  none : ∀ k, 23 ≤ k → ∀ x, P.sem k x = none\n", ""),
-  ("  sem : ∀ k < 6, P.sem k = semOf (src k) (comp k)\n", "  /-- if it gives something, then what our function says -/\n  sem : ∀ k < 6, ∀ x l, semOf (src k) (comp k) x = some l → l = P.sem k x\n"),
+  ("  sem : ∀ k < 6, P.sem k = semOf (src k) (comp k)\n", "  /-- if it gives something, then what our function says -/\n  sem : ∀ k < 6, ∀ x l, semOf (src k) (comp k) x = some l → l = P.sem k x\n  /-- if it gives nothing, it is one that may fail on this input -/\n  poor : ∀ k < 6, ∀ x, x.length ≤ 2 ^ 20 → semOf (src k) (comp k) x = none → P.poor k x\n"),
   ("FONTS + 0x11000 ≤", "Code.PROGRAMS ≤"), ("(comp k).code.length ≤ Code.W", "(comp k).code.length ≤ Code.REC"), ("p + n ≤ Code.W)", "p + n ≤ Code.REC)"),
   ("lab back + 4 ≤ TABLE", "lab Code.back + 4 ≤ Code.TABLE"), ("lab back", "lab Code.back"), ("place back", "place Code.back"), ("Asm.place", "place"),
   ("ofNat TOP", "ofNat Code.TOP"), ("TOP - WORK", "Code.TOP - WORK"), ("o = REC", "o = Code.REC"),

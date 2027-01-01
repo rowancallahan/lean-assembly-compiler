@@ -94,9 +94,9 @@ theorem went [S : Sand.Scope] {d : Sand.Disks} {c : Asm.Cpu} {r : List UInt8} {p
     Sand.Flows (Went fetch r p c.mem d x) d (Sand.behind Sand.Code.loop) c := by
   obtain ⟨o11, o13, o3, o9⟩ := rely
   have asked : nat4 r 12 ≠ 9 → ∀ (d' : Sand.Disks) (l : List Code.Ins) (c' : Asm.Cpu), Sand.Asked r p c.mem d d' l c' → Went fetch r p c.mem d x d' l c' := fun n9 d' l c' u => by
-    rcases u with u | u | ⟨u, A', H', g, g6⟩
-    · exact .inl ⟨⟨.inl u.1, u.2.2.speaks⟩, u.2.1⟩
-    · exact .inl ⟨⟨.inr u.1, u.2.2.speaks⟩, u.2.1⟩
+    rcases u with u | u | ⟨u, A', H', g, g6, _⟩
+    · exact .inl ⟨⟨.inl u.1, u.2.2.1.speaks⟩, u.2.1⟩
+    · exact .inl ⟨⟨.inr u.1, u.2.2.1.speaks⟩, u.2.1⟩
     · refine .inr ⟨u, H', .inl ⟨A', g _, fun z y => ?_, fun z => absurd z n9, fun z => (g6 z).2 _ _⟩⟩
       refine ((g6 z).1 ?_).trans ?_
       · have y : Sys.n8 (Sand.view c'.mem) (Sys.CEL + 24) = 0 := y
@@ -106,13 +106,14 @@ theorem went [S : Sand.Scope] {d : Sand.Disks} {c : Asm.Cpu} {r : List UInt8} {p
   rcases Classical.em (k = 1 ∨ k = 2 ∨ k = 11) with q | q
   · refine .code (Sand.does_record A (by rw [hk]; rcases q with q | q | q <;> simp [q]; exact o11 q)) fun l c1 u => .now ?_
     rcases u with u | ⟨u, A', O', g⟩
-    · exact .inl ⟨⟨.inl u.1, (H.own u.2).speaks⟩, rfl⟩
+    · exact .inl ⟨⟨.inl u.1, (H.own u.2.1).speaks⟩, rfl⟩
     · exact .inr ⟨u, H.own O', .inl ⟨A', plainly (g _ _) (by omega) (by omega)⟩⟩
   rcases Classical.em (k = 3) with q3 | q3
   · refine .code (Sand.does_these A (.inr (.inr (.inl (hk.trans q3))))) fun l c1 u => .now ?_
-    rcases u with (u | ⟨u, A', O', g⟩) | ⟨u, a0, A', O', g⟩
-    · exact .inl ⟨⟨.inl u.1, (H.own u.2).speaks⟩, rfl⟩
+    rcases u with (u | ⟨u, A', O', g⟩) | u | ⟨u, a0, A', O', g⟩
+    · exact .inl ⟨⟨.inl u.1, (H.own u.2.1).speaks⟩, rfl⟩
     · exact .inr ⟨u, H.own O', .inl ⟨A', plainly (g _ _) (by omega) (by omega)⟩⟩
+    · exact .inl ⟨⟨.inl u.1, (H.own u.2.1).speaks⟩, rfl⟩
     · exact .inr ⟨u, H.own O', .inr ⟨o3 q3 a0, _, A', plainly (g d x) (by omega) (by omega)⟩⟩
   rcases Classical.em (k = 4 ∨ k = 15 ∨ k = 6) with q4 | q4
   · exact (Sand.does_disk A H (by rw [hk]; exact q4) may put).mono (asked (by omega))
