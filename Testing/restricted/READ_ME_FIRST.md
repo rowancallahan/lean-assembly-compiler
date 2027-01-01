@@ -84,9 +84,10 @@ not read, what one prints begins what the other prints, and where both end a rou
 the same place in the same way (`ClockReal.shows_same_real`). That the second one can always get
 there is proved only with the clock standing still (`Link.learns`).
 
-`shows_same_real` (proved): the two machines show the same bytes and end rounds alike. It does
-NOT say that the second machine can get there: a leak by stopping would pass. That needs `Second`,
-NOT PROVED. What it says less than one might think:
+`shows_same_real` (proved): the two machines show the same bytes and end rounds alike. That the
+second machine can get there (`LearnsNothingReal.both`) is proved from one thing NOT YET PROVED,
+`ClockReal.Walk`: from the entry of box.S's way down, the real machine reaches the program with any
+alarm we like. (`learns_nothing_of_walk`, Link/Second.lean.) What it says less than one might think:
 * The two runs see the same clock values and the same alarms before each program step. What a
   program can learn from the clock is not covered.
 * How long a program idles may differ between the two machines.

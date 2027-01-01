@@ -22,3 +22,12 @@ plant 's/RanReal I v blocks x (l ++ \[some k\]) y$/RanReal I v blocks x (l ++ [s
 range='/^structure ShowsSameReal/,/^structure Logged/'
 plant "$range{/ x l y → /s/x' l y'/x' l' y'/;s/TwoStartsReal I u program x x' →\$/& ∀ l',/}; \
 s/ fit t r r'/ fit t l' r r'/" "the two runs may have different logs"
+# the walk through box.S must set the alarm: without that the second run does not follow
+cp $keep $f
+g=Link/Second.lean
+keep2=$(mktemp); cp $g $keep2
+trap 'cp $keep $f; cp $keep2 $g; rm -f $keep $keep2' EXIT
+sed -i "s/^      x'.s.regs.get? .mtimecmp = some c ∧ Clocked x'$/      Clocked x'/" $g
+if cmp -s $g $keep2; then echo "PLANT NOT APPLIED: walk"; exit 1; fi
+if lake -f lakefile-link.toml build Link.Second >$log 2>&1; then echo "NOT CAUGHT: walk"; exit 1; fi
+echo "caught: a walk through box.S that leaves the alarm open"; grep -m2 "^error" $log

@@ -7,6 +7,7 @@ import Link.LearnsReal
 import Link.Known
 import Link.Proved
 import Restricted.KernelSafe
+import Restricted.AlikeKernel
 open LeanRV64D LeanRV64D.Functions Sail Sail.ConcurrencyInterfaceV1
 
 namespace ClockReal
@@ -385,9 +386,9 @@ theorem system_step {m y z : Mc} (reach : Reach image v u.blocks m0 m) (i : Inv 
     | put _ a _ => exact absurd a (nd' _ (by simp))
 
 /-- THE SIMULATION, from any state of today's machine that `x0` is alike -/
-theorem simulation {x0 : Mc} (init : Inv x0 m0) {l : List (Option Tick)} {y : Mc}
-    (run : RanReal image v u.blocks x0 l y) :
-    ∃ m, Ran (Step image v u.blocks) m0 l m ∧ Inv y m := by
+theorem simulation {x0 m1 : Mc} (from1 : Reach image v u.blocks m0 m1) (init : Inv x0 m1)
+    {l : List (Option Tick)} {y : Mc} (run : RanReal image v u.blocks x0 l y) :
+    ∃ m, Ran (Step image v u.blocks) m1 l m ∧ Inv y m := by
   /- the program's steps, idle or not -/
   have program : ∀ (m y : Mc) (k : Tick) (s' : St) (n : Nat) (w b : Bool), Inv y m → User y.s →
       try_step n w (ticked y.s k.1 k.2.1 k.2.2.1) = .ok b s' →
@@ -408,7 +409,7 @@ theorem simulation {x0 : Mc} (init : Inv x0 m0) {l : List (Option Tick)} {y : Mc
     exact ⟨.inl (agree_refl _ _), i.disk, i.out, i.round,
       fun q h => there q (y_has q (i.has q h)), .inl (there _ (y_has _ inc))⟩
   induction run with
-  | here => exact ⟨m0, .here, init⟩
+  | here => exact ⟨m1, .here, init⟩
   | @instr l y s' b k _ user alarm e ih =>
     obtain ⟨m, ran, i⟩ := ih
     obtain ⟨um, eq, inc⟩ := program_state i user k alarm
@@ -457,7 +458,7 @@ theorem simulation {x0 : Mc} (init : Inv x0 m0) {l : List (Option Tick)} {y : Mc
       rw [show _ = _ from um] at q; cases q
   | @system l y z _ nu st ih =>
     obtain ⟨m, ran, i⟩ := ih
-    have reach : Reach image v u.blocks m0 m := (reach_iff_ran _ _ _ _ _).2 ⟨_, ran⟩
+    have reach : Reach image v u.blocks m0 m := Restricted.Kernel.reach_of_ran from1 ran
     have same_priv := i.alike.get _ priv_loose.1 priv_loose.2
     have priv : m.s.regs.get? .cur_privilege = some .Machine := by
       rcases priv_of_reach good fit boot reach with h | h
@@ -591,7 +592,7 @@ theorem logged_here [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] (v 
     (good : v.Good) (u : Setup) (program : List UInt8) (x : Mc) (l : List (Option Tick)) (y : Mc)
     (fit : Fits image u) (boot : Boot image u program x) (r : RanReal image v u.blocks x l y) :
     ∃ m, Ran (Step image v u.blocks) x l m ∧ Rel image y m := by
-  obtain ⟨m, ran, i⟩ := simulation good fit boot (inv_boot boot) r
+  obtain ⟨m, ran, i⟩ := simulation good fit boot .here (inv_boot boot) r
   exact ⟨m, ran, Alike.rel i⟩
 
 /-- `Logged.down`, for a start that has `mcycle` (`Boot` does not say so, and without it the
@@ -619,7 +620,7 @@ theorem logged_down [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] (v 
       · exact mcycle
       · exact contains_of_get body.mtime
       · exact h
-  obtain ⟨m, ran, i⟩ := simulation good fit boot' init r
+  obtain ⟨m, ran, i⟩ := simulation good fit boot' .here init r
   exact ⟨m, ran, Alike.rel i⟩
 
 theorem simulates [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] :

@@ -282,7 +282,7 @@ theorem not_stuck_real [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] 
     NotStuckReal image := by
   intro v good u program x0 x fit boot run machine
   obtain ⟨l, ran⟩ := (runs_iff_ran _ _ _ _ _).1 run
-  obtain ⟨m, mran, i⟩ := simulation good fit boot (inv_boot boot) ran
+  obtain ⟨m, mran, i⟩ := simulation good fit boot .here (inv_boot boot) ran
   have reach : Reach image v u.blocks x0 m := (reach_iff_ran _ _ _ _ _).2 ⟨_, mran⟩
   have priv : m.s.regs.get? .cur_privilege = some .Machine :=
     (i.alike.get _ priv_loose.1 priv_loose.2).symm.trans machine

@@ -354,6 +354,23 @@ theorem trap_k (good : v.Good) (fit : Fits image u) (nano : NanoDoes image)
       · exact d.2 (Option.some.inj (r.1.symm.trans h.1))
     exact ⟨arr.ended (not_run c at1c), arr'.ended (not_run c' at2c)⟩
 
+/-- two program moments reached from two round ends are a pair of moments -/
+theorem at_of (good : v.Good) (fit : Fits image u) (starts : TwoStarts image u program x x')
+    (next : NextStart) {c c' : Mc} (E : EndK u v x x' .run c c') {y y' : Mc}
+    (h : InUser u x.disk y ∧ Reach image v u.blocks x y ∧ Sys image v u.blocks c y)
+    (h' : InUser u x'.disk y' ∧ Reach image v u.blocks x' y' ∧ Sys image v u.blocks c' y') :
+    AtK u v x x' y y' := by
+  obtain ⟨ready2, top, top'⟩ := E.run rfl
+  obtain ⟨iu, ry, sy⟩ := h
+  obtain ⟨iu', ry', sy'⟩ := h'
+  have user : ∀ (d : Disk) (y : Mc), InUser u d y → User y.s := fun d y h => by
+    obtain ⟨_, _, _, ran, _⟩ := h.way
+    exact ran.user
+  have started := next v good u program x x' c c' y y' fit starts E.reach E.reach' ready2 top top'
+    sy (user _ _ iu) sy' (user _ _ iu')
+  exact ⟨⟨ry, iu, started.ready⟩,
+    ⟨ry', iu', ready_regs started.ready started.agree.regs⟩, started⟩
+
 /-- from the top of the loop to the program -/
 theorem again_k (good : v.Good) (fit : Fits image u) (nano : NanoDoes image)
     (starts : TwoStarts image u program x x') (next : NextStart) {c c' : Mc} (E : EndK u v x x' .run c c') :
@@ -387,16 +404,35 @@ theorem again_k (good : v.Good) (fit : Fits image u) (nano : NanoDoes image)
     exact q.bind (fun z h => .here z ⟨h.1.1, h.1.2, h.2⟩)
   obtain ⟨some_, paths⟩ := side x c starts.boot E.reach top E.there
   obtain ⟨some_', paths'⟩ := side x' c' starts.boot' E.reach' top' E.there'
-  refine ⟨nu c E.there, nu c' E.there', some_, some_', _, _, paths, paths', fun y y' h h' => ?_⟩
-  obtain ⟨iu, ry, sy⟩ := h
-  obtain ⟨iu', ry', sy'⟩ := h'
-  have user : ∀ (d : Disk) (y : Mc), InUser u d y → User y.s := fun d y h => by
-    obtain ⟨_, _, _, ran, _⟩ := h.way
-    exact ran.user
-  have started := next v good u program x x' c c' y y' fit starts E.reach E.reach' ready2 top top'
-    sy (user _ _ iu) sy' (user _ _ iu')
-  exact ⟨⟨ry, iu, started.ready⟩,
-    ⟨ry', iu', ready_regs started.ready started.agree.regs⟩, started⟩
+  exact ⟨nu c E.there, nu c' E.there', some_, some_', _, _, paths, paths',
+    fun y y' h h' => at_of good fit starts next E h h'⟩
+
+/-- `d` is where box.S is entered on the way down, and every way on gets to `Q` -/
+def Door (v : Driver) (u : Setup) (Q : Mc → Prop) (d : Mc) : Prop :=
+  (∃ s, AtDown s d.s) ∧ Path image (Step image v u.blocks) Q d
+
+/-- `again_k` for one side, by way of box.S's door -/
+theorem door_k (fit : Fits image u) {x c : Mc} (b : Boot image u program x)
+    (reach : Reach image v u.blocks x c) (top : Top u x.disk c) (at_ : atM c.s image.run) :
+    (∃ s, Step image v u.blocks c s) ∧ ∀ s, Step image v u.blocks c s →
+      Path image (Step image v u.blocks) (fun d => Door v u (fun y => InUser u x.disk y ∧
+        Reach image v u.blocks x y ∧ Sys image v u.blocks c y) d ∧
+        Reach image v u.blocks x d) s := by
+  have nu : ¬ User c.s := not_user_of_priv at_.2
+  have down : ∀ s', AtDown c.s s' → Path image (Step image v u.blocks)
+      (fun d => (∃ s, AtDown s d.s) ∧ Path image (Step image v u.blocks) (InUser u x.disk) d)
+      { c with s := s', round := c.round + 1 } := fun s' d =>
+    .here _ ⟨⟨_, d⟩, into_box_gen (v := v) (blocks := u.blocks) closed_path top fit d
+      { c with s := s', round := c.round + 1 } top.disk (fun y h _ _ _ _ _ => .here y h)⟩
+  have h := to_down_gen (v := v) (blocks := u.blocks) closed_path top down
+  refine ⟨h.1, fun s st => ?_⟩
+  have p := (h.2 s st).reach (.more _ _ reach st)
+  have q := p.keeping (J := Sys image v u.blocks c) (.step .here nu st)
+    (fun _ _ j ha st => .step j ha st)
+  refine q.bind (fun d h => .here d ⟨⟨h.1.1.1, ?_⟩, h.1.2⟩)
+  have inner := (h.1.1.2.reach h.1.2).keeping (J := Sys image v u.blocks c) h.2
+    (fun _ _ j ha st => .step j ha st)
+  exact inner.bind (fun y k => .here y ⟨k.1.1, k.1.2, k.2⟩)
 
 /-- the first round end: the top of the loop, before the program has run -/
 theorem start_k (fit : Fits image u) (starts : TwoStarts image u program x x') :

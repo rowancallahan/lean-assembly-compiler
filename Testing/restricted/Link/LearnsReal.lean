@@ -9,7 +9,8 @@ steps are not logged.
 HOW LONG A PROGRAM IDLES MAY DIFFER between the two machines: a log may hold clock values that no
 instruction saw (`skip`).
 
-`ShowsSameReal` is proved. `LearnsNothingReal` is CONDITIONAL on `Second` below. `Logged` is proved (Link/LearnsProved.lean, from Clock/Induct.lean).
+`ShowsSameReal` is proved. `LearnsNothingReal` is CONDITIONAL on `Second` below, which follows
+from `Walk` (Link/Second.lean); `Walk` is not proved. `Logged` is proved (Link/LearnsProved.lean, from Clock/Induct.lean).
 `ClockReal.Simulates` alone would not be enough: it does not keep the log. -/
 import Clock.Real
 import Restricted.AlikeStatement
@@ -124,22 +125,8 @@ structure Logged (I : Image) : Prop where
   here : ∀ (v : Driver), v.Good → ∀ u program x l y, Fits I u → Boot I u program x →
     RanReal I v u.blocks x l y → ∃ m, Ran (Step I v u.blocks) x l m ∧ Rel I y m
 
-/-- NOT PROVED: the second execution exists on the real machine. `m'`, of today's machine, is given
-as help. `step_back` (Clock/Back.lean) makes `StepReal` steps of `Step` steps, but that is not
-enough:
- 1. it wants the clock registers present at every reachable state (`Clocks`);
- 2. it carries no log;
- 3. `m'`'s run may let time pass twice before an instruction, where the log of `x` says that the
-    program idled after the first. `StepReal` cannot let time pass without a step. So it must be
-    shown that `x'` idles exactly where `x` did (lockstep, as `sched_same` does for `Step`);
- 4. the log holds `x`'s alarms. The second run must produce the same ones, so it must choose the
-    `mtime` that box.S reads on the way down. A still clock (`step_back`) does not do that: it
-    needs a walk of box.S under `StepReal` with a chosen `mtime`. The walk is there now
-    (`pair_machine`, `slice_words`, `alarm_43`), but:
- 5. which `mtime` to choose must be known when box.S reads it: the alarm of the NEXT stretch of
-    the program in `x`'s log. The log does not mark where stretches begin, and `m'` is only known
-    to have the same log, not the same stretches. That is the lockstep inside `learns`
-    (AlikeRounds.lean), which its statement does not give out. -/
+/-- the second execution exists on the real machine. `m'`, of today's machine, is not needed.
+Proved from `Walk` (box.S can give the program any alarm): `second` (Link/Second.lean). -/
 def Second (I : Image) : Prop :=
   ∀ (v : Driver), v.Good → ∀ u program x x' l y m' (p : Place), Fits I u →
     TwoStartsReal I u program x x' → RanReal I v u.blocks x l y → atM y.s (p.addr I) →
