@@ -51,7 +51,7 @@ third column: the theorem allows nothing but the one answer its `spec` gives, re
 | patch | open: fuzzy placing, `-c`, `-e`, `-R`, `-N`, `-l`, `-D`, `-i`, several patches, indented patches, diagnostics | only the patch forms it names | tested |
 | pathchk | system: checks against the file system (without `-p`, and `-P` alone) | - | tested |
 | printf | complete | - | tested |
-| sed | open: `n N D`, `: b t`, `y`, `l`, `i` flag, empty expression, back-references, `-f`, text over two `-e`, some delimiters, unreadable files | too much room for patterns: status 1; a line too long: status 4 (both in `spec`) | tested |
+| sed | open: empty expression, back-references, `-f`, `*?` and the like, text over two `-e` (waits for nano, LIMITS.md), escaped delimiter (needs the delimiter passed through the pattern reader), unreadable files | too much room for patterns: status 1; a line too long: status 4 (both in `spec`) | tested |
 | sort † | system: `-o` (writing a file) | - | tested |
 | strings † | complete | - | tested |
 | tail † | system: `-f` on a file or FIFO that grows | - | tested |

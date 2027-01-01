@@ -26,6 +26,6 @@ Theorem: `sed_correct`. Page read up to APPLICATION USAGE; XBD 9 read; see `REGE
 - DONE a group inside a repeated group forgets an earlier round (XBD 9.3.6; GNU keeps it). `sed_correct`
 - DONE a round of a repetition that is not needed does not match the empty string (XBD 9.3.6); GNU sometimes does: `echo aab | sed 's/^\(a*\)\{1,3\}b/<\1>/'` gives `<aa>`, GNU `<>`. `sed_correct`
 - DONE any byte but newline and backslash is a delimiter of `s` and `\cREc`. `sed_correct`
-- OPEN the delimiter written with a backslash inside the pattern or the new text, if it is a letter, digit, `_` or a sign that the backslash changes, is refused; POSIX: it is that character. `sed 's+a\++b+'`. small
+- OPEN the delimiter written with a backslash inside the pattern or the new text, if it is a letter, digit, `_` or a sign that the backslash changes, is refused; POSIX: it is that character. `sed 's+a\++b+'`. small. Reason: the shared pattern reader does not know the delimiter
 - DONE a range whose first address is a line number begins only at that line, also when `n` or `N` has passed it (GNU begins it later). `sed_correct`
 - TEXT blanks before the flags of `s` (`s/b/x/ p`): the text puts the flags directly behind the last delimiter; refused (GNU takes the blank).
