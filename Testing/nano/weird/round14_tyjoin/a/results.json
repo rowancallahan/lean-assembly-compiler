@@ -1,0 +1,2944 @@
+[
+ {
+  "site": "op",
+  "ca": "uw",
+  "cb": "uw",
+  "accept": true,
+  "rescat": "uw",
+  "why": "isU-shortcut",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := w8 8 x (((37 : UInt64) + (137 : UInt64))) []\n",
+  "expr": "((37 : UInt64) + (137 : UInt64))",
+  "tag": "op_uw_uw",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    174,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    174,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "raw": "[174, 0, 0, 0, 0, 0, 0, 0]"
+  }
+ },
+ {
+  "site": "op",
+  "ca": "uw",
+  "cb": "b8",
+  "accept": false,
+  "rescat": null,
+  "why": "none",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := w8 8 x (((37 : UInt64) + (157 : UInt8))) []\n",
+  "expr": "((37 : UInt64) + (157 : UInt8))",
+  "tag": "op_uw_b8",
+  "nano": {
+   "accepted": false,
+   "reason": "refused-compile"
+  },
+  "lean": {
+   "accepted": false,
+   "reason": "/tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/op_uw_b8.lean:20:48: error(lean.synthInstanceFailed): failed to synthesize instance of type class; /tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/op_uw_b8.lean:22:0: error: Aborting evaluation since the expression depends on the 'sorry"
+  }
+ },
+ {
+  "site": "op",
+  "ca": "uw",
+  "cb": "nt",
+  "accept": false,
+  "rescat": null,
+  "why": "none",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := w8 8 x (((37 : UInt64) + (149 : Nat))) []\n",
+  "expr": "((37 : UInt64) + (149 : Nat))",
+  "tag": "op_uw_nt",
+  "nano": {
+   "accepted": false,
+   "reason": "refused-compile"
+  },
+  "lean": {
+   "accepted": false,
+   "reason": "/tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/op_uw_nt.lean:20:48: error(lean.synthInstanceFailed): failed to synthesize instance of type class; /tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/op_uw_nt.lean:22:0: error: Aborting evaluation since the expression depends on the 'sorry"
+  }
+ },
+ {
+  "site": "op",
+  "ca": "uw",
+  "cb": "lit",
+  "accept": true,
+  "rescat": "uw",
+  "why": "isU-shortcut",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := w8 8 x (((37 : UInt64) + 9)) []\n",
+  "expr": "((37 : UInt64) + 9)",
+  "tag": "op_uw_lit",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    46,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    46,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "raw": "[46, 0, 0, 0, 0, 0, 0, 0]"
+  }
+ },
+ {
+  "site": "op",
+  "ca": "uw",
+  "cb": "big",
+  "accept": true,
+  "rescat": "uw",
+  "why": "isU-shortcut",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := w8 8 x (((37 : UInt64) + 1000)) []\n",
+  "expr": "((37 : UInt64) + 1000)",
+  "tag": "op_uw_big",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    13,
+    4,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    13,
+    4,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "raw": "[13, 4, 0, 0, 0, 0, 0, 0]"
+  }
+ },
+ {
+  "site": "op",
+  "ca": "b8",
+  "cb": "uw",
+  "accept": false,
+  "rescat": null,
+  "why": "none",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := w8 8 x (((53 : UInt8) + (137 : UInt64))) []\n",
+  "expr": "((53 : UInt8) + (137 : UInt64))",
+  "tag": "op_b8_uw",
+  "nano": {
+   "accepted": false,
+   "reason": "refused-compile"
+  },
+  "lean": {
+   "accepted": false,
+   "reason": "/tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/op_b8_uw.lean:20:48: error(lean.synthInstanceFailed): failed to synthesize instance of type class; /tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/op_b8_uw.lean:22:0: error: Aborting evaluation since the expression depends on the 'sorry"
+  }
+ },
+ {
+  "site": "op",
+  "ca": "b8",
+  "cb": "b8",
+  "accept": true,
+  "rescat": "b8",
+  "why": "byteOp(join=b8)",
+  "src": "def m (x : List UInt8) : List UInt8 := [((53 : UInt8) + (157 : UInt8))]\n",
+  "expr": "((53 : UInt8) + (157 : UInt8))",
+  "tag": "op_b8_b8",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    210
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    210
+   ],
+   "raw": "[210]"
+  }
+ },
+ {
+  "site": "op",
+  "ca": "b8",
+  "cb": "nt",
+  "accept": false,
+  "rescat": null,
+  "why": "none",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := w8 8 x (((53 : UInt8) + (149 : Nat))) []\n",
+  "expr": "((53 : UInt8) + (149 : Nat))",
+  "tag": "op_b8_nt",
+  "nano": {
+   "accepted": false,
+   "reason": "refused-compile"
+  },
+  "lean": {
+   "accepted": false,
+   "reason": "/tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/op_b8_nt.lean:20:48: error(lean.synthInstanceFailed): failed to synthesize instance of type class; /tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/op_b8_nt.lean:22:0: error: Aborting evaluation since the expression depends on the 'sorry"
+  }
+ },
+ {
+  "site": "op",
+  "ca": "b8",
+  "cb": "lit",
+  "accept": true,
+  "rescat": "b8",
+  "why": "byteOp(join=b8)",
+  "src": "def m (x : List UInt8) : List UInt8 := [((53 : UInt8) + 9)]\n",
+  "expr": "((53 : UInt8) + 9)",
+  "tag": "op_b8_lit",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    62
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    62
+   ],
+   "raw": "[62]"
+  }
+ },
+ {
+  "site": "op",
+  "ca": "b8",
+  "cb": "big",
+  "accept": false,
+  "rescat": null,
+  "why": "none",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := w8 8 x (((53 : UInt8) + 1000)) []\n",
+  "expr": "((53 : UInt8) + 1000)",
+  "tag": "op_b8_big",
+  "nano": {
+   "accepted": false,
+   "reason": "refused-compile"
+  },
+  "lean": {
+   "accepted": false,
+   "reason": "/tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/op_b8_big.lean:20:48: error(lean.synthInstanceFailed): failed to synthesize instance of type class; /tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/op_b8_big.lean:22:0: error: Aborting evaluation since the expression depends on the 'sor"
+  }
+ },
+ {
+  "site": "op",
+  "ca": "nt",
+  "cb": "uw",
+  "accept": false,
+  "rescat": null,
+  "why": "none",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := w8 8 x (((41 : Nat) + (137 : UInt64))) []\n",
+  "expr": "((41 : Nat) + (137 : UInt64))",
+  "tag": "op_nt_uw",
+  "nano": {
+   "accepted": false,
+   "reason": "refused-compile"
+  },
+  "lean": {
+   "accepted": false,
+   "reason": "/tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/op_nt_uw.lean:20:48: error(lean.synthInstanceFailed): failed to synthesize instance of type class; /tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/op_nt_uw.lean:22:0: error: Aborting evaluation since the expression depends on the 'sorry"
+  }
+ },
+ {
+  "site": "op",
+  "ca": "nt",
+  "cb": "b8",
+  "accept": false,
+  "rescat": null,
+  "why": "none",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := w8 8 x (((41 : Nat) + (157 : UInt8))) []\n",
+  "expr": "((41 : Nat) + (157 : UInt8))",
+  "tag": "op_nt_b8",
+  "nano": {
+   "accepted": false,
+   "reason": "refused-compile"
+  },
+  "lean": {
+   "accepted": false,
+   "reason": "/tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/op_nt_b8.lean:20:48: error(lean.synthInstanceFailed): failed to synthesize instance of type class; /tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/op_nt_b8.lean:22:0: error: Aborting evaluation since the expression depends on the 'sorry"
+  }
+ },
+ {
+  "site": "op",
+  "ca": "nt",
+  "cb": "nt",
+  "accept": true,
+  "rescat": "nt",
+  "why": "natNd(join=nt)",
+  "src": "def on : Nat \u2192 Nat \u2192 UInt64 \u2192 UInt64 \u2192 UInt64\n  | 0, _, _, r => r\n  | i + 1, n, w, r => on i (n / 2) (w * 2) (if n % 2 == 1 then r + w else r)\ndef ofN (n : Nat) : UInt64 := on 64 n 1 0\ndef w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := w8 8 x (ofN (((41 : Nat) + (149 : Nat)))) []\n",
+  "expr": "((41 : Nat) + (149 : Nat))",
+  "tag": "op_nt_nt",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    190,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    190,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "raw": "[190, 0, 0, 0, 0, 0, 0, 0]"
+  }
+ },
+ {
+  "site": "op",
+  "ca": "nt",
+  "cb": "lit",
+  "accept": true,
+  "rescat": "nt",
+  "why": "natNd(join=nt)",
+  "src": "def on : Nat \u2192 Nat \u2192 UInt64 \u2192 UInt64 \u2192 UInt64\n  | 0, _, _, r => r\n  | i + 1, n, w, r => on i (n / 2) (w * 2) (if n % 2 == 1 then r + w else r)\ndef ofN (n : Nat) : UInt64 := on 64 n 1 0\ndef w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := w8 8 x (ofN (((41 : Nat) + 9))) []\n",
+  "expr": "((41 : Nat) + 9)",
+  "tag": "op_nt_lit",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    50,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    50,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "raw": "[50, 0, 0, 0, 0, 0, 0, 0]"
+  }
+ },
+ {
+  "site": "op",
+  "ca": "nt",
+  "cb": "big",
+  "accept": true,
+  "rescat": "nt",
+  "why": "natNd(join=nt)",
+  "src": "def on : Nat \u2192 Nat \u2192 UInt64 \u2192 UInt64 \u2192 UInt64\n  | 0, _, _, r => r\n  | i + 1, n, w, r => on i (n / 2) (w * 2) (if n % 2 == 1 then r + w else r)\ndef ofN (n : Nat) : UInt64 := on 64 n 1 0\ndef w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := w8 8 x (ofN (((41 : Nat) + 1000))) []\n",
+  "expr": "((41 : Nat) + 1000)",
+  "tag": "op_nt_big",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    17,
+    4,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    17,
+    4,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "raw": "[17, 4, 0, 0, 0, 0, 0, 0]"
+  }
+ },
+ {
+  "site": "op",
+  "ca": "lit",
+  "cb": "uw",
+  "accept": true,
+  "rescat": "uw",
+  "why": "isU-shortcut",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := w8 8 x ((5 + (137 : UInt64))) []\n",
+  "expr": "(5 + (137 : UInt64))",
+  "tag": "op_lit_uw",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    142,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    142,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "raw": "[142, 0, 0, 0, 0, 0, 0, 0]"
+  }
+ },
+ {
+  "site": "op",
+  "ca": "lit",
+  "cb": "b8",
+  "accept": true,
+  "rescat": "b8",
+  "why": "byteOp(join=b8)",
+  "src": "def m (x : List UInt8) : List UInt8 := [(5 + (157 : UInt8))]\n",
+  "expr": "(5 + (157 : UInt8))",
+  "tag": "op_lit_b8",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    162
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    162
+   ],
+   "raw": "[162]"
+  }
+ },
+ {
+  "site": "op",
+  "ca": "lit",
+  "cb": "nt",
+  "accept": true,
+  "rescat": "nt",
+  "why": "natNd(join=nt)",
+  "src": "def on : Nat \u2192 Nat \u2192 UInt64 \u2192 UInt64 \u2192 UInt64\n  | 0, _, _, r => r\n  | i + 1, n, w, r => on i (n / 2) (w * 2) (if n % 2 == 1 then r + w else r)\ndef ofN (n : Nat) : UInt64 := on 64 n 1 0\ndef w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := w8 8 x (ofN ((5 + (149 : Nat)))) []\n",
+  "expr": "(5 + (149 : Nat))",
+  "tag": "op_lit_nt",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    154,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    154,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "raw": "[154, 0, 0, 0, 0, 0, 0, 0]"
+  }
+ },
+ {
+  "site": "op",
+  "ca": "lit",
+  "cb": "lit",
+  "accept": true,
+  "rescat": "uw",
+  "why": "isU-shortcut",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := w8 8 x ((5 + 9)) []\n",
+  "expr": "(5 + 9)",
+  "tag": "op_lit_lit",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    14,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    14,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "raw": "[14, 0, 0, 0, 0, 0, 0, 0]"
+  }
+ },
+ {
+  "site": "op",
+  "ca": "lit",
+  "cb": "big",
+  "accept": true,
+  "rescat": "uw",
+  "why": "isU-shortcut",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := w8 8 x ((5 + 1000)) []\n",
+  "expr": "(5 + 1000)",
+  "tag": "op_lit_big",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    237,
+    3,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    237,
+    3,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "raw": "[237, 3, 0, 0, 0, 0, 0, 0]"
+  }
+ },
+ {
+  "site": "op",
+  "ca": "big",
+  "cb": "uw",
+  "accept": true,
+  "rescat": "uw",
+  "why": "isU-shortcut",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := w8 8 x ((300 + (137 : UInt64))) []\n",
+  "expr": "(300 + (137 : UInt64))",
+  "tag": "op_big_uw",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    181,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    181,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "raw": "[181, 1, 0, 0, 0, 0, 0, 0]"
+  }
+ },
+ {
+  "site": "op",
+  "ca": "big",
+  "cb": "b8",
+  "accept": false,
+  "rescat": null,
+  "why": "none",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := w8 8 x ((300 + (157 : UInt8))) []\n",
+  "expr": "(300 + (157 : UInt8))",
+  "tag": "op_big_b8",
+  "nano": {
+   "accepted": false,
+   "reason": "refused-compile"
+  },
+  "lean": {
+   "accepted": false,
+   "reason": "/tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/op_big_b8.lean:20:48: error(lean.synthInstanceFailed): failed to synthesize instance of type class; /tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/op_big_b8.lean:22:0: error: Aborting evaluation since the expression depends on the 'sor"
+  }
+ },
+ {
+  "site": "op",
+  "ca": "big",
+  "cb": "nt",
+  "accept": true,
+  "rescat": "nt",
+  "why": "natNd(join=nt)",
+  "src": "def on : Nat \u2192 Nat \u2192 UInt64 \u2192 UInt64 \u2192 UInt64\n  | 0, _, _, r => r\n  | i + 1, n, w, r => on i (n / 2) (w * 2) (if n % 2 == 1 then r + w else r)\ndef ofN (n : Nat) : UInt64 := on 64 n 1 0\ndef w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := w8 8 x (ofN ((300 + (149 : Nat)))) []\n",
+  "expr": "(300 + (149 : Nat))",
+  "tag": "op_big_nt",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    193,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    193,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "raw": "[193, 1, 0, 0, 0, 0, 0, 0]"
+  }
+ },
+ {
+  "site": "op",
+  "ca": "big",
+  "cb": "lit",
+  "accept": true,
+  "rescat": "uw",
+  "why": "isU-shortcut",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := w8 8 x ((300 + 9)) []\n",
+  "expr": "(300 + 9)",
+  "tag": "op_big_lit",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    53,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    53,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "raw": "[53, 1, 0, 0, 0, 0, 0, 0]"
+  }
+ },
+ {
+  "site": "op",
+  "ca": "big",
+  "cb": "big",
+  "accept": true,
+  "rescat": "uw",
+  "why": "isU-shortcut",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := w8 8 x ((300 + 1000)) []\n",
+  "expr": "(300 + 1000)",
+  "tag": "op_big_big",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    20,
+    5,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    20,
+    5,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "raw": "[20, 5, 0, 0, 0, 0, 0, 0]"
+  }
+ },
+ {
+  "site": "cmp",
+  "ca": "uw",
+  "cb": "uw",
+  "accept": true,
+  "rescat": "uw",
+  "why": "join",
+  "src": "def m (x : List UInt8) : List UInt8 := if (37 : UInt64) < (137 : UInt64) then [1] else [2]\n",
+  "expr": "if (37 : UInt64) < (137 : UInt64) then 1 else 2",
+  "tag": "cmp_uw_uw",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    1
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    1
+   ],
+   "raw": "[1]"
+  }
+ },
+ {
+  "site": "cmp",
+  "ca": "uw",
+  "cb": "b8",
+  "accept": false,
+  "rescat": null,
+  "why": "join",
+  "src": "def m (x : List UInt8) : List UInt8 := if (37 : UInt64) < (157 : UInt8) then [1] else [2]\n",
+  "expr": "if (37 : UInt64) < (157 : UInt8) then 1 else 2",
+  "tag": "cmp_uw_b8",
+  "nano": {
+   "accepted": false,
+   "reason": "refused-compile"
+  },
+  "lean": {
+   "accepted": false,
+   "reason": "/tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/cmp_uw_b8.lean:17:58: error: Type mismatch; /tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/cmp_uw_b8.lean:19:0: error: Aborting evaluation since the expression depends on the 'sorry' axiom, which can lead to runtime instability and cra"
+  }
+ },
+ {
+  "site": "cmp",
+  "ca": "uw",
+  "cb": "nt",
+  "accept": false,
+  "rescat": null,
+  "why": "join",
+  "src": "def m (x : List UInt8) : List UInt8 := if (37 : UInt64) < (149 : Nat) then [1] else [2]\n",
+  "expr": "if (37 : UInt64) < (149 : Nat) then 1 else 2",
+  "tag": "cmp_uw_nt",
+  "nano": {
+   "accepted": false,
+   "reason": "refused-compile"
+  },
+  "lean": {
+   "accepted": false,
+   "reason": "/tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/cmp_uw_nt.lean:17:58: error: Type mismatch; /tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/cmp_uw_nt.lean:19:0: error: Aborting evaluation since the expression depends on the 'sorry' axiom, which can lead to runtime instability and cra"
+  }
+ },
+ {
+  "site": "cmp",
+  "ca": "uw",
+  "cb": "lit",
+  "accept": true,
+  "rescat": "uw",
+  "why": "join",
+  "src": "def m (x : List UInt8) : List UInt8 := if (37 : UInt64) < 9 then [1] else [2]\n",
+  "expr": "if (37 : UInt64) < 9 then 1 else 2",
+  "tag": "cmp_uw_lit",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    2
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    2
+   ],
+   "raw": "[2]"
+  }
+ },
+ {
+  "site": "cmp",
+  "ca": "uw",
+  "cb": "big",
+  "accept": true,
+  "rescat": "uw",
+  "why": "join",
+  "src": "def m (x : List UInt8) : List UInt8 := if (37 : UInt64) < 1000 then [1] else [2]\n",
+  "expr": "if (37 : UInt64) < 1000 then 1 else 2",
+  "tag": "cmp_uw_big",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    1
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    1
+   ],
+   "raw": "[1]"
+  }
+ },
+ {
+  "site": "cmp",
+  "ca": "b8",
+  "cb": "uw",
+  "accept": false,
+  "rescat": null,
+  "why": "join",
+  "src": "def m (x : List UInt8) : List UInt8 := if (53 : UInt8) < (137 : UInt64) then [1] else [2]\n",
+  "expr": "if (53 : UInt8) < (137 : UInt64) then 1 else 2",
+  "tag": "cmp_b8_uw",
+  "nano": {
+   "accepted": false,
+   "reason": "refused-compile"
+  },
+  "lean": {
+   "accepted": false,
+   "reason": "/tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/cmp_b8_uw.lean:17:57: error: Type mismatch; /tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/cmp_b8_uw.lean:19:0: error: Aborting evaluation since the expression depends on the 'sorry' axiom, which can lead to runtime instability and cra"
+  }
+ },
+ {
+  "site": "cmp",
+  "ca": "b8",
+  "cb": "b8",
+  "accept": true,
+  "rescat": "b8",
+  "why": "join",
+  "src": "def m (x : List UInt8) : List UInt8 := if (53 : UInt8) < (157 : UInt8) then [1] else [2]\n",
+  "expr": "if (53 : UInt8) < (157 : UInt8) then 1 else 2",
+  "tag": "cmp_b8_b8",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    1
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    1
+   ],
+   "raw": "[1]"
+  }
+ },
+ {
+  "site": "cmp",
+  "ca": "b8",
+  "cb": "nt",
+  "accept": false,
+  "rescat": null,
+  "why": "join",
+  "src": "def m (x : List UInt8) : List UInt8 := if (53 : UInt8) < (149 : Nat) then [1] else [2]\n",
+  "expr": "if (53 : UInt8) < (149 : Nat) then 1 else 2",
+  "tag": "cmp_b8_nt",
+  "nano": {
+   "accepted": false,
+   "reason": "refused-compile"
+  },
+  "lean": {
+   "accepted": false,
+   "reason": "/tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/cmp_b8_nt.lean:17:57: error: Type mismatch; /tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/cmp_b8_nt.lean:19:0: error: Aborting evaluation since the expression depends on the 'sorry' axiom, which can lead to runtime instability and cra"
+  }
+ },
+ {
+  "site": "cmp",
+  "ca": "b8",
+  "cb": "lit",
+  "accept": true,
+  "rescat": "b8",
+  "why": "join",
+  "src": "def m (x : List UInt8) : List UInt8 := if (53 : UInt8) < 9 then [1] else [2]\n",
+  "expr": "if (53 : UInt8) < 9 then 1 else 2",
+  "tag": "cmp_b8_lit",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    2
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    2
+   ],
+   "raw": "[2]"
+  }
+ },
+ {
+  "site": "cmp",
+  "ca": "b8",
+  "cb": "big",
+  "accept": false,
+  "rescat": null,
+  "why": "join",
+  "src": "def m (x : List UInt8) : List UInt8 := if (53 : UInt8) < 1000 then [1] else [2]\n",
+  "expr": "if (53 : UInt8) < 1000 then 1 else 2",
+  "tag": "cmp_b8_big",
+  "nano": {
+   "accepted": false,
+   "reason": "refused-compile"
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    1
+   ],
+   "raw": "[1]"
+  }
+ },
+ {
+  "site": "cmp",
+  "ca": "nt",
+  "cb": "uw",
+  "accept": false,
+  "rescat": null,
+  "why": "join",
+  "src": "def m (x : List UInt8) : List UInt8 := if (41 : Nat) < (137 : UInt64) then [1] else [2]\n",
+  "expr": "if (41 : Nat) < (137 : UInt64) then 1 else 2",
+  "tag": "cmp_nt_uw",
+  "nano": {
+   "accepted": false,
+   "reason": "refused-compile"
+  },
+  "lean": {
+   "accepted": false,
+   "reason": "/tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/cmp_nt_uw.lean:17:55: error: Type mismatch; /tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/cmp_nt_uw.lean:19:0: error: Aborting evaluation since the expression depends on the 'sorry' axiom, which can lead to runtime instability and cra"
+  }
+ },
+ {
+  "site": "cmp",
+  "ca": "nt",
+  "cb": "b8",
+  "accept": false,
+  "rescat": null,
+  "why": "join",
+  "src": "def m (x : List UInt8) : List UInt8 := if (41 : Nat) < (157 : UInt8) then [1] else [2]\n",
+  "expr": "if (41 : Nat) < (157 : UInt8) then 1 else 2",
+  "tag": "cmp_nt_b8",
+  "nano": {
+   "accepted": false,
+   "reason": "refused-compile"
+  },
+  "lean": {
+   "accepted": false,
+   "reason": "/tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/cmp_nt_b8.lean:17:55: error: Type mismatch; /tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/cmp_nt_b8.lean:19:0: error: Aborting evaluation since the expression depends on the 'sorry' axiom, which can lead to runtime instability and cra"
+  }
+ },
+ {
+  "site": "cmp",
+  "ca": "nt",
+  "cb": "nt",
+  "accept": true,
+  "rescat": "nt",
+  "why": "join",
+  "src": "def m (x : List UInt8) : List UInt8 := if (41 : Nat) < (149 : Nat) then [1] else [2]\n",
+  "expr": "if (41 : Nat) < (149 : Nat) then 1 else 2",
+  "tag": "cmp_nt_nt",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    1
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    1
+   ],
+   "raw": "[1]"
+  }
+ },
+ {
+  "site": "cmp",
+  "ca": "nt",
+  "cb": "lit",
+  "accept": true,
+  "rescat": "nt",
+  "why": "join",
+  "src": "def m (x : List UInt8) : List UInt8 := if (41 : Nat) < 9 then [1] else [2]\n",
+  "expr": "if (41 : Nat) < 9 then 1 else 2",
+  "tag": "cmp_nt_lit",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    2
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    2
+   ],
+   "raw": "[2]"
+  }
+ },
+ {
+  "site": "cmp",
+  "ca": "nt",
+  "cb": "big",
+  "accept": true,
+  "rescat": "nt",
+  "why": "join",
+  "src": "def m (x : List UInt8) : List UInt8 := if (41 : Nat) < 1000 then [1] else [2]\n",
+  "expr": "if (41 : Nat) < 1000 then 1 else 2",
+  "tag": "cmp_nt_big",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    1
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    1
+   ],
+   "raw": "[1]"
+  }
+ },
+ {
+  "site": "cmp",
+  "ca": "lit",
+  "cb": "uw",
+  "accept": true,
+  "rescat": "uw",
+  "why": "join",
+  "src": "def m (x : List UInt8) : List UInt8 := if 5 < (137 : UInt64) then [1] else [2]\n",
+  "expr": "if 5 < (137 : UInt64) then 1 else 2",
+  "tag": "cmp_lit_uw",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    1
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    1
+   ],
+   "raw": "[1]"
+  }
+ },
+ {
+  "site": "cmp",
+  "ca": "lit",
+  "cb": "b8",
+  "accept": true,
+  "rescat": "b8",
+  "why": "join",
+  "src": "def m (x : List UInt8) : List UInt8 := if 5 < (157 : UInt8) then [1] else [2]\n",
+  "expr": "if 5 < (157 : UInt8) then 1 else 2",
+  "tag": "cmp_lit_b8",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    1
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    1
+   ],
+   "raw": "[1]"
+  }
+ },
+ {
+  "site": "cmp",
+  "ca": "lit",
+  "cb": "nt",
+  "accept": true,
+  "rescat": "nt",
+  "why": "join",
+  "src": "def m (x : List UInt8) : List UInt8 := if 5 < (149 : Nat) then [1] else [2]\n",
+  "expr": "if 5 < (149 : Nat) then 1 else 2",
+  "tag": "cmp_lit_nt",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    1
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    1
+   ],
+   "raw": "[1]"
+  }
+ },
+ {
+  "site": "cmp",
+  "ca": "lit",
+  "cb": "lit",
+  "accept": true,
+  "rescat": "lit",
+  "why": "join",
+  "src": "def m (x : List UInt8) : List UInt8 := if 5 < 9 then [1] else [2]\n",
+  "expr": "if 5 < 9 then 1 else 2",
+  "tag": "cmp_lit_lit",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    1
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    1
+   ],
+   "raw": "[1]"
+  }
+ },
+ {
+  "site": "cmp",
+  "ca": "lit",
+  "cb": "big",
+  "accept": true,
+  "rescat": "big",
+  "why": "join",
+  "src": "def m (x : List UInt8) : List UInt8 := if 5 < 1000 then [1] else [2]\n",
+  "expr": "if 5 < 1000 then 1 else 2",
+  "tag": "cmp_lit_big",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    1
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    1
+   ],
+   "raw": "[1]"
+  }
+ },
+ {
+  "site": "cmp",
+  "ca": "big",
+  "cb": "uw",
+  "accept": true,
+  "rescat": "uw",
+  "why": "join",
+  "src": "def m (x : List UInt8) : List UInt8 := if 300 < (137 : UInt64) then [1] else [2]\n",
+  "expr": "if 300 < (137 : UInt64) then 1 else 2",
+  "tag": "cmp_big_uw",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    2
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    2
+   ],
+   "raw": "[2]"
+  }
+ },
+ {
+  "site": "cmp",
+  "ca": "big",
+  "cb": "b8",
+  "accept": false,
+  "rescat": null,
+  "why": "join",
+  "src": "def m (x : List UInt8) : List UInt8 := if 300 < (157 : UInt8) then [1] else [2]\n",
+  "expr": "if 300 < (157 : UInt8) then 1 else 2",
+  "tag": "cmp_big_b8",
+  "nano": {
+   "accepted": false,
+   "reason": "refused-compile"
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    1
+   ],
+   "raw": "[1]"
+  }
+ },
+ {
+  "site": "cmp",
+  "ca": "big",
+  "cb": "nt",
+  "accept": true,
+  "rescat": "nt",
+  "why": "join",
+  "src": "def m (x : List UInt8) : List UInt8 := if 300 < (149 : Nat) then [1] else [2]\n",
+  "expr": "if 300 < (149 : Nat) then 1 else 2",
+  "tag": "cmp_big_nt",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    2
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    2
+   ],
+   "raw": "[2]"
+  }
+ },
+ {
+  "site": "cmp",
+  "ca": "big",
+  "cb": "lit",
+  "accept": true,
+  "rescat": "big",
+  "why": "join",
+  "src": "def m (x : List UInt8) : List UInt8 := if 300 < 9 then [1] else [2]\n",
+  "expr": "if 300 < 9 then 1 else 2",
+  "tag": "cmp_big_lit",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    2
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    2
+   ],
+   "raw": "[2]"
+  }
+ },
+ {
+  "site": "cmp",
+  "ca": "big",
+  "cb": "big",
+  "accept": true,
+  "rescat": "big",
+  "why": "join",
+  "src": "def m (x : List UInt8) : List UInt8 := if 300 < 1000 then [1] else [2]\n",
+  "expr": "if 300 < 1000 then 1 else 2",
+  "tag": "cmp_big_big",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    1
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    1
+   ],
+   "raw": "[1]"
+  }
+ },
+ {
+  "site": "ite",
+  "ca": "uw",
+  "cb": "uw",
+  "accept": true,
+  "rescat": "uw",
+  "why": "join",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := w8 8 x (if (0 : UInt64) < 1 then (37 : UInt64) else (137 : UInt64)) []\n",
+  "expr": "if (0 : UInt64) < 1 then (37 : UInt64) else (137 : UInt64)",
+  "tag": "ite_uw_uw",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    37,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    37,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "raw": "[37, 0, 0, 0, 0, 0, 0, 0]"
+  }
+ },
+ {
+  "site": "ite",
+  "ca": "uw",
+  "cb": "b8",
+  "accept": false,
+  "rescat": null,
+  "why": "join",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := (let _r := if (0 : UInt64) < 1 then (37 : UInt64) else (157 : UInt8); w8 8 x (0 : UInt64) [])\n",
+  "expr": "if (0 : UInt64) < 1 then (37 : UInt64) else (157 : UInt8)",
+  "tag": "ite_uw_b8",
+  "nano": {
+   "accepted": false,
+   "reason": "refused-compile"
+  },
+  "lean": {
+   "accepted": false,
+   "reason": "/tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/ite_uw_b8.lean:20:94: error: Application type mismatch: The argument; /tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/ite_uw_b8.lean:22:0: error: Aborting evaluation since the expression depends on the 'sorry' axiom, which can lead to r"
+  }
+ },
+ {
+  "site": "ite",
+  "ca": "uw",
+  "cb": "nt",
+  "accept": false,
+  "rescat": null,
+  "why": "join",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := (let _r := if (0 : UInt64) < 1 then (37 : UInt64) else (149 : Nat); w8 8 x (0 : UInt64) [])\n",
+  "expr": "if (0 : UInt64) < 1 then (37 : UInt64) else (149 : Nat)",
+  "tag": "ite_uw_nt",
+  "nano": {
+   "accepted": false,
+   "reason": "refused-compile"
+  },
+  "lean": {
+   "accepted": false,
+   "reason": "/tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/ite_uw_nt.lean:20:94: error: Application type mismatch: The argument; /tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/ite_uw_nt.lean:22:0: error: Aborting evaluation since the expression depends on the 'sorry' axiom, which can lead to r"
+  }
+ },
+ {
+  "site": "ite",
+  "ca": "uw",
+  "cb": "lit",
+  "accept": true,
+  "rescat": "uw",
+  "why": "join",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := w8 8 x (if (0 : UInt64) < 1 then (37 : UInt64) else 9) []\n",
+  "expr": "if (0 : UInt64) < 1 then (37 : UInt64) else 9",
+  "tag": "ite_uw_lit",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    37,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    37,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "raw": "[37, 0, 0, 0, 0, 0, 0, 0]"
+  }
+ },
+ {
+  "site": "ite",
+  "ca": "uw",
+  "cb": "big",
+  "accept": true,
+  "rescat": "uw",
+  "why": "join",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := w8 8 x (if (0 : UInt64) < 1 then (37 : UInt64) else 1000) []\n",
+  "expr": "if (0 : UInt64) < 1 then (37 : UInt64) else 1000",
+  "tag": "ite_uw_big",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    37,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    37,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "raw": "[37, 0, 0, 0, 0, 0, 0, 0]"
+  }
+ },
+ {
+  "site": "ite",
+  "ca": "b8",
+  "cb": "uw",
+  "accept": false,
+  "rescat": null,
+  "why": "join",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := (let _r := if (0 : UInt64) < 1 then (53 : UInt8) else (137 : UInt64); w8 8 x (0 : UInt64) [])\n",
+  "expr": "if (0 : UInt64) < 1 then (53 : UInt8) else (137 : UInt64)",
+  "tag": "ite_b8_uw",
+  "nano": {
+   "accepted": false,
+   "reason": "refused-compile"
+  },
+  "lean": {
+   "accepted": false,
+   "reason": "/tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/ite_b8_uw.lean:20:93: error: Application type mismatch: The argument; /tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/ite_b8_uw.lean:22:0: error: Aborting evaluation since the expression depends on the 'sorry' axiom, which can lead to r"
+  }
+ },
+ {
+  "site": "ite",
+  "ca": "b8",
+  "cb": "b8",
+  "accept": true,
+  "rescat": "b8",
+  "why": "join",
+  "src": "def m (x : List UInt8) : List UInt8 := [(if (0 : UInt64) < 1 then (53 : UInt8) else (157 : UInt8))]\n",
+  "expr": "if (0 : UInt64) < 1 then (53 : UInt8) else (157 : UInt8)",
+  "tag": "ite_b8_b8",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    53
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    53
+   ],
+   "raw": "[53]"
+  }
+ },
+ {
+  "site": "ite",
+  "ca": "b8",
+  "cb": "nt",
+  "accept": false,
+  "rescat": null,
+  "why": "join",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := (let _r := if (0 : UInt64) < 1 then (53 : UInt8) else (149 : Nat); w8 8 x (0 : UInt64) [])\n",
+  "expr": "if (0 : UInt64) < 1 then (53 : UInt8) else (149 : Nat)",
+  "tag": "ite_b8_nt",
+  "nano": {
+   "accepted": false,
+   "reason": "refused-compile"
+  },
+  "lean": {
+   "accepted": false,
+   "reason": "/tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/ite_b8_nt.lean:20:93: error: Application type mismatch: The argument; /tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/ite_b8_nt.lean:22:0: error: Aborting evaluation since the expression depends on the 'sorry' axiom, which can lead to r"
+  }
+ },
+ {
+  "site": "ite",
+  "ca": "b8",
+  "cb": "lit",
+  "accept": true,
+  "rescat": "b8",
+  "why": "join",
+  "src": "def m (x : List UInt8) : List UInt8 := [(if (0 : UInt64) < 1 then (53 : UInt8) else 9)]\n",
+  "expr": "if (0 : UInt64) < 1 then (53 : UInt8) else 9",
+  "tag": "ite_b8_lit",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    53
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    53
+   ],
+   "raw": "[53]"
+  }
+ },
+ {
+  "site": "ite",
+  "ca": "b8",
+  "cb": "big",
+  "accept": false,
+  "rescat": null,
+  "why": "join",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := (let _r := if (0 : UInt64) < 1 then (53 : UInt8) else 1000; w8 8 x (0 : UInt64) [])\n",
+  "expr": "if (0 : UInt64) < 1 then (53 : UInt8) else 1000",
+  "tag": "ite_b8_big",
+  "nano": {
+   "accepted": false,
+   "reason": "refused-compile"
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "raw": "[0, 0, 0, 0, 0, 0, 0, 0]"
+  }
+ },
+ {
+  "site": "ite",
+  "ca": "nt",
+  "cb": "uw",
+  "accept": false,
+  "rescat": null,
+  "why": "join",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := (let _r := if (0 : UInt64) < 1 then (41 : Nat) else (137 : UInt64); w8 8 x (0 : UInt64) [])\n",
+  "expr": "if (0 : UInt64) < 1 then (41 : Nat) else (137 : UInt64)",
+  "tag": "ite_nt_uw",
+  "nano": {
+   "accepted": false,
+   "reason": "refused-compile"
+  },
+  "lean": {
+   "accepted": false,
+   "reason": "/tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/ite_nt_uw.lean:20:91: error: Application type mismatch: The argument; /tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/ite_nt_uw.lean:22:0: error: Aborting evaluation since the expression depends on the 'sorry' axiom, which can lead to r"
+  }
+ },
+ {
+  "site": "ite",
+  "ca": "nt",
+  "cb": "b8",
+  "accept": false,
+  "rescat": null,
+  "why": "join",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := (let _r := if (0 : UInt64) < 1 then (41 : Nat) else (157 : UInt8); w8 8 x (0 : UInt64) [])\n",
+  "expr": "if (0 : UInt64) < 1 then (41 : Nat) else (157 : UInt8)",
+  "tag": "ite_nt_b8",
+  "nano": {
+   "accepted": false,
+   "reason": "refused-compile"
+  },
+  "lean": {
+   "accepted": false,
+   "reason": "/tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/ite_nt_b8.lean:20:91: error: Application type mismatch: The argument; /tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/ite_nt_b8.lean:22:0: error: Aborting evaluation since the expression depends on the 'sorry' axiom, which can lead to r"
+  }
+ },
+ {
+  "site": "ite",
+  "ca": "nt",
+  "cb": "nt",
+  "accept": true,
+  "rescat": "nt",
+  "why": "join",
+  "src": "def on : Nat \u2192 Nat \u2192 UInt64 \u2192 UInt64 \u2192 UInt64\n  | 0, _, _, r => r\n  | i + 1, n, w, r => on i (n / 2) (w * 2) (if n % 2 == 1 then r + w else r)\ndef ofN (n : Nat) : UInt64 := on 64 n 1 0\ndef w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := w8 8 x (ofN (if (0 : UInt64) < 1 then (41 : Nat) else (149 : Nat))) []\n",
+  "expr": "if (0 : UInt64) < 1 then (41 : Nat) else (149 : Nat)",
+  "tag": "ite_nt_nt",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    41,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    41,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "raw": "[41, 0, 0, 0, 0, 0, 0, 0]"
+  }
+ },
+ {
+  "site": "ite",
+  "ca": "nt",
+  "cb": "lit",
+  "accept": true,
+  "rescat": "nt",
+  "why": "join",
+  "src": "def on : Nat \u2192 Nat \u2192 UInt64 \u2192 UInt64 \u2192 UInt64\n  | 0, _, _, r => r\n  | i + 1, n, w, r => on i (n / 2) (w * 2) (if n % 2 == 1 then r + w else r)\ndef ofN (n : Nat) : UInt64 := on 64 n 1 0\ndef w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := w8 8 x (ofN (if (0 : UInt64) < 1 then (41 : Nat) else 9)) []\n",
+  "expr": "if (0 : UInt64) < 1 then (41 : Nat) else 9",
+  "tag": "ite_nt_lit",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    41,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    41,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "raw": "[41, 0, 0, 0, 0, 0, 0, 0]"
+  }
+ },
+ {
+  "site": "ite",
+  "ca": "nt",
+  "cb": "big",
+  "accept": true,
+  "rescat": "nt",
+  "why": "join",
+  "src": "def on : Nat \u2192 Nat \u2192 UInt64 \u2192 UInt64 \u2192 UInt64\n  | 0, _, _, r => r\n  | i + 1, n, w, r => on i (n / 2) (w * 2) (if n % 2 == 1 then r + w else r)\ndef ofN (n : Nat) : UInt64 := on 64 n 1 0\ndef w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := w8 8 x (ofN (if (0 : UInt64) < 1 then (41 : Nat) else 1000)) []\n",
+  "expr": "if (0 : UInt64) < 1 then (41 : Nat) else 1000",
+  "tag": "ite_nt_big",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    41,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    41,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "raw": "[41, 0, 0, 0, 0, 0, 0, 0]"
+  }
+ },
+ {
+  "site": "ite",
+  "ca": "lit",
+  "cb": "uw",
+  "accept": true,
+  "rescat": "uw",
+  "why": "join",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := w8 8 x (if (0 : UInt64) < 1 then 5 else (137 : UInt64)) []\n",
+  "expr": "if (0 : UInt64) < 1 then 5 else (137 : UInt64)",
+  "tag": "ite_lit_uw",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    5,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    5,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "raw": "[5, 0, 0, 0, 0, 0, 0, 0]"
+  }
+ },
+ {
+  "site": "ite",
+  "ca": "lit",
+  "cb": "b8",
+  "accept": true,
+  "rescat": "b8",
+  "why": "join",
+  "src": "def m (x : List UInt8) : List UInt8 := [(if (0 : UInt64) < 1 then 5 else (157 : UInt8))]\n",
+  "expr": "if (0 : UInt64) < 1 then 5 else (157 : UInt8)",
+  "tag": "ite_lit_b8",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    5
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    5
+   ],
+   "raw": "[5]"
+  }
+ },
+ {
+  "site": "ite",
+  "ca": "lit",
+  "cb": "nt",
+  "accept": true,
+  "rescat": "nt",
+  "why": "join",
+  "src": "def on : Nat \u2192 Nat \u2192 UInt64 \u2192 UInt64 \u2192 UInt64\n  | 0, _, _, r => r\n  | i + 1, n, w, r => on i (n / 2) (w * 2) (if n % 2 == 1 then r + w else r)\ndef ofN (n : Nat) : UInt64 := on 64 n 1 0\ndef w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := w8 8 x (ofN (if (0 : UInt64) < 1 then 5 else (149 : Nat))) []\n",
+  "expr": "if (0 : UInt64) < 1 then 5 else (149 : Nat)",
+  "tag": "ite_lit_nt",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    5,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    5,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "raw": "[5, 0, 0, 0, 0, 0, 0, 0]"
+  }
+ },
+ {
+  "site": "ite",
+  "ca": "lit",
+  "cb": "lit",
+  "accept": true,
+  "rescat": "lit",
+  "why": "join",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := w8 8 x (if (0 : UInt64) < 1 then 5 else 9) []\n",
+  "expr": "if (0 : UInt64) < 1 then 5 else 9",
+  "tag": "ite_lit_lit",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    5,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    5,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "raw": "[5, 0, 0, 0, 0, 0, 0, 0]"
+  }
+ },
+ {
+  "site": "ite",
+  "ca": "lit",
+  "cb": "big",
+  "accept": true,
+  "rescat": "big",
+  "why": "join",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := w8 8 x (if (0 : UInt64) < 1 then 5 else 1000) []\n",
+  "expr": "if (0 : UInt64) < 1 then 5 else 1000",
+  "tag": "ite_lit_big",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    5,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    5,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "raw": "[5, 0, 0, 0, 0, 0, 0, 0]"
+  }
+ },
+ {
+  "site": "ite",
+  "ca": "big",
+  "cb": "uw",
+  "accept": true,
+  "rescat": "uw",
+  "why": "join",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := w8 8 x (if (0 : UInt64) < 1 then 300 else (137 : UInt64)) []\n",
+  "expr": "if (0 : UInt64) < 1 then 300 else (137 : UInt64)",
+  "tag": "ite_big_uw",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    44,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    44,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "raw": "[44, 1, 0, 0, 0, 0, 0, 0]"
+  }
+ },
+ {
+  "site": "ite",
+  "ca": "big",
+  "cb": "b8",
+  "accept": false,
+  "rescat": null,
+  "why": "join",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := (let _r := if (0 : UInt64) < 1 then 300 else (157 : UInt8); w8 8 x (0 : UInt64) [])\n",
+  "expr": "if (0 : UInt64) < 1 then 300 else (157 : UInt8)",
+  "tag": "ite_big_b8",
+  "nano": {
+   "accepted": false,
+   "reason": "refused-compile"
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "raw": "[0, 0, 0, 0, 0, 0, 0, 0]"
+  }
+ },
+ {
+  "site": "ite",
+  "ca": "big",
+  "cb": "nt",
+  "accept": true,
+  "rescat": "nt",
+  "why": "join",
+  "src": "def on : Nat \u2192 Nat \u2192 UInt64 \u2192 UInt64 \u2192 UInt64\n  | 0, _, _, r => r\n  | i + 1, n, w, r => on i (n / 2) (w * 2) (if n % 2 == 1 then r + w else r)\ndef ofN (n : Nat) : UInt64 := on 64 n 1 0\ndef w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := w8 8 x (ofN (if (0 : UInt64) < 1 then 300 else (149 : Nat))) []\n",
+  "expr": "if (0 : UInt64) < 1 then 300 else (149 : Nat)",
+  "tag": "ite_big_nt",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    44,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    44,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "raw": "[44, 1, 0, 0, 0, 0, 0, 0]"
+  }
+ },
+ {
+  "site": "ite",
+  "ca": "big",
+  "cb": "lit",
+  "accept": true,
+  "rescat": "big",
+  "why": "join",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := w8 8 x (if (0 : UInt64) < 1 then 300 else 9) []\n",
+  "expr": "if (0 : UInt64) < 1 then 300 else 9",
+  "tag": "ite_big_lit",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    44,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    44,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "raw": "[44, 1, 0, 0, 0, 0, 0, 0]"
+  }
+ },
+ {
+  "site": "ite",
+  "ca": "big",
+  "cb": "big",
+  "accept": true,
+  "rescat": "big",
+  "why": "join",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := w8 8 x (if (0 : UInt64) < 1 then 300 else 1000) []\n",
+  "expr": "if (0 : UInt64) < 1 then 300 else 1000",
+  "tag": "ite_big_big",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    44,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    44,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "raw": "[44, 1, 0, 0, 0, 0, 0, 0]"
+  }
+ },
+ {
+  "site": "ite",
+  "ca": "uw",
+  "cb": "uw",
+  "accept": true,
+  "rescat": "uw",
+  "why": "join",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := w8 8 x (if (1 : UInt64) < 0 then (37 : UInt64) else (137 : UInt64)) []\n",
+  "expr": "if (1 : UInt64) < 0 then (37 : UInt64) else (137 : UInt64)",
+  "tag": "ite_else_uw_uw",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    137,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    137,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "raw": "[137, 0, 0, 0, 0, 0, 0, 0]"
+  }
+ },
+ {
+  "site": "ite",
+  "ca": "uw",
+  "cb": "b8",
+  "accept": false,
+  "rescat": null,
+  "why": "join",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := (let _r := if (1 : UInt64) < 0 then (37 : UInt64) else (157 : UInt8); w8 8 x (0 : UInt64) [])\n",
+  "expr": "if (1 : UInt64) < 0 then (37 : UInt64) else (157 : UInt8)",
+  "tag": "ite_else_uw_b8",
+  "nano": {
+   "accepted": false,
+   "reason": "refused-compile"
+  },
+  "lean": {
+   "accepted": false,
+   "reason": "/tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/ite_else_uw_b8.lean:20:94: error: Application type mismatch: The argument; /tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/ite_else_uw_b8.lean:22:0: error: Aborting evaluation since the expression depends on the 'sorry' axiom, which can"
+  }
+ },
+ {
+  "site": "ite",
+  "ca": "uw",
+  "cb": "nt",
+  "accept": false,
+  "rescat": null,
+  "why": "join",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := (let _r := if (1 : UInt64) < 0 then (37 : UInt64) else (149 : Nat); w8 8 x (0 : UInt64) [])\n",
+  "expr": "if (1 : UInt64) < 0 then (37 : UInt64) else (149 : Nat)",
+  "tag": "ite_else_uw_nt",
+  "nano": {
+   "accepted": false,
+   "reason": "refused-compile"
+  },
+  "lean": {
+   "accepted": false,
+   "reason": "/tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/ite_else_uw_nt.lean:20:94: error: Application type mismatch: The argument; /tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/ite_else_uw_nt.lean:22:0: error: Aborting evaluation since the expression depends on the 'sorry' axiom, which can"
+  }
+ },
+ {
+  "site": "ite",
+  "ca": "uw",
+  "cb": "lit",
+  "accept": true,
+  "rescat": "uw",
+  "why": "join",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := w8 8 x (if (1 : UInt64) < 0 then (37 : UInt64) else 9) []\n",
+  "expr": "if (1 : UInt64) < 0 then (37 : UInt64) else 9",
+  "tag": "ite_else_uw_lit",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    9,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    9,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "raw": "[9, 0, 0, 0, 0, 0, 0, 0]"
+  }
+ },
+ {
+  "site": "ite",
+  "ca": "uw",
+  "cb": "big",
+  "accept": true,
+  "rescat": "uw",
+  "why": "join",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := w8 8 x (if (1 : UInt64) < 0 then (37 : UInt64) else 1000) []\n",
+  "expr": "if (1 : UInt64) < 0 then (37 : UInt64) else 1000",
+  "tag": "ite_else_uw_big",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    232,
+    3,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    232,
+    3,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "raw": "[232, 3, 0, 0, 0, 0, 0, 0]"
+  }
+ },
+ {
+  "site": "ite",
+  "ca": "b8",
+  "cb": "uw",
+  "accept": false,
+  "rescat": null,
+  "why": "join",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := (let _r := if (1 : UInt64) < 0 then (53 : UInt8) else (137 : UInt64); w8 8 x (0 : UInt64) [])\n",
+  "expr": "if (1 : UInt64) < 0 then (53 : UInt8) else (137 : UInt64)",
+  "tag": "ite_else_b8_uw",
+  "nano": {
+   "accepted": false,
+   "reason": "refused-compile"
+  },
+  "lean": {
+   "accepted": false,
+   "reason": "/tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/ite_else_b8_uw.lean:20:93: error: Application type mismatch: The argument; /tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/ite_else_b8_uw.lean:22:0: error: Aborting evaluation since the expression depends on the 'sorry' axiom, which can"
+  }
+ },
+ {
+  "site": "ite",
+  "ca": "b8",
+  "cb": "b8",
+  "accept": true,
+  "rescat": "b8",
+  "why": "join",
+  "src": "def m (x : List UInt8) : List UInt8 := [(if (1 : UInt64) < 0 then (53 : UInt8) else (157 : UInt8))]\n",
+  "expr": "if (1 : UInt64) < 0 then (53 : UInt8) else (157 : UInt8)",
+  "tag": "ite_else_b8_b8",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    157
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    157
+   ],
+   "raw": "[157]"
+  }
+ },
+ {
+  "site": "ite",
+  "ca": "b8",
+  "cb": "nt",
+  "accept": false,
+  "rescat": null,
+  "why": "join",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := (let _r := if (1 : UInt64) < 0 then (53 : UInt8) else (149 : Nat); w8 8 x (0 : UInt64) [])\n",
+  "expr": "if (1 : UInt64) < 0 then (53 : UInt8) else (149 : Nat)",
+  "tag": "ite_else_b8_nt",
+  "nano": {
+   "accepted": false,
+   "reason": "refused-compile"
+  },
+  "lean": {
+   "accepted": false,
+   "reason": "/tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/ite_else_b8_nt.lean:20:93: error: Application type mismatch: The argument; /tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/ite_else_b8_nt.lean:22:0: error: Aborting evaluation since the expression depends on the 'sorry' axiom, which can"
+  }
+ },
+ {
+  "site": "ite",
+  "ca": "b8",
+  "cb": "lit",
+  "accept": true,
+  "rescat": "b8",
+  "why": "join",
+  "src": "def m (x : List UInt8) : List UInt8 := [(if (1 : UInt64) < 0 then (53 : UInt8) else 9)]\n",
+  "expr": "if (1 : UInt64) < 0 then (53 : UInt8) else 9",
+  "tag": "ite_else_b8_lit",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    9
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    9
+   ],
+   "raw": "[9]"
+  }
+ },
+ {
+  "site": "ite",
+  "ca": "b8",
+  "cb": "big",
+  "accept": false,
+  "rescat": null,
+  "why": "join",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := (let _r := if (1 : UInt64) < 0 then (53 : UInt8) else 1000; w8 8 x (0 : UInt64) [])\n",
+  "expr": "if (1 : UInt64) < 0 then (53 : UInt8) else 1000",
+  "tag": "ite_else_b8_big",
+  "nano": {
+   "accepted": false,
+   "reason": "refused-compile"
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "raw": "[0, 0, 0, 0, 0, 0, 0, 0]"
+  }
+ },
+ {
+  "site": "ite",
+  "ca": "nt",
+  "cb": "uw",
+  "accept": false,
+  "rescat": null,
+  "why": "join",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := (let _r := if (1 : UInt64) < 0 then (41 : Nat) else (137 : UInt64); w8 8 x (0 : UInt64) [])\n",
+  "expr": "if (1 : UInt64) < 0 then (41 : Nat) else (137 : UInt64)",
+  "tag": "ite_else_nt_uw",
+  "nano": {
+   "accepted": false,
+   "reason": "refused-compile"
+  },
+  "lean": {
+   "accepted": false,
+   "reason": "/tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/ite_else_nt_uw.lean:20:91: error: Application type mismatch: The argument; /tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/ite_else_nt_uw.lean:22:0: error: Aborting evaluation since the expression depends on the 'sorry' axiom, which can"
+  }
+ },
+ {
+  "site": "ite",
+  "ca": "nt",
+  "cb": "b8",
+  "accept": false,
+  "rescat": null,
+  "why": "join",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := (let _r := if (1 : UInt64) < 0 then (41 : Nat) else (157 : UInt8); w8 8 x (0 : UInt64) [])\n",
+  "expr": "if (1 : UInt64) < 0 then (41 : Nat) else (157 : UInt8)",
+  "tag": "ite_else_nt_b8",
+  "nano": {
+   "accepted": false,
+   "reason": "refused-compile"
+  },
+  "lean": {
+   "accepted": false,
+   "reason": "/tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/ite_else_nt_b8.lean:20:91: error: Application type mismatch: The argument; /tmp/claude-0/s/768440520462/scratchpad/join_audit/lean/ite_else_nt_b8.lean:22:0: error: Aborting evaluation since the expression depends on the 'sorry' axiom, which can"
+  }
+ },
+ {
+  "site": "ite",
+  "ca": "nt",
+  "cb": "nt",
+  "accept": true,
+  "rescat": "nt",
+  "why": "join",
+  "src": "def on : Nat \u2192 Nat \u2192 UInt64 \u2192 UInt64 \u2192 UInt64\n  | 0, _, _, r => r\n  | i + 1, n, w, r => on i (n / 2) (w * 2) (if n % 2 == 1 then r + w else r)\ndef ofN (n : Nat) : UInt64 := on 64 n 1 0\ndef w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := w8 8 x (ofN (if (1 : UInt64) < 0 then (41 : Nat) else (149 : Nat))) []\n",
+  "expr": "if (1 : UInt64) < 0 then (41 : Nat) else (149 : Nat)",
+  "tag": "ite_else_nt_nt",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    149,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    149,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "raw": "[149, 0, 0, 0, 0, 0, 0, 0]"
+  }
+ },
+ {
+  "site": "ite",
+  "ca": "nt",
+  "cb": "lit",
+  "accept": true,
+  "rescat": "nt",
+  "why": "join",
+  "src": "def on : Nat \u2192 Nat \u2192 UInt64 \u2192 UInt64 \u2192 UInt64\n  | 0, _, _, r => r\n  | i + 1, n, w, r => on i (n / 2) (w * 2) (if n % 2 == 1 then r + w else r)\ndef ofN (n : Nat) : UInt64 := on 64 n 1 0\ndef w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := w8 8 x (ofN (if (1 : UInt64) < 0 then (41 : Nat) else 9)) []\n",
+  "expr": "if (1 : UInt64) < 0 then (41 : Nat) else 9",
+  "tag": "ite_else_nt_lit",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    9,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    9,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "raw": "[9, 0, 0, 0, 0, 0, 0, 0]"
+  }
+ },
+ {
+  "site": "ite",
+  "ca": "nt",
+  "cb": "big",
+  "accept": true,
+  "rescat": "nt",
+  "why": "join",
+  "src": "def on : Nat \u2192 Nat \u2192 UInt64 \u2192 UInt64 \u2192 UInt64\n  | 0, _, _, r => r\n  | i + 1, n, w, r => on i (n / 2) (w * 2) (if n % 2 == 1 then r + w else r)\ndef ofN (n : Nat) : UInt64 := on 64 n 1 0\ndef w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := w8 8 x (ofN (if (1 : UInt64) < 0 then (41 : Nat) else 1000)) []\n",
+  "expr": "if (1 : UInt64) < 0 then (41 : Nat) else 1000",
+  "tag": "ite_else_nt_big",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    232,
+    3,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    232,
+    3,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "raw": "[232, 3, 0, 0, 0, 0, 0, 0]"
+  }
+ },
+ {
+  "site": "ite",
+  "ca": "lit",
+  "cb": "uw",
+  "accept": true,
+  "rescat": "uw",
+  "why": "join",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := w8 8 x (if (1 : UInt64) < 0 then 5 else (137 : UInt64)) []\n",
+  "expr": "if (1 : UInt64) < 0 then 5 else (137 : UInt64)",
+  "tag": "ite_else_lit_uw",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    137,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    137,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "raw": "[137, 0, 0, 0, 0, 0, 0, 0]"
+  }
+ },
+ {
+  "site": "ite",
+  "ca": "lit",
+  "cb": "b8",
+  "accept": true,
+  "rescat": "b8",
+  "why": "join",
+  "src": "def m (x : List UInt8) : List UInt8 := [(if (1 : UInt64) < 0 then 5 else (157 : UInt8))]\n",
+  "expr": "if (1 : UInt64) < 0 then 5 else (157 : UInt8)",
+  "tag": "ite_else_lit_b8",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    157
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    157
+   ],
+   "raw": "[157]"
+  }
+ },
+ {
+  "site": "ite",
+  "ca": "lit",
+  "cb": "nt",
+  "accept": true,
+  "rescat": "nt",
+  "why": "join",
+  "src": "def on : Nat \u2192 Nat \u2192 UInt64 \u2192 UInt64 \u2192 UInt64\n  | 0, _, _, r => r\n  | i + 1, n, w, r => on i (n / 2) (w * 2) (if n % 2 == 1 then r + w else r)\ndef ofN (n : Nat) : UInt64 := on 64 n 1 0\ndef w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := w8 8 x (ofN (if (1 : UInt64) < 0 then 5 else (149 : Nat))) []\n",
+  "expr": "if (1 : UInt64) < 0 then 5 else (149 : Nat)",
+  "tag": "ite_else_lit_nt",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    149,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    149,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "raw": "[149, 0, 0, 0, 0, 0, 0, 0]"
+  }
+ },
+ {
+  "site": "ite",
+  "ca": "lit",
+  "cb": "lit",
+  "accept": true,
+  "rescat": "lit",
+  "why": "join",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := w8 8 x (if (1 : UInt64) < 0 then 5 else 9) []\n",
+  "expr": "if (1 : UInt64) < 0 then 5 else 9",
+  "tag": "ite_else_lit_lit",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    9,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    9,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "raw": "[9, 0, 0, 0, 0, 0, 0, 0]"
+  }
+ },
+ {
+  "site": "ite",
+  "ca": "lit",
+  "cb": "big",
+  "accept": true,
+  "rescat": "big",
+  "why": "join",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := w8 8 x (if (1 : UInt64) < 0 then 5 else 1000) []\n",
+  "expr": "if (1 : UInt64) < 0 then 5 else 1000",
+  "tag": "ite_else_lit_big",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    232,
+    3,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    232,
+    3,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "raw": "[232, 3, 0, 0, 0, 0, 0, 0]"
+  }
+ },
+ {
+  "site": "ite",
+  "ca": "big",
+  "cb": "uw",
+  "accept": true,
+  "rescat": "uw",
+  "why": "join",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := w8 8 x (if (1 : UInt64) < 0 then 300 else (137 : UInt64)) []\n",
+  "expr": "if (1 : UInt64) < 0 then 300 else (137 : UInt64)",
+  "tag": "ite_else_big_uw",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    137,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    137,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "raw": "[137, 0, 0, 0, 0, 0, 0, 0]"
+  }
+ },
+ {
+  "site": "ite",
+  "ca": "big",
+  "cb": "b8",
+  "accept": false,
+  "rescat": null,
+  "why": "join",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := (let _r := if (1 : UInt64) < 0 then 300 else (157 : UInt8); w8 8 x (0 : UInt64) [])\n",
+  "expr": "if (1 : UInt64) < 0 then 300 else (157 : UInt8)",
+  "tag": "ite_else_big_b8",
+  "nano": {
+   "accepted": false,
+   "reason": "refused-compile"
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "raw": "[0, 0, 0, 0, 0, 0, 0, 0]"
+  }
+ },
+ {
+  "site": "ite",
+  "ca": "big",
+  "cb": "nt",
+  "accept": true,
+  "rescat": "nt",
+  "why": "join",
+  "src": "def on : Nat \u2192 Nat \u2192 UInt64 \u2192 UInt64 \u2192 UInt64\n  | 0, _, _, r => r\n  | i + 1, n, w, r => on i (n / 2) (w * 2) (if n % 2 == 1 then r + w else r)\ndef ofN (n : Nat) : UInt64 := on 64 n 1 0\ndef w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := w8 8 x (ofN (if (1 : UInt64) < 0 then 300 else (149 : Nat))) []\n",
+  "expr": "if (1 : UInt64) < 0 then 300 else (149 : Nat)",
+  "tag": "ite_else_big_nt",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    149,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    149,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "raw": "[149, 0, 0, 0, 0, 0, 0, 0]"
+  }
+ },
+ {
+  "site": "ite",
+  "ca": "big",
+  "cb": "lit",
+  "accept": true,
+  "rescat": "big",
+  "why": "join",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := w8 8 x (if (1 : UInt64) < 0 then 300 else 9) []\n",
+  "expr": "if (1 : UInt64) < 0 then 300 else 9",
+  "tag": "ite_else_big_lit",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    9,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    9,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "raw": "[9, 0, 0, 0, 0, 0, 0, 0]"
+  }
+ },
+ {
+  "site": "ite",
+  "ca": "big",
+  "cb": "big",
+  "accept": true,
+  "rescat": "big",
+  "why": "join",
+  "src": "def w8 : Nat \u2192 List UInt8 \u2192 UInt64 \u2192 List UInt8 \u2192 List UInt8\n  | 0, x, v, o => o\n  | n + 1, x, v, o => w8 n x (v >>> 8) (put o v)\ndef m (x : List UInt8) : List UInt8 := w8 8 x (if (1 : UInt64) < 0 then 300 else 1000) []\n",
+  "expr": "if (1 : UInt64) < 0 then 300 else 1000",
+  "tag": "ite_else_big_big",
+  "nano": {
+   "accepted": true,
+   "status": 0,
+   "bytes": [
+    232,
+    3,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "lean": {
+   "accepted": true,
+   "vals": [
+    232,
+    3,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "raw": "[232, 3, 0, 0, 0, 0, 0, 0]"
+  }
+ }
+]

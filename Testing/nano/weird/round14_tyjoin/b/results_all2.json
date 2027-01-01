@@ -1,0 +1,690 @@
+[
+ {
+  "name": "p1_ctrl_u64",
+  "nano": {
+   "status": "ok",
+   "outs": [
+    "03",
+    "0a",
+    "cb",
+    "03"
+   ]
+  },
+  "lean": {
+   "status": "ok",
+   "outs": [
+    "3",
+    "10",
+    "203",
+    "3"
+   ]
+  }
+ },
+ {
+  "name": "p1_ctrl_u8",
+  "nano": {
+   "status": "ok",
+   "outs": [
+    "03",
+    "0a",
+    "cb",
+    "03"
+   ]
+  },
+  "lean": {
+   "status": "ok",
+   "outs": [
+    "3",
+    "10",
+    "203",
+    "3"
+   ]
+  }
+ },
+ {
+  "name": "p1_ctrl_nat",
+  "nano": {
+   "status": "refuse",
+   "detail": "nano: program refused\nnanorun: 7730040 instructions"
+  },
+  "lean": {
+   "status": "ok",
+   "outs": [
+    "3",
+    "10",
+    "203",
+    "3"
+   ]
+  }
+ },
+ {
+  "name": "p1_ctrl_lst",
+  "nano": {
+   "status": "refuse",
+   "detail": "nano: program refused\nnanorun: 7576292 instructions"
+  },
+  "lean": {
+   "status": "ok",
+   "outs": [
+    "1 1 1",
+    "7 1 1 1",
+    "200 100 1 1 1 1",
+    "0 255 10 10 65 3 128 1 1 1"
+   ]
+  }
+ },
+ {
+  "name": "p1_ctrl_buf",
+  "nano": {
+   "status": "ok",
+   "outs": [
+    "01",
+    "01",
+    "01",
+    "01"
+   ]
+  },
+  "lean": {
+   "status": "ok",
+   "outs": [
+    "1",
+    "1",
+    "1",
+    "1"
+   ]
+  }
+ },
+ {
+  "name": "p1_mis_zero_big_u8",
+  "nano": {
+   "status": "refuse",
+   "detail": "nano: program refused\nnanorun: 7151737 instructions"
+  },
+  "lean": {
+   "status": "ok",
+   "outs": [
+    "44",
+    "44",
+    "44",
+    "44"
+   ]
+  }
+ },
+ {
+  "name": "p1_mis_step_big_u8",
+  "nano": {
+   "status": "refuse",
+   "detail": "nano: program refused\nnanorun: 7014772 instructions"
+  },
+  "lean": {
+   "status": "ok",
+   "outs": [
+    "44",
+    "44",
+    "44",
+    "44"
+   ]
+  }
+ },
+ {
+  "name": "p1_mis_zero_big_nat",
+  "nano": {
+   "status": "refuse",
+   "detail": "nano: program refused\nnanorun: 7558383 instructions"
+  },
+  "lean": {
+   "status": "ok",
+   "outs": [
+    "255",
+    "255",
+    "255",
+    "255"
+   ]
+  }
+ },
+ {
+  "name": "p1_mis_zero_u8_as_u64",
+  "nano": {
+   "status": "refuse",
+   "detail": "nano: program refused\nnanorun: 7174574 instructions"
+  },
+  "lean": {
+   "status": "refuse",
+   "detail": "outall2/one_p1_mis_zero_u8_as_u64.lean:19:2: error: Type mismatch\n  b\nhas type\n  UInt8\nbut is expected to have type\n  UInt64\noutall2/one_p1_mis_zero_u8_as_u64.lean:20:18: error: Application type mismatch: The argument\n  b.toUInt64\nhas type\n  UInt64\nbut is expected to have type\n  UInt8\nin the application\n  f n b.toUInt64\noutall2/one_p1_mis_zero_u8_as_u64.lean:23:0: error: Aborting evaluation since "
+  }
+ },
+ {
+  "name": "p1_mis_step_u8_as_u64",
+  "nano": {
+   "status": "ok",
+   "outs": [
+    "00",
+    "07",
+    "c8",
+    "00"
+   ]
+  },
+  "lean": {
+   "status": "ok",
+   "outs": [
+    "0",
+    "7",
+    "200",
+    "0"
+   ]
+  }
+ },
+ {
+  "name": "p1_mis_lst_as_buf",
+  "nano": {
+   "status": "refuse",
+   "detail": "nano: program refused\nnanorun: 6384667 instructions"
+  },
+  "lean": {
+   "status": "refuse",
+   "detail": "outall2/one_p1_mis_lst_as_buf.lean:21:41: error: Application type mismatch: The argument\n  []\nhas type\n  List ?m.1\nbut is expected to have type\n  Nat\nin the application\n  f []\noutall2/one_p1_mis_lst_as_buf.lean:23:0: error: Aborting evaluation since the expression depends on the 'sorry' axiom, which can lead to runtime instability and crashes.\n\nTo attempt to evaluate anyway despite the risks, use "
+  }
+ },
+ {
+  "name": "p1_mis_cont_ok_ctrl",
+  "nano": {
+   "status": "ok",
+   "outs": [
+    "00",
+    "07",
+    "c8",
+    "00"
+   ]
+  },
+  "lean": {
+   "status": "ok",
+   "outs": [
+    "0",
+    "7",
+    "200",
+    "0"
+   ]
+  }
+ },
+ {
+  "name": "p2_ctrl_u64",
+  "nano": {
+   "status": "ok",
+   "outs": [
+    "01",
+    "08",
+    "c9",
+    "01"
+   ]
+  },
+  "lean": {
+   "status": "ok",
+   "outs": [
+    "1",
+    "8",
+    "201",
+    "1"
+   ]
+  }
+ },
+ {
+  "name": "p2_mis_u64_vs_u8",
+  "nano": {
+   "status": "refuse",
+   "detail": "nano: program refused\nnanorun: 7250510 instructions"
+  },
+  "lean": {
+   "status": "refuse",
+   "detail": "outall2/one_p2_mis_u64_vs_u8.lean:19:9: error: Type mismatch\n  b\nhas type\n  UInt8\nbut is expected to have type\n  UInt64\noutall2/one_p2_mis_u64_vs_u8.lean:23:0: error: Aborting evaluation since the expression depends on the 'sorry' axiom, which can lead to runtime instability and crashes.\n\nTo attempt to evaluate anyway despite the risks, use the '#eval!' command."
+  }
+ },
+ {
+  "name": "p2_mis_u8_vs_u64",
+  "nano": {
+   "status": "refuse",
+   "detail": "nano: program refused\nnanorun: 7242774 instructions"
+  },
+  "lean": {
+   "status": "refuse",
+   "detail": "outall2/one_p2_mis_u8_vs_u64.lean:19:9: error: Type mismatch\n  b.toUInt64\nhas type\n  UInt64\nbut is expected to have type\n  UInt8\noutall2/one_p2_mis_u8_vs_u64.lean:23:0: error: Aborting evaluation since the expression depends on the 'sorry' axiom, which can lead to runtime instability and crashes.\n\nTo attempt to evaluate anyway despite the risks, use the '#eval!' command."
+  }
+ },
+ {
+  "name": "p2_ctrl_struct",
+  "nano": {
+   "status": "refuse",
+   "detail": "nano: program refused\nnanorun: 8420778 instructions"
+  },
+  "lean": {
+   "status": "ok",
+   "outs": [
+    "1",
+    "7",
+    "200",
+    "1"
+   ]
+  }
+ },
+ {
+  "name": "p2_mis_struct_pa_pb",
+  "nano": {
+   "status": "refuse",
+   "detail": "nano: program refused\nnanorun: 8420153 instructions"
+  },
+  "lean": {
+   "status": "refuse",
+   "detail": "outall2/one_p2_mis_struct_pa_pb.lean:24:9: error: Type mismatch\n  { a := b.toUInt64 }\nhas type\n  PB\nbut is expected to have type\n  PA\noutall2/one_p2_mis_struct_pa_pb.lean:27:0: error: Aborting evaluation since the expression depends on the 'sorry' axiom, which can lead to runtime instability and crashes.\n\nTo attempt to evaluate anyway despite the risks, use the '#eval!' command."
+  }
+ },
+ {
+  "name": "p2_ctrl_enum",
+  "nano": {
+   "status": "ok",
+   "outs": [
+    "01",
+    "02",
+    "02",
+    "01"
+   ]
+  },
+  "lean": {
+   "status": "ok",
+   "outs": [
+    "1",
+    "2",
+    "2",
+    "1"
+   ]
+  }
+ },
+ {
+  "name": "p2_mis_enum_ea_eb",
+  "nano": {
+   "status": "refuse",
+   "detail": "nano: program refused\nnanorun: 8009271 instructions"
+  },
+  "lean": {
+   "status": "refuse",
+   "detail": "outall2/one_p2_mis_enum_ea_eb.lean:24:9: error: Type mismatch\n  EB.s\nhas type\n  EB\nbut is expected to have type\n  EA\noutall2/one_p2_mis_enum_ea_eb.lean:30:0: error: Aborting evaluation since the expression depends on the 'sorry' axiom, which can lead to runtime instability and crashes.\n\nTo attempt to evaluate anyway despite the risks, use the '#eval!' command."
+  }
+ },
+ {
+  "name": "p2_ctrl_option",
+  "nano": {
+   "status": "refuse",
+   "detail": "nano: program refused\nnanorun: 8007860 instructions"
+  },
+  "lean": {
+   "status": "ok",
+   "outs": [
+    "0",
+    "7",
+    "200",
+    "0"
+   ]
+  }
+ },
+ {
+  "name": "p2_mis_option_vs_plain",
+  "nano": {
+   "status": "refuse",
+   "detail": "nano: program refused\nnanorun: 7932134 instructions"
+  },
+  "lean": {
+   "status": "ok",
+   "outs": [
+    "0",
+    "7",
+    "200",
+    "0"
+   ]
+  }
+ },
+ {
+  "name": "p2_ctrl_nat_lit",
+  "nano": {
+   "status": "refuse",
+   "detail": "nano: program refused\nnanorun: 7461449 instructions"
+  },
+  "lean": {
+   "status": "ok",
+   "outs": [
+    "5",
+    "7",
+    "200",
+    "5"
+   ]
+  }
+ },
+ {
+  "name": "p2_mis_nat_vs_u64",
+  "nano": {
+   "status": "refuse",
+   "detail": "nano: program refused\nnanorun: 6070782 instructions"
+  },
+  "lean": {
+   "status": "ok",
+   "outs": [
+    "1",
+    "1",
+    "1",
+    "1"
+   ]
+  }
+ },
+ {
+  "name": "p3_ctrl_u8",
+  "nano": {
+   "status": "ok",
+   "outs": [
+    "000000",
+    "070000",
+    "c86401",
+    "00ff0a"
+   ]
+  },
+  "lean": {
+   "status": "ok",
+   "outs": [
+    "0 0 0",
+    "7 0 0",
+    "200 100 1",
+    "0 255 10"
+   ]
+  }
+ },
+ {
+  "name": "p3_mis_u64_elem",
+  "nano": {
+   "status": "refuse",
+   "detail": "nano: program refused\nnanorun: 6747992 instructions"
+  },
+  "lean": {
+   "status": "refuse",
+   "detail": "outall2/one_p3_mis_u64_elem.lean:18:58: error: Application type mismatch: The argument\n  rd x 1\nhas type\n  UInt64\nbut is expected to have type\n  UInt8\nin the application\n  List.cons (rd x 1)\noutall2/one_p3_mis_u64_elem.lean:20:0: error: Aborting evaluation since the expression depends on the 'sorry' axiom, which can lead to runtime instability and crashes.\n\nTo attempt to evaluate anyway despite th"
+  }
+ },
+ {
+  "name": "p3_ctrl_lit_small",
+  "nano": {
+   "status": "ok",
+   "outs": [
+    "0700",
+    "0707",
+    "07c8",
+    "0700"
+   ]
+  },
+  "lean": {
+   "status": "ok",
+   "outs": [
+    "7 0",
+    "7 7",
+    "7 200",
+    "7 0"
+   ]
+  }
+ },
+ {
+  "name": "p3_mis_lit_big",
+  "nano": {
+   "status": "ok",
+   "outs": [
+    "2c00",
+    "2c07",
+    "2cc8",
+    "2c00"
+   ]
+  },
+  "lean": {
+   "status": "ok",
+   "outs": [
+    "44 0",
+    "44 7",
+    "44 200",
+    "44 0"
+   ]
+  }
+ },
+ {
+  "name": "p3_mis_nat_elem",
+  "nano": {
+   "status": "refuse",
+   "detail": "nano: program refused\nnanorun: 7118791 instructions"
+  },
+  "lean": {
+   "status": "ok",
+   "outs": [
+    "5 0",
+    "5 7",
+    "5 200",
+    "5 0"
+   ]
+  }
+ },
+ {
+  "name": "p3_ctrl_cons",
+  "nano": {
+   "status": "ok",
+   "outs": [
+    "0000",
+    "0700",
+    "c864",
+    "00ff"
+   ]
+  },
+  "lean": {
+   "status": "ok",
+   "outs": [
+    "0 0",
+    "7 0",
+    "200 100",
+    "0 255"
+   ]
+  }
+ },
+ {
+  "name": "p3_mis_cons_u64",
+  "nano": {
+   "status": "refuse",
+   "detail": "nano: program refused\nnanorun: 6822738 instructions"
+  },
+  "lean": {
+   "status": "refuse",
+   "detail": "outall2/one_p3_mis_cons_u64.lean:18:59: error: Application type mismatch: The argument\n  rd x 1\nhas type\n  UInt64\nbut is expected to have type\n  UInt8\nin the application\n  List.cons (rd x 1)\noutall2/one_p3_mis_cons_u64.lean:20:0: error: Aborting evaluation since the expression depends on the 'sorry' axiom, which can lead to runtime instability and crashes.\n\nTo attempt to evaluate anyway despite th"
+  }
+ },
+ {
+  "name": "p3_ctrl_append",
+  "nano": {
+   "status": "ok",
+   "outs": [
+    "0000",
+    "0700",
+    "c864",
+    "00ff"
+   ]
+  },
+  "lean": {
+   "status": "ok",
+   "outs": [
+    "0 0",
+    "7 0",
+    "200 100",
+    "0 255"
+   ]
+  }
+ },
+ {
+  "name": "p3_mis_append_u64",
+  "nano": {
+   "status": "refuse",
+   "detail": "nano: program refused\nnanorun: 6766717 instructions"
+  },
+  "lean": {
+   "status": "refuse",
+   "detail": "outall2/one_p3_mis_append_u64.lean:18:39: error(lean.synthInstanceFailed): failed to synthesize instance of type class\n  HAppend (List UInt8) (List UInt64) ?m.11\n\nHint: Type class instance resolution failures can be inspected with the `set_option trace.Meta.synthInstance true` command.\noutall2/one_p3_mis_append_u64.lean:20:0: error: Aborting evaluation since the expression depends on the 'sorry' a"
+  }
+ },
+ {
+  "name": "p4_ctrl_bool_loop",
+  "nano": {
+   "status": "ok",
+   "outs": [
+    "02",
+    "01",
+    "01",
+    "02"
+   ]
+  },
+  "lean": {
+   "status": "ok",
+   "outs": [
+    "2",
+    "1",
+    "1",
+    "2"
+   ]
+  }
+ },
+ {
+  "name": "p4_mis_bool_as_u64_loop",
+  "nano": {
+   "status": "refuse",
+   "detail": "nano: program refused\nnanorun: 7077302 instructions"
+  },
+  "lean": {
+   "status": "refuse",
+   "detail": "outall2/one_p4_mis_bool_as_u64_loop.lean:19:2: error: Type mismatch\n  b\nhas type\n  Bool\nbut is expected to have type\n  UInt64\noutall2/one_p4_mis_bool_as_u64_loop.lean:23:0: error: Aborting evaluation since the expression depends on the 'sorry' axiom, which can lead to runtime instability and crashes.\n\nTo attempt to evaluate anyway despite the risks, use the '#eval!' command."
+  }
+ },
+ {
+  "name": "p4_mis_u64_as_bool_loop",
+  "nano": {
+   "status": "refuse",
+   "detail": "nano: program refused\nnanorun: 7082870 instructions"
+  },
+  "lean": {
+   "status": "refuse",
+   "detail": "outall2/one_p4_mis_u64_as_bool_loop.lean:19:2: error: Type mismatch\n  b\nhas type\n  UInt64\nbut is expected to have type\n  Bool\noutall2/one_p4_mis_u64_as_bool_loop.lean:23:0: error: Aborting evaluation since the expression depends on the 'sorry' axiom, which can lead to runtime instability and crashes.\n\nTo attempt to evaluate anyway despite the risks, use the '#eval!' command."
+  }
+ },
+ {
+  "name": "p4_ctrl_bool_match",
+  "nano": {
+   "status": "ok",
+   "outs": [
+    "01",
+    "02",
+    "02",
+    "01"
+   ]
+  },
+  "lean": {
+   "status": "ok",
+   "outs": [
+    "1",
+    "2",
+    "2",
+    "1"
+   ]
+  }
+ },
+ {
+  "name": "p4_mis_bool_match_u64arm",
+  "nano": {
+   "status": "refuse",
+   "detail": "nano: program refused\nnanorun: 7306452 instructions"
+  },
+  "lean": {
+   "status": "refuse",
+   "detail": "outall2/one_p4_mis_bool_match_u64arm.lean:20:9: error: Type mismatch\n  b.toUInt64\nhas type\n  UInt64\nbut is expected to have type\n  Bool\noutall2/one_p4_mis_bool_match_u64arm.lean:23:0: error: Aborting evaluation since the expression depends on the 'sorry' axiom, which can lead to runtime instability and crashes.\n\nTo attempt to evaluate anyway despite the risks, use the '#eval!' command."
+  }
+ },
+ {
+  "name": "p4_mis_bool_list_elem",
+  "nano": {
+   "status": "refuse",
+   "detail": "nano: program refused\nnanorun: 6729984 instructions"
+  },
+  "lean": {
+   "status": "refuse",
+   "detail": "outall2/one_p4_mis_bool_list_elem.lean:18:40: error: Application type mismatch: The argument\n  rd x 0 == 0\nhas type\n  Bool\nbut is expected to have type\n  UInt8\nin the application\n  List.cons (rd x 0 == 0)\noutall2/one_p4_mis_bool_list_elem.lean:20:0: error: Aborting evaluation since the expression depends on the 'sorry' axiom, which can lead to runtime instability and crashes.\n\nTo attempt to evalua"
+  }
+ },
+ {
+  "name": "p4_ctrl_option_loop",
+  "nano": {
+   "status": "refuse",
+   "detail": "nano: program refused\nnanorun: 8093779 instructions"
+  },
+  "lean": {
+   "status": "ok",
+   "outs": [
+    "0",
+    "7",
+    "200",
+    "0"
+   ]
+  }
+ },
+ {
+  "name": "p4_mis_option_as_plain_loop",
+  "nano": {
+   "status": "refuse",
+   "detail": "nano: program refused\nnanorun: 7327200 instructions"
+  },
+  "lean": {
+   "status": "refuse",
+   "detail": "outall2/one_p4_mis_option_as_plain_loop.lean:19:2: error: Type mismatch\n  o\nhas type\n  Option UInt8\nbut is expected to have type\n  UInt8\noutall2/one_p4_mis_option_as_plain_loop.lean:23:0: error: Aborting evaluation since the expression depends on the 'sorry' axiom, which can lead to runtime instability and crashes.\n\nTo attempt to evaluate anyway despite the risks, use the '#eval!' command."
+  }
+ },
+ {
+  "name": "p4_ctrl_struct_loop",
+  "nano": {
+   "status": "refuse",
+   "detail": "nano: program refused\nnanorun: 7905275 instructions"
+  },
+  "lean": {
+   "status": "ok",
+   "outs": [
+    "0",
+    "7",
+    "200",
+    "0"
+   ]
+  }
+ },
+ {
+  "name": "p4_mis_struct_cross_loop",
+  "nano": {
+   "status": "refuse",
+   "detail": "nano: program refused\nnanorun: 8040531 instructions"
+  },
+  "lean": {
+   "status": "refuse",
+   "detail": "outall2/one_p4_mis_struct_cross_loop.lean:24:2: error: Type mismatch\n  { a := q.a }\nhas type\n  QB\nbut is expected to have type\n  QA\noutall2/one_p4_mis_struct_cross_loop.lean:27:0: error: Aborting evaluation since the expression depends on the 'sorry' axiom, which can lead to runtime instability and crashes.\n\nTo attempt to evaluate anyway despite the risks, use the '#eval!' command."
+  }
+ },
+ {
+  "name": "p4_ctrl_enum_loop",
+  "nano": {
+   "status": "ok",
+   "outs": [
+    "01",
+    "01",
+    "01",
+    "01"
+   ]
+  },
+  "lean": {
+   "status": "ok",
+   "outs": [
+    "1",
+    "1",
+    "1",
+    "1"
+   ]
+  }
+ }
+]

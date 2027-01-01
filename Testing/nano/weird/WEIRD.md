@@ -1,4 +1,62 @@
 <!-- SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only -->
+# Round fourteen: `ParSpec.lean`'s `Ty.join` table, every type pair at every usage site
+
+Follow-up to round thirteen, on the coordinator's own ask: map `Ty.join : Ty → Ty → Option Ty`
+(`Nano/Parser/ParSpec.lean:70`, the parser-level type-compatibility table over `Sh := .uw | .bf |
+.ls | .nt | .b8 | .big | .p`) by machine, not by hand, across every type pair (UInt64, UInt8, Nat,
+a bare numeral literal `.lit`, a ≥256 numeral `.big`, Bool, list, Option, structure, enum) at every
+place it or a sibling check governs: binary operators, comparisons, if-branches, loop accumulator
+vs. declared result, match arms, list elements. State: `keep_round1_nat4` head `b6a67c3fa` (past
+`7d0ff3513`, which carries the Lean 4.37 rename and, confirmed first thing by both agents, the fix
+for round thirteen's `UInt64.<method>` wrong-accept — re-tested directly: refused, not accepted, at
+this commit). Two machine-generated harnesses (Python generators, not hand-written programs),
+155 total programs run through the real binary (`B2.bin`+`nanorun`) and independently re-checked
+against a freshly-invoked real Lean 4.35.0-rc3 process per case. **0 wrong accepts, 0 wrong values,
+anywhere.**
+
+**`Ty.join`'s own two direct call sites** (binary operators @144-145, comparison operands @233,
+if-branches @239 — confirmed the exact lines by reading the file): 25 type pairs × 4
+program-groups = 100 programs; predicted accept/refuse (from a Python transcription of `Ty.join`
+itself) matched actual nano behavior 100/100 — no surprise in the parser's own logic. 68/100 were
+accepted by both nano and Lean, all 68 values matched byte-for-byte (including `300+5`→`1005` as
+`.big`+`.lit`, `300+(Nat)149`→`449`, with no spurious interaction with the Nat-overflow `-75`
+machinery). 6/100 are nano refusing something Lean accepts (UInt8 vs. a ≥256 literal at comparison/
+if-branch sites — Lean's `OfNat`-for-`UInt8` truncates mod-256, nano's `NoBig` restriction forbids
+it outright; each has its own matching-type control independently confirmed accepted, so this is a
+genuine, intentional restriction, not a missed feature). The `.lit`+`.big` pairing behaves exactly
+as the code implies: `.s .big` at comparison/if-branch sites, but UInt64 at the operator site
+(an earlier `isU` shortcut overrides `join` there) — both paths value-correct either way.
+
+**Loop accumulator, match arms, list elements, and whether Bool/Option/struct/enum even reach
+`Ty.join` at all**: traced three DISTINCT mechanisms, none of them literally `Ty.join`'s own two
+call sites above — a fifth, separate `join` call site at the loop accumulator
+(`ts'.join (.s res)`, line 538) proved algebraically and empirically equivalent to the zero-arm's
+own `tyOk` check; scalar match arms desugar into `if`-chains and reuse the if-branch site above,
+while struct/enum arms are caught by `TypSpec`'s nominal-code mechanism from round thirteen
+(`done`'s `norm (want s) ≠ norm t`, plus a twin check in the arm-continuation path); list elements
+go through a third function again, `tyMatch` (line 173). Bool, Option, structures and enums never
+reach `Sh`/`Ty` at all — `Bool` is eliminated earlier still (`DsSpec.cgo` rewrites a bare condition
+`p` to `p == true`; `TypSpec.oper` then checks that — both read directly in the file), and
+struct/enum/Option are removed into plain pairs by `TypSpec`/`BldSpec` before the parser ever runs.
+55 machine-generated cases across these four positions, 16/55 nano-over-refuses-what-Lean-accepts
+(conservative gaps, not bugs — e.g. a big-numeral loop accumulator/result mismatch that Lean accepts
+via wraparound), 0 wrong accepts, 0 wrong values. The round-thirteen `TypSpec.opnd`/`TypSpec.done`
+double-gate is confirmed the operative guard for Bool/Option/struct/enum at every position tested
+here, with no positional variation found.
+
+One recurring methodology trap this round, worth keeping in mind for future ones: an agent's
+"refused" result can be a program-SHAPE artifact rather than a real type-safety finding — caught
+twice this round alone (a claim that `UInt8` cannot be a parameter/let type at all, corrected
+directly by the coordinator with a working counter-example; a bare `if` needing parens inside a
+list literal, self-caught before it produced a false refusal). The fix each time was the same:
+require a matching-type CONTROL to be genuinely accepted before trusting any mismatched-type
+refusal as evidence of anything.
+
+No new table entry: every result this round is either a confirmed-safe mechanism (no repair
+needed) or an already-documented-shape conservative gap (nano narrower than Lean, safe). This
+closes out the coordinator's "every rewrite before types are known" axis for this release; per the
+coordinator, the next version to attack is Lean 4.37 with the repair, once they say to start.
+
 # Round thirteen: every rewrite that happens before types are known
 
 Prompted by a real, confirmed wrong accept that five earlier rounds missed: `UInt64.add b c` with
