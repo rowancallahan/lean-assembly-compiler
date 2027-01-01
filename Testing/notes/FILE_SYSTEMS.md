@@ -1,0 +1,55 @@
+# File systems: what to read, and the stand-in for now
+The owner, 2027-01-01: wants to read up on file systems, to be able to put in others later (btrfs and so on); until then **a very small one with atomic operations, slow is fine, so that things can be tested**.
+
+## 1. Can another one be dropped in later? Yes, if this line is kept
+| layer | knows | who |
+|---|---|---|
+| core | blocks: who may read and write which; `flush` | proved, never learns what a file is |
+| **file manager** | files and folders; gives a program rights to single files | a program in the box, one per file system |
+| programs | the operations below | anything |
+
+Changing the file system means changing the file manager. The core and its proofs stay. What does not fit: a file system that wants more from the disk than read, write, flush (several disks as one, as btrfs can) needs more from the core.
+
+**The operations (proposal, for the owner to change):** `look` (kind, size), `list`, `read` a part, `replace` a whole file, `append`, `make` a folder, `remove`, `rename`. Each one **happens wholly or not at all**, also when the power fails; after it says "done", it stays. No writing into the middle of a file at first: `vi` and most tools replace the whole file.
+
+## 2. The stand-in: what we have
+FAT32, with our own commands (branch keep_round1_sandbox, `FILES.md`): save, append, copy, rename, delete, folders; each switches from the old tree to the new one with ONE sector; proved for the Lean function, for disks with 512-byte blocks. Any computer can read the disk. Gaps:
+1. no move into another folder in one step, and no rename onto a file that exists (two sectors would have to change at once). Editors save exactly so: write a new file, rename it onto the old one; here `replace` does that job;
+2. it trusts the disk to write each physical sector wholly or not at all;
+3. slow: the whole tree is checked before each change;
+4. not yet offered to programs: today these are commands that are typed.
+
+For tests that is enough; 4 is the work to do (with `vi`). A small one of our own, made for proofs, can come behind the same operations: a tree that is never written over, and one root block in two copies with a number and a checksum. That gives all operations in one step, also 1, and it is the idea of btrfs without the rest.
+
+## 3. The main question when reading: how does it survive a power cut?
+| way | idea | examples | price |
+|---|---|---|---|
+| order of writes | prepare, then switch one sector | ours on FAT32 | only changes that fit in one sector |
+| log (journal) | write down what you will do, then do it, replay after a cut | ext4, xfs; FSCQ | everything important is written twice |
+| copy on write | never write over what is in use; a new root at the end | btrfs, ZFS, littlefs | pieces get scattered; finding free space is the hard part |
+| read only | no changes | squashfs, erofs | for packages and the system itself: very good |
+
+## 4. Size (all C files and headers, counted today; Linux but for littlefs)
+| | lines | | lines |
+|---|--:|---|--:|
+| minix | 2,587 | f2fs | 57,262 |
+| squashfs | 7,419 | ext4 | 111,457 |
+| littlefs (BSD-3-Clause, for small devices) | 7,670 | **btrfs** | **172,571** |
+| fat | 9,166 | xfs | 228,695 |
+| erofs | 9,498 | ext2 | 9,830 |
+
+btrfs can be run as C in the box one day, but hardly be proved. Linux's file systems are GPL-2.0 and lean on the rest of the kernel (its cache of pages above all).
+
+## 5. Reading, in this order
+1. *Operating Systems: Three Easy Pieces* (free, ostep.org), the chapters on files, on a simple file system, on crash consistency, on log-structured file systems: the best beginning.
+2. littlefs, `DESIGN.md` in github.com/littlefs-project/littlefs: a small copy-on-write one, explained step by step.
+3. FSCQ (Chen and others, SOSP 2015): the first with a machine-checked proof that it survives crashes; shows what a specification looks like. Then DFSCQ (SOSP 2017): what "saved" has to mean. Yggdrasil (OSDI 2016): every state after a crash is one that the specification allows; ours is of this kind.
+4. btrfs: the page on its design in its documentation (btrfs.readthedocs.io), only for the ideas: trees, checksums, snapshots.
+
+## 6. Decisions for the owner, later
+1. The list of operations in section 1.
+2. Writing into the middle of a file: needed (databases) or not?
+3. Checksums over the contents, so that a bad disk is noticed?
+4. Snapshots: the old tree stays and can be looked at; nearly free with copy on write.
+5. Who owns a file: rights of programs only, or users as well, as POSIX has them?
+6. Capitals and small letters: different (POSIX) or the same (FAT)?

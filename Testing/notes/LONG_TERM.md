@@ -36,3 +36,5 @@ Nothing here is being built now unless it says so. More on single points: `OS_ID
     **SSH as a client** adds: packets, a card driver behind the IOMMU, a clock, randomness, key files for one program only, waiting for the first of several things. **With a login shell on our side** it adds processes, pipes and the shell itself (branch keep_round1_musl, `libc/NETWORK.md`).
 
 **MUST FIX before shipping:** `MUST_FIX_RANDOMNESS.md` (one source of random numbers today), `MUST_FIX_TYPE_ENCODING.md`, `MUST_FIX_NAT_64BIT.md`.
+
+18. **File systems:** `FILE_SYSTEMS.md`. The core knows blocks only; a file manager in the box, one per file system, behind a few atomic operations. Stand-in: our FAT32 commands.
