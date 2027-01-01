@@ -9,5 +9,25 @@ theorem lex767 : lexAll (x767.length + 1) x767 = some w767 := by decide +kernel
 theorem tok767 : tokens w767 = some S767 := by decide +kernel
 theorem nl767 : x767.getLast? = some 10 := by decide +kernel
 theorem chk767 : chkDef (pDef F D767 T767) di767 d767 T768 = true := by decide +kernel
+theorem lex768 : lexAll (x768.length + 1) x768 = some w768 := by decide +kernel
+theorem tok768 : tokens w768 = some S768 := by decide +kernel
+theorem nl768 : x768.getLast? = some 10 := by decide +kernel
+theorem chk768 : chkDef (pDef F D768 T768) di768 d768 T769 = true := by decide +kernel
+theorem lex769 : lexAll (x769.length + 1) x769 = some w769 := by decide +kernel
+theorem tok769 : tokens w769 = some S769 := by decide +kernel
+theorem nl769 : x769.getLast? = some 10 := by decide +kernel
+theorem chk769 : chkDef (pDef F D769 T769) di769 d769 T770 = true := by decide +kernel
+theorem lex770 : lexAll (x770.length + 1) x770 = some w770 := by decide +kernel
+theorem tok770 : tokens w770 = some S770 := by decide +kernel
+theorem nl770 : x770.getLast? = some 10 := by decide +kernel
+theorem chk770 : chkDef (pDef F D770 T770) di770 d770 T771 = true := by decide +kernel
+theorem lex771 : lexAll (x771.length + 1) x771 = some w771 := by decide +kernel
+theorem tok771 : tokens w771 = some S771 := by decide +kernel
+theorem nl771 : x771.getLast? = some 10 := by decide +kernel
+theorem chk771 : chkDef (pDef F D771 T771) di771 d771 T772 = true := by decide +kernel
+theorem lex772 : lexAll (x772.length + 1) x772 = some w772 := by decide +kernel
+theorem tok772 : tokens w772 = some S772 := by decide +kernel
+theorem nl772 : x772.getLast? = some 10 := by decide +kernel
+theorem chk772 : chkDef (pDef F D772 T772) di772 d772 T773 = true := by decide +kernel
 
 end SrcGen

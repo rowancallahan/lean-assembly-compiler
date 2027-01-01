@@ -17,6 +17,7 @@ def clt (j : Nat) : Na → Bool
   | .call i as => decide (i < j) && cltL j as
   | .prim _ as => cltL j as
   | .blt _ as => cltL j as
+  | .con _ e => clt j e
   | .nil _ => true
   | .loop z s => clt j z && clt j s
   | .cont e => clt j e
@@ -52,6 +53,7 @@ theorem nsc_of_clt {cx : ExprSpec.Cx} {j : Nat} {dj : DefI} (hj : cx.defs[j]? = 
   | .loop z s, h => by
     simp only [clt, Bool.and_eq_true] at h
     simp [nsc, nsc_of_clt hj hnm hs z h.1, nsc_of_clt hj hnm hs s h.2]
+  | .con _ e, h => by simpa [nsc, clt] using nsc_of_clt hj hnm hs e (by simpa [clt] using h)
   | .cont e, h => by simpa [nsc, clt] using nsc_of_clt hj hnm hs e (by simpa [clt] using h)
 theorem nscL_of_clt {cx : ExprSpec.Cx} {j : Nat} {dj : DefI} (hj : cx.defs[j]? = some dj)
     (hnm : ∀ i d, i < j → cx.defs[i]? = some d → nameS d.name ≠ nameS dj.name) (hs : nameS dj.name = cx.self.1) :
@@ -76,6 +78,7 @@ theorem nsc_all (cx : ExprSpec.Cx) : ∀ e : Na, nsc cx e = true
   | .prim _ as => by simpa [nsc] using nscL_all cx as
   | .blt _ as => by simpa [nsc] using nscL_all cx as
   | .loop z s => by simp [nsc, nsc_all cx z, nsc_all cx s]
+  | .con _ e => by simpa [nsc] using nsc_all cx e
   | .cont e => by simpa [nsc] using nsc_all cx e
 theorem nscL_all (cx : ExprSpec.Cx) : ∀ es : List Na, nscL cx es = true
   | [] => rfl
@@ -112,7 +115,7 @@ theorem emitAll_spec' {ds : List DefI} : ∀ {i : Nat} {as : List DefA} {st : Sd
         e3, by simpa using e4, e5⟩
 
 theorem emitXs_loop_selfOk {src : List UInt8} {o : List (String × X × X)} (h : emitXs src = .ok o) :
-    ∃ (ds : List DefI) (as : List DefA) (st : Sd), emitAll ds 0 as st = some o ∧ ds.length = as.length ∧
+    ∃ (ds : List DefI) (as : List DefA) (st : Sd), WD ds ∧ emitAll ds 0 as st = some o ∧ ds.length = as.length ∧
       ∀ j, j < as.length → ∃ di ty v b, ds[j]? = some di ∧ o[j]? = some (nameS di.name, ty, v) ∧
         emitDef ds di b = some (ty, v) ∧
         ∀ z s, b = .loop z s → ∃ zx sx k, v = lamX (mv di.cj di.params) (ExprSpec.apps (.c "Nat.casesOn" [1])
@@ -120,8 +123,8 @@ theorem emitXs_loop_selfOk {src : List UInt8} {o : List (String × X × X)} (h :
           selfOk (renN (renDom o) (nameS di.name)) (min di.cj (di.params.length - 1)) (renX (renDom o) sx) 0 = true ∧
           k = di.params.length - 1 - di.cj := by
   obtain ⟨hnd, hres⟩ := (Bridge.Gen.ProgAll.emitXs_names h)
-  obtain ⟨_, ts, toks, ds, as, _, _, h2, hpd, _, he, _, _, hlen, _⟩ := emitXs_inv h
-  refine ⟨ds, as, _, he, hlen, fun j hj => ?_⟩
+  obtain ⟨_, ts, toks, ds, as, _, _, h2, ⟨ds0, hpd, hds⟩, _, he, _, _, hlen, _⟩ := emitXs_inv h
+  refine ⟨ds, as, _, hds ▸ WD_words _, he, hlen, fun j hj => ?_⟩
   have he' := emitAll_spec (show emitAll ds 0 as _ = some o from he)
   obtain ⟨di, ty, v, b, da, st0, st1, e1, g2, g3, e2, e3⟩ := emitAll_spec' he j hj
   simp only [Nat.zero_add] at e1

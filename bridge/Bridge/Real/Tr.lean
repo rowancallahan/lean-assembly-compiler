@@ -22,8 +22,8 @@ def rootStr : Name → String
   | .num p _ => rootStr p
 
 /-- one name component: a component `0` under the root `_private` is numeric (`Name.num _ 0`), as in Lean's private
-names `_private.<Module>.0.<name>` (Lean 4.35.0-rc3 elaborates UInt64 `==` through
-`_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64`); every other component is a string.  So only names
+names `_private.<Module>.0.<name>` (Lean 4.35 took UInt64 `==` from such a name; in 4.37 it is public, and
+no name of nano's is private); every other component is a string.  So only names
 under `_private` change, and no nano identifier, fragment or prelude name is under `_private`. -/
 def trComp (n : Name) (p : String) : Name :=
   if p = "0" ∧ rootStr n = "_private" then .num n 0 else .str n p

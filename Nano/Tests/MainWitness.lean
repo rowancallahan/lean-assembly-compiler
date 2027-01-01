@@ -53,18 +53,21 @@ set_option maxRecDepth 100000
 def x1 : List UInt8 := "def m (x : List UInt8) : List UInt8 := []".toUTF8.toList
 def t1 : List UInt64 := [1, 14, 1, 109, 0, 6, 14, 1, 120, 0, 8, 37, 38, 7, 8, 37, 38, 9, 30, 31]
 def a1 : List UInt64 := [2, 20, 0, 0, 0, 0, 1, 9, 5, 21]
+set_option maxHeartbeats 800000 in
 theorem w1 : Acc x1 t1 a1 := stages x1 t1 a1 [[]] (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
   (by decide +kernel) (by decide +kernel) (by decide +kernel)
 
 /-- ParSpec's ex1: two defs, BIN/CONST, prims RD/PUT/BNEW, a call -/
 def x2 : List UInt8 := ex1.toUTF8.toList
 def a2 : List UInt64 := [2, 20, 0, 2, 2, 0, 1, 3, 1, 2, 0, 1, 3, 3, 2, 1, 1, 1, 3, 21, 20, 1, 0, 0, 0, 1, 9, 4, 9, 5, 8, 0, 2, 9, 2, 1, 0, 1, 2, 21]
+set_option maxHeartbeats 800000 in
 theorem w2 : Acc x2 (C.s10 x2) a2 := stages x2 (C.s10 x2) a2 [[0, 0], []] (by decide +kernel) rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
   (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
 
 /-- ParSpec's ex3: a fuel loop with CONTINUE, `len'`, `len` -/
 def x3 : List UInt8 := ex3.toUTF8.toList
 def a3 : List UInt64 := [2, 20, 0, 2, 2, 1, 1, 10, 2, 1, 1, 4, 2, 2, 1, 1, 9, 3, 11, 3, 1, 2, 1, 1, 1, 1, 2, 1, 1, 21, 20, 1, 0, 0, 0, 1, 9, 4, 9, 5, 8, 0, 2, 9, 1, 1, 0, 21]
+set_option maxHeartbeats 800000 in
 theorem w3 : Acc x3 (C.s10 x3) a3 := stages x3 (C.s10 x3) a3 [[0, 0], []] (by decide +kernel) rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
   (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
 

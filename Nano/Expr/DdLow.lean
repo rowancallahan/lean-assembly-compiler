@@ -181,7 +181,7 @@ theorem dd_app {n : String} {ls : List Nat} {xs : List X} (hn : n ≠ "ite") (h 
   dd_apps hn xs _ h rfl rfl
 
 theorem dd_shTy : ∀ s : Sh, ddAllB (shTy s) = true
-  | .uw | .bf | .nt | .ls => rfl
+  | .uw | .bf | .nt | .ls | .b8 | .big => rfl
   | .p a b => dd_app (by decide) (by simp [dd_shTy a, dd_shTy b])
 
 theorem dd_iteC {r : Sh} {n : Bool} {cmp : Nat} {a b t e : X} (ha : ddAllB a = true) (hb : ddAllB b = true) (ht : ddAllB t = true) (he : ddAllB e = true) :
@@ -364,6 +364,12 @@ theorem emit_dd : ∀ (a : Na) (bs : Bs) (exp : Option Sh) (x : X) (sh : Option 
       cases h
       refine dd_app ?_ (args_dd as _ _ _ h1)
       unfold primInfo; split <;> decide
+  | .con _ e, bs, exp, x, sh, h => by
+    simp only [emit, bind, Option.bind_eq_some_iff] at h
+    obtain ⟨⟨x1, s1⟩, h1, h⟩ := h
+    simp only at h; split at h
+    · cases h; exact emit_dd e _ _ _ _ h1
+    · cases h
   | .loop _ _, _, _, _, _, h => by simp [emit] at h
   | .cont e, bs, exp, x, sh, h => by
     rw [emit.eq_def] at h

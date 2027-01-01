@@ -35,7 +35,7 @@ theorem v6_shtab (g : Buf) (x s w : UInt64) : ShTabAgree g (v6 g x s w) := by
   · exact bget_bset_other _ _ _ _ (by simp; omega)
 
 /-- a shape code above 4 is a pair row -/
-theorem ShapeCode.pair_inv {h : Buf} {w : UInt64} {s : Sh} (r : ShapeCode h w s) (hw : 4 < w) :
+theorem ShapeCode.pair_inv {h : Buf} {w : UInt64} {s : Sh} (r : ShapeCode h w s) (hw : 4 < w) (hw2 : w < 16384) :
     ∃ a b, s = .p a b ∧ ShapeCode h (bget h (d6 + d8 + 3 * (w - 5))) a ∧ ShapeCode h (bget h (d6 + d8 + 3 * (w - 5) + 1)) b := by
   have hw' := UInt64.lt_iff_toNat_lt.mp hw
   cases r with
@@ -43,6 +43,8 @@ theorem ShapeCode.pair_inv {h : Buf} {w : UInt64} {s : Sh} (r : ShapeCode h w s)
   | bf => exact absurd hw' (by decide)
   | ls => exact absurd hw' (by decide)
   | nt => exact absurd hw' (by decide)
+  | b8 => exact absurd hw2 (by decide)
+  | big => exact absurd hw2 (by decide)
   | pr _ _ e0 e1 _ sa sb => exact ⟨_, _, rfl, by rw [e0]; exact sa, by rw [e1]; exact sb⟩
 
 /-! ## task 53: `letPairSemi y tl` (v117) -/
@@ -87,7 +89,9 @@ theorem h_letPairSemi {h ts : Buf} {st : St} {y : List Nat} {tl : Bool} {fs : Li
         fun g k v hk hg => by rw [bget_bset_other _ _ _ _ (by simpa using hk)]; exact hg
       refine ite0 _ _ _ (bget_bset_zero _) ?_
       split
-      · apply v6_stat; apply v6_stat; apply zb _ 31 _ (by decide); apply zb _ 11 _ (by decide); apply zb _ 31 _ (by decide); exact z
+      · split
+        case isFalse => exact bget_bset_zero _
+        apply v6_stat; apply v6_stat; apply zb _ 31 _ (by decide); apply zb _ 11 _ (by decide); apply zb _ 31 _ (by decide); exact z
       · exact bget_bset_zero _
     have R3 := rep_push (.letEnd st.nx st.binds.length) st.nx.toUInt64 (bget H2 4) R2 (by simp [inDefF, Frame.isDefs])
       ⟨rfl, j4⟩ (pushOK st4)
@@ -127,14 +131,16 @@ theorem h_letPairSemi {h ts : Buf} {st : St} {y : List Nat} {tl : Bool} {fs : Li
       fun i x y => by rw [bget_bset_other _ _ _ _ (by rw [show (11 : UInt64).toNat = 11 from rfl]; omega),
         bget_bset_other _ _ _ _ (by rw [show (31 : UInt64).toNat = 31 from rfl]; omega)]
     generalize hH6 : bset (bset H4 31 (cw top.sh).toUInt64) 11 (st.nx + cw top.sh).toUInt64 = H6 at hs R6 sh6 ⊢
-    by_cases w4 : 4 < w
-    · simp only [w4, ite_true] at hs ⊢
+    have hc : ((if 4 < w then (if w < 16384 then 1 else 0) else k0) == 1) = true ↔ 4 < w ∧ w < 16384 := by
+      by_cases a : 4 < w <;> by_cases b : w < 16384 <;> simp [a, b, k0]
+    by_cases w4 : 4 < w ∧ w < 16384
+    · rw [ite_eq_left (hc.mpr w4)] at hs ⊢
       have ft6 : ShOpt H6 w top.sh := ft4.frame sh6
       cases hts : top.sh with
-      | none => rw [hts] at ft6; simp only [ShOpt] at ft6; subst ft6; exact absurd w4 (by decide)
+      | none => rw [hts] at ft6; simp only [ShOpt] at ft6; subst ft6; exact absurd w4.1 (by decide)
       | some sv =>
       rw [hts] at ft6
-      obtain ⟨la, rb, epr, sl, sr⟩ := ShapeCode.pair_inv ft6 w4
+      obtain ⟨la, rb, epr, sl, sr⟩ := ShapeCode.pair_inv ft6 w4.1 w4.2
       subst epr
       generalize cl : bget H6 (d6 + d8 + 3 * (w - 5)) = L at sl hs ⊢
       generalize cr : bget H6 (d6 + d8 + 3 * (w - 5) + 1) = Rr at sr hs ⊢
@@ -163,7 +169,7 @@ theorem h_letPairSemi {h ts : Buf} {st : St} {y : List Nat} {tl : Bool} {fs : Li
       refine ⟨[.expr 0 (bm tl), .letEnd st.nx st.binds.length], _, ?_, R9⟩
       rw [hts] at hcapN
       simp [stepF, et, evs, hx, hts, hcapN]
-    · simp only [w4, ite_false] at hs; exact absurd (bget_bset_zero _) hs
+    · rw [ite_eq_right (fun e => w4 (hc.mp e))] at hs; exact absurd (bget_bset_zero _) hs
   · have n : (bget h1 (d11 + bget h1 3) == 13) = false := by simpa using c13
     simp only [n] at hs; exact absurd (bget_bset_zero _) hs
 

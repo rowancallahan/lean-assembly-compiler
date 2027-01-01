@@ -8,43 +8,11 @@ set_option linter.unusedVariables false
 namespace Cert
 open NanoMain ParSpec
 
-theorem ok_536 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 536) :
-    Spec536 inp (defMean inp κC ms PC.d536) := by
+theorem ok_542 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 542) :
+    Spec542 inp (defMean inp κC ms PC.d542) := by
   intro a0 a1 a2
-  refine defMean_den (C.v111 a0 a1 a2) PC.b536 ([.b a0, .w a1, .w a2] ++ List.replicate 4 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b536
-  den_unfold
-  den
-
-theorem ok_537 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 537) :
-    Spec537 inp (defMean inp κC ms PC.d537) := by
-  intro a0 a1 a2
-  refine defMean_den (C.v112 a0 a1 a2) PC.b537 ([.b a0, .w a1, .w a2] ++ List.replicate 10 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b537
-  den_unfold
-  den
-
-theorem ok_538 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 538) :
-    Spec538 inp (defMean inp κC ms PC.d538) := by
-  intro a0 a1 a2
-  refine defMean_den (C.v113 a0 a1 a2) PC.b538 ([.b a0, .w a1, .w a2] ++ List.replicate 6 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b538
-  den_unfold
-  den
-
-theorem ok_539 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 539) :
-    Spec539 inp (defMean inp κC ms PC.d539) := by
-  intro a0 a1 a2
-  refine defMean_den (C.v114 a0 a1 a2) PC.b539 ([.b a0, .w a1, .w a2] ++ List.replicate 10 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b539
-  den_unfold
-  den
-
-theorem ok_540 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 540) :
-    Spec540 inp (defMean inp κC ms PC.d540) := by
-  intro a0 a1 a2
-  refine defMean_den (C.v115 a0 a1 a2) PC.b540 ([.b a0, .w a1, .w a2] ++ List.replicate 1 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b540
+  refine defMean_den (C.v104b a0 a1 a2) PC.b542 ([.b a0, .w a1, .w a2] ++ List.replicate 47 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b542
   den_unfold
   den
 

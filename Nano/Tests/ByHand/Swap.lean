@@ -30,8 +30,18 @@ def run (hb : Nat) (ws : List UInt64) (H : Hp) : Except Fail (List UInt64 × Hp)
     (hput hb H (a.toNat + 16) y).bind fun H1 => (hput hb H1 (a.toNat + 24) x).bind fun H2 => some ([a], H2)
   | _ => .error .stuck
 
+/-- the lists take no new memory -/
+theorem still : Still run := by
+  intro hb ws H r h; unfold run at h; split at h
+  · obtain ⟨n, -, h⟩ := Option.bind_eq_some_iff.1 (ok_ofO h); split at h
+    · cases h; rfl
+    · obtain ⟨_, -, h⟩ := Option.bind_eq_some_iff.1 h; obtain ⟨_, -, h⟩ := Option.bind_eq_some_iff.1 h
+      obtain ⟨H1, h1, h⟩ := Option.bind_eq_some_iff.1 h; obtain ⟨H2, h2, h⟩ := Option.bind_eq_some_iff.1 h
+      cases h; exact (hput_top h2).trans (hput_top h1)
+  · cases h
+
 /-! ## 4. the code does that -/
-theorem placed : Placed 1 1 code (noStack run) := by
+theorem placed : Placed 1 1 code (noStack run still) := by
   refine placed_of (fun L i hi => ?_) (fun L => by simp [code]) (fun L => rfl) fun KL C IG hb E0 L hH hC s args H ret h => ?_
   · simp only [code, List.mem_cons, List.not_mem_nil, or_false] at hi
     rcases hi with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [GoodX, GoodW]
@@ -44,7 +54,7 @@ theorem placed : Placed 1 1 code (noStack run) := by
   match args, hl with
   | [a], _ =>
   have ha := h.arg 0 (by omega); simp only [Nat.sub_self, Nat.mul_zero, Nat.add_zero, List.getD_cons_zero] at ha
-  have e : (noStack run).run hb [a] (s.x 31).toNat H = run hb [a] H := ite_eq_right hns
+  have e : (noStack run still).run hb [a] (s.x 31).toNat H = run hb [a] H := ite_eq_right hns
   rw [e]; simp only [run]
   cases hn : hread hb H a.toNat with
   | none => exact ⟨fun _ _ q => (by cases q), fun fk hk q => absurd (by cases q; rfl) hk⟩
@@ -121,7 +131,7 @@ theorem mean (inp : List UInt8) (ms : List (List W → Except Stop (List W))) (l
     have g : 2 ≤ l.length := by omega
     simp [defMeanX, depthD, d, defMeanR, defMean, ev, evL, prim, val, bind, Except.bind, pure, Except.pure, setSlots, e, swap, g, show 0 < l.length by omega, show 1 < l.length by omega]
 
-theorem does (inp : List UInt8) (ms : List (List W → Except Stop (List W))) (hb : Nat) : Does hb [.b] [1] [1] (defMeanX inp κC ms d) ((noStack run).run hb) := by
+theorem does (inp : List UInt8) (ms : List (List W → Except Stop (List W))) (hb : Nat) : Does hb [.b] [1] [1] (defMeanX inp κC ms d) ((noStack run still).run hb) := by
   refine noStack_does fun σ args ws H hA h8 hhb hk ⟨la, lw, hv, _, _⟩ => .inl ?_
   match args, ws, la, lw with
   | [.w x], [a], _, _ => simp [kOf, W.k] at hk
@@ -160,7 +170,7 @@ theorem does (inp : List UInt8) (ms : List (List W → Except Stop (List W))) (h
       simp [NanoMain.upd, Ne.symm this]
 
 /-! ## 6. it does not matter where the heap lies -/
-theorem place (hb δ : Nat) : SimD δ hb [.b] [.b] ((noStack run).run hb) ((noStack run).run (hb + δ)) := by
+theorem place (hb δ : Nat) : SimD δ hb [.b] [.b] ((noStack run still).run hb) ((noStack run still).run (hb + δ)) := by
   refine noStack_place fun args args' H H' hL hH hB => ?_
   obtain ⟨a, a', rfl, rfl, hw⟩ := LR.one hL
   simp only [WR] at hw
@@ -194,7 +204,7 @@ def swap01 : ByHand where
   take := [1]
   give := [1]
   code := code
-  run := noStack run
+  run := noStack run still
   placed := placed
   does := does
   place := fun hb δ _ _ => place hb δ

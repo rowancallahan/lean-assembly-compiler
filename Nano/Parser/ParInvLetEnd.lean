@@ -53,8 +53,8 @@ theorem h_letEnd {h ts : Buf} {st : St} {s d : Nat} {fs : List Frame} (r : Rep h
   generalize ew : bget h1 (d5 + 8 * bget h1 (d3 + bget h1 8 - 1) + 3) = wB
   generalize et : bget h1 (d5 + 8 * bget h1 (d3 + bget h1 8 - 1) + 4) = tB
   generalize ez : bget h1 (d5 + 8 * bget h1 (d3 + bget h1 8 - 2) + 3) = zV
-  have ev : step h = v5 (bset (bset h1 31 (if zV < 5 then 1 else bget h1 (d6 + d8 + 3 * (zV - 5) + 2))) 4 d.toUInt64)
-      5 s.toUInt64 (if zV < 5 then 1 else bget h1 (d6 + d8 + 3 * (zV - 5) + 2)) wB tB 2 := by
+  have ev : step h = v5 (bset (bset h1 31 (if zV < 5 then 1 else if 16383 < zV then 1 else bget h1 (d6 + d8 + 3 * (zV - 5) + 2))) 4 d.toUInt64)
+      5 s.toUInt64 (if zV < 5 then 1 else if 16383 < zV then 1 else bget h1 (d6 + d8 + 3 * (zV - 5) + 2)) wB tB 2 := by
     rw [E]; simp only [Frame.code, v96, v118, v9, ew, et, ez]
     simp
     rw [bget_bset_eq _ _ _ _ rfl (by rw [show (31 : UInt64).toNat = 31 from rfl]; omega)]

@@ -322,12 +322,12 @@ theorem it_main {s : Sh} {t : Thm} (ht : t ∈ iteThms s) {d : Name} (hd : DefNm
   · exact iteN_ne_defNm hr hd h
   all_goals exact iteN_ne_defStr hr hd h
 
-theorem it_it {s s' : Sh} {t t' : Thm} (ht : t ∈ iteThms s) (ht' : t' ∈ iteThms s') (h : t.n = t'.n) : s = s' := by
+theorem it_it {s s' : Sh} {t t' : Thm} (ht : t ∈ iteThms s) (ht' : t' ∈ iteThms s') (h : t.n = t'.n) : (RK.it s).toG = (RK.it s').toG := by
   obtain ⟨r, -, e⟩ := iteThms_names s t ht
   obtain ⟨r', -, e'⟩ := iteThms_names s' t' ht'
   rw [e, e'] at h
   injection h with _ h2
-  exact shN_inj h2
+  rw [RK.toG, RK.toG, iteRecs, iteRecs, ← iteThms_w s, ← iteThms_w s', shN_inj h2]
 
 section
 variable {sig : String → Option (List Sh × Sh)} {kf : Nat}
@@ -354,7 +354,7 @@ theorem same_of_name {o : List (String × X × X)} (hD : ∀ e ∈ o, DefNm (trN
   rcases rec_names hr1 hn1 with ⟨s, rfl, t, ht, htn⟩ | ⟨t, ht, k, hk, hnk, hw⟩ | ⟨hm, hnm⟩ <;>
   rcases rec_names hr2 hn2 with ⟨s', rfl, t', ht', htn'⟩ | ⟨t', ht', k', hk', hnk', hw'⟩ | ⟨hm', hnm'⟩
   -- it / it
-  · rw [it_it ht ht' (htn.trans htn'.symm)]
+  · exact it_it ht ht' (htn.trans htn'.symm)
   -- it / aux
   · obtain ⟨⟨j, hj⟩, he⟩ := aux_at ht' hk'
     exact (it_aux ht hj (by rw [htn, ← he]; exact hnk')).elim

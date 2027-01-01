@@ -8,6 +8,8 @@
  * Calling convention of the code (the one of the correctness theorem):
  *   a0 = input address, a1 = input length, a2 = work base (8-aligned), a3 = output address,
  *   sp = work top, ra = return address.  On return: a0 = status, a1 = output length.
+ * Exit code: 0 status 0 or 1; 1 status -1, -2, -3; 2 usage; 3 trap; 4 REFUSED: the code is a compiler (more than
+ *   COMPILER_BYTES) and it wrote nothing, that is, nano does not accept the text.
  */
 #include <stdint.h>
 #include <stdio.h>
@@ -18,7 +20,10 @@
 
 #define BASE 0x80000000ull          /* guest address of mem[0] (RAM start of the proved machine) */
 #define CODE_OFF 0x1000ull          /* code starts here; mem[0..4) is the sentinel return address */
-#define OUT_CAP (work_len / 8 < (32ull << 20) ? work_len / 8 : 32ull << 20)   /* output block: an eighth of the work block, the most a program can emit (Main/CleanStop.lean), but no more than 32 MiB, so that 2000 MB of work fit too; a longer output is an assertion failure below */
+#ifndef OUT_CAP
+#define OUT_CAP (work_len / 8 < (32ull << 20) ? work_len / 8 : 32ull << 20)
+#endif
+/* output block: an eighth of the work block, the most a program can emit (Main/CleanStop.lean), but no more than 32 MiB, so that 2000 MB of work fit too; a longer output is an assertion failure below */
 
 static uint8_t *mem;                /* one flat block: sentinel | code | input | output | work */
 static uint64_t mem_size, code_end, out_off;
@@ -206,15 +211,17 @@ int main(int argc, char **argv) {
 
     int64_t status = (int64_t)x[10];
     uint64_t out_len = x[11];
-    const char *meaning = status == 0 ? "ok" : status == 1 ? "ok, empty output" : status == -1 ? "out of work memory"
-                        : status == -2 ? "buffer capacity reached" : "unknown status";
+    int refused = code_len > COMPILER_BYTES && status == 1 && out_len == 0;   /* a compiler's only way to say no */
+    const char *meaning = refused ? "refused: nano does not accept this text" : status == 0 ? "ok" : status == 1 ? "ok, empty output"
+                        : status == -1 ? "out of work memory" : status == -2 ? "buffer capacity reached"
+                        : status == -3 ? "output longer than its block" : "unknown status";
     fprintf(stderr, "nanorun: a0 = %lld (%s), a1 = %llu output bytes, %llu instructions\n", (long long)status, meaning,
             (unsigned long long)out_len, (unsigned long long)steps);
     if (status == 0 || status == 1) {
         assert(out_len <= OUT_CAP && "output longer than the output block");
         accepted((long)code_len, mem + in_off, (long)in_len, (long)out_len);
-        write_output(argv[3], mem + out_off, out_len);
-        return 0;
+        write_output(argv[3], mem + out_off, out_len);   /* empty when refused: no older file stays behind */
+        return refused ? 4 : 0;
     }
     return 1;
 }

@@ -33,9 +33,5 @@ theorem lex265 : lexAll (x265.length + 1) x265 = some w265 := by decide +kernel
 theorem tok265 : tokens w265 = some S265 := by decide +kernel
 theorem nl265 : x265.getLast? = some 10 := by decide +kernel
 theorem chk265 : chkDef (pDef F D265 T265) di265 d265 T266 = true := by decide +kernel
-theorem lex266 : lexAll (x266.length + 1) x266 = some w266 := by decide +kernel
-theorem tok266 : tokens w266 = some S266 := by decide +kernel
-theorem nl266 : x266.getLast? = some 10 := by decide +kernel
-theorem chk266 : chkDef (pDef F D266 T266) di266 d266 T267 = true := by decide +kernel
 
 end SrcGen

@@ -248,6 +248,57 @@ theorem rep_v301 {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) (
       obtain ⟨a2, m2, r2⟩ := rep_v5 r1 hnf 1 6 1 0 (some .uw) false 1 ShapeCode.uw (by decide) (by decide) (by decide) (by decide) hs
       exact ⟨a2, by rw [m1]; simp only [Option.bind_some]; rw [m2]; rfl, r2⟩
 
+/-- `v223` is `markNode` -/
+theorem rep_v223 {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) (hnf : fs.all (fun f => !f.isFlat)) {p n : Nat}
+    (hp : p < 2 ^ 64) (hn : n ≤ 4096) (hvn : n ≤ st.vals.length) (hs : bget (v223 h p.toUInt64 n.toUInt64) 0 ≠ 0) :
+    ∃ st', markNode st p n = some st' ∧ Rep (v223 h p.toUInt64 n.toUInt64) ts st' fs := by
+  have e12 : (p.toUInt64 = 12) ↔ p = 12 := toU_lit hp (c := 12) (by decide)
+  have e11 : (p.toUInt64 = 11) ↔ p = 11 := toU_lit hp (c := 11) (by decide)
+  have en : (n.toUInt64 = 1) ↔ n = 1 := toU_lit (by omega) (c := 1) (by decide)
+  obtain ⟨_, hl, _⟩ := rep_bounds r
+  unfold v223 at hs ⊢
+  simp only [beq_iff_eq, e11, e12, en] at hs ⊢
+  by_cases c : (if n = 1 then bget h (d5 + 8 * bget h (d3 + bget h 8 - 1) + 3) else 0) = (if p = 12 then 16384 else 1 : UInt64)
+  · rw [ite_eq_left c] at hs ⊢
+    have n1 : n = 1 := by
+      by_cases n1 : n = 1; exact n1
+      rw [ite_eq_right n1] at c; split at c <;> exact absurd c (by decide)
+    rw [ite_eq_left n1] at c
+    have rA := r.arena
+    have o0 := opCell rA.nVals rA.valsLe 0 (by omega)
+    simp only [show ((0 : Nat) + 1).toUInt64 = 1 from rfl] at o0
+    obtain ⟨_, rx⟩ := val_rep rA 0 (by omega)
+    have fx : ShOpt h (bget h (d5 + 8 * opAt h (st.vals.length - 1 - 0) + 3)) (st.vals[0]'(by omega)).sh := rx.fields.2.2.2.1
+    rw [← o0, c] at fx
+    have hsh : (st.vals[0]'(by omega)).sh = some (markIn p) := by
+      unfold markIn
+      by_cases q : p = 12
+      · simp only [q, ite_true] at fx ⊢; exact ShOpt.det' fx (o' := some .b8) .b8
+      · simp only [q, ite_false] at fx ⊢; exact ShOpt.det' fx (o' := some .uw) .uw
+    have hm : n = 1 ∧ (st.vals.head?.any fun v => v.sh == some (markIn p)) = true := by
+      refine ⟨n1, ?_⟩
+      rw [List.head?_eq_getElem?, List.getElem?_eq_getElem (by omega), Option.any_some, hsh]; simp
+    unfold markNode
+    rw [ite_eq_left hm]
+    have s2 := v5_ne hs
+    obtain ⟨s1, e1, r1⟩ : ∃ s1, (if p = 11 then andNode st 255 else (mkNode st 6 1 0 (some .uw) false 1).bind fun st => mkNode st 6 1 0 (some .uw) false 1) = some s1 ∧
+        Rep (if p = 11 then v221 h 255 else v5 (v5 h 6 1 0 1 0 1) 6 1 0 1 0 1) ts s1 fs := by
+      by_cases q : p = 11
+      · simp only [q, ite_true] at s2 ⊢; exact rep_v221 r hnf (k := 255) (by decide) s2
+      · simp only [q, ite_false] at s2 ⊢
+        have s3 := v5_ne s2
+        obtain ⟨a1, m1, r1⟩ := rep_v5 r hnf 1 6 1 0 (some .uw) false 1 ShapeCode.uw (by decide) (by decide) (by decide) (by decide) s3
+        obtain ⟨a2, m2, r2⟩ := rep_v5 r1 hnf 1 6 1 0 (some .uw) false 1 ShapeCode.uw (by decide) (by decide) (by decide) (by decide) s2
+        exact ⟨a2, by rw [m1]; exact m2, r2⟩
+    rw [e1]
+    generalize (if p = 11 then v221 h 255 else v5 (v5 h 6 1 0 1 0 1) 6 1 0 1 0 1) = g at hs r1 ⊢
+    by_cases q : p = 12
+    · simp only [q, ite_true] at hs ⊢
+      exact rep_v5 r1 hnf 1 6 1 0 (some .uw) false 1 ShapeCode.uw (by decide) (by decide) (by decide) (by decide) hs
+    · simp only [q, ite_false] at hs ⊢
+      exact rep_v5 r1 hnf 1 6 1 0 (some .b8) false 16384 ShapeCode.b8 (by decide) (by decide) (by decide) (by decide) hs
+  · rw [ite_eq_right c] at hs; exact absurd (stat0 _ (by omega)) hs
+
 theorem h_mkCall {h ts : Buf} {st : St} {c : Callee} {n : Nat} {fs : List Frame} (r : Rep h ts st (.mkCall c n :: fs))
     (hD : inDefF fs = true) (hnf : fs.all (fun f => !f.isFlat)) (hn : n ≤ 4096) (hc : calleeOK st c)
     (hvn : n ≤ st.vals.length) (hn1 : ∀ p, c = .pr p → p < 4 → 1 ≤ n) (hs : bget (step h) 0 ≠ 0) :
@@ -279,12 +330,14 @@ theorem h_mkCall {h ts : Buf} {st : St} {c : Callee} {n : Nat} {fs : List Frame}
       apply UInt64.toNat_inj.mp
       rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (by simp; omega))]
       simp; omega
-    have ev0 : step h = if v300 g p.toUInt64 n.toUInt64 == 1 then v301 g p.toUInt64 n.toUInt64 else
+    have ev0 : step h = if v300 g p.toUInt64 n.toUInt64 == 1 then v301 g p.toUInt64 n.toUInt64 else if 9 < p then v223 g p.toUInt64 n.toUInt64 else
         v5 g (9 : Nat).toUInt64 p.toUInt64 (0 : Nat).toUInt64 (v92 p.toUInt64) (b01 false) n.toUInt64 := by
       have e0 : (ly%cap + p).toUInt64 = ly%cap + UInt64.ofNat p := by simp
       have a512' : ¬ (ly%cap + UInt64.ofNat p < (ly%cap : UInt64)) := by rw [e0, d2v] at a512; exact a512
       have ep' : ly%cap + UInt64.ofNat p - ly%cap = UInt64.ofNat p := by rw [e0, d2v] at ep; exact ep
-      rw [E]; simp [v96, v123, calleeW, d2v, a512', ep', b01]
+      have h9 : ((2057 : UInt64) < ly%cap + UInt64.ofNat p) = (9 < p) := by
+        rw [← e0, UInt64.lt_iff_toNat_lt]; simp; omega
+      rw [E]; simp only [v96, v123, calleeW, d2v]; simp [a512', ep', b01, h9]
     have hb : (v300 g p.toUInt64 n.toUInt64 == 1) = true ↔
         ((p = 1 ∨ p = 2 ∨ p = 3) ∧ ((st.vals.take n).reverse.head?.any fun v => !v.isInp) = true) := by
       have h3 : (p.toUInt64 - 1 < 3) ↔ (p = 1 ∨ p = 2 ∨ p = 3) := by
@@ -306,9 +359,14 @@ theorem h_mkCall {h ts : Buf} {st : St} {c : Callee} {n : Nat} {fs : List Frame}
       exact ⟨[], st', by simp only [stepF, ite_eq_left (hb.mp hbl), hm]; rfl, R2⟩
     have ev := ev0
     rw [ite_eq_right hbl] at ev
+    by_cases h9 : 9 < p
+    · rw [ite_eq_left h9] at ev; rw [ev] at hs ⊢
+      obtain ⟨st', hm, R2⟩ := rep_v223 R1 hnf (by omega) hn hvn hs
+      exact ⟨[], st', by simp only [stepF, ite_eq_right (fun e => hbl (hb.mpr e)), ite_eq_left h9, hm]; rfl, R2⟩
+    rw [ite_eq_right h9] at ev
     rw [ev] at hs ⊢
     obtain ⟨st', hm, R2⟩ := rep_v5 R1 hnf n 9 p 0 (some (primRes p)) false _ (v92_code g (by omega)) (by decide) (by omega)
       (by decide) hn hs
-    exact ⟨[], st', by simp only [stepF, ite_eq_right (fun e => hbl (hb.mpr e)), hm]; rfl, R2⟩
+    exact ⟨[], st', by simp only [stepF, ite_eq_right (fun e => hbl (hb.mpr e)), ite_eq_right h9, hm]; rfl, R2⟩
 
 end ParInv

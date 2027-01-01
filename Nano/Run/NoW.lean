@@ -26,9 +26,9 @@ theorem popG_ok (p k0 : Nat) : ∀ w d, (popG p k0 d w).all dstOk = true
 theorem popN_ok (p k0 w : Nat) : (popN p k0 w).all dstOk = true := by
   unfold popN; split <;> simp [nk, keepR, dstOk, popG_ok]
 
-theorem localT_ok (tgt p : Nat) : ∀ k q w, (localT tgt p k q w).all dstOk = true
-  | _, _, 0 => rfl
-  | k, q, w + 1 => by simp [nk, keepR, localT, pushA, push, dstOk, localT_ok tgt p (k + 1) (q + 5) w]
+theorem localT_ok (p : Nat) : ∀ k w, (localT p k w).all dstOk = true
+  | _, 0 => rfl
+  | k, w + 1 => by simp [nk, keepR, localT, push, dstOk, localT_ok p (k + 1) w]
 
 theorem copy_ok (p q : Nat) : ∀ k, (copy p q k).all dstOk = true
   | 0 => rfl
@@ -40,7 +40,7 @@ theorem copyS_ok (p q : Nat) : (copyS p q).all dstOk = true := by
 theorem primT_ok (K : SC) (pn q : Nat) : (primT K pn q).all dstOk = true := by
   unfold primT
   repeat' split
-  all_goals simp [nk, keepR, lenT, pushA, push, rdT, bsizeT, bgetT, bsetT, bpushT, dstOk]
+  all_goals simp [nk, keepR, lenT, push, rdT, bsizeT, bgetT, bsetT, bpushT, dstOk]
 
 theorem cmpJ_ok (c : Nat) : dstOk (cmpJ c) = true := by unfold cmpJ; cases (CmpTab.row c).br <;> rfl
 
@@ -55,7 +55,7 @@ theorem rightT_ok (p : Nat) (b : Nd) (z : Nat) (l : List J) (hl : l.all dstOk = 
   | none => simp only [List.all_append, hl]; rfl
   | some lf => simp only [List.all_append, hlf lf h]; by_cases hz : z = 16 <;> simp [hz, dstOk, nk, keepR]
 
-theorem grpT_ok (p : Nat) (ws : List PushW.PW) (h : Nat) : (grpT p ws h).all dstOk = true := by
+theorem grpT_ok (p : Nat) (ws : List PushW.PW) : (grpT p ws).all dstOk = true := by
   have hj : ∀ ws : List PushW.PW, (grpJ p ws).all dstOk = true := by
     intro ws; induction ws with
     | nil => rfl
@@ -71,13 +71,13 @@ theorem letC_ok (p s h : Nat) (o : Option Nat) (l : List J) (hl : l.all dstOk = 
 
 mutual
 theorem tm_ok (K : SC) : ∀ (e : Nd) (h : Nat), (tm K e h).all dstOk = true
-  | .const v, h => by simp [nk, keepR, tm, constT, pushA, push, dstOk, liT_ok]
+  | .const v, h => by simp [nk, keepR, tm, constT, push, dstOk, liT_ok]
   | .loc s w, h => by simp [tm, localT_ok]
   | .bin op a b, h => by simp [nk, keepR, tm, binO, binG, dstOk, tm_ok K a, rightT_ok _ _ _ _ (tm_ok K b _)]; intro x _ hx; rcases hx with rfl | rfl | rfl <;> rfl
   | .ite c a b t e, h => by
     simp only [tm]
     split
-    · simp [nk, keepR, brHd, dstOk, localT_ok, rightT_ok _ _ _ _ (localT_ok _ _ _ _ _), tm_ok K t, tm_ok K e]
+    · simp [nk, keepR, brHd, dstOk, localT_ok, rightT_ok _ _ _ _ (localT_ok _ _ _), tm_ok K t, tm_ok K e]
       simpa [dstOk, nk, keepR] using cmpJ_ok 3
     · simp [nk, keepR, brHd, dstOk, tm_ok K a, rightT_ok _ _ _ _ (tm_ok K b _), tm_ok K t, tm_ok K e]
       simpa [dstOk, nk, keepR] using cmpJ_ok c
@@ -93,7 +93,7 @@ theorem tmT_ok (K : SC) : ∀ (e : Nd) (h X Hd : Nat), (tmT K e h X Hd).all dstO
   | .ite c a b t e, h, X, Hd => by
     simp only [tmT]
     split
-    · simp [nk, keepR, brHd, dstOk, localT_ok, rightT_ok _ _ _ _ (localT_ok _ _ _ _ _), tmT_ok K t, tmT_ok K e]
+    · simp [nk, keepR, brHd, dstOk, localT_ok, rightT_ok _ _ _ _ (localT_ok _ _ _), tmT_ok K t, tmT_ok K e]
       simpa [dstOk, nk, keepR] using cmpJ_ok 3
     · simp [nk, keepR, brHd, dstOk, tm_ok K a, rightT_ok _ _ _ _ (tm_ok K b _), tmT_ok K t, tmT_ok K e]
       simpa [dstOk, nk, keepR] using cmpJ_ok c

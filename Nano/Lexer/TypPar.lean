@@ -69,13 +69,13 @@ theorem t217_ok (ht : Txt t) (hu : u.length < 33554000) (Wd : World t ss P u) {r
     simp only [show ¬ (([6] : W) = [2]) by decide, show ¬ (([6] : W) = [32]) by decide, show ¬ (([6] : W) = [ARM]) by decide, show ¬ (([6] : W) = [PRP]) by decide, ite_false, ite_true, d1, inl]
   rw [O]
   simp only [t217, r1, r4, r5, r7, beq_iff_eq]
-  have C : ((if bget t (i + 1) < 100 then k1 else if bget t (i + 1) = 115 then 1 else 0) = 1) = (bget t (i + 1) < 100 ∨ bget t (i + 1) = 115) := by
-    by_cases x : bget t (i + 1) < 100 <;> by_cases y : bget t (i + 1) = 115 <;> simp [x, y, k1]
+  have C : ((if bget t (i + 1) < 100 then k1 else if bget t (i + 1) = 115 then 1 else if 128 < bget t (i + 1) then 1 else 0) = 1) = (bget t (i + 1) < 100 ∨ bget t (i + 1) = 115 ∨ 128 < bget t (i + 1)) := by
+    by_cases x : bget t (i + 1) < 100 <;> by_cases y : bget t (i + 1) = 115 <;> by_cases z : 128 < bget t (i + 1) <;> simp [x, y, z, k1]
   simp only [C]
-  by_cases h82 : bget t (i + 1) < 100 ∨ bget t (i + 1) = 115
-  · have n1 : ∀ k : UInt64, 100 ≤ k → k ≠ 115 → bget t (i + 1) ≠ k := fun k hk h5 e => by
-      rw [e] at h82; exact h82.elim (fun h => absurd h (UInt64.not_lt.2 hk)) h5
-    simp only [h82, ite_true, LA, LB, LW, n1 102 (by decide) (by decide), n1 100 (by decide) (by decide), n1 104 (by decide) (by decide), or_self, false_and, ite_false]
+  by_cases h82 : bget t (i + 1) < 100 ∨ bget t (i + 1) = 115 ∨ 128 < bget t (i + 1)
+  · have n1 : ∀ k : UInt64, 100 ≤ k → k ≠ 115 → k ≤ 128 → bget t (i + 1) ≠ k := fun k hk h5 h8 e => by
+      rw [e] at h82; exact h82.elim (fun h => absurd h (UInt64.not_lt.2 hk)) (fun h => h.elim h5 (fun h => absurd h (UInt64.not_lt.2 h8)))
+    simp only [h82, ite_true, LA, LB, LW, n1 102 (by decide) (by decide) (by decide), n1 100 (by decide) (by decide) (by decide), n1 104 (by decide) (by decide) (by decide), or_self, false_and, ite_false]
     have B : (if g = 8 then if p = 0 then 0 else t257 u r w else 0) = if (inFld s && wrap ss s.l (want s)) = true then (1 : UInt64) else 0 := by
       cases e : inFld s with
       | false =>

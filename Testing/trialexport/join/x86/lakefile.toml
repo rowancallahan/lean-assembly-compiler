@@ -34,7 +34,7 @@ roots = ["terms_lemmas"]
 name = "Trial"
 moreLeanArgs = ["--tstack=400000"]
 srcDir = "../.."
-roots = ["Companion", "ProofLemmas", "TextFast", "TextCheck", "Names", "Terms", "NatFinal", "ProofGen"]
+roots = ["Companion", "ProofLemmas", "ListRules", "TextFast", "TextCheck", "Names", "Terms", "NatFinal", "ProofGen"]
 
 [[lean_lib]]
 name = "NatRules"

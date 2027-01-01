@@ -16,18 +16,18 @@ def tOk (l : List J) : Bool :=
   | some ts => ts.all NTm.ok
   | none => false
 
-#guard tOk (pushA 1 20 5)
+#guard tOk (pushR 1 20 5)
 #guard tOk (liT 5 7)
 #guard tOk (liT 5 0x123456789ABCDEF0)
-#guard tOk (constT 1 20 4096)
-#guard tOk (localT 1 2 0 20 3)
-#guard tOk (localT 1 2 40 20 2)
+#guard tOk (constT 4096)
+#guard tOk (localT 2 0 3)
+#guard tOk (localT 2 40 2)
 #guard tOk (popN 2 0 3)
 #guard tOk (popN 2 40 2)
 #guard tOk (binO 1)
 #guard tOk (binO 3)
 #guard tOk (binO 8)
-#guard tOk (lenT 1 20)
+#guard tOk lenT
 #guard tOk rdT
 #guard tOk headT
 #guard tOk (takeT 1 29)

@@ -5,6 +5,26 @@ open ParSpec SrcLink
 
 set_option maxRecDepth 100000
 
+theorem lex759 : lexAll (x759.length + 1) x759 = some w759 := by decide +kernel
+theorem tok759 : tokens w759 = some S759 := by decide +kernel
+theorem nl759 : x759.getLast? = some 10 := by decide +kernel
+theorem chk759 : chkDef (pDef F D759 T759) di759 d759 T760 = true := by decide +kernel
+theorem lex760 : lexAll (x760.length + 1) x760 = some w760 := by decide +kernel
+theorem tok760 : tokens w760 = some S760 := by decide +kernel
+theorem nl760 : x760.getLast? = some 10 := by decide +kernel
+theorem chk760 : chkDef (pDef F D760 T760) di760 d760 T761 = true := by decide +kernel
+theorem lex761 : lexAll (x761.length + 1) x761 = some w761 := by decide +kernel
+theorem tok761 : tokens w761 = some S761 := by decide +kernel
+theorem nl761 : x761.getLast? = some 10 := by decide +kernel
+theorem chk761 : chkDef (pDef F D761 T761) di761 d761 T762 = true := by decide +kernel
+theorem lex762 : lexAll (x762.length + 1) x762 = some w762 := by decide +kernel
+theorem tok762 : tokens w762 = some S762 := by decide +kernel
+theorem nl762 : x762.getLast? = some 10 := by decide +kernel
+theorem chk762 : chkDef (pDef F D762 T762) di762 d762 T763 = true := by decide +kernel
+theorem lex763 : lexAll (x763.length + 1) x763 = some w763 := by decide +kernel
+theorem tok763 : tokens w763 = some S763 := by decide +kernel
+theorem nl763 : x763.getLast? = some 10 := by decide +kernel
+theorem chk763 : chkDef (pDef F D763 T763) di763 d763 T764 = true := by decide +kernel
 theorem lex764 : lexAll (x764.length + 1) x764 = some w764 := by decide +kernel
 theorem tok764 : tokens w764 = some S764 := by decide +kernel
 theorem nl764 : x764.getLast? = some 10 := by decide +kernel

@@ -13,6 +13,8 @@ inductive ShapeCode (h : Buf) : UInt64 → Sh → Prop
   | bf : ShapeCode h 2 .bf
   | ls : ShapeCode h 3 .ls
   | nt : ShapeCode h 4 .nt
+  | b8 : ShapeCode h 16384 .b8
+  | big : ShapeCode h 16385 .big
   | pr {c : UInt64} {l r : UInt64} {a b : Sh} :
       5 ≤ c.toNat → c.toNat < 5 + 8192 → bget h (d6 + d8 + 3 * (c - 5)) = l → bget h (d6 + d8 + 3 * (c - 5) + 1) = r →
       bget h (d6 + d8 + 3 * (c - 5) + 2) = (a.width + b.width).toUInt64 →
@@ -21,7 +23,7 @@ inductive ShapeCode (h : Buf) : UInt64 → Sh → Prop
 theorem ShapeCode.ne0 {h : Buf} {c : UInt64} {s : Sh} (r : ShapeCode h c s) : c ≠ 0 := by
   cases r <;> first | decide | (intro z; subst z; simp at *)
 
-/-- the width word of shape code `c` read from `h` (`v9`: 1 for the four base codes, else the row's third cell) -/
-def v9w (h : Buf) (c : UInt64) : UInt64 := if c < 5 then 1 else bget h ((d6 + d8) + 3 * (c - 5) + 2)
+/-- the width word of shape code `c` read from `h` (`v9`: 1 for the base codes, else the row's third cell) -/
+def v9w (h : Buf) (c : UInt64) : UInt64 := if c < 5 then 1 else if 16383 < c then 1 else bget h ((d6 + d8) + 3 * (c - 5) + 2)
 
 end ParInv

@@ -33,7 +33,7 @@ def X_next : X := .lam
                             (.app
                               (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0])
                               (.c "UInt64" []))
-                            (.c "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" [])))))
+                            (.c "instLinearOrderPackageUInt64" [])))))
                     (.bv 0))
                   (.app
                     (.app
@@ -58,7 +58,7 @@ def X_next : X := .lam
                           (.app
                             (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0])
                             (.c "UInt64" []))
-                          (.c "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" [])))))
+                          (.c "instLinearOrderPackageUInt64" [])))))
                   (.bv 0))
                 (.app
                   (.app
@@ -93,7 +93,7 @@ def X_next : X := .lam
                               (.app
                                 (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0])
                                 (.c "UInt64" []))
-                              (.c "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" [])))))
+                              (.c "instLinearOrderPackageUInt64" [])))))
                       (.bv 0))
                     (.app
                       (.app
@@ -118,7 +118,7 @@ def X_next : X := .lam
                             (.app
                               (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0])
                               (.c "UInt64" []))
-                            (.c "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" [])))))
+                            (.c "instLinearOrderPackageUInt64" [])))))
                     (.bv 0))
                   (.app
                     (.app
@@ -337,7 +337,7 @@ def X_two : X := .lam
                                 (.app
                                   (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0])
                                   (.c "UInt64" []))
-                                (.c "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" [])))))
+                                (.c "instLinearOrderPackageUInt64" [])))))
                         (.bv 1))
                       (.app
                         (.app
@@ -362,7 +362,7 @@ def X_two : X := .lam
                               (.app
                                 (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0])
                                 (.c "UInt64" []))
-                              (.c "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" [])))))
+                              (.c "instLinearOrderPackageUInt64" [])))))
                       (.bv 1))
                     (.app
                       (.app
@@ -432,7 +432,7 @@ def X_two : X := .lam
                                           (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0])
                                           (.c "UInt64" []))
                                         (.c
-                                          "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64"
+                                          "instLinearOrderPackageUInt64"
                                           [])))))
                                 (.bv 1))
                               (.app
@@ -461,7 +461,7 @@ def X_two : X := .lam
                                         (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0])
                                         (.c "UInt64" []))
                                       (.c
-                                        "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64"
+                                        "instLinearOrderPackageUInt64"
                                         [])))))
                               (.bv 1))
                             (.app
@@ -691,7 +691,7 @@ def X_code : X := .lam
                             (.app
                               (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0])
                               (.c "UInt64" []))
-                            (.c "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" [])))))
+                            (.c "instLinearOrderPackageUInt64" [])))))
                     (.bv 0))
                   (.app
                     (.app
@@ -716,7 +716,7 @@ def X_code : X := .lam
                           (.app
                             (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0])
                             (.c "UInt64" []))
-                          (.c "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" [])))))
+                          (.c "instLinearOrderPackageUInt64" [])))))
                   (.bv 0))
                 (.app
                   (.app
@@ -747,7 +747,7 @@ def X_code : X := .lam
                               (.app
                                 (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0])
                                 (.c "UInt64" []))
-                              (.c "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" [])))))
+                              (.c "instLinearOrderPackageUInt64" [])))))
                       (.bv 0))
                     (.app
                       (.app
@@ -772,7 +772,7 @@ def X_code : X := .lam
                             (.app
                               (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0])
                               (.c "UInt64" []))
-                            (.c "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" [])))))
+                            (.c "instLinearOrderPackageUInt64" [])))))
                     (.bv 0))
                   (.app
                     (.app
@@ -979,7 +979,7 @@ def X_m : X := .lam
                                       (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0])
                                       (.c "UInt64" []))
                                     (.c
-                                      "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64"
+                                      "instLinearOrderPackageUInt64"
                                       [])))))
                             (.bv 1))
                           (.app
@@ -1005,7 +1005,7 @@ def X_m : X := .lam
                                   (.app
                                     (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0])
                                     (.c "UInt64" []))
-                                  (.c "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64" [])))))
+                                  (.c "instLinearOrderPackageUInt64" [])))))
                           (.bv 1))
                         (.app
                           (.app

@@ -40,9 +40,9 @@ structure CxRel (st : St) (cx : Cx) : Prop where
 
 /-- node ↔ ParSpec type -/
 def TyRel (v : RN) : Ty → Prop
-  | .s s => v.sh = some s ∧ (v.isInp = true → ∃ l r, s = .p l r) ∧ v.tag ≠ 1
+  | .s s => (v.sh = some s ∨ (s = .big ∧ v.pend = true ∧ (v.sh = some .uw ∨ v.sh = some .nt))) ∧ (v.isInp = true → ∃ l r, s = .p l r) ∧ (v.tag = 1 → s = .big)
   -- a plain number; with a CONTINUE in the other branch the node has the def's result shape
-  | .lit => v.isInp = false ∧ v.tag ≠ 6 ∧ (v.sh = none ∨ (v.pend = true ∧ (v.sh = some .uw ∨ v.sh = some .nt)))
+  | .lit => v.isInp = false ∧ v.tag ≠ 6 ∧ (v.sh = none ∨ (v.pend = true ∧ (v.sh = some .uw ∨ v.sh = some .nt ∨ v.sh = some .b8 ∨ v.sh = some .big)))
   | .inp => v.isInp = true ∧ v.sh = some .ls
   | .bot => v.pend = true
 
@@ -50,18 +50,24 @@ theorem Sh.width_pos (s : Sh) : 0 < s.width := by
   cases s <;> simp [Sh.width]
   rename_i a b; have := Sh.width_pos a; omega
 
+theorem numTy_rel (v : Nat) : TyRel (.mk 1 v 0 (numS v) false []) (numTy v) := by
+  unfold numTy numS
+  split
+  · exact ⟨rfl, by simp [RN.tag], .inl rfl⟩
+  · exact ⟨.inl rfl, by simp [RN.isInp, RN.tag], fun _ => rfl⟩
+
 theorem atomLeaf_spec {st st1 : St} {cx : Cx} (hc : CxRel st cx) (h : AtomLeaf st st1) (tl : Bool) (nx : Nat) :
     ∃ v ty r, st1 = { st with toks := r, vals := v :: st.vals, arena := st.arena ++ [v] } ∧ TyRel v ty ∧ v.pend = false ∧
       ∀ f, pAtom (f + 1) cx tl st.toks nx = some (v.toNd, ty, r, nx) := by
   cases h with
   | num ht =>
-    refine ⟨_, .lit, _, rfl, ⟨rfl, by simp [RN.tag], .inl rfl⟩, rfl, fun f => ?_⟩
+    refine ⟨_, numTy _, _, rfl, numTy_rel _, rfl, fun f => ?_⟩
     rw [ht]; simp [pAtom, RN.toNd]
   | nil ht =>
-    refine ⟨_, .s .ls, _, rfl, ⟨rfl, by simp [RN.isInp, RN.tag], by decide⟩, rfl, fun f => ?_⟩
+    refine ⟨_, .s .ls, _, rfl, ⟨.inl rfl, by simp [RN.isInp, RN.tag], by decide⟩, rfl, fun f => ?_⟩
     rw [ht]; simp [pAtom, RN.toNd, RN.toNdL]
   | bnew ht =>
-    refine ⟨_, .s .bf, _, rfl, ⟨rfl, by simp [RN.isInp, RN.tag], by decide⟩, rfl, fun f => ?_⟩
+    refine ⟨_, .s .bf, _, rfl, ⟨.inl rfl, by simp [RN.isInp, RN.tag], by decide⟩, rfl, fun f => ?_⟩
     rw [ht]; simp [pAtom, RN.toNd, RN.toNdL]
   | @loc x r bd _ ht hb hl =>
     unfold locOf at hl
@@ -107,7 +113,7 @@ theorem atomLeaf_spec {st st1 : St} {cx : Cx} (hc : CxRel st cx) (h : AtomLeaf s
     have hemp : di.params = [] := by
       have : (di.params.map psCode).length = 0 := by rw [hpar]; exact hp
       simpa using this
-    refine ⟨_, .s di.res, r, rfl, ⟨hres, by simp [RN.isInp, RN.tag], by simp [RN.tag]⟩, rfl, fun f => ?_⟩
+    refine ⟨_, .s di.res, r, rfl, ⟨.inl hres, by simp [RN.isInp, RN.tag], by simp [RN.tag]⟩, rfl, fun f => ?_⟩
     rw [ht]; simp [pAtom, henv, hfd, hemp, RN.toNd, RN.toNdL]
 
 end ParRun

@@ -5,12 +5,6 @@ the abstract-machine statements of Expr.lean and the generated code. -/
 import Nano.Run.Expr
 import Nano.Codegen.Gen
 import Nano.Base.U64
-namespace C
-/-- push register `d`: `g21` for any register, used by the proofs only -/
-def g22 (o : Buf) (d : UInt64) : Buf :=
-  let h := bsize o;
-  g83 (g83 (g83 (g83 o (g10 31 31 g_908)) (g4 7 31 30 8)) (g13 0 (h + 2) 1)) (g12 d 31 0)
-end C
 namespace CallProbe
 open C
 
@@ -58,32 +52,19 @@ theorem jal_off (q : Nat) (hq : q < 2 ^ 32) :
   simp [UInt64.toNat_shiftLeft, UInt64.toNat_sub, UInt64.toNat_add, Nat.shiftLeft_eq]
   omega
 
-theorem g22_exact (o : Buf) (d : Nat) (ho : o.length < 2 ^ 32) :
-    g22 o d.toUInt64 = o ++ (pushA 1 o.length d).map encG := by
-  unfold g22 g13
-  have hh : bsize o = o.length.toUInt64 := rfl
-  have := jal_off o.length ho
+theorem g21_exact (o : Buf) : g21 o = o ++ (push 5).map encG := by
   have i0 : iu 0 = 0 := by decide
-  have i8 : iu 8 = 8 := by decide
   have im8 : iu (-8) = g_0 - 8 := by decide
-  have i16 : iu (4 * 2) = 8 := by decide
-  simp [pushA, push, encG, g83, bpush, hh, g10, g12, g4, g2, g3, g5, i0, i8, im8, this, g_908, g_0, g_31, g_35, g_99, g_127, g_4095, g_1023, g_255, g_1, g_111]
+  simp [g21, push, encG, g83, bpush, g10, g12, g2, g3, i0, im8, g_908, g_0, g_31, g_35, g_127, g_4095]
 
 section prims
 local macro "gsimp" : tactic => `(tactic| simp [encG, g83, bpush, iu, g10, g11, g12, g1, g2, g3, g4, aluF, g_0, g_3, g_16, g_19, g_31, g_35, g_51, g_63, g_99, g_103, g_127, g_4095, g_15, g_1])
 
-theorem g21_len29 (o : Buf) (ho : o.length + 1 < 2 ^ 32) : g21 (g83 o (g10 5 29 0)) = o ++ (lenT 1 o.length).map encG := by
-  have h := g22_exact (g83 o (g10 5 29 0)) 5 (by simpa [g83, bpush] using ho)
-  have e : g21 (g83 o (g10 5 29 0)) = g22 (g83 o (g10 5 29 0)) (5 : Nat).toUInt64 := rfl
-  rw [e, h]; simp only [lenT, List.map_cons]
-  have e2 : g10 5 29 0 = encG (.addi 5 29 0) := by decide
-  rw [e2]; simp [g83, bpush]
+theorem g21_len29 (o : Buf) : g21 (g83 o (g10 5 29 0)) = o ++ lenT.map encG := by
+  rw [g21_exact, show g10 5 29 0 = encG (.addi 5 29 0) by decide]; simp [lenT, g83, bpush]
 
-theorem g32_len (o : Buf) (u : UInt64) (ho : o.length + 1 < 2 ^ 32) : g32 o 1 u = o ++ (lenT 1 o.length).map encG := by
-  unfold g32; simpa using g21_len29 o ho
-
-theorem g32_len3 (o : Buf) (u : UInt64) (ho : o.length + 1 < 2 ^ 32) : g32 o 3 u = o ++ (lenT 1 o.length).map encG := by
-  unfold g32; simpa using g21_len29 o ho
+theorem g32_len (o : Buf) (u : UInt64) : g32 o 1 u = o ++ lenT.map encG := by unfold g32; simpa using g21_len29 o
+theorem g32_len3 (o : Buf) (u : UInt64) : g32 o 3 u = o ++ lenT.map encG := by unfold g32; simpa using g21_len29 o
 
 theorem g32_rd (o : Buf) (u : UInt64) : g32 o 2 u = o ++ rdT.map encG := by
   unfold g32; simp [rdT]; gsimp
@@ -131,8 +112,6 @@ theorem g73_exact (d : Nat) (v : UInt64) : ∀ (n k : Nat) (o : Buf) (b : UInt64
     simp
 
 /-! ### CONST, LOCAL -/
-theorem g21_eq (o : Buf) : g21 o = g22 o 5 := rfl
-
 theorem g23_exact (o : Buf) (d : Nat) (v : UInt64) : g23 o d.toUInt64 v = o ++ (liT d v).map encG := by
   obtain ⟨b, hb, e⟩ : ∃ b : UInt64, b.toNat = 11 * liN v.toNat ∧ g23 o d.toUInt64 v = g73 5 (g83 o (g10 d.toUInt64 0 (v >>> b))) d.toUInt64 v b := by
     refine ⟨_, ?_, rfl⟩
@@ -145,14 +124,8 @@ theorem g23_exact (o : Buf) (d : Nat) (v : UInt64) : g23 o d.toUInt64 v = o ++ (
     iu_nat _ (Nat.lt_of_le_of_lt (Nat.div_le_self v.toNat (2 ^ (11 * liN v.toNat))) v.toNat_lt)]
   simp
 
-theorem const_exact (o : Buf) (v : UInt64) (ho : o.length + 17 + 4 < 2 ^ 32) :
-    g21 (g23 o 5 v) = o ++ (constT 1 o.length v).map encG := by
-  have h1 : g23 o (5 : Nat).toUInt64 v = o ++ (liT 5 v).map encG := g23_exact o 5 v
-  have hl := liT_le 5 v
-  rw [g21_eq]
-  have e5 : (5 : UInt64) = (5 : Nat).toUInt64 := rfl
-  rw [e5, h1, g22_exact _ 5 (by simp; omega)]
-  simp [constT]
+theorem const_exact (o : Buf) (v : UInt64) : g21 (g23 o 5 v) = o ++ (constT v).map encG := by
+  rw [g21_exact, show (5 : UInt64) = (5 : Nat).toUInt64 from rfl, g23_exact]; simp [constT]
 
 theorem g24_off (p s : Nat) (hp : p < 251) (hs : s < 251) : g24 p.toUInt64 s.toUInt64 = iu (offOf p s) := by
   have hsz : UInt64.size = 18446744073709551616 := rfl
@@ -169,12 +142,12 @@ theorem g24_off (p s : Nat) (hp : p < 251) (hs : s < 251) : g24 p.toUInt64 s.toU
 
 theorem toU_add (a b : Nat) : (a + b).toUInt64 = a.toUInt64 + b.toUInt64 := by simp [Nat.toUInt64, UInt64.ofNat_add]
 
-theorem g25_exact (p : Nat) (hp : p < 251) : ∀ (n w s : Nat) (o : Buf), w ≤ n → s + w < 251 → o.length + 5 * w + 4 < 2 ^ 32 →
-    g25 n p.toUInt64 s.toUInt64 w.toUInt64 o = o ++ (localT 1 p s o.length w).map encG
-  | 0, w, s, o, hw, _, _ => by
+theorem g25_exact (p : Nat) (hp : p < 251) : ∀ (n w s : Nat) (o : Buf), w ≤ n → s + w < 251 →
+    g25 n p.toUInt64 s.toUInt64 w.toUInt64 o = o ++ (localT p s w).map encG
+  | 0, w, s, o, hw, _ => by
       have : w = 0 := by omega
       subst this; simp [g25, localT]
-  | n + 1, w, s, o, hw, hs, ho => by
+  | n + 1, w, s, o, hw, hs => by
     rcases w with _ | w
     · simp [g25, localT]
     · have hne : ¬ ((w + 1).toUInt64 == 0) = true := by
@@ -184,19 +157,15 @@ theorem g25_exact (p : Nat) (hp : p < 251) : ∀ (n w s : Nat) (o : Buf), w ≤ 
       have e2 : s.toUInt64 + 1 = (s + 1).toUInt64 := by simp
       have hv : g11 5 8 (g24 p.toUInt64 s.toUInt64) = encG (.ld 5 8 (offOf p s)) := by
         rw [g24_off p s hp (by omega)]; simp [encG]
-      have hL : (o ++ [encG (.ld 5 8 (offOf p s))]).length < 2 ^ 32 := by simp; omega
-      have hpush := g22_exact (o ++ [encG (.ld 5 8 (offOf p s))]) 5 hL
       simp only [g25, hne, ite_false, Bool.false_eq_true]
-      rw [e1, e2, g21_eq]
+      rw [e1, e2, g21_exact]
       simp only [g83, bpush, hv]
-      have e5 : (5 : UInt64) = (5 : Nat).toUInt64 := rfl
-      rw [e5, hpush]
-      rw [g25_exact p hp n w (s + 1) _ (by omega) (by omega) (by simp [pushA_len]; omega)]
-      simp [localT, pushA_len, List.append_assoc]
+      rw [g25_exact p hp n w (s + 1) _ (by omega) (by omega)]
+      simp [localT, List.append_assoc]
 
 /-- the whole of LOCAL as emitted: g25 (fuel 256, as in g36) -/
-theorem local_exact (p s w : Nat) (o : Buf) (hp : p < 251) (hw : w < 251) (hs : s + w < 251) (ho : o.length + 5 * w + 4 < 2 ^ 32) :
-    g25 256 p.toUInt64 s.toUInt64 w.toUInt64 o = o ++ (localT 1 p s o.length w).map encG :=
-  g25_exact p hp 256 w s o (by omega) hs ho
+theorem local_exact (p s w : Nat) (o : Buf) (hp : p < 251) (hw : w < 251) (hs : s + w < 251) :
+    g25 256 p.toUInt64 s.toUInt64 w.toUInt64 o = o ++ (localT p s w).map encG :=
+  g25_exact p hp 256 w s o (by omega) hs
 
 end CallProbe

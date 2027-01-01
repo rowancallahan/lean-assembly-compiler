@@ -1329,7 +1329,7 @@ theorem ids_run (P : Templates.PC) {ds : List ParSpec.DefA} {sigs : List Sig} (i
         | some g => have := hid i g ho; rw [hda, show OwnSpec.isId d = true by simpa [List.getD_eq_getElem?_getD, List.getElem?_take_of_lt hi, hd] using h] at this; cases this), hda]
       simp only [depthUD, hb]; rw [semAtD_zero, hda, hb, sv]
     rw [e]
-    refine ⟨fun sp H r hr => ?_, 16 + 8 * (d.nslots - d.npw) + 8 * d.npw, fun sp H hN => ?_⟩
+    refine ⟨fun sp H r hr => ?_, 2016 + 8 * (d.nslots - d.npw) + 8 * d.npw, fun sp H hN => ?_⟩
     · unfold defS at hr
       split at hr
       · obtain ⟨r1, r2⟩ := r

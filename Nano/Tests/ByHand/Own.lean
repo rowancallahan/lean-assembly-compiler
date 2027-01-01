@@ -28,8 +28,17 @@ def run (hb : Nat) (ws : List UInt64) (t : UInt64) (H : Hp) : Except Fail (List 
     (hread hb H2 (t.toNat + 16)).bind fun x => (hread hb H2 (t.toNat + 24)).bind fun y => (giveS hb t H2).bind fun H3 => some ([x + y], H3)
   | _ => .error .stuck
 
+/-- the lists take no new memory but the block -/
+theorem still : Still fun hb (x : List UInt64 × UInt64) => run hb x.1 x.2 := by
+  intro hb ⟨ws, t⟩ H r h; simp only at h; unfold run at h; split at h
+  · obtain ⟨H1, h1, h⟩ := Option.bind_eq_some_iff.1 (ok_ofO h); obtain ⟨H2, h2, h⟩ := Option.bind_eq_some_iff.1 h
+    obtain ⟨_, -, h⟩ := Option.bind_eq_some_iff.1 h; obtain ⟨_, -, h⟩ := Option.bind_eq_some_iff.1 h
+    obtain ⟨H3, h3, h⟩ := Option.bind_eq_some_iff.1 h
+    cases h; exact (keep_give h3).trans ((hput_top h2).trans (hput_top h1))
+  · cases h
+
 /-! ## 4. the code does that -/
-theorem placed : Placed 4 1 code (withBlock run) := by
+theorem placed : Placed 4 1 code (withBlock run still) := by
   refine placed_of (fun L i hi => ?_) (fun L => by simp [code]) (fun L => rfl) fun KL C IG hb E0 L hH hC s args H ret h => ?_
   · simp only [code, List.mem_cons, List.not_mem_nil, or_false] at hi
     rcases hi with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [GoodX, GoodW]
@@ -46,7 +55,7 @@ theorem placed : Placed 4 1 code (withBlock run) := by
   | [a, b, c, u], _ =>
   have g0 := h.arg 0 (by omega); have g1 := h.arg 1 (by omega); have g2 := h.arg 2 (by omega); have g3 := h.arg 3 (by omega)
   simp only [List.getD_cons_zero, List.getD_cons_succ, Nat.reduceMul, Nat.reduceSub, Nat.add_zero] at g0 g1 g2 g3
-  have e : (withBlock run).run hb [a, b, c, u] (s.x 31).toNat H = (takeF hb iniSize (s.x 31).toNat H).bind fun r => run hb [a, b, c, u] r.1 r.2 := ite_eq_right hns
+  have e : (withBlock run still).run hb [a, b, c, u] (s.x 31).toNat H = (takeF hb iniSize (s.x 31).toNat H).bind fun r => run hb [a, b, c, u] r.1 r.2 := ite_eq_right hns
   rw [e]
   have M0 : Mid KL C hb E0 (put s 10 (s.x 1)) H := (h.mid hH (by decide)).keep (by simp [h.x0]) (by simp) rfl rfl (by simpa using h.sp8)
     (by simp; omega) (by simp; omega) (by simpa using h62) fun _ _ _ => rfl
@@ -176,7 +185,7 @@ theorem mean (inp : List UInt8) (ms : List (List W → Except Stop (List W))) (a
   simp [defMeanX, depthD, d, defMeanR, defMean, ev, evL, prim, val, bind, Except.bind, pure, Except.pure, setSlots, binop, push, κC]
 
 theorem does (inp : List UInt8) (ms : List (List W → Except Stop (List W))) (hb : Nat) :
-    Does hb [.w, .w, .w, .w] [0, 0, 0, 0] [0] (defMeanX inp κC ms d) ((withBlock run).run hb) := by
+    Does hb [.w, .w, .w, .w] [0, 0, 0, 0] [0] (defMeanX inp κC ms d) ((withBlock run still).run hb) := by
   refine withBlock_does fun σ args ws t H hn hA hk hR => .inl ?_
   obtain ⟨la, lw, hv, _, _⟩ := hR
   match args, ws, la, lw with
@@ -211,7 +220,7 @@ theorem does (inp : List UInt8) (ms : List (List W → Except Stop (List W))) (h
       simp [rel, NanoMain.upd, this]
 
 /-! ## 6. it does not matter where the heap lies -/
-theorem place (hb δ : Nat) (hδ : δ ≤ 2 ^ 32) : SimD δ hb [.w, .w, .w, .w] [.w] ((withBlock run).run hb) ((withBlock run).run (hb + δ)) := by
+theorem place (hb δ : Nat) (hδ : δ ≤ 2 ^ 32) : SimD δ hb [.w, .w, .w, .w] [.w] ((withBlock run still).run hb) ((withBlock run still).run (hb + δ)) := by
   refine withBlock_place hδ fun args args' t t' H H' hL ht hH hB => ?_
   obtain ⟨rfl, hl⟩ := LR.words (n := 4) hL
   match args', hl with
@@ -243,7 +252,7 @@ def dot2 : ByHand where
   take := [0, 0, 0, 0]
   give := [0]
   code := code
-  run := withBlock run
+  run := withBlock run still
   placed := placed
   does := does
   place := fun hb δ _ h => place hb δ h

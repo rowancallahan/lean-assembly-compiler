@@ -31,11 +31,8 @@ Testing/nano/listparam/proto_spec.py | tool | prototype for LIST_PARAM.md, kept 
 Testing/nano/lists/building/bldcode.lean | part | built and run by lists/run.sh
 Testing/nano/lists/building/ex.py | tool | by hand: every small expression with the forms that build lists, rules against Lean (5 operations: hours); lists/run.sh runs random ones
 Testing/nano/lists/building/handpairs.py | tool | by hand: list forms with a hand-written memory routine on three targets; needs built modules of Main/ (its header)
-Testing/nano/lists/uint8/facts.lean | tool | step 3 of LISTS.md, UInt8 as a type: tests of a design that is not in the compiler yet; they go into lists/run.sh with it
-Testing/nano/lists/uint8/fuzz.py | tool | step 3 of LISTS.md, UInt8 as a type: tests of a design that is not in the compiler yet; they go into lists/run.sh with it
-Testing/nano/lists/uint8/machine.py | tool | step 3 of LISTS.md, UInt8 as a type: tests of a design that is not in the compiler yet; they go into lists/run.sh with it
-Testing/nano/lists/uint8/plant.py | tool | step 3 of LISTS.md, UInt8 as a type: tests of a design that is not in the compiler yet; they go into lists/run.sh with it
-Testing/nano/lists/uint8/small.py | tool | step 3 of LISTS.md, UInt8 as a type: tests of a design that is not in the compiler yet; they go into lists/run.sh with it
+Testing/nano/lists/uint8/facts.lean | tool | by hand: what each operator on UInt8 means, all pairs of bytes (prints a table)
+Testing/nano/lists/uint8/small.py | tool | by hand: complete small sets of programs with UInt8, rules against Lean (minutes to hours); lists/run.sh runs random ones
 Testing/nano/memory/byhand/show.lean | tool | prints what an entry of a table of routines needs for a program (MEMORY_INTERFACE.md), no verdict
 Testing/nano/memory/occurs.lean | tool | counts how often the forms of OWN_SHARE.md could be used, no verdict
 Testing/nano/narrow/classify.py | tool | measures what nano refuses; probe.py --dump made probeset/narrow, which step probes runs

@@ -7,7 +7,7 @@ On RISC-V and x86-64 lists grow: 2^21 + 1 words are no limit, and status -2 is a
 Checks, on ARM: at the capacity the right output; one past it status -2, length 0, nothing outside the work
 block changed (the output block included), kept registers kept; on every target, with too little work memory: the same with status -1; the
 change from -1 to the final status happens once as the work block grows. grp.lean's deepest point is a
-group of leaf operands (Gen's g78: one room check for all of them): its least work memory is GRP bytes, as with a check per word. The output block: an output that is
+group of leaf operands: its least work memory is GRP bytes; a def asks for its frame and 2,000 bytes at its start and the group for nothing. The output block: an output that is
 longer than the block ends with status -3 and length 0 and changes nothing outside the work block, one that fits is there in full; the page behind the block is inaccessible
 (stop_host.c). Exit 1 (assert) on any difference."""
 import concurrent.futures as cf, os, re, shutil, subprocess, sys, tempfile
@@ -16,7 +16,7 @@ V = os.path.join(HERE, '..', '..', 'nano', 'v2self')
 W = sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp()
 os.makedirs(W, exist_ok=True)
 CAP, BIG = 1 << 21, 256 << 20
-GRP = {'rv': 488, 'x86': 488, 'jarm': 488, 'arm': 16777456}   # GenArm: one block for a list, 2^21 words
+GRP = {'rv': 2456, 'x86': 2456, 'jarm': 2456, 'arm': 16777456}   # GenArm: one block for a list, 2^21 words
 
 
 def tool(*names):

@@ -69,6 +69,18 @@ theorem go_mo (hb : Nat) (a b : UInt64) : ∀ (n : Nat) (c i : UInt64), MoX (go 
       | none => rfl
       | some x => rw [e] at h; exact bindX (app1_mo hb c x _ _ _ h1 h2) (fun r h => go_mo hb a b n r.1 (i + 1) _ _ _ h1 h2 h) h
 
+theorem app1_keep {hb : Nat} {c x : UInt64} {sp : Nat} {H : Hp} {r : UInt64 × Hp} (h : app1 hb c x sp H = .ok r) : Kept sp H r.2 := by
+  obtain ⟨lc, -, h⟩ := ok_bind h; split at h
+  · exact Kept.trans .refl (keep_push h) (by omega)
+  · cases h
+theorem go_keep {hb : Nat} {a b : UInt64} {sp : Nat} : ∀ {n : Nat} {c i : UInt64} {H : Hp} {r : UInt64 × Hp}, go hb a b n c i sp H = .ok r → Kept sp H r.2
+  | 0, _, _, _, _, h => by cases h; exact .refl
+  | n + 1, c, i, H, r, h => by
+    simp only [go] at h; split at h
+    · cases h
+    · cases h; exact .refl
+    · obtain ⟨r1, h1, h2⟩ := ok_bind h; exact (app1_keep h1).trans (go_keep h2) (Nat.le_refl _)
+
 def run : HandRun where
   run hb ws sp H := if sp < H.top then .error .room else match ws with
     | [n, c, a, b, i] => (go hb a b n.toNat c i sp H).map fun r => ([r.1], r.2)
@@ -81,6 +93,12 @@ def run : HandRun where
       split
       · exact mapX _ (go_mo hb _ _ _ _ _ _ _ _ h1 h2) h
       · rfl
+  keep hb ws sp H r h := by
+    split at h
+    · cases h
+    split at h
+    · obtain ⟨t, h1, h2⟩ := ok_map h; cases h2; exact (go_keep h1 : Kept sp H t.2)
+    · cases h
 
 /-! ## 4. the code does that -/
 /-- the state in the loop: `s` = the state at the call -/
@@ -593,7 +611,7 @@ def Went (hb : Nat) (c : UInt64) (σ : AH) (c' : UInt64) (H' : Hp) (l' : List UI
 
 /-- one number more -/
 theorem app1_ok {σ : AH} {H : Hp} {l : List UInt64} (x : UInt64) (hS : AHeap hb κC H σ) (hc : σ c.toNat = some l) (sp : Nat) :
-    (app1 hb c x sp H = .error .room ∧ (l.length < κC → sp < H.top + (8 * (2 * l.length + 2) + 56) ∨ 2 ^ 62 ≤ sp) ∧ (sp < H.top + 56 ∨ l.length < κC)) ∨
+    (app1 hb c x sp H = .error .room ∧ (l.length < κC → sp < H.top + (2048 + 8 * (2 * l.length + 2)) ∨ 2 ^ 62 ≤ sp) ∧ (sp < H.top + 56 ∨ l.length < κC)) ∨
     (l.length < κC ∧ ∃ c' H', app1 hb c x sp H = .ok (c', H') ∧ Went hb c σ c' H' (l ++ [x])) ∨ (l.length = κC ∧ app1 hb c x sp H = .error .cap) := by
   have hB := (hS.buf hc)
   have hle := hB.len.1
@@ -604,7 +622,7 @@ theorem app1_ok {σ : AH} {H : Hp} {l : List UInt64} (x : UInt64) (hS : AHeap hb
     | error f =>
       rcases hS.push_fail hc e with rfl | ⟨rfl, h⟩
       · refine .inl ⟨rfl, fun hl => ?_, ?_⟩
-        · by_cases h1 : sp < H.top + (8 * (2 * l.length + 2) + 56)
+        · by_cases h1 : sp < H.top + (2048 + 8 * (2 * l.length + 2))
           · exact .inl h1
           by_cases h2 : 2 ^ 62 ≤ sp
           · exact .inr h2
@@ -690,7 +708,7 @@ theorem go_ok : ∀ (n : Nat) (σ : AH) (H : Hp) (c : UInt64) (l : List UInt64) 
           · rw [g] at h; cases h
           · rw [g] at h; cases h
         · exact ⟨0, fun c1 H1 q => by rw [e] at q; cases q⟩
-      refine ⟨8 * (2 * l.length + 2) + 56 + N, fun sp => ?_⟩
+      refine ⟨2048 + 8 * (2 * l.length + 2) + N, fun sp => ?_⟩
       rcases app1_ok x hS hc sp with ⟨e, h, -⟩ | ⟨-, c1, H1, e, w⟩ | ⟨h, -⟩
       · exact .inl ⟨by rw [e]; rfl, (h hl).imp (by omega) id⟩
       · rw [e]; simp only [Except.bind]

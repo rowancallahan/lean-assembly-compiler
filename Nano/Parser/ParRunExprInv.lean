@@ -22,7 +22,7 @@ theorem ifElse_inv {st k st'} (h : stepF .ifElse st = some (k, st')) :
   inv_auto
 
 theorem mkIte_inv {c st k st'} (h : stepF (.mkIte c) st = some (k, st')) :
-    ∃ e t b a rest w, st.vals = e :: t :: b :: a :: rest ∧ (∃ c1, joinS a.sh b.sh = some c1 ∧ (c1 = none ∨ c1 = some .uw ∨ c1 = some .nt)) ∧ joinS t.sh e.sh = some w ∧ k = [] ∧
+    ∃ e t b a rest w, st.vals = e :: t :: b :: a :: rest ∧ (∃ c1, joinS a.sh b.sh = some c1 ∧ (c1 = none ∨ c1 = some .uw ∨ c1 = some .nt ∨ c1 = some .b8 ∨ c1 = some .big)) ∧ joinS t.sh e.sh = some w ∧ k = [] ∧
       st' = { st with vals := RN.mk 4 c 0 w (t.pend || e.pend) [a, b, t, e] :: rest,
                       arena := st.arena ++ [RN.mk 4 c 0 w (t.pend || e.pend) [a, b, t, e]] } := by
   simp only [stepF] at h
@@ -48,7 +48,7 @@ theorem letStart_inv {tl st k st'} (h : stepF (.letStart tl) st = some (k, st'))
 theorem letSemi_inv {x tl st k st'} (h : stepF (.letSemi x tl) st = some (k, st')) :
     ∃ r v rest, st.toks = .k 13 :: r ∧ st.vals = v :: rest ∧
       k = [.expr 0 (bm tl), .letEnd st.nx st.binds.length] ∧
-      st' = { st with toks := r, nx := st.nx + cw v.sh, binds := st.binds ++ [⟨x, st.nx, some (v.sh.getD .nt), false⟩] } := by
+      st' = { st with toks := r, nx := st.nx + cw v.sh, binds := st.binds ++ [⟨x, st.nx, some (ntS v.sh), false⟩] } := by
   inv_auto
 
 theorem letEnd_inv {s d st k st'} (h : stepF (.letEnd s d) st = some (k, st')) :
@@ -93,7 +93,7 @@ theorem tupRest_inv {st k st'} (h : stepF .tupRest st = some (k, st')) :
   inv_auto
 
 theorem mkPair_inv {st k st'} (h : stepF .mkPair st = some (k, st')) :
-    ∃ y x rest l r, st.vals = y :: x :: rest ∧ x.sh.getD .uw = l ∧ y.sh.getD .uw = r ∧ x.pend = false ∧ y.pend = false ∧
+    ∃ y x rest l r, st.vals = y :: x :: rest ∧ uwS x.sh = l ∧ uwS y.sh = r ∧ x.pend = false ∧ y.pend = false ∧
       k = [] ∧
       st' = { st with ty := some (.p l r), vals := RN.mk 6 2 0 (some (.p l r)) false [x, y] :: rest,
                       arena := st.arena ++ [RN.mk 6 2 0 (some (.p l r)) false [x, y]] } := by
@@ -125,6 +125,8 @@ inductive PrimCase (md : Nat) (st : St) : List Frame → St → Prop
       PrimCase md st [.args (.df j) (arity st (.df j)), .mkCallN (.df j) st.vals.length] { st with toks := r }
   | primTok {t r} : st.toks = .k t :: r → 38 < t → t < 48 →
       PrimCase md st [.args (.pr (t - 38)) (primAr (t - 38)), .mkCallN (.pr (t - 38)) st.vals.length] { st with toks := r }
+  | mark {t r} : st.toks = .k t :: r → 128 < t ∧ t < 132 →
+      PrimCase md st [.args (.pr (t - 119)) (primAr (t - 119)), .mkCallN (.pr (t - 119)) st.vals.length] { st with toks := r }
 
 theorem prim_inv {md st k st'} (h : stepF (.prim md) st = some (k, st')) : PrimCase md st k st' := by
   simp only [stepF] at h
@@ -172,6 +174,9 @@ theorem prim_inv {md st k st'} (h : stepF (.prim md) st = some (k, st')) : PrimC
       split at h
       · simp at h; obtain ⟨rfl, rfl⟩ := h
         exact .primTok ht ‹_ ∧ _ ∧ _›.2.1 ‹_ ∧ _ ∧ _›.2.2
+      split at h
+      · rename_i c; simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h
+        exact .mark ht c
       · simp at h
     · simp at h
 

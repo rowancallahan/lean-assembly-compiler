@@ -19,7 +19,7 @@ theorem lpCtx_self {o : List (String × X × X)} {kf : Nat} {e : String × X × 
   have hD : ∀ n ∈ renDom o, reserved n = false := fun n hn => by
     obtain ⟨e, he, rfl⟩ := List.mem_map.1 (List.mem_filter.1 hn).1
     exact hres e he
-  obtain ⟨ds, as, st, he, hlen, hsp⟩ := Bridge.Close.emitXs_loop_selfOk hsrc
+  obtain ⟨ds, as, st, hw, he, hlen, hsp⟩ := Bridge.Close.emitXs_loop_selfOk hsrc
   obtain ⟨hol, hspec⟩ := emitAll_spec he
   obtain ⟨j, hj, hje⟩ := List.getElem_of_mem he0
   obtain ⟨di, ty, v, b, e1, e2, e3, e4⟩ := hsp j (by omega)
@@ -31,7 +31,7 @@ theorem lpCtx_self {o : List (String × X × X)} {kf : Nat} {e : String × X × 
   have hsig := hc.sig
   have hbody := hc.body
   simp only [hty, hv] at hsig hbody
-  rw [piX_eq, renX_piX' hD, renX_shTy hD, sigTy_piX'] at hsig
+  rw [piX_eq, renX_piX' hD, renX_shTy hD, sigTy_piX' _ _ (clean_mv (hw _ (List.mem_of_getElem? e1)))] at hsig
   simp only [Option.some.injEq, Prod.mk.injEq] at hsig
   obtain ⟨rfl, rfl⟩ := hsig
   rw [lamX_eq, renX_lamX' hD] at hbody
@@ -49,7 +49,7 @@ theorem lpCtx_self {o : List (String × X × X)} {kf : Nat} {e : String × X × 
       rw [hi] at f1; cases f1
       have hm : (nameS d.name, ty, v) ∈ o := List.mem_of_getElem? f2
       refine ⟨reserved_res (hres _ hm), ?_⟩
-      simp [sigOf, lookup_nodup hnd hm, emitDef_ty f3, sigTy_piX]
+      simp [sigOf, lookup_nodup hnd hm, emitDef_ty f3, sigTy_def (hw _ (List.mem_of_getElem? hi))]
     have hP : ∀ n, VType.primSig n ≠ none → sigOf o n = none := by
       intro n hn
       rcases hlk : o.lookup n with _ | ⟨ty, v⟩

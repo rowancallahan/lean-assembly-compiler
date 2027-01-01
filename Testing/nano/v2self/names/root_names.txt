@@ -256,7 +256,6 @@ USize
 Union
 Unit
 Vector
-Void
 WeaklyLawfulMonadAttach
 WellFounded
 WellFoundedRelation
@@ -315,9 +314,11 @@ _aux_Init_Data_Array_Basic___macroRules_term#[_,]_1
 _aux_Init_Data_Range_Basic___macroRules_tacticGet_elem_tactic_extensible_1
 _aux_Init_Data_Range_Polymorphic_GetElemTactic___macroRules_tacticGet_elem_tactic_extensible_1
 _aux_Init_Data_SInt_Bitwise___macroRules_commandDeclare_bitwise_int_theorems___1
+_aux_Init_Data_SInt_Decidable___macroRules_commandDeclare_decidable_int_quantifiers___1
 _aux_Init_Data_SInt_Lemmas___macroRules_commandDeclare_int_theorems___1
 _aux_Init_Data_ToString_Macro___macroRules_termS!__1
 _aux_Init_Data_UInt_Bitwise___macroRules_commandDeclare_bitwise_uint_theorems___1
+_aux_Init_Data_UInt_Decidable___macroRules_commandDeclare_decidable_uint_quantifiers___1
 _aux_Init_Data_UInt_Lemmas___macroRules_commandDeclare_uint_theorems___1
 _aux_Init_GetElem___macroRules_term__[_]'__1
 _aux_Init_GetElem___macroRules_term__[_]_!_1
@@ -332,7 +333,6 @@ _aux_Init_LawfulBEqTactics___macroRules_tacticDeriving_LawfulEq_tactic_step_5
 _aux_Init_LawfulBEqTactics___macroRules_tacticDeriving_LawfulEq_tactic_step_6
 _aux_Init_NotationExtra___macroRules_Lean_Parser_Command_classAbbrev_1
 _aux_Init_NotationExtra___macroRules_tacticFunext____1
-_aux_Init_NotationExtra___macroRules_term%[_|_]_1
 _aux_Init_NotationExtra___macroRules_termExists_,__1
 _aux_Init_NotationExtra___macroRules_term_×'__1_1
 _aux_Init_NotationExtra___macroRules_term_×__1_1
@@ -585,6 +585,8 @@ coeNotation
 coeSortNotation
 commandDeclare_bitwise_int_theorems__
 commandDeclare_bitwise_uint_theorems__
+commandDeclare_decidable_int_quantifiers__
+commandDeclare_decidable_uint_quantifiers__
 commandDeclare_int_theorems__
 commandDeclare_uint_theorems__
 comp_map
@@ -653,6 +655,7 @@ dite_eq_ite
 dite_eq_left
 dite_eq_left_iff
 dite_eq_left_of_eq_true
+dite_eq_of_not
 dite_eq_right
 dite_eq_right_iff
 dite_eq_right_of_eq_false
@@ -661,6 +664,8 @@ dite_false_left
 dite_false_right
 dite_iff_left_iff
 dite_iff_right_iff
+dite_ndrec_symm_cases
+dite_ndrec_symm_eq
 dite_not
 dite_then_false
 dite_then_true
@@ -721,6 +726,7 @@ exists_or_eq_right'
 exists_prop
 exists_prop'
 exists_prop_congr
+exists_prop_congr_dom
 exists_prop_decidable
 exists_prop_eq
 exists_prop_eq'
@@ -765,6 +771,7 @@ forall_eq_or_imp
 forall_eq_or_imp'
 forall_exists_index
 forall_false
+forall_forall_prop_decidable
 forall_imp
 forall_not_of_not_exists
 forall_or_eq_imp
@@ -804,6 +811,7 @@ getElem_congr_coll
 getElem_congr_idx
 getElem_of_getElem?
 getModify
+getObjTagNat
 getThe
 get_getElem?
 gt_iff_lt
@@ -1212,8 +1220,6 @@ instInhabitedExceptTOfMonad
 instInhabitedFloat
 instInhabitedFloat32
 instInhabitedForInStep
-instInhabitedForall
-instInhabitedForallOfMonad
 instInhabitedISize
 instInhabitedInt16
 instInhabitedInt32
@@ -1286,9 +1292,6 @@ instLTUSize
 instLawfulApplicativeExcept
 instLawfulApplicativeOption
 instLawfulBEq
-instLawfulBEqBool
-instLawfulBEqChar
-instLawfulBEqString
 instLawfulCommIdentityISizeHAndNegOfNat
 instLawfulCommIdentityISizeHMulOfNat
 instLawfulCommIdentityISizeHOrOfNat
@@ -1363,6 +1366,11 @@ instLawfulOrderLTInt16
 instLawfulOrderLTInt32
 instLawfulOrderLTInt64
 instLawfulOrderLTInt8
+instLinearOrderPackageUInt16
+instLinearOrderPackageUInt32
+instLinearOrderPackageUInt64
+instLinearOrderPackageUInt8
+instLinearOrderPackageUSize
 instMaxFloat
 instMaxFloat32
 instMaxISize
@@ -1477,7 +1485,6 @@ instNegUSize
 instNonemptyDynamic
 instNonemptyFloat
 instNonemptyFloat32
-instNonemptyForall
 instNonemptyMProd
 instNonemptyOfInhabited
 instNonemptyOfMonad
@@ -1719,7 +1726,6 @@ instToStringUInt64
 instToStringUInt8
 instToStringULift
 instToStringUSize
-instToStringUnit
 instTransEq
 instTransEq_1
 instTransIff
@@ -1821,6 +1827,7 @@ liftM_seqLeft
 liftM_seqRight
 liftOption
 liftWith
+listTreeLit
 ltOfOrd
 lt_iff_not_gt_and_ne_of_antisymm_of_total_of_not_le
 lt_of_eq_of_lt
@@ -1866,6 +1873,7 @@ minOn_self
 min_apply
 min_apply_eq_min
 mixHash
+mixHash32
 mkPanicMessage
 mkPanicMessageWithDecl
 mkRat
@@ -2029,6 +2037,7 @@ rawNatLit
 read
 readThe
 recSubsingleton
+reflects_toBoolUsing
 repeatM
 repr
 reprArg
@@ -2099,7 +2108,6 @@ tacticSimp_wf
 tactic∎
 term!_
 term#[_,]
-term%[_|_]
 term-_
 termDepIfThenElse
 termExists_,_
@@ -2249,6 +2257,8 @@ unsafeCast
 unsafeEIO
 unsafeIO
 wfParam
+withIsExclusive
+withIsExclusiveUnsafe
 withPtrAddr
 withPtrAddrUnsafe
 withPtrEq

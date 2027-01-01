@@ -158,7 +158,7 @@ theorem auxEqs_noAux {sig : String → Option (List Sh × Sh)} {k : Nat} {d : Na
   | .lt .., h, _, _ => by simp [noAux] at h
 
 theorem noAux_shTy : ∀ s : Sh, noAux (shTy s) = true
-  | .uw | .nt | .ls | .bf => by decide
+  | .uw | .b8 | .big | .nt | .ls | .bf => by decide
   | .p a b => by
     show noAux (ExprSpec.apps (.c "Prod" [0, 0]) [shTy a, shTy b]) = true
     simp [ExprSpec.apps, noAux, noAux_shTy a, noAux_shTy b]

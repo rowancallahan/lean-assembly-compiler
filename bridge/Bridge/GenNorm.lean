@@ -80,7 +80,7 @@ def N (d : Name) : Nat → List Sh → X → Expr
 
 /-- the suffix of a shape's stored equations -/
 def shN : Sh → String
-  | .uw => "u64" | .nt => "nat" | .ls => "lu8" | .bf => "buf" | .p a b => "p_" ++ shN a ++ "_" ++ shN b
+  | .uw | .b8 | .big => "u64" | .nt => "nat" | .ls => "lu8" | .bf => "buf" | .p a b => "p_" ++ shN a ++ "_" ++ shN b
 
 /-- the pair encoding at shapes `l`, `r` -/
 def pmkC (l r : Sh) (a b : Expr) : Expr := apps (.const (nm2 "Prod" "mk") [.zero, .zero]) [trS l, trS r, a, b]
@@ -108,12 +108,12 @@ def eqBC (x : Expr) : Expr := Engine.apps (.const (nm "Eq") [AddOne.L1]) [boolTy
 def instBC (T : Expr) (dn : String) : Expr :=
   Engine.apps (.const (nm "instBEqOfDecidableEq") [.zero]) [T, .const (nm dn) []]
 /-- the UInt64 `BEq` instance Lean 4.35.0-rc3 elaborates (`ExprSpec.beqInstU`, through `Std.LinearOrderPackage`; the
-leaf is the private `_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64`) -/
+leaf is `instLinearOrderPackageUInt64`) -/
 def instBU : Expr :=
   Engine.apps (.const (trName "Std.PreorderPackage.toBEq") [.zero]) [u64C,
     Engine.apps (.const (trName "Std.LinearPreorderPackage.toPreorderPackage") [.zero]) [u64C,
       Engine.apps (.const (trName "Std.LinearOrderPackage.toLinearPreorderPackage") [.zero]) [u64C,
-        .const (trName "_private.Init.Data.UInt.Package.0.instLinearOrderPackageUInt64") []]]]
+        .const (trName "instLinearOrderPackageUInt64") []]]]
 def beqUC (a b : Expr) : Expr := Engine.apps (.const (nm2 "BEq" "beq") [.zero]) [u64C, instBU, a, b]
 /-- `instBU` is closed -/
 @[simp] theorem substB_instBU (σ : List Expr) : substB σ instBU = instBU := rfl
@@ -245,8 +245,19 @@ def defEqs (sig : String → Option (List Sh × Sh)) (k : Nat) : String × X × 
 def allEqs (k : Nat) (o : List (String × X × X)) : List Thm :=
   o.flatMap (defEqs (sigOf o) k)
 
+/-- a shape and the shape with words for bytes (`ExprSpec.wSh`) have the same type and the same equations -/
+theorem shTy_w : ∀ s : Sh, shTy (ExprSpec.wSh s) = shTy s
+  | .uw | .b8 | .big | .nt | .ls | .bf => rfl
+  | .p a b => by simp only [ExprSpec.wSh, shTy, shTy_w a, shTy_w b]
+theorem trS_w (s : Sh) : trS (ExprSpec.wSh s) = trS s := by unfold trS; rw [shTy_w]
+theorem shN_w : ∀ s : Sh, shN (ExprSpec.wSh s) = shN s
+  | .uw | .b8 | .big | .nt | .ls | .bf => rfl
+  | .p a b => by simp only [ExprSpec.wSh, shN, shN_w a, shN_w b]
+theorem iteThms_w (s : Sh) : iteThms (ExprSpec.wSh s) = iteThms s := by
+  simp only [iteThms, iteLtT, condTT, condFT, iteLtNT, iteBeqT, iteBeqNT, trS_w, shN_w]
+
 theorem sc_trS : ∀ s : Sh, sc 0 (trS s) = true
-  | .uw | .nt | .ls | .bf => rfl
+  | .uw | .b8 | .big | .nt | .ls | .bf => rfl
   | .p a b => by
     have : trS (.p a b) = Engine.apps (.const (trName "Prod") [.zero, .zero]) [trS a, trS b] := rfl
     rw [this]
