@@ -51,7 +51,7 @@ btrfs can be run as C in the box one day, but hardly be proved. Linux's file sys
 2. Writing into the middle of a file: needed (databases) or not?
 3. Checksums over the contents, so that a bad disk is noticed?
 4. Snapshots: the old tree stays and can be looked at; nearly free with copy on write.
-5. Who owns a file: rights of programs only, or users as well, as POSIX has them?
+5. Who owns a file: **decided 2027-01-01: users and permissions as on Linux, later** (LONG_TERM.md 22). So the file system has to store owner, group and mode; FAT32 cannot.
 6. Capitals and small letters: different (POSIX) or the same (FAT)?
 
 ## 7. CHANGE LATER (the owner asked to be reminded, 2027-01-01)
