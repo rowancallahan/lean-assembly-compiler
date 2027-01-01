@@ -107,20 +107,21 @@ def name (x : List UInt8) (p : UInt64) (o : List UInt8) : List UInt8 :=
   nxt x 17 (nEW x) 544 (ce x 22 (l4 x (pt x 1 + 12)) (ce x 17 (l4 x (pt x 1 + 8)) (ce x 18 (e + 1 - 512) (ce x 19 (512 + g x 13 - (e + 1))
     (pk x (aSK x) (1 + four x p d 0 * 256 + at' x p d 4 * 1099511627776 + at' x p d 5 * 281474976710656 + at' x p d 6 * 72057594037927936)
       (pk x (aSK x + 8) (at' x p d 7 + at' x t e 0 * 256 + at' x t e 1 * 65536 + at' x t e 2 * 16777216) o))))))
--- r and w: how many rights so far; they are written to nEW. k: 1 if there was a `keys:`
-def rights : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → List UInt8 → List UInt8
-  | 0, x, p, r, w, k, o => bad x 3 o
-  | n + 1, x, p, r, w, k, o =>
-    if l4 x p == 0x7379656B && rd x (p + 4) == 58 && rd x (p + 5) == 0 then (if k == 0 then rights n x (p + 6) r w 1 (ce x 28 1 o) else bad x 3 o) else
+-- r and w: how many rights so far; they are written to nEW
+def rights : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → List UInt8 → List UInt8
+  | 0, x, p, r, w, o => bad x 3 o
+  | n + 1, x, p, r, w, o =>
     if rd x p != 0 && rd x (p + 1) == 58 then
       let e := wend 256 x p;
       let z := many x (p + 2) e;
-      let j := if rd x p == 114 then r else w;
-      if (rd x p != 114 && rd x p != 119) || z == 0 || j == 8 then bad x 3 o else
-      let a := nEW x + 16 + (if rd x p == 114 then 0 else 128) + 16 * j;
+      let k := if rd x p == 114 then r else w;
+      if (rd x p != 114 && rd x p != 119) || z == 0 || k == 8 then bad x 3 o else
+      let a := nEW x + 16 + (if rd x p == 114 then 0 else 128) + 16 * k;
       let q := pk x (a + 8) z (pk x a (begins x (p + 2) e) o);
-      if rd x p == 114 then rights n x (e + 1) (r + 1) w k q else rights n x (e + 1) r (w + 1) k q
+      if rd x p == 114 then rights n x (e + 1) (r + 1) w q else rights n x (e + 1) r (w + 1) q
     else name x p (pk x (nEW x + 8) w (pk x (nEW x) r o))
+-- what was typed, from 512 on; `keys:` may stand before the rights
+def front (x : List UInt8) (o : List UInt8) : List UInt8 := if l4 x 512 == 0x7379656B && rd x 516 == 58 && rd x 517 == 0 then rights 17 x 518 0 0 (ce x 28 1 o) else rights 17 x 512 0 0 o
 def line (x : List UInt8) (o : List UInt8) : List UInt8 := if g x 1 == 0 || 256 < g x 1 then halt x o else nxt x 6 (wRD x) 1552 (load x 0 (cp x (lIM x) (bLK x + 1024) 272 (cp x (bLK x) (bLK x + 512) 512 (load x 1 (ce x 13 (g x 1 - 1) (cp x (oUT x) (wRD x) (g x 1) (zer x (nEW x) 272 (zer x (wRD x) 256 o))))))))
 -- n times 8 bytes are the same at a and at b
 def alike : Nat → List UInt8 → UInt64 → UInt64 → UInt64
@@ -128,7 +129,7 @@ def alike : Nat → List UInt8 → UInt64 → UInt64 → UInt64
   | n + 1, x, a, b => if l8 x a == l8 x b then alike n x (a + 8) (b + 8) else 0
 -- a command begins: is it still our disk? Somebody may have put in another USB stick. At 768 its block 0, at 1280 its block 1, both read just now, at 1792 the limits as they were at the start: the mark, the end of partition 1 and the limits must be the same, or the machine stops
 def again (x : List UInt8) (o : List UInt8) : List UInt8 :=
-  if l8 x 768 == 0x20584F42444E4153 && l4 x 776 == 0x4B534944 && l4 x 1222 + l4 x 1226 == g x 23 && l8 x 1280 == 0x20584F42444E4153 && l8 x 1288 == 0x5354494D494C && alike 34 x 1296 1792 == 1 then rights 18 x 512 0 0 0 o else halt x o
+  if l8 x 768 == 0x20584F42444E4153 && l4 x 776 == 0x4B534944 && l4 x 1222 + l4 x 1226 == g x 23 && l8 x 1280 == 0x20584F42444E4153 && l8 x 1288 == 0x5354494D494C && alike 34 x 1296 1792 == 1 then front x o else halt x o
 /- ---- a process -/
 -- process i goes on; afterwards we see its registers (from 512 on) and its rights (from 704 on)
 def go (x : List UInt8) (i : UInt64) (o : List UInt8) : List UInt8 := nxt x 8 (pRC x i + 832) 464 (rcd x 9 (pRC x i) (tAB x i) 0 o)
@@ -208,14 +209,14 @@ def take (x : List UInt8) (o : List UInt8) : List UInt8 :=
   let p := 32 + g x 29 % 8;
   if g x 28 == 0 || g x 2 == 0 || g x p != 0 then o else ce x p (g x 2) (ce x 29 (g x 29 + 1) o)
 -- request 6 is answered with a key k; the time of the command begins anew
-def gives (x : List UInt8) (k : UInt64) (o : List UInt8) : List UInt8 := go x (g x 14) (reg x (g x 14) 2 k (reg x (g x 14) 0 1 (ce x 15 0 o)))
+def hand (x : List UInt8) (k : UInt64) (o : List UInt8) : List UInt8 := go x (g x 14) (reg x (g x 14) 2 k (reg x (g x 14) 0 1 (ce x 15 0 o)))
 -- request 6: wait at most a ms for a key. Only process 0 has the right; what it starts has neither keys nor screen. We have just looked; an older key goes first. Each round more takes 50 ms
 def waits (x : List UInt8) (o : List UInt8) : List UInt8 :=
   let p := 32 + g x 31 % 8;
   if g x 28 == 0 || g x 14 != 0 then answer x (0 - 13) o else
   if 10000 < rg x 7 then answer x (0 - 22) o else
-  if g x p != 0 then gives x (g x p) (ce x p 0 (ce x 31 (g x 31 + 1) (take x o))) else
-  if g x 2 != 0 then gives x (g x 2) o else
+  if g x p != 0 then hand x (g x p) (ce x p 0 (ce x 31 (g x 31 + 1) (take x o))) else
+  if g x 2 != 0 then hand x (g x 2) o else
   if rg x 7 ≤ 50 * g x 40 then answer x 0 (ce x 15 0 o) else
   nxt x 12 (pRC x (g x 14) + 832) 464 (rcd x 12 1 0 0 (ce x 40 (g x 40 + 1) o))
 def asks (x : List UInt8) (o : List UInt8) : List UInt8 :=

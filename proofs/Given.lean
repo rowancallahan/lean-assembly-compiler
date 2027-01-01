@@ -40,7 +40,7 @@ theorem same_limits (i : Nat) (h : i < 34) : l8 x27 (1296 + 8 * UInt64.ofNat i) 
   simp only [List.getD_eq_getElem?_getD, List.getElem?_take, List.getElem?_drop, ite_eq_left (show 8 * i + k < 272 by omega)] at e
   unfold look; simp only [List.getD_eq_getElem?_getD]; rw [Nat.add_assoc, Nat.add_assoc]; exact e
 theorem out_27 : m x27 = List.flatMap enc r27 := by
-  rw [m_6' (by decide +kernel), again, alike_yes x27 34 1296 1792 same_limits, ite_eq_left (by decide +kernel)]
+  rw [m_6' (by decide +kernel), again, alike_yes x27 34 1296 1792 same_limits, ite_eq_left (by decide +kernel), front, if_neg (by decide +kernel)]
   rw [word_r (n := 16) (p := 512) (e := 515) (z := 8) (a := 2568) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl rfl]
   rw [word_w (n := 15) (p := 515 + 1) (e := 519) (z := 8) (a := 2568) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl rfl]
   rw [word_name (n := 14) (by decide +kernel)]

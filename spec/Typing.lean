@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import Sandbox
-/-! # What a typed line means: `r:3 w:8-20 keys: NAME WORDS`
-First the rights, one word each, in any order: `r:` to read, `w:` to write, `keys:` for the keys and to wait, once; then the name of the program; what follows is for the program. Behind `r:` or `w:` stands `8-20`, the blocks 8 to 20, both with them; or one digit, 1 to 4: all blocks of this partition.
+/-! # What a typed line means: `keys: r:3 w:8-20 NAME WORDS`
+`keys:`, if the program may have the keys and wait. Then the rights to blocks, one word each, in any order: `r:` to read, `w:` to write; then the name of the program; what follows is for the program. Behind `r:` or `w:` stands `8-20`, the blocks 8 to 20, both with them; or one digit, 1 to 4: all blocks of this partition.
 That sys.lean reads it so is proved in proofs/Letters.lean. -/
 namespace Sandbox
 abbrev Word := List UInt8
@@ -28,12 +28,9 @@ def blocks (l : Layout) (w : Word) : Option Space :=
 def ofRight : Word → Bool
   | _ :: c :: _ => c == 58
   | _ => false
-/-- `keys:` -/
-def keysWord : Word := [107, 101, 121, 115, 58]
 /-- the rights at the beginning of a line, added to `k`, and the words behind them; `none`: one of them is refused. At most 8 of each -/
 def rights (l : Layout) : List Word → Rights → Option (Rights × List Word)
   | w :: ws, k =>
-    if w = keysWord then (if k.keys then none else rights l ws { k with keys := true }) else
     if ofRight w then
       match blocks l (w.drop 2) with
       | none => none
@@ -63,9 +60,13 @@ inductive Meaning where
   | badRight      -- the sentence about `r:` and `w:`
   | badName       -- the sentence about names
   | runs (k : Rights) (name : Word) (input : List Word)
+/-- the first word, `keys:` -/
+def keysWord : Word := [107, 101, 121, 115, 58]
+/-- all rights at the beginning of a line, and the words behind them -/
+def allRights (l : Layout) (ws : List Word) : Option (Rights × List Word) := if ws.head? = some keysWord then rights l ws.tail ⟨[], [], true, false⟩ else rights l ws ⟨[], [], false, false⟩
 /-- **what the words of a line mean**, before the limits of the disk are looked at -/
 def meaning (l : Layout) (ws : List Word) : Meaning :=
-  match rights l ws ⟨[], [], false, false⟩ with
+  match allRights l ws with
   | none => .badRight
   | some (_, []) => .badName
   | some (k, w :: ws) => if name w then .runs k w ws else .badName

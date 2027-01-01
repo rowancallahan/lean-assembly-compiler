@@ -295,7 +295,9 @@ theorem run_stage (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m 
   refine ite_e (Q := F) ?_ ?_
   · intro e; obtain ⟨_, r⟩ := row (Or.inr (Or.inl (ph _ e))); split
     · exact (quit_a w)
-    · exact (asks_a hE h14 h9 r w)
+    split
+    · exact (waits_a hE h14 w)
+    · exact (asks_a hE h14 h9 r (take_w w))
   refine ite_e (Q := F) ?_ ?_
   · intro e; have f := ph _ e; obtain ⟨n, r⟩ := row (Or.inr (Or.inr f)); refine (child_a hE h14 n r (after_nil ⟨G.inv, c14.symm, fun j hj => ?_⟩))
     have := G.shown (496 + j) (by unfold shows; rw [f]; simp; omega); rw [show 1008 + j = 512 + (496 + j) by omega, this, c14]; congr 1; unfold shows; rw [f]; simp; omega

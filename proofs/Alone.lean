@@ -39,6 +39,12 @@ theorem settled_o (h : After o s (I E L D d P)) : After (settled x o) s (End K) 
   · exact prompt_o (say_a (any h))
 theorem leave_o {i : UInt64} (hi : i.toNat ≤ 3) (h : After o s (I E L D d (own K i))) : After (leave x o) s (End K) := by unfold leave; exact nxt_o (by unfold running; decide) hi (by decide) (r14_a h (by so_))
 theorem quit_o {k i : UInt64} (hi : i.toNat ≤ 3) (h : After o s (I E L D d (own K i))) : After (quit x k o) s (End K) := by unfold quit say; exact leave_o hi (r8_a (ro_ (po_ (po_ h))))
+theorem take_i {i : UInt64} (h : After o s (I E L D d (own K i))) : After (take x o) s (I E L D d (own K i)) := by
+  unfold take; dsimp only; have := slot (g x 29); split
+  · exact h
+  · exact co_ (co_ h)
+theorem gives_i {i k : UInt64} (h : After o s (I E L D d (own K i))) (h14 : (g x 14).toNat ≤ 3) : After (reg x (g x 14) 2 k (reg x (g x 14) 0 1 (ce x 15 0 o))) s (I E L D d (own K i)) := by
+  unfold reg; exact po_ (po_ (co_ h))
 variable (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j)
 include hE
 theorem go_o {i : UInt64} (hi : i.toNat ≤ 3) (h : After o s (I E L D d (own K i))) : After (go x i o) s (End K) := by
@@ -71,6 +77,18 @@ theorem over_o {r : UInt64} (h14 : (g x 14).toNat ≤ 3) (h : After o s (I E L D
   · rename_i q; have q' : (g x 14).toNat ≠ 0 := fun e => q (by rw [beq_iff_eq]; exact UInt64.toNat_inj.1 e)
     have hi : (g x 14 - 1).toNat = (g x 14).toNat - 1 := by num_
     exact go_o hE (by omega) (who_o (by omega) (weak (reg_o hE (by omega) (by decide) (reg_o hE (by omega) (by decide) h)) fun m p j hj h4 => p.2 j (by omega) h4))
+theorem waits_o (h14 : (g x 14).toNat ≤ 3) (h : After o s (I E L D d (own K (g x 14)))) : After (waits x o) s (End K) := by
+  unfold waits; dsimp only; split
+  · exact answer_o hE h14 h
+  split
+  · exact answer_o hE h14 h
+  split
+  · have := slot (g x 31); have t := take_i (x := x) h; exact go_o hE h14 (gives_i (co_ (co_ t)) h14)
+  split
+  · exact go_o hE h14 (gives_i h h14)
+  split
+  · exact answer_o hE h14 (co_ h)
+  · exact nxt_o (by unfold running; decide) h14 (by decide) (r12_a (co_ h) (by so_))
 theorem asks_o (h14 : (g x 14).toNat ≤ 3) (hd : (g x 9).toNat = d) (hr : (rights' x).within L) (h : After o s (I E L D d (own K (g x 14)))) : After (asks x o) s (End K) := by
   unfold asks; dsimp only; split
   · exact over_o hE h14 h
@@ -116,12 +134,12 @@ theorem left_o (h14 : (g x 14).toNat ≤ 3) (hd : (g x 9).toNat = d) (hr : (righ
   split
   · exact nxt_o (by unfold running; decide) h14 (by decide) (r12_a (r10_a q) (by so_))
   split
-  · exact nxt_o (by unfold running; decide) h14 (by decide) (r12_a (co_ q) (by so_))
+  · exact nxt_o (by unfold running; decide) h14 (by decide) (r12_a (co_ (co_ q)) (by so_))
   · exact asks_o hE h14 hd hr q
 theorem resume_o (h14 : (g x 14).toNat ≤ 3) (h : After o s (I E L D d (own K (g x 14)))) : After (resume x o) s (End K) := by
   unfold resume; split
   · exact quit_o h14 h
-  · exact go_o hE h14 h
+  · exact go_o hE h14 (take_i h)
 /-- a process starts another one: its table is within that of its starter -/
 theorem child_o (h14 : (g x 14).toNat ≤ 3) (hn : ((l8 x 704).toNat ≤ 8) ∧ ((l8 x 712).toNat ≤ 8)) (hr : (rights' x).within L) (hk : (rights' x).within K)
     (h : After o s (I E L D d (fun m => (own K (g x 14) m) ∧ (∀ j, j < 272 → m (PRC (g x 14).toNat + 1328 + j) = look x (1008 + j))))) : After (child x o) s (End K) := by

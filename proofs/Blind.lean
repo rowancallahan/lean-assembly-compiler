@@ -79,6 +79,21 @@ theorem child_t (h14 : (g x 14).toNat ≤ 3) (h : Tame K x o) : Tame K x (child 
     · rw [m1]; unfold Free; omega
     · rw [m1]; simp only [UInt64.reduceToNat]; unfold Free; omega
   · exact answer_t _ h14 h
+theorem take_t (h : Tame K x o) : Tame K x (take x o) := by unfold take; dsimp only; have := slot (g x 29); split; exact h; exact ce_t _ (by fr_) (ce_t _ (by fr_) h)
+theorem gives_t (k : UInt64) (h14 : (g x 14).toNat ≤ 3) (h : Tame K x o) : Tame K x (hand x k o) := by
+  unfold hand reg; exact go_t h14 (pk_t _ (by fr_) (pk_t _ (by fr_) (ce_t _ (by fr_) h)))
+theorem waits_t (h14 : (g x 14).toNat ≤ 3) (h : Tame K x o) : Tame K x (waits x o) := by
+  unfold waits; dsimp only; split
+  · exact answer_t _ h14 h
+  split
+  · exact answer_t _ h14 h
+  split
+  · have := slot (g x 31); exact gives_t _ h14 (ce_t _ (by fr_) (ce_t _ (by fr_) (take_t h)))
+  split
+  · exact gives_t _ h14 h
+  split
+  · exact answer_t _ h14 (ce_t _ (by fr_) h)
+  · exact nxt_t _ _ (by decide) (else_t (by decide) (ce_t _ (by fr_) h))
 theorem asks_t (h14 : (g x 14).toNat ≤ 3) (hk : (rights' x).within K) (h : Tame K x o) : Tame K x (asks x o) := by
   unfold asks; dsimp only; split
   · exact over_t _ h14 h
@@ -122,15 +137,15 @@ theorem left_t (h14 : (g x 14).toNat ≤ 3) (hk : (rights' x).within K) (h : Tam
   split
   · exact nxt_t _ _ (by decide) (else_t (by decide) (else_t (by decide) q))
   split
-  · exact nxt_t _ _ (by decide) (else_t (by decide) (ce_t _ (by fr_) q))
+  · exact nxt_t _ _ (by decide) (else_t (by decide) (ce_t _ (by fr_) (ce_t _ (by fr_) q)))
   · exact asks_t h14 hk q
 theorem resume_t (h14 : (g x 14).toNat ≤ 3) (h : Tame K x o) : Tame K x (resume x o) := by
   unfold resume; split
   · exact quit_t _ h
-  · exact go_t h14 h
+  · exact go_t h14 (take_t h)
 theorem m_8 (h : (g x 4).toNat = (8 : UInt64).toNat) : m x = (left x []) := by unfold m; dsimp only; rw [UInt64.toNat_inj.1 h, if_pos (show ((8 : UInt64) == 8) = true by decide)]
 theorem m_11 (h : (g x 4).toNat = (11 : UInt64).toNat) : m x = (resume x []) := by unfold m; dsimp only; rw [UInt64.toNat_inj.1 h, if_neg (show ¬ ((11 : UInt64) == 8) = true by decide), if_pos (show ((11 : UInt64) == 11) = true by decide)]
-theorem m_12 (h : (g x 4).toNat = (12 : UInt64).toNat) : m x = (if g x 2 / 65536 == 3 then quit x 9 [] else asks x []) := by unfold m; dsimp only; rw [UInt64.toNat_inj.1 h, if_neg (show ¬ ((12 : UInt64) == 8) = true by decide), if_neg (show ¬ ((12 : UInt64) == 11) = true by decide), if_pos (show ((12 : UInt64) == 12) = true by decide)]
+theorem m_12 (h : (g x 4).toNat = (12 : UInt64).toNat) : m x = (if g x 2 / 65536 == 3 then quit x 9 [] else if rg x 0 == 6 then waits x [] else asks x (take x [])) := by unfold m; dsimp only; rw [UInt64.toNat_inj.1 h, if_neg (show ¬ ((12 : UInt64) == 8) = true by decide), if_neg (show ¬ ((12 : UInt64) == 11) = true by decide), if_pos (show ((12 : UInt64) == 12) = true by decide)]
 theorem m_10 (h : (g x 4).toNat = (10 : UInt64).toNat) : m x = (child x []) := by unfold m; dsimp only; rw [UInt64.toNat_inj.1 h, if_neg (show ¬ ((10 : UInt64) == 8) = true by decide), if_neg (show ¬ ((10 : UInt64) == 11) = true by decide), if_neg (show ¬ ((10 : UInt64) == 12) = true by decide), if_pos (show ((10 : UInt64) == 10) = true by decide)]
 theorem m_19 (h : (g x 4).toNat = (19 : UInt64).toNat) : m x = (settled x []) := by unfold m; dsimp only; rw [UInt64.toNat_inj.1 h, if_neg (show ¬ ((19 : UInt64) == 8) = true by decide), if_neg (show ¬ ((19 : UInt64) == 11) = true by decide), if_neg (show ¬ ((19 : UInt64) == 12) = true by decide), if_neg (show ¬ ((19 : UInt64) == 10) = true by decide), if_neg (show ¬ ((19 : UInt64) == 3) = true by decide), if_neg (show ¬ ((19 : UInt64) == 4) = true by decide), if_neg (show ¬ ((19 : UInt64) == 6) = true by decide), if_neg (show ¬ ((19 : UInt64) == 5) = true by decide), if_neg (show ¬ ((19 : UInt64) == 7) = true by decide), if_neg (show ¬ ((19 : UInt64) == 9) = true by decide), if_neg (show ¬ ((19 : UInt64) == 0) = true by decide), if_neg (show ¬ ((19 : UInt64) == 15) = true by decide), if_neg (show ¬ ((19 : UInt64) == 1) = true by decide), if_neg (show ¬ ((19 : UInt64) == 2) = true by decide), if_neg (show ¬ ((19 : UInt64) == 13) = true by decide), if_neg (show ¬ ((19 : UInt64) == 14) = true by decide), if_neg (show ¬ ((19 : UInt64) == 16) = true by decide), if_neg (show ¬ ((19 : UInt64) == 18) = true by decide), if_neg (show ¬ ((19 : UInt64) == 17) = true by decide), if_pos (show ((19 : UInt64) == 19) = true by decide)]
 theorem run_tame (h14 : (g x 14).toNat ≤ 3) (h : running (g x 4).toNat) (hk : (g x 4).toNat ≠ 11 → (g x 4).toNat ≠ 19 → (rights' x).within K) : Tame K x (m x) := by
@@ -140,7 +155,9 @@ theorem run_tame (h14 : (g x 14).toNat ≤ 3) (h : running (g x 4).toNat) (hk : 
   · rw [m_11 f]; exact resume_t h14 (nil_t x)
   · rw [m_12 f]; split
     · exact quit_t _ (nil_t x)
-    · exact asks_t h14 (hk (by omega) (by omega)) (nil_t x)
+    split
+    · exact waits_t h14 (nil_t x)
+    · exact asks_t h14 (hk (by omega) (by omega)) (take_t (nil_t x))
   · rw [m_19 f]; exact settled_t (nil_t x)
 end
 /-! ## One machine: a round while a command runs -/
@@ -176,7 +193,9 @@ theorem runs_on (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j)
   · rw [m_11 (c4.trans f)]; exact resume_o hE h14 a
   · rw [m_12 (c4.trans f)]; obtain ⟨_, r1, _⟩ := r (by omega) (by omega); split
     · exact quit_o h14 a
-    · exact asks_o hE h14 h9 r1 a
+    split
+    · exact waits_o hE h14 a
+    · exact asks_o hE h14 h9 r1 (take_i a)
   · rw [m_19 (c4.trans f)]; exact settled_o a
 end
 /-! ## Two machines -/

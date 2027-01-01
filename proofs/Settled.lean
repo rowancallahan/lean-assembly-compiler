@@ -69,6 +69,9 @@ theorem over_e {r : UInt64} (hd : (g x 9).toNat % 4294967296 = d) : After (over 
   unfold over; dsimp only; split
   · exact leave_e hd
   · exact go_e
+theorem waits_e : After (waits x o) s (Ends s d (waits x o)) := by
+  unfold waits hand; dsimp only
+  repeat' (first | with_reducible exact go_e | with_reducible exact answer_e | with_reducible exact nxt_e (by unfold Goes; decide) (by decide) | split)
 theorem asks_e (hd : (g x 9).toNat % 4294967296 = d) : After (asks x o) s (Ends s d (asks x o)) := by
   unfold asks; dsimp only
   repeat' (first | with_reducible exact over_e hd | with_reducible exact told_e | with_reducible exact answer_e | with_reducible exact nxt_e (by unfold Goes; decide) (by decide) | split)
@@ -101,6 +104,8 @@ theorem run_e (f : Goes (g s.next 4).toNat) (hd : (g s.next 9).toNat % 429496729
   · rw [m_11 f]; exact resume_e hd
   · rw [m_12 f]; split
     · exact quit_e hd
+    split
+    · exact waits_e
     · exact asks_e hd
 /-- a command that ends: the disk said something else than 0, or all is on it -/
 theorem flushed_or {t : State} (h : Sync s d (m s.next) t) : (said t ≠ 0) ∨ (Flushed s t d) := by

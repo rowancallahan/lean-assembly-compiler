@@ -37,7 +37,8 @@ theorem rights_s (n : Nat) : ∀ {p r w : UInt64} {o : List UInt8}, (rights n x 
       · count [bad_l']; omega
       all_goals (refine Nat.le_trans ih ?_; show (pk x _ _ (pk x _ _ o)).length + _ + _ ≤ _; count []; omega)
     · refine Nat.le_trans name_s ?_; count []; omega
-theorem again_s : (again x o).length ≤ o.length + 976 := by unfold again; refine if_s (Nat.le_trans (rights_s 17) (by omega)) ?_; count []; omega
+theorem front_s : (front x o).length ≤ o.length + 992 := by unfold front; refine if_s (Nat.le_trans (rights_s 17) ?_) (Nat.le_trans (rights_s 17) (by omega)); count []; omega
+theorem again_s : (again x o).length ≤ o.length + 992 := by unfold again; refine if_s front_s ?_; count []; omega
 theorem line_s : (line x o).length ≤ o.length + 400 := by unfold line; ways []
 theorem fat_s : (fat x o).length ≤ o.length + 400 := by unfold fat; dsimp only; ways []
 theorem more_s : (more x o).length ≤ o.length + 400 := by unfold more; dsimp only; ways []
@@ -55,6 +56,9 @@ theorem program_s : (program x o).length ≤ o.length + 270000 := by
   · count []; omega
   · count [begin_l]; have := file_s (x := x) 8192 (p := 518) (s := 0) (j := 0) (a := mEM x 0) (e := mEM x 0 + b4 x 514) (o := zer x (mEM x 0) 0x4000000 o); simp only [zer, rcd_l] at this ⊢; omega
 theorem over_s {s : UInt64} : (over x s o).length ≤ o.length + 400 := by unfold over; dsimp only; ways []
+theorem take_s : (take x o).length ≤ o.length + 32 := by unfold take; dsimp only; ways []
+theorem gives_l {k : UInt64} : (hand x k o).length = o.length + 128 := by unfold hand; count [go_l, reg_l]
+theorem waits_s : (waits x o).length ≤ o.length + 500 := by unfold waits; dsimp only; have := take_s (x := x) (o := o); ways [gives_l]
 theorem asks_s : (asks x o).length ≤ o.length + 500 := by
   unfold asks; dsimp only; split
   · exact Nat.le_trans over_s (by omega)
@@ -76,7 +80,7 @@ theorem left_s : (left x o).length ≤ o.length + 700 := by
   split
   · count []; omega
   · exact Nat.le_trans asks_s (by omega)
-theorem resume_s : (resume x o).length ≤ o.length + 400 := by unfold resume; ways []
+theorem resume_s : (resume x o).length ≤ o.length + 400 := by unfold resume; have := take_s (x := x) (o := o); ways []
 theorem disk_s {i : UInt64} : (disk x i o).length ≤ o.length + 400 := by unfold disk; ways []
 theorem made_s : (made x o).length ≤ o.length + 400 := by unfold made; dsimp only; ways []
 theorem gates_s : (gates x o).length ≤ o.length + 400 := by unfold gates; ways []
@@ -99,8 +103,8 @@ theorem m_short (x : List UInt8) : (m x).length ≤ 540000 := by
   have l : ∀ {f : List UInt8} (K : Nat), f.length ≤ ([] : List UInt8).length + K → K ≤ 540000 → f.length ≤ 540000 := fun K h k => by rw [List.length_nil] at h; omega
   have e : ∀ {f : List UInt8} (K : Nat), f.length = ([] : List UInt8).length + K → K ≤ 540000 → f.length ≤ 540000 := fun K h k => l K (Nat.le_of_eq h) k
   unfold m; dsimp only
-  refine if_s (l 700 left_s (by omega)) (if_s (l 400 resume_s (by omega)) (if_s (if_s (e 144 quit_l (by omega)) (l 500 asks_s (by omega))) (if_s (l 500 child_s (by omega)) ?_)))
-  refine if_s (l 400 key_s (by omega)) (if_s (l 400 line_s (by omega)) (if_s (l 976 again_s (by omega)) (if_s (l 400 fat_s (by omega)) (if_s (l 400 more_s (by omega)) (if_s (l 270000 program_s (by omega)) ?_)))))
+  refine if_s (l 700 left_s (by omega)) (if_s (l 400 resume_s (by omega)) (if_s (if_s (e 144 quit_l (by omega)) (if_s (l 500 waits_s (by omega)) (l 532 (Nat.le_trans asks_s (by have := take_s (x := x) (o := []); omega)) (by omega)))) (if_s (l 500 child_s (by omega)) ?_)))
+  refine if_s (l 400 key_s (by omega)) (if_s (l 400 line_s (by omega)) (if_s (l 992 again_s (by omega)) (if_s (l 400 fat_s (by omega)) (if_s (l 400 more_s (by omega)) (if_s (l 270000 program_s (by omega)) ?_)))))
   refine if_s (e 80 (by count []) (by omega)) (if_s (e 208 tables_l (by omega)) (if_s (l 400 made_s (by omega)) (if_s (l 400 gates_s (by omega)) ?_)))
   refine if_s (l 400 dev_s (by omega)) (if_s (l 400 mark_s (by omega)) (if_s (l 400 disk_s (by omega)) (if_s (l 700 limits_s (by omega)) (if_s (l 500 grant_s (by omega)) (if_s (l 400 settled_s (by omega)) (e 16 (by count []) (by omega)))))))
 end

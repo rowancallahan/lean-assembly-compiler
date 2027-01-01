@@ -30,7 +30,7 @@ theorem rights_f (n : Nat) : ∀ (p r w : UInt64) (o : List UInt8), Form s x (ri
   | zero => intro p r w o; exact bad_f
   | succ n ih => intro p r w o; unfold rights; dsimp only; repeat' split
                  all_goals first | with_reducible exact ih _ _ _ _ | with_reducible exact name_f | lastly
-theorem again_f : Form s x (again x o) := by unfold again; split; exact rights_f _ _ _ _ _; exact halt_f
+theorem again_f : Form s x (again x o) := by unfold again front; split; split <;> exact rights_f _ _ _ _ _; exact halt_f
 theorem fat_f (h : (g x 1).toNat ≤ 16777216) : Form s x (fat x o) := by
   unfold fat; dsimp only; repeat' split
   all_goals first | with_reducible exact nxt_o (by decide) h | lastly
@@ -72,6 +72,18 @@ theorem over_f {r : UInt64} (h14 : (g x 14).toNat ≤ 3) (h : After o s (I E L D
   · rename_i q; have q' : (g x 14).toNat ≠ 0 := fun e => q (by rw [beq_iff_eq]; exact UInt64.toNat_inj.1 e)
     have hi : (g x 14 - 1).toNat ≤ 3 := by num_
     exact go_f hi (who_a hi (reg_a' hi (by decide) (reg_a' hi (by decide) (any h))))
+theorem waits_f (h14 : (g x 14).toNat ≤ 3) (h : After o s (I E L D d (who (g x 14)))) : Form s x (waits x o) := by
+  unfold waits; dsimp only; split
+  · exact answer_f h14 h
+  split
+  · exact answer_f h14 h
+  split
+  · exact go_f h14 (gives_w (out_w h) h14)
+  split
+  · exact go_f h14 (gives_w h h14)
+  split
+  · exact answer_f h14 (ce_ h)
+  · exact nxt_o (by decide) (by decide)
 theorem asks_f (h14 : (g x 14).toNat ≤ 3) (hd : (g x 9).toNat = d) (hr : (rights' x).within L) (h : After o s (I E L D d (who (g x 14)))) : Form s x (asks x o) := by
   unfold asks; dsimp only; split
   · exact over_f h14 h
@@ -119,7 +131,7 @@ theorem left_f (h14 : (g x 14).toNat ≤ 3) (hd : (g x 9).toNat = d) (hr : (righ
 theorem resume_f (h14 : (g x 14).toNat ≤ 3) (h : After o s (I E L D d (who (g x 14)))) : Form s x (resume x o) := by
   unfold resume; split
   · exact quit_f
-  · exact go_f h14 h
+  · exact go_f h14 (take_w h)
 theorem child_f (h14 : (g x 14).toNat ≤ 3) (hn : ((l8 x 704).toNat ≤ 8) ∧ ((l8 x 712).toNat ≤ 8)) (hr : (rights' x).within L)
     (h : After o s (I E L D d (fun m => (who (g x 14) m) ∧ (∀ j, j < 272 → m (PRC (g x 14).toNat + 1328 + j) = look x (1008 + j))))) : Form s x (child x o) := by
   delta child; extract_lets i c n p q; split
@@ -157,7 +169,7 @@ theorem forms (G : Good E Z L D d s) : Form s s.next (m s.next) := by
   have row := row_of G h14
   have ite : ∀ {a b : List UInt8} {c : Prop} [Decidable c], (c → Form s s.next a) → (¬ c → Form s s.next b) → Form s s.next (if c then a else b) := fun h k => by split <;> rename_i e; exact h e; exact k e
   unfold m; dsimp only
-  refine ite (fun e => left_f h14 h9 (row (.inl (ph _ e))).2 w) fun _ => ite (fun _ => resume_f h14 w) fun _ => ite (fun e => ite (fun _ => quit_f) fun _ => asks_f h14 h9 (row (.inr (.inl (ph _ e)))).2 w) fun _ => ite (fun e => ?_) fun _ => ?_
+  refine ite (fun e => left_f h14 h9 (row (.inl (ph _ e))).2 w) fun _ => ite (fun _ => resume_f h14 w) fun _ => ite (fun e => ite (fun _ => quit_f) fun _ => ite (fun _ => waits_f h14 w) fun _ => asks_f h14 h9 (row (.inr (.inl (ph _ e)))).2 (take_w w)) fun _ => ite (fun e => ?_) fun _ => ?_
   · have f := ph _ e; obtain ⟨n, r⟩ := row (Or.inr (Or.inr f)); refine (child_f h14 n r (after_nil ⟨G.inv, c14.symm, fun j hj => ?_⟩))
     have := G.shown (496 + j) (by unfold shows; rw [f]; simp; omega); rw [show 1008 + j = 512 + (496 + j) by omega, this, c14]; congr 1; unfold shows; rw [f]; simp; omega
   refine ite (fun _ => key_f) fun _ => ite (fun _ => line_f) fun _ => ite (fun _ => again_f) fun _ => ite (fun _ => fat_f h1) fun _ => ite (fun _ => more_f) fun _ => ite (fun _ => program_f w) fun _ => ?_

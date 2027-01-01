@@ -26,6 +26,7 @@ theorem tables_e {i : UInt64} : Ends x (tables x i o) := nxt_e (by decide) (by d
 syntax "lastly" : tactic
 macro_rules | `(tactic| lastly) => `(tactic| repeat' (first | with_reducible exact halt_e | with_reducible exact prompt_e | with_reducible exact bad_e | with_reducible exact leave_e | with_reducible exact quit_e | with_reducible exact ask_e | with_reducible exact go_e | with_reducible exact answer_e | with_reducible exact told_e | with_reducible exact begin_e | with_reducible exact tables_e | with_reducible exact nxt_e (by decide) (by decide) | split))
 theorem over_e {s : UInt64} : Ends x (over x s o) := by unfold over; dsimp only; lastly
+theorem waits_e : Ends x (waits x o) := by unfold waits hand; dsimp only; lastly
 theorem asks_e : Ends x (asks x o) := by
   unfold asks; dsimp only; repeat' split
   all_goals first | with_reducible exact over_e | lastly
@@ -41,7 +42,8 @@ theorem rights_e (n : Nat) : ∀ (p r w : UInt64) (o : List UInt8), Ends x (righ
   | zero => intro p r w o; exact bad_e
   | succ n ih => intro p r w o; unfold rights; dsimp only; repeat' split
                  all_goals first | with_reducible exact ih _ _ _ _ | with_reducible exact name_e | lastly
-theorem again_e : Ends x (again x o) := by unfold again; split; exact rights_e _ _ _ _ _; exact halt_e
+theorem front_e : Ends x (front x o) := by unfold front; split <;> exact rights_e _ _ _ _ _
+theorem again_e : Ends x (again x o) := by unfold again; split; exact front_e; exact halt_e
 theorem fat_e (h : (g x 1).toNat ≤ 16777216) : Ends x (fat x o) := by
   unfold fat; dsimp only; repeat' split
   all_goals first | with_reducible exact nxt_e (by decide) h | lastly
@@ -68,7 +70,7 @@ theorem ite_e {a b : List UInt8} {c : Prop} [Decidable c] (h : c → Ends x a) (
 /-- the key round is another matter, unless the key is Enter -/
 theorem m_ends (h : (g x 1).toNat ≤ 16777216) (f : (g x 4).toNat ≠ 3 ∨ (g x 2).toNat = 13) : Ends x (m x) := by
   unfold m; dsimp only
-  refine ite_e (fun _ => left_e) fun _ => ite_e (fun _ => resume_e) fun _ => ite_e (fun _ => ite_e (fun _ => quit_e) fun _ => asks_e) fun _ => ite_e (fun _ => child_e) fun _ => ?_
+  refine ite_e (fun _ => left_e) fun _ => ite_e (fun _ => resume_e) fun _ => ite_e (fun _ => ite_e (fun _ => quit_e) fun _ => ite_e (fun _ => waits_e) fun _ => asks_e) fun _ => ite_e (fun _ => child_e) fun _ => ?_
   refine ite_e (fun e => ?_) fun _ => ite_e (fun _ => line_e) fun _ => ite_e (fun _ => again_e) fun _ => ite_e (fun _ => fat_e h) fun _ => ite_e (fun _ => more_e) fun _ => ite_e (fun _ => program_e) fun _ => ?_
   · have k : g x 2 = 13 := by
       rcases f with f | f

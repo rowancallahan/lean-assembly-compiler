@@ -17,8 +17,15 @@ instance (w : Bool) (a n : Nat) : Decidable (Its w a n) := by unfold Its; exact 
 def Says (j : Nat) (s v : Sys.State) (x : Nat) (but : Nat → Prop) : Prop :=
   (Sys.kept v.mem j 0 = x) ∧ (∀ (i : Nat), Sys.Fixed i → (i < PRC j + 832 ∨ PRC j + 840 ≤ i) → ¬ but i → v.mem i = s.mem i)
 def noByte (_ : Nat) : Prop := False
-/-- **what is right.** `d`: our disk. `fails`: the disk has failed (`Failed`) -/
-structure Right (fails : Prop) (d j : Nat) (s v : Sys.State) : Prop where
+/-- one of the up to 8 keys that were kept while it computed (cells 32 to 39; 0: none) -/
+def Lay (m : Sys.Mem) (k : Nat) : Prop := ∃ (i : Nat), (i < 8) ∧ (n8 m (CEL + 256 + 8 * i) = k)
+/-- process `j` may wait for a key: `keys:` was typed (cell 28), it is the first one, and it asks for at most 10 seconds -/
+def MayWait (m : Sys.Mem) (j : Nat) : Prop := (n8 m (CEL + 224) ≠ 0) ∧ (j = 0) ∧ (Sys.kept m j 7 ≤ 10000)
+/-- **the answer is the key `k`**: 1 in rax and the key in rdx: its number, and 65536 times its letter. Nothing else has changed -/
+def Hands (j : Nat) (s v : Sys.State) (k : Nat) : Prop :=
+  (Sys.kept v.mem j 0 = 1) ∧ (Sys.kept v.mem j 2 = k) ∧ (∀ (i : Nat), Sys.Fixed i → (i < PRC j + 832 ∨ PRC j + 840 ≤ i) → (i < PRC j + 848 ∨ PRC j + 856 ≤ i) → v.mem i = s.mem i)
+/-- **what is right.** `d`: our disk. `fails`: the disk has failed (`Failed`). `found k`: since the request the firmware has reported the key `k`, and it is not Ctrl+C. `silent`: `sys` has just looked, there was no key, and it has waited as often for 50 ms as the request asked -/
+structure Right (fails : Prop) (found : Nat → Prop) (silent : Prop) (d j : Nat) (s v : Sys.State) : Prop where
   /-- READ a block that it may read, to 512 bytes of its own: there they are, and the answer is 0. Or the disk failed: -5, and 512 bytes 0 -/
   read : Sys.kept s.mem j 0 = 1 → Sandbox.may (table s.mem (ROW j)).read (Sys.kept s.mem j 7) → Its true (Sys.kept s.mem j 6) 512 → (v.disk = s.disk) ∧
     let at' := lay j (Sys.kept s.mem j 6); let but := fun i => at' ≤ i ∧ i < at' + 512
@@ -33,8 +40,11 @@ structure Right (fails : Prop) (d j : Nat) (s v : Sys.State) : Prop where
   print : Sys.kept s.mem j 0 = 3 → Its false (Sys.kept s.mem j 7) (Sys.kept s.mem j 6) → Sys.kept s.mem j 6 ≤ 4096 → (v.disk = s.disk) ∧ Says j s v 0 noByte
   /-- FLUSH: 0 or -5 if it may write anything, else -13. That 0 comes only if the disk did it, and -5 only if something went wrong, is tested (test.py), not said here: 22 calls of the firmware, and some of them tell it in a byte of what comes back -/
   flush : Sys.kept s.mem j 0 = 5 → (v.disk = s.disk) ∧ (if (table s.mem (ROW j)).write = [] then Says j s v (err 13) noByte else Says j s v 0 noByte ∨ Says j s v (err 5) noByte)
+  /-- WAIT for a key: a key that was kept, or one that was found now; or 0: the time has passed. Without the right -13, for more than 10 seconds -22 -/
+  wait : Sys.kept s.mem j 0 = 6 → (v.disk = s.disk) ∧ (MayWait s.mem j → (∃ (k : Nat), (k ≠ 0) ∧ (Lay s.mem k ∨ found k) ∧ Hands j s v k) ∨ (silent ∧ Says j s v 0 noByte)) ∧
+    (¬ MayWait s.mem j → Says j s v (if n8 s.mem (CEL + 224) ≠ 0 ∧ j = 0 then err 22 else err 13) noByte)
   /-- ANYTHING ELSE: memory that is not its own, too much to print, a number that there is not: an error, and nothing changes -/
-  other : (Sys.kept s.mem j 0 = 1 ∧ ¬ Its true (Sys.kept s.mem j 6) 512) ∨ (Sys.kept s.mem j 0 = 2 ∧ ¬ Its false (Sys.kept s.mem j 6) 512) ∨ (Sys.kept s.mem j 0 = 3 ∧ ¬ (Its false (Sys.kept s.mem j 7) (Sys.kept s.mem j 6) ∧ Sys.kept s.mem j 6 ≤ 4096)) ∨ (5 < Sys.kept s.mem j 0) →
+  other : (Sys.kept s.mem j 0 = 1 ∧ ¬ Its true (Sys.kept s.mem j 6) 512) ∨ (Sys.kept s.mem j 0 = 2 ∧ ¬ Its false (Sys.kept s.mem j 6) 512) ∨ (Sys.kept s.mem j 0 = 3 ∧ ¬ (Its false (Sys.kept s.mem j 7) (Sys.kept s.mem j 6) ∧ Sys.kept s.mem j 6 ≤ 4096)) ∨ (6 < Sys.kept s.mem j 0) →
     (v.disk = s.disk) ∧ (∃ (e : Nat), (0 < e) ∧ (e < 4096) ∧ Says j s v (err e) noByte)
 /-- **a new process finds nothing of any program before it**: `f`: its bytes, `w`: its input, `q`: its rights. All 64 MiB of its memory: these bytes from 2 GiB on, the input from 0x81000000 on, in the last page of the code 64 bytes of ours, with which a program of nano ends, and its rights; **0 everywhere else**. All its registers: where its memory lies and how long the input is (`first`, proofs/Image0.lean); **0 in all others**, also in those of x87, SSE and AVX -/
 structure Fresh (j : Nat) (f w : List UInt8) (q : Sandbox.Rights) (v : Sys.State) : Prop where
@@ -62,9 +72,9 @@ def Fault (n : Nat) : Prop := (n < 32) ∧ (n ≠ 15) ∧ (n ≠ 2) ∧ (n ≠ 8
 def Given (t : Sys.State) (k : Sandbox.Rights) : Prop := (k.within (table t.mem Sys.LIM)) ∧ (∀ x ∈ k.write, (n8 t.mem (CEL + 216) ≠ 0) ∧ (n8 t.mem (CEL + 208) ≤ x.first) ∧ ((x.first - n8 t.mem (CEL + 208)) % n8 t.mem (CEL + 216) = 0) ∧ (x.count % n8 t.mem (CEL + 216) = 0))
 /-! ## One round of `sys` for each case
 Statements only; they are proved in Deals.lean (`Deal.rounds`). `s`: process `j` has come back. Each says which process goes on in this round, and what then lies in memory (`v`), whatever the disk did. The machine is not in them. -/
-/-- more than one unit of time since `sys` last looked for a key: it looks first, and the answer comes in the next round -/
-def Due (m : Sys.Mem) (j : Nat) : Prop := let w := fun i => UInt64.ofNat (n8 m (CEL + 8 * i)); (w 15 ≠ 0) ∧ (w 6 < UInt64.ofNat (Sys.kept m j 22) - w 16)
-/-- process `j` has asked for something (`int 0x80`), and the answer comes in this round: `sys` stands behind record 9 (8), or behind the look for a key, and it was not Ctrl+C (12) -/
+/-- it asks for a key, or more than one unit of time has gone since `sys` last looked for one: it looks first, and the answer comes in the next round -/
+def Due (m : Sys.Mem) (j : Nat) : Prop := let w := fun i => UInt64.ofNat (n8 m (CEL + 8 * i)); (Sys.kept m j 0 = 6) ∨ ((w 15 ≠ 0) ∧ (w 6 < UInt64.ofNat (Sys.kept m j 22) - w 16))
+/-- process `j` has asked for something (`int 0x80`), but not for a key (`WaitRound`), and the answer comes in this round: `sys` stands behind record 9 (8), or behind the look for a key, and it was not Ctrl+C (12) -/
 structure Asks (b s : Sys.State) (j : Nat) : Prop where
   start : Sys.Start b
   rounds : Sys.Rounds b s
@@ -72,7 +82,7 @@ structure Asks (b s : Sys.State) (j : Nat) : Prop where
   why : Sys.kept s.mem j 18 = 128
   ring : Sys.kept s.mem j 21 % 4 = 3
   full : ∀ (e : Nat), (s.disk (n8 s.mem (CEL + 72) % 4294967296) e).length = 512
-  now : (phase s = 8 ∧ ¬ Late s.mem j ∧ ¬ Due s.mem j) ∨ (phase s = 12 ∧ n8 s.mem (CEL + 16) / 65536 ≠ 3)
+  now : (phase s = 8 ∧ ¬ Late s.mem j ∧ ¬ Due s.mem j) ∨ (phase s = 12 ∧ n8 s.mem (CEL + 16) / 65536 ≠ 3 ∧ Sys.kept s.mem j 0 ≠ 6)
 /-- **in this round process `i` goes on**: the records of the round are `o`, then record 9 for `i`; and `post` holds of each state that `o` can lead to, whatever the disk says to it. `bad`: the reason why it said -5 to a read or a write (`Heeds`) -/
 def GoesOn (s : Sys.State) (i : Nat) (post : Prop → Sys.State → Prop) : Prop :=
   ∃ (o c : List UInt8), (Sys.m s.next = o ++ Sys.enc (9, UInt64.ofNat (PRC i), UInt64.ofNat (TAB i), 0) ++ c) ∧ (o.length % 16 = 0) ∧ (∀ (bad : Prop) (v : Sys.State) (l : List Files.Order), Sys.Heeds bad (n8 s.mem (CEL + 72) % 4294967296) o s v l → post bad v)
@@ -90,7 +100,7 @@ def RefusedRound : Prop := ∀ (b s : Sys.State) (j : Nat), Asks b s j → (Sys.
 def PrintRound : Prop := ∀ (b s : Sys.State) (j : Nat), Asks b s j → Sys.kept s.mem j 0 = 3 → Its false (Sys.kept s.mem j 7) (Sys.kept s.mem j 6) → Sys.kept s.mem j 6 ≤ 4096 → GoesOn s j fun _ v => (v.disk = s.disk) ∧ Says j s v 0 noByte
 def FlushRound : Prop := ∀ (b s : Sys.State) (j : Nat), Asks b s j → Sys.kept s.mem j 0 = 5 → GoesOn s j fun _ v => (v.disk = s.disk) ∧ (if (table s.mem (ROW j)).write = [] then Says j s v (err 13) noByte else Says j s v 0 noByte ∨ Says j s v (err 5) noByte)
 def OtherRound : Prop := ∀ (b s : Sys.State) (j : Nat), Asks b s j →
-  (Sys.kept s.mem j 0 = 1 ∧ ¬ Its true (Sys.kept s.mem j 6) 512) ∨ (Sys.kept s.mem j 0 = 2 ∧ ¬ Its false (Sys.kept s.mem j 6) 512) ∨ (Sys.kept s.mem j 0 = 3 ∧ ¬ (Its false (Sys.kept s.mem j 7) (Sys.kept s.mem j 6) ∧ Sys.kept s.mem j 6 ≤ 4096)) ∨ (5 < Sys.kept s.mem j 0) →
+  (Sys.kept s.mem j 0 = 1 ∧ ¬ Its true (Sys.kept s.mem j 6) 512) ∨ (Sys.kept s.mem j 0 = 2 ∧ ¬ Its false (Sys.kept s.mem j 6) 512) ∨ (Sys.kept s.mem j 0 = 3 ∧ ¬ (Its false (Sys.kept s.mem j 7) (Sys.kept s.mem j 6) ∧ Sys.kept s.mem j 6 ≤ 4096)) ∨ (6 < Sys.kept s.mem j 0) →
   GoesOn s j fun _ v => (v.disk = s.disk) ∧ (∃ (e : Nat), (0 < e) ∧ (e < 4096) ∧ Says j s v (err e) noByte)
 /-! What is not a request for the disk or the screen -/
 /-- START goes through two rounds: in the first one `sys` takes the 304 bytes out of the parent's memory (phase 10) -/
@@ -106,9 +116,17 @@ def EndedRound : Prop := ∀ (b s : Sys.State) (j : Nat), Sys.Start b → Sys.Ro
     (∀ (i : Nat), (PRC 0 ≤ i ∧ i < PRC j) ∨ (MEM 0 ≤ i ∧ i < MEM j) → (i < PRC (j - 1) + 832 ∨ PRC (j - 1) + 840 ≤ i) → (i < PRC (j - 1) + 848 ∨ PRC (j - 1) + 856 ≤ i) → v.mem i = s.mem i)
 /-- an interrupt: it goes on as it was; at once if the number is 15, else when `sys` has looked for a key (11), and it was not Ctrl+C -/
 def OnRound : Prop := ∀ (b s : Sys.State) (j : Nat), Sys.Start b → Sys.Rounds b s → n8 s.mem (CEL + 112) = j → ((phase s = 8 ∧ Sys.kept s.mem j 21 % 4 = 3 ∧ Sys.kept s.mem j 18 = 15) ∨ (phase s = 11 ∧ n8 s.mem (CEL + 16) / 65536 ≠ 3)) → GoesOn s j fun _ v => Sys.Quiet s v
+/-- the cells of `keys:`, 28 to 39, are as they were -/
+def Same28 (s t : Sys.State) : Prop := ∀ (i : Nat), (CEL + 224 ≤ i) → (i < CEL + 320) → t.mem i = s.mem i
 /-- `sys` looks for a key first: after an interrupt (11), or if it has not looked for one unit of time (12) -/
 def LookRound : Prop := ∀ (b s : Sys.State) (j : Nat), Sys.Start b → Sys.Rounds b s → phase s = 8 → n8 s.mem (CEL + 112) = j → Sys.kept s.mem j 21 % 4 = 3 → 32 ≤ Sys.kept s.mem j 18 → ¬ Late s.mem j → (Sys.kept s.mem j 18 = 128 → Due s.mem j) →
-  (NoRing s) ∧ (∀ (t : Sys.State), Sys.Round s t → (phase t = if Sys.kept s.mem j 18 = 128 then 12 else 11) ∧ Sys.Quiet s t)
+  (NoRing s) ∧ (∀ (t : Sys.State), Sys.Round s t → (phase t = if Sys.kept s.mem j 18 = 128 then 12 else 11) ∧ Sys.Quiet s t ∧ (Same28 s t) ∧ (Sys.kept s.mem j 18 = 128 → n8 t.mem (CEL + 320) = 0))
+/-- **behind the look, for one that asks for a key.** It gets an answer in this round; or `sys` waits 50 ms and looks again. Cell 40 counts these waits. `u`: the last state with its question -/
+def WaitRound : Prop := ∀ (b s : Sys.State) (j : Nat), Sys.Start b → Sys.Rounds b s → phase s = 12 → n8 s.mem (CEL + 112) = j → Sys.kept s.mem j 0 = 6 → n8 s.mem (CEL + 16) / 65536 ≠ 3 → n8 s.mem (CEL + 320) ≤ 1000 →
+  (¬ MayWait s.mem j → GoesOn s j fun _ v => (v.disk = s.disk) ∧ Says j s v (if n8 s.mem (CEL + 224) ≠ 0 ∧ j = 0 then err 22 else err 13) noByte) ∧
+  (MayWait s.mem j → (∃ (k : Nat), (k ≠ 0) ∧ (Lay s.mem k ∨ k = n8 s.mem (CEL + 16)) ∧ (GoesOn s j fun _ v => (v.disk = s.disk) ∧ Hands j s v k)) ∨
+    ((n8 s.mem (CEL + 16) = 0) ∧ (Sys.kept s.mem j 7 ≤ 50 * n8 s.mem (CEL + 320)) ∧ (GoesOn s j fun _ v => (v.disk = s.disk) ∧ Says j s v 0 noByte)) ∨
+    ((50 * n8 s.mem (CEL + 320) < Sys.kept s.mem j 7) ∧ (NoRing s) ∧ (∀ (t : Sys.State), Sys.Round s t → (phase t = 12) ∧ Sys.Quiet s t ∧ (Same28 s t) ∧ (n8 t.mem (CEL + 320) = n8 s.mem (CEL + 320) + 1))))
 /-- the command is over: the first process has ended, or its time is over, or Ctrl+C was there. In the next round the prompt is back -/
 def OverRound : Prop := ∀ (b s : Sys.State) (j : Nat), Sys.Start b → Sys.Rounds b s → n8 s.mem (CEL + 112) = j →
   ((j = 0 ∧ ((Asks b s j ∧ Sys.kept s.mem j 0 = 0) ∨ (phase s = 8 ∧ Sys.kept s.mem j 21 % 4 = 3 ∧ Fault (Sys.kept s.mem j 18)))) ∨ (phase s = 8 ∧ Sys.kept s.mem j 21 % 4 = 3 ∧ 32 ≤ Sys.kept s.mem j 18 ∧ Late s.mem j) ∨ ((phase s = 11 ∨ phase s = 12) ∧ n8 s.mem (CEL + 16) / 65536 = 3)) →
@@ -128,6 +146,7 @@ structure Rounds : Prop where
   ended : EndedRound
   on : OnRound
   look : LookRound
+  wait : WaitRound
   over : OverRound
   prompt : PromptRound
 end Deal

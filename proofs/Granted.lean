@@ -26,7 +26,7 @@ theorem few_typed {l : Sandbox.Layout} {text : List UInt8} {k : Rights} {w : San
   · cases h
   · cases h
   · rename_i e; split at h
-    · cases h; exact few_rights _ _ _ _ (by simp) (by simp) e
+    · cases h; unfold Sandbox.allRights at e; split at e <;> exact few_rights _ _ _ _ (by simp) (by simp) e
     · cases h
 /-- the other direction of `whole_of` -/
 theorem whole_to (n : Nat) : ∀ (x : List UInt8) (p k l z : UInt64), k.toNat < n → z ≠ 0 → Whole l.toNat z.toNat (spaces k.toNat x p) → whole n x p k l z = 1 := by

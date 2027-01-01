@@ -25,6 +25,19 @@ theorem over_lone {s : UInt64} (h : More False o) : One x (over x s o) := by
     · exact h
     · exact say_n h
   · exact go_lone (ce_n (reg_n (reg_n h)))
+theorem gives_lone {k : UInt64} (h : More False o) : One x (hand x k o) := go_lone (reg_n (reg_n (ce_n h)))
+theorem waits_lone (h : More False o) : One x (waits x o) := by
+  unfold waits; dsimp only; split
+  · exact answer_lone h
+  split
+  · exact answer_lone h
+  split
+  · exact gives_lone (ce_n (ce_n (take_n h)))
+  split
+  · exact gives_lone h
+  split
+  · exact answer_lone (ce_n h)
+  · exact shut_lone (nxt_n (any_n (by decide) (ce_n h)))
 theorem asks_lone (h : More False o) : One x (asks x o) := by
   unfold asks; dsimp only; repeat' split
   all_goals first | with_reducible exact over_lone h | with_reducible exact answer_lone h | with_reducible exact told_lone (cp_n (fetch_n h)) | with_reducible exact told_lone (store_n (cp_n h)) | with_reducible exact answer_lone (raw_n h) | with_reducible exact shut_lone (nxt_n (cp_n h)) | (with_reducible refine told_lone (any_n ?_ h); decide)
@@ -47,17 +60,17 @@ theorem left_lone (h : More False o) : One x (left x o) := by
   split
   · exact .inl (nxt_n (any_n (by decide) (any_n (by decide) q)))
   split
-  · exact .inl (nxt_n (any_n (by decide) (ce_n q)))
+  · exact .inl (nxt_n (any_n (by decide) (ce_n (ce_n q))))
   · exact asks_lone q
 theorem resume_lone (h : More False o) : One x (resume x o) := by
   unfold resume; split
   · exact shut_lone (quit_n h)
-  · exact go_lone h
+  · exact go_lone (take_n h)
 end
 theorem m_one (x : List UInt8) : One x (m x) := by
   have h : More False [] := nil_n
   unfold m; dsimp only
-  refine ite_lone (left_lone h) (ite_lone (resume_lone h) (ite_lone (ite_lone (.inl (quit_n h)) (asks_lone h)) (ite_lone (child_lone h) ?_)))
+  refine ite_lone (left_lone h) (ite_lone (resume_lone h) (ite_lone (ite_lone (.inl (quit_n h)) (ite_lone (waits_lone h) (asks_lone (take_n h)))) (ite_lone (child_lone h) ?_)))
   refine ite_lone (.inl (key_n h)) (ite_lone (.inl (line_n h)) (ite_lone (.inl (again_n h)) (ite_lone (.inl (fat_n h)) (ite_lone (.inl (more_n h)) (ite_lone (program_lone h) ?_)))))
   exact .inl (ite_n (fun _ => nxt_n (cp_n h)) (ite_n (fun _ => tables_n h) (ite_n (fun _ => made_n h) (ite_n (fun _ => gates_n h) (ite_n (fun _ => dev_n h) (ite_n (fun _ => mark_n h) (ite_n (fun _ => disk_n h) (ite_n (fun _ => limits_n h) (ite_n (fun _ => grant_n h) (ite_n (fun _ => settled_n h) (halt_n h)))))))))))
 /-- so what stands behind a record 9 is known, and before it there is none -/

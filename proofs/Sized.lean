@@ -37,7 +37,7 @@ theorem pk_z {a : UInt64} (s : UInt64) (f : a.toNat + 8 ≤ 0x12000000) (h : Siz
   rcd_z ⟨kn_, zn_, fun _ => by dsimp only; omega, zn_, zn_, zn_, zn_, zn_⟩ h
 theorem zer_z {a n : UInt64} (f : a.toNat + n.toNat ≤ 0x12000000) (h : Sized L x z o) : Sized L x z (zer x a n o) :=
   rcd_z ⟨kn_, zn_, zn_, fun _ => by dsimp only; omega, zn_, zn_, zn_, zn_⟩ h
-theorem ce_z {i : UInt64} (s : UInt64) (f : i.toNat ≤ 31) (h : Sized L x z o) : Sized L x z (ce x i s o) := pk_z _ (by num_) h
+theorem ce_z {i : UInt64} (s : UInt64) (f : i.toNat ≤ 63) (h : Sized L x z o) : Sized L x z (ce x i s o) := pk_z _ (by num_) h
 theorem run_z {k n : UInt64} (hk : k.toNat < 4) (hn : n.toNat ≤ 1048576) (h : Sized L x z o) : Sized L x z (run x k n o) :=
   rcd_z ⟨kn_, zn_, zn_, zn_, fun _ => ⟨by dsimp only; omega, by dsimp only; omega⟩, zn_, zn_, zn_⟩ h
 theorem own_z {k b c : UInt64} (hk : k = 15 ∨ k = 6 ∨ k = 14) (h : Sized L x z o) : Sized L x z (rcd x k (g x 9) b c o) := by
@@ -117,6 +117,21 @@ theorem child_z (h14 : (g x 14).toNat ≤ 3) (h : Sized L x z o) : Sized L x (z 
     · unfold Copies; rw [m1]; omega
     · rw [m1]; simp only [UInt64.reduceToNat]; omega
   · exact answer_z _ h14 h
+theorem take_z (h : Sized L x z o) : Sized L x z (take x o) := by unfold take; dsimp only; split; exact h; exact ce_z _ (by have := slot (g x 29); omega) (ce_z _ (by decide) h)
+theorem gives_z (k : UInt64) (h14 : (g x 14).toNat ≤ 3) (h : Sized L x z o) : Sized L x (z + 1) (hand x k o) := by
+  unfold hand; exact go_z h14 (reg_z _ h14 (by decide) (reg_z _ h14 (by decide) (ce_z _ (by decide) h)))
+theorem waits_z (h14 : (g x 14).toNat ≤ 3) (h : Sized L x z o) : Sized L x (z + 1) (waits x o) := by
+  unfold waits; dsimp only; split
+  · exact answer_z _ h14 h
+  split
+  · exact answer_z _ h14 h
+  split
+  · exact gives_z _ h14 (ce_z _ (by have := slot (g x 31); omega) (ce_z _ (by decide) (take_z h)))
+  split
+  · exact gives_z _ h14 h
+  split
+  · exact answer_z _ h14 (ce_z _ (by decide) h)
+  · exact Sized.more (nxt_z _ (by num_) (by decide) (free_z (.inr (.inl rfl)) (ce_z _ (by decide) h)))
 theorem asks_z (h14 : (g x 14).toNat ≤ 3) (h : Sized L x z o) : Sized L x (z + 1) (asks x o) := by
   unfold asks; dsimp only; split
   · exact over_z _ h14 h
@@ -173,12 +188,12 @@ theorem left_z (h14 : (g x 14).toNat ≤ 3) (came : Came x) (h : Sized L x z o) 
   split
   · exact Sized.more (nxt0_z _ (free_z (.inr (.inl rfl)) (trap_z c2 q)))
   split
-  · exact Sized.more (nxt_z _ (by num_) (by decide) (free_z (.inr (.inl rfl)) (ce_z _ (by decide) q)))
+  · exact Sized.more (nxt_z _ (by num_) (by decide) (free_z (.inr (.inl rfl)) (ce_z _ (by decide) (ce_z _ (by decide) q))))
   · exact asks_z h14 q
 theorem resume_z (h14 : (g x 14).toNat ≤ 3) (h : Sized L x z o) : Sized L x (z + 1) (resume x o) := by
   unfold resume; split
   · exact (quit_z _ h).more
-  · exact go_z h14 h
+  · exact go_z h14 (take_z h)
 /-- **while a command runs, each record of `sys` is one that the base takes, and at most one process goes on in a round** -/
 theorem run_sized (h14 : (g x 14).toNat ≤ 3) (f : running (g x 4).toNat) (came : (g x 4).toNat = 8 → Came x) : Sized False x 1 (m x) := by
   rcases f with f | f | f | f | f
@@ -187,7 +202,9 @@ theorem run_sized (h14 : (g x 14).toNat ≤ 3) (f : running (g x 4).toNat) (came
   · rw [m_11 f]; exact resume_z h14 nil_z
   · rw [m_12 f]; split
     · exact (quit_z _ nil_z).more
-    · exact asks_z h14 nil_z
+    split
+    · exact waits_z h14 nil_z
+    · exact asks_z h14 (take_z nil_z)
   · rw [m_19 f]; exact (settled_z nil_z).more
 /-- **an output in which a process goes on is a `go`**: behind record 9 come only the four records with which `sys` has itself called again -/
 def Goes9 (L : Prop) (x out : List UInt8) : Prop := (Sized L x 0 out) ∨ (∃ (i : UInt64) (o : List UInt8), out = go x i o)
@@ -201,6 +218,18 @@ theorem child_n : Goes9 L x (child x o) := by
   delta child; extract_lets i c n p q; split
   · exact .inr ⟨_, _, rfl⟩
   · exact .inr ⟨_, _, rfl⟩
+theorem waits_n (h14 : (g x 14).toNat ≤ 3) (h : Sized L x 0 o) : Goes9 L x (waits x o) := by
+  unfold waits; dsimp only; split
+  · exact .inr ⟨_, _, rfl⟩
+  split
+  · exact .inr ⟨_, _, rfl⟩
+  split
+  · exact .inr ⟨_, _, rfl⟩
+  split
+  · exact .inr ⟨_, _, rfl⟩
+  split
+  · exact .inr ⟨_, _, rfl⟩
+  · exact .inl (nxt_z _ (by num_) (by decide) (free_z (.inr (.inl rfl)) (ce_z _ (by decide) h)))
 theorem asks_n (h14 : (g x 14).toNat ≤ 3) (h : Sized L x 0 o) : Goes9 L x (asks x o) := by
   unfold asks; dsimp only; split
   · exact over_n _ h
@@ -244,7 +273,7 @@ theorem left_n (h14 : (g x 14).toNat ≤ 3) (came : Came x) (h : Sized L x 0 o) 
   split
   · exact .inl (nxt0_z _ (free_z (.inr (.inl rfl)) (trap_z c2 q)))
   split
-  · exact .inl (nxt_z _ (by num_) (by decide) (free_z (.inr (.inl rfl)) (ce_z _ (by decide) q)))
+  · exact .inl (nxt_z _ (by num_) (by decide) (free_z (.inr (.inl rfl)) (ce_z _ (by decide) (ce_z _ (by decide) q))))
   · exact asks_n h14 q
 theorem resume_n (h : Sized L x 0 o) : Goes9 L x (resume x o) := by
   unfold resume; split
@@ -257,7 +286,9 @@ theorem run_goes (h14 : (g x 14).toNat ≤ 3) (f : running (g x 4).toNat) (came 
   · rw [m_11 f]; exact resume_n nil_z
   · rw [m_12 f]; split
     · exact .inl (quit_z _ nil_z)
-    · exact asks_n h14 nil_z
+    split
+    · exact waits_n h14 nil_z
+    · exact asks_n h14 (take_z nil_z)
   · rw [m_19 f]; exact .inl (settled_z nil_z)
 end
 end Takes

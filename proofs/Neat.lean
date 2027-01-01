@@ -70,7 +70,8 @@ theorem rights_n (n : Nat) : ∀ (p r w : UInt64) (o : List UInt8), More W o →
                  · repeat' split
                    all_goals first | with_reducible exact bad_n h | with_reducible exact ih _ _ _ _ (pk_n (pk_n h))
                  · exact name_n (pk_n (pk_n h))
-theorem again_n (h : More W o) : Shut W (again x o) := by unfold again; split; exact rights_n _ _ _ _ _ h; exact halt_n h
+theorem front_n (h : More W o) : Shut W (front x o) := by unfold front; split; exact rights_n _ _ _ _ _ (ce_n h); exact rights_n _ _ _ _ _ h
+theorem again_n (h : More W o) : Shut W (again x o) := by unfold again; split; exact front_n h; exact halt_n h
 theorem fat_n (h : More W o) : Shut W (fat x o) := by unfold fat; dsimp only; shut <;> neat
 theorem more_n (h : More W o) : Shut W (more x o) := by unfold more; dsimp only; shut <;> neat
 theorem grant_n (h : More W o) : Shut W (grant x o) := by unfold grant; shut <;> neat
@@ -82,6 +83,20 @@ theorem program_n (w : W) (h : More W o) : Shut W (program x o) := by
 theorem answer_n {r} (w : W) (h : More W o) : Shut W (answer x r o) := go_n w (reg_n h)
 theorem told_n (w : W) (h : More W o) : Shut W (told x o) := go_n w (cp_n h)
 theorem over_n {s} (w : W) (h : More W o) : Shut W (over x s o) := by unfold over; dsimp only; shut <;> neat
+theorem take_n (h : More W o) : More W (take x o) := by unfold take; dsimp only; split; exact h; exact ce_n (ce_n h)
+theorem gives_n {k} (w : W) (h : More W o) : Shut W (hand x k o) := go_n w (reg_n (reg_n (ce_n h)))
+theorem waits_n (w : W) (h : More W o) : Shut W (waits x o) := by
+  unfold waits; dsimp only; split
+  · exact answer_n w h
+  split
+  · exact answer_n w h
+  split
+  · exact gives_n w (ce_n (ce_n (take_n h)))
+  split
+  · exact gives_n w h
+  split
+  · exact answer_n w (ce_n h)
+  · exact nxt_n (any_n (by decide) (ce_n h))
 theorem asks_n (w : W) (h : More W o) : Shut W (asks x o) := by
   unfold asks; dsimp only; repeat' split
   all_goals first | with_reducible exact over_n w h | with_reducible exact answer_n w h | with_reducible exact told_n w (cp_n (fetch_n h)) | with_reducible exact told_n w (store_n (cp_n h)) | with_reducible exact answer_n w (raw_n h) | with_reducible exact nxt_n (cp_n h) | with_reducible exact told_n w (any_n (by decide) h)
@@ -104,9 +119,9 @@ theorem left_n (w : W) (h : More W o) : Shut W (left x o) := by
   split
   · exact nxt_n (any_n (by decide) (any_n (by decide) q))
   split
-  · exact nxt_n (any_n (by decide) (ce_n q))
+  · exact nxt_n (any_n (by decide) (ce_n (ce_n q)))
   · exact asks_n w q
-theorem resume_n (w : W) (h : More W o) : Shut W (resume x o) := by unfold resume; shut <;> neat
+theorem resume_n (w : W) (h : More W o) : Shut W (resume x o) := by unfold resume; split; exact quit_n h; exact go_n w (take_n h)
 theorem tables_n {i} (h : More W o) : Shut W (tables x i o) := by unfold tables; dsimp only; shut; neat
 theorem disk_n {i} (h : More W o) : Shut W (disk x i o) := by unfold disk; shut <;> neat
 theorem made_n (h : More W o) : Shut W (made x o) := by
@@ -141,7 +156,7 @@ theorem m_shut (x : List UInt8) : Shut (goes (g x 4).toNat) (m x) := by
   have h : ∀ {W : Prop}, More W [] := nil_n
   have w : ∀ (f : UInt64), goes f.toNat → (g x 4 == f) = true → goes (g x 4).toNat := fun f q e => by rw [beq_iff_eq.1 e]; exact q
   unfold m; dsimp only
-  refine ite_n (fun e => left_n (w 8 (by unfold goes; decide) e) h) (ite_n (fun e => resume_n (w 11 (by unfold goes; decide) e) h) (ite_n (fun e => ite_n (fun _ => quit_n h) (asks_n (w 12 (by unfold goes; decide) e) h)) (ite_n (fun e => child_n (w 10 (by unfold goes; decide) e) h) ?_)))
+  refine ite_n (fun e => left_n (w 8 (by unfold goes; decide) e) h) (ite_n (fun e => resume_n (w 11 (by unfold goes; decide) e) h) (ite_n (fun e => ite_n (fun _ => quit_n h) (ite_n (fun _ => waits_n (w 12 (by unfold goes; decide) e) h) (asks_n (w 12 (by unfold goes; decide) e) (take_n h)))) (ite_n (fun e => child_n (w 10 (by unfold goes; decide) e) h) ?_)))
   refine ite_n (fun _ => key_n h) (ite_n (fun _ => line_n h) (ite_n (fun _ => again_n h) (ite_n (fun _ => fat_n h) (ite_n (fun _ => more_n h) (ite_n (fun e => program_n (w 9 (by unfold goes; decide) e) h) ?_)))))
   exact ite_n (fun _ => nxt_n (cp_n h)) (ite_n (fun _ => tables_n h) (ite_n (fun _ => made_n h) (ite_n (fun _ => gates_n h) (ite_n (fun _ => dev_n h) (ite_n (fun _ => mark_n h) (ite_n (fun _ => disk_n h) (ite_n (fun _ => limits_n h) (ite_n (fun _ => grant_n h) (ite_n (fun _ => settled_n h) (halt_n h))))))))))
 /-! ## Record 9 finds the page tables -/

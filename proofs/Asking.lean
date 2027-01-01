@@ -112,6 +112,12 @@ theorem cell_far {i v : UInt64} (hi : i.toNat < 64 ∧ i.toNat ≠ 7 ∧ i.toNat
 theorem key_far {a b c : UInt64} (h : Log N d (rcd x 12 a b c o) s t l) : ∃ u, Log N d o s u l ∧ Far u t := by
   obtain ⟨u, h1, h2, h3⟩ := log_plain h (by decide) (by decide); refine ⟨u, h1, fun j e f => ?_, h3⟩
   simp [Obey] at h2; exact h2.2.2 j (by unfold CEL at *; omega)
+/-- a key that is kept changes nothing for a process -/
+theorem take_far (h : Log N d (take x []) s t l) : Far s t ∧ l = [] := by
+  have still : ∀ v l', Log N d [] s v l' → Far s v ∧ l' = [] := fun v l' h => by obtain ⟨rfl, rfl⟩ := log_nil h; exact ⟨⟨fun _ _ _ => rfl, rfl⟩, rfl⟩
+  unfold take at h; dsimp only at h; split at h
+  · exact still _ _ h
+  · obtain ⟨u, h1, F1⟩ := cell_far (by have := slot (g x 29); omega) h; obtain ⟨u', h2, F2⟩ := cell_far (by decide) h1; obtain ⟨F, rfl⟩ := still _ _ h2; exact ⟨(F.trans F2).trans F1, rfl⟩
 theorem inter_far {a b c : UInt64} (h : Log N d (rcd x 10 a b c o) s t l) : ∃ u, Log N d o s u l ∧ Far u t := by
   obtain ⟨u, h1, h2, h3⟩ := log_plain h (by decide) (by decide); refine ⟨u, h1, fun j e f => ?_, h3⟩
   simp [Obey] at h2; rw [h2]
@@ -123,8 +129,8 @@ theorem nxt_far {f a n : UInt64} (hn : n.toNat ≤ 4096) (h : Log N d (nxt x f a
   simp [Obey] at o1 o2 o3
   refine ⟨u4, h4, F.trans ⟨fun i a b => ?_, by rw [d1, d2, d3]⟩⟩
   rw [o1.2.1, o2.2.2.1 i (by omega), o3.2.2.1 i (by omega)]
-/-- the two cells in which `sys` notes the clock: 15, when the command began, and 16, when it last looked for a key -/
-def Mark (i : Nat) : Prop := (CEL + 120 ≤ i ∧ i < CEL + 136) ∨ (CEL + 48 ≤ i ∧ i < CEL + 56)
+/-- cells that stay while a process runs: 15, when the command began, 16, when `sys` last looked for a key; 6, the unit of time; and 28 to 40, those of `keys:` -/
+def Mark (i : Nat) : Prop := (CEL + 120 ≤ i ∧ i < CEL + 136) ∨ (CEL + 48 ≤ i ∧ i < CEL + 56) ∨ (CEL + 224 ≤ i ∧ i < CEL + 328)
 /-- what brings the next round leaves them alone -/
 theorem nxt_marks {f a n : UInt64} (hn : n.toNat ≤ 4096) (h : Log N d (nxt x f a n []) s t l) (i : Nat) (hi : Mark i) : t.mem i = s.mem i := by
   unfold Mark CEL at hi; unfold nxt run cp at h
@@ -380,18 +386,21 @@ theorem answers : Answers := by
     have v128 : kept s.mem 0 18 = 128 := by rw [← k18]; have : rg s.next 18 = 128 := by simpa using c5
                                             rw [this]; rfl
     split at h
-    · have p := nxt_f (by decide) t (log_exec h); obtain ⟨u, h1, F1⟩ := nxt_far (by decide) h; obtain ⟨u', h2, F2⟩ := key_far h1; obtain ⟨u2, h3, F3⟩ := cell_far (by decide) h2; obtain ⟨F, rfl⟩ := q _ _ h3
-      exact .inr (.inr (.inl ⟨.inr p, fun _ => v128, (fun z => by rw [p] at z; cases z), (((F.trans F3).trans F2).trans F1).quiet, rfl⟩))
+    · have p := nxt_f (by decide) t (log_exec h); obtain ⟨u, h1, F1⟩ := nxt_far (by decide) h; obtain ⟨u', h2, F2⟩ := key_far h1; obtain ⟨u2, h3, F3⟩ := cell_far (by decide) h2; obtain ⟨u3, h5, F5⟩ := cell_far (by decide) h3; obtain ⟨F, rfl⟩ := q _ _ h5
+      exact .inr (.inr (.inl ⟨.inr p, fun _ => v128, (fun z => by rw [p] at z; cases z), ((((F.trans F5).trans F3).trans F2).trans F1).quiet, rfl⟩))
     · rename_i c6; rw [if_neg c6] at e'
       exact (asks (.inl f) (.inr v128) q h e').imp id fun a => .inr (.inr (.inr a))
   · -- it goes on after a look for a key
     have e := m_11 (c4.trans f); rw [e] at h; unfold resume at h e; split at h
     · exact .inr (.inr (.inr (.inl (quits still h))))
-    · rename_i c; rw [if_neg c] at e; obtain ⟨v, u, a, b, c⟩ := goes still h e; exact .inr (.inl ⟨v, u, .inl f, a, b, c⟩)
+    · rename_i c; rw [if_neg c] at e; obtain ⟨v, u, a, b, c⟩ := goes (fun _ _ => take_far) h e; exact .inr (.inl ⟨v, u, .inl f, a, b, c⟩)
   · -- it waits for an answer
     have e := m_12 (c4.trans f); rw [e] at h; split at h
     · exact .inr (.inr (.inr (.inl (quits still h))))
-    · rename_i c; rw [if_neg c] at e; exact (asks (.inr f) (.inl f) still h e).imp id fun a => .inr (.inr (.inr a))
+    · rename_i c; rw [if_neg c] at e; split at h
+      · rename_i c6; have k0 := rg_kept G (.inr f) h0 0 (by decide); rw [beq_iff_eq.1 c6] at k0; simp only [UInt64.reduceToNat] at k0
+        exact .inr (.inr (.inr (.inr ⟨.inl f, by unfold request; rw [← k0]; rfl⟩)))
+      · rename_i c6; rw [if_neg c6] at e; exact (asks (.inr f) (.inl f) (fun _ _ => take_far) h e).imp id fun a => .inr (.inr (.inr a))
 /-! ## A round that is cut off -/
 section
 variable {N : Nat → State → State → Prop} {d : Nat} {s : State} {x o : List UInt8} {l : List Files.Order}
@@ -522,6 +531,10 @@ theorem begun {N : Nat → State → State → Prop} {E : Mem → Prop} {L K : S
       · exact no
       · exact (fl D).told
     · exact absurd ⟨hk, by unfold request; rw [if_neg c1, if_neg c2, if_neg c5]⟩ other
+  have kept' : Dull N d s (take s.next []) := by
+    unfold take; dsimp only; split
+    · exact .nil
+    · exact Dull.nil.ce.ce
   rcases f with f | f | f
   · rw [m_8 (c4.trans f)]
     have k18 := rg_kept G (.inl f) h0 18 (by decide); simp only [UInt64.reduceToNat] at k18
@@ -549,12 +562,15 @@ theorem begun {N : Nat → State → State → Prop} {E : Mem → Prop} {L K : S
     have v128 : kept s.mem 0 18 = 128 := by rw [← k18]; have : rg s.next 18 = 128 := by simpa using c5
                                             rw [this]; rfl
     split
-    · exact (((Q.ce).rcd (by decide) (by decide)).nxt).may p0
+    · exact (((Q.ce.ce).rcd (by decide) (by decide)).nxt).may p0
     · exact asked (.inl f) (.inr v128) q Q
   · rw [m_11 (c4.trans f)]; unfold resume; split
     · exact quits .nil
-    · exact Dull.nil.go.may p0
+    · exact kept'.go.may p0
   · rw [m_12 (c4.trans f)]; split
     · exact quits .nil
-    · exact asked (.inr f) (.inl f) still .nil
+    split
+    · rename_i c6; have k0 := rg_kept G (.inr f) h0 0 (by decide); rw [beq_iff_eq.1 c6] at k0; simp only [UInt64.reduceToNat] at k0
+      exact absurd ⟨.inl f, by unfold request; rw [← k0]; rfl⟩ other
+    · exact asked (.inr f) (.inl f) (fun _ _ => take_far) kept'
 end Sys

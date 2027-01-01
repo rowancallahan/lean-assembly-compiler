@@ -71,7 +71,8 @@ theorem rights_a (n : Nat) : ∀ (p r w : UInt64) (o : List UInt8), r.toNat ≤ 
         · exact bad_a h
         · rename_i q; simp only [Bool.or_eq_true, beq_iff_eq, not_or] at q; exact ih _ _ _ _ hr (up w hw q.2) (key w 128 hw q.2 (Or.inr rfl))
     · exact name_a (pk_ (pk_ (any h)))
-theorem again_a (h : After o s (I E L D d Any)) : After (again x o) s (Good E Z L D d) := by unfold again; exact ite_a (rights_a _ _ _ _ _ (by decide) (by decide) h) (halt_a h)
+theorem front_a (h : After o s (I E L D d Any)) : After (front x o) s (Good E Z L D d) := by unfold front; exact ite_a (rights_a _ _ _ _ _ (by decide) (by decide) (ce_ h)) (rights_a _ _ _ _ _ (by decide) (by decide) h)
+theorem again_a (h : After o s (I E L D d Any)) : After (again x o) s (Good E Z L D d) := by unfold again; exact ite_a (front_a h) (halt_a h)
 theorem line_a (h : After o s (I E L D d P)) : After (line x o) s (Good E Z L D d) := by
   unfold line; split
   · exact halt_a h
@@ -176,6 +177,28 @@ theorem store_a {b : UInt64} (hd : (g x 9).toNat = d) (hb : Sandbox.may L.write 
       rw [UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow]; simp only [UInt64.reduceToNat, Nat.reduceMod, Nat.reducePow]; have := b.toNat_lt; omega
     simp only [UInt64.toNat_shiftRight] at this ⊢; first | (rw [this]; exact hb) | (simp only [UInt64.reduceToNat, Nat.reduceMod] at this ⊢; rw [this]; exact hb)
 theorem fetch_a {b : UInt64} (h : After o s (I E L D d P)) (q : Still P BLK 512) (q' : Still P (CEL + 24) 8) : After (fetch x b o) s (I E L D d P) := r15_a h q q'
+theorem take_w {i : UInt64} (h : After o s (I E L D d (who i))) : After (take x o) s (I E L D d (who i)) := by
+  unfold take; dsimp only; have := slot (g x 29); split
+  · exact h
+  · exact ce_ (ce_ h)
+theorem gives_w {i k : UInt64} (h : After o s (I E L D d (who i))) (h14 : (g x 14).toNat ≤ 3) : After (reg x (g x 14) 2 k (reg x (g x 14) 0 1 (ce x 15 0 o))) s (I E L D d (who i)) := by
+  unfold reg; exact pk_ (pk_ (ce_ h))
+theorem out_w {i : UInt64} (h : After o s (I E L D d (who i))) : After (ce x (32 + g x 31 % 8) 0 (ce x 31 (g x 31 + 1) (take x o))) s (I E L D d (who i)) := by
+  have := slot (g x 31); have t := take_w (x := x) h; exact ce_ (ce_ t)
+theorem waits_a (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j) (h14 : (g x 14).toNat ≤ 3) (h : After o s (I E L D d (who (g x 14)))) : After (waits x o) s (Good E Z L D d) := by
+  unfold waits; dsimp only; split
+  · exact answer_a hE h14 h
+  split
+  · exact answer_a hE h14 h
+  split
+  · exact go_a hE h14 (gives_w (out_w h) h14)
+  split
+  · exact go_a hE h14 (gives_w h h14)
+  split
+  · exact answer_a hE h14 (ce_ h)
+  · refine nxt_a (P := who (g x 14)) (r12_a (ce_ h) (by st_)) (high_who _) (by decide) (by decide) (fun j _ m p e => Or.inr ?_) (fun e => absurd e (by unfold starting; decide))
+    have e' : j = (g x 14).toNat := e.symm.trans p
+    refine ⟨?_, by num_, by num_⟩; subst e'; show (PRC (g x 14).toNat + 832, 464) = _; congr 1; num_
 theorem asks_a (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j) (h14 : (g x 14).toNat ≤ 3) (hd : (g x 9).toNat = d) (hr : (rights' x).within L) (h : After o s (I E L D d (who (g x 14)))) : After (asks x o) s (Good E Z L D d) := by
   unfold asks; dsimp only; split
   · exact over_a hE h14 h
@@ -222,14 +245,14 @@ theorem left_a (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j) 
   split
   · plain_ (r12_a (r10_a q) (by st_))
   split
-  · refine nxt_a (P := who (g x 14)) (r12_a (ce_ q) (by st_)) (high_who _) (by decide) (by decide) (fun j _ m p e => Or.inr ?_) (fun e => absurd e (by unfold starting; decide))
+  · refine nxt_a (P := who (g x 14)) (r12_a (ce_ (ce_ q)) (by st_)) (high_who _) (by decide) (by decide) (fun j _ m p e => Or.inr ?_) (fun e => absurd e (by unfold starting; decide))
     have e' : j = (g x 14).toNat := e.symm.trans p
     refine ⟨?_, by num_, by num_⟩; subst e'; show (PRC (g x 14).toNat + 832, 464) = _; congr 1; num_
   · exact asks_a hE h14 hd hr q
 theorem resume_a (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j) (h14 : (g x 14).toNat ≤ 3) (h : After o s (I E L D d (who (g x 14)))) : After (resume x o) s (Good E Z L D d) := by
   unfold resume; split
   · exact quit_a h
-  · exact go_a hE h14 h
+  · exact go_a hE h14 (take_w h)
 /-! ## Where a table comes in -/
 theorem table_look (x : List UInt8) (p q r t : UInt64) (hq : q.toNat = p.toNat + 8) (hr : r.toNat = p.toNat + 16) (ht : t.toNat = p.toNat + 144) (hp : p.toNat ≤ 4096) (h1 : (l8 x p).toNat ≤ 8) (h2 : (l8 x q).toNat ≤ 8) :
     ((⟨spaces (l8 x p).toNat x r, spaces (l8 x q).toNat x t, false, false⟩ : Rights) = table (look x) p.toNat) ∧ (Few (look x) p.toNat) := by

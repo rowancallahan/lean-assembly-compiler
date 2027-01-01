@@ -2,6 +2,7 @@
 import Deals4
 import Guarded
 import Unwritten
+import Waits
 /-! # One round of `sys` for each case: what a program asks for
 Proofs of `ReadRound`, `WriteRound`, `RefusedRound`, `OtherRound`, `PrintRound` and `FlushRound` of proofs/Deal.lean. -/
 set_option autoImplicit false
@@ -320,6 +321,6 @@ theorem flush_round : FlushRound := fun b s j a k0 => by
     rcases z2 (.inr (.inr rfl)) with z | z
     · exact .inl ⟨rax.trans z, frame⟩
     · exact .inr ⟨rax.trans z, frame⟩
-/-- **the thirteen statements** -/
-theorem rounds : Rounds := ⟨read_round, write_round, refused_round, other_round, print_round, flush_round, start_rounds, not_started, ended_round, on_round, look_round, over_round, prompt_round⟩
+/-- **the fourteen statements** -/
+theorem rounds : Rounds := ⟨read_round, write_round, refused_round, other_round, print_round, flush_round, start_rounds, not_started, ended_round, on_round, look_round, wait_round, over_round, prompt_round⟩
 end Deal

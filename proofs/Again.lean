@@ -84,7 +84,7 @@ theorem low_blocks {b s : State} (B : Start b) (r : Rounds b s) (f : ¬ starting
     have := w q h; have := o.2.2; unfold behind at *; omega
 /-- **the second look finds what was there at the start**: two rounds after Enter `sys` does not stop the machine. Nobody else writes to the disk or puts in another one: in this model only `sys` changes a disk -/
 theorem again_goes {b s t u : State} (B : Start b) (r : Rounds b s) (f : phase s = 3) (key : n8 s.mem (CEL + 16) = 13) (n0 : 0 < n8 s.mem (CEL + 96)) (n2 : n8 s.mem (CEL + 96) ≤ 200) (z : 0 ∉ lineOf s) (r1 : Round s t) (r2 : Round t u) :
-    m u.next = rights 17 u.next 512 0 0 [] := by
+    m u.next = front u.next [] := by
   obtain ⟨_, _, _, _, _, f6, _, _, _, _, short, _, _, seen0, du⟩ := line_there B r f key n0 n2 z r1 r2
   obtain ⟨d, L, G, o, low, few⟩ := low_blocks B r (by rw [f]; unfold starting; decide)
   have hE : ∀ (m : Mem), EL b.mem b.disk (n8 b.mem 0x1300010) (n8 b.mem 0x1300018) (Real b) d m → ∀ (j : Nat), j < 4 → Right m j := fun m h => right_of (D := b.disk) (d := d) B.2.2.2 rfl B.2.2.1 m h.1

@@ -21,7 +21,7 @@ try:
     for k, w in (("a", "00610000 "), ("Z", "005A0000 "), ("\x1b[A", "00000001 "), ("\x1b[D", "00000004 "), ("\r", "000D0000 "), ("\x1b", "00000017 ")): m.send(k); got = m.until(" ", 10); assert got == w, (k, got)
     m.send("q"); r = end(); assert r.startswith("00710000 "), r; print("ok   letters, arrows, Enter, Esc")
     t = time.time(); begin("keys: keys w"); end(); t = time.time() - t; print(f"ok   20 waits of 50 ms: {t:.2f} s with the typing"); assert 1 < t < 4
-    begin("r:3 keys: keys"); t = time.time(); m.until(".", 30); t = time.time() - t; assert 9 < t < 14, t; m.until(".", 30); print(f"ok   a wait of 10 s took {t:.1f} s; the program lives longer than 10 s"); m.send("\x03"); r = end(5); print("ok   Ctrl+C while it waits:", r.strip()[:60])
+    begin("keys: r:3 keys"); t = time.time(); m.until(".", 30); t = time.time() - t; assert 9 < t < 14, t; m.until(".", 30); print(f"ok   a wait of 10 s took {t:.1f} s; the program lives longer than 10 s"); m.send("\x03"); r = end(5); print("ok   Ctrl+C while it waits:", r.strip()[:60])
     begin("keys: keys 0"); time.sleep(2); m.send("b"); r = m.until(" ", 5); assert r == "00620000 ", r; t = time.time(); m.send("\x03"); end(5); print(f"ok   Ctrl+C in a loop of waits of 0 ms: {time.time() - t:.2f} s")
     begin("keys: keys 0"); time.sleep(.5); m.send("abcdef\x03"); t = time.time(); r = end(10); print(f"ok   Ctrl+C behind six letters: {time.time() - t:.2f} s", r.strip()[:80])
     begin("keys: keys c"); time.sleep(.3); m.send("123456q"); r = end(30); assert [x[2:4] for x in r.split(" ")[:7]] == ["31", "32", "33", "34", "35", "36", "71"], r; print("ok   seven keys typed while it computes come in their order")
