@@ -70,21 +70,45 @@ def unifiedForm (c : Nat) : Nat → Nat → Nat → List Step → List UInt8
     let p := run.drop skip ++ (pieceOf c later).1
     text "@@ -" ++ unifiedRange (i + skip) (old p).length ++ text " +" ++ unifiedRange (j + skip) (new p).length ++ text " @@\n" ++ p.flatMap Step.written ++
       unifiedForm c n (i + skip + (old p).length) (j + skip + (new p).length) (pieceOf c later).2
-/-! ### The program. The options: 85 `U`, 97 `a`, 100 `d`, 113 `q`, 117 `u` -/
+/-! ### The two forms for `ed`: 97 `a`, 99 `c`, 100 `d` -/
+def letterOf (d a : List Line) : UInt8 := if d = [] then 97 else if a = [] then 100 else 99
+/-- a line of a text: with a newline -/
+def whole (l : Line) : Line := if l.getLast? = some 10 then l else l ++ [10]
+/-- the text of `a` or `c` for `ed`, which a lone `.` would end: it goes in as `..`, then `s/.//` takes one `.` away and `a` goes on -/
+def edText : List Line → List UInt8
+  | [] => text ".\n"
+  | l :: ls => if l = [46] ∨ l = [46, 10] then text "..\n.\ns/.//\n" ++ (if ls = [] then [] else text "a\n" ++ edText ls) else whole l ++ edText ls
+/-- -e: the changes, the last one first, so that the numbers of the lines before it stay right; `i` lines of the first file have been passed -/
+def edForm : Nat → List Step → List UInt8
+  | _, [] => []
+  | i, .keep _ :: s => edForm (i + 1) s
+  | i, .swap d a :: s => edForm (i + d.length) s ++ (lineRange i d.length ++ [letterOf d a] ++ [10] ++ (if a = [] then [] else edText a))
+def spacedRange (i n : Nat) : List UInt8 := if n ≤ 1 then digits (i + n) else digits (i + 1) ++ [32] ++ digits (i + n)
+/-- -f: the letter first, then the lines of the first file, in the order of the file -/
+def forwardForm : Nat → List Step → List UInt8
+  | _, [] => []
+  | i, .keep _ :: s => forwardForm (i + 1) s
+  | i, .swap d a :: s => [letterOf d a] ++ spacedRange i d.length ++ [10] ++ (if a = [] then [] else a.flatMap whole ++ text ".\n") ++ forwardForm (i + d.length) s
+/-! ### The program. The options: 85 `U`, 97 `a`, 100 `d`, 101 `e`, 102 `f`, 113 `q`, 117 `u` -/
 inductive Form where
   | quiet
   | normal
   | unified (c : Nat)
+  | ed
+  | forward
 /-- the form and the two names; `-a` and `-d` change nothing -/
-def asked (args : List (List UInt8)) : Option (Form × List UInt8 × List UInt8) := match options [97, 100, 113, 117] [85] [] args with
+def asked (args : List (List UInt8)) : Option (Form × List UInt8 × List UInt8) := match options [97, 100, 113, 117, 101, 102] [85] [] args with
   | some (l, [p, q]) => match numberOr 3 (valueOf 85 l) with
-    | some c => some (if has 113 l then .quiet else if has 85 l || has 117 l then .unified c else .normal, p, q)
+    | some c => if has 101 l && has 102 l || (has 101 l || has 102 l) && (has 85 l || has 117 l) then none else
+      some (if has 113 l then .quiet else if has 101 l then .ed else if has 102 l then .forward else if has 85 l || has 117 l then .unified c else .normal, p, q)
     | none => none
   | _ => none
 /-- what is printed for a way `s` -/
 def Form.shows (p q : List UInt8) (s : List Step) : Form → List UInt8
   | .quiet => text "Files " ++ p ++ text " and " ++ q ++ text " differ\n"
   | .normal => normalForm 0 0 s
+  | .ed => edForm 0 s
+  | .forward => forwardForm 0 s
   | .unified c => text "--- " ++ p ++ text "\n+++ " ++ q ++ [10] ++ unifiedForm c (s.length + 1) 0 0 s
 /-- **What `diff` has to do**: status 2 for wrong arguments, 0 and no output for equal files, else 1, and the output is a shortest way from the first file to the second -/
 def Does (args : List (List UInt8)) (f g : List UInt8) (out : List UInt8) (status : UInt8) : Prop := match asked args with

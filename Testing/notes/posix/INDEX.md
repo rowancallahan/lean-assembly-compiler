@@ -15,7 +15,7 @@ Work is a rough grade of all open lines together. Worst line and work are judgme
 | comm | 1 | no diagnostic for a wrong option | small |
 | cut | 3 | unreadable stdin gives status 0 | small |
 | dd | 2 | no XSI `conv=ascii ebcdic ibm`, no `if=file` | middle |
-| diff | 5 | no `-b -c -C -e -f` | large |
+| diff | 2 | no `-b -c -C` | middle |
 | dirname | 2 | `--` refused | small |
 | echo | 1 | XSI escapes not interpreted | small |
 | expand | 5 | unreadable stdin status 0; no tab list | middle |
@@ -23,7 +23,7 @@ Work is a rough grade of all open lines together. Worst line and work are judgme
 | false | 0 | - | - |
 | fold | 4 | unreadable stdin status 0 | small |
 | gettext | 8 | `-e` escapes printed as they are, status 0 | middle |
-| grep | 7 | no back-references, no `-f`, one bad file stops all | large |
+| grep | 3 | no back-references, no `-f` | large |
 | head | 6 | seekable stdin not left behind the last line read | middle |
 | iconv | 6 | unreadable stdin status 0 | small |
 | join | 6 | `-v 1 -v 2` prints file 2's only, status 0 | middle |
@@ -50,4 +50,4 @@ Work is a rough grade of all open lines together. Worst line and work are judgme
 | uuencode | 3 | unreadable stdin: empty encoding, status 0 | small |
 | wc | 5 | `-w` misses words of control or high bytes | middle |
 
-44 tools, 204 open lines. Nearly all miss a diagnostic on standard error, and unreadable standard input is taken as empty (launcher).
+44 tools, 197 open lines. Nearly all miss a diagnostic on standard error, and unreadable standard input is taken as empty (launcher).
