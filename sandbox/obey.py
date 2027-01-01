@@ -44,6 +44,7 @@ def main():
         add = g.read8(START + V + 16); base = (START + add) % 2 ** 64; w = ram[base + W:base + W + SIZE]; now = w.view(np.uint64); s = np.array(w); old = s.view(np.uint64); d0 = [np.array(d) for d in D]; u8 = lambda a: int.from_bytes(w[a:a + 8].tobytes(), "little"); own = lambda a: int.from_bytes(ram[base + a:base + a + 8].tobytes(), "little"); at_boss = lambda: u8(CEL + 56) or own(V + 112)
         def doors(): z = bytearray(ram[at_boss() + 0x8000:at_boss() + 0xA000].tobytes()); z[0x2D] &= 0xFD; z[0x0D] &= 0xFE; z[0x15] &= 0xFE; z[0x1D] &= 0xFE; z[0x25] &= 0xFE; return bytes(z)      # segments, task state and gates, without the marks of the processor: `busy` at the task state, `accessed` at the four segments (Intel SDM 3A, 3.4.5.1, 9.2.2)
         gates = doors()
+        mine = ram[base:base + W].view(np.uint64); was = np.array(mine); places = collections.defaultdict(set)      # the base's own memory: code, tables, numbers, buffer, the memory of nano's programs
         while True:
             i = own(V) - START; end = own(V + 216) - START; assert REC <= i < end <= REC + 0x200000 and (i - REC) % 16 == 0, ("the records have ended", hex(i), hex(end))
             a, b, c, k = struct.unpack("<4I", ram[base + i:base + i + 16].tobytes()); count[k] += 1; name = f"record {sum(count.values())}: {k} {a:#x} {b:#x} {c:#x}"; assert k != 7, "sys has stopped: " + m.text[-200:]
@@ -85,8 +86,13 @@ def main():
             assert (~whole).sum() <= 4096
             assert all(np.array_equal(x, y) for x, y in zip(D, d0)), bad("a block of a disk has changed that must not")
             old[ch] = now[ch]
+            ch = np.nonzero(mine != was)[0]; was[ch] = mine[ch]; at8 = ch * 8      # `Back.below` and `Reply`: of the base's own memory only its numbers and, for a block, the buffer; for a program of nano also its output for `sys` and its place to work
+            if k == 16: at8 = at8[(mine[ch] != 0) | (at8 < REC)]      # the wipe: what it changes becomes 0, and no code
+            for lo, n in [(V, 0x4000)] + [(0xA00000, 512)] * (k in (4, 6, 15)) + [(REC, 0x200000), (0x1000000, W - 0x1000000)] * (k == 3): x = (at8 >= lo) & (at8 + 8 <= lo + n); places[k] |= set((at8[x] - V).tolist()) if lo == V else set(); at8 = at8[~x]
+            assert len(at8) == 0, (name, "the base's own memory has changed", [hex(int(q)) for q in at8[:6]])
             if os.environ.get("SHOW"): print(f"{time.time() - z:.2f}", name, len(ch), flush=True)
         text = m.o.read(); print(f"ok   {sum(count.values())} records, each as Obey says: {dict(sorted(count.items()))}; ring 3 as process: {dict(kinds9)}", flush=True)
+        print("     the base's own numbers that changed, from V on, by kind of record:", {k: [hex(q) for q in sorted(v)][:12] for k, v in sorted(places.items())}, flush=True)
         for n, ((a, x), y) in enumerate(seen.items()): open(f"{runs}/{n}.{NAMES[a]}.in", "wb").write(x); open(f"{runs}/{n}.{NAMES[a]}.out", "wb").write(y)
         subprocess.run(["bash", f"{H}/again.sh", t, N], check=True)
     finally: m.stop(); subprocess.run(["rm", "-r", "--", t], check=True)
