@@ -36,7 +36,7 @@ Each of them equals the real program in the fuzzing (`tsort` and `diff`: as righ
 | `diff` | `-u`, `-U N`, `-q`; `-a -d` change nothing | full: the output is a way from the first file to the second, and a shortest one if there is one with up to 2000 changed lines | see below |
 | `dirname` | `NAME` | full | |
 | `echo` | | full | `-n` is a word (POSIX leaves it open) |
-| `expand` | `-t N` | full | one N up to 4096, no list |
+| `expand` | `-t TABLIST` | full | stops up to 4096 |
 | `expr` | `[--] EXPRESSION`: `\| &`, comparisons, `+ -`, `* / %`, `( )` | full | no `:`; numbers of 64 bits, beyond them status 3; `+ WORD` is not GNU's quoting |
 | `false`, `true` | | full | |
 | `fold` | `-b -s -w` | full | |
@@ -60,7 +60,7 @@ Each of them equals the real program in the fuzzing (`tsort` and `diff`: as righ
 | `test` | strings, numbers, `!`, `( )` | full | up to 4 arguments, no questions about files, numbers below 2^40 |
 | `tr` | `-c -C -d -s`, ranges, classes, escapes, `[=c=]`, `[c*n]`, `[c*]` | full | no diagnostics; a set up to 65536 long; GNU's extra checks of classes in SET2 are missing |
 | `tsort` | | full: with status 0 the output has each word once and respects every pair; status 1 only if there is no such order, or for an odd number of words or an argument | stdin only; often another right order than GNU's, so the fuzzer checks this property and not equal bytes; no output for a loop, GNU prints a broken one; the time grows with the square of the number of words |
-| `unexpand` | `-a -t` | full | as `expand` |
+| `unexpand` | `-a -t TABLIST` | full | as `expand` |
 | `uniq` | `-c -d -u -f -s` | full | no output file |
 | `uudecode` | | **partial**: gives back every input of `uuencode`, both formats | writes to stdout; what it does with damaged files is only fuzzed on good ones |
 | `uuencode` | `-m` | full | stdin only, the mode is always 644 |

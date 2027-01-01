@@ -148,11 +148,15 @@ def _():
     s = R.choice(["", "", "-", "+"]); return (R.choice([[], val("-n", s + count()), val("-c", s + count())]) or ["-n", "2"]) if R.random() < .9 else R.choice([["-Q"], ["-n", "x"], ["-c", ""], ["-n"], ["x"], ["-n", "1", "-n", "2"]]), [], data()
 @tool("tee")
 def _(): return some("-a", "-i", "-ia") + ["/nonexistent/x"] * (R.random() < .3), [], data()
+def tablist(): return R.choice(["2,4", "4 8", "3,6,9", "1,2,3", "2, 4,", ",5", "1 10 11", "7,20,4096", "2,2", "4,2", "0,3", "3,x", "4x"])
 def tabs(): return data([b"a \t\n", b"  \tab\b\n", b"a  \n", bytes(range(256)), b" a\r\t\b"])
 @tool("expand")
-def _(): return bad(val("-t", R.choice(["1", "2", "4", "8", "13", "0", "x"])) if R.random() < .6 else []), [], tabs()
+def _(): return bad(val("-t", R.choice(["1", "2", "4", "8", "13", "0", "x", tablist(), tablist(), tablist()])) if R.random() < .6 else []), [], tabs()
 @tool("unexpand")
-def _(): return bad(some("-a") + (val("-t", R.choice(["1", "2", "3", "4", "8", "0"])) if R.random() < .5 else [])), [], tabs()
+def _():
+    a, d = bad(some("-a") + (val("-t", R.choice(["1", "2", "3", "4", "8", "0", tablist(), tablist(), tablist()])) if R.random() < .5 else [])), tabs()
+    if any("," in w or " " in w for w in a): d = d.replace(b"\b", b"c")  # with a list GNU does not go back to an earlier stop after a backspace
+    return a, [], d
 @tool("fold")
 def _():
     a, d = bad(some("-b", "-s", "-bs") + (val("-w", R.choice(["1", "2", "5", "10", "40", "0"])) if R.random() < .7 else [])), tabs() if R.random() < .7 else data()

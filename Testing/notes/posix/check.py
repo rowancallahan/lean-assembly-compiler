@@ -92,6 +92,7 @@ c("tail", "-f", i=b"q\nr\n"); c("tail", "-n", "1", "a"); c("tail", i=b"", *["|>"
 for t in "cut fold expand unexpand nl uniq tsort strings sort tee".split(): c(t, *(["-b", "1"] if t == "cut" else []), "|>", "<&-")
 c("cmp", "-l", "a", "b"); c("cmp", "-l", "a", "e"); c("cmp", "e", "a"); c("cmp", "-l", "-s", "a", "b"); c("cmp", "a", "-", "|>", "<&-"); c("tsort", "--", "a"); c("tsort", "a"); c("cut", "-b", "1", "a"); c("basename"); c("dirname")
 for t in "fold expand unexpand nl uniq strings sort".split(): c(t, "a")
+c("expand", "-t", "5000", "t"); c("expand", "-t", "2,4", "t"); c("unexpand", "-t", "2 4", "t")
 c("basename", "--", "a/b"); c("dirname", "--", "a/b"); c("echo", "--", "a")
 
 # Most tools here read stdin only. The cases above that give such a tool one file are run a second way, with the file's
