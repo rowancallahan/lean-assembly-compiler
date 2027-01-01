@@ -17,3 +17,10 @@ a plain, non-planted program instead of before the very first program runs at al
 Next: run `quiet_check.py` around every batch of the real sweep (the 10,034 candidates from
 `thin.json` that ran), 30 at a time as asked, and report at once if anything outside the
 programs' own disk grants ever differs.
+
+## Result: all 10,034
+
+Every candidate from `thin.json` that ran clean, replayed in batches of 30 against the real
+`sandbox.efi`, BOSS and control registers compared before/after each batch: **zero findings.**
+Nothing that returned "status 1" left a trace on BOSS, the control registers, or the disk beyond
+what the program's own grant already allowed.
