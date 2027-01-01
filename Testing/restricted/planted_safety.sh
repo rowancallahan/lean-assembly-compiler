@@ -28,8 +28,8 @@ plant 101 00098593 000a0593 "write: the driver is given the offset for the block
 plant 86 01428533 01328533 "read: the block is copied to window + block, not window + offset"
 plant 91 00000993 ffb00993 "one round: a read that went well answers EIO"
 cp $keep $img
-sed -i 's/insert .mip mip }$/insert .mip mip |>.insert .mtvec mtime }/' $stm
-! cmp -s $stm $keep2
+sed -i 's/^        mtimecmp) }$/        mtimecmp) |>.insert .mtvec mtime }/' $stm
+if cmp -s $stm $keep2; then echo "PLANT NOT APPLIED"; exit 1; fi
 if lake build Restricted.KernelOneRound >/dev/null 2>&1; then echo "NOT CAUGHT: time"; exit 1; fi
 echo "caught: time passing also moves the trap vector"
 kp=Restricted/KernelPath.lean
@@ -38,6 +38,6 @@ trap 'cp $keep $img; cp $keep2 $stm; cp $keep3 $kp; rm -f $keep $keep2 $keep3' E
 cp $keep2 $stm
 lake build Restricted.KernelSafe >/dev/null
 sed -i 's/^  (0x80000000 ≤ a.toNat ∧ a.toNat < 0x800017a0) ∨/  (0x80000000 ≤ a.toNat ∧ a.toNat < 0x80001580) ∨/' $kp
-! cmp -s $kp $keep3
+if cmp -s $kp $keep3; then echo "PLANT NOT APPLIED"; exit 1; fi
 if lake build Restricted.KernelSafe >/dev/null 2>&1; then echo "NOT CAUGHT: known"; exit 1; fi
 echo "caught: box.S is not counted as a place where our code runs"

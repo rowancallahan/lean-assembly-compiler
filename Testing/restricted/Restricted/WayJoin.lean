@@ -184,12 +184,11 @@ structure Ran (lo hi : Nat) (t u : St) : Prop where
   outside : Outside lo hi t u
   present : Present t u
   noLoss : NoLoss t u
-  timecmp : u.regs.get? .mtimecmp = t.regs.get? .mtimecmp
   away : DevicesOutside lo hi u
 
 theorem Ran.refl {lo hi : Nat} {t : St} (user : User t) (noMPRV : NoMPRV t)
     (region : Confined lo hi t) (away : DevicesOutside lo hi t) : Ran lo hi t t :=
-  ⟨user, .refl _, noMPRV, region, fun _ _ => rfl, fun _ h => h, fun _ h => h, rfl, away⟩
+  ⟨user, .refl _, noMPRV, region, fun _ _ => rfl, fun _ h => h, fun _ h => h, away⟩
 
 /-- one more User step that stays in User mode -/
 theorem Ran.step [QuietHooks] [QuietMemory] [QuietDevices] {lo hi : Nat} {t u w : St}
@@ -202,7 +201,6 @@ theorem Ran.step [QuietHooks] [QuietMemory] [QuietDevices] {lo hi : Nat} {t u w 
       outside := fun x hx => (c.1 x hx).trans (r.outside x hx)
       present := fun q h => run.present q (r.present q h)
       noLoss := fun a h => UserRun.noLoss run a (r.noLoss a h)
-      timecmp := (d _ (by simp [devRegs])).trans r.timecmp
       away := r.away.move d }
 
 /-- The whole trip. From `MStart`: 78 instructions into the box. Then, whenever the program's run
@@ -266,8 +264,10 @@ theorem box_trip_via [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s
   have get : ∀ q ∈ rightsRegs, ∀ val, t.regs.get? q = some val → w.regs.get? q = some val :=
     fun q h val e => (rights.regs q h).trans e
   have dev1 := user_step_devices _ _ n1 f b u w uu run.noMPRV run.confined run.away e
-  have cmpw : w.regs.get? .mtimecmp = some (a.mtime + a.x 13) :=
-    (dev1 _ (by simp [devRegs])).trans (run.timecmp.trans cmp)
+  -- the program's time steps may have set any `mtimecmp`; only its presence is needed
+  obtain ⟨tc, cmpw⟩ : ∃ c, w.regs.get? .mtimecmp = some c := by
+    refine Option.ne_none_iff_exists'.1 (present .mtimecmp ?_)
+    rw [cmp]; exact Option.some_ne_none _
   have len := length_box
   have top := m.base.top
   have al := m.base.align
@@ -314,7 +314,7 @@ theorem box_trip_via [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s
     { m := ms, pc := BitVec.ofNat 64 (B + 4 * 78), x := xval w.regs, mem := w.mem,
       mscratch := P, mtvec := BitVec.ofNat 64 (B + 4 * 78), medeleg := 0#64, mideleg := 0#64,
       satp := 0#64, senvcfg := sv, mepc := mepc, mcause := cause, mtval := mtval,
-      mtime := mtime, mtimecmp := a.mtime + a.x 13, cfg := openCfg8 a.cfg,
+      mtime := mtime, mtimecmp := tc, cfg := openCfg8 a.cfg,
       pa := openPa a.pa lo hi, tlb := tlb, mip := mip, mie := mie,
       minstret := count, mcounteren := cnten, rest := fun r => w.regs.get? r }
   have rep : Rep w a' := by
@@ -445,7 +445,7 @@ theorem box_trip [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s : S
     have c := run.confined box.noMPRV box.region
     have d := UserRun.devices run box.noMPRV box.region box.away
     exact ⟨run.last, run.rights, c.2.1, c.2.2, c.1, run.present, UserRun.noLoss run,
-      d _ (by simp [devRegs]), box.away.move d⟩
+      box.away.move d⟩
   obtain ⟨z, a', _, up, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, _⟩ := next u w ran one left
   exact ⟨z, a', up.steps, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩
 

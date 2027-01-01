@@ -112,7 +112,7 @@ theorem sched_trap {t s w : St} {lo hi : Nat} {a : List (Option Tick)}
   induction r with
   | now e out => exact ⟨_, ran, ⟨0, true, _, e⟩, out⟩
   | later e u1 _ ih => exact ih (ran.step ⟨0, true, _, e⟩ u1)
-  | time k _ ih => exact ih (ran.time k.1 k.2.1 k.2.2)
+  | time k _ ih => exact ih (ran.time k.1 k.2.1 k.2.2.1 k.2.2.2)
 
 end
 

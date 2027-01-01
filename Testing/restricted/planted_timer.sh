@@ -11,7 +11,7 @@ lake build Restricted.KernelTimer >/dev/null
 plant() { # old new what
   cp $keep $f
   sed -i "s/0x$1#32,/0x$2#32,/" $f
-  ! cmp -s $f $keep
+  if cmp -s $f $keep; then echo "PLANT NOT APPLIED"; exit 1; fi
   if lake build Restricted.WayDown >$keep.log 2>&1; then echo "NOT CAUGHT: $3"; exit 1; fi
   echo "caught: $3 ($(grep -m1 '^error' $keep.log))"
   rm $keep.log

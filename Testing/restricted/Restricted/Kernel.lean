@@ -97,8 +97,10 @@ structure PutDoes (x y : Mc) : Prop where
   rest : y.disk = x.disk ∧ y.round = x.round
 
 /-- the registers that the clock moves -/
-def clocked (s : St) (mtime mcycle mip : BitVec 64) : St :=
-  { s with regs := ((s.regs.insert .mtime mtime).insert .mcycle mcycle).insert .mip mip }
+def clocked (s : St) (mtime mcycle mip mtimecmp : BitVec 64) : St :=
+  { s with regs :=
+      ((((s.regs.insert .mtime mtime).insert .mcycle mcycle).insert .mip mip).insert .mtimecmp
+        mtimecmp) }
 
 /-- one step of the whole machine -/
 inductive Step (I : Image) (v : Driver) (blocks : UInt64) : Mc → Mc → Prop where
@@ -110,11 +112,11 @@ inductive Step (I : Image) (v : Driver) (blocks : UInt64) : Mc → Mc → Prop w
   | init (x y : Mc) (at_ : atM x.s I.blkInit) (h : InitDoes I blocks x y) : Step I v blocks x y
   | io (x y : Mc) (at_ : atM x.s I.blkIo) (h : IoDoes I v blocks x y) : Step I v blocks x y
   | put (x y : Mc) (at_ : atM x.s I.putn) (h : PutDoes x y) : Step I v blocks x y
-  /-- time passes while the program runs: `mtime`, `mcycle`, `mip` take ANY values. This has the
+  /-- time passes while the program runs: `mtime`, `mcycle`, `mip`, `mtimecmp` take ANY values. This has the
   model's `tick_clock` (`tick_is_time`) and any interrupt bit. In Machine mode the clock stands
   still: NOT covered. -/
-  | time (x : Mc) (user : x.s.regs.get? .cur_privilege = some .User) (mtime mcycle mip : BitVec 64) :
-      Step I v blocks x { x with s := clocked x.s mtime mcycle mip }
+  | time (x : Mc) (user : x.s.regs.get? .cur_privilege = some .User) (mtime mcycle mip mtimecmp : BitVec 64) :
+      Step I v blocks x { x with s := clocked x.s mtime mcycle mip mtimecmp }
 
 inductive Reach (I : Image) (v : Driver) (blocks : UInt64) (x : Mc) : Mc → Prop where
   | here : Reach I v blocks x x

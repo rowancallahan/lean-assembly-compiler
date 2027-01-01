@@ -255,33 +255,34 @@ theorem input_after {u : Setup} (fit : Fits image u) {old z : Bytes} {p : List U
     obtain ⟨b, eb⟩ := Option.isSome_iff_exists.1 t
     rw [eb]; rfl
 
-theorem clocked_other (s : St) (a b c : BitVec 64) (r : Register) (h1 : r ≠ .mtime)
-    (h2 : r ≠ .mcycle) (h3 : r ≠ .mip) : (clocked s a b c).regs.get? r = s.regs.get? r := by
+theorem clocked_other (s : St) (a b c d : BitVec 64) (r : Register) (h1 : r ≠ .mtime)
+    (h2 : r ≠ .mcycle) (h3 : r ≠ .mip) (h4 : r ≠ .mtimecmp) : (clocked s a b c d).regs.get? r = s.regs.get? r := by
   unfold clocked
-  rw [get_put _ _ _ _ (Ne.symm h3), get_put _ _ _ _ (Ne.symm h2), get_put _ _ _ _ (Ne.symm h1)]
+  rw [get_put _ _ _ _ (Ne.symm h4), get_put _ _ _ _ (Ne.symm h3), get_put _ _ _ _ (Ne.symm h2), get_put _ _ _ _ (Ne.symm h1)]
 
-theorem clocked_present (s : St) (a b c : BitVec 64) : Restricted.Present s (clocked s a b c) :=
-  fun r h => Restricted.Present.insert _ .mip c r
-    (Restricted.Present.insert _ .mcycle b r (Restricted.Present.insert s .mtime a r h))
+theorem clocked_present (s : St) (a b c d : BitVec 64) :
+    Restricted.Present s (clocked s a b c d) :=
+  fun r h => Restricted.Present.insert _ .mtimecmp d r (Restricted.Present.insert _ .mip c r
+    (Restricted.Present.insert _ .mcycle b r (Restricted.Present.insert s .mtime a r h)))
 
 /-- time passing keeps all that the way back needs -/
 theorem _root_.Restricted.Ran.time {lo hi : Nat} {t u : St} (r : Ran lo hi t u)
-    (a b c : BitVec 64) : Ran lo hi t (clocked u a b c) := by
-  have g := clocked_other u a b c
+    (a b c d : BitVec 64) : Ran lo hi t (clocked u a b c d) := by
+  have g := clocked_other u a b c d
   exact
-    { user := (g _ (by decide) (by decide) (by decide)).trans r.user
+    { user := (g _ (by decide) (by decide) (by decide) (by decide)).trans r.user
       rights := r.rights.trans ⟨fun q h => g q (by rintro rfl; simp [rightsRegs] at h)
-        (by rintro rfl; simp [rightsRegs] at h) (by rintro rfl; simp [rightsRegs] at h),
-        congrArg _ (g _ (by decide) (by decide) (by decide))⟩
-      noMPRV := fun m h => r.noMPRV m ((g _ (by decide) (by decide) (by decide)).symm.trans h)
-      confined := r.confined.move (g _ (by decide) (by decide) (by decide))
-        (g _ (by decide) (by decide) (by decide))
+        (by rintro rfl; simp [rightsRegs] at h) (by rintro rfl; simp [rightsRegs] at h)
+        (by rintro rfl; simp [rightsRegs] at h),
+        congrArg _ (g _ (by decide) (by decide) (by decide) (by decide))⟩
+      noMPRV := fun m h => r.noMPRV m ((g _ (by decide) (by decide) (by decide) (by decide)).symm.trans h)
+      confined := r.confined.move (g _ (by decide) (by decide) (by decide) (by decide))
+        (g _ (by decide) (by decide) (by decide) (by decide))
       outside := r.outside
-      present := fun q h => clocked_present u a b c q (r.present q h)
+      present := fun q h => clocked_present u a b c d q (r.present q h)
       noLoss := r.noLoss
-      timecmp := (g _ (by decide) (by decide) (by decide)).trans r.timecmp
       away := ⟨r.away.1, r.away.2.1, fun q hq =>
-        r.away.2.2 q ((g _ (by decide) (by decide) (by decide)).symm.trans hq)⟩ }
+        r.away.2.2 q ((g _ (by decide) (by decide) (by decide) (by decide)).symm.trans hq)⟩ }
 
 /-- the program runs -/
 structure InUser (u : Setup) (d0 : Disk) (c : Mc) : Prop where
@@ -415,8 +416,8 @@ theorem user_again [QuietHooks] [QuietMemory] [QuietDevices] {v blocks u d0} {P 
   | init _ at_ _ => exact absurd at_ (no _)
   | io _ at_ _ => exact absurd at_ (no _)
   | put _ at_ _ => exact absurd at_ (no _)
-  | time _ mtime mcycle mip =>
-    exact .here _ (keeps_ _ ⟨⟨t, lo, hi, run.time mtime mcycle mip, back⟩, h.disk⟩)
+  | time _ mtime mcycle mip cmp =>
+    exact .here _ (keeps_ _ ⟨⟨t, lo, hi, run.time mtime mcycle mip cmp, back⟩, h.disk⟩)
 
 theorem into_box [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {v blocks u d0} {c : Mc}
     (top : Top u d0 c) (fit : Fits image u) {s' : St} (d : AtDown c.s s') (x : Mc)
