@@ -242,7 +242,8 @@ int main(int argc, char **argv) {
         if (said && fwrite(out + z, 1, said, stderr) != said) return failed();
     }
     if (len && (fwrite(out + FIRST, 1, len, to) != len || fclose(to))) return die("standard output", "write failed");
-    if (code1 && ((!len && !said) || !strcmp(tool, "tee")) && !(code1 == 1 && one_of(tool, " grep cmp diff test expr false "))) {
+    // `reason` tools (awk) say themselves why they stop; a status without a reason is the program's own (`exit 1`)
+    if (code1 && STATUS != 3 && ((!len && !said) || !strcmp(tool, "tee")) && !(code1 == 1 && one_of(tool, " grep cmp diff test expr false "))) {
         fprintf(stderr, "%s:", tool);
         for (int i = 1; i < argc && i < 8; i++) fprintf(stderr, " %.40s", argv[i]);
         fprintf(stderr, ": wrong or unsupported option, operand or input\n");

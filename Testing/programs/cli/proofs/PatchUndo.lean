@@ -103,26 +103,35 @@ theorem go_come (u : Bool) (fr : List UInt8) (hs : ∀ l, signed u (fr ++ l) = s
     intro G T F N i g c o hg hf
     rw [List.map_cons, List.cons_append, List.length_cons, ← Nat.add_assoc, step_come (hs l) (G l List.mem_cons_self).1 _ _ _ _ _ _ hg hf.head, ih (fun l h => G l (List.mem_cons_of_mem _ h)) T F N i g c (o ++ l) hg (by have := Fits'.app (a := [l]) hf; simpa using this)]
     simp
+/-- without -b the two lines of a step that stays are one line -/
+theorem level_app (p r : List Step) : Level id (p ++ r) ↔ Level id p ∧ Level id r := by
+  induction p with
+  | nil => simp [Level]
+  | cons c p ih => cases c <;> simp [Level, ih, and_assoc]
 /-- a step as patch sees it -/
 def stepLines : Step → List Line
-  | .keep l => [32 :: l]
+  | .keep l _ => [32 :: l]
   | .swap d a => d.map ([45] ++ ·) ++ a.map ([43] ++ ·)
-theorem go_piece (p : List Step) : (∀ l ∈ old p, Good l) → (∀ l ∈ new p, Good l) → ∀ (T F N : List Line) (i : Nat) (o : List UInt8), Fits' o (new p ++ N) →
+theorem go_piece (p : List Step) : Level id p → (∀ l ∈ old p, Good l) → (∀ l ∈ new p, Good l) → ∀ (T F N : List Line) (i : Nat) (o : List UInt8), Fits' o (new p ++ N) →
     applied true (p.flatMap stepLines ++ T) (old p ++ F) i (old p).length (new p).length false o = applied true T F (i + (old p).length) 0 0 false (o ++ (new p).flatten) := by
   induction p with
-  | nil => intro _ _ T F N i o _; simp [old, new]
+  | nil => intro _ _ _ T F N i o _; simp [old, new]
   | cons c p ih =>
-    intro ho hn T F N i o hf
+    intro hl ho hn T F N i o hf
     cases c with
-    | keep l =>
+    | keep l m =>
+      have lm : l = m := hl.1
+      subst lm
+      replace hl : Level id p := hl.2
       rw [List.flatMap_cons, stepLines]
       simp only [old, new, List.cons_append, List.nil_append, List.length_cons, List.mem_cons] at ho hn hf ⊢
-      rw [step_keep _ (ho l (.inl rfl)).1 _ _ _ _ _ _ hf.head, ih (fun l h => ho l (.inr h)) (fun l h => hn l (.inr h)) T F N (i + 1) (o ++ l) (by have := Fits'.app (a := [l]) hf; simpa using this)]
+      rw [step_keep _ (ho l (.inl rfl)).1 _ _ _ _ _ _ hf.head, ih hl (fun l h => ho l (.inr h)) (fun l h => hn l (.inr h)) T F N (i + 1) (o ++ l) (by have := Fits'.app (a := [l]) hf; simpa using this)]
       simp [Nat.add_comm, Nat.add_left_comm]
     | swap d a =>
+      replace hl : Level id p := hl
       rw [List.flatMap_cons, stepLines]
       simp only [old, new, List.append_assoc, List.length_append, List.mem_append] at ho hn hf ⊢
-      rw [Nat.add_comm d.length, Nat.add_comm a.length, go_gone true [45] (fun _ => rfl) d (fun l h => ho l (.inl h)), go_come true [43] (fun _ => rfl) a (fun l h => hn l (.inl h)) _ _ (new p ++ N) _ _ _ _ (.inl rfl) hf, ih (fun l h => ho l (.inr h)) (fun l h => hn l (.inr h)) T F N _ _ hf.app, show i + d.length + (old p).length = i + ((old p).length + d.length) by omega]
+      rw [Nat.add_comm d.length, Nat.add_comm a.length, go_gone true [45] (fun _ => rfl) d (fun l h => ho l (.inl h)), go_come true [43] (fun _ => rfl) a (fun l h => hn l (.inl h)) _ _ (new p ++ N) _ _ _ _ (.inl rfl) hf, ih hl (fun l h => ho l (.inr h)) (fun l h => hn l (.inr h)) T F N _ _ hf.app, show i + d.length + (old p).length = i + ((old p).length + d.length) by omega]
       simp
 theorem pl_piece (p : List Step) {t} (ho : ∀ l ∈ old p, Good l) (hn : ∀ l ∈ new p, Good l) (ht : Clean t) : pl (p.flatMap Step.written ++ t) = p.flatMap stepLines ++ pl t ∧ Clean (p.flatMap Step.written ++ t) := by
   induction p with
@@ -130,7 +139,7 @@ theorem pl_piece (p : List Step) {t} (ho : ∀ l ∈ old p, Good l) (hn : ∀ l 
   | cons c p ih =>
     rw [List.flatMap_cons, List.append_assoc, List.flatMap_cons]
     cases c with
-    | keep l =>
+    | keep l m =>
       simp only [old, new, List.mem_cons] at ho hn
       have := ih (fun l h => ho l (.inr h)) (fun l h => hn l (.inr h))
       rw [Step.written]
@@ -232,7 +241,7 @@ theorem normalForm_head (s : List Step) : ∀ i j, normalForm i j s = [] ∨ ∃
   induction s with
   | nil => intro i j; exact .inl rfl
   | cons c s ih => intro i j; cases c with
-    | keep l => exact ih _ _
+    | keep l m => exact ih _ _
     | swap d a =>
       right; rw [normalForm, lineRange_is i]; simp only [List.append_assoc]; exact digits_front _ _
 theorem digit_clean {t : List UInt8} (h : t = [] ∨ ∃ c r, t = c :: r ∧ digit? c = true) : Clean t := by
@@ -244,24 +253,28 @@ theorem range_nl (i n : Nat) : 10 ∉ lineRange i n ∧ 10 ∉ unifiedRange i n 
   constructor
   · rw [lineRange]; split <;> (try simp) <;> (try constructor) <;> exact fun h => this _ _ h rfl
   · rw [unifiedRange]; split <;> (try simp) <;> (try constructor) <;> exact fun h => this _ _ h rfl
-theorem undo_normal (s : List Step) : ∀ (K : List Line) (i' j : Nat) (o : List UInt8), tidy s → (∀ l ∈ old s, Good l) → (∀ l ∈ new s, Good l) → Fits' o (K ++ new s) → i' + K.length + (old s).length ≤ 1099511627776 → j + (new s).length ≤ 1099511627776 →
+theorem undo_normal (s : List Step) : ∀ (K : List Line) (i' j : Nat) (o : List UInt8), tidy s → Level id s → (∀ l ∈ old s, Good l) → (∀ l ∈ new s, Good l) → Fits' o (K ++ new s) → i' + K.length + (old s).length ≤ 1099511627776 → j + (new s).length ≤ 1099511627776 →
     applied false (pl (normalForm (i' + K.length) j s)) (K ++ old s) i' 0 0 false o = (0, o ++ K.flatten ++ (new s).flatten) := by
   induction s with
   | nil =>
-    intro K i' j o _ _ _ hf _ _
+    intro K i' j o _ _ _ _ hf _ _
     rw [normalForm, show pl [] = [] from rfl, applied, if_neg (by simp), old, new, List.append_nil]
     rw [if_neg]
     · simp
     · intro q; exact hf [] K (by simp [new]) q.2 (by simpa using q.1)
   | cons c s ih =>
-    intro K i' j o ht ho hn hf h1 h2
+    intro K i' j o ht lv ho hn hf h1 h2
     cases c with
-    | keep l =>
+    | keep l m =>
+      have lm : l = m := lv.1
+      subst lm
+      replace lv : Level id s := lv.2
       simp only [old, new, List.length_cons, List.mem_cons] at *
-      have := ih (K ++ [l]) i' (j + 1) o ht (fun l h => ho l (.inr h)) (fun l h => hn l (.inr h)) (by simpa using hf) (by simp; omega) (by omega)
+      have := ih (K ++ [l]) i' (j + 1) o ht lv (fun l h => ho l (.inr h)) (fun l h => hn l (.inr h)) (by simpa using hf) (by simp; omega) (by omega)
       rw [normalForm]
       simpa [Nat.add_assoc] using this
     | swap d a =>
+      replace lv : Level id s := lv
       simp only [old, new, List.length_append, List.mem_append] at *
       obtain ⟨t1, _, t3⟩ := ht
       have hnm : d.length ≠ 0 ∨ a.length ≠ 0 := by simpa using t1
@@ -303,7 +316,7 @@ theorem undo_normal (s : List Step) : ∀ (K : List Line) (i' j : Nat) (o : List
         have g2' := g2 (pl (normalForm (i' + K.length + d.length) (j + a.length) s)) (old s) (new s) (i' + K.length + d.length) 0 0 (o ++ K.flatten) (.inr rfl) f1
         rw [Nat.zero_add] at g2'
         rw [g2']
-        have := ih [] (i' + K.length + d.length) (j + a.length) (o ++ K.flatten ++ a.flatten) t3 (fun l h => ho l (.inr h)) (fun l h => hn l (.inr h)) (by simpa using f1.app) (by simp; omega) (by omega)
+        have := ih [] (i' + K.length + d.length) (j + a.length) (o ++ K.flatten ++ a.flatten) t3 lv (fun l h => ho l (.inr h)) (fun l h => hn l (.inr h)) (by simpa using f1.app) (by simp; omega) (by omega)
         simpa using this
       · rintro (q | q | q)
         · omega
@@ -311,11 +324,13 @@ theorem undo_normal (s : List Step) : ∀ (K : List Line) (i' j : Nat) (o : List
         · have kn : K ≠ [] := fun r => by subst r; simp at q
           exact hf [] _ rfl (by simp [kn]) (by simpa using q.1)
 /-! ### The unified form -/
-theorem stays_same (t : List Step) (h : ∀ c ∈ t, c.stays = true) : old t = new t := by
+theorem stays_same (t : List Step) (lv : Level id t) (h : ∀ c ∈ t, c.stays = true) : old t = new t := by
   induction t with
   | nil => rfl
   | cons c t ih => cases c with
-    | keep l => rw [old, new, ih fun c hc => h c (List.mem_cons_of_mem _ hc)]
+    | keep l m =>
+      have lm : l = m := lv.1
+      rw [old, new, ih lv.2 (fun c hc => h c (List.mem_cons_of_mem _ hc)), lm]
     | swap d a => have := h _ List.mem_cons_self; cases this
 theorem takeWhile_stays (s : List Step) : ∀ c ∈ s.takeWhile Step.stays, c.stays = true := by
   induction s with
@@ -328,7 +343,7 @@ theorem dropWhile_first (s : List Step) (h : s.dropWhile Step.stays ≠ []) : �
   induction s with
   | nil => exact absurd rfl h
   | cons c s ih => cases c with
-    | keep l => exact ih h
+    | keep l m => exact ih h
     | swap d a => exact ⟨d, a, s, rfl⟩
 /-- the form is empty, or a piece and a form -/
 theorem unifiedForm_cases (c n i j : Nat) (s : List Step) : (s.dropWhile Step.stays = [] ∧ unifiedForm c (n + 1) i j s = []) ∨
@@ -358,20 +373,21 @@ theorem unified_clean (c n i j : Nat) (s : List Step) : Clean (unifiedForm c n i
 theorem unified_nl (i j n m : Nat) : 10 ∉ text "@@ -" ++ unifiedRange i n ++ text " +" ++ unifiedRange j m ++ text " @@" := by
   simp only [List.mem_append, not_or]
   exact ⟨⟨⟨⟨by decide, (range_nl _ _).2⟩, by decide⟩, (range_nl _ _).2⟩, by decide⟩
-theorem undo_unified (c n : Nat) : ∀ (s : List Step) (K : List Line) (i' j : Nat) (o : List UInt8), s.length < n → (∀ l ∈ old s, Good l) → (∀ l ∈ new s, Good l) → Fits' o (K ++ new s) → i' + K.length + (old s).length ≤ 1099511627776 → j + (new s).length ≤ 1099511627776 →
+theorem undo_unified (c n : Nat) : ∀ (s : List Step) (K : List Line) (i' j : Nat) (o : List UInt8), s.length < n → Level id s → (∀ l ∈ old s, Good l) → (∀ l ∈ new s, Good l) → Fits' o (K ++ new s) → i' + K.length + (old s).length ≤ 1099511627776 → j + (new s).length ≤ 1099511627776 →
     applied true (pl (unifiedForm c n (i' + K.length) j s)) (K ++ old s) i' 0 0 false o = (0, o ++ K.flatten ++ (new s).flatten) := by
   induction n with
   | zero => intro s K i' j o h; omega
   | succ n ih =>
-    intro s K i' j o hs ho hn hf h1 h2
+    intro s K i' j o hs lv ho hn hf h1 h2
     rcases unifiedForm_cases c n (i' + K.length) j s with ⟨e, h⟩ | ⟨t, pp, r, e, ts, rl, h⟩
-    · have on : old s = new s := stays_same s (by have := List.takeWhile_append_dropWhile (p := Step.stays) (l := s); rw [e, List.append_nil] at this; rw [← this]; exact takeWhile_stays s)
+    · have on : old s = new s := stays_same s lv (by have := List.takeWhile_append_dropWhile (p := Step.stays) (l := s); rw [e, List.append_nil] at this; rw [← this]; exact takeWhile_stays s)
       rw [h, show pl [] = [] from rfl, applied, if_neg (by simp), on, if_neg]
       · simp
       · intro q; exact hf [] _ rfl q.2 (by simpa using q.1)
     · have tl := stays_len t ts
-      have ts' := stays_same t ts
       subst e
+      rw [level_app, level_app] at lv
+      have ts' := stays_same t lv.1 ts
       rw [h]
       simp only [old_app, new_app, List.length_append, List.mem_append] at ho hn h1 h2 hf ⊢
       have pp1 := pl_piece pp (fun l h => ho l (.inr (.inl h))) (fun l h => hn l (.inr (.inl h))) (unified_clean c n (i' + K.length + t.length + (old pp).length) (j + t.length + (new pp).length) r)
@@ -380,8 +396,8 @@ theorem undo_unified (c n : Nat) : ∀ (s : List Step) (K : List Line) (i' j : N
       have e1 : i' + K.length + t.length - i' = (K ++ old t).length := by rw [List.length_append, tl.1]; omega
       rw [if_neg, e1, ← List.append_assoc K, List.drop_append_of_le_length (Nat.le_refl _), List.drop_length, List.nil_append, List.take_append_of_le_length (Nat.le_refl _), List.take_length]
       · have f1 : Fits' (o ++ (K ++ old t).flatten) (new pp ++ new r) := by rw [ts']; exact Fits'.app (by simpa using hf)
-        rw [go_piece pp (fun l h => ho l (.inr (.inl h))) (fun l h => hn l (.inr (.inl h))) _ (old r) (new r) _ _ f1]
-        have := ih r [] (i' + K.length + t.length + (old pp).length) (j + t.length + (new pp).length) (o ++ (K ++ old t).flatten ++ (new pp).flatten) (by omega) (fun l h => ho l (.inr (.inr h))) (fun l h => hn l (.inr (.inr h))) (by simpa using f1.app) (by simp; omega) (by omega)
+        rw [go_piece pp lv.2.1 (fun l h => ho l (.inr (.inl h))) (fun l h => hn l (.inr (.inl h))) _ (old r) (new r) _ _ f1]
+        have := ih r [] (i' + K.length + t.length + (old pp).length) (j + t.length + (new pp).length) (o ++ (K ++ old t).flatten ++ (new pp).flatten) (by omega) lv.2.2 (fun l h => ho l (.inr (.inr h))) (fun l h => hn l (.inr (.inr h))) (by simpa using f1.app) (by simp; omega) (by omega)
         simp only [List.length_nil, Nat.add_zero, List.nil_append] at this
         rw [this, ts']; simp
       · rintro (q | q | q)
@@ -412,7 +428,7 @@ theorem ends_normal (s : List Step) : ∀ i j, Ends (normalForm i j s) := by
   induction s with
   | nil => intro i j; exact .inl rfl
   | cons c s ih => intro i j; cases c with
-    | keep l => exact ih _ _
+    | keep l m => exact ih _ _
     | swap d a =>
       rw [normalForm]
       refine ((((Ends.line _).app (ends_block _ d)).app ?_).app (ends_block _ a)).app (ih _ _)
@@ -423,7 +439,7 @@ theorem ends_written (p : List Step) : Ends (p.flatMap Step.written) := by
   induction p with
   | nil => exact .inl rfl
   | cons c p ih => rw [List.flatMap_cons]; refine Ends.app ?_ ih; cases c with
-    | keep l => exact ends_shown _ _
+    | keep l m => exact ends_shown _ _
     | swap d a => exact (ends_block _ d).app (ends_block _ a)
 theorem ends_unified (c n : Nat) : ∀ i j s, Ends (unifiedForm c n i j s) := by
   induction n with
@@ -437,16 +453,19 @@ theorem sign_line {c : UInt8} {l : Line} (h : digit? c = false) : normalLine (c 
 theorem digit_line {c : UInt8} {l : Line} (h : digit? c = true) : unifiedLine (c :: l) = none := by
   have : c ≠ 64 := fun r => by subst r; revert h; decide
   rw [unifiedLine, show text "@@ -" = [64, 64, 32, 45] by decide, after, if_neg this]; rfl
-theorem first_normal (s : List Step) : ∀ i j, i + (old s).length ≤ 1099511627776 → j + (new s).length ≤ 1099511627776 → tidy s → (∀ l ∈ old s, Good l) → (∀ l ∈ new s, Good l) →
+theorem first_normal (s : List Step) : ∀ i j, i + (old s).length ≤ 1099511627776 → j + (new s).length ≤ 1099511627776 → tidy s → Level id s → (∀ l ∈ old s, Good l) → (∀ l ∈ new s, Good l) →
     (normalForm i j s = [] ∧ old s = new s) ∨ (normalForm i j s ≠ [] ∧ firstPiece true true (pl (normalForm i j s)) = some (false, pl (normalForm i j s))) := by
   induction s with
-  | nil => intro i j _ _ _ _ _; exact .inl ⟨rfl, rfl⟩
+  | nil => intro i j _ _ _ _ _ _; exact .inl ⟨rfl, rfl⟩
   | cons c s ih =>
-    intro i j h1 h2 ht ho hn
+    intro i j h1 h2 ht lv ho hn
     cases c with
-    | keep l =>
+    | keep l m =>
+      have lm : l = m := lv.1
+      subst lm
+      replace lv : Level id s := lv.2
       simp only [old, new, List.length_cons, List.mem_cons] at *
-      rcases ih (i + 1) (j + 1) (by omega) (by omega) ht (fun l h => ho l (.inr h)) (fun l h => hn l (.inr h)) with ⟨a, b⟩ | h
+      rcases ih (i + 1) (j + 1) (by omega) (by omega) ht lv (fun l h => ho l (.inr h)) (fun l h => hn l (.inr h)) with ⟨a, b⟩ | h
       · exact .inl ⟨a, by rw [b]⟩
       · exact .inr h
     | swap d a =>
@@ -470,10 +489,10 @@ theorem first_normal (s : List Step) : ∀ i j, i + (old s).length ≤ 109951162
         obtain ⟨c, r, h, hc⟩ := digits_front (if d.length ≤ 1 then i + d.length else i + 1) (second (if d.length ≤ 1 then none else some (i + d.length)) ++ ([if d.length = 0 then 97 else if a.length = 0 then 100 else 99] ++ (lineRange j a.length ++ [10])))
         rw [h]; exact digit_line hc
       rw [u0, if_neg (by simp), if_pos (by simp)]
-theorem first_unified (c n : Nat) (s : List Step) (i j : Nat) (h1 : i + (old s).length ≤ 1099511627776) (h2 : j + (new s).length ≤ 1099511627776) (ho : ∀ l ∈ old s, Good l) (hn : ∀ l ∈ new s, Good l) (ne : old s ≠ new s) :
+theorem first_unified (c n : Nat) (s : List Step) (i j : Nat) (h1 : i + (old s).length ≤ 1099511627776) (h2 : j + (new s).length ≤ 1099511627776) (lv : Level id s) (ho : ∀ l ∈ old s, Good l) (hn : ∀ l ∈ new s, Good l) (ne : old s ≠ new s) :
     unifiedForm c (n + 1) i j s ≠ [] ∧ firstPiece true true (pl (unifiedForm c (n + 1) i j s)) = some (true, pl (unifiedForm c (n + 1) i j s)) := by
   rcases unifiedForm_cases c n i j s with ⟨e, h⟩ | ⟨t, pp, r, e, ts, rl, h⟩
-  · exact absurd (stays_same s (by have := List.takeWhile_append_dropWhile (p := Step.stays) (l := s); rw [e, List.append_nil] at this; rw [← this]; exact takeWhile_stays s)) ne
+  · exact absurd (stays_same s lv (by have := List.takeWhile_append_dropWhile (p := Step.stays) (l := s); rw [e, List.append_nil] at this; rw [← this]; exact takeWhile_stays s)) ne
   · have tl := stays_len t ts
     subst e
     simp only [old_app, new_app, List.length_append, List.mem_append] at ho hn h1 h2
@@ -482,13 +501,17 @@ theorem first_unified (c n : Nat) (s : List Step) (i j : Nat) (h1 : i + (old s).
     refine ⟨by simp, ?_⟩
     rw [pl_line (unified_nl _ _ _ _) pp1.2, firstPiece, unified_head (by omega) (by omega), if_pos (by simp)]
 /-- **patch undoes what diff wrote.** `out` is what `diff` prints for the files `f` and `g` in the normal or the unified form (`diff_correct`); then `patch` makes `g` of `f` and `out`, with status 0. The names may not have a newline in them -/
-theorem patch_of_diff (args : List (List UInt8)) (f g out : List UInt8) (status : UInt8) (form : Form) (p q : List UInt8) (h : Does args f g out status) (ha : asked args = some (form, p, q)) (hform : form = .normal ∨ ∃ c, form = .unified c) (hp : 10 ∉ p) (hq : 10 ∉ q)
+theorem patch_of_diff (args : List (List UInt8)) (f g out : List UInt8) (status : UInt8) (form : Form) (p q : List UInt8) (h : Does args f g out status) (ha : asked args = some (form, false, p, q)) (hform : form = .normal ∨ ∃ c, form = .unified c) (hp : 10 ∉ p) (hq : 10 ∉ q)
     (hf : f.length ≤ 2 ^ 40) (hg : g.length ≤ 2 ^ 40) : patched true true f out = (0, g) := by
   rw [Does, ha] at h; simp only at h
   by_cases e : f = g
-  · rw [if_pos e] at h; rw [patched, if_pos h.1, e]
-  rw [if_neg e] at h
+  · rw [if_pos (by rw [e])] at h; rw [patched, if_pos h.1, e]
+  have e' : ¬ (cuts f).map (key false) = (cuts g).map (key false) := fun r => by
+    rw [show key false = id from rfl, List.map_id, List.map_id] at r
+    exact e (by rw [← cuts_flat f, ← cuts_flat g, r])
+  rw [if_neg e'] at h
   obtain ⟨_, s, W, rfl⟩ := h
+  have lv : Level id s := W.level
   have G1 : ∀ l ∈ old s, Good l := by rw [W.from']; exact cuts_good f
   have G2 : ∀ l ∈ new s, Good l := by rw [W.to']; exact cuts_good g
   have L1 := cuts_count f; have L2 := cuts_count g
@@ -500,19 +523,20 @@ theorem patch_of_diff (args : List (List UInt8)) (f g out : List UInt8) (status 
   | quiet => rcases hform with h | ⟨_, h⟩ <;> cases h
   | ed => rcases hform with h | ⟨_, h⟩ <;> cases h
   | forward => rcases hform with h | ⟨_, h⟩ <;> cases h
+  | context _ => rcases hform with h | ⟨_, h⟩ <;> cases h
   | normal =>
     rw [Form.shows, patched]
-    rcases first_normal s 0 0 (by omega) (by omega) W.clean G1 G2 with ⟨_, r⟩ | ⟨h1, h2⟩
+    rcases first_normal s 0 0 (by omega) (by omega) W.clean lv G1 G2 with ⟨_, r⟩ | ⟨h1, h2⟩
     · exact absurd r ne
     · rw [if_neg h1, if_neg (last (ends_normal s 0 0) h1)]
       change (match firstPiece true true (pl (normalForm 0 0 s)) with | none => _ | some (u, t) => _) = _
       rw [h2]
-      have := undo_normal s [] 0 0 [] W.clean G1 G2 F (by simp; omega) (by omega)
+      have := undo_normal s [] 0 0 [] W.clean lv G1 G2 F (by simp; omega) (by omega)
       simp only [List.length_nil, Nat.add_zero, List.nil_append, List.flatten_nil] at this
       simp only; rw [← W.from', this, W.to', cuts_flat]
   | unified c =>
-    obtain ⟨h1, h2⟩ := first_unified c s.length s 0 0 (by omega) (by omega) G1 G2 ne
-    have un := undo_unified c (s.length + 1) s [] 0 0 [] (by omega) G1 G2 F (by simp; omega) (by omega)
+    obtain ⟨h1, h2⟩ := first_unified c s.length s 0 0 (by omega) (by omega) lv G1 G2 ne
+    have un := undo_unified c (s.length + 1) s [] 0 0 [] (by omega) lv G1 G2 F (by simp; omega) (by omega)
     have en := ends_unified c (s.length + 1) 0 0 s
     have cl := unified_clean c (s.length + 1) 0 0 s
     rw [Form.shows, patched]

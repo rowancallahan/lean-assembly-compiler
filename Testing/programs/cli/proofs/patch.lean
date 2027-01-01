@@ -103,8 +103,8 @@ theorem patch_correct (args : List (List UInt8)) (f inp : List UInt8) (h : Fine 
       · rw [s1, if_neg (by simpa using s2)]
         have := cuts_count f
         exact run_eq b s3 (len' x) (S + 4) g.p 0 0 0 0 [] Q f false s4 hf s5 (by show 0 < (argsEnd x + 4).toNat; omega) (by unfold len'; omega) (by simp; omega) (by simp; omega) rfl
-/-- **patch (a, diff a b) = b, for the programs.** `out` and `status` are what tools/diff.lean gives for `args`, `f` and `g` (this is `diff_correct`); then tools/patch.lean, with `-o -` and without `-n` and `-u`, gives `g` and status 0 -/
-theorem patch_undoes_diff (args args' : List (List UInt8)) (f g out : List UInt8) (status : UInt8) (form : Form) (p q name : List UInt8) (l : List (UInt8 × List UInt8)) (h : Does args f g out status) (ha : asked args = some (form, p, q)) (hform : form = .normal ∨ ∃ c, form = .unified c) (hp : 10 ∉ p) (hq : 10 ∉ q)
+/-- **patch (a, diff a b) = b, for the programs** (diff without -b). `out` and `status` are what tools/diff.lean gives for `args`, `f` and `g` (this is `diff_correct`); then tools/patch.lean, with `-o -` and without `-n` and `-u`, gives `g` and status 0 -/
+theorem patch_undoes_diff (args args' : List (List UInt8)) (f g out : List UInt8) (status : UInt8) (form : Form) (p q name : List UInt8) (l : List (UInt8 × List UInt8)) (h : Does args f g out status) (ha : asked args = some (form, false, p, q)) (hform : form = .normal ∨ ∃ c, form = .unified c) (hp : 10 ∉ p) (hq : 10 ∉ q)
     (hg : g.length ≤ 2 ^ 40) (h' : Fine args' [f] out) (ho : options [110, 115, 117] [111] [] args' = some (l, [name])) (hv : valueOf 111 l = some [45]) (hu : has 117 l = false) (hn : has 110 l = false) : m (block args' [f] out) = g ++ [0] := by
   have hf : f.length ≤ 2 ^ 40 := by have := h'.size; simp [block] at this; omega
   rw [patch_correct args' f out h', spec, ho]
@@ -113,9 +113,9 @@ theorem patch_undoes_diff (args args' : List (List UInt8)) (f g out : List UInt8
   have := patch_of_diff args f g out status form p q h ha hform hp hq hf hg
   simp only [Bool.not_false, List.getD_cons_zero, this]
 /-- there are such arguments: `diff -u a b` and `patch -o - a` -/
-theorem diff_args : options [97, 100, 113, 117, 101, 102] [85] [] [text "-u", text "a", text "b"] = some ([(117, [])], [text "a", text "b"]) := by
+theorem diff_args : options [97, 100, 113, 117, 101, 102, 99, 98] [85, 67] [] [text "-u", text "a", text "b"] = some ([(117, [])], [text "a", text "b"]) := by
   rw [show text "-u" = [45, 117] by decide, show text "a" = [97] by decide, show text "b" = [98] by decide]; simp [options, add]
-example : (asked [text "-u", text "a", text "b"]).map (·.2) = some (text "a", text "b") := by rw [asked, diff_args]; rfl
+example : (asked [text "-u", text "a", text "b"]).map (·.2) = some (false, text "a", text "b") := by rw [asked, diff_args]; rfl
 theorem patch_args : options [110, 115, 117] [111] [] [text "-o", text "-", text "a"] = some ([(111, [45])], [text "a"]) := by
   rw [show text "-o" = [45, 111] by decide, show text "a" = [97] by decide, show text "-" = [45] by decide]; simp [options, add]
 example : valueOf 111 [(111, [45])] = some [45] ∧ has 117 [(111, [45])] = false ∧ has 110 [(111, [45])] = false := by decide
