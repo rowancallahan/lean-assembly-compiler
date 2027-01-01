@@ -109,8 +109,8 @@ def entered (f : Nat) : Nat := f &&& 0x3CBCFF
 def frameAt (s : State U) (a : Nat) : Frame := ⟨s.read a, s.read (a + 8) % 65536, s.read (a + 16), s.read (a + 24), s.read (a + 32) % 65536⟩
 /-- the address is one, and the flags VIF and VIP, for which 64-bit mode has no use, are 0. (An address that is none: by the manual fault 13 in ring 0; QEMU goes there, and it faults in ring 3. So our code must look before) -/
 def plain (f : Frame) : Bool := canonical f.rip ∧ bits 19 2 f.flags = 0
-/-- code of the ring `r` may have what is in these registers. If not, `iretq` to an outer ring empties the register (3A, 6.8.6); we never have such ones -/
-def Segs.fit (g : Segs) (r : Nat) : Bool := [g.ds, g.es, g.fs, g.gs].all fun x => x.sel / 4 = 0 ∨ r ≤ x.ring
+/-- code of the ring `r` may have what is in these registers, and none is empty. If not, `iretq` to an outer ring empties the register (3A, 6.8.6), and the numbers 1, 2 and 3, which are empty too, become 0; we never have such ones -/
+def Segs.fit (g : Segs) (r : Nat) : Bool := [g.ds, g.es, g.fs, g.gs].all fun x => x.sel / 4 ≠ 0 ∧ r ≤ x.ring
 /-- **what `iretq` does.** 13 is general protection, 11 "segment not present" -/
 def iretq (s : State U) : Answer U :=
   if s.ring ≠ 0 then .unsaid                                                      -- in ring 3 it is an instruction of the program: `Own`
