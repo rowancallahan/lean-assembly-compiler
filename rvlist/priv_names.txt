@@ -1,0 +1,8 @@
+compressed_ebreak
+compressed_li_then_ecall
+fadd_s_u
+fmv_x_w_u
+mret_u
+sfence_vma_u
+sret_u
+wfi_u
