@@ -7,7 +7,7 @@ set_option maxRecDepth 100000
 
 theorem lex833 : lexAll (x833.length + 1) x833 = some w833 := by decide +kernel
 theorem tok833 : tokens w833 = some S833 := by decide +kernel
-theorem nl833 : x833.getLast? = some 10 := by decide +kernel
+theorem nl833 : piece x833 = true := by decide +kernel
 theorem chk833 : chkDef (pDef F D833 T833) di833 d833 T834 = true := by decide +kernel
 theorem lex834 : lexAll (x834.length + 1) x834 = some w834 := by decide +kernel
 theorem tok834 : tokens w834 = some S834 := by decide +kernel

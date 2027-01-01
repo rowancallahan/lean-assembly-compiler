@@ -7,19 +7,19 @@ set_option maxRecDepth 100000
 
 theorem lex694 : lexAll (x694.length + 1) x694 = some w694 := by decide +kernel
 theorem tok694 : tokens w694 = some S694 := by decide +kernel
-theorem nl694 : x694.getLast? = some 10 := by decide +kernel
+theorem nl694 : piece x694 = true := by decide +kernel
 theorem chk694 : chkDef (pDef F D694 T694) di694 d694 T695 = true := by decide +kernel
 theorem lex695 : lexAll (x695.length + 1) x695 = some w695 := by decide +kernel
 theorem tok695 : tokens w695 = some S695 := by decide +kernel
-theorem nl695 : x695.getLast? = some 10 := by decide +kernel
+theorem nl695 : piece x695 = true := by decide +kernel
 theorem chk695 : chkDef (pDef F D695 T695) di695 d695 T696 = true := by decide +kernel
 theorem lex696 : lexAll (x696.length + 1) x696 = some w696 := by decide +kernel
 theorem tok696 : tokens w696 = some S696 := by decide +kernel
-theorem nl696 : x696.getLast? = some 10 := by decide +kernel
+theorem nl696 : piece x696 = true := by decide +kernel
 theorem chk696 : chkDef (pDef F D696 T696) di696 d696 T697 = true := by decide +kernel
 theorem lex697 : lexAll (x697.length + 1) x697 = some w697 := by decide +kernel
 theorem tok697 : tokens w697 = some S697 := by decide +kernel
-theorem nl697 : x697.getLast? = some 10 := by decide +kernel
+theorem nl697 : piece x697 = true := by decide +kernel
 theorem chk697 : chkDef (pDef F D697 T697) di697 d697 T698 = true := by decide +kernel
 
 end SrcGen

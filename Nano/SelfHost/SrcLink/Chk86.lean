@@ -7,7 +7,7 @@ set_option maxRecDepth 100000
 
 theorem lex640 : lexAll (x640.length + 1) x640 = some w640 := by decide +kernel
 theorem tok640 : tokens w640 = some S640 := by decide +kernel
-theorem nl640 : x640.getLast? = some 10 := by decide +kernel
+theorem nl640 : piece x640 = true := by decide +kernel
 theorem chk640 : chkDef (pDef F D640 T640) di640 d640 T641 = true := by decide +kernel
 
 end SrcGen

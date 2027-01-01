@@ -7,19 +7,19 @@ set_option maxRecDepth 100000
 
 theorem lex829 : lexAll (x829.length + 1) x829 = some w829 := by decide +kernel
 theorem tok829 : tokens w829 = some S829 := by decide +kernel
-theorem nl829 : x829.getLast? = some 10 := by decide +kernel
+theorem nl829 : piece x829 = true := by decide +kernel
 theorem chk829 : chkDef (pDef F D829 T829) di829 d829 T830 = true := by decide +kernel
 theorem lex830 : lexAll (x830.length + 1) x830 = some w830 := by decide +kernel
 theorem tok830 : tokens w830 = some S830 := by decide +kernel
-theorem nl830 : x830.getLast? = some 10 := by decide +kernel
+theorem nl830 : piece x830 = true := by decide +kernel
 theorem chk830 : chkDef (pDef F D830 T830) di830 d830 T831 = true := by decide +kernel
 theorem lex831 : lexAll (x831.length + 1) x831 = some w831 := by decide +kernel
 theorem tok831 : tokens w831 = some S831 := by decide +kernel
-theorem nl831 : x831.getLast? = some 10 := by decide +kernel
+theorem nl831 : piece x831 = true := by decide +kernel
 theorem chk831 : chkDef (pDef F D831 T831) di831 d831 T832 = true := by decide +kernel
 theorem lex832 : lexAll (x832.length + 1) x832 = some w832 := by decide +kernel
 theorem tok832 : tokens w832 = some S832 := by decide +kernel
-theorem nl832 : x832.getLast? = some 10 := by decide +kernel
+theorem nl832 : piece x832 = true := by decide +kernel
 theorem chk832 : chkDef (pDef F D832 T832) di832 d832 T833 = true := by decide +kernel
 
 end SrcGen

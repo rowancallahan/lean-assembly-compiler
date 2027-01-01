@@ -390,14 +390,23 @@ theorem charNum_app (l m : List UInt8) (e : List UInt64) (r : List UInt8) (hl : 
   refine ⟨?_, (List.drop_suffix _ _).trans ((List.suffix_cons _ _).trans g3)⟩
   rw [num_of (t := u ++ m) (s := s) (by simpa using g1) (by rw [isPrefixOf_app TONAT u m (by decide) lu]; exact hs) (by rw [isPrefixOf_app s u m h10 lu, hd, hh]; exact c.2), hd]
 
-theorem step_app {l m : List UInt8} {e : List UInt64} {r : List UInt8} (hl : l.getLast? = some 10)
-    (h : step l = some (e, r)) : step (l ++ m) = some (e, r ++ m) ∧ (r = [] ∨ r.getLast? = some 10) := by
-  match l, hl, h with
-  | c :: r0, hl, h =>
-    have suf : ∀ s, s <:+ (c :: r0) → s = [] ∨ s.getLast? = some 10 := fun s hs => by
-      by_cases e : s = []
-      · exact .inl e
-      · exact .inr (by rw [last_of_suffix hs e, hl])
+/-- no block comment or doc comment.  A piece with one does not compose: Lean checks the whitespace after a doc opener up to the next word, which may stand in a
+later piece -/
+def noC : List UInt8 → Bool
+  | a :: b :: r => !(a == 47 && b == 45) && noC (b :: r)
+  | _ => true
+theorem noC_suffix {s : List UInt8} : ∀ (t : List UInt8), noC (t ++ s) = true → noC s = true
+  | [], h => h
+  | [a], h => by cases s with | nil => rfl | cons b r => simp [noC] at h; exact h.2
+  | a :: b :: t, h => noC_suffix (b :: t) (by simp [noC] at h; exact h.2)
+/-- a piece of source that composes with what follows: it ends in a newline and holds no block comment -/
+def piece (l : List UInt8) : Bool := l.getLast? == some 10 && noC l
+
+theorem step_app {l m : List UInt8} {e : List UInt64} {r : List UInt8} (hl : l.getLast? = some 10) (hn : noC l = true)
+    (h : step l = some (e, r)) : step (l ++ m) = some (e, r ++ m) ∧ r <:+ l := by
+  match l, hl, hn, h with
+  | c :: r0, hl, hn, h =>
+    have suf : ∀ s, s <:+ (c :: r0) → s <:+ (c :: r0) := fun _ hs => hs
     have h10 : (10 : UInt8) ∈ c :: r0 := List.mem_of_getLast? hl
     simp only [step] at h ⊢
     simp only [List.cons_append]
@@ -440,66 +449,8 @@ theorem step_app {l m : List UInt8} {e : List UInt64} {r : List UInt8} (hl : l.g
       exact ⟨rfl, suf _ sr1⟩
     rw [ite_eq_right h62]
     rcases if_two h with ⟨h47, h⟩ | ⟨h47, h⟩
-    · rw [ite_eq_left h47]
-      obtain ⟨t, hb, he⟩ := Option.bind_eq_some_iff.1 h
-      obtain ⟨hdn, hcn, rfl, rfl⟩ : (r1.head? = some 45 → declNext 2 t = true) ∧
-          (r1.head? = some 33 → cmdNext t = true) ∧ e = [] ∧ t = r := by
-        cases hb2 : (r1.head? == some 45 && !declNext 2 t)
-        · cases hb3 : (r1.head? == some 33 && !cmdNext t)
-          · simp only [hb2, hb3, Bool.false_eq_true, ite_false, ite_false, Option.some.injEq, Prod.mk.injEq] at he
-            exact ⟨fun e => by simpa [e] using hb2, fun e => by simpa [e] using hb3, he.1.symm, he.2⟩
-          · simp [hb2, hb3] at he
-        · simp [hb2] at he
-      have ha0 : a0 = 45 := by simp at h47; exact h47.2
-      have hr1 : r1 ≠ [] := by rintro rfl; simp at hl; rw [ha0] at hl; cases hl
-      have hh : (r1 ++ m).head? = r1.head? := by
-        cases r1 with
-        | nil => exact absurd rfl hr1
-        | cons a r => rfl
-      simp only [hh]
-      by_cases hc : (r1.head? == some 45 || r1.head? == some 33) = true
-      · rw [ite_eq_left hc]; simp only [hc, ite_true] at hb
-        obtain ⟨u, hu, hd⟩ := Option.bind_eq_some_iff.1 hb
-        have hune : u ≠ [] := fun e => by rw [e] at hd; simp [blockEnd] at hd
-        have hr1t : r1.tail ≠ [] := fun e => by rw [e] at hu; exact hune (docWs_nil _ _ hu)
-        have sl : r1.tail <:+ c :: a0 :: r1 := (List.tail_suffix _).trans sr1
-        obtain ⟨a1, a2⟩ := docWs_app _ (a0 :: (r1 ++ m)).length r1.tail m u
-          (by simp only [List.length_cons, List.length_append]; omega)
-          (by rw [← hl]; exact last_of_suffix sl hr1t) hu hune
-        have htl : (r1 ++ m).tail = r1.tail ++ m := List.tail_append_of_ne_nil hr1
-        rw [htl, a1, Option.bind_some]
-        obtain ⟨b1, b2⟩ := blockEnd_app 0 u m t hd
-        have st : t <:+ c :: a0 :: r1 := b2.trans (a2.trans sl)
-        rw [b1, Option.bind_some]
-        have hdn' : (r1.head? == some 45 && !declNext 2 (t ++ m)) = false := by
-          by_cases e : r1.head? = some 45
-          · have d := hdn e
-            have htn : t ≠ [] := by rintro rfl; simp [declNext, docWs, startsWord, PRIV, DEF, STRUCT, INDU, List.isPrefixOf] at d
-            simp [declNext_app 2 t m (by rw [← hl]; exact last_of_suffix st htn) d]
-          · simp [e]
-        have hcn' : (r1.head? == some 33 && !cmdNext (t ++ m)) = false := by
-          by_cases e : r1.head? = some 33
-          · have d := hcn e
-            have htn : t ≠ [] := by rintro rfl; simp [cmdNext, docWs, List.isPrefixOf, startsWord, PRIV, DEF, STRUCT, INDU, NS, SEC, END] at d
-            simp [cmdNext_app t m (by rw [← hl]; exact last_of_suffix st htn) d]
-          · simp [e]
-        simp only [hdn', hcn', Bool.false_eq_true, ite_false]; exact ⟨trivial, suf _ st⟩
-      · rw [ite_eq_right hc]
-        have hc' : (r1.head? == some 45 || r1.head? == some 33) = false := by simpa using hc
-        simp only [hc', Bool.false_eq_true, ite_false] at hb
-        have htl : (r1 ++ m).tail = r1.tail ++ m := List.tail_append_of_ne_nil hr1
-        rw [htl]
-        obtain ⟨b1, b2⟩ := blockEnd_app 0 r1.tail m t hb
-        have n45 : (r1.head? == some 45) = false := by
-          cases e : r1.head? == some 45
-          · rfl
-          · exact absurd (by simp [e]) hc
-        have n33 : (r1.head? == some 33) = false := by
-          cases e : r1.head? == some 33
-          · rfl
-          · exact absurd (by simp [e]) hc
-        rw [b1, Option.bind_some]; simp only [n45, n33, Bool.false_and, Bool.false_eq_true, ite_false]
-        exact ⟨trivial, suf _ (b2.trans ((List.tail_suffix _).trans sr1))⟩
+    · have h2 : c = 47 ∧ a0 = 45 := by simpa using h47
+      simp [noC, h2.1, h2.2] at hn
     rw [ite_eq_right h47]
     rcases if_two h with ⟨h64, h⟩ | ⟨h64, h⟩
     · rw [ite_eq_left h64]
@@ -597,7 +548,7 @@ theorem step_app {l m : List UInt8} {e : List UInt64} {r : List UInt8} (hl : l.g
         · cases h
 
 theorem lexes_app {x1 : List UInt8} {x2 : List UInt8} {t1 t2 : List UInt64} (h1 : Lexes x1 t1) (h2 : Lexes x2 t2)
-    (hl : x1 = [] ∨ x1.getLast? = some 10) : Lexes (x1 ++ x2) (t1 ++ t2) := by
+    (hl : x1 = [] ∨ piece x1 = true) : Lexes (x1 ++ x2) (t1 ++ t2) := by
   revert hl
   induction h1 with
   | nil => intro _; simpa using h2
@@ -605,9 +556,14 @@ theorem lexes_app {x1 : List UInt8} {x2 : List UInt8} {t1 t2 : List UInt64} (h1 
     intro hl
     rcases hl with hl | hl
     · subst hl; simp [step] at hs
-    obtain ⟨hs', hr'⟩ := step_app (m := x2) hl hs
+    obtain ⟨hl, hn⟩ : _ ∧ _ := by simpa [piece] using hl
+    obtain ⟨hs', hr'⟩ := step_app (m := x2) hl hn hs
     rw [List.append_assoc]
-    exact .cons hs' (ih hr')
+    refine .cons hs' (ih ?_)
+    refine (Classical.em _).imp_right fun e => ?_
+    obtain ⟨t, rfl⟩ := hr'
+    simp only [piece, Bool.and_eq_true, beq_iff_eq]
+    exact ⟨by rw [← hl]; exact last_of_suffix (List.suffix_append _ _) e, noC_suffix t hn⟩
 
 /-! ## (3) `tokens` composes -/
 theorem idn_app : ∀ (l m : List Nat) {n r : List Nat}, idn l = some (n, r) → idn (l ++ m) = some (n, r ++ m)

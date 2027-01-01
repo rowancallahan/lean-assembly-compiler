@@ -7,15 +7,15 @@ set_option maxRecDepth 100000
 
 theorem lex573 : lexAll (x573.length + 1) x573 = some w573 := by decide +kernel
 theorem tok573 : tokens w573 = some S573 := by decide +kernel
-theorem nl573 : x573.getLast? = some 10 := by decide +kernel
+theorem nl573 : piece x573 = true := by decide +kernel
 theorem chk573 : chkDef (pDef F D573 T573) di573 d573 T574 = true := by decide +kernel
 theorem lex574 : lexAll (x574.length + 1) x574 = some w574 := by decide +kernel
 theorem tok574 : tokens w574 = some S574 := by decide +kernel
-theorem nl574 : x574.getLast? = some 10 := by decide +kernel
+theorem nl574 : piece x574 = true := by decide +kernel
 theorem chk574 : chkDef (pDef F D574 T574) di574 d574 T575 = true := by decide +kernel
 theorem lex575 : lexAll (x575.length + 1) x575 = some w575 := by decide +kernel
 theorem tok575 : tokens w575 = some S575 := by decide +kernel
-theorem nl575 : x575.getLast? = some 10 := by decide +kernel
+theorem nl575 : piece x575 = true := by decide +kernel
 theorem chk575 : chkDef (pDef F D575 T575) di575 d575 T576 = true := by decide +kernel
 
 end SrcGen

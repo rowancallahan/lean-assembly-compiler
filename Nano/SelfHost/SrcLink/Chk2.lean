@@ -7,47 +7,47 @@ set_option maxRecDepth 100000
 
 theorem lex13 : lexAll (x13.length + 1) x13 = some w13 := by decide +kernel
 theorem tok13 : tokens w13 = some S13 := by decide +kernel
-theorem nl13 : x13.getLast? = some 10 := by decide +kernel
+theorem nl13 : piece x13 = true := by decide +kernel
 theorem chk13 : chkDef (pDef F D13 T13) di13 d13 T14 = true := by decide +kernel
 theorem lex14 : lexAll (x14.length + 1) x14 = some w14 := by decide +kernel
 theorem tok14 : tokens w14 = some S14 := by decide +kernel
-theorem nl14 : x14.getLast? = some 10 := by decide +kernel
+theorem nl14 : piece x14 = true := by decide +kernel
 theorem chk14 : chkDef (pDef F D14 T14) di14 d14 T15 = true := by decide +kernel
 theorem lex15 : lexAll (x15.length + 1) x15 = some w15 := by decide +kernel
 theorem tok15 : tokens w15 = some S15 := by decide +kernel
-theorem nl15 : x15.getLast? = some 10 := by decide +kernel
+theorem nl15 : piece x15 = true := by decide +kernel
 theorem chk15 : chkDef (pDef F D15 T15) di15 d15 T16 = true := by decide +kernel
 theorem lex16 : lexAll (x16.length + 1) x16 = some w16 := by decide +kernel
 theorem tok16 : tokens w16 = some S16 := by decide +kernel
-theorem nl16 : x16.getLast? = some 10 := by decide +kernel
+theorem nl16 : piece x16 = true := by decide +kernel
 theorem chk16 : chkDef (pDef F D16 T16) di16 d16 T17 = true := by decide +kernel
 theorem lex17 : lexAll (x17.length + 1) x17 = some w17 := by decide +kernel
 theorem tok17 : tokens w17 = some S17 := by decide +kernel
-theorem nl17 : x17.getLast? = some 10 := by decide +kernel
+theorem nl17 : piece x17 = true := by decide +kernel
 theorem chk17 : chkDef (pDef F D17 T17) di17 d17 T18 = true := by decide +kernel
 theorem lex18 : lexAll (x18.length + 1) x18 = some w18 := by decide +kernel
 theorem tok18 : tokens w18 = some S18 := by decide +kernel
-theorem nl18 : x18.getLast? = some 10 := by decide +kernel
+theorem nl18 : piece x18 = true := by decide +kernel
 theorem chk18 : chkDef (pDef F D18 T18) di18 d18 T19 = true := by decide +kernel
 theorem lex19 : lexAll (x19.length + 1) x19 = some w19 := by decide +kernel
 theorem tok19 : tokens w19 = some S19 := by decide +kernel
-theorem nl19 : x19.getLast? = some 10 := by decide +kernel
+theorem nl19 : piece x19 = true := by decide +kernel
 theorem chk19 : chkDef (pDef F D19 T19) di19 d19 T20 = true := by decide +kernel
 theorem lex20 : lexAll (x20.length + 1) x20 = some w20 := by decide +kernel
 theorem tok20 : tokens w20 = some S20 := by decide +kernel
-theorem nl20 : x20.getLast? = some 10 := by decide +kernel
+theorem nl20 : piece x20 = true := by decide +kernel
 theorem chk20 : chkDef (pDef F D20 T20) di20 d20 T21 = true := by decide +kernel
 theorem lex21 : lexAll (x21.length + 1) x21 = some w21 := by decide +kernel
 theorem tok21 : tokens w21 = some S21 := by decide +kernel
-theorem nl21 : x21.getLast? = some 10 := by decide +kernel
+theorem nl21 : piece x21 = true := by decide +kernel
 theorem chk21 : chkDef (pDef F D21 T21) di21 d21 T22 = true := by decide +kernel
 theorem lex22 : lexAll (x22.length + 1) x22 = some w22 := by decide +kernel
 theorem tok22 : tokens w22 = some S22 := by decide +kernel
-theorem nl22 : x22.getLast? = some 10 := by decide +kernel
+theorem nl22 : piece x22 = true := by decide +kernel
 theorem chk22 : chkDef (pDef F D22 T22) di22 d22 T23 = true := by decide +kernel
 theorem lex23 : lexAll (x23.length + 1) x23 = some w23 := by decide +kernel
 theorem tok23 : tokens w23 = some S23 := by decide +kernel
-theorem nl23 : x23.getLast? = some 10 := by decide +kernel
+theorem nl23 : piece x23 = true := by decide +kernel
 theorem chk23 : chkDef (pDef F D23 T23) di23 d23 T24 = true := by decide +kernel
 
 end SrcGen

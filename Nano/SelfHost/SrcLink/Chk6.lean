@@ -7,11 +7,11 @@ set_option maxRecDepth 100000
 
 theorem lex41 : lexAll (x41.length + 1) x41 = some w41 := by decide +kernel
 theorem tok41 : tokens w41 = some S41 := by decide +kernel
-theorem nl41 : x41.getLast? = some 10 := by decide +kernel
+theorem nl41 : piece x41 = true := by decide +kernel
 theorem chk41 : chkDef (pDef F D41 T41) di41 d41 T42 = true := by decide +kernel
 theorem lex42 : lexAll (x42.length + 1) x42 = some w42 := by decide +kernel
 theorem tok42 : tokens w42 = some S42 := by decide +kernel
-theorem nl42 : x42.getLast? = some 10 := by decide +kernel
+theorem nl42 : piece x42 = true := by decide +kernel
 theorem chk42 : chkDef (pDef F D42 T42) di42 d42 T43 = true := by decide +kernel
 
 end SrcGen

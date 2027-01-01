@@ -7,39 +7,39 @@ set_option maxRecDepth 100000
 
 theorem lex631 : lexAll (x631.length + 1) x631 = some w631 := by decide +kernel
 theorem tok631 : tokens w631 = some S631 := by decide +kernel
-theorem nl631 : x631.getLast? = some 10 := by decide +kernel
+theorem nl631 : piece x631 = true := by decide +kernel
 theorem chk631 : chkDef (pDef F D631 T631) di631 d631 T632 = true := by decide +kernel
 theorem lex632 : lexAll (x632.length + 1) x632 = some w632 := by decide +kernel
 theorem tok632 : tokens w632 = some S632 := by decide +kernel
-theorem nl632 : x632.getLast? = some 10 := by decide +kernel
+theorem nl632 : piece x632 = true := by decide +kernel
 theorem chk632 : chkDef (pDef F D632 T632) di632 d632 T633 = true := by decide +kernel
 theorem lex633 : lexAll (x633.length + 1) x633 = some w633 := by decide +kernel
 theorem tok633 : tokens w633 = some S633 := by decide +kernel
-theorem nl633 : x633.getLast? = some 10 := by decide +kernel
+theorem nl633 : piece x633 = true := by decide +kernel
 theorem chk633 : chkDef (pDef F D633 T633) di633 d633 T634 = true := by decide +kernel
 theorem lex634 : lexAll (x634.length + 1) x634 = some w634 := by decide +kernel
 theorem tok634 : tokens w634 = some S634 := by decide +kernel
-theorem nl634 : x634.getLast? = some 10 := by decide +kernel
+theorem nl634 : piece x634 = true := by decide +kernel
 theorem chk634 : chkDef (pDef F D634 T634) di634 d634 T635 = true := by decide +kernel
 theorem lex635 : lexAll (x635.length + 1) x635 = some w635 := by decide +kernel
 theorem tok635 : tokens w635 = some S635 := by decide +kernel
-theorem nl635 : x635.getLast? = some 10 := by decide +kernel
+theorem nl635 : piece x635 = true := by decide +kernel
 theorem chk635 : chkDef (pDef F D635 T635) di635 d635 T636 = true := by decide +kernel
 theorem lex636 : lexAll (x636.length + 1) x636 = some w636 := by decide +kernel
 theorem tok636 : tokens w636 = some S636 := by decide +kernel
-theorem nl636 : x636.getLast? = some 10 := by decide +kernel
+theorem nl636 : piece x636 = true := by decide +kernel
 theorem chk636 : chkDef (pDef F D636 T636) di636 d636 T637 = true := by decide +kernel
 theorem lex637 : lexAll (x637.length + 1) x637 = some w637 := by decide +kernel
 theorem tok637 : tokens w637 = some S637 := by decide +kernel
-theorem nl637 : x637.getLast? = some 10 := by decide +kernel
+theorem nl637 : piece x637 = true := by decide +kernel
 theorem chk637 : chkDef (pDef F D637 T637) di637 d637 T638 = true := by decide +kernel
 theorem lex638 : lexAll (x638.length + 1) x638 = some w638 := by decide +kernel
 theorem tok638 : tokens w638 = some S638 := by decide +kernel
-theorem nl638 : x638.getLast? = some 10 := by decide +kernel
+theorem nl638 : piece x638 = true := by decide +kernel
 theorem chk638 : chkDef (pDef F D638 T638) di638 d638 T639 = true := by decide +kernel
 theorem lex639 : lexAll (x639.length + 1) x639 = some w639 := by decide +kernel
 theorem tok639 : tokens w639 = some S639 := by decide +kernel
-theorem nl639 : x639.getLast? = some 10 := by decide +kernel
+theorem nl639 : piece x639 = true := by decide +kernel
 theorem chk639 : chkDef (pDef F D639 T639) di639 d639 T640 = true := by decide +kernel
 
 end SrcGen

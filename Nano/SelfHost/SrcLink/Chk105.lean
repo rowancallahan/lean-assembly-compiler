@@ -7,15 +7,15 @@ set_option maxRecDepth 100000
 
 theorem lex779 : lexAll (x779.length + 1) x779 = some w779 := by decide +kernel
 theorem tok779 : tokens w779 = some S779 := by decide +kernel
-theorem nl779 : x779.getLast? = some 10 := by decide +kernel
+theorem nl779 : piece x779 = true := by decide +kernel
 theorem chk779 : chkDef (pDef F D779 T779) di779 d779 T780 = true := by decide +kernel
 theorem lex780 : lexAll (x780.length + 1) x780 = some w780 := by decide +kernel
 theorem tok780 : tokens w780 = some S780 := by decide +kernel
-theorem nl780 : x780.getLast? = some 10 := by decide +kernel
+theorem nl780 : piece x780 = true := by decide +kernel
 theorem chk780 : chkDef (pDef F D780 T780) di780 d780 T781 = true := by decide +kernel
 theorem lex781 : lexAll (x781.length + 1) x781 = some w781 := by decide +kernel
 theorem tok781 : tokens w781 = some S781 := by decide +kernel
-theorem nl781 : x781.getLast? = some 10 := by decide +kernel
+theorem nl781 : piece x781 = true := by decide +kernel
 theorem chk781 : chkDef (pDef F D781 T781) di781 d781 T782 = true := by decide +kernel
 
 end SrcGen

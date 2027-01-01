@@ -7,23 +7,23 @@ set_option maxRecDepth 100000
 
 theorem lex753 : lexAll (x753.length + 1) x753 = some w753 := by decide +kernel
 theorem tok753 : tokens w753 = some S753 := by decide +kernel
-theorem nl753 : x753.getLast? = some 10 := by decide +kernel
+theorem nl753 : piece x753 = true := by decide +kernel
 theorem chk753 : chkDef (pDef F D753 T753) di753 d753 T754 = true := by decide +kernel
 theorem lex754 : lexAll (x754.length + 1) x754 = some w754 := by decide +kernel
 theorem tok754 : tokens w754 = some S754 := by decide +kernel
-theorem nl754 : x754.getLast? = some 10 := by decide +kernel
+theorem nl754 : piece x754 = true := by decide +kernel
 theorem chk754 : chkDef (pDef F D754 T754) di754 d754 T755 = true := by decide +kernel
 theorem lex755 : lexAll (x755.length + 1) x755 = some w755 := by decide +kernel
 theorem tok755 : tokens w755 = some S755 := by decide +kernel
-theorem nl755 : x755.getLast? = some 10 := by decide +kernel
+theorem nl755 : piece x755 = true := by decide +kernel
 theorem chk755 : chkDef (pDef F D755 T755) di755 d755 T756 = true := by decide +kernel
 theorem lex756 : lexAll (x756.length + 1) x756 = some w756 := by decide +kernel
 theorem tok756 : tokens w756 = some S756 := by decide +kernel
-theorem nl756 : x756.getLast? = some 10 := by decide +kernel
+theorem nl756 : piece x756 = true := by decide +kernel
 theorem chk756 : chkDef (pDef F D756 T756) di756 d756 T757 = true := by decide +kernel
 theorem lex757 : lexAll (x757.length + 1) x757 = some w757 := by decide +kernel
 theorem tok757 : tokens w757 = some S757 := by decide +kernel
-theorem nl757 : x757.getLast? = some 10 := by decide +kernel
+theorem nl757 : piece x757 = true := by decide +kernel
 theorem chk757 : chkDef (pDef F D757 T757) di757 d757 T758 = true := by decide +kernel
 
 end SrcGen

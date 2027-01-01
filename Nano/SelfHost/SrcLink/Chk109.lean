@@ -7,19 +7,19 @@ set_option maxRecDepth 100000
 
 theorem lex796 : lexAll (x796.length + 1) x796 = some w796 := by decide +kernel
 theorem tok796 : tokens w796 = some S796 := by decide +kernel
-theorem nl796 : x796.getLast? = some 10 := by decide +kernel
+theorem nl796 : piece x796 = true := by decide +kernel
 theorem chk796 : chkDef (pDef F D796 T796) di796 d796 T797 = true := by decide +kernel
 theorem lex797 : lexAll (x797.length + 1) x797 = some w797 := by decide +kernel
 theorem tok797 : tokens w797 = some S797 := by decide +kernel
-theorem nl797 : x797.getLast? = some 10 := by decide +kernel
+theorem nl797 : piece x797 = true := by decide +kernel
 theorem chk797 : chkDef (pDef F D797 T797) di797 d797 T798 = true := by decide +kernel
 theorem lex798 : lexAll (x798.length + 1) x798 = some w798 := by decide +kernel
 theorem tok798 : tokens w798 = some S798 := by decide +kernel
-theorem nl798 : x798.getLast? = some 10 := by decide +kernel
+theorem nl798 : piece x798 = true := by decide +kernel
 theorem chk798 : chkDef (pDef F D798 T798) di798 d798 T799 = true := by decide +kernel
 theorem lex799 : lexAll (x799.length + 1) x799 = some w799 := by decide +kernel
 theorem tok799 : tokens w799 = some S799 := by decide +kernel
-theorem nl799 : x799.getLast? = some 10 := by decide +kernel
+theorem nl799 : piece x799 = true := by decide +kernel
 theorem chk799 : chkDef (pDef F D799 T799) di799 d799 T800 = true := by decide +kernel
 
 end SrcGen

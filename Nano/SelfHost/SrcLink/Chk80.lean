@@ -7,23 +7,23 @@ set_option maxRecDepth 100000
 
 theorem lex600 : lexAll (x600.length + 1) x600 = some w600 := by decide +kernel
 theorem tok600 : tokens w600 = some S600 := by decide +kernel
-theorem nl600 : x600.getLast? = some 10 := by decide +kernel
+theorem nl600 : piece x600 = true := by decide +kernel
 theorem chk600 : chkDef (pDef F D600 T600) di600 d600 T601 = true := by decide +kernel
 theorem lex601 : lexAll (x601.length + 1) x601 = some w601 := by decide +kernel
 theorem tok601 : tokens w601 = some S601 := by decide +kernel
-theorem nl601 : x601.getLast? = some 10 := by decide +kernel
+theorem nl601 : piece x601 = true := by decide +kernel
 theorem chk601 : chkDef (pDef F D601 T601) di601 d601 T602 = true := by decide +kernel
 theorem lex602 : lexAll (x602.length + 1) x602 = some w602 := by decide +kernel
 theorem tok602 : tokens w602 = some S602 := by decide +kernel
-theorem nl602 : x602.getLast? = some 10 := by decide +kernel
+theorem nl602 : piece x602 = true := by decide +kernel
 theorem chk602 : chkDef (pDef F D602 T602) di602 d602 T603 = true := by decide +kernel
 theorem lex603 : lexAll (x603.length + 1) x603 = some w603 := by decide +kernel
 theorem tok603 : tokens w603 = some S603 := by decide +kernel
-theorem nl603 : x603.getLast? = some 10 := by decide +kernel
+theorem nl603 : piece x603 = true := by decide +kernel
 theorem chk603 : chkDef (pDef F D603 T603) di603 d603 T604 = true := by decide +kernel
 theorem lex604 : lexAll (x604.length + 1) x604 = some w604 := by decide +kernel
 theorem tok604 : tokens w604 = some S604 := by decide +kernel
-theorem nl604 : x604.getLast? = some 10 := by decide +kernel
+theorem nl604 : piece x604 = true := by decide +kernel
 theorem chk604 : chkDef (pDef F D604 T604) di604 d604 T605 = true := by decide +kernel
 
 end SrcGen

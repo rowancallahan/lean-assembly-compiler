@@ -7,27 +7,27 @@ set_option maxRecDepth 100000
 
 theorem lex688 : lexAll (x688.length + 1) x688 = some w688 := by decide +kernel
 theorem tok688 : tokens w688 = some S688 := by decide +kernel
-theorem nl688 : x688.getLast? = some 10 := by decide +kernel
+theorem nl688 : piece x688 = true := by decide +kernel
 theorem chk688 : chkDef (pDef F D688 T688) di688 d688 T689 = true := by decide +kernel
 theorem lex689 : lexAll (x689.length + 1) x689 = some w689 := by decide +kernel
 theorem tok689 : tokens w689 = some S689 := by decide +kernel
-theorem nl689 : x689.getLast? = some 10 := by decide +kernel
+theorem nl689 : piece x689 = true := by decide +kernel
 theorem chk689 : chkDef (pDef F D689 T689) di689 d689 T690 = true := by decide +kernel
 theorem lex690 : lexAll (x690.length + 1) x690 = some w690 := by decide +kernel
 theorem tok690 : tokens w690 = some S690 := by decide +kernel
-theorem nl690 : x690.getLast? = some 10 := by decide +kernel
+theorem nl690 : piece x690 = true := by decide +kernel
 theorem chk690 : chkDef (pDef F D690 T690) di690 d690 T691 = true := by decide +kernel
 theorem lex691 : lexAll (x691.length + 1) x691 = some w691 := by decide +kernel
 theorem tok691 : tokens w691 = some S691 := by decide +kernel
-theorem nl691 : x691.getLast? = some 10 := by decide +kernel
+theorem nl691 : piece x691 = true := by decide +kernel
 theorem chk691 : chkDef (pDef F D691 T691) di691 d691 T692 = true := by decide +kernel
 theorem lex692 : lexAll (x692.length + 1) x692 = some w692 := by decide +kernel
 theorem tok692 : tokens w692 = some S692 := by decide +kernel
-theorem nl692 : x692.getLast? = some 10 := by decide +kernel
+theorem nl692 : piece x692 = true := by decide +kernel
 theorem chk692 : chkDef (pDef F D692 T692) di692 d692 T693 = true := by decide +kernel
 theorem lex693 : lexAll (x693.length + 1) x693 = some w693 := by decide +kernel
 theorem tok693 : tokens w693 = some S693 := by decide +kernel
-theorem nl693 : x693.getLast? = some 10 := by decide +kernel
+theorem nl693 : piece x693 = true := by decide +kernel
 theorem chk693 : chkDef (pDef F D693 T693) di693 d693 T694 = true := by decide +kernel
 
 end SrcGen
