@@ -94,3 +94,24 @@ void face_free_all(Face *f) {
         f = n;
     }
 }
+
+/* A PFB file is segments: 0x80, type, 4 bytes of length (low first), bytes. */
+Face *face_new_pfb(const uint8_t *b, size_t n) {
+    uint8_t *plain = malloc(n ? n : 1);
+    assert(plain);
+    size_t out = 0, at = 0, length[3] = {0, 0, 0};
+    int seg = 0;
+    while (at + 6 <= n && b[at] == 0x80 && b[at + 1] != 3) {
+        size_t len = b[at + 2] | (size_t)b[at + 3] << 8 | (size_t)b[at + 4] << 16 | (size_t)b[at + 5] << 24;
+        if (len > n - at - 6) break;
+        memcpy(plain + out, b + at + 6, len);
+        if (b[at + 1] == 2) seg = 1;
+        else if (seg == 1) seg = 2;
+        length[seg] += len;
+        out += len;
+        at += 6 + len;
+    }
+    Face *f = length[0] && length[1] ? face_new_type1(plain, out, (int)length[0], (int)length[1]) : NULL;
+    free(plain);
+    return f;
+}

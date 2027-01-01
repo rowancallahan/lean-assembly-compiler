@@ -1,11 +1,12 @@
 /* font_fuzz ROUNDS FONT... -- damaged copies of font programs (TrueType,
- * bare CFF, OpenType CFF) are opened and every glyph drawn.  Build with
+ * bare CFF, OpenType CFF, Type 1 .pfb) are opened and every glyph drawn.  Build with
  * sanitizers (`make font-fuzz`); it must simply finish. */
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "../src/cff.h"
+#include "../src/font.h"
 #include "../src/io.h"
 #include "../src/raster.h"
 #include "../src/ttf.h"
@@ -48,7 +49,20 @@ int main(int argc, char **argv) {
                 d[at] = (uint8_t)rnd(256);
             }
             Ttf t; Cff c;
-            if (ttf_open(&t, d, n) == 0) {
+            if (orig[0] == 0x80) {                           /* a .pfb */
+                Face *face = face_new_pfb(d, n);
+                if (face) {
+                    opened++;
+                    for (int g = 0; g < face->t1->nglyphs; g++, glyphs++) {
+                        Raster r;
+                        raster_init(&r, acc, 64, 64);
+                        Path p;
+                        face_outline(face, g, 40, 0, 0, -40, 8, 48, 1, &r, &p);
+                        raster_resolve(&r, cov, 64, 0);
+                    }
+                    face_free_all(face);
+                }
+            } else if (ttf_open(&t, d, n) == 0) {
                 opened++;
                 for (int g = 0; g < t.nglyphs && g < 300; g++, glyphs++)
                     draw(&t, NULL, k ? (int)rnd((size_t)t.nglyphs) : g, 40.0f / (float)t.units);

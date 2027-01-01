@@ -18,6 +18,7 @@ extern char **environ;
 #include "io.h"
 #include "drawlist.h"
 #include "pdf_reader.h"
+#include "dvi_reader.h"
 #include "painter.h"
 #include "skiplog.h"
 
@@ -31,6 +32,32 @@ extern char **environ;
 #define MAX_DIM 8000
 
 static int is_pdf(const uint8_t *b, size_t n) { return n >= 5 && memcmp(b, "%PDF-", 5) == 0; }
+static int is_dvi(const uint8_t *b, size_t n) { return n >= 2 && b[0]==0xF7 && b[1]==0x02; }
+
+/* Font files for DVI: the folders in VIEW_FONTS (colon-separated), else
+ * where TeX Live keeps the Computer Modern and AMS fonts. */
+#define TEXMF "/usr/share/texlive/texmf-dist/fonts/"
+static const char *const default_fonts =
+    TEXMF "type1/public/amsfonts/cm:" TEXMF "type1/public/amsfonts/cmextra:"
+    TEXMF "type1/public/amsfonts/symbols:" TEXMF "type1/public/amsfonts/euler:"
+    TEXMF "tfm/public/cm:" TEXMF "tfm/public/amsfonts/cmextra:"
+    TEXMF "tfm/public/amsfonts/symbols:" TEXMF "tfm/public/amsfonts/euler:"
+    TEXMF "tfm/public/latex-fonts";
+
+static uint8_t *font_file(void *ctx, const char *name, size_t *len) {
+    const char *dirs = getenv("VIEW_FONTS");
+    if (!dirs) dirs = default_fonts;
+    while (*dirs) {
+        size_t n = strcspn(dirs, ":");
+        char path[4200];
+        snprintf(path, sizeof(path), "%.*s/%s", (int)n, dirs, name);
+        uint8_t *buf;
+        if (read_all(path, &buf, len) == 0) return buf;
+        dirs += n + (dirs[n] == ':');
+    }
+    return NULL;
+}
+
 static int is_png(const uint8_t *b, size_t n) { return n >= 8 && b[0]==0x89 && b[1]=='P' && b[2]=='N' && b[3]=='G'; }
 static int is_jpeg(const uint8_t *b, size_t n) { return n >= 2 && b[0]==0xFF && b[1]==0xD8; }
 
@@ -129,6 +156,8 @@ int main(int argc, char **argv) {
     double t0 = now_ms();
     if (is_pdf(buf, len)) {
         rc = pdf_read_page(buf, len, page, &dl);
+    } else if (is_dvi(buf, len)) {
+        rc = dvi_read_page(buf, len, page, font_file, NULL, &dl);
     } else if (is_png(buf, len) || is_jpeg(buf, len)) {
         rc = read_whole_image(buf, len, &dl);
     } else {

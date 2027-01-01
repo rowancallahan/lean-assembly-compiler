@@ -1,6 +1,6 @@
-# Testing/viewer: a picture and PDF viewer for LeanBox
+# Testing/viewer: a picture, PDF and DVI viewer for LeanBox
 
-Plain C, no threads, no GPU. `view FILE PAGE WIDTH HEIGHT` reads a PDF, PNG or
+Plain C, no threads, no GPU. `view FILE PAGE WIDTH HEIGHT` reads a PDF, DVI, PNG or
 JPEG and writes raw pixels and a PNG beside the file. `make` builds it,
 `make asan` the checked build.
 
@@ -12,6 +12,7 @@ JPEG and writes raw pixels and a PNG beside the file. `make` builds it,
 | `src/ttf.c`, `src/type1.c`, `src/cff.c`, `src/font.c` | TrueType, Type 1 and CFF outlines, every read checked |
 | `src/painter.c` | letter cache (4 positions per pixel across, whole baselines), x-heights and thin rules on whole rows, pictures area-averaged, a damage rectangle |
 | `src/pdf_reader.c` | the PDF subset |
+| `src/dvi_reader.c` | TeX's DVI: letters and rules, `.tfm` widths, `.pfb` outlines |
 | `src/text.c`, `text.h` | text for windows and the terminal: needs only `raster.c`, `ttf.c`, libm; no system calls, no allocation |
 | `lean/` | the painter defined and proved in Lean; `lean/PAINT.md` |
 | `src/main.c`, `src/io.c` | the only files that call the system |
@@ -30,6 +31,16 @@ that are not embedded (a box per letter), transparency,
 shadings, patterns, inline images, dashes, outline text. Clipping paths that
 are not rectangles are cut to their box (named). Strokes have no round or
 pointed joins (not named).
+
+## DVI
+
+Fonts are looked for in the folders of `VIEW_FONTS` (colon-separated), else in
+TeX Live's Computer Modern and AMS folders: `<name>.tfm` and `<name>.pfb`.
+The page is US Letter with TeX's origin 1 inch in, or what a `papersize=`
+special says. Other specials (colour, graphics) are named, not done; virtual
+fonts and PK bitmap fonts are not read. Against pdfTeX's PDF of the same text
+(150 dpi) the pages differ only by single-pixel rounding of positions: mean 3
+grey steps on inked pixels. `testdata/dvi/`: a two-page plain TeX file.
 
 ## Times
 
