@@ -51,8 +51,13 @@ theorem xorM (a b : UInt64) : (a ^^^ 18446744073709551615 < b ^^^ 18446744073709
   apply propext; rw [UInt64.lt_iff_toBitVec_lt, UInt64.lt_iff_toBitVec_lt, BitVec.lt_def, BitVec.lt_def]
   have h (x : UInt64) : (x ^^^ 18446744073709551615).toBitVec = ~~~ x.toBitVec := by simp; exact BitVec.xor_allOnes
   rw [h, h, BitVec.toNat_not, BitVec.toNat_not]; have := a.toBitVec.isLt; have := b.toBitVec.isLt; omega
-theorem neg64 (a : UInt64) : -a = a * 18446744073709551615 := by
-  rw [show (18446744073709551615 : UInt64) = -1 by decide, UInt64.mul_neg, UInt64.mul_one]
+theorem neg64 (a : UInt64) : -a = a - 1 ^^^ 18446744073709551615 := by
+  rw [UInt64.neg_eq_not_add]; apply UInt64.toBitVec_inj.1
+  rw [UInt64.toBitVec_xor, show (18446744073709551615 : UInt64).toBitVec = BitVec.allOnes 64 by rfl, BitVec.xor_allOnes]
+  exact BitVec.not_sub_one_eq_not_add_one.symm
+theorem mask64 (a : UInt64) : a &&& 18446744073709551615 = a := by
+  apply UInt64.toBitVec_inj.1
+  rw [UInt64.toBitVec_and, show (18446744073709551615 : UInt64).toBitVec = BitVec.allOnes 64 by rfl, BitVec.and_allOnes]
 theorem compl64 (a : UInt64) : ~~~a = a ^^^ 18446744073709551615 := by
   rw [← UInt64.toBitVec_inj]; simp; exact BitVec.xor_allOnes.symm
 theorem add64 (a b : UInt64) : UInt64.add a b = a + b := rfl
@@ -107,8 +112,9 @@ macro "term_rules" : tactic => `(tactic| set_option simprocs false in simp only 
   ↓lit_T, ↓dite_T, ↓ite_T, T_true, T_false, T_same, beq64, beqN, eq_self,   -- `if`, `match` on a literal
   gt64, gtN, ge64, geN, le64, leN, ne_, bne64, bneN, and_t, or_t, not_t, dec_t,   -- comparisons: Lean's side
   T_not, T_and, T_or, T_T1, T_T1s, one_one, zero_one, one_zero, xorM,   -- comparisons: nano's 0/1 values; xorM: only for the self-test's forms with a mask (nano writes none)
-  neg64, compl64,   -- prefix operators: `-a` is `a * M`, `~~~a` is `a ^^^ M`
+  neg64, compl64,   -- prefix operators: `-a` is `a - 1 ^^^ M`, `~~~a` is `a ^^^ M`
   add64, sub64, mul64, div64, mod64, and64, or64, xor64, shl64, shr64,   -- names: `UInt64.add a b` is `a + b`
+  mask64,   -- and nano reads `UInt64.add a b` as `( a + b &&& M )`
   max64, min64, maxN, minN,   -- `max a b` is `if a < b then b else a`
   idU_eq, idN_eq,   -- ascription: `let x : UInt64 := E` is `let x := @ (E)`, `@` the identity (`idU`); `let x : Nat := E` with `&` (`idN`)
   T_or1, T_or2])   -- or-patterns; two scrutinees: the 0/1 values above
