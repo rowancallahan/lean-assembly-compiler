@@ -8,7 +8,7 @@ open Proven.Top Proven.Top.Alloc X86K Asm JT NanoMain ExprSpec
 open _root_.Code (Ins)
 variable [P : Progs] [B : Boots]
 /-- a program that runs with the rights `K` may read these blocks, on disk `i` -/
-@[reducible] def reads (K : Sandbox.Rights) (i : Nat) : Scope := ⟨fun e q => (e = i % 4294967296) ∧ (Sandbox.may K.read q), fun _ _ => True, fun _ _ _ => True, True⟩
+@[reducible] def reads (K : Sandbox.Rights) (i : Nat) : Scope := ⟨fun e q => (e = i % 4294967296) ∧ (Sandbox.may K.read q), fun _ _ => True, fun _ _ _ => True⟩
 section
 variable {src : Nat → List UInt8} {comp : Nat → CompiledA} {C : UInt64 → Option UInt8} {E : Sys.Mem → Prop} {L K : Sandbox.Rights} {D : Nat → Nat → List UInt8} {i : Nat} {s : Sys.State}
 /-- **`G` holds of the round, and `on`: up to the prompt of the next one, too; `asked`: in such a round only blocks of our disk are read that `K` allows.** Then at each step the firmware is asked only for such blocks -/
@@ -16,7 +16,7 @@ theorem loop_asks (hP : Programs P src comp C) (aw : Away C) (box : Boxed (Boots
     (asked : ∀ (d : Disks) (c : Cpu) (t : Sys.State) (o w : List UInt8) (a : Nat), G t → Head s d c t o w a → (Base.nat4 w 12 = 4 ∨ Base.nat4 w 12 = 15) → (Base.nat4 w 0 = i % 4294967296) ∧ (Sandbox.may K.read (Base.nat4 w 4 + 4294967296 * Base.nat4 w 8))) (on : ∀ (t t' : Sys.State), Sys.Rounds s t → G t → Sys.Round t t' → (Sys.Waits t') ∨ (G t'))
     (n : Nat) (p : Nat → Real) (c : Cpu) (t : Sys.State) (o w : List UInt8) (a : Nat) (g : G t) (H : Head s (p 0).disks c t o w a) (I : Is (p 0).cpu (behind Code.loop) c) (hc : (p 0).cpu.code = C) (hp : Path n p) : Until n p (Alive (S := reads K i) False) (fun r => (Stopped r) ∨ (Ended s r)) := by
   refine laps (W := False) aw (J := fun r c => ∃ (t : Sys.State) (o w : List UInt8) (a : Nat), (G t) ∧ (Head s r.disks c t o w a)) (fun r c ⟨t, o, w, a, f, H⟩ I hc => ?_) n p c ⟨t, o, w, a, g, H⟩ I hc hp
-  have F1 := step (S := reads K i) b box H (asked _ _ _ _ _ _ f H) (fun _ => trivial) (fun _ _ _ _ => trivial) fun _ => trivial
+  have F1 := step (S := reads K i) b box H (asked _ _ _ _ _ _ f H) (fun _ => trivial) fun _ _ _ _ => trivial
   have g : Goes (S := reads K i) False (fun r1 => ∃ (l' : List Ins) (c' : Cpu), (Steps s t w.length r.disks r1.disks l' c') ∧ (Is r1.cpu l' c')) r := by
     refine carry_flows (S := reads K i) hP F1 r.cpu I hc ?_; intro s' d' l' c' u I' _; exact Goes.here (S := _) ⟨l', c', u, I'⟩
   refine ⟨reads K i, _, g, fun r' a _ => a, ?_⟩

@@ -107,7 +107,7 @@ theorem lap {L : Prop} {s t u : Sys.State} {o0 : List UInt8} {D : Nat} (b : Sys.
       · have g15 := g; rw [z] at g15; simp [Sys.Obey] at g15; rw [← cell]; exact g15.2.2.2.imp (fun e => e.1) fun e => e.1
       · exact (t5 (.inl z)).imp (fun e => by rw [e]; rfl) fun e => by rw [e]; rfl
       · exact (t5 (.inr z)).imp (fun e => by rw [e]; rfl) fun e => by rw [e]; rfl
-    refine (tread b box H (fun _ => trivial) (fun _ => trivial) (fun _ _ _ _ => trivial) fun _ => trivial).bind ?_
+    refine (tread b box H (fun _ => trivial) (fun _ => trivial) fun _ _ _ _ => trivial).bind ?_
     rintro Z' le d' l' c' (⟨u, rfl, e⟩ | ⟨rfl, _, T, ⟨n3, H', g⟩ | ⟨z, y, g, R, H'⟩⟩)
     · exact .now (.stop _ _ u (blame b H ne sz our few wh H.home.few e) ⟨_, _, H.whole, H.even, H.done⟩)
     · obtain ⟨l2, K'⟩ := on le T g

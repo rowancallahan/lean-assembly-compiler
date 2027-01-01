@@ -167,7 +167,7 @@ theorem carry_leads {src : Nat → List UInt8} {comp : Nat → CompiledA} {C : U
 theorem Like.reply [Z : Hist] {c c2 c' : Cpu} {d d' : Disks} (e : Like c c2) (h : Reply d c2 d' c') : Reply d c d' c' := by
   have r0 := e.reg 0 (by decide); have r1 := e.reg 1 (by decide); have r2 := e.reg 2 (by decide); have r8 := e.reg 8 (by decide); have r9 := e.reg 9 (by decide); have r10 := e.reg 10 (by decide); have r15 := e.reg 15 (by decide); have m := e.mem
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15⟩ := h
-  unfold Flushing at h5; unfold Calls at h1 h2 h12; simp only [← r0, ← r1, ← r2, ← r8, ← r9, ← r10, ← r15, ← m] at h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15
+  unfold Flushing at h5 h12; unfold Calls at h1 h2 h12; simp only [← r0, ← r1, ← r2, ← r8, ← r9, ← r10, ← r15, ← m] at h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15
   exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15⟩
 theorem Like.asks {R W : Nat → Nat → Prop} {c c2 : Cpu} (e : Like c c2) (h : Asks R W c) : Asks R W c2 := by
   have r0 := e.reg 0 (by decide); have r1 := e.reg 1 (by decide); have r2 := e.reg 2 (by decide); have r8 := e.reg 8 (by decide); have r9 := e.reg 9 (by decide); have r10 := e.reg 10 (by decide); have r15 := e.reg 15 (by decide); have m := e.mem
@@ -426,7 +426,7 @@ theorem codes {n : Nat} {p : Nat → Real} (hc : (p 0).cpu.code = C) (hp : Path 
   | zero => exact hc
   | succ k ih => exact (next_code (hp k (by omega))).trans (ih (by omega))
 /-- no block may be asked for, and none written -/
-@[reducible] def nothing : Scope := ⟨fun _ _ => False, fun _ _ => False, fun _ _ _ => True, True⟩
+@[reducible] def nothing : Scope := ⟨fun _ _ => False, fun _ _ => False, fun _ _ _ => True⟩
 theorem Alive.wider {S S' : Scope} {W W' : Prop} {r : Real} (h : Alive (S := S) W r) (a : ∀ (e q : Nat), S.may e q → S'.may e q) (b : ∀ (e q : Nat), S.put e q → S'.put e q) (w : W → W') : Alive (S := S') W' r := by
   rcases h with x | ⟨p, x⟩ | x | x
   · exact .inl x

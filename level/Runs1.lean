@@ -2,7 +2,6 @@
 import Player
 import Stood
 import Stays
-import Flushless
 /-! # There is always a next step
 `play K r`: the run of the example's machine from `r` on, if `K k` is pressed at step `k`. Where the base's code leads (`Flow`), the run gets there, step by step, each of them one of `Plays`: no question is without an answer, and no process is called that cannot go on. -/
 set_option autoImplicit false
@@ -23,8 +22,8 @@ theorem play_same {K K' : Nat → Option Nat} {r : Real} {m : Nat} (h : ∀ (k :
   intro k; induction k with
   | zero => exact fun _ => rfl
   | succ k ih => intro hk; show next1 _ _ = next1 _ _; rw [h k (by omega), ih (by omega)]
-/-- the piece of a run that is looked at: everything may be asked for; a process is called only if it can go on; `q`: whether there may be calls of record 14 -/
-@[reducible] def mine (q : Prop) : Scope := ⟨fun _ _ => True, fun _ _ => True, fun a b m => ∃ (j : Nat), (j < 4) ∧ (a = Sys.PRC j) ∧ (b = Sys.TAB j) ∧ (Sys.Right m j) ∧ (Level.Put m), q⟩
+/-- the piece of a run that is looked at: everything may be asked for; a process is called only if it can go on -/
+@[reducible] def mine : Scope := ⟨fun _ _ => True, fun _ _ => True, fun a b m => ∃ (j : Nat), (j < 4) ∧ (a = Sys.PRC j) ∧ (b = Sys.TAB j) ∧ (Sys.Right m j) ∧ (Level.Put m)⟩
 /-- from step `i` to step `j` each step is one, and `W` holds where the firmware is called -/
 def Goes1 (W : Cpu → Prop) (K : Nat → Option Nat) (p : Nat → Real) (i j : Nat) : Prop := ∀ (k : Nat), i ≤ k → k < j → (Plays (K k) (p k) (p (k + 1))) ∧ (pcOf (p k).cpu = able.gate → W (cpuOf (p k).cpu))
 theorem Goes1.join {W : Cpu → Prop} {K : Nat → Option Nat} {p : Nat → Real} {i j l : Nat} (h : Goes1 W K p i j) (h' : Goes1 W K p j l) : Goes1 W K p i l := fun k a b => by
@@ -40,14 +39,13 @@ theorem runs_join {s t u : x86K.State} (h : Runs x86K s t) (h' : Runs x86K t u) 
 /-- behind a jump the memory is there, as before -/
 theorem far_room {s s' : X86KState} {r : Nat} {l : List Ins} {c : Cpu} (h : Is s (.jr r :: l) c) (e : x86K.step s = some s') : Room s' := by
   obtain ⟨s2, e1, e2, e3, _⟩ := far_ok h; cases e1.symm.trans e; exact moved h.room e2 e3
-theorem Like.puts [S : Scope] {c c2 : Cpu} (e : Like c c2) (h : Puts c) : Puts c2 := by
+theorem Like.puts {c c2 : Cpu} (e : Like c c2) (h : Puts c) : Puts c2 := by
   have r0 := e.reg 0 (by decide); have r1 := e.reg 1 (by decide); have r2 := e.reg 2 (by decide); have r8 := e.reg 8 (by decide); have r15 := e.reg 15 (by decide); have m := e.mem
-  obtain ⟨h1, h2, h3, h4⟩ := h
-  refine ⟨?_, ?_, ?_, ?_⟩
+  obtain ⟨h1, h2, h3⟩ := h
+  refine ⟨?_, ?_, ?_⟩
   · rw [← r0, ← r8, ← r15, ← m]; exact h1
   · rw [← r0, ← r1, ← r8, ← r15]; exact h2
   · rw [← r0, ← r1, ← r2, ← r15]; exact h3
-  · unfold Flushing at h4 ⊢; rw [← r15]; exact h4
 /-- our code takes its steps without asking anybody -/
 theorem leads_runs (hP : Programs P src comp C) {U : List Ins → Cpu → Prop} {l : List Ins} {c : Cpu} (L : Leads U l c) :
     ∀ (s : X86KState), Is s l c → s.code = C → ∃ (s' : X86KState) (l' : List Ins) (c' : Cpu), (Runs x86K s s') ∧ (U l' c') ∧ (Is s' l' c') ∧ (s'.code = C) := by
@@ -95,8 +93,8 @@ theorem call1 (R : Runs1 K p) {i : Nat} (hk : ∀ x ∈ K i, x < 65536) (Ro : Ro
   exact ⟨a, b, fun k x y => by obtain rfl : k = i := by omega
                                exact ⟨h, fun _ => w⟩⟩
 /-- **where the code leads, the run gets** -/
-theorem flow_plays (q0 : Prop) (hP : Programs P src comp C) (aw : Away C) (R : Runs1 K p) (hk : ∀ (k : Nat), ∀ x ∈ K k, x < 65536) {T : [Hist] → Disks → List Ins → Cpu → Prop} (m : Nat) [Z : Hist] {d : Disks} {l : List Ins} {c : Cpu} (h : Flow (S := mine q0) T d l c) :
-    ∀ (i : Nat), m ≤ i → Z.le (so p m i) → Is (p i).cpu l c → (p i).disks = d → (p i).cpu.code = C → ∃ (j : Nat) (Z' : Hist) (l' : List Ins) (c' : Cpu), (i ≤ j) ∧ (Z'.le (so p m j)) ∧ (T (p j).disks l' c') ∧ (Is (p j).cpu l' c') ∧ ((p j).cpu.code = C) ∧ (Goes1 (Puts (S := mine q0)) K p i j) := by
+theorem flow_plays (hP : Programs P src comp C) (aw : Away C) (R : Runs1 K p) (hk : ∀ (k : Nat), ∀ x ∈ K k, x < 65536) {T : [Hist] → Disks → List Ins → Cpu → Prop} (m : Nat) [Z : Hist] {d : Disks} {l : List Ins} {c : Cpu} (h : Flow (S := mine) T d l c) :
+    ∀ (i : Nat), m ≤ i → Z.le (so p m i) → Is (p i).cpu l c → (p i).disks = d → (p i).cpu.code = C → ∃ (j : Nat) (Z' : Hist) (l' : List Ins) (c' : Cpu), (i ≤ j) ∧ (Z'.le (so p m j)) ∧ (T (p j).disks l' c') ∧ (Is (p j).cpu l' c') ∧ ((p j).cpu.code = C) ∧ (Goes1 Puts K p i j) := by
   induction h with
   | @now Z d l c t => exact fun i hm z I e hc => ⟨i, Z, l, c, Nat.le_refl i, z, by rw [e]; exact t, I, hc, fun k a b => by omega⟩
   | @code U Z d l c L _ ih =>
@@ -107,11 +105,11 @@ theorem flow_plays (q0 : Prop) (hP : Programs P src comp C) (aw : Away C) (R : R
     exact ⟨k, Z', l2, c2, by omega, a2, a3, a4, a5, h3.join a6⟩
   | @call Z d l c n g14 g15 pl a pu _ ih =>
     intro i hm z I e hc; obtain ⟨s', e1, e2, L, g⟩ := to_far I hc g15 pl
-    obtain ⟨n1, G1⟩ := one1 (W := Puts (S := mine q0)) aw R hc e1
+    obtain ⟨n1, G1⟩ := one1 (W := Puts) aw R hc e1
     have q : p (i + 1) = ⟨s', d⟩ := by rw [n1, e]
     have pg : pcOf (p (i + 1)).cpu = able.gate := by rw [q]; exact e2.trans g14
     have Ro : Room (p (i + 1)).cpu := by rw [q]; exact far_room I e1
-    have pu' : Puts (S := mine q0) (cpuOf (p (i + 1)).cpu) := by rw [q]; exact Like.puts (S := mine q0) L pu
+    have pu' : Puts (cpuOf (p (i + 1)).cpu) := by rw [q]; exact Like.puts L pu
     obtain ⟨G, _, G2⟩ := call1 R (hk _) Ro pg pu'
     obtain ⟨I', hc2⟩ := g (p (i + 1 + 1)).cpu (by have := G.comes; rw [q] at this; exact this)
     have rp := reply_so (m := m) (by omega) pg G; rw [q] at rp
@@ -120,12 +118,12 @@ theorem flow_plays (q0 : Prop) (hP : Programs P src comp C) (aw : Away C) (R : R
     exact ⟨k, Z', l2, c2, by omega, a2, a3, a4, a5, (G1.join G2).join a6⟩
   | far lo hi _ ih =>
     intro i hm z I e hc; obtain ⟨s', e1, e2, I'⟩ := far_st I lo hi
-    obtain ⟨n1, G1⟩ := one1 (W := Puts (S := mine q0)) aw R hc e1
+    obtain ⟨n1, G1⟩ := one1 (W := Puts) aw R hc e1
     obtain ⟨k, Z', l2, c2, a1, a2, a3, a4, a5, a6⟩ := ih (i + 1) (by omega) (z.trans (so_le p m (by omega))) (by rw [n1]; exact I') (by rw [n1]; exact e) (by rw [n1]; exact e2.trans hc)
     exact ⟨k, Z', l2, c2, by omega, a2, a3, a4, a5, G1.join a6⟩
   | ring a b g14 g15 pl g1 g2 ha hb rg _ ih =>
     intro i hm z I e hc; obtain ⟨s', e1, e2, L, g⟩ := to_far I hc g15 pl
-    obtain ⟨n1, G1⟩ := one1 (W := Puts (S := mine q0)) aw R hc e1
+    obtain ⟨n1, G1⟩ := one1 (W := Puts) aw R hc e1
     have q : p (i + 1) = ⟨s', (p i).disks⟩ := n1
     obtain ⟨j, hj, rfl, rfl, Rt, pu⟩ := rg
     have Q : Question (Sys.PRC j) (Sys.TAB j) (cpuOf s') := ⟨(L.reg 1 (by decide)).symm.trans g1, (L.reg 2 (by decide)).symm.trans g2, ha, hb⟩
@@ -137,7 +135,7 @@ theorem flow_plays (q0 : Prop) (hP : Programs P src comp C) (aw : Away C) (R : R
     have d2 : (p (i + 1 + 1)).disks = (p i).disks := by rw [x, q]
     have E' : Enter s' (p (i + 1 + 1)).cpu := by rw [q] at E; exact E
     obtain ⟨I', hc2⟩ := g _ E'.comes; obtain ⟨m9, w⟩ := E'.done _ _ Q
-    have G2 : Goes1 (Puts (S := mine q0)) K p (i + 1) (i + 1 + 1) := fun k x y => by
+    have G2 : Goes1 Puts K p (i + 1) (i + 1 + 1) := fun k x y => by
       obtain rfl : k = i + 1 := by omega
       exact ⟨h, fun g => absurd (g.symm.trans pg) able_three.1⟩
     obtain ⟨k, Z', l2, c2, a1, a2, a3, a4, a5, a6⟩ := ih _ m9 (L.back w) (i + 1 + 1) (by omega) (z.trans (so_le p m (by omega))) I' (d2.trans e) hc2
@@ -153,7 +151,7 @@ theorem far_gate (aw : Away C) (R : Runs1 K p) {c : Cpu} {l : List Ins} {n i : N
   obtain ⟨I', hc2⟩ := g (p (i + 2)).cpu (by have := G.comes; rw [q] at this; exact this)
   exact ⟨cpuOf s', L, I', hc2, by have := G; rw [q] at this ⊢; exact this, by rw [q], We, G1.join G2⟩
 /-- the same for `Flows`, where no process is called -/
-theorem flows_plays (hP : Programs P src comp C) (aw : Away C) (R : Runs1 K p) (hk : ∀ (k : Nat), ∀ x ∈ K k, x < 65536) {T : Disks → List Ins → Cpu → Prop} {d : Disks} {l : List Ins} {c : Cpu} (h : Flows (S := ⟨fun _ _ => True, fun _ _ => True, fun _ _ _ => False, True⟩) T d l c) :
+theorem flows_plays (hP : Programs P src comp C) (aw : Away C) (R : Runs1 K p) (hk : ∀ (k : Nat), ∀ x ∈ K k, x < 65536) {T : Disks → List Ins → Cpu → Prop} {d : Disks} {l : List Ins} {c : Cpu} (h : Flows (S := ⟨fun _ _ => True, fun _ _ => True, fun _ _ _ => False⟩) T d l c) :
     ∀ (i : Nat), Is (p i).cpu l c → (p i).disks = d → (p i).cpu.code = C → ∃ (j : Nat) (l' : List Ins) (c' : Cpu), (i ≤ j) ∧ (T (p j).disks l' c') ∧ (Is (p j).cpu l' c') ∧ ((p j).cpu.code = C) ∧ (Goes1 (fun _ => True) K p i j) := by
   induction h with
   | @now d l c t => exact fun i I e hc => ⟨i, l, c, Nat.le_refl i, by rw [e]; exact t, I, hc, fun k a b => by omega⟩
@@ -201,23 +199,23 @@ theorem able_name (q : UInt64) : able.w8 q ≠ 0x42b526d35e948fe3 := fun h => by
   refine b (UInt8.toNat_inj.1 (show ((able.rd q 8).getD 0 0).toNat = 0xE3 from ?_))
   generalize able.rd q 8 = z at e; unfold Base.nat8 Base.nat4 at e; have := (z.getD 0 0).toNat_lt; simp only [Nat.zero_add] at e; omega
 variable {m e : Nat}
-theorem not_failed (G : Goes1 (Puts (S := mine False)) K p m e) : ¬ Failed p m e := fun ⟨i, h1, h2, h⟩ => by
-  letI : Scope := mine False
+theorem not_failed (G : Goes1 Puts K p m e) : ¬ Failed p m e := fun ⟨i, h1, h2, h⟩ => by
+  letI : Scope := mine
   obtain ⟨a, pu⟩ := G i h1 h2
-  rcases h with ⟨g, ⟨k, f⟩, no⟩ | ⟨⟨g, l⟩, o⟩
-  · obtain ⟨_, _, W⟩ := plays_gate a g; exact no (W.disk (fun f => (pu g).sync f) k f)
+  rcases h with ⟨g, ns, ⟨k, f⟩, no⟩ | ⟨⟨g, l⟩, o⟩
+  · obtain ⟨_, _, W⟩ := plays_gate a g; exact no (W.disk ns k f)
   · obtain ⟨_, _, W⟩ := plays_gate a g; obtain ⟨n0, n1, n8⟩ := (pu g).name l
     exact able_name _ ((W.name l n0 n1 n8).symm.trans o)
-theorem not_gone (G : Goes1 (Puts (S := mine False)) K p m e) (d : Nat) : ¬ Gone p d m e := fun ⟨i, h1, h2, c, no⟩ => by
-  letI : Scope := mine False
+theorem not_gone (G : Goes1 Puts K p m e) (d : Nat) : ¬ Gone p d m e := fun ⟨i, h1, h2, c, no⟩ => by
+  letI : Scope := mine
   obtain ⟨a, pu⟩ := G i h1 h2
   have g : pcOf (p i).cpu = able.gate := c.elim (·.1) (·.1)
   have l := c.imp (·.2) (·.2)
   obtain ⟨_, _, W⟩ := plays_gate a g; obtain ⟨n0, n8, _⟩ := (pu g).there l
   exact no (W.there l n0 n8)
 /-- a key that was reported is one that was pressed -/
-theorem pressed_was (G : Goes1 (Puts (S := mine False)) K p m e) {k : Nat} (h : Pressed p m e k) : ∃ (i : Nat), (m ≤ i) ∧ (i < e) ∧ ((K i).getD 0 = k) := by
-  letI : Scope := mine False
+theorem pressed_was (G : Goes1 Puts K p m e) {k : Nat} (h : Pressed p m e k) : ∃ (i : Nat), (m ≤ i) ∧ (i < e) ∧ ((K i).getD 0 = k) := by
+  letI : Scope := mine
   obtain ⟨i, h1, h2, ⟨g, l⟩, w⟩ := h; obtain ⟨a, pu⟩ := G i h1 h2
   obtain ⟨_, _, W⟩ := plays_gate a g
   exact ⟨i, h1, h2, (W.key l ((pu g).key l).1).symm.trans w⟩
@@ -225,23 +223,12 @@ theorem pressed_was (G : Goes1 (Puts (S := mine False)) K p m e) {k : Nat} (h : 
 open Sys (phase n8)
 /-- the base has written down where the memory and BOSS are in the example -/
 def Put1 (b : Sys.State) : Prop := (n8 b.mem 0x1300010 = 0x10000000) ∧ (n8 b.mem 0x1300018 = 0x100000000)
-/-- the round that begins in `t` has no record 14 -/
-def No14 (t : Sys.State) : Prop := ∀ (o r : List UInt8), Sys.m t.next = o ++ r → o.length % 16 = 0 → Base.nat4 r 12 ≠ 14
-/-- what `Flushless.lean` says, for the base -/
-theorem no_14 {t : Sys.State} (h : Sys.NoSync.Shut False (Sys.m t.next)) : No14 t := fun o r e ev k => by
-  have l16 : 16 ≤ r.length := by
-    obtain ⟨l, el, _⟩ := Sys.m_made t.next
-    have h1 := congrArg List.length (el.symm.trans e); rw [Sys.records_length, List.length_append] at h1
-    rcases Nat.eq_zero_or_pos r.length with z | z
-    · rw [List.eq_nil_of_length_eq_zero z] at k; cases k
-    · omega
-  exact Sys.NoSync.shut_14 h (show Sys.m t.next = o ++ (r.take 16 ++ r.drop 16) by rw [e, List.take_append_drop]) ev (by rw [List.length_take]; omega) (by rw [field_nat r 3 (by decide)]; exact k)
-theorem opened_mine (q0 : Prop) {b t : Sys.State} (S : Sys.Start b) (pu : Put1 b) (no : q0 ∨ No14 t) : Opened (F := Boots.firm (B := able)) (S := mine q0) b t :=
-  ⟨fun _ _ => trivial, fun _ _ => trivial, fun {d c o r p j} H hj k9 Rt => by
-    obtain ⟨a, b⟩ := H.cells S k9; exact ⟨j, hj, rfl, rfl, Rt, b.trans pu.2, a.trans pu.1⟩, fun {d c o r p} H k => no.elim id fun no => (no o r H.whole H.even k).elim⟩
+theorem opened_mine {b : Sys.State} (S : Sys.Start b) (pu : Put1 b) : Opened (F := Boots.firm (B := able)) (S := mine) b :=
+  ⟨fun _ _ => trivial, fun _ _ => trivial, fun {d c t o r p j} H hj k9 Rt => by
+    obtain ⟨a, b⟩ := H.cells S k9; exact ⟨j, hj, rfl, rfl, Rt, b.trans pu.2, a.trans pu.1⟩⟩
 /-- the machine has stopped in the round `t`: its last order was to run program `k`, and that gave up, or gave nothing (only 4 and 5 can); or `sys` asked for what there is not. That the disk failed or went away is not among the reasons here -/
 def Halted (t : Sys.State) (r : Real) : Prop := (Stopped r) ∧ ((∃ (k n : Nat), (k < 6) ∧ (n ≤ 1048576) ∧ (Order (memOf r.cpu) k n) ∧ (Calls3 t k n (view (memOf r.cpu))) ∧ ((P.poor k (Base.slice (view (memOf r.cpu)) 0 n)) ∨ ((k = 4 ∨ k = 5) ∧ (P.sem k (Base.slice (view (memOf r.cpu)) 0 n) = [])))) ∨ (Refuses t))
-theorem halted {t : Sys.State} {Z : Hist} {l : List Ins} {c : Cpu} (G : Goes1 (Puts (S := mine False)) K p m e) (le : Z.le (so p m e)) (o : Over l c) (I : Is (p e).cpu l c) (h : Because (Z := Z) t c.mem) : Halted t (p e) := by
+theorem halted {t : Sys.State} {Z : Hist} {l : List Ins} {c : Cpu} (G : Goes1 Puts K p m e) (le : Z.le (so p m e)) (o : Over l c) (I : Is (p e).cpu l c) (h : Because (Z := Z) t c.mem) : Halted t (p e) := by
   refine ⟨⟨l, c, o, I⟩, ?_⟩; rw [show memOf (p e).cpu = c.mem from I.mem]
   rcases h with h | ⟨i, h⟩ | h | h
   · exact (not_failed G (le.1 h)).elim
@@ -249,13 +236,13 @@ theorem halted {t : Sys.State} {Z : Hist} {l : List Ins} {c : Cpu} (G : Goes1 (P
   · exact .inl h
   · exact .inr h
 /-- from each round the run gets to the next one, or it stops, and how things stand then (`Because`) -/
-theorem round_goes (q0 : Prop) (hP : Programs P src comp C) (aw : Away C) (R : Runs1 K p) (hk : ∀ (k : Nat), ∀ x ∈ K k, x < 65536) (box : Boxed (Boots.firm (B := able))) {b t : Sys.State} (S : Sys.Start b) (pu : Put1 b) (no : q0 ∨ No14 t) (T : Stands b t (p m)) (hc : (p m).cpu.code = C) :
-    ∃ (e : Nat), (m < e) ∧ (Goes1 (Puts (S := mine q0)) K p m e) ∧ ((p e).cpu.code = C) ∧
+theorem round_goes (hP : Programs P src comp C) (aw : Away C) (R : Runs1 K p) (hk : ∀ (k : Nat), ∀ x ∈ K k, x < 65536) (box : Boxed (Boots.firm (B := able))) {b t : Sys.State} (S : Sys.Start b) (pu : Put1 b) (T : Stands b t (p m)) (hc : (p m).cpu.code = C) :
+    ∃ (e : Nat), (m < e) ∧ (Goes1 Puts K p m e) ∧ ((p e).cpu.code = C) ∧
       ((∃ (t' : Sys.State), (Sys.Round t t') ∧ (Stands b t' (p e)) ∧ (phase t' = 3 → Pressed p m e (Sys.Keyed.keyOf t'))) ∨ (∃ (Z : Hist) (l : List Ins) (c : Cpu), (Z.le (so p m e)) ∧ (Over l c) ∧ (Is (p e).cpu l c) ∧ (Because (Z := Z) t c.mem))) := by
   obtain ⟨c, H, I⟩ := T
   letI Z : Hist := ⟨False, fun _ => False, fun _ => False⟩
-  have op := opened_mine q0 S pu no
-  obtain ⟨e, Z1, l1, c1, h1, le, h2, h3, hc1, G1⟩ := flow_plays q0 hP aw R hk m (round_first (S := mine q0) op S box H) m (Nat.le_refl m) ⟨False.elim, fun _ => False.elim, fun _ => False.elim⟩ I rfl hc
+  have op := opened_mine S pu
+  obtain ⟨e, Z1, l1, c1, h1, le, h2, h3, hc1, G1⟩ := flow_plays hP aw R hk m (round_first (S := mine) op S box H) m (Nat.le_refl m) ⟨False.elim, fun _ => False.elim, fun _ => False.elim⟩ I rfl hc
   have on : ∀ {e' : Nat} {l' : List Ins} {c' : Cpu}, m ≤ e' → (Over l' c') → (Is (p e').cpu l' c') → m < e' := fun {e' l' c'} h o I' => by
     rcases Nat.lt_or_eq_of_le h with q | q
     · exact q
@@ -268,16 +255,16 @@ theorem round_goes (q0 : Prop) (hP : Programs P src comp C) (aw : Away C) (R : R
         have a := H.at'.ptr; have a' := H1.at'.ptr
         rw [← I.mem] at a; rw [← h3.mem] at a'
         exact absurd (a.symm.trans a') (by decide)
-    obtain ⟨e', Z2, l2, c2, h4, le2, h5, h6, hc2, G2⟩ := flow_plays q0 hP aw R hk m (round_ok (S := mine q0) op S box r.length (by omega) ne H1 K1) e h1 le h3 rfl hc1
+    obtain ⟨e', Z2, l2, c2, h4, le2, h5, h6, hc2, G2⟩ := flow_plays hP aw R hk m (round_ok (S := mine) op S box r.length (by omega) ne H1 K1) e h1 le h3 rfl hc1
     rcases h5 with ⟨rfl, t', g, T', k⟩ | ⟨o, w⟩
     · exact ⟨e', by omega, G1.join G2, hc2, .inl ⟨t', g, ⟨c2, T', h6⟩, fun f => le2.2.2 _ (k f)⟩⟩
     · exact ⟨e', by omega, G1.join G2, hc2, .inr ⟨Z2, l2, c2, le2, o, h6, w⟩⟩
   · exact ⟨e, on h1 o h3, G1, hc1, .inr ⟨Z1, l1, c1, le, o, h3, w⟩⟩
-/-- **without record 14: no error of the disk, and each key is one that was pressed** -/
-theorem round_plays (hP : Programs P src comp C) (aw : Away C) (R : Runs1 K p) (hk : ∀ (k : Nat), ∀ x ∈ K k, x < 65536) (box : Boxed (Boots.firm (B := able))) {b t : Sys.State} (S : Sys.Start b) (pu : Put1 b) (no : No14 t) (T : Stands b t (p m)) (hc : (p m).cpu.code = C) :
-    ∃ (e : Nat), (m < e) ∧ (Goes1 (Puts (S := mine False)) K p m e) ∧ ((p e).cpu.code = C) ∧
+/-- **no error of the disk, and each key is one that was pressed** -/
+theorem round_plays (hP : Programs P src comp C) (aw : Away C) (R : Runs1 K p) (hk : ∀ (k : Nat), ∀ x ∈ K k, x < 65536) (box : Boxed (Boots.firm (B := able))) {b t : Sys.State} (S : Sys.Start b) (pu : Put1 b) (T : Stands b t (p m)) (hc : (p m).cpu.code = C) :
+    ∃ (e : Nat), (m < e) ∧ (Goes1 Puts K p m e) ∧ ((p e).cpu.code = C) ∧
       ((∃ (t' : Sys.State), (Sys.Round t t') ∧ (Stands b t' (p e)) ∧ (phase t' = 3 → ∃ (i : Nat), (m ≤ i) ∧ (i < e) ∧ ((K i).getD 0 = Sys.Keyed.keyOf t'))) ∨ (Halted t (p e))) := by
-  obtain ⟨e, h1, G, hc1, h⟩ := round_goes False hP aw R hk box S pu (.inr no) T hc
+  obtain ⟨e, h1, G, hc1, h⟩ := round_goes hP aw R hk box S pu T hc
   refine ⟨e, h1, G, hc1, ?_⟩; rcases h with ⟨t', g, T', k⟩ | ⟨Z, l, c, le, o, I, w⟩
   · exact .inl ⟨t', g, T', fun f => pressed_was G (k f)⟩
   · exact .inr (halted G le o I w)
@@ -286,7 +273,7 @@ theorem round_plays (hP : Programs P src comp C) (aw : Away C) (R : Runs1 K p) (
 def On (K : Nat → Option Nat) (p : Nat → Real) (m : Nat) : Prop := ∀ (k : Nat), m ≤ k → Plays (K k) (p k) (p (k + 1))
 /-- the machine has stopped: it writes its word, and then it jumps on the spot -/
 theorem stopped_on (hP : Programs P src comp C) (aw : Away C) (R : Runs1 K p) (hk : ∀ (k : Nat), ∀ x ∈ K k, x < 65536) {l : List Ins} {c : Cpu} (o : Over l c) (I : Is (p m).cpu l c) (hc : (p m).cpu.code = C) : On K p m := by
-  obtain ⟨e, l', c', h1, ⟨rfl, _⟩, I', hc', G⟩ := flows_plays hP aw R hk (stops_there (S := ⟨fun _ _ => True, fun _ _ => True, fun _ _ _ => False, True⟩) (d := (p m).disks) o) m I rfl hc
+  obtain ⟨e, l', c', h1, ⟨rfl, _⟩, I', hc', G⟩ := flows_plays hP aw R hk (stops_there (S := ⟨fun _ _ => True, fun _ _ => True, fun _ _ _ => False⟩) (d := (p m).disks) o) m I rfl hc
   have r : ∀ (j : Nat), (Is (p (e + j)).cpu (behind 223) c') ∧ ((p (e + j)).cpu.code = C) ∧ (Goes1 (fun _ => True) K p (e + j) (e + j + 1)) := by
     have one : ∀ (i : Nat), Is (p i).cpu (behind 223) c' → (p i).cpu.code = C → (Is (p (i + 1)).cpu (behind 223) c') ∧ ((p (i + 1)).cpu.code = C) ∧ (Goes1 (fun _ => True) K p i (i + 1)) := fun i I hc => by
       obtain ⟨s', a, b⟩ := jumps_on I; obtain ⟨n, g⟩ := one1 (W := fun _ => True) aw R hc a
@@ -305,7 +292,7 @@ theorem stands_on (hP : Programs P src comp C) (aw : Away C) (R : Runs1 K p) (hk
     | zero => intro m t _ _ k a b; omega
     | succ n ih =>
       intro m t T hc k a b'
-      obtain ⟨e, h1, G, hc1, h⟩ := round_goes True hP aw R hk box S pu (.inl trivial) T hc
+      obtain ⟨e, h1, G, hc1, h⟩ := round_goes hP aw R hk box S pu T hc
       by_cases x : k < e
       · exact (G k a x).1
       · rcases h with ⟨t', _, T', _⟩ | ⟨_, l, c, _, o, I, _⟩

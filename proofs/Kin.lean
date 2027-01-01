@@ -88,12 +88,12 @@ theorem kin_part (b : Sys.Start s) (box : Boxed F) (hE : ∀ (m : Sys.Mem), E m 
   | zero => intro d e c t o r p _ _ _ a; exact a
   | succ n ih =>
     intro d e c t o r p R f H a; refine ⟨a, ?_⟩
-    letI S : Scope := ⟨fun i q => (i = o' % 4294967296) ∧ (Sandbox.may K.read q), fun _ _ => True, fun _ _ _ => True, True⟩
+    letI S : Scope := ⟨fun i q => (i = o' % 4294967296) ∧ (Sandbox.may K.read q), fun _ _ => True, fun _ _ _ => True⟩
     have F1 := step (S := S) b box H (fun k => reads_typed R f H (by
       rcases Nat.lt_or_ge r.length 16 with lt | ge
       · have := H.even'; have : r = [] := List.eq_nil_of_length_eq_zero (by omega)
         subst this; rcases k with k | k <;> exact absurd k (by decide)
-      · exact ge) k) (fun _ => trivial) (fun _ _ _ _ => trivial) fun _ => trivial
+      · exact ge) k) (fun _ => trivial) fun _ _ _ _ => trivial
     refine (F1.pair e fun i q m => by rw [m.1]; exact a q m.2).mono ?_
     rintro d' e' l c' ⟨h, k⟩; have a' : Agree K o' d' e' := fun q m => k _ q (a q m)
     rcases h with ⟨h, _⟩ | ⟨rfl, u, o2, r2, p2, H', v⟩

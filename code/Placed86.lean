@@ -184,7 +184,7 @@ theorem flows_on [S : Sand.Scope] {T T' : Sand.Disks → List Code.Ins → Asm.C
   | far a b _ ih => exact .far a b ih
   | ring a b g g' p r1 r2 s1 s2 _ ih => exact .ring a b g g' p r1 r2 s1 s2 ih
 /-- the firmware is told to write no block at all, on no disk, not even one that would come out as it was -/
-@[reducible] def calm : Sand.Scope := ⟨fun _ _ => True, fun _ _ => False, fun _ _ _ => True, True⟩
+@[reducible] def calm : Sand.Scope := ⟨fun _ _ => True, fun _ _ => False, fun _ _ _ => True⟩
 attribute [local instance] calm
 omit P F in
 /-- in a round in which no process asks, `sys` has no order to write -/
@@ -216,7 +216,7 @@ theorem round_code (means : Box.X64.Means F fetch) {b t : Sys.State} (B : Sys.St
       have lc : (r.take 16).length = 16 := by rw [List.length_take]; omega
       have rely := Sys.orders B.2.2.2 (show Sys.Real b = Sys.n8 b.mem 0x1300018 from rfl) B.2.2.1 (Sys.always R B) (show Sys.m t.next = o ++ (r.take 16 ++ r.drop 16) by rw [whole, List.take_append_drop]) even lc (Sys.log_exec lg)
       rw [Sand.field_nat r 3 (by decide), Sand.field_nat r 0 (by decide), Sand.field_nat r 1 (by decide), Sand.field_nat r 2 (by decide)] at rely
-      refine flows_on (went (x := t.next) means A H l16 rely (fun _ => trivial) (fun k6 => no_order B R f _ _ (Sand.writes_at whole even k6)) (fun _ _ _ => trivial) trivial) ?_
+      refine flows_on (went (x := t.next) means A H l16 rely (fun _ => trivial) (fun k6 => no_order B R f _ _ (Sand.writes_at whole even k6)) fun _ _ _ => trivial) ?_
       rintro d' l1 c' (u | ⟨rfl, H', ⟨A', g⟩ | ⟨e0, y, A', g⟩⟩)
       · exact .now (.inl ⟨u.1, u.2.trans dt⟩)
       · have lg := Sys.Log.snoc lg lc (by rw [Sand.field_nat r 3 (by decide), Sand.field_nat r 0 (by decide), Sand.field_nat r 1 (by decide), Sand.field_nat r 2 (by decide)]; exact g)

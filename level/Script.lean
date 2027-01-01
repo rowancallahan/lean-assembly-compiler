@@ -14,8 +14,8 @@ structure Chain (b : Sys.State) (want : Nat → Nat) (n : Nat) (t : Nat → Sys.
   key : ∀ (i : Nat), i < n → phase (t (i + 1)) = 3 → Sys.Keyed.keyOf (t (i + 1)) = want i
 section
 variable [P : Progs] {src : Nat → List UInt8} {comp : Nat → CompiledA} {C : UInt64 → Option UInt8}
-/-- nothing in the round `t` stops the machine but a program of nano that gives up; and there is no record 14 -/
-def Safe (t : Sys.State) : Prop := (No14 t) ∧ (¬ Refuses (F := Boots.firm (B := able)) t) ∧ (∀ (k n : Nat) (m : Sys.Mem), (k = 4 ∨ k = 5) → Calls3 t k n m → P.sem k (Base.slice m 0 n) ≠ [])
+/-- nothing in the round `t` stops the machine but a program of nano that gives up -/
+def Safe (t : Sys.State) : Prop := (¬ Refuses (F := Boots.firm (B := able)) t) ∧ (∀ (k n : Nat) (m : Sys.Mem), (k = 4 ∨ k = 5) → Calls3 t k n m → P.sem k (Base.slice m 0 n) ≠ [])
 /-- the machine has stopped, because a program of nano has given up -/
 def GaveUp (r : Real) : Prop := (Stopped r) ∧ (∃ (k n : Nat), (k < 6) ∧ (n ≤ 1048576) ∧ (Order (memOf r.cpu) k n) ∧ (P.poor k (Base.slice (view (memOf r.cpu)) 0 n)))
 /-- pressed from step `m` on; before, what `K` says -/
@@ -52,8 +52,8 @@ theorem types (hP : Programs P src comp C) (aw : Away C) (box : Boxed (Boots.fir
     rotate_left
     · exact ⟨K, m, U1, .inr h⟩
     obtain ⟨U2, e⟩ := U1.press (x := want n) (wk n)
-    obtain ⟨s14, sr, s45⟩ := safe n t (by omega) Ch
-    obtain ⟨m', h1, G, hc, h2⟩ := round_plays (m := m) hP aw (play_runs (press1 K m (want n)) r) U2.small box S pu s14 (by rw [e]; exact T1) U2.code
+    obtain ⟨sr, s45⟩ := safe n t (by omega) Ch
+    obtain ⟨m', h1, G, hc, h2⟩ := round_plays (m := m) hP aw (play_runs (press1 K m (want n)) r) U2.small box S pu (by rw [e]; exact T1) U2.code
     refine ⟨press1 K m (want n), m', ⟨U2.small, U2.steps.join G.weak, hc⟩, ?_⟩
     rcases h2 with ⟨t', R, T', k⟩ | ⟨st, ⟨k, n', a1, a2, a3, a4, a5⟩ | h⟩
     · refine .inl ⟨fun i => if i ≤ n then t i else t', ⟨by rw [if_pos (Nat.zero_le n)]; exact Ch.first, fun i hi => ?_, fun i hi f => ?_⟩, by dsimp only; rw [if_neg (by omega)]; exact T'⟩

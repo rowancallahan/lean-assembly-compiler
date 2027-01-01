@@ -51,8 +51,8 @@ theorem hits (aw : Away C) {W : Prop} {Q : Real → Prop} {p : Nat → Real} (R 
 /-! What may go wrong outside of us, each with the step `i` of the run at which one sees it -/
 /-- at step `i` the base calls the firmware, which is to come back to the label `l` -/
 def Call (p : Nat → Real) (i l : Nat) : Prop := (pcOf (p i).cpu = B.gate) ∧ (rg (p i).cpu.core.data 15 = place l)
-/-- the firmware has answered the order to read or write a block with an error; or the disk is in the old IDE mode, where nothing is written, because the firmware's driver may not see its errors -/
-def Failed (p : Nat → Real) (m e : Nat) : Prop := ∃ (i : Nat), (m ≤ i) ∧ (i < e) ∧ (((pcOf (p i).cpu = B.gate) ∧ (∃ (k : Nat), rg (p i).cpu.core.data 0 = B.firm.read k ∨ rg (p i).cpu.core.data 0 = B.firm.write k) ∧ (rg (p (i + 1)).cpu.core.data 0 ≠ 0)) ∨
+/-- the firmware has answered the order to read or write a block with an error (the calls of record 14, `Sites`, do not count); or the disk is in the old IDE mode, where nothing is written, because the firmware's driver may not see its errors -/
+def Failed (p : Nat → Real) (m e : Nat) : Prop := ∃ (i : Nat), (m ≤ i) ∧ (i < e) ∧ (((pcOf (p i).cpu = B.gate) ∧ (¬ Flushing (cpuOf (p i).cpu)) ∧ (∃ (k : Nat), rg (p i).cpu.core.data 0 = B.firm.read k ∨ rg (p i).cpu.core.data 0 = B.firm.write k) ∧ (rg (p (i + 1)).cpu.core.data 0 ≠ 0)) ∨
   ((Call p i 236) ∧ (ld8 (memOf (p (i + 1)).cpu) (Code.V + 12352) = 0x42b526d35e948fe3)))
 /-- the firmware does not find disk `d` any more, or finds another one in its place -/
 def Gone (p : Nat → Real) (d m e : Nat) : Prop := ∃ (i : Nat), (m ≤ i) ∧ (i < e) ∧ (Call p i 267 ∨ Call p i 268) ∧ ¬ ((rg (p (i + 1)).cpu.core.data 0 = 0) ∧ (ld8 (memOf (p (i + 1)).cpu) (Code.V + 12288) = B.firm.this d))
@@ -65,8 +65,8 @@ theorem so_le (p : Nat → Real) (m : Nat) {i j : Nat} (h : i ≤ j) : (so p m i
 /-- an answer at step `i` is one of which `Reply` knows what has gone wrong up to it -/
 theorem reply_so {p : Nat → Real} {m i : Nat} (hm : m ≤ i) (g : pcOf (p i).cpu = B.gate) (G : Gate (p i) (p (i + 1))) : Reply (Z := so p m (i + 1)) (p i).disks (cpuOf (p i).cpu) (p (i + 1)).disks (cpuOf (p (i + 1)).cpu) := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, _, _, _, _⟩ := G.reply
-  refine Reply.mk (Z := so p m (i + 1)) h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 (fun k q _ f n => ?_) (fun l o => ?_) (fun d l _ n => ?_) (fun l => ?_)
-  · exact ⟨i, hm, by omega, .inl ⟨g, ⟨k, f⟩, n⟩⟩
+  refine Reply.mk (Z := so p m (i + 1)) h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 (fun ns k q _ f n => ?_) (fun l o => ?_) (fun d l _ n => ?_) (fun l => ?_)
+  · exact ⟨i, hm, by omega, .inl ⟨g, ns, ⟨k, f⟩, n⟩⟩
   · exact ⟨i, hm, by omega, .inr ⟨⟨g, l⟩, o.trans (by decide)⟩⟩
   · exact ⟨i, hm, by omega, l.imp (fun l => ⟨g, l⟩) (fun l => ⟨g, l⟩), fun q => n ⟨q.1, q.2⟩⟩
   · exact ⟨i, hm, by omega, ⟨g, l⟩, rfl⟩
