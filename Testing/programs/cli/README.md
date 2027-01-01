@@ -32,7 +32,7 @@ Each of them equals the real program in the fuzzing (`tsort` and `diff`: as righ
 | `cmp` | `-l -s` | full, stdout and stderr | two files; `-l` without the padding of the GNU one |
 | `comm` | `-1 -2 -3` | full | does not say that the input is not sorted |
 | `cut` | `-b -c -f -d -s` | full | no `-n`; a repeated option is no error |
-| `dd` | `bs= skip= count=`, `conv=lcase`, `conv=ucase` | full | stdin only, plain numbers up to 1048576, no report on stderr |
+| `dd` | `bs ibs obs cbs skip seek count`, sizes with `k b x`, `conv=lcase,ucase,swab,sync,block,unblock,noerror,notrunc` | full | no report of records; no `if= of=`, no EBCDIC; sizes at most 16 MiB |
 | `diff` | `-u`, `-U N`, `-q`; `-a -d` change nothing | full: the output is a way from the first file to the second, and a shortest one if there is one with up to 2000 changed lines | see below |
 | `dirname` | `NAME` | full | |
 | `echo` | | full | `-n` is a word (POSIX leaves it open) |
@@ -52,7 +52,7 @@ Each of them equals the real program in the fuzzing (`tsort` and `diff`: as righ
 | `patch` | `-o - FILE`, the patch on stdin; `-n -u -s` | full, and it undoes `diff`: patch (a, diff a b) = b | see below |
 | `pathchk` | `-p -P` | full | without `-p` it would need the file system: status 1 |
 | `printf` | POSIX `printf` without floats: `%[n$]` flags, width, precision, `%s %b %c %d %i %u %o %x %X`, C constants | full | the status comes after the output; no diagnostics; width and precision at most 1000000; `\c` after an error still gives status 1 |
-| `sed` | `SCRIPT [FILE ..]`, `-e SCRIPT ..`, `-n -E -r`; `d p q =` and `s/PATTERN/NEW/` with `g`, `p`, a number, `&`, `\1` to `\9`; in front `N`, `$`, `/PATTERN/`, two of them with a comma, `!` | full, from the text of the script to the output bytes | see below |
+| `sed` | `SCRIPT [FILE ..]`, `-e SCRIPT ..`, `-n -E -r`; `d p q = h H g G x`, `#` comments, `#n` and `s/PATTERN/NEW/` with `g`, `p`, a number, `&`, `\1` to `\9`; in front `N`, `$`, `/PATTERN/`, two of them with a comma, `!` | full, from the text of the script to the output bytes | see below |
 | `sort` | `-r -u` | full: ordered, and the same lines | no keys, no `-n`; up to about 110,000 lines, then a clean stop with status 3 |
 | `strings` | `-a -n -t` | full | the place is written without the padding of the GNU one |
 | `tail` | `-n -c`, also `+N`, `-r`, `-f` | full | `-f` only on a pipe, where it does nothing (the launcher refuses the rest: nothing here waits); the GNU one has no `-r` |

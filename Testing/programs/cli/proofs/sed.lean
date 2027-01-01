@@ -1,4 +1,68 @@
 -- uses: SedRun
+/-! ### `#n` -/
+theorem hashN_eq {x p j a} (h : At x j p a) (ts : List (List UInt8)) : hashN x p = oneIf (quietLine (a :: ts)) := by
+  have w : ∀ (a : List UInt8) (p : UInt64), At x j p a → (match a with
+      | [] => rd x p = 0
+      | c :: r => rd x p = c.toUInt64 ∧ At x j (p + 1) r ∧ c ≠ 0) := by
+    intro a p h
+    cases a with
+    | nil => exact h.nil
+    | cons c r => obtain ⟨h1, h2, h3, _⟩ := h.cons; exact ⟨h1, h2, h3⟩
+  unfold hashN
+  rcases a with _ | ⟨c, _ | ⟨d, r⟩⟩
+  · rw [show rd x p = 0 from w [] p h]; rfl
+  · obtain ⟨h1, h2, _⟩ := w _ p h
+    have h3 : rd x (p + 1) = 0 := w [] (p + 1) h2
+    rw [h1, h3]
+    have : quietLine ([c] :: ts) = false := by unfold quietLine; split <;> simp_all
+    rw [this]; simp [oneIf]
+  · obtain ⟨h1, h2, _⟩ := w _ p h
+    obtain ⟨h3, h4, _⟩ := w (d :: r) (p + 1) h2
+    have h5 := w r (p + 1 + 1) h4
+    have e : p + 2 = p + 1 + 1 := by rw [UInt64.add_assoc]; rfl
+    rw [h1, h3, e]
+    have third : (rd x (p + 1 + 1) == 0 || rd x (p + 1 + 1) == 10) = decide (r.head? = none ∨ r.head? = some 10) := by
+      cases r with
+      | nil => rw [show rd x (p + 1 + 1) = 0 from h5]; rfl
+      | cons f r =>
+        rw [h5.1]
+        have z : (f.toUInt64 == 0) = false := ne0 h5.2.2
+        simp [z, is8 10 10 rfl]
+    rw [third, is8 35 35 rfl, is8 110 110 rfl]
+    by_cases q : c = 35 ∧ d = 110
+    · obtain ⟨rfl, rfl⟩ := q
+      simp [quietLine, oneIf]
+    · have : quietLine ((c :: d :: r) :: ts) = false := by
+        unfold quietLine; split
+        · next heq => simp at heq; exact absurd ⟨heq.1.1, heq.1.2.1⟩ q
+        · rfl
+      rw [this]
+      have : (decide (c = 35) && decide (d = 110)) = false := by simpa using q
+      simp [this, oneIf]
+theorem firstE_eq {x F} (hF : 101 ∉ F) (l : List (UInt8 × List UInt8)) : ∀ (n : Nat) (j : UInt64) (s u : Buf), Listed x F l u → j.toNat = s.length → (s ++ u).length < 2 ^ 60 → l.length < n →
+    ∀ c a r, l.filter (·.1 = 101) = (c, a) :: r → ∃ j', At x j' (firstE n (s ++ u) j) a := by
+  induction l with
+  | nil => intro n j s u _ _ _ _ c a r h; simp at h
+  | cons o l ih =>
+    intro n j s u h hj hl hn c a r hf
+    obtain ⟨c0, a0⟩ := o
+    obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show n ≠ 0 by omega)
+    obtain ⟨p, u', rfl, hv, h'⟩ := h
+    have j2 : (j + 2).toNat = (s ++ [c0.toUInt64, p]).length := by simp at hl; rw [add_nat _ _ (by simp; omega)]; simp [hj]
+    have e1 : bget (s ++ c0.toUInt64 :: p :: u') j = c0.toUInt64 := bget_at s _ _ rfl hj
+    have e2 : bget (s ++ c0.toUInt64 :: p :: u') (j + 1) = p := bget_at (s ++ [c0.toUInt64]) _ u' (by simp) (by simp at hl; rw [add_nat _ _ (by simp; omega)]; simp [hj])
+    have e3 : s ++ c0.toUInt64 :: p :: u' = (s ++ [c0.toUInt64, p]) ++ u' := by simp
+    simp only [firstE, if_pos (show j < bsize (s ++ c0.toUInt64 :: p :: u') by rw [lt64, size_at _ hl, hj]; simp), e1, e2, is8 101 101 rfl, decide_eq_true_eq]
+    by_cases q : c0 = 101
+    · subst q
+      rw [if_pos rfl]
+      simp at hf
+      obtain ⟨⟨_, rfl⟩, _⟩ := hf
+      obtain ⟨p0, z, j', a1, a2⟩ := hv hF
+      exact ⟨j', at_of p0 z a1 a2⟩
+    · rw [if_neg q, e3]
+      rw [List.filter_cons_of_neg (by simpa using q)] at hf
+      exact ih n (j + 2) _ _ h' j2 (by rw [← e3]; exact hl) (Nat.lt_of_succ_lt_succ hn) c a r hf
 /-! ### The whole program -/
 theorem opt_flag {x l t} (h : Listed x [69, 110, 114, 115] l t) (ht : t.length < 2 ^ 60) (hl : l.length < len' x) (c : UInt8) : flag x c.toUInt64 t = oneIf (has c l) := flagIn_eq c l (len' x) 0 [] t h rfl ht hl
 /-- **`sed` prints exactly what `spec` says, and its last byte is the exit status.** For all arguments without a 0 byte, at most 255, and all files -/
@@ -26,6 +90,8 @@ theorem sed_correct (args fs : List (List UInt8)) (h : Fine args fs []) : m (blo
     have ht : t.length < 2 ^ 60 := by rw [listed_len l t h5]; unfold len' at hlx; omega
     have o1 := fun c => opt_flag h5 ht hlx c
     have n0 : (g.ops == 0) = false := beq_eq_false_iff_ne.2 h1
+    have qv : ∀ (s0 : UInt64) (Q : Bool), hashN x s0 = oneIf Q → (if (has 110 l || hashN x s0 == 1) = true then (1 : UInt64) else 0) = oneIf (has 110 l || Q) := by
+      intro s0 Q e; rw [e, oneIf_iff]; cases has 110 l <;> cases Q <;> rfl
     simp only [h4, show flag x 101 t = _ from o1 101, show flag x 69 t = _ from o1 69, show flag x 114 t = _ from o1 114, show flag x 110 t = _ from o1 110, oneIf_iff, n0, Bool.false_or]
     have hk : (if (has 69 l || has 114 l) = true then (1 : UInt64) else 0) = (if (has 69 l || has 114 l) = true then Kind.extended else .basic).code := by split <;> rfl
     rw [hk]
@@ -35,17 +101,17 @@ theorem sed_correct (args fs : List (List UInt8)) (h : Fine args fs []) : m (blo
       have a1 := this fs; have a2 := hfiles.le; have a3 : (enc fs).length = (fs.flatMap fun f => size4 f.length ++ f).length := rfl
       simp at hwl; unfold len'; omega
     -- when the script has been read
-    have finish : ∀ (y : Table) (r : Option (List Cmd)), (match r with
+    have finish : ∀ (y : Table) (Q : Bool) (r : Option (List Cmd)), (match r with
         | none => y.i = 0
         | some cs => y.i = 0 ∧ 65536 < (cs.map Cmd.room).sum + 4 ∨ y.i ≠ 0 ∧ y.b.length ≤ 2 ^ 57 ∧ y.t.length ≤ 2 ^ 49 ∧ Known' x y.b y.t cs) →
-        (if (y.i == 0 || decide (65536 < bsize y.b + 4)) = true then put [] 1 else go (len' x) x (oneIf (has 110 l)) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) 1 0 (dup 65536 0 (bsize y.b) y.b) y.t bnew bnew []) =
+        (if (y.i == 0 || decide (65536 < bsize y.b + 4)) = true then put [] 1 else go (len' x) x (oneIf Q) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) 1 0 0 (dup 65536 0 (bsize y.b) y.b) y.t bnew bnew bnew []) =
           (match r with
             | none => ((1, []) : UInt8 × List UInt8)
-            | some cs => if 65536 < (cs.map Cmd.room).sum + 4 then (1, []) else run (has 110 l) (fs.flatten.getLast? = some 10) (cs.map (·, .before)) 1 (fs.flatMap lines) ⟨[], false⟩).2 ++
+            | some cs => if 65536 < (cs.map Cmd.room).sum + 4 then (1, []) else run Q (fs.flatten.getLast? = some 10) (cs.map (·, .before)) 1 (fs.flatMap lines) ⟨[], false, []⟩).2 ++
           [(match r with
             | none => ((1, []) : UInt8 × List UInt8)
-            | some cs => if 65536 < (cs.map Cmd.room).sum + 4 then (1, []) else run (has 110 l) (fs.flatten.getLast? = some 10) (cs.map (·, .before)) 1 (fs.flatMap lines) ⟨[], false⟩).1] := by
-      intro y r hy
+            | some cs => if 65536 < (cs.map Cmd.room).sum + 4 then (1, []) else run Q (fs.flatten.getLast? = some 10) (cs.map (·, .before)) 1 (fs.flatMap lines) ⟨[], false, []⟩).1] := by
+      intro y Q r hy
       cases r with
       | none => have hy : y.i = 0 := hy; rw [if_pos (by simp [hy])]; rfl
       | some cs =>
@@ -67,7 +133,7 @@ theorem sed_correct (args fs : List (List UInt8)) (h : Fine args fs []) : m (blo
               rw [← hN]; simpa using this
             rw [two]
             have e0 : Text bnew 0 0 [] := text_of (r := []) rfl rfl (by simp [bnew])
-            have := go_eq (has 110 l) (fs.flatten.getLast? = some 10) (len' x) [] (filled fs) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) 1 1 _ (y.b ++ y.b) y.t bnew bnew ⟨[], false⟩ (Seg.none hx (by omega)) nf r4 (by unfold len'; simp; omega) (by rw [r2]; simp) rfl (by simp; omega) y6 (by omega) (Dbl.of y5 (by omega)) (by rw [List.length_append]; omega) e0 e0
+            have := go_eq Q (fs.flatten.getLast? = some 10) (len' x) [] (filled fs) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) 1 1 _ (y.b ++ y.b) y.t bnew bnew ⟨[], false, []⟩ (Seg.none hx (by omega)) nf r4 (by unfold len'; simp; omega) (by rw [r2]; simp) rfl (by simp; omega) y6 (by omega) (Dbl.of y5 (by omega)) (by rw [List.length_append]; omega) e0 e0 bnew 0 e0 (by simp)
             rw [r1] at this
             simpa [lines_nil, oneIf] using this
     cases q : has 101 l
@@ -84,7 +150,8 @@ theorem sed_correct (args fs : List (List UInt8)) (h : Fine args fs []) : m (blo
         have hA := at_of h0 (h3 a (by simp)) g1 g2
         have la := g1.le
         have r1 := script_eq (M := 2 ^ 40) (by omega) k (len' x) (a.length + 1) g.ops a bnew bnew [] [] hA hA.fuel (by omega) (by simp [bnew]; omega) rfl rfl
-        refine finish _ _ ?_
+        simp only [qv _ _ (hashN_eq hA [])]
+        refine finish _ _ _ ?_
         rw [readScripts, readScripts]
         cases q1 : scriptAt k (a.length + 1) a with
         | none => rw [q1] at r1; exact r1
@@ -95,8 +162,31 @@ theorem sed_correct (args fs : List (List UInt8)) (h : Fine args fs []) : m (blo
           · exact .inl ⟨r1, by simpa [bnew] using r2⟩
           · exact .inr ⟨r1, by omega, by have : (bnew : Buf).length = 0 := rfl; omega, by simpa [bnew] using r2, _, r5, r6⟩
     · rw [if_neg (by simp [oneIf])]
-      simp only [if_true, scriptsOf, q, Option.bind_some]
-      refine finish _ _ ?_
+      simp only [if_true, scriptsOf, q, Option.bind_some, Option.getD_some]
+      have hf : ∃ c a r, l.filter (·.1 = 101) = (c, a) :: r := by
+        have : (l.filter (·.1 = 101)) ≠ [] := by
+          intro e
+          have none_ : ∀ l : List (UInt8 × List UInt8), l.filter (·.1 = 101) = [] → valueOf 101 l = none := by
+            intro l; induction l with
+            | nil => intro _; rfl
+            | cons o l ih =>
+              intro e
+              obtain ⟨b, a⟩ := o
+              by_cases k : b = 101
+              · rw [List.filter_cons_of_pos (by simpa using k)] at e; cases e
+              · rw [List.filter_cons_of_neg (by simpa using k)] at e
+                simp [valueOf, ih e, k]
+          rw [has, none_ l e] at q; cases q
+        cases k : l.filter (·.1 = 101) with
+        | nil => exact absurd k this
+        | cons o r => exact ⟨o.1, o.2, r, rfl⟩
+      obtain ⟨c0, a0, r0, hf⟩ := hf
+      obtain ⟨j', s1⟩ := firstE_eq (x := x) (F := [69, 110, 114, 115]) (by decide) l (len' x) 0 [] t h5 rfl (by simpa using ht) hlx c0 a0 r0 hf
+      rw [List.nil_append] at s1
+      have hq := hashN_eq s1 (r0.map (·.2))
+      rw [show a0 :: r0.map (·.2) = (l.filter (·.1 = 101)).map (·.2) by rw [hf]; rfl] at hq
+      simp only [qv _ _ hq]
+      refine finish _ _ _ ?_
       have r1 := scripts_eq (by decide) hx k l (len' x) 0 [] t bnew bnew [] (2 ^ 40) h5 (by simp [bnew]) rfl (by simpa using ht) hlx (Nat.le_refl _) (by omega) (by simp [bnew]) ⟨rfl, [], rfl, rfl⟩
       cases q1 : readScripts k ((l.filter (·.1 = 101)).map (·.2)) with
       | none => rw [q1] at r1; exact r1
