@@ -1,5 +1,5 @@
 # The main theorem on con-leche's current meaning: old and new
-**State 2027-01-01: shown to the owner; the coordinator reports a yes to the wording (00:45 UTC). Points 4 to 6 below were added after that.** The Lean text is copied from the files. To compare with all earlier forms: `Testing/notes/THEOREM_VERSIONS.md` (branch `keep_round1_targets`).
+**State 2027-01-01: approved by the owner, the wording and the dropping of the older variants. Points 4 to 6 below were added after the first version they read.**
 
 ## The question
 Is this what you want to have proved? If yes, it becomes `nano_theorem`, and the theorems under "Theorems that go" are dropped. Nothing is dropped before.
