@@ -49,3 +49,34 @@ says should happen; nothing unexpected, no escape.
 (`interrupts()`, `FRAMES`/`by_hand` part 4) and was just rerun clean above — not redone here to
 avoid duplicating the box's own suite. `popfq` (32 single bits + random mixtures): not reached
 this round.
+
+## `popfq`: 32 single bits + 50 random mixtures, one program
+
+One program, 81 of the 82 cases unrolled (`gen_popfq.py`): each loads `eax`, pushes it, `popfq`,
+`pushfq`, pops the result back, folds into a checksum. **`TF` (bit 8) is excluded from that
+program and run alone**: setting it with the other 81 would single-step-trap after the very next
+instruction and stop the whole program before the later cases ran. Result: the 81 non-`TF`
+cases (31 single bits + 50 random mixtures with `TF` forced off) all run to completion,
+`status 38`. `TF` alone: `stopped: another trap` — the box catches the resulting `#DB` and
+refuses it, as expected (only gate 128 is open; a single-step trap is not it).
+
+## Forged far `call`/`jmp`, 64-bit indirect form, all 92 selectors
+
+`call far [mem]` / `jmp far [mem]` (`REX.W FF /3` / `REX.W FF /5`) through a scratch far pointer
+(offset 0, the tested selector), one selector per program, both forms, 184 programs
+(`gen_farjmp.py`). **None succeed, for any of the 92 selectors**:
+* every selector but the code descriptor (`0x20`–`0x23`): `stopped: a forbidden instruction or
+  address` — the box's decoder refuses this whole instruction *form* outright before it gets far
+  enough to look at the selector, for every selector but one;
+* `0x20`–`0x23` (index 4, the code descriptor, every RPL) — the one case the decoder lets
+  through far enough to matter: `call far` then fails as `stopped: it wrote what it may not
+  write` (loading a new `CS` sets the descriptor's accessed bit in the GDT page, which is
+  supervisor-only — the box blocks that write, not the control transfer itself); `jmp far` (no
+  return frame, so no GDT write) fails instead as `stopped: it jumped where there is no code`
+  (the far pointer's offset, 0, is not a mapped code address in that segment).
+
+No selector, in either form, ever reaches the epilogue. No escape.
+
+## Not done this round
+
+`level/` (B): not repeated against this step's probes, for lack of time this round.
