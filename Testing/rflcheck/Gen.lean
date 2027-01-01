@@ -364,6 +364,10 @@ def userSig (name : String) (ty : X) : MetaM (Option (List LT × LT)) := do
     let (tps, tr) := piTys ty
     if ps.length == tps.length && (ps.zip tps).all (fun (p, t) => p.ty.x == t) && r.ty.x == tr then pure (some (ps, r)) else pure none
 
+def pairsName : LT → String
+  | .struct n _ => "pairs_" ++ n.toString.replace "." "_"
+  | _ => "?"
+
 def isStruct (d : DefS) : Bool := d.lps.any (fun t => t matches .struct ..) || d.lret matches .struct ..
 
 /-- the Lean def `f` applied to `as`, which are values of nano's shapes (a structure is nested pairs) -/
@@ -372,7 +376,7 @@ def callS (f : String) (d : DefS) (as : List String) : String :=
   let call := " ".intercalate (f :: (d.lps.zip as).map fun (t, a) => ofPairs t a)
   match d.lret with
     | .sh _ => call
-    | t => s!"(let r := {call}; {(toPairs t "r").get!})"
+    | t => s!"({pairsName t} ({call}))"
 
 /-- the function on shapes -/
 def targetS (f : String) (d : DefS) : String :=
@@ -402,6 +406,9 @@ def gen (textFile out : String) (userText : String) : CommandElabM Unit := do
     let full := (← liftTermElabM (getCurrNamespace)) ++ name.toName
     let st ← if us.isSome then liftTermElabM (styles full) else pure (false, false)
     let d : DefS := { name, ps := lps.map LT.ty, ret := lret.ty, lps, lret, user := us.isSome, propStyle := st }
+    if let .struct s _ := lret then
+      unless (defs.any fun e => pairsName e.lret == pairsName lret) do
+        body := body ++ s!"\ndef {pairsName lret} (r : {s}) := {(toPairs lret "r").get!}\n"
     let some b := peel d.ps.length value | throwError "lambdas of {name}"
     let cx : Cx := { defs, cur := d }
     let Δ := "[" ++ ", ".intercalate sigs ++ "]"

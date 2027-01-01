@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""rflcheck.py OUTDIR FILE..: one program (the FILEs concatenated, as nano compiles it). Writes OUTDIR/Check.lean and checks it.
-Prints one line per def (how it was checked) and the program's result."""
+"""rflcheck.py [--lean LEAN] OUTDIR FILE..: one program (the FILEs concatenated, as nano compiles it). Writes OUTDIR/Check.lean and checks it.
+Prints one line per def (how it was checked) and the program's result.
+--lean LEAN: the Lean defs come from LEAN, nano reads the FILEs (planted.py)."""
 import os, re, subprocess, sys, time
 
 here = os.path.dirname(os.path.abspath(__file__))
@@ -10,14 +11,14 @@ def lean(file, *a):
                        cwd=here, capture_output=True, text=True, timeout=int(os.environ.get("RFL_TIMEOUT", "600")))
     return p.returncode, p.stdout + p.stderr
 
-def main(out, files):
+def main(out, files, lean_side=None):
     os.makedirs(out, exist_ok=True)
     for f in ("Gen.out", "Check.lean", "error.log", "first_error.log"):
         if os.path.exists(os.path.join(out, f)):
             os.remove(os.path.join(out, f))
     out = os.path.abspath(out)
     text = b"".join(open(f, "rb").read() for f in files)
-    src = text.decode()
+    src = text.decode() if lean_side is None else open(lean_side).read()
     assert not re.search(r"^import ", src, re.M), "a nano text has no import"
     open(out + "/text.nano", "wb").write(text)
     head = "import Sound\nimport Nano.Main.Prelude\nset_option autoImplicit false\nset_option linter.all false\nnamespace User\n" + src + "\n"
@@ -33,12 +34,15 @@ def main(out, files):
     user = {int(i): u for i, _, _, u in defs}
     user = {int(i): u for i, _, _, u in defs}
     kind = {int(i): k for i, _, k, _ in defs}
+    # nano's own helper defs, and the maps from a structure to nano's pairs (pushed into the arms of an `if`)
+    extra = "".join(f", d_{j}" for j in kind if user[j] == "-") + ", Rfl.Def.fn, Rfl.Fn.curry"
+    extra += "".join(f", apply_ite {p}" for p in re.findall(r"^def (pairs_\w+)", gen, re.M))
     how = {(i, part): "rfl" for i in kind for part in (("z", "s") if kind[i] == "loop" else ("",))}  # one per theorem
     print(f"generated in {time.time() - t0:.1f} s")
     while True:
         s = gen
         for (i, part), h in how.items():
-            s = re.sub(rf"CHECK_{i}{part}\b", lambda _: tactic(i, h, user[i], kind[i]), s)
+            s = re.sub(rf"CHECK_{i}{part}\b", lambda _: tactic(i, h, user[i], kind[i], extra), s)
         open(out + "/Check.lean", "w").write(s)
         t0 = time.time()
         rc, log = lean(out + "/Check.lean")
@@ -79,7 +83,7 @@ def main(out, files):
 
 DEN = ", ".join("Rfl." + n for n in "Def.den Tm.den Args.den PE.den BE.den cmpT beqT bneT Test.mk' Prim.den Var.get Mem.get Fn.app Env.rev".split())
 
-def tactic(i, how, user, kind):
+def tactic(i, how, user, kind, extra):
     if how == "rfl":      # Lean's definitional equality
         return "exact rfl"
     if how == "failed":
@@ -87,10 +91,14 @@ def tactic(i, how, user, kind):
     if how == "unfold":   # nano's side computed, and the Lean def's own equation, before the definitional equality
         u = "" if user == "-" else f"(try conv => rhs; rw [{user}.eq_def])\n  "
         f = ", ".join(f"F_{j}" for j in range(1, i + 1)) or "F_0"
-        z = f"(try simp (config := {{ implicitDefEqProofs := false }}) only [d_{i}, z_{i}, s_{i}, {f}, {DEN}])\n  "
+        z = f"(try simp (config := {{ implicitDefEqProofs := false }}) only [d_{i}, z_{i}, s_{i}, {f}, {DEN}{extra}])\n  "
         z = z if kind == "loop" else z.replace(f", z_{i}, s_{i}", "")
         return u + z + "all_goals exact rfl"
     return f"rfl_recipe [d_{i}{'' if user == '-' else ', ' + user}]"
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1], sys.argv[2:]))
+    a = sys.argv[1:]
+    lean_side = None
+    if a[0] == "--lean":
+        lean_side, a = a[1], a[2:]
+    sys.exit(main(a[0], a[1:], lean_side))
