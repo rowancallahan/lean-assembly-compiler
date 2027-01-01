@@ -5,12 +5,12 @@ import BoxGates
 import ProgramWords
 import ProgramFat
 /-! # Round after round: the tables of rights stay as they must be, and no block outside of the limits is written
-`Obey` says what one record does to the memory and to the disks. **It is an assumption**: about base.lean, ring.S, the firmware, the compiled programs, and about the processor (kind 9: a process whose page tables are the right ones changes its own memory and its context, nothing else; code/Ring3.lean has this from nano's `box_safe`). It says as little as possible: what a program or a process gives can be anything, only `boxtables`, `boxgates`, `words` and `fat` (programs 4, 5, 2 and 3) give what their Lean text says.
+`Obey` says what one record does to the memory and to the disks. **It is an assumption**: about base.lean, around.S, the firmware, the compiled programs, and about the processor (kind 9: a process whose page tables are the right ones changes its own memory and its context, nothing else; code/Ring3.lean has this from nano's `box_safe`). It says as little as possible: what a program or a process gives can be anything, only `boxtables`, `boxgates`, `words` and `fat` (programs 4, 5, 2 and 3) give what their Lean text says.
 What follows from it for the disks: `never` and `limits_hold` (Onward.lean). -/
 namespace Sys
 open Sandbox (Space Rights)
 abbrev Mem := Nat → UInt8
-/-- the memory of `sys` and of the processes (from W on in base.lean), and from `BOS` on (behind it) the segments, the task state and the gates in BOSS, bytes 0x8000 to 0x9FFF there: without the marks that the processor puts there itself: "busy" at the task state (byte 0x802D, bit 1) and "accessed" at the four segments (bytes 0x800D, 0x8015, 0x801D, 0x8025, bit 0); that these marks give no right is assumed (Intel SDM 3A, 3.4.5.1, 9.2.2); the disks: disk, block, its bytes (whole disks: a partition, which the firmware offers as one more disk, is none here, and `sys` asks nothing of it: `dev` in sys.lean); the input of the next round -/
+/-- the memory of `sys` and of the processes (from W on in base.lean), and from `BOS` on (behind it) the segments, the task state and the gates in BOSS, bytes 0x8000 to 0x9FFF there (the marks "busy" and "accessed" that the processor needs in them are made on the way into ring 3 and taken out on the way back, around.S); the disks: disk, block, its bytes (whole disks: a partition, which the firmware offers as one more disk, is none here, and `sys` asks nothing of it: `dev` in sys.lean); the input of the next round -/
 structure State where
   mem : Mem
   disk : Nat → Nat → List UInt8

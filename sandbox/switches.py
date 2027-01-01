@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""switches.py: `begin` of ring.S, as a program of Linux, with the answers of several processors. `cpuid`, `rdmsr`, `wrmsr`, cr4 and `str` are played here from a list; to touch a register that this processor does not have ends the test.
+"""switches.py: `begin` of around.S, as a program of Linux, with the answers of several processors. `cpuid`, `rdmsr`, `wrmsr`, cr4 and `str` are played here from a list; to touch a register that this processor does not have ends the test.
 So it is tested which switch is written, when, and with what; not that a real processor then does it: for that the processor must be there."""
 import os, re, subprocess, sys, tempfile
 H = os.path.dirname(os.path.abspath(__file__)); D = tempfile.mkdtemp(prefix="switches")
-t = open(H + "/ring.S").read(); t = re.sub(r"/\*.*?\*/", "", t[t.index("\nbegin:"):t.index("\nnote:")], flags=re.S); n = {k: len(re.findall(rf"\b{k}\b", t)) for k in ("cpuid", "rdmsr", "wrmsr")}
+t = open(H + "/around.S").read(); t = re.sub(r"/\*.*?\*/", "", t[t.index("\nbegin:"):t.index("\nnote:")], flags=re.S); n = {k: len(re.findall(rf"\b{k}\b", t)) for k in ("cpuid", "rdmsr", "wrmsr")}
 for a, b in (("str ax", "xor eax, eax"), ("mov r9, cr4", "mov r9d, 0x40668"), ("cpuid", "call play_cpuid"), ("rdmsr", "call play_rdmsr"), ("wrmsr", "call play_wrmsr")): assert re.search(rf"\b{a}\b", t), a; t = re.sub(rf"\b{a}\b", b, t)
 assert not re.search(r"\b(cr\d|in|out|cli|sti|lgdt|lidt|ltr|xsetbv)\b", t), t
 open(D + "/t.S", "w").write(f""".intel_syntax noprefix

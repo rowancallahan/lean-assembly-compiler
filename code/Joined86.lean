@@ -333,7 +333,7 @@ theorem answered_at {E : Carry.Env} {K : X86KState} {s v : Sys.State} {d : Nat} 
 /-- it stands at an `int 0x80` -/
 def Asking (s : Sys.State) : Prop := why s.mem (Sys.PRC 0) = 128
 instance (s : Sys.State) : Decidable (Asking s) := inferInstanceAs (Decidable (_ = _))
-/-- **assumed of record 9 for process 0**: `Crossed`. From `Means`, the one assumption about ring.S and the processor, `does_ring9` (Crossing.lean) proves it for the machine code of the base -/
+/-- **assumed of record 9 for process 0**: `Crossed`. From `Means`, the one assumption about around.S and the processor, `does_ring9` (Crossing.lean) proves it for the machine code of the base -/
 def Nine (fetch : Fetch) (a : Nat) (s t : Sys.State) : Prop := a = Sys.PRC 0 → ∃ c n z q, Box.X64.Crossed 0 fetch c n z q s t
 /-- **the same, and in this run the process does not come to `stop`** -/
 def Nine' (fetch : Fetch) (stop : UInt64) (a : Nat) (s t : Sys.State) : Prop := a = Sys.PRC 0 → ∃ c n z q, (Box.X64.Crossed 0 fetch c n z q s t) ∧ (¬ Comes (Sys.real s.mem + Sys.TAB 0) fetch c stop n z)

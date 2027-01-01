@@ -55,7 +55,7 @@ structure Fair (B : Boots) : Prop where
   read : ∀ (i : Nat), B.copy ≠ (Boots.firm (B := B)).read i
   write : ∀ (i : Nat), B.copy ≠ (Boots.firm (B := B)).write i
   others : ∀ f ∈ [B.fn 40, B.fn 96, B.fn 152, B.fn 248, B.fn 256, B.fn 312, B.fn 360, B.w8 (B.text + 48), B.w8 (B.text + 8), B.w8 (B.text + 40), B.w8 (B.keys + 8), B.boss + 8], B.copy ≠ f
-  forward : ∀ (n : Nat), n < 256 → B.copy ≠ B.boss + UInt64.ofNat (4 * n) + 0x5000
+  forward : ∀ (n : Nat), n < 256 → B.copy ≠ B.boss + UInt64.ofNat (4 * n) + 0x5800
   apart : ∀ (a b : Nat), a < LIMIT → b < 0x200000 → UInt64.ofNat a + B.add ≠ B.boss + UInt64.ofNat b
 theorem num_one {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) (e : UInt64.ofNat a = UInt64.ofNat b) : a = b := by
   have := congrArg UInt64.toNat e; simp at this; omega
@@ -169,7 +169,7 @@ theorem gate_met (H : Fair B) {r : Real} (R : Room r.cpu) : ∃ (r' : Real), Gat
       · exact fun _ _ e => absurd e (f _ (by simp))
       · exact fun _ e => absurd e (f _ (by simp))
   · exact calm fun o h b => no ⟨o, h, b⟩
-/-- ring.S, too: `begin` changes nothing, and `enter` if the process has done nothing -/
+/-- around.S, too: `begin` changes nothing, and `enter` if the process has done nothing -/
 theorem ring_met {s : X86KState} (R : Room s) (idle : ∀ (a b : Nat) (m : Sys.Mem), B.ring a b m m) : ∃ (s' : X86KState), (Begun s s') ∧ (Enter s s') := by
   obtain ⟨s', h1, _, h3⟩ := window_met R Code.REC [] 0 (Nat.le_refl _) (by decide)
   have m : memOf s' = memOf s := by rw [h3]; exact write_nil _ _
@@ -183,7 +183,7 @@ noncomputable def seen (h : Disks) : Disks := fun e q => if (Boots.firm (B := B)
 structure Named (B : Boots) (i : Nat) : Prop where
   read : ∀ (j : Nat), B.w8 (B.block i + 32) ≠ B.w8 (B.block j + 24)
   others : ∀ f ∈ [B.copy, B.fn 40, B.fn 96, B.fn 152, B.fn 248, B.fn 256, B.fn 312, B.fn 360, B.w8 (B.text + 48), B.w8 (B.text + 8), B.w8 (B.text + 40), B.w8 (B.keys + 8), B.boss + 8], B.w8 (B.block i + 32) ≠ f
-  forward : ∀ (n : Nat), n < 256 → B.w8 (B.block i + 32) ≠ B.boss + UInt64.ofNat (4 * n) + 0x5000
+  forward : ∀ (n : Nat), n < 256 → B.w8 (B.block i + 32) ≠ B.boss + UInt64.ofNat (4 * n) + 0x5800
   this : ∀ (j : Nat), j < B.devs → B.block i = B.block j → i = j
 /-- **a write that succeeds has an answer that `Gate` allows, although it changes what a partition shows**: `a` is the handle of a partition of disk `i` that begins at block `o`; after the write the firmware's own contents `h'` still agree in both handles, and the model sees just the one block -/
 theorem gate_writes {s : X86KState} (R : Room s) {i a o : Nat} {q : UInt64} {h : Disks} (N : Named B i) (cl : Calls i q (cpuOf s)) (g0 : (cpuOf s).reg 0 = (Boots.firm (B := B)).write i) (g15 : (cpuOf s).reg 15 = place 209)

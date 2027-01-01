@@ -2,22 +2,28 @@
 import SandCode
 import Moves
 import Rounds
+import ProgramShow
 /-! # The machine code of the sandbox's base does what `Obey` says: how it reads a record, and the records 1, 2 and 11
-The processor is the short one of Machine.lean (`exec`), with the code of sandbox/base.lean. A piece of code that would read or write outside of its places has no meaning here (`bad`), so what is proved says also that it does not. Still to come: the records that call a program of nano, the firmware or ring.S. -/
+The processor is the short one of Machine.lean (`exec`), with the code of sandbox/base.lean. A piece of code that would read or write outside of its places has no meaning here (`bad`), so what is proved says also that it does not. Still to come: the records that call a program of nano, the firmware or around.S. -/
 namespace Sand
 open Asm Base
 open _root_.Code (Ins below atLeast equal unequal)
+/-- our functions in Lean, by the numbers of the programs in `names` of base.lean -/
+def sixGive (k : Nat) (x : List UInt8) : List UInt8 := if k = 0 then Sys.m x else if k = 1 then Show.m x else if k = 2 then Words.m x else if k = 3 then Fat.m x else if k = 4 then Box.m x else if k = 5 then Gat.m x else []
+theorem six_give (x : List UInt8) : (sixGive 0 x = Sys.m x) ∧ (sixGive 1 x = Show.m x) ∧ (sixGive 2 x = Words.m x) ∧ (sixGive 3 x = Fat.m x) ∧ (sixGive 4 x = Box.m x) ∧ (sixGive 5 x = Gat.m x) :=
+  ⟨if_pos rfl, (if_neg (by decide)).trans (if_pos rfl), (if_neg (by decide)).trans ((if_neg (by decide)).trans (if_pos rfl)), (if_neg (by decide)).trans ((if_neg (by decide)).trans ((if_neg (by decide)).trans (if_pos rfl))), (if_neg (by decide)).trans ((if_neg (by decide)).trans ((if_neg (by decide)).trans ((if_neg (by decide)).trans (if_pos rfl)))), (if_neg (by decide)).trans ((if_neg (by decide)).trans ((if_neg (by decide)).trans ((if_neg (by decide)).trans ((if_neg (by decide)).trans (if_pos rfl)))))⟩
 /-- the programs of nano, by their numbers in `names` of base.lean: where each begins, and what it gives for an input. That its code gives what its Lean text says is the claim of nano's compiler -/
 class Progs where
   at' : Nat → UInt64
   sem : Nat → List UInt8 → List UInt8
   sys : ∀ (x : List UInt8), sem 0 x = Sys.m x
+  shows : ∀ (x : List UInt8), sem 1 x = Show.m x
   tables : ∀ (x : List UInt8), sem 4 x = Box.m x
   gates : ∀ (x : List UInt8), sem 5 x = Gat.m x
   words : ∀ (x : List UInt8), sem 2 x = Words.m x
   fat : ∀ (x : List UInt8), sem 3 x = Fat.m x
 /-- there are such programs: nothing here contradicts itself -/
-theorem progs_there : Nonempty Progs := ⟨⟨fun _ => 0, fun k x => if k = 0 then Sys.m x else if k = 4 then Box.m x else if k = 5 then Gat.m x else if k = 2 then Words.m x else if k = 3 then Fat.m x else [], fun _ => if_pos rfl, fun _ => (if_neg (by decide)).trans (if_pos rfl), fun _ => (if_neg (by decide)).trans ((if_neg (by decide)).trans (if_pos rfl)), fun _ => (if_neg (by decide)).trans ((if_neg (by decide)).trans ((if_neg (by decide)).trans (if_pos rfl))), fun _ => (if_neg (by decide)).trans ((if_neg (by decide)).trans ((if_neg (by decide)).trans ((if_neg (by decide)).trans (if_pos rfl))))⟩⟩
+theorem progs_there : Nonempty Progs := ⟨⟨fun _ => 0, sixGive, fun x => (six_give x).1, fun x => (six_give x).2.1, fun x => (six_give x).2.2.2.2.1, fun x => (six_give x).2.2.2.2.2, fun x => (six_give x).2.2.1, fun x => (six_give x).2.2.2.1⟩⟩
 def WORK : Nat := 2164260864
 /-- program `k` was started with `c`, on `n` bytes, its output goes to `o`; it is back with `c'`. If it says that all went well (0), then its output lies in its place, and that of the others than `sys` fits into theirs, 16 MiB (that the one of `sys` fits into its 2 MiB is proved: `m_short`), and nothing else has changed but its own place to work, from WORK up to the memory of `sys`. If not, nothing has changed but its place to work: the base stops then -/
 def Ran [P : Progs] (k n o : Nat) (c c' : Cpu) : Prop := (c'.reg 7 ≠ 0 → ∀ (i : Nat), (i < WORK ∨ Code.W ≤ i) → c'.mem i = c.mem i) ∧ (c'.reg 7 = 0 → (k ≠ 0 → (P.sem k (slice c.mem Code.W n)).length ≤ 16777216) ∧ (c'.reg 6 = UInt64.ofNat (P.sem k (slice c.mem Code.W n)).length) ∧ (∀ (i : Nat), (i < WORK ∨ Code.W ≤ i) → c'.mem i = write c.mem o (P.sem k (slice c.mem Code.W n)) i))

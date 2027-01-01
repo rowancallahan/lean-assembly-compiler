@@ -2,13 +2,13 @@
 import Any
 /-! # Ring 3 and the rounds of `sys`
 The four processes of the sandbox run behind page tables that lie in the memory. That these are there and that nano's program said yes to the places is no assumption: `Right`, which proofs/Never.lean has at each record 9. Here: whatever code a process runs, with any instructions, a run in ring 3 does what `Obey` (proofs/Rounds.lean) says for record 9.
-What stays assumed: `Keeps` of the processor (Any.lean; for Kraken's instructions it is proved); `Passes`: that ring.S brings the processor into ring 3 with these tables and back, and changes only the context; and what nano's Testing/programs/drivers/README.md says about `walk`. -/
+What stays assumed: `Keeps` of the processor (Any.lean; for Kraken's instructions it is proved); `Passes`: that around.S brings the processor into ring 3 with these tables and back, and changes only the context; and what nano's Testing/programs/drivers/README.md says about `walk`. -/
 namespace Box.X64
 /-- `boxtables` says yes only to good places -/
 theorem places_good {R B j : Nat} (hj : j < 4) (hR : R + 0x12000000 < 2 ^ 64) (hB : B < 2 ^ 64) (l : (Sys.tb R B j).length = 16384) : ((Sys.pl R B j).Small) ∧ ((Sys.pl R B j).Good) := by
   have s : (Sys.pl R B j).Small := by simp only [Sys.pl, Places.Small, Sys.MEM, Sys.TAB]; omega
   rw [Sys.tb_eq] at l; exact ⟨s, (box_checked _ s).1.1 l⟩
-/-- **what record 9 is for process `j`**, with any processor `P`: ring.S lets it make `n` instructions, from the machine `p` to `q`, with the page tables of the process; the memory of `sys` changes as they change it, and in the context (1024 bytes at `PRC j`) ring.S writes; nothing else changes. Of the registers nothing is said here -/
+/-- **what record 9 is for process `j`**, with any processor `P`: around.S lets it make `n` instructions, from the machine `p` to `q`, with the page tables of the process; the memory of `sys` changes as they change it, and in the context (1024 bytes at `PRC j`) around.S writes; nothing else changes. Of the registers nothing is said here -/
 structure Passes {U X : Type _} (P : Processor U X) (j : Nat) (x : Nat → X) (n : Nat) (p q : Around U) (s t : _root_.Sys.State) : Prop where
   before : ∀ (i : Nat), i < 0x12000000 → s.mem i = p.real (_root_.Sys.real s.mem + i)
   steps : many P (_root_.Sys.real s.mem + Sys.TAB j) x n p = some q
@@ -30,7 +30,7 @@ theorem obeys (k : Keeps P) {j c' : Nat} (hj : j < 4) {x : Nat → X} {n : Nat} 
     refine any_safe (p := Sys.pl (_root_.Sys.real s.mem) (Sys.n8 s.mem (Sys.CEL + 56)) j) hs hg k (h.loaded hj R) h.steps _ ?_
     unfold Writable Sys.pl; dsimp only; omega
   · exact h.beyond i (by omega)
-/-- **two runs in ring 3 with the same memory of the sandbox go the same way**, whatever else is in the two machines (also the firmware's memory, where blocks may lie that nobody may read): record 9 keeps to `Twin` of proofs/Blind.lean. Assumed: ring.S makes the state from the context (`load`) and the context from the state (`save`), the same way in both; and what comes from outside (`x`: the time, random numbers, when an interrupt comes: `n`) is the same in both -/
+/-- **two runs in ring 3 with the same memory of the sandbox go the same way**, whatever else is in the two machines (also the firmware's memory, where blocks may lie that nobody may read): record 9 keeps to `Twin` of proofs/Blind.lean. Assumed: around.S makes the state from the context (`load`) and the context from the state (`save`), the same way in both; and what comes from outside (`x`: the time, random numbers, when an interrupt comes: `n`) is the same in both -/
 theorem twins (k : Keeps P) {j c' : Nat} (hj : j < 4) {x : Nat → X} {n : Nat} {p p' q q' : Around U} {s s' t t' : _root_.Sys.State} (load : (Nat → UInt8) → U) (save : U → Nat → UInt8) (h : Passes P j x n p q s t) (h' : Passes P j x n p' q' s' t')
     (into : p.user = load fun i => s.mem (Sys.PRC j + i)) (into' : p'.user = load fun i => s'.mem (Sys.PRC j + i))
     (out : ∀ (i : Nat), i < 1024 → t.mem (Sys.PRC j + i) = save q.user i) (out' : ∀ (i : Nat), i < 1024 → t'.mem (Sys.PRC j + i) = save q'.user i) : Sys.Twin 9 (Sys.PRC j) (Sys.TAB j) c' s s' t t' := by

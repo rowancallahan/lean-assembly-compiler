@@ -100,11 +100,13 @@ theorem act_sysenter (c : rg t.others 1 = 0x174) (d : rg t.others 2 = 0) (a : rg
   show (writeMsr _ _ t).state.map _ = _; rw [c, d, a, show (0x174 : UInt64).toNat % 2 ^ 32 = 0x174 by decide, show (0 : UInt64).toNat % 2 ^ 32 * 2 ^ 32 + (0 : UInt64).toNat % 2 ^ 32 = 0 by decide]; rfl
 theorem act_cr4 (a : rg t.others 0 = 0x24) (h : bit 12 t.rights.cr4 = false) : act t .cr4 = some (State.on { t with rights := { t.rights with cr4 := 0x24 } } 3) := by
   show (setCr4 _ t).state.map _ = _; rw [a, show (0x24 : UInt64).toNat = 0x24 by decide]; unfold setCr4; rw [h, if_neg (by decide), if_neg (by decide), if_neg (by decide)]; rfl
-theorem act_guards (a : rg t.others 0 = 0x300024) (h : t.rights.cr4 = 0x24) : act t .cr4 = some (State.on { t with rights := { t.rights with cr4 := 0x300024 } } 3) := by
-  show (setCr4 _ t).state.map _ = _; rw [a, show (0x300024 : UInt64).toNat = 0x300024 by decide]; unfold setCr4; rw [h, if_neg (by decide), if_neg (by decide), if_neg (by decide)]; rfl
-theorem act_cr0 (a : rg t.others 0 = 0x80010035) : act t .cr0 = some (State.on { t with rights := { t.rights with cr0 := 0x80010035 } } 3) := by
-  show (setCr0 _ t).state.map _ = _; rw [a, show (0x80010035 : UInt64).toNat = 0x80010035 by decide]; unfold setCr0; rw [if_neg (by decide), if_neg, if_neg (by decide)]; rfl
-  rw [show bit 31 0x80010035 = true by decide, show bit 0 0x80010035 = true by decide, show bit 29 0x80010035 = false by decide, show bit 16 0x80010035 = true by decide]; simp
+theorem cr4_all : ∀ x ∈ cr4s, (x < 2 ^ 32) ∧ (bit 5 x = true) ∧ (bit 12 x = false) ∧ (bits 12 6 x = 0) ∧ (bit 19 x = false) ∧ (x < 2 ^ 22) := by decide +kernel
+theorem act_guards {x : Nat} (a : (rg t.others 0).toNat = x) (ok : x ∈ cr4s) (h : t.rights.cr4 = 0x24) : act t .cr4 = some (State.on { t with rights := { t.rights with cr4 := x } } 3) := by
+  obtain ⟨g1, g2, g3, g4, g5, g6⟩ := cr4_all x ok
+  show (setCr4 _ t).state.map _ = _; rw [a]; unfold setCr4; rw [h, if_neg (by omega), if_neg (by rw [g2, g3]; decide), if_neg (by rw [g4, g5]; simp; omega)]; rfl
+theorem act_cr0 (a : rg t.others 0 = 0x80010033) : act t .cr0 = some (State.on { t with rights := { t.rights with cr0 := 0x80010033 } } 3) := by
+  show (setCr0 _ t).state.map _ = _; rw [a, show (0x80010033 : UInt64).toNat = 0x80010033 by decide]; unfold setCr0; rw [if_neg (by decide), if_neg, if_neg (by decide)]; rfl
+  rw [show bit 31 0x80010033 = true by decide, show bit 0 0x80010033 = true by decide, show bit 29 0x80010033 = false by decide, show bit 16 0x80010033 = true by decide]; simp
 theorem act_cr3 {x : Nat} (a : (rg t.others 0).toNat = x) (h1 : x < 2 ^ t.rights.phys) (h2 : x % 4096 = 0) (h3 : t.rights.cr4 = 0x24) (h4 : t.rights.phys ≤ 52) : act t .cr3 = some (State.on { t with rights := { t.rights with cr3 := x } } 3) := by
   show (setCr3 _ t).state.map _ = _; rw [a]; unfold setCr3; rw [if_neg (by omega), h3, h2, show bit 7 0x24 = false by decide, show bit 17 0x24 = false by decide, if_neg (by simp; omega)]; rfl
 theorem act_lldt (a : rg t.others 0 = 0) : act t .lldt = some (State.on { t with rights := { t.rights with ldt := 0 } } 3) := by
@@ -156,11 +158,11 @@ structure Marked (p : Box.Places) (w : Gat.Ways) (m0 m : Mem) : Prop where
   gates : Gates w m
   same : ∀ (q : Nat), (q < p.tables ∨ p.tables + 16384 ≤ q) → (q < w.gdt + 8 ∨ w.gdt + 40 ≤ q) → m q = m0 q
 /-- the registers that count from here on -/
-def Kept3 (p : Box.Places) (w : Gat.Ways) (x : Nat) (g : Nat → UInt64) : Prop := ((g 7).toNat = p.tables + 16384) ∧ ((g 3).toNat = x) ∧ ((g 13).toNat = w.stack - 176)
+def Kept3 (p : Box.Places) (w : Gat.Ways) (x c4 : Nat) (g : Nat → UInt64) : Prop := ((g 7).toNat = p.tables + 16384) ∧ ((g 3).toNat = x) ∧ ((g 13).toNat = w.stack - 176) ∧ ((g 14).toNat = c4)
 /-- `cli` and the marks -/
 theorem first_part (F : Fits phys p w) {x : Nat} (P : Placed p w x) {s : State MachineData} (Fw : Firmware phys (early p w x) s) (L : Laid p w x s.mem) (ip : s.at'.rip = w.stubs + 0x108F)
     (di : (rg s.others 7).toNat = p.tables) (si : (rg s.others 6).toNat = w.gdt) (bx : (rg s.others 3).toNat = x) (r13 : (rg s.others 13).toNat = w.stack - 176) (hsp : s.at'.rsp < 2 ^ 64) :
-    Comes (ours' w.stubs) Low s fun t => ∃ (m : Mem) (g : Nat → UInt64), (Sit w.stubs m s.rights 0x1123 s.at'.rsp g s.others t) ∧ (Marked p w s.mem m) ∧ (Sees (early p w x) w.stubs m s.rights.cr3) ∧ (Kept3 p w x g) := by
+    Comes (ours' w.stubs) Low s fun t => ∃ (m : Mem) (g : Nat → UInt64), (Sit w.stubs m s.rights 0x1123 s.at'.rsp g s.others t) ∧ (Marked p w s.mem m) ∧ (Sees (early p w x) w.stubs m s.rights.cr3) ∧ (Kept3 p w x (rg s.others 14).toNat g) := by
   obtain ⟨p1, p2, p3, p4⟩ := P.room; have lo := F.places.low; have al := F.places.aligned.1; obtain ⟨i1, i2, i3, i4, i5, i6, i7, i8, i9, i10⟩ := F.inside; have ph := F.phys; have ps := P.segments; have pp := P.pointers; have sk := F.stack; have lt := lo.1; have lb := lo.2.1
   have W1 : ∀ (a : Nat), ((w.stubs ≤ a ∧ a < w.stubs + 0x1200) ∨ (p.tables ≤ a ∧ a < p.tables + 16384) ∨ (w.gdt ≤ a ∧ a < w.gdt + 56) ∨ (x ≤ a ∧ a < x + 26)) → early p w x a = true := fun a h => decide_eq_true h
   have A0 : Lies (early p w x) w.stubs s.mem := ⟨by omega, fun o l h i hi => ⟨W1 _ (.inl (by have := way_end h; omega)), L.code o l h i hi⟩⟩
@@ -191,13 +193,13 @@ theorem first_part (F : Fits phys p w) {x : Nat} (P : Placed p w x) {s : State M
   have old : ∀ (k : Nat), k < 16 → k ≠ 4 → k ≠ 0 → k ≠ 1 → k ≠ 2 → k ≠ 7 → k ≠ 8 → rg t1.others k = rg s.others k := fun k h1 h2 h3 h4 h5 h6 h7 => (K.regs k h1 h2).trans ((q4 k h1 h3 h4 h5 h6 h7).trans ((dOf_other t0 h1 h2).trans (S0.regs k h1 h2)))
   have k3 : (rg t1.others 3).toNat = x := by rw [old 3 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact bx
   have k13 : (rg t1.others 13).toNat = w.stack - 176 := by rw [old 13 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact r13
-  exact .here S1.ring ⟨m1, _, S1, ⟨T1, G1, q7⟩, E1, k7, k3, k13⟩
+  exact .here S1.ring ⟨m1, _, S1, ⟨T1, G1, q7⟩, E1, k7, k3, k13, congrArg UInt64.toNat (old 14 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))⟩
 /-- the registers of `Rights` when our page tables count -/
-def once3 (p : Box.Places) (w : Gat.Ways) (r : Rights) : Rights := ⟨0x80010035, p.tables, 0x24, 0xD00, 0, w.gdt, 55, w.idt, 4095, r.tss, r.tssLast, r.ldt, r.dr7, r.phys⟩
+def once3 (p : Box.Places) (w : Gat.Ways) (r : Rights) : Rights := ⟨0x80010033, p.tables, 0x24, 0xD00, 0, w.gdt, 55, w.idt, 4095, r.tss, r.tssLast, r.ldt, r.dr7, r.phys⟩
 set_option maxHeartbeats 2000000
 /-- `lgdt` to `mov cr3` -/
-theorem second_part (F : Fits phys p w) {x : Nat} (P : Placed p w x) {m0 m1 : Mem} (L : Laid p w x m0) (M : Marked p w m0 m1) {r : Rights} (h : FirmwareRights phys r) {sp : Nat} (hsp : sp < 2 ^ 64) {g : Nat → UInt64} (E : Sees (early p w x) w.stubs m1 r.cr3) (k : Kept3 p w x g) {z : MachineData} {t1 : State MachineData} (S1 : Sit w.stubs m1 r 0x1123 sp g z t1) :
-    Comes (ours' w.stubs) Low t1 fun t => ∃ (g' : Nat → UInt64), (Sit w.stubs m1 (once3 p w r) 0x1184 sp g' z t) ∧ (g' 13 = g 13) := by
+theorem second_part (F : Fits phys p w) {x : Nat} (P : Placed p w x) {m0 m1 : Mem} (L : Laid p w x m0) (M : Marked p w m0 m1) {r : Rights} (h : FirmwareRights phys r) {sp : Nat} (hsp : sp < 2 ^ 64) {g : Nat → UInt64} (E : Sees (early p w x) w.stubs m1 r.cr3) {c4 : Nat} (k : Kept3 p w x c4 g) {z : MachineData} {t1 : State MachineData} (S1 : Sit w.stubs m1 r 0x1123 sp g z t1) :
+    Comes (ours' w.stubs) Low t1 fun t => ∃ (g' : Nat → UInt64), (Sit w.stubs m1 (once3 p w r) 0x1184 sp g' z t) ∧ (g' 13 = g 13) ∧ (g' 14 = g 14) := by
   obtain ⟨p1, p2, p3, p4⟩ := P.room; have lo := F.places.low; have al := F.places.aligned.1; obtain ⟨i1, i2, i3, i4, i5, i6, i7, i8, i9, i10⟩ := F.inside; have ph := F.phys; have ps := P.segments; have pp := P.pointers; have sk := F.stack; have lt := lo.1; have lb := lo.2.1
   have W1 : ∀ (a : Nat), ((w.stubs ≤ a ∧ a < w.stubs + 0x1200) ∨ (p.tables ≤ a ∧ a < p.tables + 16384) ∨ (w.gdt ≤ a ∧ a < w.gdt + 56) ∨ (x ≤ a ∧ a < x + 26)) → early p w x a = true := fun a h => decide_eq_true h
   have wm : ∀ (a : Nat), (a + 8 ≤ p.tables ∨ p.tables + 16384 ≤ a) → (a + 8 ≤ w.gdt + 8 ∨ w.gdt + 40 ≤ a) → word m1 a = word m0 a := fun a h1 h2 => word_congr fun i hi => M.same _ (by omega) (by omega)
@@ -219,24 +221,24 @@ theorem second_part (F : Fits phys p w) {x : Nat} (P : Placed p w x) {m0 m1 : Me
   -- cr4, cr0, cr3
   refine S10.num E hsp 0 (0x24) (show wayLines 0x1160 = some ([0x48, 0xB8] ++ le8 0x24) by decide +kernel) (fun _ => rfl) (by decide) fun t11 S11 => ?_
   refine S11.right E (show wayLines 0x116A = some [0x0F, 0x22, 0xE0] by decide +kernel) (fun _ => rfl) (x := .cr4) rfl (fun r => { r with cr4 := 0x24 }) (act_cr4 (by rw [S11.regs 0 (by decide) (by decide)]; rfl) (by rw [S11.rights]; exact h.cr4.1)) fun t12 S12 => ?_
-  refine S12.num E hsp 0 (0x80010035) (show wayLines 0x116D = some ([0x48, 0xB8] ++ le8 0x80010035) by decide +kernel) (fun _ => rfl) (by decide) fun t13 S13 => ?_
-  refine S13.right E (show wayLines 0x1177 = some [0x0F, 0x22, 0xC0] by decide +kernel) (fun _ => rfl) (x := .cr0) rfl (fun r => { r with cr0 := 0x80010035 }) (act_cr0 (by rw [S13.regs 0 (by decide) (by decide)]; rfl)) fun t14 S14 => ?_
+  refine S12.num E hsp 0 (0x80010033) (show wayLines 0x116D = some ([0x48, 0xB8] ++ le8 0x80010033) by decide +kernel) (fun _ => rfl) (by decide) fun t13 S13 => ?_
+  refine S13.right E (show wayLines 0x1177 = some [0x0F, 0x22, 0xC0] by decide +kernel) (fun _ => rfl) (x := .cr0) rfl (fun r => { r with cr0 := 0x80010033 }) (act_cr0 (by rw [S13.regs 0 (by decide) (by decide)]; rfl)) fun t14 S14 => ?_
   refine S14.lea E hsp 0 7 (-0x4000) (show wayLines 0x117A = some ([0x48, 0x8D, 0x87] ++ le4 (4294967296 - 0x4000)) by decide +kernel) (fun _ => (by rw [← back4000]; rfl)) (by decide) fun t15 S15 => ?_
   have c3 : (rg t15.others 0).toNat = p.tables := by
     rw [S15.regs 0 (by decide) (by decide)]; show (g 7 + (-0x4000 : Int64).toUInt64).toNat = _
     rw [UInt64.toNat_add, k.1, show ((-0x4000 : Int64).toUInt64).toNat = 2 ^ 64 - 16384 by decide]; omega
   refine S15.right E (show wayLines 0x1181 = some [0x0F, 0x22, 0xD8] by decide +kernel) (fun _ => rfl) (x := .cr3) rfl (fun r => { r with cr3 := p.tables }) (act_cr3 c3 (by rw [S15.rights]; show p.tables < 2 ^ r.phys; rw [h.phys]; omega) al (by rw [S15.rights]) (by rw [S15.rights]; show r.phys ≤ 52; rw [h.phys]; exact ph.1)) fun t16 S16 => ?_
-  exact .here S16.ring ⟨_, S16, rfl⟩
+  exact .here S16.ring ⟨_, S16, rfl, rfl⟩
 /-- and when all is done -/
-def once4 (p : Box.Places) (w : Gat.Ways) (phys : Nat) : Rights := ⟨0x80010035, p.tables, 0x300024, 0xD00, 0, w.gdt, 55, w.idt, 4095, w.tss, 103, 0, 0x400, phys⟩
-theorem back384i : x86Imm32 (.ofNat (4294967296 - 0x184)) (.ofNat ((4294967296 - 0x184) / 256)) (.ofNat ((4294967296 - 0x184) / 65536)) (.ofNat ((4294967296 - 0x184) / 16777216)) = -0x184 := by decide +kernel
-theorem dec_jmp384 (pc : Int64) : decode pc (0xE9 :: le4 (4294967296 - 0x184)) = some (dW (.jmp (.rel (.int64 (-0x184)))) 5) := by rw [← back384i]; rfl
-theorem back384 (base : Nat) : Int64.ofNat ((ours' base).base + (0x11BF + 5)) + -0x184 = Int64.ofNat ((ours' base).base + 0x1040) := by
-  show Int64.ofNat (base + (0x11BF + 5)) + -0x184 = Int64.ofNat (base + 0x1040)
-  rw [show base + (0x11BF + 5) = base + 0x1040 + 0x184 by omega, Int64.ofNat_add, show Int64.ofNat 0x184 = 0x184 from rfl, Int64.add_assoc, show (0x184 : Int64) + -0x184 = 0 by decide, Int64.add_zero]
+def once4 (p : Box.Places) (w : Gat.Ways) (phys c4 : Nat) : Rights := ⟨0x80010033, p.tables, c4, 0xD00, 0, w.gdt, 55, w.idt, 4095, w.tss, 103, 0, 0x400, phys⟩
+theorem back381i : x86Imm32 (.ofNat (4294967296 - 0x181)) (.ofNat ((4294967296 - 0x181) / 256)) (.ofNat ((4294967296 - 0x181) / 65536)) (.ofNat ((4294967296 - 0x181) / 16777216)) = -0x181 := by decide +kernel
+theorem dec_jmp381 (pc : Int64) : decode pc (0xE9 :: le4 (4294967296 - 0x181)) = some (dW (.jmp (.rel (.int64 (-0x181)))) 5) := by rw [← back381i]; rfl
+theorem back381 (base : Nat) : Int64.ofNat ((ours' base).base + (0x11BC + 5)) + -0x181 = Int64.ofNat ((ours' base).base + 0x1040) := by
+  show Int64.ofNat (base + (0x11BC + 5)) + -0x181 = Int64.ofNat (base + 0x1040)
+  rw [show base + (0x11BC + 5) = base + 0x1040 + 0x181 by omega, Int64.ofNat_add, show Int64.ofNat 0x181 = 0x181 from rfl, Int64.add_assoc, show (0x181 : Int64) + -0x181 = 0 by decide, Int64.add_zero]
 /-- the second `mov cr4` to the `jmp` to `load` -/
-theorem third_part (F : Fits phys p w) {x : Nat} (P : Placed p w x) {m0 m1 : Mem} (code : ∀ (o : Nat) (l : List UInt8), wayLines o = some l → ∀ (i : Nat) (h : i < l.length), m0 (w.stubs + o + i) = l[i]) (lg : Gat.Loaded w m0) (M : Marked p w m0 m1) {r : Rights} (h : bit 13 r.dr7 = false) (hp : r.phys = phys) {sp : Nat} (hsp : sp < 2 ^ 64) {g : Nat → UInt64} {z : MachineData} {t14 : State MachineData} (S14 : Sit w.stubs m1 (once3 p w r) 0x1184 sp g z t14) :
-    Comes (ours' w.stubs) Low t14 fun t => ∃ (m2 : Mem) (g' : Nat → UInt64), (Sit w.stubs m2 (once4 p w phys) 0x1040 sp g' z t) ∧ (Tables p m2) ∧ (Gates w m2) ∧ (∀ (q : Nat), (q < p.tables ∨ p.tables + 16384 ≤ q) → (q < w.gdt + 8 ∨ w.gdt + 48 ≤ q) → m2 q = m0 q) ∧ (g' 7 = g 13) := by
+theorem third_part (F : Fits phys p w) {x : Nat} (P : Placed p w x) {m0 m1 : Mem} (code : ∀ (o : Nat) (l : List UInt8), wayLines o = some l → ∀ (i : Nat) (h : i < l.length), m0 (w.stubs + o + i) = l[i]) (lg : Gat.Loaded w m0) (M : Marked p w m0 m1) {r : Rights} (h : bit 13 r.dr7 = false) (hp : r.phys = phys) {sp : Nat} (hsp : sp < 2 ^ 64) {g : Nat → UInt64} {z : MachineData} {t14 : State MachineData} (S14 : Sit w.stubs m1 (once3 p w r) 0x1184 sp g z t14) {c4 : Nat} (k4 : (g 14).toNat = c4) (ok4 : c4 ∈ cr4s) :
+    Comes (ours' w.stubs) Low t14 fun t => ∃ (m2 : Mem) (g' : Nat → UInt64), (Sit w.stubs m2 (once4 p w phys c4) 0x1040 sp g' z t) ∧ (Tables p m2) ∧ (Gates w m2) ∧ (∀ (q : Nat), (q < p.tables ∨ p.tables + 16384 ≤ q) → (q < w.gdt + 8 ∨ w.gdt + 48 ≤ q) → m2 q = m0 q) ∧ (g' 7 = g 13) := by
   subst hp
   obtain ⟨p1, p2, p3, p4⟩ := P.room; have lo := F.places.low; have al := F.places.aligned.1; obtain ⟨i1, i2, i3, i4, i5, i6, i7, i8, i9, i10⟩ := F.inside; have ps := P.segments; have pp := P.pointers; have sk := F.stack; have lt := lo.1; have lb := lo.2.1
   have wm : ∀ (a : Nat), (a + 8 ≤ p.tables ∨ p.tables + 16384 ≤ a) → (a + 8 ≤ w.gdt + 8 ∨ w.gdt + 40 ≤ a) → word m1 a = word m0 a := fun a h1 h2 => word_congr fun i hi => M.same _ (by omega) (by omega)
@@ -246,11 +248,11 @@ theorem third_part (F : Fits phys p w) {x : Nat} (P : Placed p w x) {m0 m1 : Mem
   have hB : ∀ (a : Nat), B a = true → (p.boss ≤ a) ∧ (a < p.boss + 2097152) := fun a h => of_decide_eq_true h
   have LB : ∀ {m : Mem}, (∀ (q : Nat), w.stubs ≤ q → q < w.stubs + 0x1200 → m q = m0 q) → Lies B w.stubs m := fun h => ⟨by omega, fun o l e i hi => ⟨decide_eq_true (by have := way_end e; omega), by have := way_end e; rw [h _ (by omega) (by omega)]; exact code o l e i hi⟩⟩
   have E2 : Sees B w.stubs m1 p.tables := sees M.tables hB (LB fun q h1 h2 => M.same q (by omega) (by omega))
-  -- SMEP, SMAP
-  refine S14.num E2 hsp 0 (0x300024) (show wayLines 0x1184 = some ([0x48, 0xB8] ++ le8 0x300024) by decide +kernel) (fun _ => rfl) (by decide) fun t15 S15 => ?_
-  refine S15.right E2 (show wayLines 0x118E = some [0x0F, 0x22, 0xE0] by decide +kernel) (fun _ => rfl) (x := .cr4) rfl (fun r => { r with cr4 := 0x300024 }) (act_guards (by rw [S15.regs 0 (by decide) (by decide)]; rfl) (by rw [S15.rights]; rfl)) fun t16 S16 => ?_
+  -- cr4 as it stays
+  refine S14.lea E2 hsp 0 14 (0) (show wayLines 0x1184 = some ([0x49, 0x8D, 0x86] ++ le4 0) by decide +kernel) (fun _ => rfl) (by decide) fun t15 S15 => ?_
+  refine S15.right E2 (show wayLines 0x118B = some [0x0F, 0x22, 0xE0] by decide +kernel) (fun _ => rfl) (x := .cr4) rfl (fun r => { r with cr4 := c4 }) (act_guards (by rw [S15.regs 0 (by decide) (by decide)]; show (g 14 + (0 : Int64).toUInt64).toNat = c4; rw [show (0 : Int64).toUInt64 = 0 from rfl, UInt64.add_zero]; exact k4) ok4 (by rw [S15.rights]; rfl)) fun t16 S16 => ?_
   -- the task state
-  refine S16.num E2 hsp 0 (0x28) (show wayLines 0x1191 = some ([0x48, 0xB8] ++ le8 0x28) by decide +kernel) (fun _ => rfl) (by decide) fun t17 S17 => ?_
+  refine S16.num E2 hsp 0 (0x28) (show wayLines 0x118E = some ([0x48, 0xB8] ++ le8 0x28) by decide +kernel) (fun _ => rfl) (by decide) fun t17 S17 => ?_
   obtain ⟨m2, a2, far2⟩ := act_task (t := t17) (W := B) (a := w.gdt + 40) (T := w.tss) (by rw [S17.mem, S17.rights]; exact E2.ident) (fun i hi => decide_eq_true (by omega)) (by rw [S17.regs 0 (by decide) (by decide)]; rfl) (by rw [S17.rights]; exact ⟨rfl, rfl⟩) (by omega)
     (by rw [S17.mem, wm _ (by omega) (by omega)]; exact Gat.seg_word F.small.2 lg 5 (by decide)) (by rw [S17.mem, wm _ (by omega) (by omega)]; exact Gat.seg_word F.small.2 lg 6 (by decide))
   rw [S17.mem] at far2
@@ -260,34 +262,34 @@ theorem third_part (F : Fits phys p w) {x : Nat} (P : Placed p w x) {m0 m1 : Mem
     exact ⟨m', h1, fun i g1 g2 => (word_congr fun j hj => far2 _ (by omega)).trans (h2 i g1 g2), fun k hk => (far2 _ (by omega)).trans (h3 k hk), fun k hk => (far2 _ (by omega)).trans (h4 k hk)⟩
   have M2 : ∀ (q : Nat), (q < p.tables ∨ p.tables + 16384 ≤ q) → (q < w.gdt + 8 ∨ w.gdt + 48 ≤ q) → m2 q = m0 q := fun q h1 h2 => (far2 q (by omega)).trans (M.same q h1 (by omega))
   have E3 : Sees B w.stubs m2 p.tables := sees T2 hB (LB fun q h1 h2 => M2 q (by omega) (by omega))
-  refine S17.special E2 (show wayLines 0x119B = some [0x0F, 0x00, 0xD8] by decide +kernel) (fun _ => rfl) (x := .ltr) rfl a2 fun t18 S18 => ?_
+  refine S17.special E2 (show wayLines 0x1198 = some [0x0F, 0x00, 0xD8] by decide +kernel) (fun _ => rfl) (x := .ltr) rfl a2 fun t18 S18 => ?_
   rw [S17.rights] at S18
   -- ldt, dr7
-  refine S18.num E3 hsp 0 (0) (show wayLines 0x119E = some ([0x48, 0xB8] ++ le8 0) by decide +kernel) (fun _ => rfl) (by decide) fun t19 S19 => ?_
-  refine S19.right E3 (show wayLines 0x11A8 = some [0x0F, 0x00, 0xD0] by decide +kernel) (fun _ => rfl) (x := .lldt) rfl (fun r => { r with ldt := 0 }) (act_lldt (by rw [S19.regs 0 (by decide) (by decide)]; rfl)) fun t20 S20 => ?_
-  refine S20.num E3 hsp 0 (0x400) (show wayLines 0x11AB = some ([0x48, 0xB8] ++ le8 0x400) by decide +kernel) (fun _ => rfl) (by decide) fun t21 S21 => ?_
-  refine S21.right E3 (show wayLines 0x11B5 = some [0x0F, 0x23, 0xF8] by decide +kernel) (fun _ => rfl) (x := .dr7) rfl (fun r => { r with dr7 := 0x400 }) (act_dr7 (by rw [S21.regs 0 (by decide) (by decide)]; rfl) (by rw [S21.rights]; exact h)) fun t22 S22 => ?_
+  refine S18.num E3 hsp 0 (0) (show wayLines 0x119B = some ([0x48, 0xB8] ++ le8 0) by decide +kernel) (fun _ => rfl) (by decide) fun t19 S19 => ?_
+  refine S19.right E3 (show wayLines 0x11A5 = some [0x0F, 0x00, 0xD0] by decide +kernel) (fun _ => rfl) (x := .lldt) rfl (fun r => { r with ldt := 0 }) (act_lldt (by rw [S19.regs 0 (by decide) (by decide)]; rfl)) fun t20 S20 => ?_
+  refine S20.num E3 hsp 0 (0x400) (show wayLines 0x11A8 = some ([0x48, 0xB8] ++ le8 0x400) by decide +kernel) (fun _ => rfl) (by decide) fun t21 S21 => ?_
+  refine S21.right E3 (show wayLines 0x11B2 = some [0x0F, 0x23, 0xF8] by decide +kernel) (fun _ => rfl) (x := .dr7) rfl (fun r => { r with dr7 := 0x400 }) (act_dr7 (by rw [S21.regs 0 (by decide) (by decide)]; rfl) (by rw [S21.rights]; exact h)) fun t22 S22 => ?_
   -- on to `load`
-  refine S22.lea E3 hsp 7 13 (0) (show wayLines 0x11B8 = some ([0x49, 0x8D, 0xBD] ++ le4 0) by decide +kernel) (fun _ => rfl) (by decide) fun t23 S23 => ?_
-  have jm : wayLines 0x11BF = some (0xE9 :: le4 (4294967296 - 0x184)) := by decide +kernel
-  refine S23.kraken E3 ⟨by show w.stubs + 0x11BF < _; omega, hsp⟩ (o' := 0x1040) (by omega) (fun c => ⟨_, f_jmp (o' := 0x1040) (E3.code.next jm) (dec_jmp384 _) (back384 _), rfl, fun k h1 h2 => (dOf_other t23 h1 h2).trans (S23.regs k h1 h2)⟩) fun t24 S24 => ?_
+  refine S22.lea E3 hsp 7 13 (0) (show wayLines 0x11B5 = some ([0x49, 0x8D, 0xBD] ++ le4 0) by decide +kernel) (fun _ => rfl) (by decide) fun t23 S23 => ?_
+  have jm : wayLines 0x11BC = some (0xE9 :: le4 (4294967296 - 0x181)) := by decide +kernel
+  refine S23.kraken E3 ⟨by show w.stubs + 0x11BC < _; omega, hsp⟩ (o' := 0x1040) (by omega) (fun c => ⟨_, f_jmp (o' := 0x1040) (E3.code.next jm) (dec_jmp381 _) (back381 _), rfl, fun k h1 h2 => (dOf_other t23 h1 h2).trans (S23.regs k h1 h2)⟩) fun t24 S24 => ?_
   exact .here S24.ring ⟨m2, _, S24, T2, G2, M2, by show (g 13 + (0 : Int64).toUInt64) = g 13; exact UInt64.add_zero _⟩
 /-- **from "our code gets control" to "the first program runs in ring 3"**: all 28 instructions of `once` and the marks, then `load`, then `iretq` (state `v`). The program has the registers that lay on the stack; and `v` is a state from which `up_way`, `round_trip` and `stop_outside` go on (`Good`, `Ready`) -/
 theorem start_way (F : Fits phys p w) {x : Nat} (P : Placed p w x) {s : State MachineData} (Fw : Firmware phys (early p w x) s) (L : Laid p w x s.mem) (ip : s.at'.rip = w.stubs + 0x108F)
-    (di : (rg s.others 7).toNat = p.tables) (si : (rg s.others 6).toNat = w.gdt) (bx : (rg s.others 3).toNat = x) (r13 : (rg s.others 13).toNat = w.stack - 176) (sp : (w.stack - 176 ≤ s.at'.rsp) ∧ (s.at'.rsp ≤ w.stack - 40) ∧ ((w.stack - 40 - s.at'.rsp) % 8 = 0))
+    (di : (rg s.others 7).toNat = p.tables) (si : (rg s.others 6).toNat = w.gdt) (bx : (rg s.others 3).toNat = x) (r13 : (rg s.others 13).toNat = w.stack - 176) (r14 : (rg s.others 14).toNat ∈ cr4s) (sp : (w.stack - 176 ≤ s.at'.rsp) ∧ (s.at'.rsp ≤ w.stack - 40) ∧ ((w.stack - 40 - s.at'.rsp) % 8 = 0))
     {f : Frame} {regs : Nat → UInt64} {n : Nat} {code : Option Nat} (St : Stopped w.stack s.mem f regs n code) (hc : f.cs = 0x23) (hs : f.ss = 0x1B) (hp : plain f = true) (hf : loaded f.flags = f.flags) :
     Comes (ours' w.stubs) Low s fun u => ∃ (v : State MachineData), (∀ (c : Choice), step (ours' w.stubs) c u = some v) ∧ (v.at' = f) ∧ (v.ring = 3) ∧ (∀ (i : Nat), i < 16 → i ≠ 4 → rg v.others i = regs i) ∧ (v.segs = ⟨data3, data3, data3, data3⟩) ∧ (v.others.zmms = s.others.zmms) ∧
       (Good (ours phys p w) v) ∧ (Ready (small w) (ours phys p w) v) ∧ (∀ (q : Nat), (q < p.tables ∨ p.tables + 16384 ≤ q) → (q < w.gdt + 8 ∨ w.gdt + 48 ≤ q) → v.mem q = s.mem q) := by
   obtain ⟨p1, p2, p3, p4⟩ := P.room; have lo := F.places.low; have al := F.places.aligned.1; obtain ⟨i1, i2, i3, i4, i5, i6, i7, i8, i9, i10⟩ := F.inside; have ph := F.phys; have ps := P.segments; have pp := P.pointers; have sk := F.stack; have lt := lo.1; have lb := lo.2.1
   have hsp : s.at'.rsp < 2 ^ 64 := by omega
-  refine (first_part F P Fw L ip di si bx r13 hsp).after fun t1 ⟨m1, g1, S1, M1, E1, k1⟩ => (second_part F P L M1 Fw.rights hsp E1 k1 S1).after fun t2 ⟨g2, S2, k2⟩ => (third_part F P L.code L.gates M1 Fw.rights.dr7 Fw.rights.phys hsp S2).after fun t ⟨m, g, S3, T, G, same, k3⟩ => ?_
+  refine (first_part F P Fw L ip di si bx r13 hsp).after fun t1 ⟨m1, g1, S1, M1, E1, k1⟩ => (second_part F P L M1 Fw.rights hsp E1 k1 S1).after fun t2 ⟨g2, S2, k2, k4⟩ => (third_part F P L.code L.gates M1 Fw.rights.dr7 Fw.rights.phys hsp S2 (by rw [k4]; exact k1.2.2.2) r14).after fun t ⟨m, g, S3, T, G, same, k3⟩ => ?_
   have ap : ∀ (q : Nat), w.stack - 224 ≤ q → q < w.stack → m q = s.mem q := fun q h1 h2 => same q (by omega) (by have := P.stack q h1 h2; omega)
-  obtain ⟨Go, Re⟩ := tool_ready F (s := t) (by rw [S3.mem]; exact T) (by rw [S3.mem]; exact G) (by rw [S3.rights]; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩) (fun o l e i hi => by have := way_end e; rw [S3.mem, same _ (by omega) (by omega)]; exact L.code o l e i hi) ⟨p1, p2, p3⟩ P.stack
+  obtain ⟨Go, Re⟩ := tool_ready F (s := t) (by rw [S3.mem]; exact T) (by rw [S3.mem]; exact G) (by rw [S3.rights]; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, r14, rfl, rfl, rfl, rfl, rfl⟩) (fun o l e i hi => by have := way_end e; rw [S3.mem, same _ (by omega) (by omega)]; exact L.code o l e i hi) ⟨p1, p2, p3⟩ P.stack
   have M : Moment (small w) (ours phys p w) t := ⟨Go, Re, S3.ring, S3.off, S3.nt, by rw [S3.rsp]; exact sp.1, by rw [S3.rsp]; exact sp.2.1, by rw [S3.rsp]; exact sp.2.2⟩
   have wd : ∀ (k : Nat), 8 ≤ k → k ≤ 176 → word t.mem (w.stack - k) = word s.mem (w.stack - k) := fun k h1 h2 => by rw [S3.mem]; exact word_congr fun j hj => ap _ (by omega) (by omega)
   have St' : Stopped w.stack t.mem f regs n code := ⟨(wd _ (by decide) (by decide)).trans St.ss, (wd _ (by decide) (by decide)).trans St.rsp, (wd _ (by decide) (by decide)).trans St.flags, (wd _ (by decide) (by decide)).trans St.cs, (wd _ (by decide) (by decide)).trans St.rip, (wd _ (by decide) (by decide)).trans St.code, (wd _ (by decide) (by decide)).trans St.number,
     fun i hi => by rw [S3.mem]; exact (read_congr fun j hj => ap _ (by omega) (by omega)).trans (St.regs i hi)⟩
-  refine (down_way (o := ours phys p w) M S3.rip (by rw [S3.regs 7 (by decide) (by decide), k3, k2]; exact k1.2.2) St' hc hs hp hf).wide (fun _ h => h.ring) fun u ⟨_, v, h1, h2, h3, h4, h5, h6, h7⟩ => ?_
+  refine (down_way (o := ours phys p w) M S3.rip (by rw [S3.regs 7 (by decide) (by decide), k3, k2]; exact k1.2.2.1) St' hc hs hp hf).wide (fun _ h => h.ring) fun u ⟨_, v, h1, h2, h3, h4, h5, h6, h7⟩ => ?_
   have K := M.keep (t := v) h6 fun q _ => congrFun h7 q
   exact ⟨v, h1, h2, by show v.at'.cs % 4 = 3; rw [h2, hc], h3, h5, h4.trans S3.zmms, K.1, K.2, fun q g1 g2 => by rw [h7, S3.mem]; exact same q g1 g2⟩
 end

@@ -78,7 +78,7 @@ section
 variable (comp : Nat → CompiledA)
 /-- the program `k` lies `k` MiB behind the first one. (sandbox/base.lean packs them closer; the table says where they are) -/
 def spot (k : Nat) : Nat := Code.PROGRAMS + 0x100000 * k
-@[reducible] noncomputable def six : Progs := let q := Classical.choice progs_there; ⟨fun k => UInt64.ofNat (spot k), q.sem, q.sys, q.tables, q.gates, q.words, q.fat⟩
+@[reducible] def six : Progs := ⟨fun k => UInt64.ofNat (spot k), sixGive, fun x => (six_give x).1, fun x => (six_give x).2.1, fun x => (six_give x).2.2.2.2.1, fun x => (six_give x).2.2.2.2.2, fun x => (six_give x).2.2.1, fun x => (six_give x).2.2.2.1⟩
 def codeOf (x : UInt64) : Option UInt8 :=
   if x.toNat < START then none else if x.toNat < Code.PROGRAMS then (bytesOf all)[x.toNat - START]? else
   if (x.toNat - Code.PROGRAMS) / 0x100000 < 6 then (comp ((x.toNat - Code.PROGRAMS) / 0x100000)).code[(x.toNat - Code.PROGRAMS) % 0x100000]? else none

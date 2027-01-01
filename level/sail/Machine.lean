@@ -16,7 +16,7 @@ def memory (q : BitVec 64) : BitVec 8 := (words (q.toNat / 8 * 8)).extractLsb' (
 def data : SegDescCache := descOf 0x00CFF3000000FFFF#64
 /-- the registers that count; all others are as in `s` -/
 def St.ours (s : St) : St :=
-  let a := (((({ s with mem := memory }.set .ept_active false).set .a20_enabled true).set .in_vmx_non_root false).set .CR0 0x80010035#64).set .EFER 0xD00#64
+  let a := (((({ s with mem := memory }.set .ept_active false).set .a20_enabled true).set .in_vmx_non_root false).set .CR0 0x80010033#64).set .EFER 0xD00#64
   let b := ((((a.set .CR4 0x24#64).set .CR3 0x1000#64).set .cur_mode .LongMode).set .locked_insn false).set .has_page1gb true
   let c := ((((b.set .ptc []).set .DR7 0x400#64).set .cur_cpl (0 : Nat)).set .NT 0#1).set .GPR (Vector.replicate 16 0x4000#64)
   (((c.set .GDTR_base 0x3000#64).set .GDTR_limit 0x27#16).set .SegReg (Vector.replicate 6 0x1B#16)).set .SegCache (Vector.replicate 6 data)

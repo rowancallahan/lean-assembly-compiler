@@ -204,7 +204,7 @@ def left():      # what a command leaves behind: the memory of the system at the
                 if b.count(0, lo, hi) != hi - lo: bad.append((line, "not zero", hex(lo)))
             d = [i for p in range(0x200000, 0x12000000, 4096) if a[p:p + 4096] != b[p:p + 4096] for i in range(p, p + 4096) if a[i] != b[i] and not (0x1200010 <= i < 0x1200018 or 0x1200020 <= i < 0x1200028)]      # the last key, and the state before
             if d: bad.append((line, len(d), [hex(i) for i in d[:4]]))
-            c = save(W_ - 0xE000000, 0xE000000); e = save(int.from_bytes(b[0x1200038:0x1200040], "little"), 0x200000)      # what base.lean and ring.S keep for themselves: the window below the memory of `sys`, and BOSS (cell 7)
+            c = save(W_ - 0xE000000, 0xE000000); e = save(int.from_bytes(b[0x1200038:0x1200040], "little"), 0x200000)      # what base.lean and around.S keep for themselves: the window below the memory of `sys`, and BOSS (cell 7)
             for name, z in (("the window", c), ("BOSS", e)):
                 for what in (LINE.encode(), LINE.encode("utf-16le"), LINE.upper().encode(), MARK):
                     if (p := z.find(what)) >= 0: bad.append((line, f"left in {name}", hex(p), what))
@@ -230,7 +230,8 @@ def hardware(what):      # an NMI, or an error of the hardware, while a program 
     img = f"{O}/hard{what[:3]}.img"; disk.make(img, f"{O}/sandbox.efi", {"LOOP": open(f"{O}/s/p_loop_", "rb").read()}); m = Machine(img, may_stop=True, cpu="max,family=6,model=94"); bad = []
     try:
         m.until("\n$ "); m.send("loop"); m.until("loop"); m.send("\r"); m.read(1.5); m.monitor(what); m.read(12)
-        if m.text.strip() != "STOP" and not (f"!!!! X64 Exception Type - {'02' if what == 'nmi' else '12'}" in m.text and "$ " not in m.text): bad.append(m.text[-900:])      # it may also come while the firmware has its clock interrupt: then its own handler stops the machine
+        r = m.monitor("info registers"); rip = int(r.split("RIP=")[1].split()[0], 16); n = {"nmi": 2, "mce": 18}[what[:3]]; stands = "HLT=1" in r and "CPL=0" in r and (rip % 0x200000 - 0x4000) // 16 == n      # way.S: piece n halts, with interrupts off, and says nothing: it must not touch the stack
+        if not (m.text.strip() == "" and stands) and not (f"!!!! X64 Exception Type - {'02' if what == 'nmi' else '12'}" in m.text and "$ " not in m.text): bad.append(m.text[-900:])      # it may also come while the firmware has its clock interrupt: then its own handler stops the machine
     except AssertionError as e: bad.append(str(e)[-300:])
     finally: m.stop()
     return f"{'BAD ' if bad else 'ok  '} {what[:3]} while a program runs: the machine stops {bad or ''}"

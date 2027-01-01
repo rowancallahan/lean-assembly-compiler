@@ -42,7 +42,7 @@ def main():
         g = Gdb(f"{t}/gdb"); g.ask(b"?"); r = g.ask(b"Z1,%x,1" % (START + loop_())); assert r == b"OK", r
         ram = np.memmap(f"{t}/ram", np.uint8, "r"); D = [np.memmap(f, np.uint8, "r") for f in (img, img2)]; r = g.ask(b"c"); assert r[:1] in b"TS", r
         add = g.read8(START + V + 16); base = (START + add) % 2 ** 64; w = ram[base + W:base + W + SIZE]; now = w.view(np.uint64); s = np.array(w); old = s.view(np.uint64); d0 = [np.array(d) for d in D]; u8 = lambda a: int.from_bytes(w[a:a + 8].tobytes(), "little"); own = lambda a: int.from_bytes(ram[base + a:base + a + 8].tobytes(), "little"); at_boss = lambda: u8(CEL + 56) or own(V + 112)
-        def doors(): z = bytearray(ram[at_boss() + 0x8000:at_boss() + 0xA000].tobytes()); z[0x2D] &= 0xFD; z[0x0D] &= 0xFE; z[0x15] &= 0xFE; z[0x1D] &= 0xFE; z[0x25] &= 0xFE; return bytes(z)      # segments, task state and gates, without the marks of the processor: `busy` at the task state, `accessed` at the four segments (Intel SDM 3A, 3.4.5.1, 9.2.2)
+        doors = lambda: ram[at_boss() + 0x8000:at_boss() + 0xA000].tobytes()      # segments, task state and gates, as they are: the marks that the processor makes there (Intel SDM 3A, 3.4.5.1, 9.2.2) are taken out again by around.S
         gates = doors()
         mine = ram[base:base + W].view(np.uint64); was = np.array(mine); places = collections.defaultdict(set)      # the base's own memory: code, tables, numbers, buffer, the memory of nano's programs
         while True:

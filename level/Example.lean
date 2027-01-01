@@ -14,7 +14,7 @@ def memory (l : List (Nat × Nat)) : Mem := fun q =>
   let a := q / 8 * 8
   UInt8.ofNat (((l ++ words).lookup a).getD (if 0x1000 ≤ a ∧ a < 0x2000 ∧ a % 16 = 0 then gateWord (0x4000 + (a - 0x1000)) (if a = 0x1800 then 0xEE else 0x8E) else 0) / 256 ^ (q % 8))
 def example' : Ours := ⟨0x4000, 0xB000, 0, 0x10000, 0x6000, 0xA000, 0x800, 0x1000, 0xA04, 0xAFD0, 0x4000, 36⟩
-def rights : Rights := ⟨0x80010035, 0x6000, 0x300024, 0xD00, 0, 0x800, 55, 0x1000, 4095, 0xA04, 103, 0, 0x400, 36⟩
+def rights : Rights := ⟨0x80010033, 0x6000, 0x340624, 0xD00, 0, 0x800, 55, 0x1000, 4095, 0xA04, 103, 0, 0x400, 36⟩
 /-- a program in ring 3; `U`: it has one more register, of one byte -/
 def machine (l : List (Nat × Nat)) (rsp : Nat) (b : UInt8) : State UInt8 := ⟨⟨0x40001000, 0x23, 0x202, rsp, 0x1B⟩, b, rights, memory l, ⟨⟨0x1B, 0, 3⟩, ⟨0x1B, 0, 3⟩, ⟨0x1B, 0, 3⟩, ⟨0x1B, 0, 3⟩⟩⟩
 /-- the page tables, if the two numbers that matter are as above: below 1 GiB each address is its own, for ring 0 -/
@@ -37,7 +37,7 @@ theorem flat_of {l : List (Nat × Nat)} (h : tidy l = true) (rsp : Nat) (b : UIn
 theorem good_there (rsp : Nat) (b : UInt8) : Good example' (machine [] rsp b) := by
   have t : tidy [] = true := by decide +kernel
   have F := fun {a size : Nat} (h : a + size ≤ 2 ^ 30) => flat_of t rsp b h
-  refine ⟨show closed 36 0x6000 0xA000 example'.free (memory []) 4 (bits 12 40 0x6000 * 4096) ⟨0, true, true, true⟩ = true by decide +kernel, F (show 0x800 + 56 ≤ 2 ^ 30 by decide), F (show 0x1000 + 4096 ≤ 2 ^ 30 by decide), F (show 0xA04 + 104 ≤ 2 ^ 30 by decide), F (by decide), fun i hi => ⟨_, low_of t (show 0x4000 + i < 2 ^ 30 by omega), rfl, rfl⟩, fun n hn => ?_, ?_, ?_, ?_, ?_, ⟨rfl, rfl, rfl⟩, ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, by decide, by decide, by decide, List.all_eq_true.2 fun i hi => by have hi := List.mem_range.1 hi; exact (congrArg (Option.any _) (low_of t (show 0xAFD0 + i < 2 ^ 30 by omega))).trans rfl⟩
+  refine ⟨show closed 36 0x6000 0xA000 example'.free (memory []) 4 (bits 12 40 0x6000 * 4096) ⟨0, true, true, true⟩ = true by decide +kernel, F (show 0x800 + 56 ≤ 2 ^ 30 by decide), F (show 0x1000 + 4096 ≤ 2 ^ 30 by decide), F (show 0xA04 + 104 ≤ 2 ^ 30 by decide), F (by decide), fun i hi => ⟨_, low_of t (show 0x4000 + i < 2 ^ 30 by omega), rfl, rfl⟩, fun n hn => ?_, ?_, ?_, ?_, ?_, ⟨rfl, rfl, rfl⟩, ⟨rfl, show 0x340624 ∈ cr4s by decide, rfl, rfl, rfl, rfl, rfl⟩, by decide, by decide, by decide, List.all_eq_true.2 fun i hi => by have hi := List.mem_range.1 hi; exact (congrArg (Option.any _) (low_of t (show 0xAFD0 + i < 2 ^ 30 by omega))).trans rfl⟩
   · have g : ∀ (n : Nat), n < 256 → let a := word (memory []) (0x1000 + 16 * n); let b := word (memory []) (0x1000 + (16 * n + 8))
       (⟨bits 0 16 a + bits 48 16 a * 2 ^ 16 + bits 0 32 b * 2 ^ 32, bits 16 16 a, bits 32 3 a, bits 40 5 a, bits 45 2 a, bit 47 a⟩ : Gate) = ⟨0x4000 + 16 * n, 8, 0, 14, if n = 128 then 3 else 0, true⟩ := by decide +kernel
     have I : Flat (machine [] rsp b) 0x1000 4096 0x1000 := F (by decide)

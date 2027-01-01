@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-2.0-only -->
 # The step into ring 3 and back on x86-64: design
 
-A design with a first version that runs. No part of the sandbox uses it yet; `sandbox/ring.S` is as it was.
+A design with a first version that runs. `way.S` runs in LeanBox, with `sandbox/around.S` around it (`AROUND.md`).
 
 | file | |
 |---|---|
@@ -40,7 +40,7 @@ It holds if our own drivers replace the firmware for good: then nobody else chan
 | `ltr` | Loads the task state segment: address and length are read from the table of segments and kept. The line there is marked as busy. From then on a trap out of ring 3 takes its stack from it, and `in` and `out` look there whether they are allowed. | 2A, LTR; 3A 10.2.4, 8.7 | no: without it a trap out of ring 3 has no stack |
 | `lldt` with 0 | Says that there is no local table of segments. A segment number with bit 2 is then a fault. Nothing is read from memory. | 2A, LLDT | only if we believe the firmware has none |
 | `wrmsr`, twice | Writes a 64-bit register that is chosen by a number in ecx. EFER := 0xD00: 64-bit mode stays, "not executable" counts, `syscall` is no instruction. SYSENTER_CS := 0: `sysenter` is a fault. | 2D, WRMSR; 3A 2.2.1 | no: with `syscall` on, ring 3 enters ring 0 at an address of the firmware |
-| `mov cr0` | 0x80010035: protection and paging on, ring 0 may not write pages that are read only (WP), x87 and MMX are a fault (EM). It is a constant; the old value is not read. | 3A 2.5 | no: WP and EM |
+| `mov cr0` | 0x80010033: protection and paging on, ring 0 may not write pages that are read only (WP); x87, SSE and AVX run (EM and TS off). It is a constant; the old value is not read. | 3A 2.5 | no: WP |
 | `mov cr4` | 0x24: page tables of 8-byte entries (PAE), no clock for ring 3 (TSD); all else is off: SSE and AVX (no OSFXSR, OSXSAVE), global pages, PCID, `wrfsbase`, and machine checks, so that one is a certain reset. All old translations are forgotten. If the firmware uses five levels of tables this is a fault: the machine stops. | 3A 2.5 | no |
 | `mov dr7` | 0x400: no breakpoints. A breakpoint left by somebody else could make a trap in our own first instructions (CVE-2018-8897). Ring 3 cannot set one. | 3B 20.2.4 | only if we believe that they are off, as after a reset |
 
@@ -59,7 +59,8 @@ So: **10 kinds of instructions and one rule**; only three kinds and the rule are
 
 **Not needed:** `swapgs`: our code uses no gs. `invlpg`: tables change only for a program that does not run, and `mov cr3` comes after it.
 
-**SMEP and SMAP are on** (bits 20 and 21 of cr4): ring 0 may not run, read or write a page of ring 3. In a second `mov cr4`, behind `mov cr3`: the firmware may have marked its own pages so, and with the first one the next byte would be a fault. They are a second lock. `own_pages` (`Ready.lean`) proves that they never stop our own code: no page that it touches is open to ring 3. It does not ask for AC, which a program can set and a trap does not clear, so there is no `clac`. That a processor has them is not asked (`cpuid`): one without them gives fault 13 there, and the machine stops. Intel has both since 2014 (Broadwell); from memory.
+**The second `mov cr4`**, behind `mov cr3`, takes its number from r14. It may be one of 16 (`cr4s`, Down.lean): 0x40624 (PAE, no clock for ring 3, and what SSE and AVX need), and as the processor has them: machine checks as the firmware has them, UMIP, SMEP, SMAP. With the last two ring 0 may not run, read or write a page of ring 3; our code never does (`own_pages`). Why not at once: the firmware may have marked its own pages so, and the next byte would be a fault. `begin` in sandbox/around.S chooses the number.
+**This code runs in LeanBox**, byte for byte, at each way into ring 3 and back; what is around it: `AROUND.md`.
 
 **Put off.** The coordinator has decided for now: neither SSE nor UMIP at first; the owner may change it
 * **AVX for ring 0 cannot be put off** (found while planning `BETWEEN.md`): nano's compiled programs, `sys` among them, divide with `vmovq`; with the cr0 and cr4 above each one is a fault. See there.

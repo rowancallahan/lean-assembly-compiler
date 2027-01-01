@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import Pressed
-/-! # Record 9: the base calls ring.S rightly
-ring.S gets the context's place, the real place of the page tables and the way back; afterwards the base takes out of the page tables what the processor has marked in them. -/
+/-! # Record 9: the base calls around.S rightly
+around.S gets the context's place, the real place of the page tables and the way back; afterwards the base takes out of the page tables what the processor has marked in them. -/
 namespace Sand
 open Asm Base
 open _root_.Code (Ins below atLeast equal unequal)

@@ -206,24 +206,25 @@ Level.start_way
                   (X86K.rg s.others 6).toNat = w.gdt →
                     (X86K.rg s.others 3).toNat = x →
                       (X86K.rg s.others 13).toNat = w.stack - 176 →
-                        w.stack - 176 ≤ s.at'.rsp ∧ s.at'.rsp ≤ w.stack - 40 ∧ (w.stack - 40 - s.at'.rsp) % 8 = 0 →
-                          ∀ {f : Level.Frame} {regs : Nat → UInt64} {n : Nat} {code : Option Nat},
-                            Level.Stopped w.stack s.mem f regs n code →
-                              f.cs = 35 →
-                                f.ss = 27 →
-                                  Level.plain f = Bool.true →
-                                    Level.loaded f.flags = f.flags →
-                                      Level.Comes (Level.ours' w.stubs) Level.Low s fun u =>
-                                        ∃ v,
-                                          (∀ (c : Box.X64.Choice), Level.step (Level.ours' w.stubs) c u = Option.some v) ∧
-                                            v.at' = f ∧
-                                              v.ring = 3 ∧
-                                                (∀ (i : Nat), i < 16 → i ≠ 4 → X86K.rg v.others i = regs i) ∧
-                                                  v.segs = { ds := Level.data3, es := Level.data3, fs := Level.data3, gs := Level.data3 } ∧
-                                                    v.others.zmms = s.others.zmms ∧
-                                                      Level.Good (Level.ours phys p w) v ∧
-                                                        Level.Ready (Level.small w) (Level.ours phys p w) v ∧
-                                                          ∀ (q : Nat), q < p.tables ∨ p.tables + 16384 ≤ q → q < w.gdt + 8 ∨ w.gdt + 48 ≤ q → v.mem q = s.mem q
+                        (X86K.rg s.others 14).toNat ∈ Level.cr4s →
+                          w.stack - 176 ≤ s.at'.rsp ∧ s.at'.rsp ≤ w.stack - 40 ∧ (w.stack - 40 - s.at'.rsp) % 8 = 0 →
+                            ∀ {f : Level.Frame} {regs : Nat → UInt64} {n : Nat} {code : Option Nat},
+                              Level.Stopped w.stack s.mem f regs n code →
+                                f.cs = 35 →
+                                  f.ss = 27 →
+                                    Level.plain f = Bool.true →
+                                      Level.loaded f.flags = f.flags →
+                                        Level.Comes (Level.ours' w.stubs) Level.Low s fun u =>
+                                          ∃ v,
+                                            (∀ (c : Box.X64.Choice), Level.step (Level.ours' w.stubs) c u = Option.some v) ∧
+                                              v.at' = f ∧
+                                                v.ring = 3 ∧
+                                                  (∀ (i : Nat), i < 16 → i ≠ 4 → X86K.rg v.others i = regs i) ∧
+                                                    v.segs = { ds := Level.data3, es := Level.data3, fs := Level.data3, gs := Level.data3 } ∧
+                                                      v.others.zmms = s.others.zmms ∧
+                                                        Level.Good (Level.ours phys p w) v ∧
+                                                          Level.Ready (Level.small w) (Level.ours phys p w) v ∧
+                                                            ∀ (q : Nat), q < p.tables ∨ p.tables + 16384 ≤ q → q < w.gdt + 8 ∨ w.gdt + 48 ≤ q → v.mem q = s.mem q
 
 Level.begins
 Level.Comes (Level.ours' Level.wy.stubs) Level.Low Level.begin' fun u =>

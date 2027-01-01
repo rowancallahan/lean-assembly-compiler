@@ -143,7 +143,7 @@ Sand.Bytes.gate_from
   Sand.Bytes.Comes s s' →
     ¬Sand.Flushing (Sand.Bytes.cpuOf s) →
       (∀ (j : Nat), j ∈ [0, 4, 5, 7, 8, 9, 10, 12] → (Sand.Bytes.cpuOf s).reg 0 ≠ Sand.Bytes.kinds j) →
-        (∀ (n : Nat), n < 256 → (Sand.Bytes.cpuOf s).reg 0 ≠ B.boss + UInt64.ofNat (4 * n) + 20480) →
+        (∀ (n : Nat), n < 256 → (Sand.Bytes.cpuOf s).reg 0 ≠ B.boss + UInt64.ofNat (4 * n) + 22528) →
           (∀ (i : Nat), (Sand.Bytes.cpuOf s).reg 0 ≠ B.w8 (Sand.Boots.block i + 32)) →
             (∀ (i : Nat) (q : UInt64),
                 Sand.Calls i q (Sand.Bytes.cpuOf s) →

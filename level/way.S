@@ -93,13 +93,13 @@ marks:
   movabs rcx, 0x174             /* no sysenter */
   movabs rax, 0
   wrmsr
-  movabs rax, 0x24              /* PAE, no clock for ring 3; all else off, for now */
+  movabs rax, 0x24              /* PAE, no clock for ring 3; all else off, up to the next one */
   mov cr4, rax
-  movabs rax, 0x80010035        /* PE EM ET NE WP PG */
+  movabs rax, 0x80010033        /* PE MP ET NE WP PG */
   mov cr0, rax
   {disp32} lea rax, [rdi - 0x4000]
   mov cr3, rax                  /* from here on addresses mean what our tables say */
-  movabs rax, 0x300024          /* and SMEP, SMAP: ring 0 may not run or touch a page of ring 3. Only now: the firmware may have marked its own pages so, and the next byte would be a fault. A processor without them faults here */
+  {disp32} lea rax, [r14]       /* cr4 as it stays: also SSE and AVX, and what this processor has of UMIP, SMEP, SMAP (ring 0 may not run or touch a page of ring 3). Only now: the firmware may have marked its own pages so, and the next byte would be a fault */
   mov cr4, rax
   movabs rax, 0x28
   ltr ax

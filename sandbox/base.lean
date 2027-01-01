@@ -6,8 +6,8 @@ def BLOCKS : Nat := START + 0x4100     -- the firmware's name for disks, and `ST
 def WORD : Nat := START + 0x4120
 def NAMES : Nat := START + 0x4140      -- six more names of protocols, 16 bytes each, see `flush`
 def DEAD : Nat := START + 0x41A0      -- `STOP: the disk does not answer`
-def RING : Nat := START + 0x8000       -- ring.S; from 0x3F00 on what ends a program of nano
-def RINGLEN : Nat := 0x5440
+def RING : Nat := START + 0x8000       -- around.S; from 0x3F00 on what ends a program of nano
+def RINGLEN : Nat := 0x5C00
 def PROGRAMS : Nat := START + 0x10000
 def REC : Nat := START + 0x800000        -- the records, 2 MiB
 def BUF : Nat := START + 0xA00000        -- one block
@@ -57,7 +57,7 @@ def peek (l a n : Nat) : List Ins := real 1 a ++ [.num 8 n, .ld 0 11 48] ++ gate
 /-- go on only if the firmware said 0 -/
 def good : List Ins := [.cmpi 0 0, .jcc unequal stop]
 def low (d : Reg) : List Ins := [.shl d 32, .shr d 32]
-/-- BOSS + 16, `begin` of ring.S; rax: the clock, not 0 -/
+/-- BOSS + 16, `begin` of around.S; rax: the clock, not 0 -/
 def clock (l : Nat) : List Ins := [.ld 14 11 112, .lea 14 14 16, .adr 15 l, .jr 14, .lab l] ++ vars ++ [.cmpi 0 0, .jcc equal stop]
 def X : Nat := 0x3000      -- V + X: 0 what HandleProtocol gives, 8 the name of the disk or of its parent, 16 .. 64 numbers, 64 DiskInfo, 128 the functions, 256 the packet, 384 what comes back, 512 the command, 1024 what the disk says about itself
 /-- the functions of protocol `g` of the thing at X + 8: their place comes to X -/
@@ -72,10 +72,10 @@ def start : List Ins := List.flatten [
   [.num 1 0, .num 2 0, .num 8 0, .num 9 0, .ld 0 11 (0x1000 + 256)], gate 101,      -- no watchdog
   [.ld 2 11 40], peek 102 (V + 0x2000) 104, [.ld 0 11 0x2040, .st 11 88 0, .ld 2 11 0x2030, .st 11 72 2], peek 103 (V + 0x2100) 24, [.ld 0 11 0x2108, .st 11 56 0, .ld 0 11 0x2110, .st 11 64 0],
   [.ld 2 11 88], peek 104 (V + 0x2100) 56, [.ld 0 11 0x2108, .st 11 80 0, .ld 0 11 0x2128, .st 11 120 0, .ld 1 11 88, .ld 0 11 0x2130], gate 119,      -- an empty screen
-  -- BOSS: 4 MiB below 2 GiB (kind 1, code), in it a multiple of 2 MiB; zero, since each process has it in its tables; ring.S comes to its beginning
+  -- BOSS: 4 MiB below 2 GiB (kind 1, code), in it a multiple of 2 MiB; zero, since each process has it in its tables; around.S comes to its beginning
   [.num 0 0x7FFFFFFF, .st 11 144 0], real 9 (V + 144), [.num 1 1, .num 2 1, .num 8 1024, .ld 0 11 (0x1000 + 40)], gate 120, good, [.ld 1 11 144, .num 0 0x1FFFFF, .add 1 0, .shr 1 21, .shl 1 21, .st 11 112 1],
   [.num 2 0x200000, .num 8 0, .ld 0 11 (0x1000 + 360)], gate 126, [.ld 1 11 112],
-  real 2 RING, [.num 8 RINGLEN, .ld 0 11 48], gate 121, [.ld 0 11 112, .lea 0 0 8], gate 127,      -- and `note` of ring.S sees the firmware's page tables
+  real 2 RING, [.num 8 RINGLEN, .ld 0 11 48], gate 121, [.ld 0 11 112, .lea 0 0 8], gate 127,      -- and `note` of around.S sees the firmware's page tables
   -- how many ticks of the clock are 50 ms
   clock 122, [.st 11 152 0, .num 1 50000, .ld 0 11 (0x1000 + 248)], gate 123, good, clock 124, [.ld 1 11 152, .sub 0 1, .num 3 (W + 0x1300000), .st 3 8 0, .ld 0 11 112, .st 3 16 0, .ld 0 11 16, .num 1 W, .add 0 1, .st 3 24 0],
   -- what ends a program of nano
@@ -167,14 +167,14 @@ def base : List Ins := List.flatten [
   [.lab enter, .num 0 OWN, .cmp 8 0, .jcc atLeast stop, .cmp 1 0, .jcc atLeast stop, .num 0 W, .add 8 0, .mov 2 1, .add 2 0, .ld 0 11 16, .add 2 0, .mov 1 8, .st 11 184 2, .ld 14 11 112, .adr 15 224, .jr 14, .lab 224], vars,
   [.ld 3 11 184, .ld 0 11 16, .sub 3 0, .mov 2 3, .num 0 16384, .add 2 0, .num 1 0xFFFFFFFFFFFFFF9F, .lab 225, .ld 0 3 0, .and 0 1, .st 3 0 0, .lea 3 3 8, .cmp 3 2, .jcc below 225, .jmp loop],
   -- 10: an interrupt for the firmware, number a
-  [.lab forward, .cmpi 8 256, .jcc atLeast stop, .shl 8 2, .ld 0 11 112, .add 0 8, .lea 0 0 0x5000], gate 214, [.jmp loop],
+  [.lab forward, .cmpi 8 256, .jcc atLeast stop, .shl 8 2, .ld 0 11 112, .add 0 8, .lea 0 0 0x5800], gate 214, [.jmp loop],
   -- 13: c bytes from a to BOSS + b
   [.lab boss], inside 8 2, [.cmpi 1 0x20000, .jcc atLeast stop, .num 0 W, .add 8 0, .ld 0 11 16, .add 8 0, .mov 0 8, .mov 8 2, .mov 2 0, .ld 0 11 112, .add 1 0, .ld 0 11 48], gate 216, [.jmp loop],
   -- 11: c bytes from a on become 0
   [.lab zero], inside 8 2, [.num 0 W, .add 8 0, .mov 3 8, .add 3 2, .num 0 0, .lab 215, .cmp 8 3, .jcc atLeast loop, .st 8 0 0, .lea 8 8 8, .jmp 215],
   -- 16: what is left here of the command becomes 0: the records behind the last one, the block, the key, the arguments of the last record, what was asked for a flush, the memory of nano's programs. What stays: the records of the prompt itself, and our own places
   [.lab wipe, .num 0 0, .st 11 8 0, .st 11 96 0, .st 11 104 0, .st 11 184 0, .st 11 192 0, .st 11 200 0, .st 11 208 0], zeros 226 (V + X) (V + X + 1536), zeros 227 BUF (BUF + 512), zeros 228 WORK TOP, [.ld 3 11 216, .num 2 (REC + 0x200000)], fill 229,
-  [.ld 3 11 112, .lea 3 3 0xA000, .lea 2 3 0x17000], fill 265, [.jmp loop],      -- in BOSS: the registers of the last process, and the stack of ring.S
+  [.ld 3 11 112, .lea 3 3 0xA000, .lea 2 3 0x17000], fill 265, [.jmp loop],      -- in BOSS: the registers of the last process, and the stack of around.S
   -- r14 bytes from r12 to r13, then to r10: eight at a time, the rest one by one
   [.lab move, .cmpi 14 8, .jcc below 220, .ld 0 12 0, .st 13 0 0, .lea 12 12 8, .lea 13 13 8, .num 0 8, .sub 14 0, .jmp move],
   [.lab 220, .cmpi 14 0, .jcc equal 221, .ldb 0 12 0, .stb 13 0 0, .lea 12 12 1, .lea 13 13 1, .num 0 1, .sub 14 0, .jmp 220, .lab 221, .jr 10],

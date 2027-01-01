@@ -5,8 +5,8 @@ Pages are those of Intel's manual, edition 093: I have looked up where each thin
 
 | ☐ | what must be true | page |
 |---|---|---|
-| ☐ | cr4 = 0x24, later 0x300024: PAE (bit 5) on; TSD (bit 2) on, so `rdtsc` is a fault in ring 3; SMEP and SMAP (bits 20, 21), see below; all others off | 3A 2-19 to 2-21 |
-| ☐ | cr0 = 0x80010035: PG, WP, NE, ET, EM, PE | 3A 2-16 to 2-18 |
+| ☐ | cr4 = 0x24, later one of the 16 numbers `cr4s`: PAE (bit 5) on; TSD (bit 2) on, so `rdtsc` is a fault in ring 3; bits 9, 10, 18 for SSE and AVX; as the processor has them: 6 machine checks, 11 UMIP, 20 SMEP, 21 SMAP, see below; all others off | 3A 2-19 to 2-21 |
+| ☐ | cr0 = 0x80010033: PG, WP, NE, ET, MP, PE | 3A 2-16 to 2-18 |
 | ☐ | EFER = 0xD00: bits 8 and 10 long mode, 11 "not executable"; bit 0 off, so `syscall` is a fault | 3A 2-9; 2B 4-699 |
 | ☐ | IA32_SYSENTER_CS = 0: `sysenter` is a fault; its number is 0x174 | 2B 4-702 |
 | ☐ | `lgdt`, `lidt`: 2 bytes for the last byte, then 8 for the address | 2A 3-553; 3A 3-14, 7-10 |
@@ -52,9 +52,9 @@ S is the end of our stack. A stopped program lies in the 176 bytes below it.
 | proved | `wrmsr`, rcx = 0xC0000080, rdx = 0, rax = 0xD00 | EFER: 64-bit mode stays on, "not executable" counts, `syscall` is off | 2D WRMSR; 3A 2.2.1 |
 | proved | `wrmsr`, rcx = 0x174, rax = 0 | `sysenter` is a fault | 2B SYSENTER |
 | proved | `mov cr4, 0x24` | page tables of 8-byte entries; `rdtsc` is a fault in ring 3; all else off; global translations are forgotten | 3A 2.5 |
-| proved | `mov cr0, 0x80010035` | protection, paging, WP on; x87 and MMX are a fault | 3A 2.5 |
+| proved | `mov cr0, 0x80010033` | protection, paging, WP on; x87, SSE and AVX run | 3A 2.5 |
 | proved | `lea rax, [rdi-0x4000]`; `mov cr3, rax` | addresses mean what our page tables say; old translations are forgotten | 3A 2.5, 5.10.4 |
-| ☐ | `mov cr4, 0x300024` | the same as before, and SMEP, SMAP: ring 0 may not run or touch a page of ring 3. sail-x86 has no SMEP, so this line is not proved there; on rattle's model it is tested | 3A 2.5, 5.6 |
+| ☐ | `lea rax, [r14]`, `mov cr4, rax` | the same as before, and SSE, AVX, UMIP; SMEP, SMAP: ring 0 may not run or touch a page of ring 3. sail-x86 has no SMEP, so this line is not proved there; on rattle's model it is tested | 3A 2.5, 5.6 |
 | proved | `ltr 0x28` | the task state is ours; the line is marked as busy | 2A LTR; 3A 10.2.4 |
 | proved | `lldt 0` | there is no local table of segments | 2A LLDT |
 | ☐ | `mov dr7, 0x400` | no breakpoints | 3B 20.2.4 |

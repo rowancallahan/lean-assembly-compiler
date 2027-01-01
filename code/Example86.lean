@@ -277,7 +277,7 @@ theorem around_home (few : F.disks ≤ 600) (short : r.length ≤ 2097152) : San
 theorem fits_some (few : F.disks ≤ 600) (b : Sys.State) (short : (Sys.m b.next).length ≤ 2097152) : ∃ (c : Asm.Cpu), Fits b b.disk c :=
   ⟨⟨fun _ => 0, none, around b.mem (Sys.m b.next)⟩, ⟨around_view, rfl, ⟨(around_ptr short).1, (around_ptr short).2, Nat.le_refl _, Nat.add_le_add_left short _, around_recs short, around_tab⟩, around_home few short⟩⟩
 end
-/-- for each way in which the processor takes its instructions there is a firmware, with any number of disks, with a ring.S that does what `Means` says -/
+/-- for each way in which the processor takes its instructions there is a firmware, with any number of disks, with a around.S that does what `Means` says -/
 theorem means_some (fetch : Box.X64.Fetch) (n : Nat) : ∃ (F : Sand.Firm), Box.X64.Means F fetch ∧ F.disks = n := by
   refine ⟨⟨0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, by decide, fun a _ m m9 => ∃ (j : Nat), (a = Sys.PRC j) ∧ ∃ (c : Nat → Box.X64.Choice) (n : Nat) (p q : Box.X64.Sys), ∀ (D : Nat → Nat → List UInt8) (x : List UInt8), Box.X64.Crossed j fetch c n p q ⟨m, D, x⟩ ⟨m9, D, x⟩, n, fun _ => 0, fun _ => 0, fun _ => 0, fun _ => 0, fun _ => 0⟩, fun j _ m m9 h => ?_, rfl⟩
   obtain ⟨i, e, h⟩ := h; obtain rfl := ctx_one e; exact h

@@ -13,11 +13,11 @@ class Firm where
   (gate add copy handle : UInt64)
   /-- the keyboard: its protocol, ReadKeyStroke; WaitForEvent; the text on the screen: its protocol, OutputString, SetAttribute -/
   (keys stroke wait text say colour : UInt64)
-  /-- where ring.S lies for the firmware -/
+  /-- where around.S lies for the firmware -/
   boss : UInt64
   /-- 2 MiB below 2 GiB, so outside of the window -/
   low : boss.toNat + 0x200000 ≤ 0x80000000
-  /-- what ring.S and ring 3 make of the memory of `sys`, with the context at `a` and the page tables at `b`; here nothing is said of it. In code/Crossing.lean it is `Crossed` -/
+  /-- what around.S and ring 3 make of the memory of `sys`, with the context at `a` and the page tables at `b`; here nothing is said of it. In code/Crossing.lean it is `Crossed` -/
   ring : Nat → Nat → Sys.Mem → Sys.Mem → Prop
   disks : Nat
   (this id read write : Nat → UInt64)
@@ -85,8 +85,8 @@ structure Reply [F : Firm] (d : Disks) (c : Cpu) (d' : Disks) (c' : Cpu) : Prop 
   colour : c.reg 0 = F.colour → c.reg 1 = F.text → (d' = d) ∧ (c'.mem = c.mem)
   /-- a call of record 14 changes no block and writes only its pieces -/
   flush : ∀ (n : Nat) (l : List (Nat × Nat)), (n, l) ∈ Sites → c.reg 15 = place n → Command n c.mem → (d' = d) ∧ (∀ (a : Nat), (∀ q ∈ l, a < Code.V + 12288 + q.1 ∨ Code.V + 12288 + q.1 + q.2 ≤ a) → c'.mem a = c.mem a)
-  /-- `int n; ret` of ring.S, called as a function: the firmware's handler for interrupt `n` leaves our memory and the disks alone -/
-  forward : ∀ (n : Nat), n < 256 → c.reg 0 = F.boss + UInt64.ofNat (4 * n) + 0x5000 → (d' = d) ∧ (c'.mem = c.mem)
+  /-- `int n; ret` of around.S, called as a function: the firmware's handler for interrupt `n` leaves our memory and the disks alone -/
+  forward : ∀ (n : Nat), n < 256 → c.reg 0 = F.boss + UInt64.ofNat (4 * n) + 0x5800 → (d' = d) ∧ (c'.mem = c.mem)
 /-- which blocks the firmware may be asked for, and told to write, in the piece of the run that is looked at: disk, block. All of them, if nothing is said; proofs/Kin.lean says the first for a command with its rights, proofs/Moment.lean the second -/
 class Scope where
   may : Nat → Nat → Prop
@@ -104,10 +104,10 @@ inductive Asks [F : Firm] (R W : Nat → Nat → Prop) (c : Cpu) : Prop
   | say : c.reg 0 = F.say → c.reg 1 = F.text → Asks R W c
   | colour : c.reg 0 = F.colour → c.reg 1 = F.text → Asks R W c
   | flush (n : Nat) (l : List (Nat × Nat)) : (n, l) ∈ Sites → c.reg 15 = place n → Command n c.mem → Asks R W c
-  | forward (n : Nat) : n < 256 → c.reg 0 = F.boss + UInt64.ofNat (4 * n) + 0x5000 → Asks R W c
+  | forward (n : Nat) : n < 256 → c.reg 0 = F.boss + UInt64.ofNat (4 * n) + 0x5800 → Asks R W c
 /-- which bits of byte `i` of the page tables the processor leaves alone: not 5 and 6 of an entry, `used` and `written` (Intel SDM 3A, 4.8) -/
 def kept (i : Nat) : UInt8 := if i % 8 = 0 then 0x9F else 0xFF
-/-- **ring.S comes back**: the memory of `sys` is `m9`, as `ring` says, but for the processor's marks in the page tables; of the base's own memory nothing has changed -/
+/-- **around.S comes back**: the memory of `sys` is `m9`, as `ring` says, but for the processor's marks in the page tables; of the base's own memory nothing has changed -/
 structure Back [F : Firm] (a b : Nat) (c c' : Cpu) (m9 : Sys.Mem) : Prop where
   ring : F.ring a b (view c.mem) m9
   below : ∀ (x : Nat), x < Code.W → c'.mem x = c.mem x
@@ -118,9 +118,9 @@ inductive Flows [P : Progs] [F : Firm] [S : Scope] (T : Disks → List Ins → C
   | now {d l c} : T d l c → Flows T d l c
   | code {U : List Ins → Cpu → Prop} {d l c} : Leads U l c → (∀ (l : List Ins) (c : Cpu), U l c → Flows T d l c) → Flows T d l c
   | call {d l c n} : c.reg 14 = F.gate → c.reg 15 = place n → isPlace n → Asks S.may S.put c → (∀ (d' : Disks) (c' : Cpu), Reply d c d' c' → Flows T d' (behind n) c') → Flows T d (.jr 14 :: l) c
-  /-- 8 bytes go to BOSS, to the context there or the stack of ring.S: nothing of our memory changes -/
+  /-- 8 bytes go to BOSS, to the context there or the stack of around.S: nothing of our memory changes -/
   | far {d l c b n s} : F.boss.toNat + 0xA000 ≤ c.addr b n → c.addr b n + 8 ≤ F.boss.toNat + 0x21000 → Flows T d l { c with cmp := none } → Flows T d (.st b n s :: l) c
-  /-- `enter` of ring.S: rcx: the context, in the window; rdx: the page tables, at their real address -/
+  /-- `enter` of around.S: rcx: the context, in the window; rdx: the page tables, at their real address -/
   | ring {d l c n} (a b : Nat) : c.reg 14 = F.boss → c.reg 15 = place n → isPlace n → c.reg 1 = UInt64.ofNat (Code.W + a) → c.reg 2 = UInt64.ofNat (Code.W + b) + F.add → a + 1024 ≤ Code.OWN → b + 16384 ≤ Code.OWN → (∀ (c' : Cpu) (m9 : Sys.Mem), Back a b c c' m9 → Flows T d (behind n) c') → Flows T d (.jr 14 :: l) c
 variable [P : Progs] [F : Firm] [S : Scope]
 theorem num_DEV : Code.DEV = 2159149056 := rfl

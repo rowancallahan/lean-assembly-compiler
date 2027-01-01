@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import Loaded86
 /-! # The firmware may also say yes
-`gate_met` (Met86.lean) gives an answer to every question, but nearly always an error. If an answer "it is done" contradicted `Gate`, all that comes behind one would be proved for no reason: the base stops when it gets no memory or no disks. Here, for each kind of question, is an answer that says 0 and brings what was asked for: `gate_reads`, `gate_rooms`, `gate_devs`, `gate_opens`, `gate_places` (HandleProtocol for other protocols, with any place), `gate_events` and `gate_keys` (any event, any key), `gate_says` (all other functions, with any number in rax); a write that succeeds is `gate_writes` (Met86.lean), a copy is in `gate_met`. `enter_any`: ring.S may come back with every memory that `ring` allows. That there is a firmware for which this holds: `small_apart`. -/
+`gate_met` (Met86.lean) gives an answer to every question, but nearly always an error. If an answer "it is done" contradicted `Gate`, all that comes behind one would be proved for no reason: the base stops when it gets no memory or no disks. Here, for each kind of question, is an answer that says 0 and brings what was asked for: `gate_reads`, `gate_rooms`, `gate_devs`, `gate_opens`, `gate_places` (HandleProtocol for other protocols, with any place), `gate_events` and `gate_keys` (any event, any key), `gate_says` (all other functions, with any number in rax); a write that succeeds is `gate_writes` (Met86.lean), a copy is in `gate_met`. `enter_any`: around.S may come back with every memory that `ring` allows. That there is a firmware for which this holds: `small_apart`. -/
 set_option autoImplicit false
 namespace Sand.Bytes
 open Proven.Top X86K Asm JT
@@ -16,12 +16,12 @@ structure Apart (B : Boots) : Prop where
   read : ∀ (i j : Nat), j < 13 → B.w8 (B.block i + 24) ≠ kinds (B := B) j
   write : ∀ (i j : Nat), j < 13 → B.w8 (B.block i + 32) ≠ kinds (B := B) j
   both : ∀ (i j : Nat), B.w8 (B.block i + 24) ≠ B.w8 (B.block j + 32)
-  forward : ∀ (n : Nat), n < 256 → (∀ (j : Nat), j < 13 → kinds (B := B) j ≠ B.boss + UInt64.ofNat (4 * n) + 0x5000) ∧ (∀ (i : Nat), B.w8 (B.block i + 24) ≠ B.boss + UInt64.ofNat (4 * n) + 0x5000)
+  forward : ∀ (n : Nat), n < 256 → (∀ (j : Nat), j < 13 → kinds (B := B) j ≠ B.boss + UInt64.ofNat (4 * n) + 0x5800) ∧ (∀ (i : Nat), B.w8 (B.block i + 24) ≠ B.boss + UInt64.ofNat (4 * n) + 0x5800)
   this : ∀ (i j : Nat), i < B.devs → j < B.devs → B.block i = B.block j → i = j
   names : ∀ (i j : Nat), i < B.devs → j < B.devs → B.w8 (B.list + UInt64.ofNat (8 * i)) = B.w8 (B.list + UInt64.ofNat (8 * j)) → i = j
   few : B.devs < 18446744073709551616
 /-- an answer keeps to `Gate` if it keeps to the lines about the function that was called; here are the lines that say what is brought -/
-theorem gate_from {s s' : X86KState} {d : Disks} (K : Comes s s') (ns : ¬ Flushing (cpuOf s)) (no : ∀ j ∈ [0, 4, 5, 7, 8, 9, 10, 12], (cpuOf s).reg 0 ≠ kinds (B := B) j) (fw : ∀ (n : Nat), n < 256 → (cpuOf s).reg 0 ≠ B.boss + UInt64.ofNat (4 * n) + 0x5000) (wr : ∀ (i : Nat), (cpuOf s).reg 0 ≠ B.w8 (B.block i + 32))
+theorem gate_from {s s' : X86KState} {d : Disks} (K : Comes s s') (ns : ¬ Flushing (cpuOf s)) (no : ∀ j ∈ [0, 4, 5, 7, 8, 9, 10, 12], (cpuOf s).reg 0 ≠ kinds (B := B) j) (fw : ∀ (n : Nat), n < 256 → (cpuOf s).reg 0 ≠ B.boss + UInt64.ofNat (4 * n) + 0x5800) (wr : ∀ (i : Nat), (cpuOf s).reg 0 ≠ B.w8 (B.block i + 32))
     (rd : ∀ (i : Nat) (q : UInt64), Calls i q (cpuOf s) → (cpuOf s).reg 0 = B.w8 (B.block i + 24) → (∀ (a : Nat), (a < Code.BUF ∨ Code.BUF + 512 ≤ a) → (cpuOf s').mem a = (cpuOf s).mem a) ∧ ((cpuOf s').reg 0 = 0 → ∀ (j : Nat), j < 512 → (cpuOf s').mem (Code.BUF + j) = (d i q.toNat).getD j 0))
     (hd : ∀ (x : Nat), (cpuOf s).reg 0 = B.fn 152 → (cpuOf s).reg 8 = UInt64.ofNat x + B.add → Sand.Room x 8 → ∀ (a : Nat), (a < x ∨ x + 8 ≤ a) → (cpuOf s').mem a = (cpuOf s).mem a)
     (wt : (cpuOf s).reg 0 = B.fn 96 → ∀ (a : Nat), (a < Code.V + 96 ∨ Code.V + 104 ≤ a) → (cpuOf s').mem a = (cpuOf s).mem a)
@@ -72,7 +72,7 @@ section
 variable (H : Apart B) {s : X86KState} (R : Room s) (d : Disks) (ns : ¬ Flushing (cpuOf s))
 include H R ns
 /-- what a call of function `k` leaves out -/
-theorem kind_no {k : Nat} (hk : k < 13) (e : (cpuOf s).reg 0 = kinds (B := B) k) : (∀ {A : Prop} (j : Nat), j < 13 → j ≠ k → (cpuOf s).reg 0 = kinds (B := B) j → A) ∧ (∀ (n : Nat), n < 256 → (cpuOf s).reg 0 ≠ B.boss + UInt64.ofNat (4 * n) + 0x5000) ∧ (∀ (i : Nat), (cpuOf s).reg 0 ≠ B.w8 (B.block i + 32)) ∧ (∀ (i : Nat), (cpuOf s).reg 0 ≠ B.w8 (B.block i + 24)) :=
+theorem kind_no {k : Nat} (hk : k < 13) (e : (cpuOf s).reg 0 = kinds (B := B) k) : (∀ {A : Prop} (j : Nat), j < 13 → j ≠ k → (cpuOf s).reg 0 = kinds (B := B) j → A) ∧ (∀ (n : Nat), n < 256 → (cpuOf s).reg 0 ≠ B.boss + UInt64.ofNat (4 * n) + 0x5800) ∧ (∀ (i : Nat), (cpuOf s).reg 0 ≠ B.w8 (B.block i + 32)) ∧ (∀ (i : Nat), (cpuOf s).reg 0 ≠ B.w8 (B.block i + 24)) :=
   ⟨fun j hj n x => absurd (H.one k j hk hj (e.symm.trans x)) (Ne.symm n), fun n hn x => (H.forward n hn).1 k hk (e.symm.trans x), fun i x => H.write i k hk (x.symm.trans e), fun i x => H.read i k hk (x.symm.trans e)⟩
 /-- **AllocatePages: here is the memory** -/
 theorem gate_rooms (e : (cpuOf s).reg 0 = B.fn 40) : ∃ (s' : X86KState), (Gate ⟨s, d⟩ ⟨s', d⟩) ∧ ((cpuOf s').reg 0 = 0) ∧ (ld8 (cpuOf s').mem (Code.V + 144) = B.room) := by
@@ -155,7 +155,7 @@ theorem gate_says {s : X86KState} (R : Room s) (d : Disks) (z : UInt64) (no : �
   · exact fun e => absurd e (no 6 (by simp))
   · exact fun _ _ e => absurd e (no 3 (by simp))
   · exact fun _ e => absurd e (no 3 (by simp))
-/-- **ring.S may come back with any memory `m9` that `ring` allows**, if it is as before outside of the 288 MiB of `sys`. That a processor makes such an `m9` is not said here (`Example86.lean` follows one program) -/
+/-- **around.S may come back with any memory `m9` that `ring` allows**, if it is as before outside of the 288 MiB of `sys`. That a processor makes such an `m9` is not said here (`Example86.lean` follows one program) -/
 theorem enter_any {s : X86KState} (R : Room s) {a b : Nat} {m9 : Sys.Mem} (q : Question a b (cpuOf s)) (h : B.ring a b (view (memOf s)) m9) (same : ∀ (i : Nat), 0x12000000 ≤ i → m9 i = view (memOf s) i) :
     ∃ (s' : X86KState), (Enter s s') ∧ (view (memOf s') = m9) := by
   have ln : (Base.slice m9 0 0x12000000).length = 0x12000000 := Base.slice_len _ _ _

@@ -102,7 +102,7 @@ theorem print_ok (h : Got r p m c) (H : Home c.mem) (k : nat4 r 12 = 8) : Flows 
       · exact H.keep fun a ha => fr a (by nums at ha ⊢; rw [num_DEV] at ha; omega)
       · congr 1; rw [← h.mem]; funext i; exact fr _ (by nums; omega)
 /-! ## 10: an interrupt that came in ring 3 is given to the firmware -/
-def forwardCode : List Ins := [.cmpi 8 256, .jcc atLeast Code.stop, .shl 8 2, .ld 0 11 112, .add 0 8, .lea 0 0 0x5000, .adr 15 214, .ld 14 11 32]
+def forwardCode : List Ins := [.cmpi 8 256, .jcc atLeast Code.stop, .shl 8 2, .ld 0 11 112, .add 0 8, .lea 0 0 0x5800, .adr 15 214, .ld 14 11 32]
 def code214 : List Ins := List.flatten [Code.vars, [.jmp Code.loop]]
 theorem at_forward : behind Code.forward = forwardCode ++ (.jr 14 :: (.lab 214 :: behind 214)) := by decide +kernel
 theorem at_214 : behind 214 = code214 ++ (behind 214).drop code214.length := by decide +kernel
@@ -110,7 +110,7 @@ theorem at_214 : behind 214 = code214 ++ (behind 214).drop code214.length := by 
 theorem forward_ok (h : Got r p m c) (H : Home c.mem) (k : nat4 r 12 = 10) : Flows (Asked r p m d) d (behind Code.forward) c := by
   have ba : c.reg 11 = 2159017984 := h.base
   have gt := H.gate; have bo := H.boss; nums at gt bo; have a := h.a
-  refine .code (U := fun l c2 => ((l = behind Code.stop) ∧ (c2.mem = c.mem)) ∨ ((l = .jr 14 :: (.lab 214 :: behind 214)) ∧ (nat4 r 0 < 256) ∧ (c2.reg 14 = F.gate) ∧ (c2.reg 15 = place 214) ∧ (c2.reg 0 = F.boss + UInt64.ofNat (4 * nat4 r 0) + 0x5000) ∧ (c2.mem = c.mem))) ?_ ?_
+  refine .code (U := fun l c2 => ((l = behind Code.stop) ∧ (c2.mem = c.mem)) ∨ ((l = .jr 14 :: (.lab 214 :: behind 214)) ∧ (nat4 r 0 < 256) ∧ (c2.reg 14 = F.gate) ∧ (c2.reg 15 = place 214) ∧ (c2.reg 0 = F.boss + UInt64.ofNat (4 * nat4 r 0) + 0x5800) ∧ (c2.mem = c.mem))) ?_ ?_
   · rw [at_forward]; apply does; unfold forwardCode
     rcases Classical.em (256 ≤ c.reg 8) with lt | lt
     · walk [ba, lt]; exact ⟨by decide +kernel, .now (.inl ⟨rfl, rfl⟩)⟩
