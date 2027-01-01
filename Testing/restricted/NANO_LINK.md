@@ -10,6 +10,11 @@ and float functions, `propext`, `Classical.choice`, `Quot.sound`.
 `Link/Proved.lean`: `changes_nothing`, `no_panic`, `not_stuck`, `serves_all` are the statements of
 `Headline.lean` with the assumption `NanoDoes` gone.
 
+Second checker, 2027-01-01: Doppio (`second/check.sh`, the model's 74 open functions as sample
+values) accepts `nanoDoes`, `nanoDoes_not_empty` and the four of `Proved.lean`. For this run
+`check.sh` was copied with two changes: `OpenValues.lean` also imports `Link.Proved` and
+`Link.Witness`, and `lake` takes `-f lakefile-link.toml`.
+
 `NanoDoes` asks at most 2 ranges (changed from 128 in 28f7515). With 3 the input (`inbuf`
 0x80100000, `440 + 16n` bytes) reaches into `outbuf` (0x801001e0), and nano's `StartCorrect` asks
 them apart. Whether the 128 form is true is not shown.
