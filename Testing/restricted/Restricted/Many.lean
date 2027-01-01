@@ -14,7 +14,8 @@ inductive Steps : Nat → St → St → Prop
 /-- a state on the way through box.S, whose first word is at `B`: Machine mode, at one of its
 words. (The count is checked where the words are: `length_box`.) -/
 def InBox (B : Nat) (s : St) : Prop :=
-  (s.regs.get? .cur_privilege = some .Machine ∧ s.regs.get? .hart_state = some (.HART_ACTIVE ())) ∧
+  (s.regs.get? .cur_privilege = some .Machine ∧ s.regs.get? .hart_state = some (.HART_ACTIVE ()) ∧
+    s.regs.get? .mcountinhibit = some 0#32 ∧ s.regs.get? .minstretcfg = some 0#64) ∧
     ∃ k < 136, s.regs.get? .PC = some (BitVec.ofNat 64 (B + 4 * k))
 
 /-- `Steps` that says of every state it leaves that it is in box.S -/

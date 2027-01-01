@@ -84,7 +84,8 @@ attribute [local irreducible] set8 vectorUpdate pmpKeep
 theorem rep_congr {s : St} {a a' : A} (r : Rep s a) (e : a = a') : Rep s a' := e ▸ r
 
 theorem inBox_of {s : St} {a : A} {B k : Nat} (r : Rep s a) (h : a.pc = BitVec.ofNat 64 (B + 4 * k))
-    (hk : k < 136) : InBox B s := ⟨⟨r.1.mach.priv, r.1.mach.hart⟩, k, hk, h ▸ r.2⟩
+    (hk : k < 136) : InBox B s :=
+  ⟨⟨r.1.mach.priv, r.1.mach.hart, r.1.mach.mcountinhibit, r.1.mach.minstretcfg⟩, k, hk, h ▸ r.2⟩
 
 /-- Forget how a record was made. -/
 theorem name {s : St} {a : A} (r : Rep s a) : ∃ a', a' = a ∧ Rep s a' := ⟨a, rfl, r⟩

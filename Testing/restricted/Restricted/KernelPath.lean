@@ -13,16 +13,18 @@ theorem bind_ok {α β : Type} (x : SailM α) (f : α → SailM β) (s s' : St) 
   rw [h]
 
 /-- for a running hart the numbers that `try_step` is given make no difference -/
-theorem try_step_any (s : St) (m : BitVec 64) (h : Mach s m) (n : Nat) (w : Bool) :
+theorem try_step_any (s : St) (priv : s.regs.get? .cur_privilege = some .Machine)
+    (hart : s.regs.get? .hart_state = some (.HART_ACTIVE ()))
+    (inhibit : s.regs.get? .mcountinhibit = some 0#32)
+    (icfg : s.regs.get? .minstretcfg = some 0#64) (n : Nat) (w : Bool) :
     try_step n w s = try_step 0 false s := by
   have r : run_hart_active n = run_hart_active 0 := by
     unfold run_hart_active
     rfl
   have p : (readReg .cur_privilege : SailM Privilege) s = .ok .Machine s := by
-    have := h.priv; sail_eval [*]
+    sail_eval [priv]
   have q : should_inc_minstret .Machine s = .ok true s := by
-    have := h.mcountinhibit; have := h.minstretcfg
-    sail_eval [*]
+    sail_eval [inhibit, icfg]
     all_goals rfl
   have wr : (writeReg .minstret_increment true : SailM Unit) s =
       .ok () { s with regs := s.regs.insert .minstret_increment true } := by rfl
@@ -30,7 +32,7 @@ theorem try_step_any (s : St) (m : BitVec 64) (h : Mach s m) (n : Nat) (w : Bool
       { s with regs := s.regs.insert .minstret_increment true } =
       .ok (.HART_ACTIVE ()) { s with regs := s.regs.insert .minstret_increment true } := by
     have : (s.regs.insert .minstret_increment true).get? .hart_state = some (.HART_ACTIVE ()) :=
-      (get_put _ _ _ _ (by decide)).trans h.hart
+      (get_put _ _ _ _ (by decide)).trans hart
     sail_eval [this]
   unfold try_step
   simp only [bind_ok _ _ _ _ _ p, bind_ok _ _ _ _ _ q, bind_ok _ _ _ _ _ wr, bind_assoc,
@@ -47,7 +49,7 @@ theorem only_next {I v blocks} {x y : Mc} {t : St} {b : Bool} (own : Own x.s)
   | cpu s' h' _ round counts keeps =>
     obtain ⟨m, mh⟩ := own.mach
     obtain ⟨n, w, b', e⟩ := h'
-    rw [try_step_any x.s m mh n w, st] at e
+    rw [try_step_any x.s mh.priv mh.hart mh.mcountinhibit mh.minstretcfg n w, st] at e
     cases e
     exact ⟨round, rfl, counts, keeps⟩
   | init _ at_ _ => exact absurd at_ (not_driver _ (by simp))
