@@ -28,7 +28,8 @@ structure Did (B : Nat) (s t : St) : Prop where
     (∀ u, Mach u m → ext_decode boxCode[k] u = .ok i u) ∧ is_lpad_instruction i = false ∧
     Fine i (next s (BitVec.ofNat 64 (B + 4 * k))) m ∧
     (straight i = true → t.regs.get? .PC = some (BitVec.addInt (BitVec.ofNat 64 (B + 4 * k)) 4) ∧
-      t.regs.get? .cur_privilege = some .Machine)
+      t.regs.get? .cur_privilege = some .Machine) ∧
+    (boxCode[k] = 0x0062b023#32 → Proven.xval s.regs 5 = 0x2004000#64)
 
 /-- `Steps` that says of every state it leaves that it is in box.S, and of every step why
 a moving clock does not change it (`Did`) -/

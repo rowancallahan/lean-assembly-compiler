@@ -135,7 +135,7 @@ theorem box_step {B s t} (d : Did B s t) :
       ∃ E', Knows (.x6 :: loose) E' s ∧ E' ⊆ ClockSteps.loose ∧ .x6 ∈ E') ∧
     (k ≠ 77 → k ≠ 135 → t.regs.get? .PC = some (BitVec.ofNat 64 (B + 4 * (k + 1))) ∧
       t.regs.get? .cur_privilege = some .Machine) := by
-  obtain ⟨k, hk, i, m, code, hpc, mach, fetch, dec, plain, fine, ahead⟩ := d.why
+  obtain ⟨k, hk, i, m, code, hpc, mach, fetch, dec, plain, fine, ahead, -⟩ := d.why
   have k136 : k < 136 := by simpa [boxCode] using hk
   have hb : k < boxInstr.length := by rw [boxInstr_length]; exact k136
   have mn := Restricted.Kernel.mach_next mach (BitVec.ofNat 64 (B + 4 * k))

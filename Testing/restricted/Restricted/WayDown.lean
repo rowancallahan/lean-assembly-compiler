@@ -741,7 +741,8 @@ theorem down_timer {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (
     try rfl
   obtain ⟨s5, ip, qp, t5, r5⟩ := run_sd_mtimecmp r4
     (fetch_at (a := A4) (k := 43) base (by rw [n4]; exact code) (by decide)
-      (by rw [n4]) (by rw [n4]; exact g) apart (by rfl))
+      (by rw [n4]) (by rw [n4]; exact g) apart (by rfl)
+      (fun _ => by rw [n4]; simp [upd]))
     (fun u h => dec_0062b023 u _ h) rfl (by rw [n4]; exact g) 0#12 6#5 5#5 (by rw [n4]; simp [upd]) (by omega) rfl
   obtain ⟨A5, e5, r5⟩ := name r5
   have n5 : A5 = { a with pc := BitVec.ofNat 64 (B + 4 * 44), minstret := ticks 5 a.minstret, x := upd (upd (upd (upd (a.x) (5#5).toFin (0x200C000#64)) (6#5).toFin (a.mtime)) (6#5).toFin (a.mtime + a.x 13)) (5#5).toFin (0x2004000#64), mtimecmp := a.mtime + a.x 13, mip := ip } := by

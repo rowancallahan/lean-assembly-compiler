@@ -325,6 +325,8 @@ structure Fetch (B : Nat) (a : A) (w : BitVec 32) : Prop where
   pmp : ∀ u : St, u.regs.get? .pmpcfg_n = some a.cfg → u.regs.get? .pmpaddr_n = some a.pa →
     PmpFree u a.pc 4 (.InstructionFetch ())
   long : isRVC (w.setWidth 16) = false
+  /-- box.S's word 43 (`sd t1, 0(t0)`): t0 is the timer's address -/
+  timer : w = 0x0062b023#32 → a.x 5 = 0x2004000#64
 
 /-- `Fine`, from the record: what `u` holds is known from `a` -/
 def RdyAt (i : instruction) (a : A) : Prop :=
@@ -373,7 +375,8 @@ theorem run1_at {B : Nat} {s : St} {a b : A} (r : Rep s a) {w : BitVec 32} {i : 
     exact rdy E t1 (next s a.pc) h0 (by unfold next; simp [Std.ExtDHashMap.get?_insert, r.2])
       (by unfold next; simp [Std.ExtDHashMap.get?_insert])
   refine ⟨_, ⟨⟨0, false, false, step⟩, k, hk, i, a.m, r.1.mem ▸ codeAt, hp ▸ r.2, r.1.mach,
-    hp ▸ hw ▸ code, hw ▸ dec, plain, hp ▸ fine, fun h => ⟨?_, ?_⟩⟩, ?_⟩
+    hp ▸ hw ▸ code, hw ▸ dec, plain, hp ▸ fine, fun h => ⟨?_, ?_⟩,
+    fun e => (r.1.x 5).trans (c.timer (hw.trans e))⟩, ?_⟩
   · simp [Std.ExtDHashMap.get?_insert, ahead h, ← hp]
   · exact ((body.put .PC b.pc (by simp)).w_minstret (a.minstret + 1)).mach.priv
   have done := (body.put .PC b.pc (by simp)).w_minstret (a.minstret + 1)
