@@ -77,7 +77,7 @@ structure Asks (b s : Sys.State) (j : Nat) : Prop where
 def GoesOn (s : Sys.State) (i : Nat) (post : Prop → Sys.State → Prop) : Prop :=
   ∃ (o c : List UInt8), (Sys.m s.next = o ++ Sys.enc (9, UInt64.ofNat (PRC i), UInt64.ofNat (TAB i), 0) ++ c) ∧ (o.length % 16 = 0) ∧ (∀ (bad : Prop) (v : Sys.State) (l : List Files.Order), Sys.Heeds bad (n8 s.mem (CEL + 72) % 4294967296) o s v l → post bad v)
 /-- in this round no process goes on -/
-def NoRing (s : Sys.State) : Prop := ∃ (l : List Sys.Rec), (Sys.m s.next = l.flatMap Sys.enc) ∧ (∀ x ∈ l, x.1 ≠ 9)
+def NoRing (s : Sys.State) : Prop := ∃ (l : List Sys.Rec), (Sys.m s.next = l.flatMap Sys.enc) ∧ (∀ x ∈ l, x.1.toNat % 4294967296 ≠ 9)
 /-! What a program asks for: each of these is a line of `Right` -/
 def ReadRound : Prop := ∀ (b s : Sys.State) (j : Nat), Asks b s j → Sys.kept s.mem j 0 = 1 → Sandbox.may (table s.mem (ROW j)).read (Sys.kept s.mem j 7) → Its true (Sys.kept s.mem j 6) 512 →
   GoesOn s j fun bad v => (v.disk = s.disk) ∧ let at' := lay j (Sys.kept s.mem j 6); let but := fun i => at' ≤ i ∧ i < at' + 512

@@ -35,6 +35,8 @@ structure Believed (P : X → State MachineData → State MachineData) (phys : N
   same : ∀ (k : Nat) (r q r' q' : Real), r.cpu = q.cpu → N k r r' → N k q q' → (pcOf r.cpu = B.gate → Asks (fun i b => r.disks i b = q.disks i b) (fun _ _ => True) (cpuOf r.cpu)) → (r'.cpu = q'.cpu) ∧ (∀ (i b : Nat), r.disks i b = q.disks i b → r'.disks i b = q'.disks i b)
   /-- tested (each build compares the bytes): the image. nano's programs are what its compiler makes of their texts: proved for `words`, run for the other five (made.sh). That each text means what sys.lean and the others say is proved for all six -/
   programs : Programs Pr src comp s.code
+  /-- nothing about the world, only what the word `poor` is to mean: program `k` gives up on `x` -/
+  poor : ∀ (k : Nat), k < 6 → ∀ (x : List UInt8), x.length ≤ 1048576 → Pr.poor k x → semOf (src k) (comp k) x = none
   /-- tested (every start): how entry.S begins: our memory is there, the registers have the firmware's tables, and our code is not where the firmware and around.S lie -/
   room : Room s
   first : pcOf s = UInt64.ofNat _root_.Code.START
