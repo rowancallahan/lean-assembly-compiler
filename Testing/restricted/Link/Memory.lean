@@ -1,5 +1,5 @@
 /- SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only -/
-/- The box's program never runs out of work memory: 4000 bytes are enough for every input. Only
+/- The box's program never runs out of work memory: 1000000 bytes are enough for every input. Only
 `out` (def 3) and `blk` (def 6) make lists, and they are called only in tail position, so all other
 parts leave the heap as it is. -/
 import Link.Parses
