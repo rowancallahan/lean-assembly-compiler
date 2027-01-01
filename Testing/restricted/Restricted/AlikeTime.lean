@@ -147,6 +147,8 @@ theorem sched_of {s w : St} (r : Timely s w) : ∃ l, Sched l s w := by
     obtain ⟨l, rest⟩ := ih
     exact ⟨_, .time k rest⟩
 
+/-- `l` says when time passed and to which values: two executions are compared under the same such
+schedule, with the same clock values. -/
 theorem sched_same [QuietHooks] [QuietMemory] (lo hi : Nat) [LocalHooks lo hi]
     {l : List (Option Tick)} {s w : St} (r : Sched l s w) : ∀ t w', User s → NoMPRV s →
     Confined lo hi s → (∀ v, s.regs.get? .senvcfg = some v → _get_SEnvcfg_SSE v = 0#1) →
