@@ -603,9 +603,13 @@ def awk_ok(me, ref):
     AWK["both refuse"] += 1; return ref[1] == 2
 def alike(n):  # how many of n runs had the same output and status: the others are named, all of them
     return n - sum(AWK[k] for k in ("no two agree", "stopped (numbers)", "no room", "refused only here (damaged programs)", "both refuse", "endless for the real ones"))
+REBUILT = "{ $1 = 10; print ($0 < 9), ($1 < 9) } NR > 1 { $0 = 10; NF = 1; print ($0 < 9) }"  # a record built again (by $1, by NF) is a text
+assert REBUILT in AWK_CORNERS
 @tool("awk", real_awk)
 def _():
-    AWK["SORT"] = AWK["BROKEN"] = False; w = lambda: R.choice(["a", "b", "ab", "abc", "10", "2", "-3", "007", "1e1", "x", "c1", "3.0", "a.b", "B", "+4", "a:b", "b|c", "," , "3x", "12", "0", "0.0", "-0"])
+    AWK["SORT"] = AWK["BROKEN"] = False
+    if not AWK.get("REBUILT"): AWK["REBUILT"] = True; return [REBUILT], [], b"a\nb c\n"  # the first run, on fixed lines: not left to chance (plants.txt, `.str (joined sep`)
+    w = lambda: R.choice(["a", "b", "ab", "abc", "10", "2", "-3", "007", "1e1", "x", "c1", "3.0", "a.b", "B", "+4", "a:b", "b|c", "," , "3x", "12", "0", "0.0", "-0"])
     line = lambda: R.choice(["", "", "", " "]) + "".join(w() + R.choice([" ", " ", "  ", "\t", ":"]) for _ in range(R.choice([0, 1, 2, 3, 5]))) + R.choice(["", w()])
     f = lambda: ("\n".join(R.choices(LOG, k=R.randint(0, 12)) if R.random() < .3 else [line() for _ in range(R.randint(0, 6))]) + "\n" * (R.random() < .8)).encode()
     if R.random() < .27: p = AWK_CORNERS[AWK["CORNER"] % len(AWK_CORNERS)]; AWK["CORNER"] += 1; a = []  # in order, so that 800 runs have all of them
