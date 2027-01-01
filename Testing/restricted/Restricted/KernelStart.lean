@@ -351,7 +351,6 @@ theorem init_can (blocks : UInt64) (x : Mc) (own : Own x.s) :
         show ((x.s.regs.insert .PC _).insert .x27 _).contains r = true
         simp [Std.ExtDHashMap.contains_insert, h]
       bytes := fun _ h => h
-      hidden := ⟨rfl, rfl, rfl, rfl⟩
       blocks := ?_
       mem := fun _ _ => rfl
       rest := ⟨rfl, rfl, rfl⟩ }

@@ -1,5 +1,10 @@
 # Read me first
 
+**Treat as empty until NanoDoes is shown true** (`nano`'s side, branch `keep_round1_boxlink`).
+`NanoDoes` was false for the image (it did not give the register `pmpaddr_n`), so `safety`,
+`one_round` and the timer results said nothing. That premise is added; nothing yet shows that no
+other is missing.
+
 Proved: `theorem safety : Safety image` (`Restricted/KernelSafe.lean`). Whatever the program does,
 no block outside its write rights changes, the kernel never reaches `panic`, and in Machine mode
 there is always a next step. While the program runs, time may pass at any moment (`Step.time`:
