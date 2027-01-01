@@ -266,12 +266,14 @@ static void draw_image(uint8_t *rgb, int W, PixRect clip, const DrawOp *op, View
         float v = ((float)y - y0) * sy;
         int a = (int)fminf(fmaxf(v, 0), (float)(ih - 1));
         int b = (int)fminf(fmaxf(ceilf(v + sy - 1e-3f), 0), (float)ih);
-        if (b <= a) b = a + 1;
+        if (sy < 1) { a = (int)fminf(fmaxf(v + sy / 2, 0), (float)(ih - 1)); b = a + 1; }  /* enlarged: sharp */
+        else if (b <= a) b = a + 1;
         for (int x = (int)fx0; x < (int)fx1; x++) {
             float u = ((float)x - x0) * sx;
             int c = (int)fminf(fmaxf(u, 0), (float)(iw - 1));
             int d = (int)fminf(fmaxf(ceilf(u + sx - 1e-3f), 0), (float)iw);
-            if (d <= c) d = c + 1;
+            if (sx < 1) { c = (int)fminf(fmaxf(u + sx / 2, 0), (float)(iw - 1)); d = c + 1; }
+            else if (d <= c) d = c + 1;
             uint32_t sum[3] = {0, 0, 0}, n = (uint32_t)(b - a) * (uint32_t)(d - c);
             for (int j = a; j < b; j++)
                 for (int i = c; i < d; i++) {

@@ -962,6 +962,7 @@ typedef struct {
     Mat ctm;
     double fill_r, fill_g, fill_b;
     double stroke_r, stroke_g, stroke_b;
+    int fill_pattern, stroke_pattern;   /* set: such paths are not painted */
     double line_width;
     double Tc, Tw, Tz, TL, Tfs, Trise;
     int Tr;
@@ -1443,6 +1444,83 @@ static void apply_pending_clip(ExecCtx *ec, GState *gs, PathBuilder *pb) {
     gs->clip_x0 = minx; gs->clip_y0 = miny; gs->clip_x1 = maxx; gs->clip_y1 = maxy;
 }
 
+/* Components per sample of a colour space that is not Indexed; 0 if unknown. */
+static int space_components(PdfCtx *ctx, PdfObj *cs, int depth) {
+    cs = resolve(ctx, cs, depth);
+    if (!cs) return 0;
+    PdfObj *name = cs;
+    if (cs->type == PO_ARR && cs->n > 0) name = resolve(ctx, cs->items[0], depth);
+    if (!name || name->type != PO_NAME || !name->sbuf) return 0;
+    const char *n = (const char *)name->sbuf;
+    if (!strcmp(n, "DeviceGray") || !strcmp(n, "CalGray")) return 1;
+    if (!strcmp(n, "DeviceRGB") || !strcmp(n, "CalRGB")) return 3;
+    if (!strcmp(n, "DeviceCMYK")) return 4;
+    if (!strcmp(n, "ICCBased") && cs->type == PO_ARR && cs->n > 1) {
+        /* the profile is not applied: its component count picks the space */
+        int k = (int)num_or(ctx, resolve(ctx, cs->items[1], depth), "N", 0, depth);
+        return k == 1 || k == 3 || k == 4 ? k : 0;
+    }
+    return 0;
+}
+
+static void to_rgb(const uint8_t *s, int ncomp, uint8_t *out) {
+    if (ncomp == 3) { out[0] = s[0]; out[1] = s[1]; out[2] = s[2]; }
+    else if (ncomp == 1) { out[0] = out[1] = out[2] = s[0]; }
+    else for (int k = 0; k < 3; k++) out[k] = (uint8_t)(s[k] + s[3] > 255 ? 0 : 255 - s[k] - s[3]);
+}
+
+/* Samples of a non-JPEG image as malloc'd RGB, or NULL (named). */
+static uint8_t *image_to_rgb(ExecCtx *ec, PdfObj *xobj, const uint8_t *dec, size_t declen, int w, int h) {
+    PdfCtx *ctx = ec->ctx;
+    int depth = ec->depth;
+    int bpc = (int)num_or(ctx, xobj, "BitsPerComponent", 8, depth);
+    PdfObj *cs = resolve(ctx, dict_get(xobj, "ColorSpace"), depth);
+    if (cs && cs->type == PO_NAME && ec->resources) { /* a name from the resources */
+        PdfObj *all = resolve(ctx, dict_get(ec->resources, "ColorSpace"), depth);
+        PdfObj *named = resolve(ctx, dict_get(all, (char *)cs->sbuf), depth);
+        if (named) cs = named;
+    }
+    uint8_t palette[256 * 3];
+    int ncomp = space_components(ctx, cs, depth), indexed = 0, entries = 0;
+    if (!ncomp && cs && cs->type == PO_ARR && cs->n == 4) {
+        PdfObj *n0 = resolve(ctx, cs->items[0], depth);
+        int base = space_components(ctx, cs->items[1], depth);
+        PdfObj *hival = resolve(ctx, cs->items[2], depth), *look = resolve(ctx, cs->items[3], depth);
+        if (n0 && n0->type == PO_NAME && n0->sbuf && !strcmp((char *)n0->sbuf, "Indexed") && base &&
+            hival && hival->type == PO_NUM && hival->num >= 0 && hival->num <= 255 && look) {
+            size_t n = 0;
+            uint8_t *own = NULL;
+            const uint8_t *p = NULL;
+            if (look->type == PO_STR) { p = look->sbuf; n = (size_t)look->slen; }
+            else if (look->type == PO_STREAM) { own = decode_stream(ctx, look, &n, depth); p = own; }
+            entries = (int)hival->num + 1;
+            memset(palette, 0, sizeof(palette));
+            for (int i = 0; i < entries && p && (size_t)(i + 1) * (size_t)base <= n; i++)
+                to_rgb(p + (size_t)i * (size_t)base, base, palette + 3 * i);
+            free(own);
+            indexed = 1;
+            ncomp = 1;
+        }
+    }
+    if (!ncomp) { skip_note("image-colorspace"); return NULL; }
+    if (!(bpc == 8 || (ncomp == 1 && (bpc == 1 || bpc == 2 || bpc == 4)))) { skip_note("image-bitdepth"); return NULL; }
+    size_t row = ((size_t)w * (size_t)ncomp * (size_t)bpc + 7) / 8;
+    if (w <= 0 || h <= 0 || row * (size_t)h > declen) { skip_note("image-truncated"); return NULL; }
+    uint8_t *rgb = (uint8_t *)malloc((size_t)w * (size_t)h * 3);
+    if (!rgb) { skip_note("image-too-large"); return NULL; }
+    for (int y = 0; y < h; y++) {
+        const uint8_t *s = dec + (size_t)y * row;
+        for (int x = 0; x < w; x++) {
+            uint8_t *out = rgb + ((size_t)y * (size_t)w + (size_t)x) * 3;
+            if (bpc == 8 && !indexed) { to_rgb(s + (size_t)x * (size_t)ncomp, ncomp, out); continue; }
+            int bit = x * bpc, v = (s[bit / 8] >> (8 - bpc - bit % 8)) & ((1 << bpc) - 1);
+            if (indexed) memcpy(out, palette + 3 * (v < entries ? v : 0), 3);
+            else out[0] = out[1] = out[2] = (uint8_t)(v * 255 / ((1 << bpc) - 1));
+        }
+    }
+    return rgb;
+}
+
 static void draw_image_xobject(ExecCtx *ec, PdfObj *xobj, GState gs) {
     PdfCtx *ctx = ec->ctx;
     double w = num_or(ctx, xobj, "Width", 0, ec->depth);
@@ -1456,35 +1534,22 @@ static void draw_image_xobject(ExecCtx *ec, PdfObj *xobj, GState gs) {
         if (last && last->type == PO_NAME) fname = (const char *)last->sbuf;
     }
     uint8_t *rgb = NULL; int iw = (int)w, ih = (int)h;
+    PdfObj *mask = resolve(ctx, dict_get(xobj, "ImageMask"), ec->depth);
+    if (mask && mask->type == PO_BOOL && mask->boolean) { skip_note("image-mask"); return; }
+    if (dict_get(xobj, "SMask") || dict_get(xobj, "Mask")) skip_note("transparency");
+    size_t declen = 0;
+    uint8_t *dec = decode_stream(ctx, xobj, &declen, ec->depth);   /* DCT is left as JPEG */
+    if (!dec) { skip_note("image-decode-failed"); return; }
     if (strcmp(fname, "DCTDecode") == 0) {
         int comp;
-        rgb = stbi_load_from_memory(xobj->stream_raw, (int)(xobj->stream_raw_len == (size_t)-1 ? 0 : xobj->stream_raw_len),
-                                     &iw, &ih, &comp, 3);
-        if (!rgb) { skip_note("jpeg-decode-failed"); return; }
-    } else {
-        size_t declen = 0;
-        uint8_t *dec = decode_stream(ctx, xobj, &declen, ec->depth);
-        if (!dec) { skip_note("image-decode-failed"); return; }
-        PdfObj *cs = resolve(ctx, dict_get(xobj, "ColorSpace"), ec->depth);
-        PdfObj *bpcO = resolve(ctx, dict_get(xobj, "BitsPerComponent"), ec->depth);
-        int bpc = bpcO ? (int)bpcO->num : 8;
-        const char *csname = (cs && cs->type == PO_NAME) ? (const char *)cs->sbuf : "DeviceGray";
-        int ncomp = (strcmp(csname, "DeviceRGB") == 0) ? 3 : (strcmp(csname, "DeviceCMYK") == 0 ? 4 : 1);
-        if (bpc != 8) { skip_note("image-bitdepth"); free(dec); return; }
-        size_t need = (size_t)iw * ih * (size_t)ncomp;
-        if (need > declen) { skip_note("image-truncated"); free(dec); return; }
-        rgb = (uint8_t *)malloc((size_t)iw * ih * 3);
-        for (size_t i = 0; i < (size_t)iw * ih; i++) {
-            if (ncomp == 3) { rgb[i*3]=dec[i*3]; rgb[i*3+1]=dec[i*3+1]; rgb[i*3+2]=dec[i*3+2]; }
-            else if (ncomp == 1) { rgb[i*3]=rgb[i*3+1]=rgb[i*3+2]=dec[i]; }
-            else { /* cmyk */
-                int c=dec[i*4],m=dec[i*4+1],y=dec[i*4+2],k=dec[i*4+3];
-                rgb[i*3]   = (uint8_t)(255 - (c>255-k?255:c+k));
-                rgb[i*3+1] = (uint8_t)(255 - (m>255-k?255:m+k));
-                rgb[i*3+2] = (uint8_t)(255 - (y>255-k?255:y+k));
-            }
-        }
+        rgb = declen <= 0x7fffffff ? stbi_load_from_memory(dec, (int)declen, &iw, &ih, &comp, 3) : NULL;
         free(dec);
+        if (!rgb) { skip_note("jpeg-decode-failed"); return; }
+        if (iw > MAX_IMAGE_DIM || ih > MAX_IMAGE_DIM) { free(rgb); skip_note("image-bad-dims"); return; }
+    } else {
+        rgb = image_to_rgb(ec, xobj, dec, declen, iw, ih);
+        free(dec);
+        if (!rgb) return;
     }
     /* unit square corners through CTM -> axis-aligned bbox (exact for translate+scale, approximate under rotation) */
     double xs[4], ys[4];
@@ -1603,33 +1668,34 @@ static void exec_content(ExecCtx *ec, const uint8_t *data, size_t len, GState gs
             gs.ctm = mat_mul(m, gs.ctm);
         }
         else if (!strcmp(kw, "w")) { gs.line_width = opnum(&ops,0); }
-        else if (!strcmp(kw, "g")) { gs.fill_r=gs.fill_g=gs.fill_b=opnum(&ops,0); }
-        else if (!strcmp(kw, "G")) { gs.stroke_r=gs.stroke_g=gs.stroke_b=opnum(&ops,0); }
-        else if (!strcmp(kw, "rg")) { gs.fill_r=opnum(&ops,2); gs.fill_g=opnum(&ops,1); gs.fill_b=opnum(&ops,0); }
-        else if (!strcmp(kw, "RG")) { gs.stroke_r=opnum(&ops,2); gs.stroke_g=opnum(&ops,1); gs.stroke_b=opnum(&ops,0); }
-        else if (!strcmp(kw, "k")) {
+        else if (!strcmp(kw, "g")) { gs.fill_pattern = 0; gs.fill_r=gs.fill_g=gs.fill_b=opnum(&ops,0); }
+        else if (!strcmp(kw, "G")) { gs.stroke_pattern = 0; gs.stroke_r=gs.stroke_g=gs.stroke_b=opnum(&ops,0); }
+        else if (!strcmp(kw, "rg")) { gs.fill_pattern = 0; gs.fill_r=opnum(&ops,2); gs.fill_g=opnum(&ops,1); gs.fill_b=opnum(&ops,0); }
+        else if (!strcmp(kw, "RG")) { gs.stroke_pattern = 0; gs.stroke_r=opnum(&ops,2); gs.stroke_g=opnum(&ops,1); gs.stroke_b=opnum(&ops,0); }
+        else if (!strcmp(kw, "k")) { gs.fill_pattern = 0;
             double c=opnum(&ops,3),m=opnum(&ops,2),y=opnum(&ops,1),kk=opnum(&ops,0);
             gs.fill_r=1-(c>1-kk?1:c+kk); gs.fill_g=1-(m>1-kk?1:m+kk); gs.fill_b=1-(y>1-kk?1:y+kk);
         }
-        else if (!strcmp(kw, "K")) {
+        else if (!strcmp(kw, "K")) { gs.stroke_pattern = 0;
             double c=opnum(&ops,3),m=opnum(&ops,2),y=opnum(&ops,1),kk=opnum(&ops,0);
             gs.stroke_r=1-(c>1-kk?1:c+kk); gs.stroke_g=1-(m>1-kk?1:m+kk); gs.stroke_b=1-(y>1-kk?1:y+kk);
         }
-        else if (!strcmp(kw, "sc") || !strcmp(kw, "scn")) {
-            if (ops.n >= 3 && ops.vals[ops.n-1] && ops.vals[ops.n-1]->type==PO_NUM) {
-                gs.fill_r=opnum(&ops,2); gs.fill_g=opnum(&ops,1); gs.fill_b=opnum(&ops,0);
-            } else if (ops.n >= 1 && ops.vals[ops.n-1]->type==PO_NUM) {
-                gs.fill_r=gs.fill_g=gs.fill_b=opnum(&ops,0);
-            } else skip_note("pattern-color");
+        else if (!strcmp(kw, "sc") || !strcmp(kw, "scn") || !strcmp(kw, "SC") || !strcmp(kw, "SCN")) {
+            int stroke = kw[0] == 'S';
+            double *r = stroke ? &gs.stroke_r : &gs.fill_r, *g = stroke ? &gs.stroke_g : &gs.fill_g;
+            double *bl = stroke ? &gs.stroke_b : &gs.fill_b;
+            int *pattern = stroke ? &gs.stroke_pattern : &gs.fill_pattern;
+            *pattern = 0;
+            if (ops.n >= 1 && ops.vals[ops.n-1]->type == PO_NAME) { *pattern = 1; skip_note("pattern-color"); }
+            else if (ops.n >= 4) { /* CMYK */
+                double k = opnum(&ops,0);
+                *r = 1 - fmin(1, opnum(&ops,3) + k); *g = 1 - fmin(1, opnum(&ops,2) + k); *bl = 1 - fmin(1, opnum(&ops,1) + k);
+            }
+            else if (ops.n == 3) { *r = opnum(&ops,2); *g = opnum(&ops,1); *bl = opnum(&ops,0); }
+            else if (ops.n >= 1) { *r = *g = *bl = opnum(&ops,0); }
         }
-        else if (!strcmp(kw, "SC") || !strcmp(kw, "SCN")) {
-            if (ops.n >= 3 && ops.vals[ops.n-1]->type==PO_NUM) {
-                gs.stroke_r=opnum(&ops,2); gs.stroke_g=opnum(&ops,1); gs.stroke_b=opnum(&ops,0);
-            } else if (ops.n >= 1 && ops.vals[ops.n-1]->type==PO_NUM) {
-                gs.stroke_r=gs.stroke_g=gs.stroke_b=opnum(&ops,0);
-            } else skip_note("pattern-color");
-        }
-        else if (!strcmp(kw, "cs") || !strcmp(kw, "CS")) { /* colorspace select; ignored, sc/scn give raw numbers */ }
+        else if (!strcmp(kw, "cs")) { gs.fill_pattern = 0; }
+        else if (!strcmp(kw, "CS")) { gs.stroke_pattern = 0; }
         else if (!strcmp(kw, "m")) { path_moveto(ec->ctx, &pb, opnum(&ops,1), opnum(&ops,0)); }
         else if (!strcmp(kw, "l")) { path_lineto(ec->ctx, &pb, opnum(&ops,1), opnum(&ops,0)); }
         else if (!strcmp(kw, "c")) { path_curveto(ec->ctx, &pb, opnum(&ops,5),opnum(&ops,4),opnum(&ops,3),opnum(&ops,2),opnum(&ops,1),opnum(&ops,0)); }
@@ -1640,20 +1706,20 @@ static void exec_content(ExecCtx *ec, const uint8_t *data, size_t len, GState gs
             path_rect(ec->ctx, &pb, opnum(&ops,3), opnum(&ops,2), opnum(&ops,1), opnum(&ops,0));
         }
         else if (!strcmp(kw, "f") || !strcmp(kw, "F") || !strcmp(kw, "f*")) {
-            path_to_fillop(ec, &pb, gs.ctm, gs.fill_r, gs.fill_g, gs.fill_b, kw[strlen(kw)-1]=='*', &gs);
+            if (!gs.fill_pattern) path_to_fillop(ec, &pb, gs.ctm, gs.fill_r, gs.fill_g, gs.fill_b, kw[strlen(kw)-1]=='*', &gs);
             if (pending_clip) { apply_pending_clip(ec, &gs, &pb); pending_clip = 0; }
             path_free(&pb); path_reset(&pb);
         }
         else if (!strcmp(kw, "S") || !strcmp(kw, "s")) {
             if (kw[0]=='s' && pb.nsubs>0) path_lineto(ec->ctx, &pb, pb.startx, pb.starty);
-            path_to_strokeops(ec, &pb, gs.ctm, gs.line_width, gs.stroke_r, gs.stroke_g, gs.stroke_b, &gs);
+            if (!gs.stroke_pattern) path_to_strokeops(ec, &pb, gs.ctm, gs.line_width, gs.stroke_r, gs.stroke_g, gs.stroke_b, &gs);
             if (pending_clip) { apply_pending_clip(ec, &gs, &pb); pending_clip = 0; }
             path_free(&pb); path_reset(&pb);
         }
         else if (!strcmp(kw, "B") || !strcmp(kw, "B*") || !strcmp(kw, "b") || !strcmp(kw, "b*")) {
             if (kw[0]=='b' && pb.nsubs>0) path_lineto(ec->ctx, &pb, pb.startx, pb.starty);
-            path_to_fillop(ec, &pb, gs.ctm, gs.fill_r, gs.fill_g, gs.fill_b, strchr(kw,'*')!=NULL, &gs);
-            path_to_strokeops(ec, &pb, gs.ctm, gs.line_width, gs.stroke_r, gs.stroke_g, gs.stroke_b, &gs);
+            if (!gs.fill_pattern) path_to_fillop(ec, &pb, gs.ctm, gs.fill_r, gs.fill_g, gs.fill_b, strchr(kw,'*')!=NULL, &gs);
+            if (!gs.stroke_pattern) path_to_strokeops(ec, &pb, gs.ctm, gs.line_width, gs.stroke_r, gs.stroke_g, gs.stroke_b, &gs);
             if (pending_clip) { apply_pending_clip(ec, &gs, &pb); pending_clip = 0; }
             path_free(&pb); path_reset(&pb);
         }

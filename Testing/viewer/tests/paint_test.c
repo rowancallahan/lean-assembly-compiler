@@ -1,7 +1,9 @@
 /* paint_test PDF... -- for each first page at 150 dpi:
  *   - painting again, and painting random damage rectangles, gives exactly the
  *     pixels of the first full painting;
- *   - median times over 15 runs: first (new painter: read + paint) and again.
+ *   - median times over 15 runs: first (new painter: read + paint) and again;
+ *   - the best of the 15 must be within FIRST_MS and AGAIN_MS (the best, so
+ *     that a busy machine does not fail the test).
  */
 #include <assert.h>
 #include <stdio.h>
@@ -17,6 +19,8 @@
 #include "../third_party/stb_image.h"
 
 #define RUNS 15
+#define FIRST_MS 50.0
+#define AGAIN_MS 5.0
 
 static double now_ms(void) {
     struct timespec t;
@@ -78,6 +82,11 @@ int main(int argc, char **argv) {
         double per = letters ? 1000.0 / letters : 0;
         printf("| %s | %d | %.1f | %.1f | %.1f / %.1f |\n", name ? name + 1 : argv[a], letters,
                first[RUNS / 2], again[RUNS / 2], first[RUNS / 2] * per, again[RUNS / 2] * per);
+        if (first[0] > FIRST_MS || again[0] > AGAIN_MS) {
+            printf("TOO SLOW: %s: best first %.1f ms (limit %.0f), best again %.1f ms (limit %.0f)\n",
+                   name ? name + 1 : argv[a], first[0], FIRST_MS, again[0], AGAIN_MS);
+            exit(1);
+        }
         free(full); free(pic); free(buf);
     }
     return 0;
