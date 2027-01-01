@@ -56,7 +56,7 @@ theorem at_start_of_box {u : Setup} {d0 : Disk} {c : Mc} (t : Top u d0 c) {s' : 
     exact Option.some.inj e
   subst me
   let a' : A := { a with pc := at_decideEnd, x := xval s'.regs, mem := c.s.mem, mcause := 0#64,
-                         mtval := 0#64 }
+                         mtval := 0#64, minstret := 3#64 }
   have k := fun q (c1 : q ∉ Proven.xregs ∧ q ≠ .PC ∧ q ≠ .nextPC ∧ q ≠ .minstret ∧
       q ≠ .minstret_increment ∧ q ≠ .mcause ∧ q ≠ .mtval) =>
     keep q c1.1 c1.2.1 c1.2.2.1 c1.2.2.2.1 c1.2.2.2.2.1 c1.2.2.2.2.2.1 c1.2.2.2.2.2.2
@@ -80,9 +80,8 @@ theorem at_start_of_box {u : Setup} {d0 : Disk} {c : Mc} (t : Top u d0 c) {s' : 
        tlb := k _ (by decide) _ r.1.tlb
        mip := k _ (by decide) _ r.1.mip
        mie := k _ (by decide) _ r.1.mie
-       mcounteren := by
-         obtain ⟨v, e⟩ := r.1.mcounteren
-         exact ⟨v, k _ (by decide) _ e⟩
+       mcounteren := k _ (by decide) _ r.1.mcounteren
+       minstret := d.minstret
        nextPC := d.own.npc }, d.here.1⟩
   have B : at_decideEnd.toNat = 0x80001580 := by decide +kernel
   have P : at_P.toNat = 0x80100028 := by decide +kernel

@@ -25,8 +25,9 @@ theorem run_mret_user [SilentCancel] {s : St} {a : A} (r : Rep s a) {w : BitVec 
       t.regs.get? .PC = some a.mepc ∧
       (∃ m', t.regs.get? .mstatus = some m' ∧ _get_Mstatus_MPRV m' = 0#1 ∧
         m' &&& 0x0000000C00006600#64 = a.m &&& 0x0000000C00006600#64 ∧
-        m' &&& keptMask = a.m &&& keptMask) ∧
-      (∃ x, t.regs.get? .nextPC = some x) ∧ (∃ x, t.regs.get? .minstret = some x) ∧
+        m' &&& keptMask = a.m &&& keptMask ∧
+        ∀ m0 : BitVec 64, a.m = m0 &&& keptMask → m' = a.m ||| 0x80#64) ∧
+      (t.regs.get? .nextPC = some a.mepc ∧ t.regs.get? .minstret_increment = some true) ∧ t.regs.get? .minstret = some (a.minstret + 1) ∧
       t.regs.get? .elp = some 0#1 ∧
       ∀ q, q ≠ .mstatus → q ≠ .cur_privilege → q ≠ .elp → q ≠ .nextPC → q ≠ .PC →
         q ≠ .minstret → q ≠ .minstret_increment → t.regs.get? q = s.regs.get? q := by
@@ -41,8 +42,8 @@ theorem run_mret_user [SilentCancel] {s : St} {a : A} (r : Rep s a) {w : BitVec 
     rw [get_put _ _ _ _ (Ne.symm a4), get_put _ _ _ _ (Ne.symm a5)]
   have hh : t.regs.get? .hart_state = some (.HART_ACTIVE ()) := by
     rw [other _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact r.1.mach.hart
-  obtain ⟨rv, hrv⟩ := r.1.mach.minstret
-  have mi : t.regs.get? .minstret = some rv := by
+  have hrv := r.1.minstret
+  have mi : t.regs.get? .minstret = some a.minstret := by
     rw [other _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hrv
   have inc : t.regs.get? .minstret_increment = some true := by
     rw [keep _ (by decide) (by decide) (by decide) (by decide)]
@@ -58,11 +59,13 @@ theorem run_mret_user [SilentCancel] {s : St} {a : A} (r : Rep s a) {w : BitVec 
   · simp [Std.ExtDHashMap.get?_insert]
   · obtain ⟨m', h1, h2⟩ := ms
     exact ⟨m', by simp [Std.ExtDHashMap.get?_insert, h1], h2⟩
-  · exact ⟨a.mepc, by simp [Std.ExtDHashMap.get?_insert, npc]⟩
-  · exact ⟨rv + 1, by simp [Std.ExtDHashMap.get?_insert]⟩
+  · refine ⟨by simp [Std.ExtDHashMap.get?_insert, npc], ?_⟩
+    rw [get_put _ _ _ _ (by decide), get_put _ _ _ _ (by decide)]
+    exact inc
+  · simp [Std.ExtDHashMap.get?_insert]
   · simp [Std.ExtDHashMap.get?_insert, elp]
   · intro q a1 a2 a3 a4 a5 a6 a7
-    change ((t.regs.insert .PC a.mepc).insert .minstret (rv + 1)).get? q = _
+    change ((t.regs.insert .PC a.mepc).insert .minstret (a.minstret + 1)).get? q = _
     rw [get_put _ _ _ _ (Ne.symm a6), get_put _ _ _ _ (Ne.symm a5)]
     exact other q a1 a2 a3 a4 a7
 
@@ -195,6 +198,23 @@ theorem xval_same {m m' : Proven.Regs} (h : ∀ q ∈ Proven.xregs, m'.get? q = 
   enum_cases j <;> simp only [xval]
   all_goals rw [h _ (by decide)]
 
+/-- what the way down leaves in the registers that it writes: each a formula of what was there -/
+structure Written (t : St) (a : A) (pc0 : BitVec 64) : Prop where
+  mstatus : t.regs.get? .mstatus = some ((a.m &&& keptMask) ||| 0x80#64)
+  senvcfg : t.regs.get? .senvcfg = some (a.senvcfg &&& senvKeep)
+  mie : t.regs.get? .mie = some ((a.mie &&& mieKeep) ||| 128#64)
+  mip : t.regs.get? .mip = some (Sail.BitVec.updateSubrange a.mip 7 7
+    (bool_to_bit (zopz0zIzJ_u (a.mtime + a.x 13) a.mtime)))
+  mtime : t.regs.get? .mtime = some a.mtime
+  mcause : t.regs.get? .mcause = some a.mcause
+  mtval : t.regs.get? .mtval = some a.mtval
+  tlb : t.regs.get? .tlb = some (Vector.replicate _ none)
+  mepc : t.regs.get? .mepc = some pc0
+  nextPC : t.regs.get? .nextPC = some pc0
+  counting : t.regs.get? .minstret_increment = some true
+  minstret : t.regs.get? .minstret = some (ticks 78 a.minstret)
+  mcounteren : t.regs.get? .mcounteren = some 0#32
+
 /-- The way down, from `MStart`: 78 instructions, and the program is in its box. -/
 theorem down_via [SilentCancel] {s : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec 64}
     {v : Fin 32 → BitVec 64} (m : MStart s a B P lo hi pc0 v) :
@@ -225,7 +245,7 @@ theorem down_via [SilentCancel] {s : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec
           (a.mie = 0#64 → mi = 128#64)) ∧
         t.regs.get? .hart_state = some (.HART_ACTIVE ()) ∧
         t.regs.get? .elp = some 0#1 ∧ t.regs.get? .mcause ≠ none ∧
-        (∀ r, Kept r → t.regs.get? r = a.rest r)) := by
+        (∀ r, Kept r → t.regs.get? r = a.rest r) ∧ Written t a pc0) := by
   have off16 : ∀ i < 16, a.cfg[i]! = 0#8 := fun i h => m.off i (by omega)
   have len := length_box
   have lo4 := four m.lo4
@@ -242,19 +262,19 @@ theorem down_via [SilentCancel] {s : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec
     fun _ => rfl
   obtain ⟨s1, m1, k1, run1', r1⟩ := down_cli m.rep m.base m.code pc (gate_off off16) zero m.mpp
   obtain ⟨b1, e1, r1⟩ := name r1
-  have n1 : b1 = { a with pc := BitVec.ofNat 64 (B + 4 * 1), m := m1 } := e1
+  have n1 : b1 = { a with pc := BitVec.ofNat 64 (B + 4 * 1), minstret := ticks 1 a.minstret, m := m1 } := e1
   obtain ⟨s2, run2, r2⟩ := down_save r1 m.base (by rw [n1]; exact m.code) (by rw [n1])
     (by rw [n1]; exact gate_off off16) zero P area0 (by rw [n1]; exact m.a0)
   obtain ⟨b2, e2, r2⟩ := name r2
-  have n2 : b2 = { a with pc := BitVec.ofNat 64 (B + 4 * 17), m := m1, mem := saveOurs a.mem P a.x } := by rw [e2, n1]
+  have n2 : b2 = { a with pc := BitVec.ofNat 64 (B + 4 * 17), minstret := ticks 17 a.minstret, m := m1, mem := saveOurs a.mem P a.x } := by rw [e2, n1] <;> rfl
   have code2 : CodeAt (saveOurs a.mem P a.x) B := saveOurs_code m.area m.code
   obtain ⟨s3, run3, r3⟩ := down_vec r2 m.base (by rw [n2]; exact code2) (by rw [n2])
     (by rw [n2]; exact gate_off off16) zero
   obtain ⟨b3, e3, r3⟩ := name r3
   obtain ⟨x3, hx3⟩ : ∃ x : Fin 32 → BitVec 64, x = upd (upd a.x (5#5).toFin
       (BitVec.ofNat 64 (B + 4 * 18))) (5#5).toFin (BitVec.ofNat 64 (B + 4 * 78)) := ⟨_, rfl⟩
-  have n3 : b3 = { a with pc := BitVec.ofNat 64 (B + 4 * 23), m := m1, mem := saveOurs a.mem P a.x, x := x3, mscratch := a.x 10, mtvec := BitVec.ofNat 64 (B + 4 * 78), medeleg := 0#64, mideleg := 0#64 } := by
-    rw [e3, n2, hx3]
+  have n3 : b3 = { a with pc := BitVec.ofNat 64 (B + 4 * 23), minstret := ticks 23 a.minstret, m := m1, mem := saveOurs a.mem P a.x, x := x3, mscratch := a.x 10, mtvec := BitVec.ofNat 64 (B + 4 * 78), medeleg := 0#64, mideleg := 0#64 } := by
+    rw [e3, n2, hx3] <;> rfl
   have x3_10 : x3 10 = P := by rw [hx3]; simp [upd, m.a0]
   have x3_11 : x3 11 = lo := by rw [hx3]; simp [upd, m.a1]
   have x3_12 : x3 12 = hi := by rw [hx3]; simp [upd, m.a2]
@@ -265,8 +285,8 @@ theorem down_via [SilentCancel] {s : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec
   obtain ⟨b4, e4, r4⟩ := name r4
   obtain ⟨x4, hx4⟩ : ∃ x : Fin 32 → BitVec 64, x = upd (upd (upd (upd x3 (11#5).toFin (lo >>> 2))
       (12#5).toFin (hi >>> 2)) (5#5).toFin (4096#64)) (5#5).toFin (0x0F00#64) := ⟨_, rfl⟩
-  have n4 : b4 = { a with pc := BitVec.ofNat 64 (B + 4 * 33), m := m1, mem := saveOurs a.mem P a.x, x := x4, mscratch := a.x 10, mtvec := BitVec.ofNat 64 (B + 4 * 78), medeleg := 0#64, mideleg := 0#64, cfg := openCfg8 a.cfg, pa := openPa a.pa lo hi, tlb := Vector.replicate _ none } := by
-    rw [e4, n3, hx4]; unfold openCfg8 openPa; rfl
+  have n4 : b4 = { a with pc := BitVec.ofNat 64 (B + 4 * 33), minstret := ticks 33 a.minstret, m := m1, mem := saveOurs a.mem P a.x, x := x4, mscratch := a.x 10, mtvec := BitVec.ofNat 64 (B + 4 * 78), medeleg := 0#64, mideleg := 0#64, cfg := openCfg8 a.cfg, pa := openPa a.pa lo hi, tlb := Vector.replicate _ none } := by
+    rw [e4, n3, hx4]; unfold openCfg8 openPa; rfl <;> rfl
   have gate : Gate (lo >>> 2) (hi >>> 2) (openCfg8 a.cfg) (openPa a.pa lo hi) := by
     unfold openCfg8 openPa; exact open_gate a lo hi off16 lt4
   have x4_10 : x4 10 = P := by rw [hx4]; simp [upd, x3_10]
@@ -276,8 +296,8 @@ theorem down_via [SilentCancel] {s : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec
   have zeroed : Zeroed m1 ms := by rw [n4] at zeroed; exact zeroed
   obtain ⟨b5, e5, r5⟩ := name r5
   obtain ⟨x5, hx5⟩ : ∃ x : Fin 32 → BitVec 64, x = upd x4 (5#5).toFin (128#64) := ⟨_, rfl⟩
-  have n5 : b5 = { a with pc := BitVec.ofNat 64 (B + 4 * 39), m := ms, mem := saveOurs a.mem P a.x, x := x5, mscratch := a.x 10, mtvec := BitVec.ofNat 64 (B + 4 * 78), medeleg := 0#64, mideleg := 0#64, cfg := openCfg8 a.cfg, pa := openPa a.pa lo hi, tlb := Vector.replicate _ none, satp := 0#64, senvcfg := sv, mie := mi } := by
-    rw [e5, n4, hx5]
+  have n5 : b5 = { a with pc := BitVec.ofNat 64 (B + 4 * 39), minstret := ticks 39 a.minstret, mcounteren := 0#32, m := ms, mem := saveOurs a.mem P a.x, x := x5, mscratch := a.x 10, mtvec := BitVec.ofNat 64 (B + 4 * 78), medeleg := 0#64, mideleg := 0#64, cfg := openCfg8 a.cfg, pa := openPa a.pa lo hi, tlb := Vector.replicate _ none, satp := 0#64, senvcfg := sv, mie := mi } := by
+    rw [e5, n4, hx5] <;> rfl
   have x5_10 : x5 10 = P := by rw [hx5]; simp [upd, x4_10]
   have x5_13 : x5 13 = a.x 13 := by rw [hx5]; simp [upd, x4_13]
   have away : 4 * (hi >>> 2).toNat ≤ 0x2000000 ∨ 0x200C000 ≤ 4 * (lo >>> 2).toNat := by
@@ -288,8 +308,8 @@ theorem down_via [SilentCancel] {s : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec
   obtain ⟨x6, hx6⟩ : ∃ x : Fin 32 → BitVec 64, x = upd (upd (upd (upd x5 (5#5).toFin
       (0x200C000#64)) (6#5).toFin (a.mtime)) (6#5).toFin (a.mtime + x5 13)) (5#5).toFin
       (0x2004000#64) := ⟨_, rfl⟩
-  have n6 : b6 = { a with pc := BitVec.ofNat 64 (B + 4 * 44), m := ms, mem := saveOurs a.mem P a.x, x := x6, mscratch := a.x 10, mtvec := BitVec.ofNat 64 (B + 4 * 78), medeleg := 0#64, mideleg := 0#64, cfg := openCfg8 a.cfg, pa := openPa a.pa lo hi, tlb := Vector.replicate _ none, satp := 0#64, senvcfg := sv, mtimecmp := a.mtime + a.x 13, mie := mi, mip := ip } := by
-    rw [e6, n5, hx6]; simp only [x5_13]
+  have n6 : b6 = { a with pc := BitVec.ofNat 64 (B + 4 * 44), minstret := ticks 44 a.minstret, mcounteren := 0#32, m := ms, mem := saveOurs a.mem P a.x, x := x6, mscratch := a.x 10, mtvec := BitVec.ofNat 64 (B + 4 * 78), medeleg := 0#64, mideleg := 0#64, cfg := openCfg8 a.cfg, pa := openPa a.pa lo hi, tlb := Vector.replicate _ none, satp := 0#64, senvcfg := sv, mtimecmp := a.mtime + a.x 13, mie := mi, mip := ip } := by
+    rw [e6, n5, hx6]; simp only [x5_13] <;> rfl
   have x6_10 : x6 10 = P := by rw [hx6]; simp [upd, x5_10]
   have area := m.area
   have word2 : Word (saveOurs a.mem P a.x) P.toNat pc0 := by
@@ -304,18 +324,18 @@ theorem down_via [SilentCancel] {s : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec
     (by rw [n6]; exact word2) m.pc02
   obtain ⟨b7, e7, r7⟩ := name r7
   obtain ⟨x7, hx7⟩ : ∃ x : Fin 32 → BitVec 64, x = upd x6 (5#5).toFin pc0 := ⟨_, rfl⟩
-  have n7 : b7 = { a with pc := BitVec.ofNat 64 (B + 4 * 46), m := ms, mem := saveOurs a.mem P a.x, x := x7, mscratch := a.x 10, mtvec := BitVec.ofNat 64 (B + 4 * 78), medeleg := 0#64, mideleg := 0#64, cfg := openCfg8 a.cfg, pa := openPa a.pa lo hi, tlb := Vector.replicate _ none, satp := 0#64, senvcfg := sv, mtimecmp := a.mtime + a.x 13, mepc := pc0, mie := mi, mip := ip } := by rw [e7, n6, hx7]
+  have n7 : b7 = { a with pc := BitVec.ofNat 64 (B + 4 * 46), minstret := ticks 46 a.minstret, mcounteren := 0#32, m := ms, mem := saveOurs a.mem P a.x, x := x7, mscratch := a.x 10, mtvec := BitVec.ofNat 64 (B + 4 * 78), medeleg := 0#64, mideleg := 0#64, cfg := openCfg8 a.cfg, pa := openPa a.pa lo hi, tlb := Vector.replicate _ none, satp := 0#64, senvcfg := sv, mtimecmp := a.mtime + a.x 13, mepc := pc0, mie := mi, mip := ip } := by rw [e7, n6, hx7] <;> rfl
   have x7_10 : x7 10 = P := by rw [hx7]; simp [upd, x6_10]
   obtain ⟨s8, run8, r8⟩ := down_load r7 m.base (by rw [n7]; exact code2) (by rw [n7])
     (by rw [n7]; exact gate) out P v area (by rw [n7]; exact x7_10)
     (by rw [n7]; exact words2) m.v0
   obtain ⟨b8, e8, r8⟩ := name r8
-  have n8 : b8 = { a with pc := BitVec.ofNat 64 (B + 4 * 77), m := ms, mem := saveOurs a.mem P a.x, x := v, mscratch := a.x 10, mtvec := BitVec.ofNat 64 (B + 4 * 78), medeleg := 0#64, mideleg := 0#64, cfg := openCfg8 a.cfg, pa := openPa a.pa lo hi, tlb := Vector.replicate _ none, satp := 0#64, senvcfg := sv, mtimecmp := a.mtime + a.x 13, mepc := pc0, mie := mi, mip := ip } := by rw [e8, n7]
+  have n8 : b8 = { a with pc := BitVec.ofNat 64 (B + 4 * 77), minstret := ticks 77 a.minstret, mcounteren := 0#32, m := ms, mem := saveOurs a.mem P a.x, x := v, mscratch := a.x 10, mtvec := BitVec.ofNat 64 (B + 4 * 78), medeleg := 0#64, mideleg := 0#64, cfg := openCfg8 a.cfg, pa := openPa a.pa lo hi, tlb := Vector.replicate _ none, satp := 0#64, senvcfg := sv, mtimecmp := a.mtime + a.x 13, mepc := pc0, mie := mi, mip := ip } := by rw [e8, n7] <;> rfl
   have f := fetch_at (a := b8) (k := 77) m.base (b := lo >>> 2) (e := hi >>> 2)
     (by rw [n8]; exact code2) (by decide) (by rw [n8]) (by rw [n8]; exact gate) out (by rfl)
   obtain ⟨t, one, mem, user, npc, ⟨m', ms', mprv, same, kept_m⟩, npc4, mi4, elp4, keep⟩ := run_mret_user r8 f
     (fun u h => dec_30200073 u _ h) (by rw [n8]; exact zeroed.mpp) (by rw [n8]; exact m.pc02)
-    (by rw [n8]; exact sse.2)
+    (by rw [n8]; exact sse.2.1)
   have mem : t.mem = saveOurs a.mem P a.x := by rw [mem, n8]
   have npc : t.regs.get? .PC = some pc0 := by rw [npc, n8]
   have body := r8.1
@@ -351,15 +371,39 @@ theorem down_via [SilentCancel] {s : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec
       get _ _ (by simp) body.mach.pma⟩,
     ⟨cfg, pa, get _ _ (by simp) body.menvcfg, get _ _ (by simp) body.mach.mseccfg,
       get _ _ (by simp) body.mach.misa, htif,
-      ⟨ip, get _ _ (by simp) (by rw [body.mip, n8]), by rw [n5] at qp; simp only [x5_13] at qp; exact qp⟩,
+      ⟨ip, get _ _ (by simp) (by rw [body.mip, n8]), by rw [n5] at qp; simp only [x5_13] at qp; exact qp.1⟩,
       ⟨mi, get _ _ (by simp) (by rw [body.mie, n8]), qi.1,
-        fun z => qi.2 (by rw [n4]; exact z)⟩,
+        fun z => qi.2.1 (by rw [n4]; exact z)⟩,
       get _ _ (by simp) body.mach.hart, elp4,
       had _ _ body.mcause (by decide) (by decide) (by decide) (by decide) (by decide)
         (by decide) (by decide), fun r kr => (keep r (kr.ne .mstatus (by decide))
         (kr.ne .cur_privilege (by decide)) (kr.ne .elp (by decide)) (kr.ne .nextPC (by decide))
         (kr.ne .PC (by decide)) (kr.ne .minstret (by decide))
-        (kr.ne .minstret_increment (by decide))).trans ((body.rest r kr).trans (by rw [n8]))⟩⟩
+        (kr.ne .minstret_increment (by decide))).trans ((body.rest r kr).trans (by rw [n8])),
+        ?written⟩⟩
+  case written =>
+    have at_ : ∀ q val, s8.regs.get? q = some val → q ∈ [Register.mtime, .mcause, .mtval, .tlb,
+        .mepc] → t.regs.get? q = some val := fun q val e h => by
+      refine kept q ?_ ?_ ?_ ?_ ?_ ?_ ?_ val e <;> (rintro rfl; simp at h)
+    have msk : ms = a.m &&& keptMask := zeroed.eq.trans k1
+    have m8 : b8.m = ms := by rw [n8]
+    exact
+      { mstatus := by rw [ms', kept_m.2 a.m (m8.trans msk), m8, msk]
+        senvcfg := by rw [senv, sse.2.2, n4]
+        mie := by rw [get .mie mi (by simp) (by rw [body.mie, n8]), qi.2.2, n4]
+        mip := by
+          rw [get .mip ip (by simp) (by rw [body.mip, n8])]
+          rw [n5] at qp; simp only [x5_13] at qp; rw [qp.2]
+        mtime := at_ _ _ (by rw [body.mtime, n8]) (by simp)
+        mcause := at_ _ _ (by rw [body.mcause, n8]) (by simp)
+        mtval := at_ _ _ (by rw [body.mtval, n8]) (by simp)
+        tlb := at_ _ _ (by rw [body.tlb, n8]) (by simp)
+        mepc := at_ _ _ (by rw [body.mepc, n8]) (by simp)
+        nextPC := by rw [npc4.1, n8]
+        counting := npc4.2
+        minstret := by rw [mi4, n8]; rfl
+        mcounteren := (kept _ (by decide) (by decide) (by decide) (by decide) (by decide)
+          (by decide) (by decide) _ body.mcounteren).trans (by rw [n8]) }
   · exact run1'.append (run2.append (run3.append (run4.append (run5.append (run6.append
       (run7.append (run8.append
         (.cons (inBox_of r8 (by rw [n8]) (k := 77) (by decide)) one (.nil _)))))))))
@@ -378,7 +422,7 @@ theorem down_via [SilentCancel] {s : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec
   · exact (field same 35 34 (by decide)).trans r8.1.mach.sxl
   · exact (field same 14 13 (by decide)).trans (by rw [n8]; exact zeroed.fs)
   · exact (field same 10 9 (by decide)).trans (by rw [n8]; exact zeroed.vs)
-  · rw [kept_m, n8]
+  · rw [kept_m.1, n8]
     show ms &&& keptMask = a.m &&& keptMask
     rw [zeroed.eq, BitVec.and_assoc, BitVec.and_self, k1]
   · intro r hr
@@ -387,7 +431,7 @@ theorem down_via [SilentCancel] {s : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec
     rcases List.mem_append.1 hr with h | h
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at h
       rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-      · exact some' mi4
+      · exact some' ⟨_, mi4⟩
       · obtain ⟨x, e⟩ := body.mach.mip
         exact had _ x e (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
           (by decide)
@@ -400,10 +444,9 @@ theorem down_via [SilentCancel] {s : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec
       · obtain ⟨x, e⟩ := body.mach.sig_seip
         exact had _ x e (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
           (by decide)
-      · obtain ⟨x, e⟩ := body.mcounteren
-        exact had _ x e (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+      · exact had _ _ body.mcounteren (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
           (by decide)
-      · exact some' npc4
+      · exact some' ⟨_, npc4.1⟩
       · exact had _ _ body.mepc (by decide) (by decide) (by decide) (by decide) (by decide)
           (by decide) (by decide)
       · exact had _ _ body.mtval (by decide) (by decide) (by decide) (by decide) (by decide)
@@ -450,7 +493,7 @@ theorem down_ok [SilentCancel] {s : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec 
           (a.mie = 0#64 → mi = 128#64)) ∧
         t.regs.get? .hart_state = some (.HART_ACTIVE ()) ∧
         t.regs.get? .elp = some 0#1 ∧ t.regs.get? .mcause ≠ none ∧
-        (∀ r, Kept r → t.regs.get? r = a.rest r)) := by
+        (∀ r, Kept r → t.regs.get? r = a.rest r) ∧ Written t a pc0) := by
   obtain ⟨t, sv, v, rest⟩ := down_via m
   exact ⟨t, sv, v.steps, rest⟩
 

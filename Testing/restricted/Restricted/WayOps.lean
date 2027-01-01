@@ -267,7 +267,9 @@ theorem exec_sd_mtimecmp {u : St} {m} (h : Mach u m) (imm : BitVec 12) (r2 r1 : 
     ∃ x, execute (.Make_instruction_S (.STORE (imm, reg r2, reg r1, 8))) u = .ok (.Retire_Success ())
       { u with regs := (u.regs.insert .mtimecmp (xval u.regs r2.toFin)).insert .mip x } ∧
       ∀ t, u.regs.get? .mtime = some t → _get_Minterrupts_MTI x
-        = bool_to_bit (zopz0zIzJ_u (xval u.regs r2.toFin) t) := by
+        = bool_to_bit (zopz0zIzJ_u (xval u.regs r2.toFin) t) ∧
+        ∀ o, u.regs.get? .mip = some o → x = Sail.BitVec.updateSubrange o 7 7
+          (bool_to_bit (zopz0zIzJ_u (xval u.regs r2.toFin) t)) := by
   have addr : xval u.regs r1.toFin + sign_extend (m := 64) imm = 0x2004000#64 := ha
   have al : (0x2004000#64 : BitVec 64).toNat % 8 = 0 := by decide
   have av := Proven.aligned_v8 al; have ap := Proven.aligned_p8 al
@@ -323,7 +325,9 @@ theorem exec_sd_mtimecmp {u : St} {m} (h : Mach u m) (imm : BitVec 12) (r2 r1 : 
     case mti =>
       intro t' ht'
       cases ht.symm.trans ht'
-      exact mti_set _ _
+      refine ⟨mti_set _ _, fun o ho => ?_⟩
+      cases hip.symm.trans ho
+      first | rfl | exact bne_eq_false_iff_eq.1 c
   · have c : (ip != Sail.BitVec.updateSubrange ip 7 7 (bool_to_bit (zopz0zIzJ_u (xval u.regs r2.toFin) t))) = true := bne_iff_ne.mpr same
     clear same
     refine ⟨?x2, ?run2, ?mti2⟩
@@ -338,6 +342,8 @@ theorem exec_sd_mtimecmp {u : St} {m} (h : Mach u m) (imm : BitVec 12) (r2 r1 : 
     case mti2 =>
       intro t' ht'
       cases ht.symm.trans ht'
-      exact mti_set _ _
+      refine ⟨mti_set _ _, fun o ho => ?_⟩
+      cases hip.symm.trans ho
+      first | rfl | exact bne_eq_false_iff_eq.1 c
 
 end Restricted

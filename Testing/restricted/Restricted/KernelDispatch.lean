@@ -103,7 +103,8 @@ theorem rep_of {z s k x m} (b : Base_ z) (h : At_ z s k x m) :
     rw [mh.mstatus] at e
     exact Option.some.inj e
   subst me
-  refine ⟨{ a with pc := ip k, x := xval s.regs, mem := s.mem }, ⟨{
+  obtain ⟨count, hcount⟩ := mh.minstret
+  refine ⟨{ a with pc := ip k, x := xval s.regs, mem := s.mem, minstret := count }, ⟨{
     rest := fun q kq => k_ q ⟨kq.not_x, (kq.ne .PC (by decide)), (kq.ne .nextPC (by decide)), (kq.ne .minstret (by decide)), (kq.ne .minstret_increment (by decide))⟩ _ (r.1.rest q kq)
     mach := mh, x := fun _ => rfl, mem := rfl
     mscratch := k_ _ (by decide) _ r.1.mscratch
@@ -123,9 +124,8 @@ theorem rep_of {z s k x m} (b : Base_ z) (h : At_ z s k x m) :
     tlb := k_ _ (by decide) _ r.1.tlb
     mip := k_ _ (by decide) _ r.1.mip
     mie := k_ _ (by decide) _ r.1.mie
-    mcounteren := by
-      obtain ⟨v, e⟩ := r.1.mcounteren
-      exact ⟨v, k_ _ (by decide) _ e⟩
+    mcounteren := k_ _ (by decide) _ r.1.mcounteren
+    minstret := hcount
     nextPC := ?_ }, h.here⟩, cfg, am⟩
   · exact k_ _ (by decide) _ r.1.mtvec
   · exact h.own.npc
@@ -1598,8 +1598,9 @@ theorem after_trap {S : Type} {ad : Adapter (List UInt64) S} (ha : ∀ r y, ad.a
     have tv4 : s4.regs.get? .mtvec = some at_panic :=
       (a4.frame .mtvec (by decide) (by decide) (by decide) (by decide) (by decide)
         (by decide)).trans tv
+    obtain ⟨count, hcount⟩ := mh4.minstret
     refine ⟨{ a with pc := ip 31, x := xval s4.regs, mem := s4.mem, m := 0x0000000A00000000#64,
-                     mtvec := at_panic },
+                     mtvec := at_panic, minstret := count },
       ⟨{ rest := fun q kq => k q ⟨kq.not_x, (kq.ne .PC (by decide)), (kq.ne .nextPC (by decide)), (kq.ne .minstret (by decide)), (kq.ne .minstret_increment (by decide)), (kq.ne .mtvec (by decide)), (kq.ne .mstatus (by decide))⟩ _ (r.1.rest q kq)
          mach := mh4, x := fun _ => rfl, mem := rfl
          mscratch := k _ (by decide) _ r.1.mscratch
@@ -1619,9 +1620,8 @@ theorem after_trap {S : Type} {ad : Adapter (List UInt64) S} (ha : ∀ r y, ad.a
          tlb := k _ (by decide) _ r.1.tlb
          mip := k _ (by decide) _ r.1.mip
          mie := k _ (by decide) _ r.1.mie
-         mcounteren := by
-           obtain ⟨v, e⟩ := r.1.mcounteren
-           exact ⟨v, k _ (by decide) _ e⟩
+         mcounteren := k _ (by decide) _ r.1.mcounteren
+         minstret := hcount
          nextPC := a4.own.npc }, here4⟩, cfg, rfl⟩
   /- up to here, only what the round writes has changed -/
   have back : ∀ q, q ∉ roundWrites → s4.regs.get? q = z.regs.get? q := fun q kq =>
