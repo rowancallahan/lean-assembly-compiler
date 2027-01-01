@@ -1,7 +1,7 @@
 /- SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only -/
-/- WHAT IS TO BE PROVED about leanbox/kernel.S. Only definitions: NOTHING here is proved yet.
-The processor is the Sail model. The disk and the serial line are not in it, so a call of a
-driver is one step that is assumed to do what its contract says. -/
+/- WHAT IS PROVED about leanbox/kernel.S, and what is not: the definitions. `Safety` is proved
+(KernelSafe.lean); `Alike` is not. The processor is the Sail model. The disk and the serial line are
+not in it, so a call of a driver is one step that is assumed to do what its contract says. -/
 import Restricted.WayJoin
 import Box.Nano
 
@@ -161,8 +161,8 @@ structure Fits (I : Image) (u : Setup) : Prop where
   /-- as many ranges as the system was built with: it passes `decide` an input of that length -/
   count : u.read.length + u.write.length = I.ranges
 
-/- TO BE PROVED, for the linked image `I`, under the four assumptions about the Sail model that
-`box_trip` uses (README.md). `Safety` first; `Alike` after it. -/
+/- For the linked image `I`, under the four assumptions about the Sail model that `box_trip` uses
+(README.md). `Safety` is proved; `Alike` is not yet. -/
 
 /-- nothing bad happens, at any moment -/
 structure Safety [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] (I : Image) : Prop where
