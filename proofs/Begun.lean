@@ -49,10 +49,8 @@ theorem rights_z {L : Prop} (n : Nat) : ∀ (p r w : UInt64) (o : List UInt8), r
         exact ih _ _ _ _ hr (by rw [UInt64.toNat_add]; simp only [UInt64.reduceToNat]; omega) hq
     · exact name_z _ (pk_z _ (by num_) (pk_z _ (by num_) h))
 /-- state 6: is it still our disk; then the rights. That it is, is the hypothesis -/
-theorem again_z {L : Prop} (same : again x o ≠ halt x o) (h : Sized L x z o) : Sized L x z (again x o) := by
-  unfold again at same ⊢; split
-  · exact rights_z _ _ _ _ _ (by decide) (by decide) h
-  · rename_i q; rw [if_neg q] at same; exact absurd rfl same
+theorem again_z {L : Prop} (same : again x o = rights 17 x 512 0 0 o) (h : Sized L x z o) : Sized L x z (again x o) := by
+  rw [same]; exact rights_z _ _ _ _ _ (by decide) (by decide) h
 /-- state 17: the rights are within the limits, or the prompt -/
 theorem grant_z {L : Prop} (h : Sized L x z o) : Sized L x z (grant x o) := by
   unfold grant; split
@@ -105,8 +103,7 @@ theorem program_z (h1 : (b4 x 514).toNat ≤ 1048576) (h18 : (g x 18).toNat ≤ 
 theorem enter_sized (f : (g x 4).toNat = 3) (k : g x 2 = 13) (h0 : g x 12 ≠ 0) (h1 : (g x 12).toNat ≤ 200) : Sized True x 0 (m x) := by rw [m_3 f]; exact enter_z k h0 h1 nil_z
 theorem typed_sized (f : (g x 4).toNat = 4) (h0 : g x 1 ≠ 0) (h1 : (g x 1).toNat ≤ 256) : Sized True x 0 (m x) := by
   rw [m_4 f]; exact (line_z h0 h1 nil_z)
-theorem again_sized (f : (g x 4).toNat = 6) (same : m x ≠ halt x []) : Sized True x 0 (m x) := by
-  rw [m_6' f] at same ⊢; exact (again_z same nil_z)
+theorem again_sized (same : m x = rights 17 x 512 0 0 []) : Sized True x 0 (m x) := by rw [same]; exact rights_z _ _ _ _ _ (by decide) (by decide) nil_z
 theorem grant_sized (f : (g x 4).toNat = 17) : Sized True x 0 (m x) := by rw [m_17 f]; exact (grant_z nil_z)
 theorem fat_sized (f : (g x 4).toNat = 5) (h1 : 512 + (g x 1).toNat ≤ 1048576) : Sized True x 0 (m x) := by rw [m_5 f]; exact (fat_z h1 nil_z)
 theorem more_sized (f : (g x 4).toNat = 7) (h20 : (g x 20).toNat ≤ 1000000) : Sized True x 0 (m x) := by rw [m_7 f]; exact (more_z h20 nil_z)

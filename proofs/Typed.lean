@@ -76,7 +76,7 @@ theorem prompt_3 (h : After o s (I E L D d P)) : After (prompt x o) s (fun t => 
 theorem typed_whole (G : Good (EL M D B T R d) False L D d s) (f : n8 s.mem (CEL + 32) = 17) : After (m s.next) s (fun t => (n8 t.mem (CEL + 32) = 3) ∨ (Whole (lowOf M d) (perOf M d) (typed s.next).write)) := by
   have c4 : (g s.next 4).toNat = n8 s.mem (CEL + 32) := cell G 4 (by decide)
   have c28 : (g s.next 26).toNat = lowOf M d := (cell G 26 (by decide)).trans G.inv.more.2.1
-  have c29 : (g s.next 27).toNat = perOf M d := (cell G 27 (by decide)).trans G.inv.more.2.2
+  have c29 : (g s.next 27).toNat = perOf M d := (cell G 27 (by decide)).trans G.inv.more.2.2.1
   have a : After [] s (I (EL M D B T R d) L D d Any) := after_nil ⟨G.inv, trivial⟩
   rw [m_17 (c4.trans f)]; unfold grant; split; split
   · rename_i e k; simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at e; have n := UInt64.le_iff_toNat_le.1 e.1.1.2; simp only [UInt64.reduceToNat] at n

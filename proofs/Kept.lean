@@ -17,7 +17,7 @@ theorem few_same {m m' : Mem} {a : Nat} (h : ∀ i, a ≤ i → i < a + 272 → 
   obtain ⟨e, g⟩ := table_congr (m := m) (m' := m') (a := a) (a' := a) (fun i hi => (h _ (by omega) (by omega)).symm) f; exact ⟨e.symm, g⟩
 theorem n8_same {m m' : Mem} {a : Nat} (h : ∀ i, a ≤ i → i < a + 8 → m' i = m i) : n8 m' a = n8 m a := n8_congr fun i hi => h _ (by omega) (by omega)
 theorem inv_of {t u : State} (h : Inv E L D d t) (hd : u.disk = t.disk) (hm : ∀ i, Kept i → u.mem i = t.mem i) : Inv E L D d u := by
-  refine ⟨?_, fun j hj => ?_, ?_, ?_, ?_, h.last _ _ (fun i k => hm i (by unfold Kept; simp [k])) h.more, h.last, by rw [hd]; exact h.disk⟩
+  refine ⟨?_, fun j hj => ?_, ?_, ?_, ?_, h.last _ _ (fun i k => hm i (by unfold Kept; rcases k with k | k; simp [k]; unfold LIM at k; omega)) h.more, h.last, by rw [hd]; exact h.disk⟩
   · obtain ⟨e, f⟩ := few_same (m' := u.mem) (fun i h1 h2 => hm i (by unfold Kept; unfold LIM at h1 h2; omega)) h.limit.2; exact ⟨e.trans h.limit.1, f⟩
   · obtain ⟨f, w⟩ := h.rows j hj; obtain ⟨e, g⟩ := few_same (m' := u.mem) (fun i h1 h2 => hm i (row_kept hj h1 h2)) f; exact ⟨g, by rw [e]; exact w⟩
   · rw [n8_same (m := t.mem) fun i h1 h2 => hm i (by unfold Kept; unfold CEL at h1 h2; omega)]; exact h.who
@@ -71,7 +71,7 @@ theorem r15_a {a b c : UInt64} (h : After o s (I E L D d P)) (q : Still P BLK 51
 theorem run_a {k n : UInt64} (hk : k.toNat % 4294967296 ≠ 0) (h : After o s (I E L D d P)) (q : Still P 0x200000 0x1000010) : After (run x k n o) s (I E L D d P) := by
   refine after_rcd h fun t u ⟨i, p⟩ g => ?_; simp [Obey, hk] at g; obtain ⟨g1, g2, ⟨out, hn, _, _, _, _, _, g3, _⟩, g4⟩ := g
   have z : ∀ i, (i < 0x200000 ∨ 0x1200000 ≤ i) → (i < CEL + 8 ∨ CEL + 16 ≤ i) → u.mem i = t.mem i := g4
-  refine ⟨⟨?_, fun j hj => ?_, ?_, ?_, ?_, i.last _ _ (fun j k => z j (by unfold Extra at k; omega) (by unfold Extra at k; unfold CEL; omega)) i.more, i.last, by rw [g1]; exact i.disk⟩, q _ _ (fun j hj => z j (by omega) (by unfold CEL; omega)) p⟩
+  refine ⟨⟨?_, fun j hj => ?_, ?_, ?_, ?_, i.last _ _ (fun j k => z j (by unfold Lasting Extra LIM at k; omega) (by unfold Lasting Extra LIM at k; unfold CEL; omega)) i.more, i.last, by rw [g1]; exact i.disk⟩, q _ _ (fun j hj => z j (by omega) (by unfold CEL; omega)) p⟩
   · obtain ⟨e, f⟩ := few_same (m' := u.mem) (fun i h1 h2 => z i (by unfold LIM at h1; omega) (by unfold LIM at h1; unfold CEL; omega)) i.limit.2; exact ⟨e.trans i.limit.1, f⟩
   · obtain ⟨f, w⟩ := i.rows j hj; obtain ⟨e, g⟩ := few_same (m' := u.mem) (fun i h1 h2 => z i (by unfold ROW PRC at h1; omega) (by unfold ROW PRC at h1; unfold CEL; omega)) f; exact ⟨g, by rw [e]; exact w⟩
   · rw [n8_same (m := t.mem) fun i h1 h2 => z i (by unfold CEL at h1; omega) (by omega)]; exact i.who
@@ -83,7 +83,7 @@ theorem value (v : UInt64) (i : Nat) (h : i < 8) : (((v.toNat % 4294967296 + 429
 theorem who_a {v : UInt64} (hv : v.toNat ≤ 3) (h : After o s (I E L D d P)) : After (ce x 14 v o) s (I E L D d (who v)) := by
   refine after_rcd h fun t u ⟨i, p⟩ g => ?_; simp [Obey, cEL] at g; obtain ⟨g1, g2, g3, g4⟩ := g
   have e : n8 u.mem (CEL + 112) = v.toNat := n8_poke (fun i hi => (g4 i hi).trans (value v i hi)) v.toNat_lt
-  refine ⟨⟨?_, fun j hj => ?_, by omega, ?_, ?_, i.last _ _ (fun j k => g3 j (by unfold Extra at k; omega)) i.more, i.last, by rw [g1]; exact i.disk⟩, e⟩
+  refine ⟨⟨?_, fun j hj => ?_, by omega, ?_, ?_, i.last _ _ (fun j k => g3 j (by unfold Lasting Extra LIM at k; omega)) i.more, i.last, by rw [g1]; exact i.disk⟩, e⟩
   · obtain ⟨e, f⟩ := few_same (m' := u.mem) (fun i h1 h2 => g3 i (by unfold LIM at h1; omega)) i.limit.2; exact ⟨e.trans i.limit.1, f⟩
   · obtain ⟨f, w⟩ := i.rows j hj; obtain ⟨e, g⟩ := few_same (m' := u.mem) (fun i h1 h2 => g3 i (by unfold ROW PRC at h1; omega)) f; exact ⟨g, by rw [e]; exact w⟩
   · rw [n8_same (m := t.mem) fun i h1 h2 => g3 i (by unfold CEL at h1 h2; omega)]; exact i.long
@@ -92,7 +92,7 @@ theorem who_a {v : UInt64} (hv : v.toNat ≤ 3) (h : After o s (I E L D d P)) : 
 theorem row_a {a b : UInt64} (j : Nat) (hj : j < 4) (hb : b.toNat = ROW j) (h : After o s (I E L D d P)) (p : ∀ m, P m → (Few m (a.toNat % 4294967296)) ∧ ((table m (a.toNat % 4294967296)).within L)) : After (cp x a b 272 o) s (I E L D d Any) := by
   have hr : ROW j < 0x1332000 ∧ 0x1330400 ≤ ROW j := by unfold ROW PRC; omega
   refine after_rcd h fun t u ⟨i, q⟩ g => ?_; rw [hb, Nat.mod_eq_of_lt (a := ROW j) (by omega)] at g; simp [Obey] at g; obtain ⟨g1, g2, g3, g4⟩ := g; obtain ⟨p1, p2⟩ := p _ q
-  refine ⟨⟨?_, fun k hk => ?_, ?_, ?_, ?_, i.last _ _ (fun j k => g3 j (by unfold Extra at k; omega)) i.more, i.last, by rw [g1]; exact i.disk⟩, trivial⟩
+  refine ⟨⟨?_, fun k hk => ?_, ?_, ?_, ?_, i.last _ _ (fun j k => g3 j (by unfold Lasting Extra LIM at k; omega)) i.more, i.last, by rw [g1]; exact i.disk⟩, trivial⟩
   · obtain ⟨e, f⟩ := few_same (m' := u.mem) (fun i h1 h2 => g3 i (by unfold LIM at h1; omega)) i.limit.2; exact ⟨e.trans i.limit.1, f⟩
   · by_cases e : k = j
     · subst e; obtain ⟨e, f⟩ := table_congr (m := t.mem) (m' := u.mem) (a' := ROW k) (fun i hi => (g4 i hi).symm) p1; exact ⟨f, by rw [← e]; exact p2⟩
@@ -139,7 +139,7 @@ theorem zer_z {S : Nat → Prop} {a n : UInt64} {A N : Nat} (ha : a.toNat % 4294
     After (zer x a n o) s (I E L D d (Zero fun i => S i ∨ (A ≤ i ∧ i < A + N))) := by
   refine after_rcd h fun t u ⟨i, p⟩ g => ?_; rw [ha, hn] at g; simp [Obey] at g; obtain ⟨g1, g2, g⟩ := g; obtain ⟨g3, g4⟩ := g (by omega)
   have z : ∀ i, A ≤ i → i < A + N → u.mem i = 0 := fun i h1 h2 => by have := g4 (i - A) (by omega); rwa [show A + (i - A) = i by omega] at this
-  refine ⟨⟨?_, fun j hj => ?_, ?_, ?_, ?_, i.last _ _ (fun j k => g3 j (c j (Or.inr (Or.inr (Or.inr k))))) i.more, i.last, by rw [g1]; exact i.disk⟩, fun j hj => ?_⟩
+  refine ⟨⟨?_, fun j hj => ?_, ?_, ?_, ?_, i.last _ _ (fun j k => g3 j (c j (k.elim (fun e => Or.inr (Or.inr (Or.inr e))) fun l => Or.inl (by unfold LIM at l; omega)))) i.more, i.last, by rw [g1]; exact i.disk⟩, fun j hj => ?_⟩
   · obtain ⟨e, f⟩ := few_same (m' := u.mem) (fun i h1 h2 => g3 i (c i (by unfold LIM at h1 h2; omega))) i.limit.2; exact ⟨e.trans i.limit.1, f⟩
   · rcases r with r | r
     · obtain ⟨f, w⟩ := i.rows j hj; obtain ⟨e, g⟩ := few_same (m' := u.mem) (fun i h1 h2 => g3 i (by unfold ROW PRC at h1 h2; omega)) f; exact ⟨g, by rw [e]; exact w⟩

@@ -11,7 +11,7 @@ open Sys (phase n8 CEL PRC TAB MEM ROW lay table)
 /-! ## What is known of the state at the beginning of a round -/
 section
 variable {b t : Sys.State}
-theorem cells (B : Sys.Start b) (r : Sys.Rounds b t) : ((Sys.g t.next 14).toNat = n8 t.mem (CEL + 112)) ∧ (n8 t.mem (CEL + 112) ≤ 3) ∧ ((Sys.g t.next 4).toNat = phase t) ∧ ((Sys.g t.next 9).toNat = n8 t.mem (CEL + 72)) := by
+theorem cells_at (B : Sys.Start b) (r : Sys.Rounds b t) : ((Sys.g t.next 14).toNat = n8 t.mem (CEL + 112)) ∧ (n8 t.mem (CEL + 112) ≤ 3) ∧ ((Sys.g t.next 4).toNat = phase t) ∧ ((Sys.g t.next 9).toNat = n8 t.mem (CEL + 72)) := by
   obtain ⟨_, _, _, _, G⟩ := (Sys.always r B).good
   exact ⟨Sys.cell G 14 (by decide), G.inv.who, Sys.cell G 4 (by decide), Sys.cell G 9 (by decide)⟩
 /-- `rg_kept` (Asking.lean) for each process -/
@@ -46,7 +46,7 @@ theorem where_is {s : X86KState} {x : _root_.Code.Ins} {l : List _root_.Code.Ins
   have ln : ∀ (l : List _root_.Code.Ins) (p : Nat), (_root_.Code.places p l).length = l.length := fun l => by induction l with | nil => intro p; rfl | cons x l ih => intro p; rw [_root_.Code.places, List.length_cons, List.length_cons, ih]
   rw [h1, List.length_append, ln, List.length_cons, Nat.add_sub_cancel, List.drop_left, _root_.Code.places, h2]; rfl
 def spotOf (l : List _root_.Code.Ins) : Option Int64 := (all.drop (all.length - l.length)).head?.map fun q => Int64.ofNat q.1
-theorem apart : ((behind Code.loop).head?.isSome) ∧ ((behind Code.stop).head?.isSome) ∧ ((behind Code.dead).head?.isSome) ∧ (spotOf (behind Code.loop) ≠ spotOf (behind Code.stop)) ∧ (spotOf (behind Code.loop) ≠ spotOf (behind Code.dead)) := by decide +kernel
+theorem far_apart : ((behind Code.loop).head?.isSome) ∧ ((behind Code.stop).head?.isSome) ∧ ((behind Code.dead).head?.isSome) ∧ (spotOf (behind Code.loop) ≠ spotOf (behind Code.stop)) ∧ (spotOf (behind Code.loop) ≠ spotOf (behind Code.dead)) := by decide +kernel
 theorem spot_is {s : X86KState} {l : List _root_.Code.Ins} {c : Cpu} (I : Is s l c) (h : l.head?.isSome) : spotOf l = some s.core.pc := by
   cases l with
   | nil => cases h
@@ -62,7 +62,7 @@ theorem Believed.lap_on (A : Believed P phys src comp N s) (R : ∀ (n : Nat), R
     (n8 t.mem (CEL + 72) < 600) ∧ (∃ (e : Nat), (m ≤ e) ∧ (Lapped src comp L b t (Failed p m e) (Gone p (n8 t.mem (CEL + 72)) m e) (Later src comp p (n8 t.mem (CEL + 72)) b e) (p e))) := by
   obtain ⟨c, H, I⟩ := T
   have E := A.endless R
-  obtain ⟨_, _, _, c9⟩ := cells S H.rounds
+  obtain ⟨_, _, _, c9⟩ := cells_at S H.rounds
   obtain ⟨few, wh⟩ := H.ours set
   have low : Firm.disks ≤ 600 := H.home.few
   refine ⟨by omega, ?_⟩
@@ -99,9 +99,9 @@ theorem Believed.lap_on (A : Believed P phys src comp N s) (R : ∀ (n : Nat), R
         have n0 : e' ≠ e := fun z => by
           subst z; have s0 := spot_is h3 rfl
           rcases q with ⟨l, c, ⟨rfl | rfl, _⟩, I⟩ | ⟨c, I⟩
-          · exact far.2.1 (s0.trans (spot_is I apart.2.1).symm)
-          · exact far.2.2 (s0.trans (spot_is I apart.2.2.1).symm)
-          · exact far.1 (s0.trans (spot_is I apart.1).symm)
+          · exact far.2.1 (s0.trans (spot_is I far_apart.2.1).symm)
+          · exact far.2.2 (s0.trans (spot_is I far_apart.2.2.1).symm)
+          · exact far.1 (s0.trans (spot_is I far_apart.1).symm)
         have n1 : e' ≠ e + 1 := fun z => by
           subst z; rcases q with q | ⟨c, I⟩
           · exact E1.not_stopped (by rw [E.code]; exact A.away) q
@@ -130,7 +130,7 @@ theorem Believed.lap_on (A : Believed P phys src comp N s) (R : ∀ (n : Nat), R
 theorem Believed.one_lap (A : Believed P phys src comp N s) (R : ∀ (n : Nat), Run N s d n p) {m : Nat} {b t : Sys.State} (S : Sys.Start b) (T : Stands b t (p m)) (f : Sys.running (phase t)) :
     (Sys.Takes.Sized False t.next 1 (Sys.m t.next)) ∧ (n8 t.mem (CEL + 72) < 600) ∧ (∃ (e : Nat), (m ≤ e) ∧ (Lapped src comp False b t (Failed p m e) (Gone p (n8 t.mem (CEL + 72)) m e) (Later src comp p (n8 t.mem (CEL + 72)) b e) (p e))) := by
   obtain ⟨c, H, I⟩ := id T
-  obtain ⟨c14, l14, c4, c9⟩ := cells S H.rounds
+  obtain ⟨c14, l14, c4, c9⟩ := cells_at S H.rounds
   have cm : (Sys.g t.next 4).toNat = 8 → Sys.Takes.Came t.next := fun f8 => by
     rw [c4] at f8; obtain ⟨h1, h2, h3, h4, h5⟩ := A.came H f8
     have k := fun (k : UInt64) hk => rg_any S H.rounds (.inl f8) k hk
@@ -140,7 +140,7 @@ theorem Believed.one_lap (A : Believed P phys src comp N s) (R : ∀ (n : Nat), 
   exact ⟨sz, A.lap_on R S T set sz (Sys.Takes.run_goes (by rw [c14]; exact l14) (by rw [c4]; exact f) cm)⟩
 /-- a machine that has stopped is not at the head of the loop -/
 theorem not_both {r : Real} {c : Cpu} (S : Bytes.Stopped r) (I : Is r.cpu (behind Code.loop) c) : False := by
-  obtain ⟨l, c', ⟨o, _⟩, I'⟩ := S; obtain ⟨a1, a2, a3, a4, a5⟩ := apart
+  obtain ⟨l, c', ⟨o, _⟩, I'⟩ := S; obtain ⟨a1, a2, a3, a4, a5⟩ := far_apart
   rcases o with rfl | rfl
   · exact a4 ((spot_is I a1).trans (spot_is I' a2).symm)
   · exact a5 ((spot_is I a1).trans (spot_is I' a3).symm)
@@ -415,7 +415,7 @@ theorem Believed.serves (A : Believed P phys src comp N s) (DR : Deal.Rounds) (f
   have E := A.endless R
   have r0 := T.same.2.2
   have low := (A.one_lap R S T f).2.1
-  have hj : j ≤ 3 := by rw [← ej]; exact (cells S r0).2.1
+  have hj : j ≤ 3 := by rw [← ej]; exact (cells_at S r0).2.1
   rw [Nat.mod_eq_of_lt (show n8 t.mem (CEL + 72) < 4294967296 by omega)]; dsimp only
   obtain ⟨k21, k18, n2, n8', n18⟩ : (Sys.kept t.mem j 21 % 4 = 3) ∧ (Sys.kept t.mem j 18 < 256) ∧ (Sys.kept t.mem j 18 ≠ 2) ∧ (Sys.kept t.mem j 18 ≠ 8) ∧ (Sys.kept t.mem j 18 ≠ 18) := by obtain ⟨c, H, _⟩ := id T; have := A.came H f8; rw [ej] at this; exact this
   have bad : ∀ {e m1 D : Nat}, D = n8 t.mem (CEL + 72) → m ≤ m1 → m < e → Bytes.Stopped (p e) ∧ (Gone p D m1 e ∨ Full src comp (p e)) → ∃ (e : Nat), (m < e) ∧ (Served (Failed p m e) (Gone p (n8 t.mem (CEL + 72)) m e) (Full src comp (p e)) b (n8 t.mem (CEL + 72)) j t (p e)) ∧ (Later src comp p (n8 t.mem (CEL + 72)) b e) := fun {e m1 D} eD l1 l h => by

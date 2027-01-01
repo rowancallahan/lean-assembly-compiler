@@ -74,6 +74,8 @@ def NEW : Nat := 0x1338000
 def ROW (j : Nat) : Nat := PRC j + 1024
 /-- the page tables, the cells 7, 8, 23, 26 and 27, what the base says about the disks, and what lies in BOSS -/
 def Extra (i : Nat) : Prop := (0x1340000 ≤ i ∧ i < 0x1350000) ∨ (0x1200038 ≤ i ∧ i < 0x1200048) ∨ (0x12000B8 ≤ i ∧ i < 0x12000C0) ∨ (0x12000D0 ≤ i ∧ i < 0x12000E0) ∨ (0x1300000 ≤ i ∧ i < 0x1308000) ∨ (0x20008000 ≤ i ∧ i < 0x2000A000)
+/-- and the limits, byte by byte: once they are in force, they stay, too -/
+def Lasting (i : Nat) : Prop := (Extra i) ∨ (LIM ≤ i ∧ i < LIM + 272)
 /-- `E`: what is known about these; `L`: the limits; `D`: the disks at the start; `d`: our disk -/
 structure Inv (E : Mem → Prop) (L : Rights) (D : Nat → Nat → List UInt8) (d : Nat) (s : State) : Prop where
   limit : (table s.mem LIM = L) ∧ (Few s.mem LIM)
@@ -82,7 +84,7 @@ structure Inv (E : Mem → Prop) (L : Rights) (D : Nat → Nat → List UInt8) (
   long : n8 s.mem (CEL + 8) ≤ 16777216
   ours : n8 s.mem (CEL + 72) = d
   more : E s.mem
-  last : ∀ (m m' : Mem), (∀ (i : Nat), Extra i → m' i = m i) → E m → E m'
+  last : ∀ (m m' : Mem), (∀ (i : Nat), Lasting i → m' i = m i) → E m → E m'
   disk : ∀ (e b : Nat), (e ≠ d % 4294967296 ∨ ¬ Sandbox.may L.write b) → s.disk e b = D e b
 def look (x : List UInt8) : Mem := fun i => x.getD i 0
 /-- what the input shows behind the cells, by phase `f` and process `i`: from where, how much -/

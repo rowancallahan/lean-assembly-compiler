@@ -21,7 +21,11 @@ def q32 (m : Mem) (a : Nat) : Nat := (m a).toNat + 256 * (m (a + 1)).toNat + 655
 def lowOf (M : Mem) (d : Nat) : Nat := if q32 M (0x1300048 + 48 * d) = 0 then 0 else n8 M (0x1300040 + 48 * d) % q32 M (0x1300048 + 48 * d)
 def perOf (M : Mem) (d : Nat) : Nat := if q32 M (0x1300048 + 48 * d) < 8 then 8 else q32 M (0x1300048 + 48 * d)
 /-- the same in the cells 26 and 27, when the limits are in force -/
-def EL (M : Mem) (D : Nat → Nat → List UInt8) (B T R d : Nat) (m : Mem) : Prop := (ED M D B T R d m) ∧ (n8 m (CEL + 208) = lowOf M d) ∧ (n8 m (CEL + 216) = perOf M d)
+def EP (M : Mem) (D : Nat → Nat → List UInt8) (B T R d : Nat) (m : Mem) : Prop := (ED M D B T R d m) ∧ (n8 m (CEL + 208) = lowOf M d) ∧ (n8 m (CEL + 216) = perOf M d)
+/-- a block 1 of ours, `b`, begins with `SANDBOX LIMITS`, and the 272 bytes behind that stand in the memory, too -/
+def Copied (b : List UInt8) (m : Mem) : Prop := (n8 (look b) 0 = 0x20584F42444E4153) ∧ (n8 (look b) 8 = 0x5354494D494C) ∧ (∀ (i : Nat), i < 272 → m (LIM + i) = look b (16 + i))
+/-- and the limits themselves -/
+def EL (M : Mem) (D : Nat → Nat → List UInt8) (B T R d : Nat) (m : Mem) : Prop := (ED M D B T R d m) ∧ (n8 m (CEL + 208) = lowOf M d) ∧ (n8 m (CEL + 216) = perOf M d) ∧ (Copied (D (d % 4294967296) 1) m)
 /-- what `boxgates` wrote stays where it is -/
 theorem eg_same {B : Nat} {m m' : Mem} (h : ∀ (i : Nat), (0x20008000 ≤ i ∧ i < 0x2000A000) → m' i = m i) : EG B m → EG B m' := by
   intro ⟨a, b, c⟩; refine ⟨fun k hk => (h _ ?_).trans (a k hk), fun k hk => (h _ ?_).trans (b k hk), fun k hk => (h _ ?_).trans (c k hk)⟩ <;> unfold ways BOS <;> dsimp only <;> omega
@@ -40,10 +44,13 @@ theorem ed_same {M : Mem} {D : Nat → Nat → List UInt8} {B T R d : Nat} {m m'
   · rw [n8_same (m := m) fun i h1 h2 => h i (by unfold CEL at h1 h2; omega)]; exact a
   · rw [n8_same (m := m) fun i h1 h2 => h i (by unfold CEL at h1 h2; omega)]; exact b
   · rw [n8_same (m := m) fun i h1 h2 => h i (by unfold CEL at h1 h2; omega)]; exact e.1
-theorem el_last {M : Mem} {D : Nat → Nat → List UInt8} {B T R d : Nat} : ∀ (m m' : Mem), (∀ (i : Nat), Extra i → m' i = m i) → EL M D B T R d m → EL M D B T R d m' := by
+theorem ep_last {M : Mem} {D : Nat → Nat → List UInt8} {B T R d : Nat} : ∀ (m m' : Mem), (∀ (i : Nat), Extra i → m' i = m i) → EP M D B T R d m → EP M D B T R d m' := by
   intro m m' h ⟨a, b, c⟩; refine ⟨ed_last m m' h a, ?_, ?_⟩
   · rw [n8_same (m := m) fun i h1 h2 => h i (by unfold Extra; unfold CEL at h1 h2; omega)]; exact b
   · rw [n8_same (m := m) fun i h1 h2 => h i (by unfold Extra; unfold CEL at h1 h2; omega)]; exact c
+theorem el_last {M : Mem} {D : Nat → Nat → List UInt8} {B T R d : Nat} : ∀ (m m' : Mem), (∀ (i : Nat), Lasting i → m' i = m i) → EL M D B T R d m → EL M D B T R d m' := by
+  intro m m' h ⟨a, b, c, e1, e2, e3⟩; obtain ⟨a, b, c⟩ := ep_last m m' (fun i k => h i (.inl k)) ⟨a, b, c⟩
+  exact ⟨a, b, c, e1, e2, fun i hi => (h _ (.inr ⟨by omega, by omega⟩)).trans (e3 i hi)⟩
 abbrev NO : Rights := ⟨[], []⟩
 theorem no_may (b : Nat) : ¬ Sandbox.may NO.write b := by rintro ⟨_, m, _⟩; simp at m
 /-! ## One question to `boxtables` -/

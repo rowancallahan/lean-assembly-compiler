@@ -20,7 +20,7 @@ inductive Stage (M : Mem) (B T R : Nat) (D : Nat → Nat → List UInt8) (t : St
 theorem Stage.good {M : Mem} {B T R : Nat} {D : Nat → Nat → List UInt8} {t : State} (h : Stage M B T R D t) : ∃ (E : Mem → Prop) (Z : Prop) (L : Rights) (d : Nat), (Good E Z L D d t) := by
   cases h <;> exact ⟨_, _, _, _, by assumption⟩
 theorem inv_new {E' : Mem → Prop} {t u : State} (h : Inv E L D d t) (hd : u.disk = t.disk) (hm : ∀ (i : Nat), Kept i → ¬ Extra i → u.mem i = t.mem i) (e : E' u.mem) (l : ∀ (m m' : Mem), (∀ (i : Nat), Extra i → m' i = m i) → E' m → E' m') : Inv E' L D d u := by
-  refine ⟨?_, fun j hj => ?_, ?_, ?_, ?_, e, l, by rw [hd]; exact h.disk⟩
+  refine ⟨?_, fun j hj => ?_, ?_, ?_, ?_, e, fun m m' h => l m m' fun i k => h i (.inl k), by rw [hd]; exact h.disk⟩
   · obtain ⟨e, f⟩ := few_same (m' := u.mem) (fun i h1 h2 => hm i (by unfold Kept; unfold LIM at h1 h2; omega) (by unfold Extra; unfold LIM at h1 h2; omega)) h.limit.2; exact ⟨e.trans h.limit.1, f⟩
   · obtain ⟨f, w⟩ := h.rows j hj; obtain ⟨e, g⟩ := few_same (m' := u.mem) (fun i h1 h2 => hm i (row_kept hj h1 h2) (by unfold Extra; unfold ROW PRC at h1 h2; omega)) f; exact ⟨g, by rw [e]; exact w⟩
   · rw [n8_same (m := t.mem) fun i h1 h2 => hm i (by unfold Kept; unfold CEL at h1 h2; omega) (by unfold Extra; unfold CEL at h1 h2; omega)]; exact h.who
@@ -78,7 +78,7 @@ theorem weak_both {E' : Mem → Prop} {P : Mem → Prop} (h : After o s (I E L D
 /-- another disk, while nobody has a right -/
 theorem cell9 {P : Mem → Prop} {v : UInt64} (h : After o s (I E NO D d P)) : After (ce x 9 v o) s (I E NO D v.toNat Any) := by
   refine after_rcd h fun t u ⟨i, p⟩ g => ?_; simp [Obey, cEL] at g; obtain ⟨g1, g2, g3, g4⟩ := g
-  refine ⟨⟨?_, fun j hj => ?_, ?_, ?_, n8_poke (fun i hi => (g4 i hi).trans (value v i hi)) v.toNat_lt, i.last _ _ (fun j k => g3 j (by unfold Extra at k; omega)) i.more, i.last, fun e b _ => by rw [g1]; exact i.disk e b (Or.inr (no_may b))⟩, trivial⟩
+  refine ⟨⟨?_, fun j hj => ?_, ?_, ?_, n8_poke (fun i hi => (g4 i hi).trans (value v i hi)) v.toNat_lt, i.last _ _ (fun j k => g3 j (by unfold Lasting Extra LIM at k; omega)) i.more, i.last, fun e b _ => by rw [g1]; exact i.disk e b (Or.inr (no_may b))⟩, trivial⟩
   · obtain ⟨e, f⟩ := few_same (m' := u.mem) (fun i h1 h2 => g3 i (by unfold LIM at h1; omega)) i.limit.2; exact ⟨e.trans i.limit.1, f⟩
   · obtain ⟨f, w⟩ := i.rows j hj; obtain ⟨e, g⟩ := few_same (m' := u.mem) (fun i h1 h2 => g3 i (by unfold ROW PRC at h1; omega)) f; exact ⟨g, by rw [e]; exact w⟩
   · rw [n8_same (m := t.mem) fun i h1 h2 => g3 i (by unfold CEL at h1 h2; omega)]; exact i.who
@@ -192,13 +192,13 @@ theorem mark_stage (G : Good (ED M D B T R d) True NO D d s) (hf : n8 s.mem (CEL
       exact after_mono (nxt_p k2 (by decide) (by decide) (fun _ => rfl) (fun _ => trivial)) fun t h => .search _ h.1 (Or.inr h.2)
   · exact disk_stage G
 /-- the cells 26 and 27 get what the base said about our disk -/
-theorem sectors_a {l z : UInt64} (hl : l.toNat = lowOf M d) (hz : z.toNat = perOf M d) (hP : Still P 0x12000D0 16) (h : After [] s (I (ED M D B T R d) NO D d P)) : After (ce x 26 l (ce x 27 z [])) s (I (EL M D B T R d) NO D d P) := by
+theorem sectors_a {l z : UInt64} (hl : l.toNat = lowOf M d) (hz : z.toNat = perOf M d) (hP : Still P 0x12000D0 16) (h : After [] s (I (ED M D B T R d) NO D d P)) : After (ce x 26 l (ce x 27 z [])) s (I (EP M D B T R d) NO D d P) := by
   have k : After (ce x 27 z []) s (I (ED M D B T R d) NO D d (fun m => (P m) ∧ (n8 m (CEL + 216) = perOf M d))) := by
     refine after_rcd h fun t u ⟨i, p⟩ g => ?_; simp [Obey, cEL] at g; obtain ⟨g1, g2, g3, g4⟩ := g
     refine ⟨inv_new i g1 (fun j k k' => g3 j (by unfold Extra at k'; omega)) (ed_same (fun j hj => g3 j (by omega)) i.more) ed_last, hP _ _ (fun j hj => g3 j (by omega)) p, ?_⟩
     rw [← hz]; exact n8_poke (fun i hi => (g4 i hi).trans (value z i hi)) z.toNat_lt
   refine after_rcd k fun t u ⟨i, p, e⟩ g => ?_; simp [Obey, cEL] at g; obtain ⟨g1, g2, g3, g4⟩ := g
-  refine ⟨inv_new i g1 (fun j k k' => g3 j (by unfold Extra at k'; omega)) ⟨ed_same (fun j hj => g3 j (by omega)) i.more, ?_, ?_⟩ el_last, hP _ _ (fun j hj => g3 j (by omega)) p⟩
+  refine ⟨inv_new i g1 (fun j k k' => g3 j (by unfold Extra at k'; omega)) ⟨ed_same (fun j hj => g3 j (by omega)) i.more, ?_, ?_⟩ ep_last, hP _ _ (fun j hj => g3 j (by omega)) p⟩
   · rw [← hl]; exact n8_poke (fun i hi => (g4 i hi).trans (value l i hi)) l.toNat_lt
   · rw [n8_same (m := t.mem) fun i h1 h2 => g3 i (by unfold CEL at h1 h2; omega)]; exact e
 /-- the limits as they stand on the disk come into force; nothing to write lies before the end of partition 1 -/
@@ -220,7 +220,7 @@ theorem limits_stage (G : Good (ED M D B T R d) True NO D d s) (hf : n8 s.mem (C
     · rename_i c; have c' := UInt64.lt_iff_toNat_lt.1 c; simp only [UInt64.reduceToNat] at c'; rw [if_pos c']; rfl
     · rename_i c; have c' : ¬ (l4 s.next 1064).toNat < 8 := fun h => c (UInt64.lt_iff_toNat_lt.2 h); rw [if_neg c']
   unfold limits; dsimp only; generalize (if l4 s.next 1064 == 0 then 0 else l8 s.next 1056 % l4 s.next 1064) = lo at w1 ⊢; generalize (if l4 s.next 1064 < 8 then 8 else l4 s.next 1064) = per at w3 ⊢; split
-  · rename_i e; simp only [Bool.and_eq_true] at e; have e1 := e.1.1.1.2; have e2 := e.1.1.2; have e3 := beq_iff_eq.1 e.2; clear e
+  · rename_i e; simp only [Bool.and_eq_true] at e; have m1 := beq_iff_eq.1 e.1.1.1.1.1; have m2 := beq_iff_eq.1 e.1.1.1.1.2; have e1 := e.1.1.1.2; have e2 := e.1.1.2; have e3 := beq_iff_eq.1 e.2; clear e
     have n1 := UInt64.le_iff_toNat_le.1 (of_decide_eq_true e1); have n2 := UInt64.le_iff_toNat_le.1 (of_decide_eq_true e2); simp only [UInt64.reduceToNat] at n1 n2
     obtain ⟨t1, t2⟩ := table_look s.next 528 536 544 672 rfl rfl rfl (by decide) n1 n2
     have t3 := (table_congr (m := look s.next) (m' := look (D (d % 4294967296) 1)) (a := 528) (a' := 16) (fun i hi => by rw [show 528 + i = 512 + (16 + i) by omega, sh _ (by omega), hb _ (by omega)]) t2).1
@@ -230,7 +230,15 @@ theorem limits_stage (G : Good (ED M D B T R d) True NO D d s) (hf : n8 s.mem (C
       rw [show (bLK s.next + 16).toNat % 4294967296 = BLK + 16 from rfl, show (lIM s.next).toNat % 4294967296 = LIM from rfl] at g; simp [Obey] at g; obtain ⟨g1, g2, g3, g4⟩ := g
       have c : ∀ j, j < 272 → u.mem (LIM + j) = look s.next (528 + j) := by
         intro j hj; have q := p (16 + j) (by omega); rw [show 512 + (16 + j) = 528 + j by omega, ← Nat.add_assoc] at q; exact (g4 j hj).trans q
-      refine ⟨⟨from_input c t2, fun j hj => ?_, ?_, ?_, ?_, i.last _ _ (fun j k => g3 j (by unfold LIM; unfold Extra at k; omega)) i.more, i.last, fun e b _ => by rw [g1]; exact i.disk e b (Or.inr (no_may b))⟩, trivial⟩
+      have more := ep_last _ _ (fun j k => g3 j (by unfold LIM; unfold Extra at k; omega)) i.more
+      have b1 : ∀ (j : Nat), j < 272 → look s.next (528 + j) = look (D (d % 4294967296) 1) (16 + j) := fun j hj => by rw [show 528 + j = 512 + (16 + j) by omega, sh _ (by omega), hb _ (by omega)]
+      have k1 : n8 (look (D (d % 4294967296) 1)) 0 = 0x20584F42444E4153 := by
+        have e := congrArg UInt64.toNat m1; rw [l8_look _ _ (by decide)] at e; refine Eq.trans (n8_congr fun j hj => ?_) e
+        rw [show (512 : UInt64).toNat + j = 512 + j from rfl, sh _ (by omega), hb _ (by omega), Nat.zero_add]
+      have k2 : n8 (look (D (d % 4294967296) 1)) 8 = 0x5354494D494C := by
+        have e := congrArg UInt64.toNat m2; rw [l8_look _ _ (by decide)] at e; refine Eq.trans (n8_congr fun j hj => ?_) e
+        rw [show (520 : UInt64).toNat + j = 512 + (8 + j) by show 520 + j = _; omega, sh _ (by omega), hb _ (by omega)]
+      refine ⟨⟨from_input c t2, fun j hj => ?_, ?_, ?_, ?_, ⟨more.1, more.2.1, more.2.2, k1, k2, fun j hj => (c j hj).trans (b1 j hj)⟩, el_last, fun e b _ => by rw [g1]; exact i.disk e b (Or.inr (no_may b))⟩, trivial⟩
       · obtain ⟨f, w⟩ := i.rows j hj; obtain ⟨e, g⟩ := few_same (m' := u.mem) (fun i h1 h2 => g3 i (by unfold LIM; unfold ROW PRC at h1 h2; omega)) f; refine ⟨g, ?_⟩; rw [e]
         exact ⟨fun q hq => by obtain ⟨_, m, _⟩ := w.1 q hq; simp at m, fun q hq => by obtain ⟨_, m, _⟩ := w.2 q hq; simp at m⟩
       · rw [n8_same (m := t.mem) fun i h1 h2 => g3 i (by unfold LIM; unfold CEL at h1 h2; omega)]; exact i.who
