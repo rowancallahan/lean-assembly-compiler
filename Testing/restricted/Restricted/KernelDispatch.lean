@@ -986,4 +986,289 @@ theorem table {v blocks u d0 z c x m} (good : v.Good) (bl : blocks = u.blocks)
   · exact stop_ (same t4 y4 117 at4 (fun j hj => (ey4 j hj).trans (e3 j hj)))
   · exact absurd (by rw [k4]; rfl) n4
 
+/-- nothing changes in the code or the input if only memory from 0x801001e0 on does -/
+theorem high_keeps {m m' : Bytes} (same : ∀ a, a < 0x801001d8 → m'[a]? = m[a]?)
+    (there : ∀ a : Nat, (m[a]?).isSome = true → (m'[a]?).isSome = true) : Keeps_ m m' :=
+  outside_keeps same there
+
+set_option maxHeartbeats 2000000 in
+/-- from `call decide` to the table -/
+theorem decide_ {v blocks u d0 z c x m} (good : v.Good) (bl : blocks = u.blocks)
+    (h : Mid u d0 z c 33 x m) (fit : Fits image u) (nano : NanoDoes image) :
+    Until image v blocks (Good image v blocks u d0) (Safe_ u d0) c := by
+  have ours : ∀ k, 33 ≤ k → k < 56 → Ours k := fun k a b => by unfold Ours; omega
+  have x0 : x (0#5).toFin = 0#64 := (h.at_.x 0).symm
+  refine go h.at_ (ours 33 (by omega) (by omega)) h.disk
+    (i_auipc h.at_ h.code (by decide) 10#5 256#20 (W 33 dec_00100517) 0x80100084#64
+      (by decide +kernel)) (fun s1 h1 => ?_)
+  refine go h1 (ours 34 (by omega) (by omega)) h.disk
+    (i_addi h1 h.code (by decide) 10#5 10#5 3964#12 (W 34 dec_f7c50513) 0x80100000#64
+      (by simp [Kernel.set]; decide +kernel)) (fun s2 h2 => ?_)
+  refine go h2 (ours 35 (by omega) (by omega)) h.disk
+    (i_auipc h2 h.code (by decide) 11#5 256#20 (W 35 dec_00100597) 0x8010008c#64
+      (by decide +kernel)) (fun s3 h3 => ?_)
+  refine go h3 (ours 36 (by omega) (by omega)) h.disk
+    (i_addi h3 h.code (by decide) 11#5 11#5 332#12 (W 36 dec_14c58593) 0x801001d8#64
+      (by simp [Kernel.set]; decide +kernel)) (fun s4 h4 => ?_)
+  refine go h4 (ours 37 (by omega) (by omega)) h.disk
+    (i_sub h4 h.code (by decide) 11#5 11#5 10#5 (W 37 dec_40a585b3) 472#64
+      (by simp [Kernel.set])) (fun s5 h5 => ?_)
+  refine go h5 (ours 38 (by omega) (by omega)) h.disk
+    (i_addiw h5 h.code (by decide) 12#5 0#5 129#12 (W 38 dec_0810061b) 129#64
+      (by have x00 : x 0 = 0#64 := x0
+          simp [Kernel.set, x00]; decide +kernel)) (fun s6 h6 => ?_)
+  refine go h6 (ours 39 (by omega) (by omega)) h.disk
+    (i_slli h6 h.code (by decide) 12#5 12#5 24#6 (W 39 dec_01861613) 0x81000000#64
+      (by simp [Kernel.set])) (fun s7 h7 => ?_)
+  refine go h7 (ours 40 (by omega) (by omega)) h.disk
+    (i_auipc h7 h.code (by decide) 13#5 256#20 (W 40 dec_00100697) 0x801000a0#64
+      (by decide +kernel)) (fun s8 h8 => ?_)
+  refine go h8 (ours 41 (by omega) (by omega)) h.disk
+    (i_addi h8 h.code (by decide) 13#5 13#5 320#12 (W 41 dec_14068693) 0x801001e0#64
+      (by simp [Kernel.set]; decide +kernel)) (fun s9 h9 => ?_)
+  refine go h9 (ours 42 (by omega) (by omega)) h.disk
+    (i_addi h9 h.code (by decide) 18#5 2#5 0#12 (W 42 dec_00010913) _ rfl) (fun s10 h10 => ?_)
+  refine go h10 (ours 43 (by omega) (by omega)) h.disk
+    (i_addiw h10 h.code (by decide) 2#5 0#5 65#12 (W 43 dec_0410011b) 65#64
+      (by have x00 : x 0 = 0#64 := x0
+          simp [Kernel.set, x00]; decide +kernel)) (fun s11 h11 => ?_)
+  refine go h11 (ours 44 (by omega) (by omega)) h.disk
+    (i_slli h11 h.code (by decide) 2#5 2#5 25#6 (W 44 dec_01911113) 0x82000000#64
+      (by simp [Kernel.set])) (fun s12 h12 => ?_)
+  refine go h12 (ours 45 (by omega) (by omega)) h.disk
+    (i_auipc h12 h.code (by decide) 1#5 0#20 (W 45 dec_00000097) (ip 45)
+      (by decide +kernel)) (fun s13 h13 => ?_)
+  refine go h13 (ours 46 (by omega) (by omega)) h.disk
+    (i_jalr h13 h.code (by decide) 1#5 1#5 348#12 (W 46 dec_15c080e7) 132
+      (by simp [Kernel.set]; decide +kernel) (by decide +kernel)) (fun s14 h14 => ?_)
+  generalize e14 : Kernel.set _ (1#5).toFin (ip (46 + 1)) = y at h14
+  have r1 : y 1 = ip 47 := by rw [← e14]; simp [Kernel.set]
+  have r2 : y 2 = 0x82000000#64 := by rw [← e14]; simp [Kernel.set]
+  have r8 : y 8 = at_P := by rw [← e14]; simp [Kernel.set, h.s0]
+  have r10 : y 10 = 0x80100000#64 := by rw [← e14]; simp [Kernel.set]
+  have r11 : y 11 = 472#64 := by rw [← e14]; simp [Kernel.set]
+  have r12 : y 12 = 0x81000000#64 := by rw [← e14]; simp [Kernel.set]
+  have r13 : y 13 = 0x801001e0#64 := by rw [← e14]; simp [Kernel.set]
+  /- nano's code -/
+  obtain ⟨p, hp, input, even⟩ := h.input
+  obtain ⟨am, rp, cfg, mst⟩ := rep_of h.base h14
+  have len := encode_length u p hp fit
+  have count : u.read.length + u.write.length = 2 := fit.count
+  have img : image.inbuf = 0x80100000#64 ∧ image.work = 0x81000000#64 ∧
+      image.workTop = 0x82000000#64 ∧ image.outbuf = 0x801001e0#64 ∧
+      image.decide = ip 132 := by decide +kernel
+  have rg : ∀ j : Fin 32, Kernel.reg s14 j = y j := fun j => h14.x j
+  have mach : Mach s14 0x0000000A00000000#64 := mst ▸ rp.1.mach
+  have present : ∀ lo hi : Nat, 0x80000000 ≤ lo → hi ≤ 0x82000000 → Present s14 lo hi :=
+    fun lo hi a b j j1 j2 => by rw [h14.mem]; exact h.ram j (by omega) (by omega)
+  obtain ⟨k, s', path, each, ret, a0, a1, outb, same⟩ := nano s14 u p hp (by omega) mach
+    (by rw [img.2.1, img.2.2.1]; exact present _ _ (by decide) (by decide))
+    (by rw [img.2.2.2.1]; exact present _ _ (by decide) (by decide))
+    (by rw [rg, r1, img.1]; decide +kernel)
+    ⟨am.cfg, rp.1.cfg, cfg⟩
+    (fun q hq => by rw [h14.mem]; exact h.code q hq)
+    (show s14.regs.get? .PC = _ by rw [h14.here, img.2.2.2.2])
+    (by rw [rg, r10, img.1]) (by rw [rg, r11, len]; rfl) (by rw [rg, r12, img.2.1])
+    (by rw [rg, r13, img.2.2.2.1]) (by rw [rg, r2, img.2.2.1]) (by rw [rg, r1]; decide +kernel)
+    (fun i hi => by
+      rw [img.1, h14.mem]
+      exact input i hi)
+  refine nano_until (x := { c with s := s14 }) path each h.disk ?_
+  obtain ⟨back, saved⟩ := back_of h14 (k' := 47) ret r1
+  have m'same : ∀ a, a < 0x801001d8 → s'.mem[a]? = m[a]? := fun a ha => by
+    rw [← h14.mem]
+    refine same a (fun r hr => ?_)
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with rfl | rfl
+    · exact .inl (by rw [img.2.2.2.1]; show a < 0x801001e0; omega)
+    · exact .inl (by rw [img.2.1]; show a < 0x81000000; omega)
+  have keep : Keeps_ m s'.mem := high_keeps m'same (fun a ha => ret.bytes a (by
+    rw [h14.mem]; exact ha))
+  have mid : Mid u d0 z { c with s := s' } 47 (xval s'.regs) s'.mem :=
+    h.move fit back (by rw [saved 8 (by decide), r8, h.s0]) keep h.disk
+  /- what it answered -/
+  obtain ⟨kk, a, b, eq, fine⟩ := decided u p hp (by omega)
+  have w0 : ∀ j (hj : j < 3), Word s'.mem (0x801001e0 + 8 * j)
+      ([kk, a, b][j]'hj).toBitVec := fun j hj => by
+    have g : Holds s' 0x801001e0 (words [kk, a, b]) := by
+      rw [← eq]
+      have o : image.outbuf.toNat = 0x801001e0 := by rw [img.2.2.2.1]; rfl
+      exact o ▸ outb
+    exact holds_word g j hj
+  have q10 : xval s'.regs 10 = 0#64 := a0
+  have q11 : xval s'.regs 11 = 24#64 := a1
+  generalize xval s'.regs = q at mid q10 q11
+  have q0 : q (0#5).toFin = 0#64 := (mid.at_.x 0).symm.trans rfl
+  have q00 : q 0 = 0#64 := q0
+  refine go mid.at_ (ours 47 (by omega) (by omega)) h.disk
+    (i_addi mid.at_ mid.code (by decide) 2#5 18#5 0#12 (W 47 dec_00090113) _ rfl) (fun t1 g1 => ?_)
+  refine go g1 (ours 48 (by omega) (by omega)) h.disk
+    (i_untaken g1 mid.code (by decide) 10#5 0#5 292#13 .BNE (W 48 dec_12051263)
+      (by decide +kernel) (by
+        show (_ != _) = false
+        simp [Kernel.set, q10, q00])) (fun t2 g2 => ?_)
+  refine go g2 (ours 49 (by omega) (by omega)) h.disk
+    (i_addi g2 mid.code (by decide) 5#5 0#5 24#12 (W 49 dec_01800293) 24#64
+      (by simp [Kernel.set, q00]; decide +kernel)) (fun t3 g3 => ?_)
+  refine go g3 (ours 50 (by omega) (by omega)) h.disk
+    (i_untaken g3 mid.code (by decide) 11#5 5#5 284#13 .BNE (W 50 dec_10559e63)
+      (by decide +kernel) (by
+        show (_ != _) = false
+        simp [Kernel.set, q11])) (fun t4 g4 => ?_)
+  refine go g4 (ours 51 (by omega) (by omega)) h.disk
+    (i_auipc g4 mid.code (by decide) 5#5 256#20 (W 51 dec_00100297) 0x801000cc#64
+      (by decide +kernel)) (fun t5 g5 => ?_)
+  refine go g5 (ours 52 (by omega) (by omega)) h.disk
+    (i_addi g5 mid.code (by decide) 5#5 5#5 276#12 (W 52 dec_11428293) 0x801001e0#64
+      (by simp [Kernel.set]; decide +kernel)) (fun t6 g6 => ?_)
+  refine go g6 (ours 53 (by omega) (by omega)) h.disk
+    (i_ld g6 mid.code (by decide) 6#5 5#5 0#12 (W 53 dec_0002b303) 0x801001e0#64 kk.toBitVec
+      (by simp [Kernel.set]) (by decide) (by decide) (by decide) (w0 0 (by decide)))
+    (fun t7 g7 => ?_)
+  refine go g7 (ours 54 (by omega) (by omega)) h.disk
+    (i_ld g7 mid.code (by decide) 19#5 5#5 8#12 (W 54 dec_0082b983) 0x801001e8#64 a.toBitVec
+      (by simp [Kernel.set]) (by decide) (by decide) (by decide)
+      (w0 1 (by decide))) (fun t8 g8 => ?_)
+  refine go g8 (ours 55 (by omega) (by omega)) h.disk
+    (i_ld g8 mid.code (by decide) 20#5 5#5 16#12 (W 55 dec_0102ba03) 0x801001f0#64 b.toBitVec
+      (by simp [Kernel.set]) (by decide) (by decide) (by decide)
+      (w0 2 (by decide))) (fun t9 g9 => ?_)
+  refine table good bl (mid.move fit (c' := { c with s := t9 }) g9 ?_ (Keeps_.refl _) h.disk)
+    fit (k := kk) (a := a) (b := b) ?_ ?_ ?_ fine
+  all_goals simp [Kernel.set]
+
+set_option maxHeartbeats 2000000 in
+/-- from the trap to the next turn of the loop, or to the end -/
+theorem after_trap {v blocks u d0} (good : v.Good) (bl : blocks = u.blocks) (fit : Fits image u)
+    (nano : NanoDoes image) (z : St) (c : Mc) (t : Trapped u z)
+    (disk : ∀ b, ¬ may u.write b → c.disk b = d0 b) :
+    Until image v blocks (Good image v blocks u d0) (Safe_ u d0) { c with s := z } := by
+  obtain ⟨a, r, cfg, mpp, kept⟩ := t.rep
+  obtain ⟨p, hp, input, even⟩ := t.input
+  have loaded : Code_ z.mem := t.loaded
+  have ours : ∀ k, 27 ≤ k → k < 33 → Ours k := fun k a b => by unfold Ours; omega
+  have h0 : At_ z z 27 (xval z.regs) z.mem :=
+    ⟨t.here.1, t.own, fun _ => rfl, rfl, fun _ _ _ _ _ _ => rfl⟩
+  have dk : ∀ b, ¬ may u.write b → ({ c with s := z } : Mc).disk b = d0 b := disk
+  refine go (c := { c with s := z }) h0 (ours 27 (by omega) (by omega)) dk
+    (i_auipc h0 loaded (by decide) 6#5 0#20 (W 27 dec_00000317) (ip 27) (by decide +kernel))
+    (fun s1 h1 => ?_)
+  refine go h1 (ours 28 (by omega) (by omega)) dk
+    (i_addi h1 loaded (by decide) 6#5 6#5 376#12 (W 28 dec_17830313) at_panic
+      (by simp [Kernel.set]; decide +kernel)) (fun s2 h2 => ?_)
+  /- csrw mtvec, then csrw mstatus -/
+  have same2 := h2.same
+  obtain ⟨m2, mh2⟩ := h2.own.mach
+  obtain ⟨s3, st3, a3, tv⟩ := step_mtvec h2.own (h2.at_ loaded (W 29 dec_30531073))
+    at_panic (fun uu mm mh e old => by
+      have v6 : xval uu.regs (6#5 : BitVec 5).toFin = at_panic := by
+        show xval uu.regs 6 = _
+        rw [e, next_x, h2.x]; simp [Kernel.set]
+      have := exec_csrw_mtvec mh 6#5 (by rw [v6]; decide +kernel) old
+      rwa [v6] at this)
+    ⟨_, (same2 .mtvec (by decide) (by decide) (by decide) (by decide) (by decide)).trans
+      r.1.mtvec⟩
+  refine adv h2.own h2.here st3 (ours_ne (ours 29 (by omega) (by omega))) dk ?_
+  have here3 : s3.regs.get? .PC = some (ip 30) := a3.pc.trans (by rw [pc_plus 29 (by decide)])
+  have mem3 : s3.mem = z.mem := a3.mem.trans h2.mem
+  have same3 : ∀ q : Register, q ∉ Proven.xregs → q ≠ .PC → q ≠ .nextPC → q ≠ .minstret →
+      q ≠ .minstret_increment → q ≠ .mtvec → s3.regs.get? q = z.regs.get? q :=
+    fun q c1 c2 c3 c4 c5 c6 => (a3.frame q c1 c2 c3 c4 c5 c6).trans (h2.same q c1 c2 c3 c4 c5)
+  have ms3 : Mach s3 a.m := by
+    obtain ⟨m3, mh3⟩ := a3.own.mach
+    have e := (same3 .mstatus (by decide) (by decide) (by decide) (by decide) (by decide)
+      (by decide)).trans r.1.mach.mstatus
+    rw [mh3.mstatus] at e
+    exact Option.some.inj e ▸ mh3
+  obtain ⟨s4, st4, a4, ms⟩ := step_mstatus a3.own
+    (atk a3.own (fun q hq => by rw [mem3]; exact loaded q hq) 30 here3 0x30001073#32
+      (by decide +kernel) _ dec_30001073 rfl (by decide)) ms3
+  refine adv a3.own here3 st4 (ours_ne (ours 30 (by omega) (by omega))) dk ?_
+  have here4 : s4.regs.get? .PC = some (ip 31) := a4.pc.trans (by rw [pc_plus 30 (by decide)])
+  have mem4 : s4.mem = z.mem := a4.mem.trans mem3
+  have keep4 : ∀ q : Register, q ∉ Proven.xregs → q ≠ .PC → q ≠ .nextPC → q ≠ .minstret →
+      q ≠ .minstret_increment → q ≠ .mtvec → q ≠ .mstatus → s4.regs.get? q = z.regs.get? q :=
+    fun q c1 c2 c3 c4 c5 c6 c7 =>
+      (a4.frame q c1 c2 c3 c4 c5 c7).trans (same3 q c1 c2 c3 c4 c5 c6)
+  have am : a.m &&& keptMask = 0x0000000A00000000#64 := kept
+  rw [am] at ms
+  have base : Base_ s4 := by
+    refine ⟨a4.own, ?_⟩
+    obtain ⟨m4, mh4⟩ := a4.own.mach
+    have me : m4 = 0x0000000A00000000#64 :=
+      Option.some.inj (mh4.mstatus.symm.trans ms)
+    subst me
+    have k := fun q (x : q ∉ Proven.xregs ∧ q ≠ .PC ∧ q ≠ .nextPC ∧ q ≠ .minstret ∧
+        q ≠ .minstret_increment ∧ q ≠ .mtvec ∧ q ≠ .mstatus) v (e : z.regs.get? q = v) =>
+      (keep4 q x.1 x.2.1 x.2.2.1 x.2.2.2.1 x.2.2.2.2.1 x.2.2.2.2.2.1 x.2.2.2.2.2.2).trans e
+    have tv4 : s4.regs.get? .mtvec = some at_panic :=
+      (a4.frame .mtvec (by decide) (by decide) (by decide) (by decide) (by decide)
+        (by decide)).trans tv
+    refine ⟨{ a with pc := ip 31, x := xval s4.regs, mem := s4.mem, m := 0x0000000A00000000#64,
+                     mtvec := at_panic },
+      ⟨{ mach := mh4, x := fun _ => rfl, mem := rfl
+         mscratch := k _ (by decide) _ r.1.mscratch
+         mtvec := tv4
+         medeleg := k _ (by decide) _ r.1.medeleg
+         mideleg := k _ (by decide) _ r.1.mideleg
+         satp := k _ (by decide) _ r.1.satp
+         senvcfg := k _ (by decide) _ r.1.senvcfg
+         mepc := k _ (by decide) _ r.1.mepc
+         mcause := k _ (by decide) _ r.1.mcause
+         mtval := k _ (by decide) _ r.1.mtval
+         mtime := k _ (by decide) _ r.1.mtime
+         mtimecmp := k _ (by decide) _ r.1.mtimecmp
+         cfg := k _ (by decide) _ r.1.cfg
+         pa := k _ (by decide) _ r.1.pa
+         menvcfg := k _ (by decide) _ r.1.menvcfg
+         tlb := k _ (by decide) _ r.1.tlb
+         mip := k _ (by decide) _ r.1.mip
+         mie := k _ (by decide) _ r.1.mie
+         mcounteren := by
+           obtain ⟨v, e⟩ := r.1.mcounteren
+           exact ⟨v, k _ (by decide) _ e⟩
+         nextPC := a4.own.npc }, here4⟩, cfg, rfl⟩
+  have x4 : ∀ j, xval s4.regs j = Kernel.set (Kernel.set (xval z.regs) 6 (ip 27)) 6 at_panic j :=
+    fun j => by
+      rw [a4.x, a3.x, h2.x]
+      rfl
+  have h4 : At_ s4 s4 31 (xval s4.regs) z.mem :=
+    ⟨here4, a4.own, fun _ => rfl, mem4, fun _ _ _ _ _ _ => rfl⟩
+  have x8 : xval s4.regs 8 = at_P := by
+    rw [x4]
+    simp [Kernel.set, t.s0]
+  have ram : Ram z.mem := t.ram
+  have y0 : xval s4.regs (0#5).toFin = 0#64 := rfl
+  refine go (c := { c with s := s4 }) h4 (ours 31 (by omega) (by omega)) dk
+    (i_addi h4 loaded (by decide) 5#5 0#5 8#12 (W 31 dec_00800293) 8#64
+      (by rw [y0]; decide +kernel)) (fun s5 h5 => ?_)
+  have z0 : Kernel.set (xval s4.regs) (5#5).toFin 8#64 (0 : Fin 32) = 0#64 := rfl
+  have mid : ∀ (s : St) (k : Nat) (y : Fin 32 → BitVec 64), At_ s4 s k y z.mem → y 8 = at_P →
+      Mid u d0 s4 { c with s := s } k y z.mem := fun s k y at_ e =>
+    { at_ := at_, base := base, s0 := e, code := loaded, input := ⟨p, hp, input, even⟩,
+      ram := ram, disk := disk }
+  have s8 : Kernel.set (xval s4.regs) (5#5).toFin 8#64 8 = at_P := by simp [Kernel.set, x8]
+  by_cases call : Kernel.set (xval s4.regs) (5#5).toFin 8#64 10 = 8#64
+  · refine go h5 (ours 32 (by omega) (by omega)) dk
+      (i_untaken h5 loaded (by decide) 10#5 5#5 348#13 .BNE (W 32 dec_14551e63)
+        (by decide +kernel) (by
+          show (_ != _) = false
+          rw [show (10#5 : BitVec 5).toFin = (10 : Fin 32) from rfl, call]
+          simp [Kernel.set])) (fun s6 h6 => ?_)
+    exact decide_ good bl (mid s6 33 _ h6 s8) fit nano
+  · refine go h5 (ours 32 (by omega) (by omega)) dk
+      (i_taken h5 loaded 10#5 5#5 348#13 .BNE (W 32 dec_14551e63) 119 (by decide +kernel)
+        (by decide +kernel) (by
+          show (_ != _) = true
+          rw [bne_iff_ne]
+          intro e; apply call
+          simpa [Kernel.set] using e)) (fun s6 h6 => ?_)
+    refine go h6 (by unfold Ours; omega) dk
+      (i_addi h6 loaded (by decide) 10#5 10#5 100#12 (W 119 dec_06450513) _ rfl)
+      (fun s7 h7 => ?_)
+    refine go h7 (by unfold Ours; omega) dk
+      (i_jal h7 loaded (by decide) 0#5 8#21 (W 120 dec_0080006f) 122 (by decide +kernel)
+        (by decide +kernel)) (fun s8' h8 => ?_)
+    exact finish h8 loaded dk
+
 end Restricted.Kernel

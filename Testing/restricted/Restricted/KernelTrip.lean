@@ -271,12 +271,12 @@ def Check (u : Setup) (d0 : Disk) (c : Mc) : Prop := Top u d0 c ∨ InUser u d0 
 theorem into_box [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {v blocks u d0} {c : Mc}
     (top : Top u d0 c) (fit : Fits image u) {s' : St} (d : AtDown c.s s') (x : Mc)
     (disk : ∀ b, ¬ may u.write b → x.disk b = d0 b) :
-    Until image v blocks (Good image v blocks u d0) (Check u d0) { x with s := s' } := by
+    Until image v blocks (Good image v blocks u d0) (InUser u d0) { x with s := s' } := by
   obtain ⟨a, p, vals, hp, input, start, ax, am, kept⟩ := at_start_of_box top d
   have ra : a.x 1 = ip 27 := by rw [ax]; exact d.ra
   obtain ⟨t, down, box, _, _, entered, next⟩ :=
     box_trip_via start (by rw [ra]; decide +kernel)
-  refine via_until down x disk (.here _ (.inr ⟨⟨t, 0, .nil box.user, ?_⟩, disk⟩))
+  refine via_until down x disk (.here _ ⟨⟨t, 0, .nil box.user, ?_⟩, disk⟩)
   intro k y w run one left
   obtain ⟨z, a', noLoss, up, rz, pc, saved, _, _, msk, priv, closed, mpp, words_, outside⟩ :=
     next k y w run one left
@@ -349,12 +349,12 @@ theorem into_box [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {v blo
     omega
 
 /-- while the program runs: every step is safe; a trap leads back to the kernel -/
-theorem user_again {v blocks u d0}
+theorem user_again {v blocks u d0} {P : Mc → Prop} (keeps_ : ∀ c, InUser u d0 c → P c)
     (after : ∀ (z : St) (x : Mc), Trapped u z → (∀ b, ¬ may u.write b → x.disk b = d0 b) →
-      Until image v blocks (Good image v blocks u d0) (Check u d0) { x with s := z })
+      Until image v blocks (Good image v blocks u d0) P { x with s := z })
     (c : Mc) (h : InUser u d0 c) : Good image v blocks u d0 c ∧
       ∀ y, Step image v blocks c y →
-        Until image v blocks (Good image v blocks u d0) (Check u d0) y := by
+        Until image v blocks (Good image v blocks u d0) P y := by
   obtain ⟨t, k, run, back⟩ := h.way
   have user : User c.s := UserRun.last run
   have no : ∀ d, ¬ atM c.s d := fun d at_ => by
@@ -365,7 +365,7 @@ theorem user_again {v blocks u d0}
   | cpu s2 one _ round _ keeps =>
     rw [keeps (no _)]
     by_cases still : s2.regs.get? .cur_privilege = some .User
-    · exact .here _ (.inr ⟨⟨t, k + 1, UserRun.snoc run one still, back⟩, h.disk⟩)
+    · exact .here _ (keeps_ _ ⟨⟨t, k + 1, UserRun.snoc run one still, back⟩, h.disk⟩)
     · obtain ⟨z, up, tr⟩ := back k c.s s2 run one still
       exact via_until up c h.disk (after z c tr h.disk)
   | init _ at_ _ => exact absurd at_ (no _)
