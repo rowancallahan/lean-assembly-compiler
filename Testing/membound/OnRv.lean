@@ -30,6 +30,10 @@ theorem compileC_ends : Ends riscv (fun _ _ => True) (fun _ _ => True) compileC 
     obtain ⟨s, call, h, ho, hw⟩ := StartWitness.riscv_start_exists code input ol wl small m
     exact ⟨s, call, h, ⟨fun _ _ _ => trivial, fun _ _ => trivial⟩, ho, hw⟩
 
+/-- PLANTED: the right output with an error number (-34, -12) or with the 1 of before 2027 is refused -/
+theorem compileC_right_must_say_0 : ¬ RightButSays riscv (fun _ _ => True) (fun _ _ => True) compileC outputFlag ∧ ¬ RightButSays riscv (fun _ _ => True) (fun _ _ => True) compileC oomFlag ∧ ¬ RightButSays riscv (fun _ _ => True) (fun _ _ => True) compileC 1 :=
+  ⟨right_must_say_0 compileC_ends (by decide), right_must_say_0 compileC_ends (by decide), right_must_say_0 compileC_ends (by decide)⟩
+
 /-- **the two statements stand together**: correct, and it serves the listed programs -/
 theorem compileC_correct_serves : (CompileCorrect riscv compileC) ∧ (CompileServes compileC SrcC.mk) := ⟨C_correctLO, compileC_serves⟩
 
@@ -61,6 +65,7 @@ theorem compileC_wrong_refused : Refused compileC := wrong_refused _
 
 #print axioms compileC_serves
 #print axioms compileC_ends
+#print axioms compileC_right_must_say_0
 #print axioms compileC_wrong_refused
 #print axioms compileC_correct_serves
 #print axioms compileC_long

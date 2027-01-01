@@ -48,7 +48,7 @@ theorem self_correct (x : List UInt8) (hsrc : ∃ ts, DsSpec.LexesD x ts ∧ Par
     (outputFits : (mC a.1).length ≤ call.outputLength)
     (enough : memoryNeeded compiled a.1 ≤ call.workLength) :
     ∃ finishState, RunsTo riscv call.returnAddress startState finishState ∧
-      (riscv.observe finishState).register riscv.mapping.status ≠ oomFlag ∧
+      (riscv.observe finishState).register riscv.mapping.status = 0 ∧
       readMemory (riscv.observe finishState) call.outputAddress (mC a.1).length = some (mC a.1) ∧
       (riscv.observe finishState).register riscv.mapping.outputLength = (mC a.1).length.toUInt64 ∧
       (∀ address, Outside address (call.outputAddress, (mC a.1).length) →

@@ -10,7 +10,7 @@ theorem code_with_frees_has_value_without {x : List UInt8} (hne : mC x ≠ []) (
       ∀ (inp y : List UInt8) (startState : riscv.State) (call : Call), Sem κC p inp = .ok y → StartCorrect riscv startState call (mC x) inp →
         y.length ≤ call.outputLength → max 16 (Msp p' inp) ≤ call.workLength →
         ∃ finishState, RunsTo riscv call.returnAddress startState finishState ∧
-          (riscv.observe finishState).register riscv.mapping.status ≠ oomFlag ∧
+          (riscv.observe finishState).register riscv.mapping.status = 0 ∧
           readMemory (riscv.observe finishState) call.outputAddress y.length = some y := by
   obtain ⟨ts, p, p', -, -, -, hpo, hS, hg, -, hm⟩ := compiler_correctG (fun _ _ => Templates.parsed_bnd) x hx hne
   refine ⟨p, p', hpo, hS, hm, fun inp y startState call hy hs ho hw => ?_⟩

@@ -9,7 +9,7 @@ theorem on_riscv {b : ByHand} {B : List ByHand} {x y out : List UInt8} {p p' : L
     (h : codeWith id (b :: B) x = .ok y) (hv : Computes (⟨x⟩ : SrcC) (fun _ : List UInt8 => out) id id) (inp : List UInt8) (startState : riscv.State) (call : Call)
     (hs : StartCorrect riscv startState call y inp) (ho : out.length ≤ call.outputLength) (hm : max 16 (MspV (ovOf (b :: B) p) p' inp) ≤ call.workLength) :
     ∃ finishState, RunsTo riscv call.returnAddress startState finishState ∧
-      (riscv.observe finishState).register riscv.mapping.status ≠ oomFlag ∧ readMemory (riscv.observe finishState) call.outputAddress out.length = some out := by
+      (riscv.observe finishState).register riscv.mapping.status = 0 ∧ readMemory (riscv.observe finishState) call.outputAddress out.length = some out := by
   have hsp : spaceWith (b :: B) x inp = max 16 (MspV (ovOf (b :: B) p) p' inp) := by simp only [spaceWith, h1]
   have hc : compileWith id (b :: B) ⟨x⟩ = some ⟨y, 1, fun inp => [.alloc (spaceWith (b :: B) x inp)]⟩ := by simp only [compileWith, h]
   obtain ⟨fin, a1, a3, a4, -⟩ := correct_of_masked (by decide) (fun ret b' => with_correct (rvMaskedLaws ret b') id rv_enc (Nat.le_refl (2 ^ 31)) (b :: B)) ⟨x⟩ _ (fun _ : List UInt8 => out) id id inp startState call hc hv
@@ -22,7 +22,7 @@ theorem applies (hy : C.y16 (C.t10 (C.s10 text)) = serialize p) : ∃ y, codeWit
     ∀ (inp : List UInt8) (startState : riscv.State) (call : Call), StartCorrect riscv startState call y inp → 1 ≤ call.outputLength →
       max 16 (MspV (ovOf B p) p' inp) ≤ call.workLength →
       ∃ finishState, RunsTo riscv call.returnAddress startState finishState ∧
-        (riscv.observe finishState).register riscv.mapping.status ≠ oomFlag ∧
+        (riscv.observe finishState).register riscv.mapping.status = 0 ∧
         readMemory (riscv.observe finishState) call.outputAddress 1 = some [7] := by
   obtain ⟨y, h⟩ := compiles hy
   exact ⟨y, h, fun inp s call hs ho hm => on_riscv (hand hy) h computes inp s call hs ho hm⟩

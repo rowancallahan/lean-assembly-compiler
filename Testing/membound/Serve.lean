@@ -142,13 +142,13 @@ theorem serves_gen {gen : List UInt8 → List UInt8} (g : Gives gen) : CompileSe
 /-! ## end to end -/
 
 /-- each named program, on every input up to `maxInput`: the compiler accepts it, and from a correct and loaded start
-state with exactly `memoryRoom` of work memory the code returns, not out of memory, with the program's answer -/
+state with exactly `memoryRoom` of work memory the code returns, reports success (0), with the program's answer -/
 def Ends (machine : Machine) (X W : machine.State → Nat → Prop) (compile : SrcC → Option CompiledA) : Prop :=
   ∀ p ∈ named, ∀ input : List UInt8, input.length ≤ maxInput →
     ∃ compiled, compile ⟨p.text.toUTF8.toList⟩ = some compiled ∧
     ∃ (s finish : machine.State) (call : Call), StartCorrect machine s call compiled.code input ∧
-      LoaderMaps X W s call compiled.code ∧ call.workLength = memoryRoom input.length ∧ RunsTo machine call.returnAddress s finish ∧
-      (machine.observe finish).register machine.mapping.status ≠ oomFlag ∧
+      LoaderMaps X W s call compiled.code ∧ (p.meaning input).length ≤ call.outputLength ∧ call.workLength = memoryRoom input.length ∧ RunsTo machine call.returnAddress s finish ∧
+      (machine.observe finish).register machine.mapping.status = 0 ∧
       readMemory (machine.observe finish) call.outputAddress (p.meaning input).length = some (p.meaning input)
 
 theorem ends_gen {machine : Machine} {X W : machine.State → Nat → Prop} {gen : List UInt8 → List UInt8}
@@ -174,7 +174,22 @@ theorem ends_gen {machine : Machine} {X W : machine.State → Nat → Prop} {gen
     ⟨p.text.toUTF8.toList⟩ _ (fun a => p.meaning a.val) Subtype.val id ⟨input, h⟩ s call compiles
     (fun a => named_mean p hp a.val a.property) hs hl (Nat.le_of_eq ho.symm)
     (by show memoryNeeded _ input ≤ _; rw [need, hw]; exact named_space p hp input h)
-  exact ⟨s, finish, call, hs, hl, hw, run, ok, out⟩
+  exact ⟨s, finish, call, hs, hl, Nat.le_of_eq ho.symm, hw, run, ok, out⟩
+
+/-- PLANTED: that the code gives the copy program's right output and reports `flag` is false for every `flag` but 0 -/
+def RightButSays (machine : Machine) (X W : machine.State → Nat → Prop) (compile : SrcC → Option CompiledA) (flag : UInt64) : Prop :=
+  ∀ (compiled : CompiledA) (input : List UInt8) (s : machine.State) (call : Call), compile ⟨copyProgram.text.toUTF8.toList⟩ = some compiled →
+    StartCorrect machine s call compiled.code input → LoaderMaps X W s call compiled.code → (copyProgram.meaning input).length ≤ call.outputLength →
+    call.workLength = memoryRoom input.length →
+    ∃ finish, RunsTo machine call.returnAddress s finish ∧ (machine.observe finish).register machine.mapping.status = flag ∧
+      readMemory (machine.observe finish) call.outputAddress (copyProgram.meaning input).length = some (copyProgram.meaning input)
+
+theorem right_must_say_0 {machine : Machine} {X W : machine.State → Nat → Prop} {compile : SrcC → Option CompiledA} (e : Ends machine X W compile) {flag : UInt64}
+    (other : flag ≠ 0) : ¬ RightButSays machine X W compile flag := by
+  intro h
+  obtain ⟨compiled, hc, s, f, call, hs, hl, ho, hw, run, st, -⟩ := e copyProgram (List.mem_cons_self ..) [0] (by show 1 ≤ 2 ^ 20; omega)
+  obtain ⟨f', run', st', -⟩ := h compiled [0] s call hc hs hl ho hw
+  exact other (by rw [← st', ← st, run'.unique run])
 
 /-! ## output that does not fit its block (Spec's `CompileReports`) -/
 
@@ -297,6 +312,7 @@ theorem wrong_refused (compile : SrcC → Option CompiledA) : Refused compile :=
 
 #print axioms serves_gen
 #print axioms ends_gen
+#print axioms right_must_say_0
 #print axioms wrong_refused
 #print axioms ends_long_gen
 #print axioms says_other_refused

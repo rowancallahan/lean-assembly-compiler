@@ -50,6 +50,10 @@ theorem compileNanoX86_ends : Ends x86K X86Executable X86Writable compileNanoX86
   ends_gen C_correct_release_x86K
     (fun code input ol wl small fit => StartWitness.x86_start_exists code input ol wl small fit) x86_gives
 
+/-- PLANTED: the right output with an error number (-34, -12) or with the 1 of before 2027 is refused -/
+theorem compileNanoX86_right_must_say_0 : ¬ RightButSays x86K X86Executable X86Writable compileNanoX86 outputFlag ∧ ¬ RightButSays x86K X86Executable X86Writable compileNanoX86 oomFlag ∧ ¬ RightButSays x86K X86Executable X86Writable compileNanoX86 1 :=
+  ⟨right_must_say_0 compileNanoX86_ends (by decide), right_must_say_0 compileNanoX86_ends (by decide), right_must_say_0 compileNanoX86_ends (by decide)⟩
+
 /-- **the two statements stand together**: correct, and it serves the listed programs -/
 theorem compileNanoX86_correct_serves : (CompileCorrectLoaded x86K X86Executable X86Writable compileNanoX86) ∧ (CompileServes compileNanoX86 SrcC.mk) := ⟨C_correct_release_x86K, compileNanoX86_serves⟩
 
@@ -73,6 +77,7 @@ theorem compileNanoX86_wrong_refused : Refused compileNanoX86 := wrong_refused _
 
 #print axioms compileNanoX86_serves
 #print axioms compileNanoX86_ends
+#print axioms compileNanoX86_right_must_say_0
 #print axioms compileNanoX86_wrong_refused
 #print axioms compileNanoX86_correct_serves
 #print axioms compileNanoX86_long

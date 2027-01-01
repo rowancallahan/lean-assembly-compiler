@@ -30,7 +30,7 @@ theorem ex1_applies (hy : C.y16 (C.s10 Witness.x2) = Witness.a2) (inp : List UIn
     (hs : StartCorrect riscv startState call (mC Witness.x2) inp) (ho : (Ex1.m inp).length ≤ call.outputLength)
     (hm : spaceC Witness.x2 inp ≤ call.workLength) :
     ∃ finishState, RunsTo riscv call.returnAddress startState finishState ∧
-      (riscv.observe finishState).register riscv.mapping.status ≠ oomFlag ∧
+      (riscv.observe finishState).register riscv.mapping.status = 0 ∧
       readMemory (riscv.observe finishState) call.outputAddress (Ex1.m inp).length = some (Ex1.m inp) := by
   obtain ⟨fin, h1, h3, h4, -⟩ := C_correctLO src _ Ex1.m id id inp startState call (ex1_compiles hy) ex1_computes hs ho
     (by simpa [memoryNeeded, peak, inUse] using hm)
@@ -43,7 +43,7 @@ theorem ex1_applies_5 (hy : C.y16 (C.s10 Witness.x2) = Witness.a2) (startState :
     (hs : StartCorrect riscv startState call (mC Witness.x2) [5]) (ho : 1 ≤ call.outputLength)
     (hw : 2352 ≤ call.workLength) :
     ∃ finishState, RunsTo riscv call.returnAddress startState finishState ∧
-      (riscv.observe finishState).register riscv.mapping.status ≠ oomFlag ∧
+      (riscv.observe finishState).register riscv.mapping.status = 0 ∧
       readMemory (riscv.observe finishState) call.outputAddress 1 = some (Ex1.m [5]) :=
   ex1_applies hy [5] startState call hs ho (by rw [AuditSpace.spaceC_ex1_eq]; omega)
 
@@ -54,7 +54,7 @@ theorem free_applies (hy : C.y16 (C.t10 (C.s10 FreeWitness.x5)) = serialize Free
     (hs : StartCorrect riscv startState call (C.g41 FreeWitness.x5 (serialize FreeWitness.p5')) inp) (ho : (FreeWitness.m5 inp).length ≤ call.outputLength)
     (hm : max 16 (Msp FreeWitness.p5' inp) ≤ call.workLength) :
     ∃ finishState, RunsTo riscv call.returnAddress startState finishState ∧
-      (riscv.observe finishState).register riscv.mapping.status ≠ oomFlag ∧
+      (riscv.observe finishState).register riscv.mapping.status = 0 ∧
       readMemory (riscv.observe finishState) call.outputAddress (FreeWitness.m5 inp).length = some (FreeWitness.m5 inp) := by
   obtain ⟨e, hne⟩ := FreeWitness.acc5 hy
   have hsp : spaceC FreeWitness.x5 inp = max 16 (Msp FreeWitness.p5' inp) := by unfold spaceC; rw [FreeWitness.gOf5]

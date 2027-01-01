@@ -55,7 +55,7 @@ theorem ex1_code (hy : C.y16 (C.s10 Witness.x2) = Witness.a2) : mC Witness.x2 = 
 set_option maxRecDepth 100000 in
 theorem ex1_runs (hy : C.y16 (C.s10 Witness.x2) = Witness.a2) :
     ∃ (s finish : riscv.State) (call : Call), StartCorrect riscv s call (mC Witness.x2) [5] ∧ readMemory (riscv.observe s) call.returnAddress 4 = some [0x13, 0, 0, 0] ∧ RunsTo riscv call.returnAddress s finish ∧
-      (riscv.observe finish).register riscv.mapping.status ≠ oomFlag ∧
+      (riscv.observe finish).register riscv.mapping.status = 0 ∧
       readMemory (riscv.observe finish) call.outputAddress 1 = some (NanoMain.Ex1.m [5]) := by
   have code : (mC Witness.x2).length ≤ 2 ^ 20 := by
     have len : (C.g41 Witness.x2 Witness.a2).length ≤ 2 ^ 20 := by decide +kernel

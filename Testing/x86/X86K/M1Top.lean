@@ -103,10 +103,10 @@ theorem copy_correct : CompileCorrectLoaded x86K X86Executable X86Writable compi
     rw [obs_reg s0 15 (by decide)] at this
     exact this
   refine ⟨t, (r1.trans (r2.trans r3)).to (by omega) hpc, ?_, ?_, ?_, ?_, ?_, trivial⟩
-  · show (x86K.observe t).register 7 ≠ _
+  · show (x86K.observe t).register 7 = _
     rw [obs_reg t 7 (by decide)]
-    show UInt64.ofBitVec (t.core.data.regs.get64 .rdi) ≠ _
-    rw [ft.rdi]; decide
+    show UInt64.ofBitVec (t.core.data.regs.get64 .rdi) = _
+    rw [ft.rdi]; rfl
   · apply read_of
     intro i hi
     have hw := hl.2 (call.outputAddress.toNat + i) (Or.inr (Or.inl ⟨by omega, by omega⟩))
