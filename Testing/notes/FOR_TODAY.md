@@ -2,7 +2,7 @@
 Read and run against keep_round1_nat4, Lean 4.37, B2.bin 722,044 bytes. **M** measured, **E** estimate. FOR.md is on keep_round1_attacks.
 
 ## Loops are done only when both hold (agreed with the coordinator, 2027-01-01)
-1. **The step `terms` covers programs with structures**, the hidden ones of loops too. Structures are accepted today and `terms` leaves them out, so this comes first, without loops, with a planted wrong term that it must notice. **Done for structures; not for loops:** the proof tool refuses `+ - * / %` on `Nat` (it has an older mode for them, NAT_TRIAL.md), and nearly every loop has `i + 1`.
+1. **The step `terms` covers programs with structures**, the hidden ones of loops too. Structures are accepted today and `terms` leaves them out, so this comes first, without loops, with a planted wrong term that it must notice. **Done for structures, and for `+ - * / %` on `Nat`** (the tool reads nano's own operators and gives Lean's exact value; the theorem has the condition `UsesNat src = true → NoBig src input`). `UInt8` is not covered (TERM_CHECK.md).
 2. **The theorem for a program is about the text with `for`**, as the user wrote it, not about nano's rewritten one.
 
 ## Still right

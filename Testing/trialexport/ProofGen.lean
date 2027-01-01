@@ -529,6 +529,8 @@ partial def hn (e : Expr) : M Expr := do
       if ← word 0 then return e
       if ← nat 0 then
         if isNat then return e
+        -- nano's own text: its `+ - * / %` on `Nat` are in the table, and `Ev.binN` gives Lean's exact value (the theorem has `UsesNat src = true → NoBig src input`)
+        if !(← read).gen && [``HAdd.hAdd, ``HSub.hSub, ``HMul.hMul, ``HDiv.hDiv, ``HMod.hMod].contains n && (← whnfR as[0]!).isConstOf ``Nat then return e
         if let some k ← closedNat e then return k
         needNat m!"`Nat` arithmetic: {e}"
     if (n == ``Neg.neg || n == ``Complement.complement) && as.size == 3 then if (← word 0) || (isNat && (← nat 0)) then return e
@@ -815,6 +817,14 @@ partial def trH (c : Ctx) (pl : Bool) (e0 e : Expr) : M (T × Expr) := do
     if t.isConstOf ``Nat then
       let (xa, pa) ← tr c false as[4]!
       let (xb, pb) ← tr c false as[5]!
+      if !r.nat then
+        let some op := [1, 2, 3, 9, 10].find? (ExprSpec.binName · == n.toString) | err m!"`{n}` on `Nat`"
+        match ExprSpec.binN op (.nat 0) (.nat 0) with
+        | .app (.app (.app (.app (.app (.app (.c s ls) t1) t2) t3) i) _) _ =>
+          let hs := [t1, t2, t3, i].map ofX
+          return (.apps (.c s ls) (hs ++ [xa, xb]), ev "binN" (#[P r, c.env, mkStrLit s, toExpr ls] ++ (hs.map (·.e)).toArray ++ #[xa.e, xb.e, as[4]!, as[5]!, e,
+            rfl' (mkApp (mkConst ``Option [0]) (mkConst ``Nat)) (mkApp2 (mkConst ``Option.some [0]) (mkConst ``Nat) e), pa, pb]))
+        | _ => err m!"operator table"
       return ← natBin c op (xa, pa) (xb, pb) as[4]! as[5]!
     if t.isConstOf ``UInt64 then
       -- a closed operation is its value (nano's reader refuses an operation on two literals; the kernel computes it again)
