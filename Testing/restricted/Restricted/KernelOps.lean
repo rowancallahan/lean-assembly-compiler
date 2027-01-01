@@ -60,6 +60,21 @@ theorem exec_jal {u : St} {m} (h : Mach u m) (i : BitVec 21) (rd : BitVec 5) (pc
     [*, Proven.rX_bits_ok, Proven.wX_bits_ok, hartSupports, Functions.not]
   all_goals rfl
 
+/-- `jalr rd, imm(rs1)` to a target of the form 4n: the call through a register -/
+theorem exec_jalr_link {u : St} {m} (h : Mach u m) (i : BitVec 12) (rs1 rd : BitVec 5)
+    (to_ np : BitVec 64) (ht : xval u.regs rs1.toFin + sign_extend (m := 64) i = to_)
+    (al : to_.toNat % 4 = 0) (hnp : u.regs.get? .nextPC = some np) :
+    execute (.Make_instruction_J (.JALR (i, reg rs1, reg rd))) u = .ok (.Retire_Success ())
+      { u with regs := xset (u.regs.insert .nextPC to_) rd.toFin np } := by
+  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg
+  have hx := h.xs
+  have e : Sail.BitVec.update to_ 0 0#1 = to_ := Proven.update0_even to_ (by omega)
+  unfold reg
+  sail_eval frozen[LeanRV64D.Functions.rX_bits, LeanRV64D.Functions.wX_bits]
+    [*, Proven.rX_bits_ok, Proven.wX_bits_ok, hartSupports, Functions.not]
+
+  all_goals rfl
+
 def taken (op : bop) (a b : BitVec 64) : Bool :=
   match op with
   | .BEQ => a == b
