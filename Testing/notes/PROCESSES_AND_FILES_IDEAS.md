@@ -55,3 +55,11 @@ The owner: a file is a collection of pages on the disk, with its own rights, in 
 - Power cut: the table is never changed in place; a new copy is written, then one sector is switched (as our FAT32 commands do).
 - Limits to look at: 8 ranges for a program now; a scattered file needs more, or is moved together when it is opened.
 - Who changes the table: if the core, it must be proved with the core (more to prove, strongest). If the file manager, a mistake there mixes files inside one partition only. The owner's condition ("identical safety") asks for the first, or for a proved file manager.
+
+**The promise for files, in the owner's words (2027-01-01):** nobody reaches a file that they are not allowed to; a file is a name that leads to a list of blocks; an access to a file only ever means blocks of that file; the same guarantees as for partitions. As sentences to prove, a draft:
+1. Every block that a request about file F reads or writes is in F's list at that moment.
+2. The request is carried out only if the program has the right for F at that moment.
+3. No block is in two lists, or in a list and free.
+4. A read past the end of the file is refused, also inside the last block: the rest of that block is 0 and is never shown.
+5. A file that is deleted or cut while a program has it open: the next request is refused; a block goes to another file only after that, and wiped.
+umask: the owner looks it up; until then a new file takes the rights of its folder.
