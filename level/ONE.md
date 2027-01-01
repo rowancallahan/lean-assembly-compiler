@@ -32,7 +32,7 @@ Without 4 and 5, a system that never starts a program, or refuses everything, or
 | 4 | The firmware does what UEFI says of each call, and nothing else to our memory and the disks | believed of the firmware; tested | other bytes of our memory or of a disk change: `obey.py` compares them after each record |
 | 5 | The same machine does the same again (for 3, Blind, only) | believed of both; tested | another output for the same input: `twin.py` |
 | 6 | around.S (155 instructions) hands the program over to the proved switch and takes it back | tested on our image, each line, on nine ways there and back; Lean has proved that the test asks exactly this | a line of `real_assumed.sh` says no |
-| 7 | nano's compiler gives the six programs that are in the image | proved for `words`; the other five: run, the same bytes | `made.sh` finds another byte |
+| 7 | nano's compiler gives the six programs that are in the image | proved for `words`; for `boxgates`, `boxtables`, `fat` and `show` proved from the tree of the program on, and that the tree is the one of the text (texts/made/TREE.md; not yet put together with this line); `sys`: run, the same bytes | `made.sh` finds another byte |
 | 8 | At the start our memory, five registers and the tables are as entry.S leaves them | tested with every start | nothing starts, or it says STOP |
 | 9 | The firmware comes back from each call; each program comes back to us by itself, or the clock takes it back (`Unending`; for 4, 5 and 6 only) | believed of both; tested | a program that runs for ever: the prompt does not come back after ten seconds |
 

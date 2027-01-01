@@ -36,4 +36,5 @@ The proofs are nano's proof tool's (`Testing/trialexport`): it translates each t
 * The reading of `sys` is checked pass by pass (`code/TextReads.lean`); in one step the tool needs more than 15 GB.
 
 ## The planted mistakes
-All six are refused by the kernel at `same`. For `words`, `boxgates`, `fat` and `show` it names the function that differs. For `boxtables` and `sys` it stops with `deep recursion detected`: refused, but without saying why.
+All six are refused by the kernel at `same`, and it names the function: `go` (words), `seg` (boxgates), `far` (boxtables), `en` (fat), `dec` (show), `no` (sys).
+Not every changed text ends like this. Two other changes (`133` to `135` in `boxtables`, `(0 - 13)` to `(0 - 12)` in `sys`) end with `deep recursion detected`: that only says that the proof does not go through, not that the texts differ.
