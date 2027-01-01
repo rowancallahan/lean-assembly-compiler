@@ -195,5 +195,16 @@ structure Puts [F : Firm] (c : Cpu) : Prop where
 
 Not recorded, changed: `Ready` (after the start) also says what is written down for each disk, and that the rest of the memory of `sys` is 0.
 
+# After that: whether there are calls of record 14 (`Scope.sync`)
+Old: b5260ccee. New: the commit with which this part came. Needed for the example: in its rounds there is no record 14 (flush), so none of its 22 calls can answer with an error. `Believed` is as it was; in `Promises` only the scope `allowed` has one part more, `True`.
+
+**`Sand.Scope`** has a fourth part, `sync : Prop`. In each scope so far it is `True`.
+
+**`Sand.Puts`** (what the base says about each call) has one line more: `sync : Flushing c → S.sync`: a call of record 14 happens only where there are such.
+
+**One recorded statement has one condition more:** `tread` (one record, to the letter): `(sync : nat4 r 12 = 14 → S.sync)`. In the scopes used so far it is `True`, so nothing is lost.
+
+Changed with them, only because `Scope` has one part more: `Scope.mk`, `everything`, `allowed`, `Flow.call`.
+
 # The lists of `change.sh` and `carry.sh`
 `change.names` and `carry.names` named 2 and 31 theorems, but no script compared them, and nothing was recorded for them. Now both scripts do. The two lists are recorded for the first time, so there is no old text. `all.sh` runs every script and fails if a list in `pins/` was not compared exactly once.

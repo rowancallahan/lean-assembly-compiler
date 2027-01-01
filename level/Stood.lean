@@ -24,7 +24,7 @@ theorem Believed.follows (A : Believed P phys src comp N s) (R : Unending N s d 
   obtain ⟨c, H, I⟩ := T
   have E := A.endless R
   letI Z : Hist := ⟨False, fun _ => False, fun _ => False⟩
-  obtain ⟨e, Z1, l1, c1, h1, le, h2, h3⟩ := flow_hits A.programs A.away E m (round_first (opened b) S A.box H) m (Nat.le_refl m) ⟨False.elim, fun _ => False.elim, fun _ => False.elim⟩ I rfl
+  obtain ⟨e, Z1, l1, c1, h1, le, h2, h3⟩ := flow_hits A.programs A.away E m (round_first (opened b t) S A.box H) m (Nat.le_refl m) ⟨False.elim, fun _ => False.elim, fun _ => False.elim⟩ I rfl
   have on : ∀ {e' : Nat} {l' : List _root_.Code.Ins} {c' : Cpu}, m ≤ e' → (Over l' c') → (Is (p e').cpu l' c') → m < e' := fun {e' l' c'} h o I' => by
     rcases Nat.lt_or_eq_of_le h with q | q
     · exact q
@@ -37,7 +37,7 @@ theorem Believed.follows (A : Believed P phys src comp N s) (R : Unending N s d 
         have a := H.at'.ptr; have a' := H1.at'.ptr
         rw [← I.mem] at a; rw [← h3.mem] at a'
         exact absurd (a.symm.trans a') (by decide)
-    obtain ⟨e', Z2, l2, c2, h4, le2, h5, h6⟩ := flow_hits A.programs A.away E m (round_ok (opened b) S A.box r.length (by omega) ne H1 K1) e h1 le h3 rfl
+    obtain ⟨e', Z2, l2, c2, h4, le2, h5, h6⟩ := flow_hits A.programs A.away E m (round_ok (opened b t) S A.box r.length (by omega) ne H1 K1) e h1 le h3 rfl
     rcases h5 with ⟨rfl, t', g, T', k⟩ | ⟨o, w⟩
     · exact ⟨e', by omega, .inl ⟨t', g, ⟨c2, T', h6⟩, fun f => le2.2.2 _ (k f)⟩⟩
     · exact ⟨e', by omega, .inr ⟨⟨l2, c2, o, h6⟩, reason_so A le2 h6 w⟩⟩

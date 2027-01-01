@@ -9,7 +9,7 @@ open Base Asm
 open _root_.Code (Ins below atLeast equal unequal)
 variable [P : Progs] [F : Firm]
 /-- the disks `d0` allow to write this block; read: any one -/
-@[reducible] def allowed (d0 : Disks) : Scope := ⟨fun _ _ => True, fun e q => Sys.Allowed (d0 e 0) (d0 e 1) q, fun _ _ _ => True⟩
+@[reducible] def allowed (d0 : Disks) : Scope := ⟨fun _ _ => True, fun e q => Sys.Allowed (d0 e 0) (d0 e 1) q, fun _ _ _ => True, True⟩
 /-- a record 6 that comes now is an order of this round -/
 theorem writes_at {t : Sys.State} {o r : List UInt8} (whole : Sys.m t.next = o ++ r) (even : o.length % 16 = 0) (k : nat4 r 12 = 6) : Sys.Order t (nat4 r 0) (nat4 r 4 + 4294967296 * nat4 r 8) := by
   have l16 : 16 ≤ r.length := by
@@ -26,12 +26,12 @@ theorem writes_at {t : Sys.State} {o r : List UInt8} (whole : Sys.m t.next = o +
 theorem writes_order {s t : Sys.State} {d : Disks} {c : Cpu} {o r : List UInt8} {p : Nat} (H : Head s d c t o r p) (k : nat4 r 12 = 6) : Sys.Order t (nat4 r 0) (nat4 r 4 + 4294967296 * nat4 r 8) := writes_at H.whole H.even k
 /-- **one record, moment by moment**: only blocks that the disks themselves allowed at the start are written -/
 theorem step_allowed {s t : Sys.State} {d : Disks} {c : Cpu} {o r : List UInt8} {p : Nat} (b : Sys.Start s) (box : Boxed F) (H : Head s d c t o r p) : Flows (S := allowed s.disk) (Steps s t r.length d) d (behind Code.loop) c :=
-  step (S := allowed s.disk) b box H (fun _ => trivial) (fun k => Sys.sent_allowed b ⟨t, H.rounds, writes_order H k⟩ (by unfold Sys.Near; omega)) fun _ _ _ _ => trivial
+  step (S := allowed s.disk) b box H (fun _ => trivial) (fun k => Sys.sent_allowed b ⟨t, H.rounds, writes_order H k⟩ (by unfold Sys.Near; omega)) (fun _ _ _ _ => trivial) fun _ => trivial
 /-- only the blocks for which there is an order in the round that begins in `t` -/
-@[reducible] def orders (t : Sys.State) : Scope := ⟨fun _ _ => True, fun e q => Sys.Order t e q, fun _ _ _ => True⟩
+@[reducible] def orders (t : Sys.State) : Scope := ⟨fun _ _ => True, fun e q => Sys.Order t e q, fun _ _ _ => True, True⟩
 /-- **one record, moment by moment**: only blocks are written for which this round has an order -/
 theorem step_orders {s t : Sys.State} {d : Disks} {c : Cpu} {o r : List UInt8} {p : Nat} (b : Sys.Start s) (box : Boxed F) (H : Head s d c t o r p) : Flows (S := orders t) (Steps s t r.length d) d (behind Code.loop) c :=
-  step (S := orders t) b box H (fun _ => trivial) (fun k => writes_order H k) fun _ _ _ _ => trivial
+  step (S := orders t) b box H (fun _ => trivial) (fun k => writes_order H k) (fun _ _ _ _ => trivial) fun _ => trivial
 /-- the disks `d` in the middle of a record of the round that begins in `t`: a part of its records is done, and beyond that only blocks have changed for which it has an order. (`Sys.Dark`, which is said of a power cut; so what is proved for a power cut holds here, too) -/
 def Amid (s t : Sys.State) (d : Disks) : Prop := (Sys.Rounds s t) ∧ (Sys.Dark s.mem (Sys.Order t) t ⟨t.mem, d, t.next⟩)
 theorem Head.amid {s t : Sys.State} {d d' : Disks} {c : Cpu} {o r : List UInt8} {p : Nat} (H : Head s d c t o r p) (h : ∀ (e q : Nat), (d' e q = d e q) ∨ (Sys.Order t e q)) : Amid s t d' :=

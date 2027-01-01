@@ -47,7 +47,7 @@ theorem poll_ok {c1 : Cpu} (A : At (r.drop 16) (p + 16) c) (M : view c.mem = vie
   refine .code (U := fun l c2 => (l = .jr 14 :: (.lab 211 :: behind 211)) ∧ (c2.reg 14 = F.gate) ∧ (c2.reg 15 = place 211) ∧ (c2.reg 0 = F.stroke) ∧ (c2.reg 1 = F.keys) ∧ (c2.reg 2 = UInt64.ofNat (Code.V + 104) + F.add) ∧ (c2.mem = c1.mem)) ?_ ?_
   · rw [at_poll]; apply does; unfold pollCode Code.real; walk [g11, ad, gt, ks, st]; exact .now ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
   · rintro l c2 ⟨rfl, g14, g15, g0, g1, g2, m2⟩
-    refine .call g14 g15 (by decide +kernel) (.stroke g0 g1 g2) ⟨fun e => absurd e (by rw [g15]; decide +kernel), fun e => absurd (g15.symm.trans e) (by decide +kernel), fun _ => ⟨g0, g1, g2⟩⟩ fun _ le d' c3 R => ?_
+    refine .call g14 g15 (by decide +kernel) (.stroke g0 g1 g2) ⟨fun e => absurd e (by rw [g15]; decide +kernel), fun e => absurd (g15.symm.trans e) (by decide +kernel), fun _ => ⟨g0, g1, g2⟩, fun f => absurd f (not_flushing g15 (by decide +kernel))⟩ fun _ le d' c3 R => ?_
     obtain ⟨rfl, m3⟩ := R.stroke g0 g1 g2
     have h3 : Same c.mem c3.mem := fun a ha => by rw [m3 a (by omega), m2]; exact h a ha
     have pr := R.press g15
