@@ -46,6 +46,8 @@ structure Believed (P : X → State MachineData → State MachineData) (phys : N
   table : ∀ (k : Nat), k < 6 → ld8 (memOf s) (Code.TABLE + 8 * k) = Pr.at' k
 /-- a run of `n` steps from the start; `∀ n`: one without an end -/
 def Run (N : Nat → Real → Real → Prop) (s : X86KState) (d : Disks) (n : Nat) (p : Nat → Real) : Prop := (p 0 = ⟨s, d⟩) ∧ (∀ (k : Nat), k < n → N k (p k) (p (k + 1)))
+/-- **assumed for `serves` and `starts` only; believed of both**: the run goes on and on: the firmware comes back from each call, and each process comes back to us, by a request, a fault, or an interrupt, at the latest that of the clock. That our own code always has a next step is no part of it: it is proved (`never`) -/
+def Unending (N : Nat → Real → Real → Prop) (s : X86KState) (d : Disks) (p : Nat → Real) : Prop := ∀ (n : Nat), Run N s d n p
 /-- at `r` the base is at the head of its loop, and the memory of `sys` is that of the state `t`, reached from the start `b` -/
 def Stands (b t : Sys.State) (r : Real) : Prop := ∃ (c : Cpu), (Turn b t r.disks c) ∧ (Is r.cpu (behind Code.loop) c)
 /-- process `j` is about to go on, with the memory and the disks of `v` -/
@@ -101,10 +103,10 @@ structure Promises (src : Nat → List UInt8) (comp : Nat → CompiledA) (N : Na
     ∀ (q : Nat → Real), Alike (Sys.shared t k) (n8 t.mem (CEL + 72)) (p m) (q m) → (∀ (i : Nat), m ≤ i → i < n → N i (q i) (q (i + 1))) →
     ∃ (e : Nat), (m ≤ e) ∧ ((e = n) ∨ ((e ≤ n) ∧ (Ended b (p e)))) ∧ (∀ (i : Nat), m ≤ i → i ≤ e → Alike (Sys.shared t k) (n8 t.mem (CEL + 72)) (p i) (q i))
   /-- SERVES: each time a process comes back to `sys`, it gets its answer, and whatever process then goes on comes back, too: in every run in which the firmware comes back from its calls, and the programs to us (the clock sees to that): a run without an end. At the start each block has 512 bytes; that it keeps them is proved -/
-  serves : ∀ (d : Disks) (p : Nat → Real), (∀ (i q : Nat), (d i q).length = 512) → (∀ (n : Nat), Run N s d n p) → ∀ (m j : Nat) (b t : Sys.State), Sys.Start b → Stands b t (p m) → phase t = 8 → n8 t.mem (CEL + 112) = j →
+  serves : ∀ (d : Disks) (p : Nat → Real), (∀ (i q : Nat), (d i q).length = 512) → Unending N s d p → ∀ (m j : Nat) (b t : Sys.State), Sys.Start b → Stands b t (p m) → phase t = 8 → n8 t.mem (CEL + 112) = j →
     ∃ (e : Nat), (m < e) ∧ (let d' := n8 t.mem (CEL + 72) % 4294967296; (Served (Failed p m e) (Gone p d' m e) (Full src comp (p e)) b d' j t (p e)) ∧ (Later src comp p d' b e))
   /-- STARTS: if partition 1 has the program that was typed (`Sandbox.program`, spec/Program.lean: a file in its first directory, 1 byte to 1 MiB) and the rights may be given, then it begins -/
-  starts : ∀ (d : Disks) (p : Nat → Real), (∀ (i q : Nat), (d i q).length = 512) → (∀ (n : Nat), Run N s d n p) → ∀ (m : Nat) (b t : Sys.State) (k : Sandbox.Rights) (name : List UInt8) (ws : List (List UInt8)) (f : List UInt8), Typed p m b t k name ws → Given t k → Sandbox.program (Sys.blocks1 t) (Sys.part1 t) name = some f →
+  starts : ∀ (d : Disks) (p : Nat → Real), (∀ (i q : Nat), (d i q).length = 512) → Unending N s d p → ∀ (m : Nat) (b t : Sys.State) (k : Sandbox.Rights) (name : List UInt8) (ws : List (List UInt8)) (f : List UInt8), Typed p m b t k name ws → Given t k → Sandbox.program (Sys.blocks1 t) (Sys.part1 t) name = some f →
     ∃ (e : Nat), (m < e) ∧ (let d' := n8 t.mem (CEL + 72) % 4294967296; (Started (Failed p m e) (Gone p d' m e) (Full src comp (p e)) (Long p m e) b f k ws t (p e)) ∧ (Later src comp p d' b e))
 /-! ## Three of the five, from what is proved. The fourth, `serves`, is in Serves.lean, from statements about `sys` alone; `starts` is still open -/
 variable {P : X → State MachineData → State MachineData} {phys : Nat} {src : Nat → List UInt8} {comp : Nat → CompiledA} {N : Nat → Real → Real → Prop} {s : X86KState}

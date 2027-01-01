@@ -32,13 +32,14 @@ Without 4 and 5, a system that never starts a program, or refuses everything, or
 | 6 | around.S (155 instructions) hands the program over to the proved switch and takes it back | tested on our image, each line, on nine ways there and back; Lean has proved that the test asks exactly this | a line of `real_assumed.sh` says no |
 | 7 | nano's compiler gives the six programs that are in the image | proved for `words`; the other five: run, the same bytes | `made.sh` finds another byte |
 | 8 | At the start our memory, five registers and the tables are as entry.S leaves them | tested with every start | nothing starts, or it says STOP |
+| 9 | The firmware comes back from each call; each program comes back to us by itself, or the clock takes it back (`Unending`; for 4 and 5 only) | believed of both; tested | a program that runs for ever: the prompt does not come back after ten seconds |
 
 *Proved*, and no longer assumed: that a process changes nothing outside of its own memory on the whole way into ring 3 and back, through the real bytes of way.S; and that the six texts mean what our Lean functions say.
 
 There is a machine that meets all of this at once, and whose program does something (it writes a letter and asks): *proved*, but for what the compiler gives. So the assumptions do not contradict each other.
 
 ## What it does not say
-* Promises 4 and 5 speak of runs without an end. That our own code never comes to a place where it has no next step is promise 1 ("never"), not these two.
+* Promises 4 and 5 speak of runs without an end (line 9 of the table). That our own code never comes to a place where it has no next step is promise 1 ("never"), not these two.
 * What the screen shows. Only tested.
 * After an error of the hardware (or an NMI) in the middle of our own code the machine halts, and only the power switch helps. That is proved; no promise speaks of what comes then.
 * That a flush fails only if the disk does: it may say "error of the disk" without one (tested that it does not).
