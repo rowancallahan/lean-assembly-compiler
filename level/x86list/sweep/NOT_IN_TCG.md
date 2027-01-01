@@ -23,3 +23,15 @@ not LeanBox's).
 
 No name here is evidence of a real hole — every one of the 6 is accounted for by a documented,
 already-off switch, and the other 282 are a QEMU/TCG limitation already tracked elsewhere.
+
+## Resolved: xsave/xrstor family's "forbidden" at `[rbx+0x10]`
+
+Traced, not a sandbox finding: `rbx` (`0x82001000`) is 64-byte aligned, but `[rbx+0x10]` is not
+(`0x82001010 mod 64 = 0x10`). `xsave`/`xrstor`/`xsaveopt`/`xsaves`/`xsavec` (and `fxsave`/
+`fxrstor` the same way) require a 64-byte-aligned memory operand — an unaligned one is a genuine
+architectural fault, and the box correctly turns it into "a forbidden instruction or address."
+Confirmed directly: the same `xsave` at `[rbx+0x00]` (aligned) gives `status 1` (clean), and at
+`[rbx+0x10]` with `EDX:EAX` set to `7:0` (matching `XCR0`) instead of `0:0` still faults the same
+way — alignment, not the state mask, was the cause. `thin.json`'s candidates use a single fixed
+`[rbx+0x10]` displacement for every memory-form opcode; that breaks the alignment-sensitive ones.
+Not a LeanBox bug, a generator artifact — same as the `vzeroupper`/`vzeroall` stray-byte case above.
