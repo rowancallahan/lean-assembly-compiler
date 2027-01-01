@@ -64,6 +64,10 @@ the worst channel per pixel:
 
 Per file 24 to 68 ms including starting lean-svg.
 
+Smallest case of the CSS difference: `testdata/svg/nth_of_type.svg`, with
+`nth_of_type.lean-svg.png` (both squares blue, no warning) and `nth_of_type.rsvg.png`
+(left red, as CSS says).
+
 ## LeanBox
 
 `box/build.sh OUT` makes one raw file (needs `MUSL` = a built musl tree and `LEANBOX` =
