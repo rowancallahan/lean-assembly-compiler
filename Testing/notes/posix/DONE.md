@@ -3,9 +3,11 @@
 Each tool's theorem speaks of a Lean function. That nano's machine code does what nano reads in the tool's text is
 `nano_theorem`. That nano reads THIS text as THAT Lean function is tested for all tools, and proved only for those marked so.
 
-`proved*`: `Testing/rflcheck` (branch keep_round1_rflcheck, `Testing/notes/RFL_CHECK.md`) proves it from the table nano
-reads; that the text gives this table is computed by `#eval` there, not checked by the kernel. Marked only where the tool's
-file and its `lib/` files are byte for byte those of that branch today; any change makes it `tested` again.
+Last column, from `Testing/rflcheck` (branch keep_round1_rflcheck, `Testing/notes/RFL_CHECK.md`) run on this branch's tools:
+"by rfl": every def is proved equal to nano's table by `rfl`; "after rewriting": some defs needed rewriting first; "only
+tested": the check did not go through (its generated file uses `to` and `over` as keywords, or it crashed or ran out of
+time). It is no proof that the tool is wrong. Even for the first two, that the text gives this table is computed by `#eval`,
+not checked by the kernel. Run on 2027-01-01; a later change of a tool or of `lib/` is not covered until it is run again.
 
 From the sheets in `tools/`. "complete" means the sheet has no line left open; it is not a proof of conformance. "system": all
 that is left waits for the operating system (files, clock, terminal). All tools: C locale only, input held in memory (up to
@@ -21,50 +23,50 @@ third column: the theorem allows nothing but the one answer its `spec` gives, re
 
 | tool | state | the theorem allows, besides the one right answer | text = function |
 |---|---|---|---|
-| asa † | open: file operands, `--`, diagnostics, unreadable stdin | - | proved* |
-| awk | open: own functions, `-f`, assignment operands, `ARGC`/`ARGV`, `getline`, `nextfile`, `RS`, more of `printf`, `fflush`, `ENVIRON` | or "no room for texts", status 2 (`NoRoom`) | tested |
-| basename | complete | - | proved* |
-| cal | system: no operand: the current month (clock, time zone) | - | tested |
-| cat | system: `-u`: bytes written as they arrive | - | proved* |
-| cksum | complete | - | tested |
-| cmp | complete | - | tested |
-| comm | complete | - | proved* |
-| cut † | complete | - | proved* |
-| dd † | open: `conv=ascii ebcdic ibm` | - | tested |
-| diff | open: `-b`, `-c`/`-C` | any shortest way from the first file to the second | tested |
-| dirname | complete | - | proved* |
-| echo | complete | `echo_join`: output only, no status | proved* |
-| expand † | complete | - | tested |
-| expr | nearly: `:` takes no calculated number as pattern | a number beyond 64 bits: status 3; a pattern with too much room, a calculated pattern, `\( \)` on a calculated string: status 2 (in `spec`) | tested |
-| false | complete | - | proved* |
-| fold † | complete | - | tested |
-| gettext | open: `-d`, `-e`, `-E`, `-s`, `-n`, `--`, diagnostics | - | proved* |
-| grep | open: back-references (waits; plan in BACKREF.md), `-f`, `-s`; `*?` and the like are refused | a pattern that takes too much room is refused (in `spec`) | tested |
-| head | system: a seekable stdin left behind the last byte used | - | tested |
-| iconv † | open: `-c`, `-s`, `-l`, default codeset, file operands, diagnostics, unreadable stdin | - | proved* |
-| join | complete | - | tested |
-| more | open: not to a terminal: heading added, `-s` and other options, `MORE`, `--`, unreadable files, over 255 files | - | tested |
-| ngettext | open: `-e`, `-E`, `-d`, `--`, how `n` is read, diagnostics | - | proved* |
-| nl † | complete | a `pBRE` that takes too much room is refused (in `spec`) | tested |
-| od † | open: `-t f`, the `+offset` operand | - | tested |
-| paste | complete | - | tested |
-| patch | open: fuzzy placing, `-c`, `-e`, `-R`, `-N`, `-l`, `-D`, `-i`, several patches, indented patches, diagnostics | only the patch forms it names | tested |
-| pathchk | system: checks against the file system (without `-p`, and `-P` alone) | - | tested |
-| printf | complete | - | tested |
-| sed | open: back-references (waits; plan in BACKREF.md), `-f`, `*?` and the like, text over two `-e` (waits for nano, LIMITS.md), escaped delimiter (needs the delimiter passed through the pattern reader), unreadable files, a script in which no expression has the group of a `\N` after `s//` is not refused at the start | too much room for patterns: status 1; a line too long: status 4 (both in `spec`) | tested |
-| sort † | system: `-o` (writing a file) | - | tested |
-| strings † | complete | - | tested |
-| tail † | system: `-f` on a file or FIFO that grows | - | tested |
-| tee | system: writing the files; output as it arrives | - | proved* |
-| test | open: `<` `>`, the name `[`, diagnostics | - | proved* |
-| tr | complete | - | tested |
-| true | complete | - | proved* |
-| tsort † | complete | any order that keeps the pairs; which loops are reported | tested |
-| unexpand † | complete | - | tested |
-| uniq † | system: `output_file` operand | - | tested |
-| uudecode † | open: base64 with stray characters, diagnostics | says only that `uuencode` output comes back | tested |
-| uuencode † | open: file operand, diagnostics, unreadable stdin | - | tested |
-| wc | complete | - | tested |
+| asa † | open: file operands, `--`, diagnostics, unreadable stdin | - | by rfl |
+| awk | open: own functions, `-f`, assignment operands, `ARGC`/`ARGV`, `getline`, `nextfile`, `RS`, more of `printf`, `fflush`, `ENVIRON` | or "no room for texts", status 2 (`NoRoom`) | only tested |
+| basename | complete | - | by rfl |
+| cal | system: no operand: the current month (clock, time zone) | - | only tested |
+| cat | system: `-u`: bytes written as they arrive | - | by rfl |
+| cksum | complete | - | after rewriting |
+| cmp | complete | - | only tested |
+| comm | complete | - | after rewriting |
+| cut † | complete | - | after rewriting |
+| dd † | open: `conv=ascii ebcdic ibm` | - | only tested |
+| diff | open: `-b`, `-c`/`-C` | any shortest way from the first file to the second | only tested |
+| dirname | complete | - | by rfl |
+| echo | complete | `echo_join`: output only, no status | by rfl |
+| expand † | complete | - | after rewriting |
+| expr | nearly: `:` takes no calculated number as pattern | a number beyond 64 bits: status 3; a pattern with too much room, a calculated pattern, `\( \)` on a calculated string: status 2 (in `spec`) | only tested |
+| false | complete | - | by rfl |
+| fold † | complete | - | after rewriting |
+| gettext | open: `-d`, `-e`, `-E`, `-s`, `-n`, `--`, diagnostics | - | by rfl |
+| grep | open: back-references (waits; plan in BACKREF.md), `-f`, `-s`; `*?` and the like are refused | a pattern that takes too much room is refused (in `spec`) | only tested |
+| head | system: a seekable stdin left behind the last byte used | - | only tested |
+| iconv † | open: `-c`, `-s`, `-l`, default codeset, file operands, diagnostics, unreadable stdin | - | after rewriting |
+| join | complete | - | only tested |
+| more | open: not to a terminal: heading added, `-s` and other options, `MORE`, `--`, unreadable files, over 255 files | - | only tested |
+| ngettext | open: `-e`, `-E`, `-d`, `--`, how `n` is read, diagnostics | - | by rfl |
+| nl † | complete | a `pBRE` that takes too much room is refused (in `spec`) | only tested |
+| od † | open: `-t f`, the `+offset` operand | - | only tested |
+| paste | complete | - | only tested |
+| patch | open: fuzzy placing, `-c`, `-e`, `-R`, `-N`, `-l`, `-D`, `-i`, several patches, indented patches, diagnostics | only the patch forms it names | only tested |
+| pathchk | system: checks against the file system (without `-p`, and `-P` alone) | - | only tested |
+| printf | complete | - | only tested |
+| sed | open: back-references (waits; plan in BACKREF.md), `-f`, `*?` and the like, text over two `-e` (waits for nano, LIMITS.md), escaped delimiter (needs the delimiter passed through the pattern reader), unreadable files, a script in which no expression has the group of a `\N` after `s//` is not refused at the start | too much room for patterns: status 1; a line too long: status 4 (both in `spec`) | only tested |
+| sort † | system: `-o` (writing a file) | - | only tested |
+| strings † | complete | - | only tested |
+| tail † | system: `-f` on a file or FIFO that grows | - | after rewriting |
+| tee | system: writing the files; output as it arrives | - | after rewriting |
+| test | open: `<` `>`, the name `[`, diagnostics | - | after rewriting |
+| tr | complete | - | only tested |
+| true | complete | - | by rfl |
+| tsort † | complete | any order that keeps the pairs; which loops are reported | only tested |
+| unexpand † | complete | - | only tested |
+| uniq † | system: `output_file` operand | - | only tested |
+| uudecode † | open: base64 with stray characters, diagnostics | says only that `uuencode` output comes back | after rewriting |
+| uuencode † | open: file operand, diagnostics, unreadable stdin | - | only tested |
+| wc | complete | - | only tested |
 
 Complete: 20. Complete but for the system: 8. Open: 16. Not POSIX utilities and without a sheet: bytesrev, glob, rot13, tr1,
 upper.
