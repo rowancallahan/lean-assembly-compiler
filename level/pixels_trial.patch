@@ -1,0 +1,673 @@
+TRIAL, NOT PROVED, NOT RECORDED: our own letters in the memory of the screen (way C of level/SCREEN.md), with screen: and request 7. On top of share: (commit 'share: ready to be recorded'). git apply --binary
+diff --git a/look/demo/edit.c b/look/demo/edit.c
+new file mode 100644
+index 000000000..50a323a57
+--- /dev/null
++++ b/look/demo/edit.c
+@@ -0,0 +1,24 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/* TRIAL: a small program for the picture: a text in colours, moved through with the arrows, by the requests 6 and 7. Untrusted, like every program */
++typedef unsigned long u64;
++static long ask(long k, long a, long b, long *d, long c) { register long r8 __asm__("r8") = c; __asm__ volatile("int $0x80" : "+a"(k), "+d"(*d) : "D"(a), "S"(b), "r"(r8) : "memory", "cc"); return k; }
++static void put(int r, int c, int col, const char *s, int n) { long d = r + 65536L * c; if (ask(7, (long)s, n, &d, col)) { d = 0; ask(0, 9, 0, &d, 0); } }
++static int len(const char *s) { int n = 0; while (s[n]) n++; return n; }
++static const char *const T[] = {
++"# primes.py", "def primes(n):", "    \"all primes below n\"", "    sieve = [True] * n", "    for i in range(2, n):", "        if sieve[i]:", "            yield i", "            for k in range(i * i, n, i):", "                sieve[k] = False", "", "print(list(primes(100)))", 0 };
++static const char *const K[] = { "def", "for", "in", "if", "yield", "return", "True", "False", "print", "range", 0 };
++static int word(const char *s, int n) { for (int k = 0; K[k]; k++) { int i = 0; while (i < n && K[k][i] == s[i]) i++; if (i == n && !K[k][n]) return k < 6 ? 2 : k < 8 ? 3 : 1; } return 7; }
++static int let(char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_'; }
++static void line(int r, const char *s) {
++  for (int i = 0, n; s[i]; i += n) { int c = 7; n = 1;
++    if (s[i] == '#') { n = len(s + i); c = 8; } else if (s[i] == '"') { while (s[i + n] != '"') n++; n++; c = 3; }
++    else if (let(s[i])) { while (let(s[i + n])) n++; c = word(s + i, n); } else if (s[i] >= '0' && s[i] <= '9') { while (s[i + n] >= '0' && s[i + n] <= '9') n++; c = 5; } else while (s[i + n] && !let(s[i + n]) && !(s[i+n] >= '0' && s[i+n] <= '9') && s[i + n] != '"') n++;
++    put(r, 4 + i, c, s + i, n); } }
++__attribute__((section(".text.start"))) void _start(void) {
++  static char bar[81]; char num[4]; long d = 0; int r = 0, c = 0, n = 0; while (T[n]) n++;
++  for (int i = 0; i < n; i++) { num[0] = i < 9 ? ' ' : '1'; num[1] = '0' + (i + 1) % 10; put(i, 0, 8, num, 2); line(i, T[i]); }
++  for (int i = n; i < 22; i++) put(i, 0, 1, "~", 1);
++  const char *w = " primes.py   11 lines   read only   arrows move, q ends"; for (int i = 0; i < 80; i++) bar[i] = i < len(w) ? w[i] : ' '; put(22, 0, 7 + 16 * 0 + 0, bar, 0); put(22, 0, 15 + 16 * 1, bar, 80);
++  for (;;) { d = r + 65536L * (c + 4); ask(7, 0, 0, &d, 7); d = 0; long k = ask(6, 10000, 0, &d, 0); if (k != 1) continue; int s = d & 65535, l = d >> 16;
++    if (l == 'q') break; if (s == 1 && r) r--; if (s == 2 && r < n - 1) r++; if (s == 3) c++; if (s == 4 && c) c--; if (c > len(T[r])) c = len(T[r]); }
++  d = 0; ask(0, 0, 0, &d, 0); for (;;); }
+diff --git a/look/demo/primes.c b/look/demo/primes.c
+new file mode 100644
+index 000000000..5fe81214a
+--- /dev/null
++++ b/look/demo/primes.c
+@@ -0,0 +1,6 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/* TRIAL: a small program for the picture of the prompt */
++static long ask(long k, long a, long b) { __asm__ volatile("int $0x80" : "+a"(k) : "D"(a), "S"(b) : "memory", "cc", "rdx"); return k; }
++__attribute__((section(".text.start"))) void _start(const char *w) { char o[400]; int n = 0, top = 0; while (*w >= '0' && *w <= '9') top = top * 10 + *w++ - '0'; int col = 0;
++  for (int i = 2; i < top && n < 380; i++) { int p = 1; for (int k = 2; k * k <= i; k++) if (i % k == 0) p = 0; if (!p) continue; char b[8]; int j = 0; for (int v = i; v; v /= 10) b[j++] = '0' + v % 10; while (j) o[n++] = b[--j]; o[n++] = ++col % 20 ? ' ' : '\n'; }
++  if (col % 20) o[n++] = '\n'; ask(3, (long)o, n); ask(0, top ? 0 : 3, 0); for (;;); }
+diff --git a/look/fonts/LICENSE-jetbrains.txt b/look/fonts/LICENSE-jetbrains.txt
+new file mode 100644
+index 000000000..8bee4148c
+--- /dev/null
++++ b/look/fonts/LICENSE-jetbrains.txt
+@@ -0,0 +1,93 @@
++Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
++
++This Font Software is licensed under the SIL Open Font License, Version 1.1.
++This license is copied below, and is also available with a FAQ at:
++https://scripts.sil.org/OFL
++
++
++-----------------------------------------------------------
++SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
++-----------------------------------------------------------
++
++PREAMBLE
++The goals of the Open Font License (OFL) are to stimulate worldwide
++development of collaborative font projects, to support the font creation
++efforts of academic and linguistic communities, and to provide a free and
++open framework in which fonts may be shared and improved in partnership
++with others.
++
++The OFL allows the licensed fonts to be used, studied, modified and
++redistributed freely as long as they are not sold by themselves. The
++fonts, including any derivative works, can be bundled, embedded, 
++redistributed and/or sold with any software provided that any reserved
++names are not used by derivative works. The fonts and derivatives,
++however, cannot be released under any other type of license. The
++requirement for fonts to remain under this license does not apply
++to any document created using the fonts or their derivatives.
++
++DEFINITIONS
++"Font Software" refers to the set of files released by the Copyright
++Holder(s) under this license and clearly marked as such. This may
++include source files, build scripts and documentation.
++
++"Reserved Font Name" refers to any names specified as such after the
++copyright statement(s).
++
++"Original Version" refers to the collection of Font Software components as
++distributed by the Copyright Holder(s).
++
++"Modified Version" refers to any derivative made by adding to, deleting,
++or substituting -- in part or in whole -- any of the components of the
++Original Version, by changing formats or by porting the Font Software to a
++new environment.
++
++"Author" refers to any designer, engineer, programmer, technical
++writer or other person who contributed to the Font Software.
++
++PERMISSION & CONDITIONS
++Permission is hereby granted, free of charge, to any person obtaining
++a copy of the Font Software, to use, study, copy, merge, embed, modify,
++redistribute, and sell modified and unmodified copies of the Font
++Software, subject to the following conditions:
++
++1) Neither the Font Software nor any of its individual components,
++in Original or Modified Versions, may be sold by itself.
++
++2) Original or Modified Versions of the Font Software may be bundled,
++redistributed and/or sold with any software, provided that each copy
++contains the above copyright notice and this license. These can be
++included either as stand-alone text files, human-readable headers or
++in the appropriate machine-readable metadata fields within text or
++binary files as long as those fields can be easily viewed by the user.
++
++3) No Modified Version of the Font Software may use the Reserved Font
++Name(s) unless explicit written permission is granted by the corresponding
++Copyright Holder. This restriction only applies to the primary font name as
++presented to the users.
++
++4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
++Software shall not be used to promote, endorse or advertise any
++Modified Version, except to acknowledge the contribution(s) of the
++Copyright Holder(s) and the Author(s) or with their explicit written
++permission.
++
++5) The Font Software, modified or unmodified, in part or in whole,
++must be distributed entirely under this license, and must not be
++distributed under any other license. The requirement for fonts to
++remain under this license does not apply to any document created
++using the Font Software.
++
++TERMINATION
++This license becomes null and void if any of the above conditions are
++not met.
++
++DISCLAIMER
++THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
++EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
++MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
++OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
++COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
++INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
++DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
++FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
++OTHER DEALINGS IN THE FONT SOFTWARE.
+diff --git a/look/fonts/jetbrains-normal.pgm b/look/fonts/jetbrains-normal.pgm
+new file mode 100644
+index 0000000000000000000000000000000000000000..af33e8c7345381ea35c1d1b54c4b2b35a38a3b67
+GIT binary patch
+literal 20914
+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
+
+literal 0
+HcmV?d00001
+
+diff --git a/sandbox/base.lean b/sandbox/base.lean
+index 3d8bcf678..0e9cdbfca 100644
+--- a/sandbox/base.lean
++++ b/sandbox/base.lean
+@@ -8,6 +8,14 @@ def NAMES : Nat := START + 0x4140      -- six more names of protocols, 16 bytes
+ def DEAD : Nat := START + 0x41A0      -- `STOP: the disk does not answer`
+ def RING : Nat := START + 0x8000       -- around.S; from 0x3F00 on what ends a program of nano
+ def RINGLEN : Nat := 0x5C00
++-- TRIAL, UNPROVED: our own letters in the memory of the screen
++def GOPNAME : Nat := START + 0x4200    -- two names of protocols: the screen, and the serial line
++def SERNAME : Nat := START + 0x4210
++def FONTS : Nat := 0x1380000           -- in W: how dark each pixel of the 95 letters is, 220 bytes for each
++def FONTLEN : Nat := 20900
++def HEAD : Nat := 0x13A8000            -- in W: 0 columns, 8 rows, 16 the cursor, 24 the first row that changed, 32 the last one; at 128 the cells, letter and sheet
++def SHEETS : Nat := 0x1500000          -- in W: 136 sheets of 95 letters, 880 bytes for each, 40 for each line of it
++def SHEET : Nat := 83600
+ def PROGRAMS : Nat := START + 0x10000
+ def REC : Nat := START + 0x800000        -- the records, 2 MiB
+ def BUF : Nat := START + 0xA00000        -- one block
+@@ -49,6 +57,7 @@ def scsi := 22
+ def usb := 23
+ def look := 16      -- a key has been read, or not
+ def nap := 26
++def rect := 27
+ /-- call the gate; `l`: a new label -/
+ def gate (l : Nat) : List Ins := [.adr 15 l, .ld 14 11 32, .jr 14, .lab l] ++ vars
+ /-- register `d` gets the real address of `a` -/
+@@ -91,6 +100,20 @@ def start : List Ins := List.flatten [
+     .ld 0 11 0x2200, .num 1 0x20001, .cmp 0 1, .jcc below 131, .ld 0 11 0x2320, .st 3 32 0, .ld 0 11 0x2328, .st 3 40 0, .lab 131],      -- at 32 its first block that begins a physical sector, at 40 how many blocks such a sector has: known from revision 2.1 of the protocol on (UEFI 2.10, 13.9), else zeros
+   [.ld 8 11 152], handle, ask 128 1, [.cmpi 0 0, .jcc unequal 129, .ld 2 11 X], peek 130 (V + X + 64) 8, [.ld 0 11 (X + 64), .num 1 OLD, .cmp 0 1, .jcc unequal 129, .ld 1 11 152, .num 0 48, .mul 1 0, .num 3 (W + 0x1300020), .add 3 1, .num 0 1, .st 3 24 0, .lab 129],      -- at 24: 1 if it is in the old IDE mode
+   [.ld 1 11 152, .lea 1 1 1, .st 11 152 1, .jmp 107, .lab 110],
++  -- the screen: its memory at V + 224, one line of it in bytes at 232; columns at 240, rows at 248 (UEFI 2.10, 12.9)
++  real 1 GOPNAME, [.num 2 0], real 8 (V + 168), [.ld 0 11 (0x1000 + 320)], gate 360, good, [.ld 2 11 168], peek 361 (V + 0x2400) 32, [.ld 2 11 0x2418], peek 362 (V + 0x2500) 40, [.ld 2 11 0x2508], peek 363 (V + 0x2600) 40,
++  [.ld 0 11 0x2608, .shr 0 32, .cmpi 0 2, .jcc atLeast stop, .num 3 (W + HEAD), .st 3 64 0, .ld 6 11 0x2620], low 6, [.shl 6 2, .st 11 232 6, .ld 7 11 0x2604, .ld 8 11 0x2604], low 7, [.shr 8 32, .ld 9 11 0x2518,
++    .mov 0 6, .mul 0 8, .ld 1 11 0x2520, .cmp 1 0, .jcc below stop, .mov 1 7, .shl 1 2, .cmp 6 1, .jcc below stop],
++  -- in our page tables it lies behind the window, from START + 512 MiB on, in pages of 2 MiB (`prep2` leaves these entries 0)
++  [.mov 12 9, .shr 12 21, .shl 12 21, .mov 13 9, .sub 13 12, .lea 12 12 0x83, .ld 14 11 16, .num 10 (START + 0x20002800), .add 14 10, .mov 10 13, .add 10 0, .shr 10 21, .lea 10 10 1, .cmpi 10 257, .jcc atLeast stop,
++    .lab 375, .st 14 0 12, .num 1 0x200000, .add 12 1, .lea 14 14 8, .num 1 1, .sub 10 1, .cmpi 10 0, .jcc unequal 375, .num 9 (START + 0x20000000), .add 9 13],
++  -- all of it in the colour of the ground
++  [.num 2 0x00002B3600002B36, .ld 1 11 0x2608, .shr 1 32, .cmpi 1 1, .jcc equal 364, .num 2 0x00362B0000362B00, .lab 364, .mov 3 9, .mov 1 9, .add 1 0, .lab 365, .cmp 3 1, .jcc atLeast 366, .st 3 0 2, .lea 3 3 8, .jmp 365, .lab 366],
++  [.mov 0 7, .num 1 0, .num 2 10, .lab 367, .cmpi 0 10, .jcc below 368, .cmpi 1 192, .jcc atLeast 368, .sub 0 2, .lea 1 1 1, .jmp 367, .lab 368, .st 11 240 1, .num 3 (W + HEAD), .st 3 0 1, .shr 0 1, .shl 0 2, .add 9 0],
++  [.mov 0 8, .num 1 0, .num 2 22, .lab 369, .cmpi 0 22, .jcc below 370, .cmpi 1 80, .jcc atLeast 370, .sub 0 2, .lea 1 1 1, .jmp 369, .lab 370, .st 11 248 1, .num 3 (W + HEAD), .st 3 8 1, .shr 0 1, .mul 0 6, .add 9 0, .st 11 224 9],
++  -- the serial line: its protocol at V + 256, its function Write at 264 (UEFI 2.10, 12.8); for the tests only
++  [.num 0 0, .st 11 256 0], real 1 SERNAME, [.num 2 0], real 8 (V + 176), [.ld 0 11 (0x1000 + 320)], gate 371, [.cmpi 0 0, .jcc unequal 373, .ld 2 11 176], peek 372 (V + 0x2400) 48, [.ld 0 11 176, .st 11 256 0, .ld 0 11 0x2428, .st 11 264 0, .lab 373],
++  [.num 3 TABLE, .ld 12 3 64, .num 13 (W + FONTS), .num 14 FONTLEN, .adr 10 374, .jmp move, .lab 374], vars,
+   -- the first record: `sys`, on 512 bytes
+   [.num 3 REC, .st 11 0 3, .num 0 (512 * 4294967296), .st 3 0 0, .num 0 (3 * 4294967296), .st 3 8 0, .lea 3 3 16, .st 11 216 3, .jmp loop]]
+ /-- a and the length c, both below 2^32, lie in W? -/
+@@ -139,7 +162,7 @@ def flushes : List Ins := List.flatten [
+ /-- zeros, 32 bytes at a time, from rbx up to rdx, and up to 24 bytes behind it; rax is 0 -/
+ def fill (l : Nat) : List Ins := [.lab l, .st 3 0 0, .st 3 8 0, .st 3 16 0, .st 3 24 0, .lea 3 3 32, .cmp 3 2, .jcc below l]
+ def zeros (l a b : Nat) : List Ins := [.num 3 a, .num 2 b] ++ fill l
+-def kinds : List (Nat × Nat) := [(1, copy), (2, poke), (3, run), (4, load), (5, key), (6, store), (8, print), (9, enter), (10, forward), (11, zero), (12, nap), (13, boss), (14, flush), (15, load), (16, wipe)]
++def kinds : List (Nat × Nat) := [(1, copy), (2, poke), (3, run), (4, load), (5, key), (6, store), (8, print), (9, enter), (10, forward), (11, zero), (12, nap), (13, boss), (14, flush), (15, load), (16, wipe), (17, rect)]
+ def base : List Ins := List.flatten [
+   -- the next record: r8 a, rcx b, rdx c, r9 k, rbx behind it
+   [.lab loop], vars, [.ld 3 11 0, .lea 9 3 16, .ld 0 11 216, .cmp 0 9, .jcc below stop, .ld 8 3 0, .mov 1 8], low 8, [.shr 1 32, .ld 2 3 8, .mov 9 2], low 2, [.shr 9 32, .lea 3 3 16, .st 11 0 3],
+@@ -150,7 +173,7 @@ def base : List Ins := List.flatten [
+   -- 2: write the 8 bytes b c to a
+   [.lab poke, .cmpi 8 (SIZE - 8 + 1), .jcc atLeast stop, .ld 0 3 (4294967296 - 12), .num 1 W, .add 1 8, .st 1 0 0, .jmp loop],
+   -- 3: run program a on b bytes at 0
+-  [.lab run, .cmpi 8 6, .jcc atLeast stop, .cmpi 1 (0x100000 + 1), .jcc atLeast stop, .st 11 8 8, .num 9 TABLE, .mov 0 8, .shl 0 3, .add 9 0, .ld 9 9 0, .num 7 W, .mov 6 1, .num 2 WORK, .num 4 TOP, .mov 0 8, .num 8 (W + 0x200000), .cmpi 0 0, .jcc unequal 203, .num 8 REC, .lab 203, .adr 15 back, .num 0 TOP, .jr 9, .even, .lab back],
++  [.lab run, .cmpi 8 8, .jcc atLeast stop, .cmpi 1 (0x100000 + 1), .jcc atLeast stop, .st 11 8 8, .num 9 TABLE, .mov 0 8, .shl 0 3, .add 9 0, .ld 9 9 0, .num 7 W, .mov 6 1, .num 2 WORK, .num 4 TOP, .mov 0 8, .num 8 (W + 0x200000), .cmpi 0 0, .jcc unequal 203, .num 8 REC, .lab 203, .adr 15 back, .num 0 TOP, .jr 9, .even, .lab back],
+   vars, [.ld 8 11 8, .num 3 (W + 0x1200000), .cmpi 8 0, .jcc equal 204, .cmpi 7 0, .jcc unequal stop, .st 3 8 6, .jmp loop],      -- each program must end well
+   [.lab 204, .cmpi 7 0, .jcc unequal stop, .cmpi 6 0, .jcc equal stop, .num 3 REC, .st 11 0 3, .add 3 6, .st 11 216 3, .jmp loop],      -- `sys`: its output are the next records
+   -- 4, 15 and 6: block b + 2^32 * c of disk a to 0x1320000, or from there. 6 writes nothing on a disk in the old IDE mode: the firmware's driver for it (EDK2, IdeMode.c, AtaUdmStatusWait) may miss an error, and says that all is well. An error of a disk stops the machine at 4, with a word about it; at 6, 14 and 15 it goes to cell 3, and at 15 the block is zeros then: what a driver leaves of a failed read may be anything, also old blocks from its own memory
+@@ -165,7 +188,18 @@ def base : List Ins := List.flatten [
+   -- 12: if a is not 0, wait 50 ms (Stall); then look for a key, and hand over all 4 bytes: 2 the number of a key without a letter, 2 the letter. 0 if there is none
+   [.lab nap, .cmpi 8 0, .jcc equal 271, .num 1 50000, .ld 0 11 (0x1000 + 248)], gate 269, [.lab 271], real 2 (V + 104), [.ld 1 11 72, .ld 0 11 56], gate 270, [.ld 1 11 104], low 1, [.cmpi 0 0, .jcc equal look, .num 1 0, .jmp look],
+   -- 8: print the text at a, letters of 2 bytes with a 0 at the end, in colour b. An error of the output is ignored: no program may stop the machine by printing
+-  [.lab print, .cmpi 8 OWN, .jcc atLeast stop, .st 11 184 8, .mov 2 1, .ld 1 11 88, .ld 0 11 120], gate 212, [.ld 2 11 184, .num 0 W, .add 2 0, .ld 0 11 16, .add 2 0, .ld 1 11 88, .ld 0 11 80], gate 213, [.jmp loop],
++  [.lab print, .cmpi 8 OWN, .jcc atLeast stop],
++  [.num 12 W, .add 12 8, .num 13 (V + 0x8000), .num 14 0, .lab 346, .cmpi 14 0x8000, .jcc atLeast stop, .ldb 0 12 0, .cmpi 0 0, .jcc equal 347, .stb 13 0 0, .lea 12 12 2, .lea 13 13 1, .lea 14 14 1, .jmp 346,
++    .lab 347, .ld 0 11 256, .cmpi 0 0, .jcc equal loop, .st 11 272 14, .ld 1 11 256], real 2 (V + 272), real 8 (V + 0x8000), [.ld 0 11 264], gate 349, [.jmp loop],
++  -- 17: draw the rows that changed: r7 the row, r10 the cell, r13 a line of the screen, r14 the same line of a letter, r8 the column, r9 where the pixels go, r3 the cell of the cursor
++  [.lab rect, .num 3 (W + HEAD), .ld 7 3 24, .ld 6 3 32, .ld 0 11 248, .cmp 6 0, .jcc atLeast stop, .ld 3 3 16, .shl 3 1, .num 0 (W + HEAD + 128), .add 3 0,
++    .lab 350, .cmp 6 7, .jcc below loop, .mov 12 7, .ld 0 11 240, .mul 12 0, .shl 12 1, .num 0 (W + HEAD + 128), .add 12 0, .mov 13 7, .num 0 22, .mul 13 0, .ld 0 11 232, .mul 13 0, .ld 0 11 224, .add 13 0, .num 14 0,
++    .lab 351, .num 8 0, .mov 9 13, .mov 10 12,
++    .lab 352, .ldb 0 10 0, .ldb 1 10 1, .num 2 32, .cmp 0 2, .jcc below stop, .sub 0 2, .cmpi 0 95, .jcc atLeast stop, .cmpi 1 136, .jcc atLeast stop, .cmp 10 3, .jcc unequal 353, .num 1 7, .lab 353,
++      .num 2 SHEET, .mul 1 2, .num 2 880, .mul 0 2, .add 1 0, .add 1 14, .num 0 (W + SHEETS), .add 1 0,
++      .ld 2 1 0, .st 9 0 2, .ld 2 1 8, .st 9 8 2, .ld 2 1 16, .st 9 16 2, .ld 2 1 24, .st 9 24 2, .ld 2 1 32, .st 9 32 2,
++      .lea 9 9 40, .lea 10 10 2, .lea 8 8 1, .ld 0 11 240, .cmp 8 0, .jcc below 352,
++    .lea 14 14 40, .ld 0 11 232, .add 13 0, .cmpi 14 880, .jcc below 351, .lea 7 7 1, .jmp 350],
+   -- 9: into ring 3: context at a, page tables at b. The processor marks in the tables what it has used (bit 5) and written (bit 6, Intel SDM 3A, 4.8); then these two bits become 0 again, as `boxtables` has made them: the tables are the same after each run
+   [.lab enter, .num 0 OWN, .cmp 8 0, .jcc atLeast stop, .cmp 1 0, .jcc atLeast stop, .num 0 W, .add 8 0, .mov 2 1, .add 2 0, .ld 0 11 16, .add 2 0, .mov 1 8, .st 11 184 2, .ld 14 11 112, .adr 15 224, .jr 14, .lab 224], vars,
+   [.ld 3 11 184, .ld 0 11 16, .sub 3 0, .mov 2 3, .num 0 16384, .add 2 0, .num 1 0xFFFFFFFFFFFFFF9F, .lab 225, .ld 0 3 0, .and 0 1, .st 3 0 0, .lea 3 3 8, .cmp 3 2, .jcc below 225, .jmp loop],
+@@ -176,7 +210,7 @@ def base : List Ins := List.flatten [
+   -- 11: c bytes from a on become 0
+   [.lab zero], inside 8 2, [.num 0 W, .add 8 0, .mov 3 8, .add 3 2, .num 0 0, .lab 215, .cmp 8 3, .jcc atLeast loop, .st 8 0 0, .lea 8 8 8, .jmp 215],
+   -- 16: what is left here of the command becomes 0: the records behind the last one, the block, the key, the arguments of the last record, what was asked for a flush, the memory of nano's programs. What stays: the records of the prompt itself, and our own places
+-  [.lab wipe, .num 0 0, .st 11 8 0, .st 11 96 0, .st 11 104 0, .st 11 184 0, .st 11 192 0, .st 11 200 0, .st 11 208 0], zeros 226 (V + X) (V + X + 1536), zeros 227 BUF (BUF + 512), zeros 228 WORK TOP, [.ld 3 11 216, .num 2 (REC + 0x200000)], fill 229,
++  [.lab wipe, .num 0 0, .st 11 8 0, .st 11 96 0, .st 11 104 0, .st 11 184 0, .st 11 192 0, .st 11 200 0, .st 11 208 0], zeros 226 (V + X) (V + X + 1536), zeros 227 BUF (BUF + 512), zeros 228 WORK TOP, [.st 11 272 0], zeros 348 (V + 0x8000) (V + 0x10000), [.ld 3 11 216, .num 2 (REC + 0x200000)], fill 229,
+   [.ld 3 11 112, .lea 3 3 0xA000, .lea 2 3 0x17000], fill 265, [.jmp loop],      -- in BOSS: the registers of the last process, and the stack of around.S
+   -- r14 bytes from r12 to r13, then to r10: eight at a time, the rest one by one
+   [.lab move, .cmpi 14 8, .jcc below 220, .ld 0 12 0, .st 13 0 0, .lea 12 12 8, .lea 13 13 8, .num 0 8, .sub 14 0, .jmp move],
+@@ -184,25 +218,26 @@ def base : List Ins := List.flatten [
+   -- something is not as it must be: a word on the screen, and no more
+   [.lab dead], vars, real 2 DEAD, [.jmp 234, .lab stop], vars, real 2 WORD, [.lab 234, .ld 1 11 88, .ld 0 11 80], gate 222, [.lab 223, .jmp 223]]
+ /-- the programs, in the order of sys.lean's numbers -/
+-def names : List String := ["sys", "show", "words", "fat", "boxtables", "boxgates"]
++def names : List String := ["sys", "show", "words", "fat", "boxtables", "boxgates", "ink", "term"]
+ def pad (n : Nat) (l : List UInt8) : List UInt8 := l ++ List.replicate (n - l.length) 0
+ def up16 (n : Nat) : Nat := (n + 15) / 16 * 16
+ def spots (a : Nat) : List (List UInt8) → List Nat | [] => [] | p :: ps => a :: spots (a + up16 p.length) ps
+ /-- UEFI 2.10: the name of the protocol for disks; "STOP"; then the names for `flush`: a disk of virtio (OvmfPkg), DiskInfo (PI 1.8), device path, ATA pass-through, SCSI, USB -/
+-def phrases : List UInt8 := pad 64 (pad 32 [0x21, 0x5b, 0x4e, 0x96, 0x59, 0x64, 0xd2, 0x11, 0x8e, 0x39, 0, 0xa0, 0xc9, 0x69, 0x72, 0x3b] ++ [83, 0, 84, 0, 79, 0, 80, 0, 0, 0]) ++
++def oldPhrases : List UInt8 := pad 64 (pad 32 [0x21, 0x5b, 0x4e, 0x96, 0x59, 0x64, 0xd2, 0x11, 0x8e, 0x39, 0, 0xa0, 0xc9, 0x69, 0x72, 0x3b] ++ [83, 0, 84, 0, 79, 0, 80, 0, 0, 0]) ++
+   [0x10, 0x0, 0x92, 0xfa, 0x85, 0x67, 0x41, 0x49, 0xb6, 0xec, 0x49, 0x8c, 0x57, 0x9f, 0x16, 0xa] ++ [0x7f, 0xa6, 0x32, 0xd4, 0xdc, 0x14, 0x4b, 0x48, 0xb3, 0xbb, 0x3f, 0x2, 0x91, 0x84, 0x93, 0x27] ++ [0x91, 0x6e, 0x57, 0x9, 0x3f, 0x6d, 0xd2, 0x11, 0x8e, 0x39, 0x0, 0xa0, 0xc9, 0x69, 0x72, 0x3b] ++ [0xf0, 0xe7, 0x3d, 0x1d, 0x7, 0x8, 0x4f, 0x42, 0xaa, 0x69, 0x11, 0xa5, 0x4e, 0x19, 0xa4, 0x6f] ++ [0xe6, 0x47, 0x2f, 0x93, 0x62, 0x23, 0x2, 0x40, 0x80, 0x3e, 0x3c, 0xd5, 0x4b, 0x13, 0x8f, 0x85] ++ [0xd6, 0x68, 0x2f, 0x2b, 0xd2, 0xc, 0xcf, 0x44, 0x8e, 0x8b, 0xbb, 0xa2, 0xb, 0x1b, 0x5b, 0x75] ++ "STOP: the disk does not answer".toList.flatMap (fun c => [c.toNat.toUInt8, 0]) ++ [0, 0]
++def phrases : List UInt8 := pad 0x100 oldPhrases ++ [0xde, 0xa9, 0x42, 0x90, 0xdc, 0x23, 0x38, 0x4a, 0x96, 0xfb, 0x7a, 0xde, 0xd0, 0x80, 0x51, 0x6a] ++ [0x6f, 0xcf, 0x25, 0xbb, 0xd4, 0xf1, 0xd2, 0x11, 0x9a, 0x0c, 0x00, 0x90, 0x27, 0x3f, 0xc1, 0xfd]
+ def image (ring : List UInt8) (ps : List (List UInt8)) : List UInt8 :=
+   pad (TABLE - START) (assemble (start ++ base)) ++ (pad (BLOCKS - TABLE) ((spots PROGRAMS ps).flatMap le8) ++ (pad (RING - BLOCKS) phrases ++ (pad (PROGRAMS - RING) ring ++ ps.flatMap fun p => pad (up16 p.length) p)))
+ -- PREP
+ end Code
+ /-- CODEDIR RING PREP > IMAGE; PREP: what runs before the base (`Prep` in start/base.lean) -/
+ def main (a : List String) : IO Unit := do
+-  let [dir, ring, prep] := a | throw (.userError "CODEDIR RING PREP")
++  let [dir, ring, prep, fonts] := a | throw (.userError "CODEDIR RING PREP")
+   let bytes := fun (f : String) => do return (← IO.FS.readBinFile f).toList
+-  let ring ← bytes ring; let ps ← Code.names.mapM fun n => bytes s!"{dir}/{n}.x86"; let a := Code.image ring ps
++  let ring ← bytes ring; let ps ← Code.names.mapM fun n => bytes s!"{dir}/{n}.x86"; let fonts ← bytes fonts; assert! fonts.length == Code.FONTLEN; let ps := ps ++ [fonts]; let a := Code.image ring ps
+   let labs := (Code.start ++ Code.base).filterMap fun i => match i with | .lab n => some n | _ => none
+   assert! labs.eraseDups.length == labs.length      -- no label twice
+   assert! ((Code.start ++ Code.base).all fun i => match i with | .jmp l | .jcc _ l | .adr _ l => labs.contains l | _ => true)
+-  assert! ps.length == 6 && ring.length == Code.RINGLEN && a.length ≤ Code.REC - Code.START && (Code.assemble (Code.start ++ Code.base)).length ≤ Code.TABLE - Code.START
++  assert! ps.length == 9 && ring.length == Code.RINGLEN && a.length ≤ Code.REC - Code.START && (Code.assemble (Code.start ++ Code.base)).length ≤ Code.TABLE - Code.START
+   let a := Code.pad ((a.length + 7) / 8 * 8) a; let p := Code.Prep.prepBytes a.length; assert! p.length == Code.Prep.PREP
+   IO.FS.writeBinFile prep ⟨p.toArray⟩; (← IO.getStdout).write ⟨a.toArray⟩
+diff --git a/sandbox/build.sh b/sandbox/build.sh
+index 5fb145cba..7459be7df 100755
+--- a/sandbox/build.sh
++++ b/sandbox/build.sh
+@@ -14,7 +14,7 @@ one() { set -euo pipefail; t=$(basename "$1" .lean); s=$O/$t.lean
+   "$O/nanorun" "$V/B2.bin" "$s" "$O/$t.rv" 1024 2> "$O/$t.log" || true; [ -s "$O/$t.rv" ] || { echo "nano refuses $t: $(tail -1 "$O/$t.log")"; exit 1; }
+   "$O/nanorun" "$O/jx86.bin" "$O/$t.rv" "$O/$t.x86" 1024 2> "$O/$t.xlog"; [ -s "$O/$t.x86" ]; echo "$t: $(stat -c %s "$O/$t.x86") bytes of code"; }
+ export -f one
+-printf '%s\n' "$H"/{sys,show,words}.lean "$N"/Testing/programs/drivers/nano/{fat,boxtables,boxgates}.lean | xargs -P 4 -I{} bash -c 'one {}'
++printf '%s\n' "$H"/{sys,show,words,ink,term}.lean "$N"/Testing/programs/drivers/nano/{fat,boxtables,boxgates}.lean | xargs -P 4 -I{} bash -c 'one {}'
+ gcc -c "$H/../level/way.S" -o "$O/way.o"; ld -Ttext 0 -e 0 --oformat binary "$O/way.o" -o "$O/way.bin"
+ gcc -c -Wa,-I,"$O" "$H/around.S" -o "$O/ring.o"; ld -Ttext 0 -e 0 --oformat binary "$O/ring.o" -o "$O/ring.bin"
+ python3 - "$O" << 'P'
+@@ -23,6 +23,11 @@ w, r = (open(f"{sys.argv[1]}/{f}.bin", "rb").read() for f in ("way", "ring")); a
+ assert r[0x4000:0x5017] == w[:0x1017] and r[0x501C:0x5200] == w[0x101C:], "way.S is not in the image as it is proved"
+ P
+ { sed '/^\/-! ## Where things lie/,$d' "$H/../start/base.lean"; sed '/^-- PREP$/,$d' "$H/base.lean"; sed -n '/^namespace Prep$/,/^end Prep$/p' "$H/../start/base.lean"; sed -n '/^-- PREP$/,$p' "$H/base.lean"; } > "$O/base.lean"
+-lean --run "$O/base.lean" "$O" "$O/ring.bin" "$O/prep" > "$O/image"
++python3 -I - "$H/../look/fonts/jetbrains-normal.pgm" > "$O/fonts.bin" <<'P'
++import sys
++magic, wh, top, b = open(sys.argv[1], "rb").read().split(b"\n", 3); assert (magic, wh, top, len(b)) == (b"P5", b"950 22", b"255", 20900)
++sys.stdout.buffer.write(b"".join(b[y * 950 + i * 10:y * 950 + i * 10 + 10] for i in range(95) for y in range(22)))
++P
++lean --run "$O/base.lean" "$O" "$O/ring.bin" "$O/prep" "$O/fonts.bin" > "$O/image"
+ x86_64-w64-mingw32-gcc -nostdlib -shared -Wl,--subsystem,10 -Wl,--no-insert-timestamp -Wl,--disable-auto-image-base -Wl,--disable-nxcompat -Wl,-e,efi_main -Wa,-I,"$O" "$H/../start/entry.S" -o "$O/../sandbox.efi"
+ python3 -c 'import sys; e, i = (open(f, "rb").read() for f in sys.argv[1:]); assert e.count(i) == 1; z = bytes.fromhex("4989842000000000" "4d8d842008000000"); assert i.count(z) == 1; a = i.find(z); assert (a - 9) // 4096 == (a + 21) // 4096, "the loop that writes zeros lies in two pages: ten times slower in QEMU"' "$O/../sandbox.efi" "$O/image"; echo "sandbox.efi: $(stat -c %s "$O/../sandbox.efi") bytes"
+diff --git a/sandbox/ink.lean b/sandbox/ink.lean
+new file mode 100644
+index 000000000..ab081b040
+--- /dev/null
++++ b/sandbox/ink.lean
+@@ -0,0 +1,20 @@
++-- SPDX-License-Identifier: GPL-2.0-only
++-- TRIAL, UNPROVED. ink: a sheet of the 95 letters in one pair of colours, 4 bytes for each pixel: 880 bytes for each letter, 40 for each line of it
++-- Input: 0 the number of the sheet: 0 to 7 the system's (0 output, 1 typed, 2 prompt, 3 status, 4 stopped, 5 why, 6 the first row, 7 the cursor), 8 + ink + 16 * ground for a program; 1: the order of the colours (0 red first, 1 blue first); 16: how dark each pixel is
++-- stdin: yes
++-- Solarized is Ethan Schoonover's palette (MIT)
++def sys (x : List UInt8) (k : UInt64) : UInt64 := if k == 1 then 0x93A1A1 else if k == 2 then 0x268BD2 else if k == 3 then 0xB58900 else if k == 4 then 0xDC322F else if k == 5 then 0x93A1A1 else if k == 6 then 0x93A1A1 else if k == 7 then 0x002B36 else 0x839496
++def col (x : List UInt8) (k : UInt64) : UInt64 :=
++  if k == 0 then 0x073642 else if k == 1 then 0x268BD2 else if k == 2 then 0x859900 else if k == 3 then 0x2AA198 else if k == 4 then 0xDC322F else if k == 5 then 0xD33682 else if k == 6 then 0xB58900 else if k == 7 then 0x839496 else
++  if k == 8 then 0x586E75 else if k == 9 then 0x6C71C4 else if k == 10 then 0x859900 else if k == 11 then 0x2AA198 else if k == 12 then 0xCB4B16 else if k == 13 then 0xD33682 else if k == 14 then 0xB58900 else 0xFDF6E3
++def fore (x : List UInt8) (n : UInt64) : UInt64 := if n < 8 then sys x n else col x ((n - 8) % 16)
++def back (x : List UInt8) (n : UInt64) : UInt64 := if n == 6 then 0x073642 else if n == 7 then 0x93A1A1 else if n < 24 then 0x002B36 else col x ((n - 8) / 16)
++-- one colour of the two, a of 255 parts of the ink; * 32897 >>> 23 is / 255
++def mix (x : List UInt8) (f g a : UInt64) : UInt64 := ((f * a + g * (255 - a)) * 32897) >>> 23
++def dot (x : List UInt8) (f g a : UInt64) (o : List UInt8) : List UInt8 :=
++  if rd x 1 == 1 then put (put (put (put o (mix x (f &&& 255) (g &&& 255) a)) (mix x ((f >>> 8) &&& 255) ((g >>> 8) &&& 255) a)) (mix x (f >>> 16) (g >>> 16) a)) 0
++  else put (put (put (put o (mix x (f >>> 16) (g >>> 16) a)) (mix x ((f >>> 8) &&& 255) ((g >>> 8) &&& 255) a)) (mix x (f &&& 255) (g &&& 255) a)) 0
++def dots : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → List UInt8 → List UInt8
++  | 0, x, f, g, i, o => o
++  | n + 1, x, f, g, i, o => if i < 20916 then dots n x f g (i + 1) (dot x f g (rd x i) o) else o
++def m (x : List UInt8) : List UInt8 := dots 20900 x (fore x (rd x 0)) (back x (rd x 0)) 16 []
+diff --git a/sandbox/sys.lean b/sandbox/sys.lean
+index a7d57c06b..355a1f6ea 100644
+--- a/sandbox/sys.lean
++++ b/sandbox/sys.lean
+@@ -45,16 +45,33 @@ def store (x : List UInt8) (s : UInt64) (o : List UInt8) : List UInt8 := rcd x 6
+ -- go on with phase f, and see n bytes from a on
+ def nxt (x : List UInt8) (f a n : UInt64) (o : List UInt8) : List UInt8 := run x 0 (512 + n) (cp x a 512 n (cp x (cEL x) 0 512 (ce x 4 f o)))
+ -- text k of the system, with a number, in colour c; n bytes that lie at a, in colour c
+-def say (x : List UInt8) (k a c : UInt64) (o : List UInt8) : List UInt8 := rcd x 8 (oUT x) c 0 (run x 1 16 (pk x 8 a (pk x 0 k o)))
+-def raw (x : List UInt8) (a n c : UInt64) (o : List UInt8) : List UInt8 := rcd x 8 (oUT x) c 0 (run x 1 (16 + n) (cp x a 16 n (pk x 0 0 o)))
++-- TRIAL, UNPROVED: the picture. The letters that lie at oUT go behind the cursor, with the sheet s; then the rows that changed are drawn
++def hEAD (x : List UInt8) : UInt64 := 0x13A8000
++def sHEET (x : List UInt8) (k : UInt64) : UInt64 := 0x1500000 + 83600 * k
++def shown (x : List UInt8) (o : List UInt8) : List UInt8 := rcd x 17 0 0 0 (cp x (oUT x) (hEAD x) 32896 (run x 7 65680 o))
++def text (x : List UInt8) (s : UInt64) (o : List UInt8) : List UInt8 := shown x (pk x 48 0 (pk x 40 s (cp x (hEAD x) 0 32896 (cp x (oUT x) 32896 32784 o))))
++def empty' (x : List UInt8) (o : List UInt8) : List UInt8 := shown x (pk x 48 1 (cp x (hEAD x) 0 32896 o))
++def kind (x : List UInt8) (c : UInt64) : UInt64 := if c == 10 then 1 else if c == 12 then 4 else if c == 14 then 3 else 0
++def sheet (x : List UInt8) (k : UInt64) (o : List UInt8) : List UInt8 := cp x (oUT x) (sHEET x k) 83600 (run x 6 20916 (cp x (cEL x + 480) 1 8 (pk x 0 k (cp x 0x1380000 16 20900 o))))
++def sheets : Nat → List UInt8 → UInt64 → List UInt8 → List UInt8
++  | 0, x, k, o => o
++  | n + 1, x, k, o => sheets n x (k + 1) (sheet x k o)
++def say (x : List UInt8) (k a c : UInt64) (o : List UInt8) : List UInt8 := text x (if k == 1 then 2 else kind x c) (rcd x 8 (oUT x) c 0 (run x 1 16 (pk x 8 a (pk x 0 k o))))
++def raw (x : List UInt8) (a n c : UInt64) (o : List UInt8) : List UInt8 := text x (kind x c) (rcd x 8 (oUT x) c 0 (run x 1 (16 + n) (cp x a 16 n (pk x 0 0 o))))
++-- a command with `screen:`: cell 28 has 4. The picture is empty at its begin and its end. 41: who has asked for a key last, and 1; 42, 43: which sheets for programs are there; 44: the row of the cursor; 60: the order of the colours, 61, 62: columns, rows
++def full (x : List UInt8) : UInt64 := g x 28 / 4 % 2
++def clr (x : List UInt8) (o : List UInt8) : List UInt8 := if full x == 1 then empty' x o else o
++-- the first row: what was typed, and who gets the keys: 0 nobody, 1 the program, 2 to 4 one that it started
++def title (x : List UInt8) (w : UInt64) (o : List UInt8) : List UInt8 :=
++  rcd x 17 0 0 0 (pk x (hEAD x + 32) 0 (pk x (hEAD x + 24) 0 (cp x (oUT x) (hEAD x + 128) (2 * g x 61) (run x 7 65680 (pk x 48 (2 + 256 * w) (pk x 40 6 (cp x (hEAD x) 0 128 (cp x (lIN x) 32896 256 o))))))))
+ /- ---- the command line -/
+ -- before each prompt all that a command can have left becomes 0: the question and the output of the last program; what the disk said; the counters and the process that ran; the line, the words, the block, the contexts and tables of rights; the question to `fat` and the memory of all four processes. What stays: what the start has found out about the machine and the disk, the limits, the page tables
+-def clean (x : List UInt8) (o : List UInt8) : List UInt8 := rcd x 16 0 0 0 (zer x (aSK x) 0x10C00000 (zer x 0x1308000 0x30110 (zer x (cEL x + 224) 288 (zer x (cEL x + 88) 96 (zer x (cEL x + 24) 8 (zer x 0 0x1200000 o))))))
++def clean (x : List UInt8) (o : List UInt8) : List UInt8 := rcd x 16 0 0 0 (zer x (mEM x 0) 0x10000000 (zer x (aSK x) 0x100000 (zer x 0x1308000 0x30110 (zer x (cEL x + 224) 256 (zer x (cEL x + 88) 96 (zer x (cEL x + 24) 8 (zer x 0 0x1200000 o)))))))
+ def prompt (x : List UInt8) (o : List UInt8) : List UInt8 := nxt x 3 0 0 (rcd x 5 0 0 0 (ce x 12 0 (say x 1 0 10 (clean x o))))
+ def bad (x : List UInt8) (k : UInt64) (o : List UInt8) : List UInt8 := prompt x (say x k 0 12 o)
+ -- a command has ended: before the prompt all that was written must be on the disk, so that a power cut later can damage nothing of it. In the next round we see what the disk says, 0: it is done; then the prompt comes back. On a disk in the old IDE mode nothing was written
+ def leave (x : List UInt8) (o : List UInt8) : List UInt8 := nxt x 19 0 0 (rcd x 14 (g x 9) 0 0 o)
+-def quit (x : List UInt8) (k : UInt64) (o : List UInt8) : List UInt8 := leave x (say x k 0 12 o)
++def quit (x : List UInt8) (k : UInt64) (o : List UInt8) : List UInt8 := leave x (say x k 0 12 (clr x o))
+ -- what was typed and nobody has asked for is thrown away, before a program begins and before the prompt is back: 50 ms, in which the firmware fetches what is still on its way, and then 256 looks. Else a program could get a person to type a line and end in the middle of it, and the rest would stand at the prompt as a command; or a line meant for the prompt would go to a program
+ def looks : Nat → List UInt8 → List UInt8 → List UInt8
+   | 0, x, o => o
+@@ -131,7 +148,8 @@ def says (x : List UInt8) (p a q b : UInt64) : UInt64 := if l4 x p == a && l4 x
+ def front (x : List UInt8) (o : List UInt8) : List UInt8 :=
+   let k := says x 512 0x7379656B 2 0x3A7379;
+   let s := says x (512 + 6 * k) 0x72616873 3 0x3A6572;
+-  rights 17 x (512 + 6 * k + 7 * s) 0 0 (ce x 28 (k + 2 * s) o)
++  let c := says x (512 + 6 * k + 7 * s) 0x65726373 4 0x3A6E65;
++  rights 17 x (512 + 6 * k + 7 * s + 8 * c) 0 0 (ce x 28 (k + 2 * s + 4 * c) o)
+ def line (x : List UInt8) (o : List UInt8) : List UInt8 := if g x 1 == 0 || 256 < g x 1 then halt x o else nxt x 6 (wRD x) 1552 (load x 0 (cp x (lIM x) (bLK x + 1024) 272 (cp x (bLK x) (bLK x + 512) 512 (load x 1 (ce x 13 (g x 1 - 1) (cp x (oUT x) (wRD x) (g x 1) (zer x (nEW x) 272 (zer x (wRD x) 256 o))))))))
+ -- n times 8 bytes are the same at a and at b
+ def alike : Nat → List UInt8 → UInt64 → UInt64 → UInt64
+@@ -171,7 +189,7 @@ def file : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UI
+ -- what was typed before a program starts is thrown away: once in the round before (`fat`), and here what came while its file was read. If that first time had not got to the end, then the last look still found a key: we say so, as the program may get some of them
+ def early (x : List UInt8) (o : List UInt8) : List UInt8 := empty x (if g x 2 == 0 then o else say x 24 0 12 o)
+ def program (x : List UInt8) (o : List UInt8) : List UInt8 :=
+-  if 1048576 < b4 x 514 || 256 < g x 19 then halt x o else begin' x 0 (g x 19) (ce x 16 0 (ce x 15 0 (cp x (wRD x + g x 18) (mEM x 0 + 0x200000) (g x 19) (file 8192 x 518 0 0 (mEM x 0) (mEM x 0 + b4 x 514) (zer x (mEM x 0) 0x4000000 (early x o))))))
++  if 1048576 < b4 x 514 || 256 < g x 19 then halt x o else begin' x 0 (g x 19) (ce x 16 0 (ce x 15 0 (cp x (wRD x + g x 18) (mEM x 0 + 0x200000) (g x 19) (file 8192 x 518 0 0 (mEM x 0) (mEM x 0 + b4 x 514) (zer x (mEM x 0) 0x4000000 (if full x == 1 then title x 0 (empty' x (early x o)) else early x o))))))
+ /- ---- the checks -/
+ -- is block b in one of the k spaces from p on?
+ def may : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
+@@ -214,7 +232,7 @@ def no (p e : UInt64) : UInt64 := if p == 0 then 0 - 14 else 0 - e
+ -- the process that runs has ended with status s: 0 to 255, or 256 if it was stopped
+ def over (x : List UInt8) (s : UInt64) (o : List UInt8) : List UInt8 :=
+   let i := g x 14;
+-  if i == 0 then leave x (if s == 0 || s == 256 then o else say x 17 s 14 o) else go x (i - 1) (ce x 14 (i - 1) (reg x (i - 1) 2 s (reg x (i - 1) 0 0 o)))
++  if i == 0 then leave x (if s == 256 then o else if s == 0 then clr x o else say x 17 s 14 (clr x o)) else go x (i - 1) (ce x 14 (i - 1) (reg x (i - 1) 2 s (reg x (i - 1) 0 0 o)))
+ /- ---- keys. Each look at the firmware's keyboard is a record 12, and Ctrl+C ends the command before anything else is done with the key -/
+ -- the key that was just found is kept, if `keys:` was typed and its place is free
+ def take (x : List UInt8) (o : List UInt8) : List UInt8 :=
+@@ -222,8 +240,7 @@ def take (x : List UInt8) (o : List UInt8) : List UInt8 :=
+   if g x 28 % 2 == 0 || g x 2 == 0 || g x p != 0 then o else ce x p (g x 2) (ce x 29 (g x 29 + 1) o)
+ -- request 6 is answered with a key k; the time of the command begins anew
+ def hand (x : List UInt8) (k : UInt64) (o : List UInt8) : List UInt8 := go x (g x 14) (reg x (g x 14) 2 k (reg x (g x 14) 0 1 (ce x 15 0 o)))
+--- request 6: wait at most a ms for a key. Who asks must have `keys:` itself, typed or given to it. The keys that are kept belong to the command: they go to whoever asks next. We have just looked; an older key goes first. Each round more takes 50 ms
+-def waits (x : List UInt8) (o : List UInt8) : List UInt8 :=
++def waited (x : List UInt8) (o : List UInt8) : List UInt8 :=
+   let p := 32 + g x 31 % 8;
+   if l8 x 976 % 2 == 0 then answer x (0 - 13) o else
+   if 10000 < rg x 7 then answer x (0 - 22) o else
+@@ -231,6 +248,12 @@ def waits (x : List UInt8) (o : List UInt8) : List UInt8 :=
+   if g x 2 != 0 then hand x (g x 2) o else
+   if rg x 7 ≤ 50 * g x 40 then answer x 0 (ce x 15 0 o) else
+   nxt x 12 (pRC x (g x 14) + 832) 472 (rcd x 12 1 0 0 (ce x 40 (g x 40 + 1) o))
++-- request 6: wait at most a ms for a key. Who asks must have `keys:` itself, typed or given to it. The keys that are kept belong to the command: they go to whoever asks next. We have just looked; an older key goes first. Each round more takes 50 ms
++def named (x : List UInt8) (o : List UInt8) : List UInt8 := if full x == 1 && g x 41 != g x 14 + 1 then title x (g x 14 + 1) (ce x 41 (g x 14 + 1) o) else o
++def waits (x : List UInt8) (o : List UInt8) : List UInt8 := waited x (named x o)
++-- the cursor to row r, column c; the rows from the old one to this one are drawn
++def point (x : List UInt8) (r c : UInt64) (o : List UInt8) : List UInt8 :=
++  rcd x 17 0 0 0 (ce x 44 r (pk x (hEAD x + 32) (if r < g x 44 then g x 44 else r) (pk x (hEAD x + 24) (if r < g x 44 then r else g x 44) (pk x (hEAD x + 16) (r * g x 61 + c) o))))
+ def asks (x : List UInt8) (o : List UInt8) : List UInt8 :=
+   let i := g x 14;
+   let k := rg x 0;
+@@ -244,17 +267,44 @@ def asks (x : List UInt8) (o : List UInt8) : List UInt8 :=
+     (let p := spot x i b 512 0;
+      if p != 0 && may 9 x 848 (l8 x 712) a == 1 then told x (store x a (cp x p (bLK x) 512 o)) else answer x (no p 13) o) else
+   if k == 3 then
++    if full x == 1 then answer x (0 - 13) o else
+     (let p := spot x i a b 0;
+      if p != 0 && b ≤ 4096 then answer x 0 (raw x p b 7 o) else answer x (no p 22) o) else
+   if k == 4 then
+     (let p := spot x i a 312 0;
+      if p != 0 && i < 3 then nxt x 10 (pRC x i + 832) 784 (cp x p (pRC x i + 1304) 312 o) else answer x (no p 11) o) else
+-  if k == 5 then (if l8 x 712 == 0 then answer x (0 - 13) o else told x (rcd x 14 (g x 9) 0 0 o))
+-  else answer x (0 - 38) o
++  if k == 5 then (if l8 x 712 == 0 then answer x (0 - 13) o else told x (rcd x 14 (g x 9) 0 0 o)) else
++  if k == 7 then
++    (let r := rg x 2 % 65536;
++     let c := rg x 2 / 65536;
++     let p := spot x i a b 0;
++     if l8 x 976 / 4 % 2 == 0 then answer x (0 - 13) o else
++     if 22 < r || 80 < c || 80 < b || 80 < c + b || 127 < rg x 8 then answer x (0 - 22) o else
++     if b == 0 then answer x 0 (reg x i 2 (23 + 65536 * 80) (point x (r + 1) c o)) else
++     if p == 0 then answer x (0 - 14) o else nxt x 20 (pRC x i + 832) 560 (cp x p (pRC x i + 1304) b o)) else
++  answer x (0 - 38) o
++-- request 7 goes on: the letters lie at 984
++def plain : Nat → List UInt8 → UInt64 → UInt64 → UInt64
++  | 0, x, a, e => 1
++  | n + 1, x, a, e => if a < e then (if 32 ≤ rd x a && rd x a ≤ 126 then plain n x (a + 1) e else 0) else 1
++def cells : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → List UInt8 → List UInt8
++  | 0, x, a, j, s, o => o
++  | n + 1, x, a, j, s, o => cells n x a (j + 4) s (pk x (a + 2 * j) (rd x (984 + j) + 256 * s + 65536 * (rd x (985 + j) + 256 * s) + 4294967296 * (rd x (986 + j) + 256 * s + 65536 * (rd x (987 + j) + 256 * s))) o)
++def two : Nat → List UInt8 → UInt64 → UInt64
++  | 0, x, k => 1
++  | n + 1, x, k => if k == 0 then 1 else 2 * two n x (k - 1)
++def inked (x : List UInt8) (k w t : UInt64) (o : List UInt8) : List UInt8 := if g x w / t % 2 == 0 then ce x w (g x w + t) (sheet x (8 + k) o) else o
++def spotted (x : List UInt8) : UInt64 := hEAD x + 128 + 2 * ((rg x 2 % 65536 + 1) * g x 61 + rg x 2 / 65536)
++def half (x : List UInt8) (k : UInt64) : UInt64 := if k < 64 then 42 else 43
++def drawn (x : List UInt8) (i b k : UInt64) (o : List UInt8) : List UInt8 :=
++  cp x (pRC x i + 1400) (spotted x) (2 * b) (cells 20 x (pRC x i + 1400) 0 (8 + k) (inked x k (half x k) (two 64 x (k % 64)) o))
++def draw (x : List UInt8) (o : List UInt8) : List UInt8 :=
++  if plain 80 x 984 (984 + rg x 6) != 1 then answer x (0 - 22) o else
++  answer x 0 (point x (rg x 2 % 65536 + 1) (rg x 2 / 65536 + rg x 6) (drawn x (g x 14) (rg x 6) (rg x 8) o))
+ -- may the new one have the word at 1288? No other bits than these two. With `share:` in our own word, at 976: `keys:` only if we have it. Without `share:`: no right at all
+ def mayGive (x : List UInt8) : UInt64 :=
+-  if 3 < l8 x 1288 then 0 else
+-  if l8 x 976 / 2 % 2 == 1 then (if l8 x 1288 % 2 ≤ l8 x 976 % 2 then 1 else 0) else
++  if 7 < l8 x 1288 then 0 else
++  if l8 x 976 / 2 % 2 == 1 then (if l8 x 1288 % 2 ≤ l8 x 976 % 2 && l8 x 1288 / 4 ≤ l8 x 976 / 4 then 1 else 0) else
+   if l8 x 1288 == 0 && l8 x 1016 == 0 && l8 x 1024 == 0 then 1 else 0
+ -- another process. At 984: where its code is and how long, where its input is and how long, its rights as in our own table, and the word of the others. The spaces must lie in ours, and `mayGive` must say 1
+ def child (x : List UInt8) (o : List UInt8) : List UInt8 :=
+@@ -277,7 +327,7 @@ def left (x : List UInt8) (o : List UInt8) : List UInt8 :=
+   let s := g x 15;
+   if rg x 21 % 4 != 3 || v == 18 || v == 8 || v == 2 then halt x o else      -- 18: the processor reports an error of the hardware; 8 cannot come from ring 3; 2 is for the firmware, which did not see it
+   if v == 15 then go x (g x 14) o else      -- an interrupt that was none: some firmware lets the APIC report it here
+-  if v < 32 then over x 256 (say x (why x) 0 12 o) else
++  if v < 32 then over x 256 (say x (why x) 0 12 (clr x o)) else
+   let q := if s == 0 then ce x 15 t (ce x 16 t o) else o;
+   if s != 0 && 200 * g x 6 < t - s then quit x 8 (if v == 128 then q else rcd x 10 v 0 0 q) else
+   if v != 128 then nxt x 11 0 0 (rcd x 12 0 0 0 (rcd x 10 v 0 0 q)) else
+@@ -316,7 +366,7 @@ def mark (x : List UInt8) (o : List UInt8) : List UInt8 :=
+   else disk x (i + 1) o
+ def m (x : List UInt8) : List UInt8 :=
+   let f := g x 4;
+-  if f == 8 then left x [] else if f == 11 then resume x [] else if f == 12 then (if g x 2 / 65536 == 3 then quit x 9 [] else if rg x 0 == 6 then waits x [] else asks x (take x [])) else if f == 10 then child x [] else
++  if f == 8 then left x [] else if f == 11 then resume x [] else if f == 12 then (if g x 2 / 65536 == 3 then quit x 9 [] else if rg x 0 == 6 then waits x [] else asks x (take x [])) else if f == 10 then child x [] else if f == 20 then draw x [] else
+   if f == 3 then key x [] else if f == 4 then line x [] else if f == 6 then again x [] else if f == 5 then fat x [] else if f == 7 then more x [] else if f == 9 then program x [] else
+-  if f == 0 then nxt x 15 0 0 (cp x (iNF x) (cEL x + 40) 32 []) else if f == 15 then tables x 0 [] else if f == 1 then made x [] else if f == 2 then gates x [] else
++  if f == 0 then nxt x 15 0 0 (empty' x (sheets 8 x 0 (cp x (hEAD x) (cEL x + 488) 16 (cp x (hEAD x + 64) (cEL x + 480) 8 (cp x (iNF x) (cEL x + 40) 32 []))))) else if f == 15 then tables x 0 [] else if f == 1 then made x [] else if f == 2 then gates x [] else
+   if f == 13 then dev x [] else if f == 14 then mark x [] else if f == 16 then disk x (g x 11) [] else if f == 18 then limits x [] else if f == 17 then grant x [] else if f == 19 then settled x [] else halt x []
+diff --git a/sandbox/term.lean b/sandbox/term.lean
+new file mode 100644
+index 000000000..b0f2d62ca
+--- /dev/null
++++ b/sandbox/term.lean
+@@ -0,0 +1,57 @@
++-- SPDX-License-Identifier: GPL-2.0-only
++-- TRIAL, UNPROVED. term: the picture as letters. In: 0 columns, 8 rows, 16 the cell of the cursor, 40 the sheet, 48 what is to be done; at 128 the cells, 2 bytes each, letter and sheet; at 32896 a text, 2 bytes for each letter, 0 at its end
++-- Out: the same picture with the text behind the cursor; at 24 and 32 the first and the last row that changed. No room: the picture moves up, by a third more than it must
++-- 48: 0 the text; 1 an empty picture; 2 the text as one row of 80 letters, at the cell of the cursor: cells only
++-- stdin: yes
++def n2 (x : List UInt8) (p : UInt64) : UInt64 := rd x p + rd x (p + 1) * 256
++def w8 (x : List UInt8) (a : UInt64) (o : List UInt8) : List UInt8 := put (put (put (put (put (put (put (put o a) (a >>> 8)) 0) 0) 0) 0) 0) 0
++-- where the cursor is behind the letter c
++def step (x : List UInt8) (c p : UInt64) : UInt64 := if c == 10 then (p / n2 x 0 + 1) * n2 x 0 else if c == 13 then p else if c == 8 then p - 1 else p + 1
++def ends : Nat → List UInt8 → UInt64 → UInt64 → UInt64
++  | 0, x, i, p => p
++  | n + 1, x, i, p => if rd x i == 0 then p else ends n x (i + 2) (step x (rd x i) p)
++def blanks : Nat → List UInt8 → UInt64 → List UInt8 → List UInt8
++  | 0, x, k, o => o
++  | n + 1, x, k, o => if k == 0 then o else blanks n x (k - 1) (put (put o 32) 0)
++def old : Nat → List UInt8 → UInt64 → UInt64 → List UInt8 → List UInt8
++  | 0, x, i, e, o => o
++  | n + 1, x, i, e, o => if i < e then old n x (i + 1) e (put (put o (rd x (128 + 2 * i))) (rd x (129 + 2 * i))) else o
++-- the letters from i on; the next goes to cell p; cells below t have moved out
++def new : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → List UInt8 → List UInt8
++  | 0, x, i, p, t, o => o
++  | n + 1, x, i, p, t, o =>
++    let c := rd x i;
++    if c == 0 then o else
++    if c == 10 then (let q := step x 10 p; new n x (i + 2) q t (if q ≤ t then o else blanks 256 x (q - (if p < t then t else p)) o)) else
++    if c == 13 then new n x (i + 2) p t o else
++    new n x (i + 2) (p + 1) t (if p < t then o else put (put o c) (rd x 40))
++def head (x : List UInt8) (c a b : UInt64) : List UInt8 := blanks 44 x 44 (w8 x b (w8 x a (w8 x c (w8 x (n2 x 8) (w8 x (n2 x 0) [])))))
++-- 8 letters, the low byte first, up to a 0
++def lit : Nat → List UInt8 → UInt64 → List UInt8 → List UInt8
++  | 0, x, s, o => o
++  | n + 1, x, s, o => if s == 0 then o else lit n x (s >>> 8) (put (put o (s &&& 255)) 6)
++def sixes : Nat → List UInt8 → UInt64 → List UInt8 → List UInt8
++  | 0, x, k, o => o
++  | n + 1, x, k, o => if k == 0 then o else sixes n x (k - 1) (put (put o 32) 6)
++def typed : Nat → List UInt8 → UInt64 → List UInt8 → List UInt8
++  | 0, x, i, o => o
++  | n + 1, x, i, o => typed n x (i + 1) (put (put o (let c := rd x i; if 32 ≤ c && c ≤ 126 then c else 32)) 6)
++-- the first row: 2 blanks, 46 letters of what was typed, then who gets the keys; 80 cells, then blanks
++def first (x : List UInt8) (k : UInt64) : List UInt8 :=
++  let o := typed 46 x 32896 (sixes 2 x 2 []);
++  let o := if k == 0 then sixes 32 x 32 o else
++    if k == 1 then sixes 32 x 15 (lit 8 x 0x6d (lit 8 x 0x6172676f72702065 (lit 8 x 0x6874203a7379656b o))) else
++    sixes 32 x 8 (lit 8 x 0x29 (put (put (lit 8 x 0x282064657472 (lit 8 x 0x6174732074692065 (lit 8 x 0x6e6f203a7379656b o))) (47 + k)) 6));
++  sixes 256 x (rd x 0 - 80) o
++def m (x : List UInt8) : List UInt8 :=
++  let w := n2 x 0;
++  let h := n2 x 8;
++  let c := n2 x 16;
++  if rd x 48 == 2 then first x (rd x 49) else
++  if rd x 48 == 1 then blanks 16384 x (w * h) (head x 0 0 (h - 1)) else
++  if rd x 32896 == 8 then (if c == 0 then blanks 16384 x (w * h) (head x 0 0 (h - 1)) else blanks 16384 x (w * h - (c - 1)) (old 16384 x 0 (c - 1) (head x (c - 1) ((c - 1) / w) (c / w)))) else
++  let e := ends 20000 x 32896 c;
++  let r := e / w + 1;
++  let s := if r ≤ h then 0 else r - h + h / 3;
++  let t := s * w;
++  blanks 16384 x (t + w * h - e) (new 20000 x 32896 c t (old 16384 x t c (head x (e - t) (if s == 0 then c / w else 0) (if s == 0 then e / w else h - 1))))

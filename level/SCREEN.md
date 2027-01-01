@@ -1,4 +1,25 @@
 # The screen (step 2 of KEYS.md): what would be built, and the words that change
+
+## Chosen on 1 January: way C, our own letters
+The base writes the pixels itself into the memory of the screen that the firmware names at the start. An **unproved trial** is in `level/pixels_trial.patch`, on top of `share:`; pictures of it: [the prompt](pictures/prompt.png), [a program with `keys: screen:`](pictures/screen.png). What it does:
+* Each pair of colours has a sheet of 95 letters (JetBrains Mono, 10 x 22, colours from Solarized), made once by a program of nano. The 8 of the system are made at the start, one for a program when it is first used in a command. 136 sheets fit, 11 MB, so none is ever thrown away.
+* One new record, 17, without arguments: the base draws the rows that changed, from a table of letters in the memory of `sys`, with 5 moves of 8 bytes for each line of a letter. About 60 instructions. No call to the firmware; CopyMem is not used either.
+* The memory of the screen gets its own place in the page tables of the base, behind our window, because its real address may lie where our window is. Ring 3 has other tables and does not see it.
+* Checked at the start: the kind of pixels (red or blue first, 4 bytes), that lines and rows fit into the size that the firmware gives. **Not yet checked:** that the range does not touch ordinary memory. Without such a screen it says STOP.
+
+Measured in QEMU without KVM, while other long runs took the processors:
+
+| | |
+|---|---|
+| a picture of 23 x 80 letters, with the 23 requests for it | 5.4 ms (the firmware's letters: 15 to 24 ms) |
+| moving the cursor | 0.17 ms |
+| the first letter in a new pair of colours (its sheet is made) | 4.6 ms |
+| the same picture drawn anew each time, without sheets | about 85 ms, calculated from the line above |
+
+In the trial only: what is printed goes to the serial line through the firmware as well, for our tests. That is one more function of the firmware and must go before the proofs.
+
+The plan below is the older one, with the firmware's letters. Its points 1, 4, 5 and 6 stay; 2 and 3, the cursor and the line ends, are no longer needed.
+
 Nothing of this is built, proved or approved. First the measurement, then the choices, then the words.
 
 **Measured** in QEMU without KVM, with the firmware's own text functions (a small C program, not part of the system; two runs each, 160 x 42 and 100 x 31 letters):
