@@ -20,7 +20,7 @@
 |---|---|---|---|
 | `a*` | `b`, `aa` | both | 9.3.6: `*` is zero or more, so every line has a match. |
 | `aa*` | `b`, `aa` | `aa` | 9.3.6: concatenation; one `a`, then any number. |
-| `aa.*` | `a`, `ab` | none | 9.3.4: `.` is any character; two are needed after no `a`-`a` pair. |
+| `aa.*` | `a`, `ab` | none | 9.3.4: `.*` is any bytes, but `aa` must stand there first. |
 | `^ab$` | `ab`, `xab`, `abx` | `ab` | 9.3.8: anchored at both ends, only the whole string. |
 | `[^a-z]` | `abc`, `B` | `B` | 9.3.5: `^` first inverts the list. |
 | `-x 'a\{2,3\}'` | `a`, `aa`, `aaaa` | `aa` | 9.3.6: `\{m,n\}` is m to n occurrences. |
