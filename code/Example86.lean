@@ -103,7 +103,7 @@ theorem now (f : p.first < 18446744073709551616) (c : p.count < 1844674407370955
   have self : (⟨[p], [p]⟩ : Sandbox.Rights).within ⟨[p], [p]⟩ := by constructor <;> intro s hs <;> exact ⟨s, hs, Nat.le_refl _, Nat.le_refl _⟩
   have none' : (⟨[], []⟩ : Sandbox.Rights).within ⟨[p], [p]⟩ := by constructor <;> intro s hs <;> cases hs
   have sh : Sys.shows 8 0 = (Sys.PRC 0 + 832, 464) := rfl
-  refine ⟨⟨⟨⟨limit f c, fun j hj => ?_, by show Sys.n8 (mem p K) _ ≤ _; rw [c14]; decide, by show Sys.n8 (mem p K) (Sys.CEL + 8 * 1) ≤ _; rw [cell 1 (by decide)]; decide, cell 9 (by decide), fun _ _ => rfl, fun m m' h e i x => (h i x).trans (e i x), fun _ _ _ => rfl⟩, fun i hi => ?_, fun i hi => ?_, fun h => ?_⟩, .inr ⟨?_, 0, by decide, c14, fun j hj _ => ?_⟩⟩, c14, .inl c4, fun h => ?_, fun h => ?_, full, (row0 f c).1⟩
+  refine ⟨⟨⟨⟨limit f c, fun j hj => ?_, by show Sys.n8 (mem p K) _ ≤ _; rw [c14]; decide, by show Sys.n8 (mem p K) (Sys.CEL + 8 * 1) ≤ _; rw [cell 1 (by decide)]; decide, cell 9 (by decide), fun _ _ => rfl, fun m m' h e i x => (h i (.inl x)).trans (e i x), fun _ _ _ => rfl⟩, fun i hi => ?_, fun i hi => ?_, fun h => ?_⟩, .inr ⟨?_, 0, by decide, c14, fun j hj _ => ?_⟩⟩, c14, .inl c4, fun h => ?_, fun h => ?_, full, (row0 f c).1⟩
   · by_cases z : j = 0
     · subst z; exact ⟨(row0 f c).2, by show (Sys.table (mem p K) _).within _; rw [(row0 f c).1]; exact self⟩
     · obtain ⟨a, b⟩ := row_none (p := p) (K := K) j (by omega) hj; exact ⟨b, by show (Sys.table (mem p K) _).within _; rw [a]; exact none'⟩
