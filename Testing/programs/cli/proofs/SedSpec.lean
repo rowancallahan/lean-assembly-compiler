@@ -81,9 +81,9 @@ def upTo (z : UInt8) : Spot → List UInt8 → Option (List UInt8 × List UInt8)
     if c = 93 ∧ (s matches .set) then keep [c] (upTo z .out (d :: l)) else
     if c = 91 ∧ (d = 46 ∨ d = 58 ∨ d = 61) then keep [c, d] (upTo z (.name d) l) else keep [c] (upTo z .set (d :: l))
 /-- a pattern and the `z` behind it. It is not empty -/
-def patAt (k : Kind) (z : UInt8) (l : List UInt8) : Option (Pat × List UInt8) := match upTo z .out l with
+def patAt (k : Kind) (z : UInt8) (l : List UInt8) (fold : Bool := false) : Option (Pat × List UInt8) := match upTo z .out l with
   | none => none
-  | some (t, r) => if t = [] then none else (patternOf k false t true).map (·, r)
+  | some (t, r) => if t = [] then none else (patternOf k fold t true).map (·, r)
 /-- an address, or nothing. There is no line 0 -/
 def addrAt (k : Kind) : List UInt8 → Option (Option Addr × List UInt8)
   | [] => some (none, [])
@@ -118,14 +118,15 @@ def newAt (z : UInt8) : List UInt8 → Option (List New × List UInt8)
         | none => none
         | some b => (newAt z l).map fun r => (.byte b :: r.1, r.2)) else
     (newAt z l).map fun r => ((if c = 38 then .whole else .byte c) :: r.1, r.2)
-/-- the flags of `s`, each of the three at most once; `n` is larger than the length of the text -/
-def flagsAt : Nat → Nat → Bool → Bool → List UInt8 → Option ((Nat × Bool × Bool) × List UInt8)
-  | 0, _, _, _, _ => none
-  | _, k, g, p, [] => some ((k, g, p), [])
-  | n + 1, k, g, p, c :: l =>
-    if c = 103 then (if g then none else flagsAt n k true p l) else
-    if c = 112 then (if p then none else flagsAt n k g true l) else
-    if digitC c then (if k ≠ 0 ∨ (leading 0 (c :: l)).1 = 0 then none else flagsAt n (leading 0 (c :: l)).1 g p (leading 0 (c :: l)).2) else some ((k, g, p), c :: l)
+/-- the flags of `s` (`i`: case does not count), each of the four at most once; `n` is larger than the length of the text -/
+def flagsAt : Nat → Nat → Bool → Bool → Bool → List UInt8 → Option ((Nat × Bool × Bool × Bool) × List UInt8)
+  | 0, _, _, _, _, _ => none
+  | _, k, g, p, i, [] => some ((k, g, p, i), [])
+  | n + 1, k, g, p, i, c :: l =>
+    if c = 103 then (if g then none else flagsAt n k true p i l) else
+    if c = 112 then (if p then none else flagsAt n k g true i l) else
+    if c = 105 then (if i then none else flagsAt n k g p true l) else
+    if digitC c then (if k ≠ 0 ∨ (leading 0 (c :: l)).1 = 0 then none else flagsAt n (leading 0 (c :: l)).1 g p i (leading 0 (c :: l)).2) else some ((k, g, p, i), c :: l)
 /-- the pattern has all groups that the new text speaks of -/
 def New.known (p : Pat) : New → Bool
   | .group k => p.markOf k ≠ 0
@@ -133,11 +134,15 @@ def New.known (p : Pat) : New → Bool
 /-- behind the letter `s` -/
 def substAt (k : Kind) : List UInt8 → Option (Subst × List UInt8)
   | [] => none
-  | z :: l => if !fenceC z then none else match patAt k z l with
+  | z :: l => if !fenceC z then none else match upTo z .out l with
     | none => none
-    | some (p, l) => match newAt z l with
+    | some (_, r) => match newAt z r with
       | none => none
-      | some (new, l) => if !new.all (New.known p) then none else (flagsAt (l.length + 1) 0 false false l).map fun r => (⟨p, new, r.1.1, r.1.2.1, r.1.2.2⟩, r.2)
+      | some (new, r) => match flagsAt (r.length + 1) 0 false false false r with
+        | none => none
+        | some (f, r) => match patAt k z l f.2.2.2 with
+          | none => none
+          | some (p, _) => if !new.all (New.known p) then none else some (⟨p, new, f.1, f.2.1, f.2.2.1⟩, r)
 /-- behind a command: blanks, then a `;`, a newline, a `#`, a `}` or the end -/
 def endAt (l : List UInt8) : Option (List UInt8) := match skipBlank l with
   | [] => some []

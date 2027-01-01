@@ -255,5 +255,7 @@ example : spec [[78]] [[97, 10]] [] = (0, []) := by decide +kernel
 example : spec [[36, 33, 78, 59, 80, 59, 68]] [[97, 10, 98, 10]] [] = (0, [97, 10, 98, 10]) := by decide +kernel
 /-- `y/ab/ba/`: "Replace all occurrences of characters in string1 with the corresponding characters in string2" -/
 example : spec [[121, 47, 97, 98, 47, 98, 97, 47]] [[97, 98, 99, 10]] [] = (0, [98, 97, 99, 10]) := by decide +kernel
+/-- `s/a/x/i`: "Match using case-insensitive" -/
+example : spec [[115, 47, 97, 47, 120, 47, 105]] [[65, 10]] [] = (0, [120, 10]) := by decide +kernel
 /-- an error: `k` is no command; status above 0 and nothing written -/
 example : spec [[107]] [[97, 10]] [] = (1, []) := by decide +kernel

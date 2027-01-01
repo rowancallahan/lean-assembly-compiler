@@ -1,4 +1,4 @@
--- sed [-nEr] SCRIPT [FILE ..], or -e SCRIPT once or more instead of SCRIPT. A script is commands with `;`, blanks or newlines between them: [ADDRESS[,ADDRESS]][!]COMMAND. ADDRESS: a line number, $, /PATTERN/ or \cPATTERNc. COMMAND: `{` commands `}`, d p q = h H g G x P, l, n N D, y/a/b/, a, i and c (`i\`, newline, text; a backslash before a character of the text is dropped, and before a newline the text goes on) and s/PATTERN/NEW/ with the flags g, p and a number. `#` starts a comment; a first line `#n` is -n.
+-- sed [-nEr] SCRIPT [FILE ..], or -e SCRIPT once or more instead of SCRIPT. A script is commands with `;`, blanks or newlines between them: [ADDRESS[,ADDRESS]][!]COMMAND. ADDRESS: a line number, $, /PATTERN/ or \cPATTERNc. COMMAND: `{` commands `}`, d p q = h H g G x P, l, n N D, y/a/b/, a, i and c (`i\`, newline, text; a backslash before a character of the text is dropped, and before a newline the text goes on) and s/PATTERN/NEW/ with the flags g, p, i and a number. `#` starts a comment; a first line `#n` is -n.
 -- lib: Text Args AllOpts Print Say Lit Class Files Pat First Groups Read
 -- stdin: no
 -- args: count
@@ -29,11 +29,11 @@ def patEnd : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
     else if c == 91 && (d == 46 || d == 58 || d == 61) then patEnd n x z d (i + 2)
     else patEnd n x z 2 (i + 1)
 -- the pattern from i up to the next z. In the result i is behind the z, 0 if something is wrong; the pattern ends where the buffer does
-def pattern (x : List UInt8) (k z i : UInt64) (b : Buf) : Cur :=
+def pattern (x : List UInt8) (k z i : UInt64) (b : Buf) (f : UInt64) : Cur :=
   let e : UInt64 := patEnd (len' x) x z 0 i
   if e == 0 || e == i then { b := b, i := 0 } else
   let h : UInt64 := bsize b
-  let r := reads (len' x) x k 1 0 65536 0 2 (h + 1) (h + 2) i e (bpush (bpush (bpush b 7) 6) 6)
+  let r := reads (len' x) x k 1 f 65536 0 2 (h + 1) (h + 2) i e (bpush (bpush (bpush b 7) 6) 6)
   let j := r.i
   { b := r.b, i := if j == 0 then 0 else e + 1 }
 -- an address. t: 0 none, 1 the line a, 2 the last line, 3 the lines with the pattern that ends before a; i is behind it, 0 if it is wrong
@@ -51,7 +51,7 @@ def place (x : List UInt8) (k i : UInt64) (b : Buf) : Place :=
   let z : UInt64 := if c == 92 then rd x (i + 1) else c
   if c == 47 || c == 92 then
     if fence z == 0 then { b := b, t := 0, a := 0, i := 0 } else
-    let r := pattern x k z (if c == 92 then i + 2 else i + 1) b
+    let r := pattern x k z (if c == 92 then i + 2 else i + 1) b 0
     let j := r.i
     let h := bsize r.b
     { b := r.b, t := 3, a := h, i := j }
@@ -87,17 +87,19 @@ structure Flags where
   k : UInt64
   g : UInt64
   p : UInt64
+  u : UInt64
   i : UInt64
-def flags : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → Flags
-  | 0, x, k, g, p, i => { k := k, g := g, p := p, i := 0 }
-  | n + 1, x, k, g, p, i =>
+def flags : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → Flags
+  | 0, x, k, g, p, u, i => { k := k, g := g, p := p, u := u, i := 0 }
+  | n + 1, x, k, g, p, u, i =>
     let c : UInt64 := rd x i
-    if c == 103 then (if g == 1 then { k := k, g := g, p := p, i := 0 } else flags n x k 1 p (i + 1)) else
-    if c == 112 then (if p == 1 then { k := k, g := g, p := p, i := 0 } else flags n x k g 1 (i + 1)) else
+    if c == 103 then (if g == 1 then { k := k, g := g, p := p, u := u, i := 0 } else flags n x k 1 p u (i + 1)) else
+    if c == 112 then (if p == 1 then { k := k, g := g, p := p, u := u, i := 0 } else flags n x k g 1 u (i + 1)) else
+    if c == 105 then (if u == 1 then { k := k, g := g, p := p, u := u, i := 0 } else flags n x k g p 1 (i + 1)) else
     if 48 ≤ c && c ≤ 57 then
       let q := digits1 (len' x) x i (argEnd (len' x) x i) 0
-      if k != 0 || q.c == 0 then { k := k, g := g, p := p, i := 0 } else flags n x q.c g p q.to
-    else { k := k, g := g, p := p, i := i }
+      if k != 0 || q.c == 0 then { k := k, g := g, p := p, u := u, i := 0 } else flags n x q.c g p u q.to
+    else { k := k, g := g, p := p, u := u, i := i }
 -- one command is 12 numbers in the table t: two addresses (t, a), 1 for `!`, its letter, and for s: its pattern ends before the 6th, the new text is 7th .. 8th - 1, the flags k g p. The first number also says how a range stands: 4 more in it, 8 more behind it
 structure Table where
   b : Buf
@@ -107,13 +109,16 @@ def row (t : Buf) (p a q c g l : UInt64) : Buf := bpush (bpush (bpush (bpush (bp
 def subst (x : List UInt8) (k i p a q c g : UInt64) (b t : Buf) : Table :=
   let z : UInt64 := rd x i
   if fence z == 0 then { b := b, t := t, i := 0 } else
-  let r := pattern x k z (i + 1) b
+  let m : UInt64 := patEnd (len' x) x z 0 (i + 1)
+  if m == 0 then { b := b, t := t, i := 0 } else
+  let e : UInt64 := newEnd (len' x) x z (m + 1)
+  if e == 0 then { b := b, t := t, i := 0 } else
+  let f := flags (len' x) x 0 0 0 0 (e + 1)
+  let r := pattern x k z (i + 1) b f.u
   let j := r.i
   let h := bsize r.b
-  let e : UInt64 := if j == 0 then 0 else newEnd (len' x) x z j
-  if e == 0 then { b := r.b, t := t, i := 0 } else
+  if j == 0 then { b := r.b, t := t, i := 0 } else
   if 65536 < h || groupsThere (len' x) x h j e r.b == 0 then { b := r.b, t := t, i := 0 } else
-  let f := flags (len' x) x 0 0 0 (e + 1)
   { b := r.b, t := row (row t p a q c g 115) h j e f.k f.g f.p, i := f.i }
 -- the command at i; behind it only blanks may stand before a `;`, a newline or the end
 def ended (x : List UInt8) (i : UInt64) : UInt64 :=

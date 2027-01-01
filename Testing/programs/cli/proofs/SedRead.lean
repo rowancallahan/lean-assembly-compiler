@@ -183,10 +183,10 @@ def Step (x : List UInt8) (j : UInt64) (M : Nat) (b : Buf) (ps : List (UInt64 ×
   i' = 0 ∧ 65536 < b.length + need + 4 ∨
   i' ≠ 0 ∧ At x j i' r ∧ b'.length = b.length + need ∧ b'.length + 48 * r.length ≤ M ∧ ∃ qs, Pats 0 b' (ps ++ qs) ∧ G (ps ++ qs)
 theorem Step.refl {x j M b l i ps G} (h : At x j i l) (hM : b.length + 48 * l.length ≤ M) (hp : Pats 0 b ps) (hG : G ps) : Step x j M b ps 0 l i b G := .inr ⟨h.ne, h, rfl, hM, [], by simpa using hp, by simpa using hG⟩
-theorem pattern_eq {x j i l b ps} {M : Nat} (hM : 2 ^ 40 ≤ M ∧ M ≤ 2 ^ 57) (k : Kind) (z : UInt8) (hz : fenceC z = true) (h : At x j i l) (hb : b.length + 48 * l.length ≤ M) (hp : Pats 0 b ps) :
-    match patAt k z l with
-    | none => (pattern x k.code z.toUInt64 i b).i = 0
-    | some (p, r) => r.length < l.length ∧ Step x j M b ps (_root_.room p - 4) r (pattern x k.code z.toUInt64 i b).i (pattern x k.code z.toUInt64 i b).b fun ps => (bsize (pattern x k.code z.toUInt64 i b).b, p) ∈ ps := by
+theorem pattern_eq {x j i l b ps} {M : Nat} (hM : 2 ^ 40 ≤ M ∧ M ≤ 2 ^ 57) (k : Kind) (z : UInt8) (hz : fenceC z = true) (h : At x j i l) (hb : b.length + 48 * l.length ≤ M) (hp : Pats 0 b ps) (fold : Bool) :
+    match patAt k z l fold with
+    | none => (pattern x k.code z.toUInt64 i b (oneIf fold)).i = 0
+    | some (p, r) => r.length < l.length ∧ Step x j M b ps (_root_.room p - 4) r (pattern x k.code z.toUInt64 i b (oneIf fold)).i (pattern x k.code z.toUInt64 i b (oneIf fold)).b fun ps => (bsize (pattern x k.code z.toUInt64 i b (oneIf fold)).b, p) ∈ ps := by
   have key := patEnd_eq z hz (len' x) .out i l h h.fuel trivial
   have hle := h.seg.le
   simp only [patAt, pattern]
@@ -214,12 +214,12 @@ theorem pattern_eq {x j i l b ps} {M : Nat} (hM : 2 ^ 40 ≤ M ∧ M ≤ 2 ^ 57)
       have hlen : (t ++ z :: r).length = t.length + 1 + r.length := by simp; omega
       rw [hlen] at hle hb
       have hs : (bsize b).toNat = b.length := size_at b (by omega)
-      have rd := reads_eq (M := M - 48 * r.length - 8) (z := 65536) (by show 65536 + _ ≤ _ ∧ _; omega) true false k (len' x) (t.length + 1) 0 2 i (bsize b + 1) (bsize b + 2) 0 _ _ _ t b [7] [6] [6] (bpush (bpush (bpush b 7) 6) 6) w (by unfold len'; omega) (by omega) rfl (by omega)
+      have rd := reads_eq (M := M - 48 * r.length - 8) (z := 65536) (by show 65536 + _ ≤ _ ∧ _; omega) true fold k (len' x) (t.length + 1) 0 2 i (bsize b + 1) (bsize b + 2) 0 _ _ _ t b [7] [6] [6] (bpush (bpush (bpush b 7) 6) 6) w (by unfold len'; omega) (by omega) rfl (by omega)
         num_nothing num_empty num_empty (by simp [bpush]) (by rw [add_nat _ _ (by simp; omega), hs]; rfl) (by rw [add_nat _ _ (by simp; omega), hs]; rfl) (by simp [bpush]; omega) (by show 65536 ≤ _; omega)
-      rw [show (2 : UInt64).toNat = 2 from rfl, show (65536 : UInt64).toNat = 65536 from rfl, show oneIf true = 1 from rfl, show oneIf false = 0 from rfl] at rd
-      generalize reads (len' x) x k.code 1 0 65536 0 2 (bsize b + 1) (bsize b + 2) i e' (bpush (bpush (bpush b 7) 6) 6) = g at rd ⊢
+      rw [show (2 : UInt64).toNat = 2 from rfl, show (65536 : UInt64).toNat = 65536 from rfl, show oneIf true = 1 from rfl, ] at rd
+      generalize reads (len' x) x k.code 1 (oneIf fold) 65536 0 2 (bsize b + 1) (bsize b + 2) i e' (bpush (bpush (bpush b 7) 6) 6) = g at rd ⊢
       simp only [patternOf]
-      cases q2 : readPat k true false (t.length + 1) 0 2 .nothing .empty .empty t with
+      cases q2 : readPat k true fold (t.length + 1) 0 2 .nothing .empty .empty t with
       | none => rw [q2] at rd; have rd : g.i = 0 := rd; simp [rd]
       | some a =>
         obtain ⟨p, l'⟩ := a
@@ -251,9 +251,10 @@ theorem place_eq {x j i l b ps} {M : Nat} (hM : 2 ^ 40 ≤ M ∧ M ≤ 2 ^ 57) (
     have hb1 : b.length + 48 * l.length ≤ M := by simp at hb; omega
     -- a pattern between two z, the first one at the place before i'
     have pats : ∀ (z : UInt8) (i' : UInt64) (l' : List UInt8), fenceC z = true → At x j i' l' → l'.length ≤ l.length →
-        PlaceIs x j M b ps (c :: l) { b := (pattern x k.code z.toUInt64 i' b).b, t := 3, a := bsize (pattern x k.code z.toUInt64 i' b).b, i := (pattern x k.code z.toUInt64 i' b).i } ((patAt k z l').map fun r => (some (.fits r.1), r.2)) := by
+        PlaceIs x j M b ps (c :: l) { b := (pattern x k.code z.toUInt64 i' b 0).b, t := 3, a := bsize (pattern x k.code z.toUInt64 i' b 0).b, i := (pattern x k.code z.toUInt64 i' b 0).i } ((patAt k z l').map fun r => (some (.fits r.1), r.2)) := by
       intro z i' l' hz ha hl
-      have := pattern_eq hM (b := b) k z hz ha (by omega) hp
+      have := pattern_eq hM (b := b) k z hz ha (by omega) hp false
+      rw [show oneIf false = 0 from rfl] at this
       cases q : patAt k z l' with
       | none => rw [q] at this; exact this
       | some a =>
@@ -464,28 +465,28 @@ theorem there_eq {G b x e} {P : Pat} {z : UInt64} (hb : G b) (hz : Stands G P.bu
         rw [New.known, Bool.eq_iff_iff, beq_iff_eq, ← UInt64.toNat_inj, mk]; simp
       rw [h1, if_pos (by decide), h2, e0, List.all_cons, ih n _ h5 he (by omega)]
       cases New.known P (.group k) <;> rfl
-theorem flags_eq {x j} (n : Nat) : ∀ (m : Nat) (i k : UInt64) (g p : Bool) (l : List UInt8), At x j i l → l.length < n → l.length < m →
-    match flagsAt m k.toNat g p l with
-    | none => (flags n x k (oneIf g) (oneIf p) i).i = 0
-    | some ((k', g', p'), r) => At x j (flags n x k (oneIf g) (oneIf p) i).i r ∧ r.length ≤ l.length ∧ (flags n x k (oneIf g) (oneIf p) i).k.toNat = k' ∧ (flags n x k (oneIf g) (oneIf p) i).g = oneIf g' ∧ (flags n x k (oneIf g) (oneIf p) i).p = oneIf p' := by
+theorem flags_eq {x j} (n : Nat) : ∀ (m : Nat) (i k : UInt64) (g p u : Bool) (l : List UInt8), At x j i l → l.length < n → l.length < m →
+    match flagsAt m k.toNat g p u l with
+    | none => (flags n x k (oneIf g) (oneIf p) (oneIf u) i).i = 0
+    | some ((k', g', p', u'), r) => At x j (flags n x k (oneIf g) (oneIf p) (oneIf u) i).i r ∧ r.length ≤ l.length ∧ (flags n x k (oneIf g) (oneIf p) (oneIf u) i).k.toNat = k' ∧ (flags n x k (oneIf g) (oneIf p) (oneIf u) i).g = oneIf g' ∧ (flags n x k (oneIf g) (oneIf p) (oneIf u) i).p = oneIf p' ∧ (flags n x k (oneIf g) (oneIf p) (oneIf u) i).u = oneIf u' := by
   induction n with
-  | zero => intro m i k g p l _ h; omega
+  | zero => intro m i k g p u l _ h; omega
   | succ n ih =>
-    intro m i k g p l h hn hm
+    intro m i k g p u l h hn hm
     obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show m ≠ 0 by omega)
     cases l with
-    | nil => simp only [flags, h.nil]; exact ⟨h, Nat.le_refl _, rfl, rfl, rfl⟩
+    | nil => simp only [flags, h.nil]; exact ⟨h, Nat.le_refl _, rfl, rfl, rfl, rfl⟩
     | cons c l =>
       obtain ⟨h1, h2, h3, h4⟩ := h.cons
-      simp only [flags, h1, flagsAt, is8 103 103 rfl, is8 112 112 rfl, digit_iff, oneIf_iff, decide_eq_true_eq]
+      simp only [flags, h1, flagsAt, is8 103 103 rfl, is8 112 112 rfl, is8 105 105 rfl, digit_iff, oneIf_iff, decide_eq_true_eq]
       by_cases q : c = 103
       · simp only [if_pos q]
         cases g with
         | true => rfl
         | false =>
-          have := ih m (i + 1) k true p l h2 (by simpa using hn) (by simpa using hm)
+          have := ih m (i + 1) k true p u l h2 (by simpa using hn) (by simpa using hm)
           simp only [Bool.false_eq_true, if_false]
-          revert this; cases flagsAt m k.toNat true p l with
+          revert this; cases flagsAt m k.toNat true p u l with
           | none => exact id
           | some a => exact fun ⟨a1, a2, a3⟩ => ⟨a1, Nat.le_succ_of_le a2, a3⟩
       simp only [if_neg q]
@@ -494,9 +495,20 @@ theorem flags_eq {x j} (n : Nat) : ∀ (m : Nat) (i k : UInt64) (g p : Bool) (l 
         cases p with
         | true => rfl
         | false =>
-          have := ih m (i + 1) k g true l h2 (by simpa using hn) (by simpa using hm)
+          have := ih m (i + 1) k g true u l h2 (by simpa using hn) (by simpa using hm)
           simp only [Bool.false_eq_true, if_false]
-          revert this; cases flagsAt m k.toNat g true l with
+          revert this; cases flagsAt m k.toNat g true u l with
+          | none => exact id
+          | some a => exact fun ⟨a1, a2, a3⟩ => ⟨a1, Nat.le_succ_of_le a2, a3⟩
+      simp only [if_neg q]
+      by_cases q : c = 105
+      · simp only [if_pos q]
+        cases u with
+        | true => rfl
+        | false =>
+          have := ih m (i + 1) k g p true l h2 (by simpa using hn) (by simpa using hm)
+          simp only [Bool.false_eq_true, if_false]
+          revert this; cases flagsAt m k.toNat g p true l with
           | none => exact id
           | some a => exact fun ⟨a1, a2, a3⟩ => ⟨a1, Nat.le_succ_of_le a2, a3⟩
       simp only [if_neg q]
@@ -509,12 +521,12 @@ theorem flags_eq {x j} (n : Nat) : ∀ (m : Nat) (i k : UInt64) (g p : Bool) (l 
         · rw [if_pos z, if_pos]
           simp only [bne, Bool.or_eq_true, Bool.not_eq_true', beq_eq_false_iff_ne, beq_iff_eq, ne_eq, ← UInt64.toNat_inj, n1]; exact z
         · rw [if_neg z, if_neg (by simp only [bne, Bool.or_eq_true, Bool.not_eq_true', beq_eq_false_iff_ne, beq_iff_eq, ne_eq, ← UInt64.toNat_inj, n1]; exact z)]
-          have := ih m (digits1 (len' x) x i j 0).to (digits1 (len' x) x i j 0).c g p _ n3 (by simp at hn; omega) (by simp at hm; omega)
+          have := ih m (digits1 (len' x) x i j 0).to (digits1 (len' x) x i j 0).c g p u _ n3 (by simp at hn; omega) (by simp at hm; omega)
           rw [n1] at this
-          revert this; cases flagsAt m (leading 0 (c :: l)).1 g p (leading 0 (c :: l)).2 with
+          revert this; cases flagsAt m (leading 0 (c :: l)).1 g p u (leading 0 (c :: l)).2 with
           | none => exact id
           | some a => exact fun ⟨a1, a2, a3⟩ => ⟨a1, by simp; omega, a3⟩
-      simp only [if_neg q]; exact ⟨h, Nat.le_refl _, trivial, trivial, trivial⟩
+      simp only [if_neg q]; exact ⟨h, Nat.le_refl _, trivial, trivial, trivial, trivial⟩
 /-! ### Commands. A command is 12 numbers of the table -/
 /-- how a range stands, together with the kind `p` of its first address -/
 def RangeNum : Range → UInt64 → UInt64 → Prop
@@ -593,6 +605,36 @@ theorem ended_eq {x j i l} (h : At x j i l) : match endAt l with
     · rw [if_neg q1, if_neg (by simpa [or_assoc] using q1)]
 theorem ended0 (x : List UInt8) : ended x 0 = 0 := rfl
 theorem row_eq (t : Buf) (p a q c g l : UInt64) : row t p a q c g l = t ++ [p, a, q, c, g, l] := by simp [row, bpush]
+/-- the place behind a pattern -/
+theorem pattern_behind (x : List UInt8) (k z i f : UInt64) (b : Buf) : (pattern x k z i b f).i ≠ 0 → (pattern x k z i b f).i = patEnd (len' x) x z 0 i + 1 := by
+  unfold pattern
+  dsimp only
+  split
+  · intro h; exact absurd rfl h
+  · dsimp only
+    split
+    · intro h; exact absurd rfl h
+    · intro _; rfl
+/-- where a pattern of `s` ends -/
+theorem patEnd_at {x j i l} (z : UInt8) (hz : fenceC z = true) (h : At x j i l) :
+    match upTo z .out l with
+    | none => patEnd (len' x) x z.toUInt64 0 i = 0
+    | some (_, r) => patEnd (len' x) x z.toUInt64 0 i ≠ 0 ∧ At x j (patEnd (len' x) x z.toUInt64 0 i + 1) r := by
+  have key := patEnd_eq z hz (len' x) .out i l h h.fuel trivial
+  rw [show Spot.code .out = 0 from rfl] at key
+  generalize patEnd (len' x) x z.toUInt64 0 i = e at key ⊢
+  cases q : upTo z .out l with
+  | none => rw [q] at key; exact key
+  | some tr =>
+    obtain ⟨t, r⟩ := tr
+    rw [q] at key
+    obtain ⟨rfl, h2⟩ := key
+    have hi := h.pos
+    obtain ⟨e', s1, s2⟩ := Seg.append h.seg
+    have : e' = e := UInt64.toNat_inj.1 (by have := s1.le; omega)
+    subst this
+    have wz : At x j e' (z :: r) := ⟨s2, h.rest, fun q => h.zero (by simp at q ⊢; exact .inr q), by omega⟩
+    exact ⟨wz.ne, wz.cons.2.1⟩
 theorem subst_eq {x j i l b ps} {M : Nat} (hM : 2 ^ 40 ≤ M ∧ M ≤ 2 ^ 57) (k : Kind) (t : Buf) (p a q c g : UInt64) (h : At x j i l) (hb : b.length + 48 * l.length ≤ M) (hp : Pats 0 b ps) :
     match substAt k l with
     | none => (subst x k.code i p a q c g b t).i = 0
@@ -606,73 +648,90 @@ theorem subst_eq {x j i l b ps} {M : Nat} (hM : 2 ^ 40 ≤ M ∧ M ≤ 2 ^ 57) (
     cases f : fenceC z
     · simp
     simp only [Bool.not_true, Bool.false_eq_true, if_false]
-    have key := pattern_eq hM k z f h2 (by simp at hb; omega) hp
-    generalize pattern x k.code z.toUInt64 (i + 1) b = y at key ⊢
-    cases q1 : patAt k z l with
-    | none => rw [q1] at key; have key : y.i = 0 := key; simp [key]
-    | some a1 =>
-      obtain ⟨P, r⟩ := a1
-      rw [q1] at key
-      obtain ⟨k1, k2⟩ := key
-      simp only
-      rcases k2 with ⟨k2, k3⟩ | ⟨k2, k3, k4, k5, qs, k6, k7⟩
-      · -- too much room
-        simp only [k2, beq_self_eq_true, if_true]
-        cases q2 : newAt z r with
-        | none => simp
-        | some a2 =>
+    have pe := patEnd_at z f h2
+    cases q0 : upTo z .out l with
+    | none => rw [q0] at pe; have pe : patEnd (len' x) x z.toUInt64 0 (i + 1) = 0 := pe; simp [pe]
+    | some a0 =>
+      obtain ⟨tx, r⟩ := a0
+      rw [q0] at pe; simp only at pe
+      obtain ⟨pe1, pe2⟩ := pe
+      generalize hm : patEnd (len' x) x z.toUInt64 0 (i + 1) = m at pe1 pe2 ⊢
+      have n1 := newEnd_eq z f (len' x) (m + 1) r pe2 pe2.fuel
+      simp only [beq_eq_false_iff_ne.2 pe1, Bool.false_eq_true, if_false]
+      generalize newEnd (len' x) x z.toUInt64 (m + 1) = e at n1 ⊢
+      cases q2 : newAt z r with
+      | none => rw [q2] at n1; have n1 : e = 0 := n1; subst n1; simp
+      | some a2 =>
+        obtain ⟨ns, r2⟩ := a2
+        rw [q2] at n1; simp only at n1
+        obtain ⟨n1, n2, n3, n4, n5⟩ := n1
+        simp only [beq_eq_false_iff_ne.2 n2, Bool.false_eq_true, if_false]
+        have f1 := flags_eq (len' x) (r2.length + 1) (e + 1) 0 false false false r2 n4 n4.fuel (by omega)
+        rw [show (0 : UInt64).toNat = 0 from rfl, show oneIf false = 0 from rfl] at f1
+        generalize flags (len' x) x 0 0 0 0 (e + 1) = w at f1 ⊢
+        cases q3 : flagsAt (r2.length + 1) 0 false false false r2 with
+        | none =>
+          rw [q3] at f1; have f1 : w.i = 0 := f1
           simp only
-          cases a2.1.all (New.known P)
-          · simp
-          simp only [Bool.not_true, Bool.false_eq_true, if_false]
-          cases q3 : flagsAt (a2.2.length + 1) 0 false false a2.2 with
-          | none => simp
-          | some a3 => exact .inl ⟨trivial, k3⟩
-      · have n1 := newEnd_eq z f (len' x) y.i r k3 k3.fuel
-        simp only [beq_eq_false_iff_ne.2 k2, Bool.false_eq_true, if_false]
-        generalize newEnd (len' x) x z.toUInt64 y.i = e at n1 ⊢
-        cases q2 : newAt z r with
-        | none => rw [q2] at n1; have n1 : e = 0 := n1; subst n1; simp
-        | some a2 =>
-          obtain ⟨ns, r2⟩ := a2
-          rw [q2] at n1; simp only at n1
-          obtain ⟨n1, n2, n3, n4, n5⟩ := n1
-          simp only [beq_eq_false_iff_ne.2 n2, Bool.false_eq_true, if_false]
-          have yb : (bsize y.b).toNat = y.b.length := size_at _ (by omega)
-          have ez : e.toNat < 2 ^ 32 ∧ e.toNat - y.i.toNat < x.length := by
-            have a1 := n4.seg.le; have a2 := n4.pos; have a4 := k3.pos; have a5 := UInt64.le_iff_toNat_le.1 n1; have a6 := k3.seg.1
-            by_cases big : e.toNat + 1 < 2 ^ 64
-            · rw [add_nat _ _ (by simpa using big)] at a1; simp at a1; omega
-            · have a3 := UInt64.toNat_lt e; rw [UInt64.toNat_add] at a2; simp at a2; omega
-          by_cases big : 65536 < bsize y.b
-          · -- too much room
-            simp only [big, decide_true, Bool.true_or, if_true]
-            rw [lt64, yb] at big
-            have big : 65536 < y.b.length := big
-            cases ns.all (New.known P)
-            · simp
-            simp only [Bool.not_true, Bool.false_eq_true, if_false]
-            cases q3 : flagsAt (r2.length + 1) 0 false false r2 with
-            | none => simp
-            | some a3 => exact .inl ⟨trivial, by simp only [Act.room]; omega⟩
-          simp only [big, decide_false, Bool.false_or]
-          rw [lt64, yb] at big
-          have big : ¬ 65536 < y.b.length := big
-          rw [there_eq (P := P) (G := fun b => b.length = y.b.length ∧ Pats 0 b (ps ++ qs)) ⟨rfl, k6⟩ (Pats.stands (by omega) k7 (by have := k6.len k7; omega)) ns (len' x) y.i n3 (by omega) (by unfold len'; omega)]
-          cases ns.all (New.known P)
-          · simp [oneIf]
-          simp only [Bool.not_true, show (oneIf true == 0) = false from rfl, Bool.false_eq_true, if_false]
-          have f1 := flags_eq (len' x) (r2.length + 1) (e + 1) 0 false false r2 n4 n4.fuel (by omega)
-          rw [show (0 : UInt64).toNat = 0 from rfl, show oneIf false = 0 from rfl] at f1
-          generalize flags (len' x) x 0 0 0 (e + 1) = w at f1 ⊢
-          cases q3 : flagsAt (r2.length + 1) 0 false false r2 with
-          | none => rw [q3] at f1; exact f1
-          | some a3 =>
-            obtain ⟨⟨k', g', p'⟩, r3⟩ := a3
-            rw [q3] at f1; simp only at f1
-            obtain ⟨f1, f2, f3, f4, f5⟩ := f1
-            refine .inr ⟨by simp; omega, [115, bsize y.b, y.i, e, w.k, w.g, w.p], by simp [row_eq], rfl, .inr ⟨f1.ne, f1, k4, by simp; omega, qs, k6, ?_⟩⟩
-            exact ⟨_, _, _, _, by rw [f4, f5], k7, n3, ez.1, ez.2, f3⟩
+          repeat' split
+          all_goals first | rfl | exact f1
+        | some a3 =>
+          obtain ⟨⟨k', g', p', u'⟩, r3⟩ := a3
+          rw [q3] at f1; simp only at f1
+          obtain ⟨f1, f2, f3, f4, f5, f6⟩ := f1
+          have key := pattern_eq hM k z f h2 (by simp at hb; omega) hp u'
+          rw [← f6] at key
+          simp only
+          have pi := pattern_behind x k.code z.toUInt64 (i + 1) w.u b
+          generalize pattern x k.code z.toUInt64 (i + 1) b w.u = y at key pi ⊢
+          cases q1 : patAt k z l u' with
+          | none => rw [q1] at key; have key : y.i = 0 := key; simp [key]
+          | some a1 =>
+            obtain ⟨P, r'⟩ := a1
+            rw [q1] at key
+            obtain ⟨k1, k2⟩ := key
+            have same : r' = r := by
+              revert q1; rw [patAt, q0]; dsimp only
+              split
+              · intro h; cases h
+              · intro h; obtain ⟨_, _, h⟩ := Option.map_eq_some_iff.1 h; cases h; rfl
+            subst same
+            simp only
+            rcases k2 with ⟨k2, k3⟩ | ⟨k2, k3, k4, k5, qs, k6, k7⟩
+            · -- too much room
+              simp only [k2, beq_self_eq_true, if_true]
+              cases ns.all (New.known P)
+              · simp
+              simp only [Bool.not_true, Bool.false_eq_true, if_false]
+              exact .inl ⟨trivial, k3⟩
+            · simp only [beq_eq_false_iff_ne.2 k2, Bool.false_eq_true, if_false]
+              have yi : y.i = m + 1 := by rw [pi k2, hm]
+              have yb : (bsize y.b).toNat = y.b.length := size_at _ (by omega)
+              have ez : e.toNat < 2 ^ 32 ∧ e.toNat - y.i.toNat < x.length := by
+                rw [yi]
+                have a1 := n4.seg.le; have a2 := n4.pos; have a4 := pe2.pos; have a5 := UInt64.le_iff_toNat_le.1 n1; have a6 := pe2.seg.1
+                by_cases big : e.toNat + 1 < 2 ^ 64
+                · rw [add_nat _ _ (by simpa using big)] at a1; simp at a1; omega
+                · have a3 := UInt64.toNat_lt e; rw [UInt64.toNat_add] at a2; simp at a2; omega
+              rw [← yi] at n3
+              by_cases big : 65536 < bsize y.b
+              · -- too much room
+                simp only [big, decide_true, Bool.true_or, if_true]
+                rw [lt64, yb] at big
+                have big : 65536 < y.b.length := big
+                cases ns.all (New.known P)
+                · simp
+                simp only [Bool.not_true, Bool.false_eq_true, if_false]
+                exact .inl ⟨trivial, by simp only [Act.room]; omega⟩
+              simp only [big, decide_false, Bool.false_or]
+              rw [lt64, yb] at big
+              have big : ¬ 65536 < y.b.length := big
+              rw [there_eq (P := P) (G := fun b => b.length = y.b.length ∧ Pats 0 b (ps ++ qs)) ⟨rfl, k6⟩ (Pats.stands (by omega) k7 (by have := k6.len k7; omega)) ns (len' x) y.i n3 (by omega) (by unfold len'; omega)]
+              cases ns.all (New.known P)
+              · simp [oneIf]
+              simp only [Bool.not_true, show (oneIf true == 0) = false from rfl, Bool.false_eq_true, if_false]
+              refine .inr ⟨by simp; omega, [115, bsize y.b, y.i, e, w.k, w.g, w.p], by simp [row_eq], rfl, .inr ⟨f1.ne, f1, k4, by simp at hb ⊢; omega, qs, k6, ?_⟩⟩
+              exact ⟨_, _, _, _, by rw [f4, f5], k7, n3, ez.1, ez.2, f3⟩
 theorem neg_eq {x j i l} (h : At x j i l) : let i2 := blanks (len' x) x i; let g : UInt64 := if rd x i2 == 33 then 1 else 0; let i3 := if g == 1 then blanks (len' x) x (i2 + 1) else i2
     g = oneIf (negAt l).1 ∧ At x j i3 (negAt l).2 ∧ (negAt l).2.length ≤ l.length := by
   have b := blanks_at h
