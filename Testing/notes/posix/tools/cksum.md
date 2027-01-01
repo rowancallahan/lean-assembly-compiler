@@ -3,10 +3,10 @@ Theorem: `cksum_correct`. Page read in full except the table and programs in RAT
 
 - DONE CRC of the bytes followed by the length (low byte first, as few bytes as needed), complemented. `cksum_correct`
 - DONE without operands: stdin, output `CRC LENGTH` and newline, no name; exit 0. `cksum_correct`
-- OPEN (launcher, SONNET-POSIX) file operands: a line for each with its name, `-` if taken as stdin. `cksum f` gives 1. middle (tool needs the names too)
-- OPEN 1.4: after a file that cannot be read go on with the others, then >0. `cksum nofile f`. small, with the line above
-- OPEN 1.4: a first `--` is discarded. `cksum --` gives 1. small
-- OPEN 1.4 STDERR: a diagnostic for a wrong argument or option. `cksum -x` is silent. small (needs stderr from the tool)
-- OPEN (launcher, SONNET-POSIX) unreadable stdin: message, >0. `cksum <&-` prints `4294967295 0`, status 0
+- DONE file operands: a line for each with its name as given; `-` is stdin. `cksum_correct`, check.py `cksum a b`
+- DONE 1.4: after a file that cannot be read the others go on, then 1 (launcher; check.py `cksum a nofile b`).
+- DONE 1.4: a first `--` is discarded. `cksum_correct`
+- DONE 1.4 STDERR: one line for a wrong option (launcher; check.py `cksum -Z`). It does not say which.
+- DONE unreadable stdin: message, >0 (launcher; check.py `cksum <&-`).
 - DONE signals: default.
 - PURPOSE input up to 1 MiB. C locale only.

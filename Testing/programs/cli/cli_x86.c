@@ -51,7 +51,7 @@ static const struct take { const char *name, *opts; int how, most; } takes[] = {
     {"unexpand", "at:", 0, 255}, {"uniq", "cdu", 0, 1}, {"uudecode", "", 0, 1}, {"uuencode", "m", 0, 1}};
 // how many of the last arguments are files; -1 for a wrong option: the program sees it too
 static int after(int argc, char **argv, const char *rest, char *seen) {
-    const char *list = strchr(rest, ' ') + 1; char order[80] = "+"; int c, skip = 1;
+    const char *list = strchr(rest, ' ') + 1; char order[80] = "+"; int c, skip = rest[0] != '=';   // `=`: every operand is a file
     if (strlen(list) > 70) return -1;
     strcat(order, list), opterr = 0, optind = 1;
     while ((c = getopt(argc, argv, order)) != -1) { if (c == '?') return -1; seen[c & 127] = 1; if (memchr(rest, c, list - 1 - rest)) skip = 0; }
@@ -70,7 +70,9 @@ int main(int argc, char **argv) {
     static char *av[1 << 16]; static char *names[256]; int ac = 0;   // av: the arguments the tool sees; names: files that become its stdin
     if (argc > (1 << 16) - 4) return die("arguments", "too many");
     for (int i = 0; i < argc; i++) av[ac++] = argv[i];
-    if (one_of(tool, " basename dirname expr cat more cksum ") && ac > 1 && !strcmp(av[1], "--")) memmove(av + 1, av + 2, (--ac - 1) * sizeof *av);
+    if (one_of(tool, " true false ")) ac = 1;   // POSIX: whatever the arguments
+    while (!strcmp(tool, "cat") && ac > 1 && av[1][0] == '-' && av[1][1] == 'u' && strspn(av[1] + 1, "u") == strlen(av[1] + 1)) memmove(av + 1, av + 2, (--ac - 1) * sizeof *av);   // -u: everything is written at once anyway
+    if (one_of(tool, " basename dirname expr cat more ") && ac > 1 && !strcmp(av[1], "--")) memmove(av + 1, av + 2, (--ac - 1) * sizeof *av);
     int joined = 0; const struct take *t = 0;
     for (int i = 0; i < (int)(sizeof takes / sizeof *takes); i++) if (!strcmp(tool, takes[i].name)) t = takes + i;
     if (t) {
