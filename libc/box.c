@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-only
+/* SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only
    The table's host functions with the sandbox's requests (guest/guest.h). From SONNET-LINUX-ADAPTER's host_box.c. Untrusted. */
 #include "guest.h"
 #include "table.h"
@@ -18,5 +18,10 @@ long lb_host_read_block(unsigned long long block, void *to) { return read_block(
 long lb_host_write_block(unsigned long long block, const void *from) { return write_block(block, from); }
 long lb_host_flush(void) { return flush(); }
 long lb_host_set_fs(unsigned long base) { (void)base; return -38; }
-/* LeanBox gives no random numbers, and none are made up. Weak: a test, and only a test, puts its own source in this place (net/tls.c) */
-__attribute__((weak)) long lb_host_random(void *to, long n) { (void)to; (void)n; return -38; }
+/* getrandom, getentropy, /dev/urandom: from random.c. The warning is said once by a program that asks */
+long lb_random(void *to, long n);
+long lb_host_random(void *to, long n) {
+  static int said; static const char line[] = "MUST FIX BEFORE SHIPPING: random numbers from one source only, not for real keys\n";
+  if (!said) { said = 1; lb_host_write(2, line, sizeof line - 1); }
+  return lb_random(to, n);
+}

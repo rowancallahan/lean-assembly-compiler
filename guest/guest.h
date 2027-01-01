@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-only
+/* SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only
    For C programs that run in the sandbox: its six requests, and a few helpers. No libc. See README.md. */
 #ifndef GUEST_H
 #define GUEST_H

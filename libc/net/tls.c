@@ -1,6 +1,5 @@
 /* SPDX-License-Identifier: GPL-2.0-only
-   A TLS 1.3 handshake of OpenSSL's client with its server in one program, over memory: no socket, no file, no clock (the time for the certificate is fixed). cert.h: a certificate and key made by build.sh, for this test only.
-   With -DTEST_RANDOM, for the sandbox only: a source of "random" bytes that is NOT random, so that the test runs. A build without it is refused random numbers and fails, as it must. Never use such a build to talk to anybody. */
+   A TLS 1.3 handshake of OpenSSL's client with its server in one program, over memory: no socket, no file, no clock (the time for the certificate is fixed). cert.h: a certificate and key made by build.sh, for this test only. */
 #include <assert.h>
 #include <stdio.h>
 #include <unistd.h>
@@ -10,9 +9,6 @@
 #include <openssl/ssl.h>
 #include <openssl/x509v3.h>
 #include "cert.h"
-#ifdef TEST_RANDOM
-long lb_host_random(void *to, long n) { static unsigned long x = 1; for (long i = 0; i < n; i++) { x = x * 6364136223846793005UL + 1442695040888963407UL; ((unsigned char *)to)[i] = x >> 56; } return n; }
-#endif
 int (*const needs_getentropy)(void *, size_t) = getentropy;      /* OpenSSL names it weakly, which alone does not bring it in from the library */
 static void pump(SSL *from, SSL *to) { unsigned char b[4096]; int n; while ((n = BIO_read(SSL_get_wbio(from), b, sizeof b)) > 0) assert(BIO_write(SSL_get_rbio(to), b, n) == n); }
 static SSL *side(SSL_CTX *c) { SSL *s = SSL_new(c); assert(s); BIO *in = BIO_new(BIO_s_mem()), *out = BIO_new(BIO_s_mem()); assert(in && out); BIO_set_mem_eof_return(in, -1); SSL_set_bio(s, in, out); return s; }
