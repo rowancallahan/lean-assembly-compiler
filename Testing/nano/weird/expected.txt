@@ -109,7 +109,7 @@ wildcard       SAME         nano [(0, '02')]
 somevar        SAME         nano [(0, '09')]
 constvar       SAME         nano [(0, '01')]
 u8arg          nano refuses nano -
-u8add          nano refuses nano -
+u8add          SAME         nano [(0, "'-'")]
 u32            nano refuses nano -
 indent         SAME         nano [(0, '01')]
 semicol        both refuse  nano -  Lean: : unexpected token ';'; expected command

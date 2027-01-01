@@ -32,5 +32,5 @@ def m (x : List UInt8) : List UInt8 := h 300 x 0 []
 P
 ./nr "$B2" cap.lean cap.bin 1024 2> /dev/null
 got=$( (./nr cap.bin big out 1900 2>&1 || true) | sed -n 's/.*a0 = \(-\?[0-9]*\).*/\1/p'); echo "300 MB of output asked for, 1900 MB of work: status $got"; test "$got" = -1
-# a text that is refused: the compiler reports success
-printf 'hello world' > junk.lean; ./nr "$B2" junk.lean junk.bin 1024 2>&1 | sed 's/, [0-9]* instr.*//'; test ! -s junk.bin
+# a text that is refused: exit 4, a word, and no code
+printf 'hello world' > junk.lean; r=0; ./nr "$B2" junk.lean junk.bin 1024 2> junk.err || r=$?; sed 's/, [0-9]* instr.*//' junk.err; test $r = 4; grep -q refused junk.err; test ! -s junk.bin
