@@ -1,0 +1,42 @@
+<!-- SPDX-License-Identifier: GPL-2.0-only -->
+# `made` without nano's lexer and parser
+
+**Idea.** Start the compiler at the program tree `p` of the text, not at the text.
+
+## The tree is already proved to be the text's
+`pOf src = some p` (nano's reference reader) is what our `sem` proofs get, in the kernel, for all six texts. By definition it gives `ParsesProgram ts p` and `numOkP p`. So nothing has to be believed about how the tree came from the text.
+
+Run natively (not proved), for **all six**: `serialize p` = the words of the compiler's own parser, and the translator on `serialize p` gives exactly the bytes of `NAME.x86`.
+
+## 1. Is there a lemma in nano that takes `p`?
+Not for the whole result. The lower ones take `p`: `gen_HDM`, `host_ok`, `out_le`, `dbStage`. Those above take the text:
+
+| to restate with `p` and `a = serialize p` | file | about |
+|---|---|--:|
+| `genOKG_x86` | `Testing/x86/X86K/XTop.lean` | 65 lines |
+| `run_ok`, `run_room` | `Nano/Main/TopOn.lean` | 65 lines |
+| `run_cap`, `C_outcome_g` | `Nano/Main/CleanStop.lean` | 55 lines |
+
+In them `mC src` becomes `C.g41 c (serialize p)` and `gen src` becomes `C.e126 [] (serialize p)`. `LinearK p` is needed; today it comes from the ownership stage `o41`, but it is a check on the tree (`OwnSpec.progOk`) with the slot kinds given, which the kernel does in seconds. The kinds are found by a search outside.
+This is not done or tried. These are Apache-2.0 files: an adapted copy belongs in nano (a new commit to pin), not in this branch.
+
+## 2. Measured in the kernel (seconds, peak GB; about 2.1 GB is Lean itself)
+| stage | words | boxgates | boxtables |
+|---|--:|--:|--:|
+| tree: `progOk`, `serialize` | 1, 2.1 | 2, 2.2 | 3, 2.4 |
+| generator `e70` | 5, 2.9 | 50, 10.2 | killed above 13.5 |
+| `e72` (can be replaced by a plain `all`) | 3, 2.5 | 23, 6.7 | not run |
+| translator `e124` (tree form) | 8, 3.0 | 41, 6.7 | 59, 8.3 |
+| `o41`, no longer needed | 23, 6.2 | killed above 13.5 | killed |
+
+So: `words` takes about 17 s and 3 GB instead of 85 s and 6.2 GB; **`boxgates` fits** (the stages only: no theorem yet). `boxtables` and larger stop at the generator `e70`.
+For them `e70` needs a tree copy as the parser has (`gen_sparse.py` on `Nano/Codegen/Gen.lean`; effort not looked at). `e124` grows by about 0.5 GB per 1000 bytes of code: by that (extrapolated) `fat` is at the limit and `show`, `sys` need the translator cut into pieces too.
+
+## 3. Proposal to SANDBOX: `Programs.made`
+    made : ∀ k < 6, ∃ p, pOf (src k) = some p ∧ LinearK p ∧ (src k).length ≤ 2 ^ 20 ∧ C.e126 [] (serialize p) ≠ [] ∧
+      comp k = ⟨C.e126 [] (serialize p), 1, fun inp => [.alloc (spaceC (src k) inp)]⟩
+and `code/Calls86.lean` uses the restated `C_outcome` in place of `C_outcome_release_x86K`. `sem` stays.
+What it says less: not that `compileNanoX86` gives these bytes, but that the code is nano's generator and translator on the tree of the text. The safety theorems use only what the code does.
+
+## Choice
+Tree way: `boxgates` now fits, and no tree copy of lexer, parser or ownership stage; but ~200 lines in nano and a changed `made`. Lexer way: `made` stays, but lexer, `o41` and the generator all need tree copies before `boxgates` fits. I would take the tree way.
