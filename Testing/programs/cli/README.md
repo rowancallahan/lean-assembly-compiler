@@ -64,7 +64,7 @@ Each of them equals the real program in the fuzzing (`tsort` and `diff`: as righ
 | `uniq` | `-c -d -u` | full | stdin only, no `-f -s` |
 | `uudecode` | | **partial**: gives back every input of `uuencode`, both formats | writes to stdout; what it does with damaged files is only fuzzed on good ones |
 | `uuencode` | `-m` | full | stdin only, the mode is always 644 |
-| `wc` | `-l -w -c -m` | full | stdin only, `-m` is `-c` |
+| `wc` | `-l -w -c -m`, `FILE ..` | full | `-m` is `-c`; a word is any run without white space (the GNU one wants a visible character); no total line if only one of several files can be read |
 
 For all: options come before the operands, `--` ends them; if an option is given twice the last one counts; numbers from 2^40 on count as 2^40; `-` is a file name for stdin only where files are read. **Done by the launcher, not proved:** file operands for the tools that read stdin only (`asa cut expand fold head iconv nl od sort strings tail tsort unexpand uniq uudecode uuencode`: the files are their stdin; `fold` runs once for each); a file that cannot be read is named on stderr, the others go on (status 1; 2 for `grep cmp diff sort awk patch`); a status other than 0 with nothing written gets one line on stderr; a first `--` of `basename dirname expr cat more` is dropped. A tool that must say why it stopped has `-- status: reason`: its last byte is the status and the byte before it says 1 if the output is a reason, which the launcher then writes to stderr, or 0; both bytes are part of the theorem; so far only `awk` uses it.
 

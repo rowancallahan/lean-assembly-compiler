@@ -138,8 +138,8 @@ def path(): return "".join(R.choices(R.choice(["/a", "/ab.", "/"]), k=R.randint(
 def _(): return [path()] + ([word() if R.random() < .3 else path()[-R.randint(1, 3):]] if R.random() < .6 else []) + ["x"] * (R.random() < .05), [], b""
 @tool("dirname", lambda a, f: ["dirname", "--"] + a)
 def _(): return [path()] if R.random() < .97 else [], [], b""
-@tool("wc")
-def _(): return bad(some("-l", "-w", "-c", "-m", "-lw", "-wc")), [], data([bytes(range(256)), b"ab \n", b"a \t\v\f\r\n\0"])
+@tool("wc", lambda a, f: ["python3", os.path.join(H, "wcmodel.py")] + a + f)
+def _(): return bad(some("-l", "-w", "-c", "-m", "-lw", "-wc"), ("-Q",)) + ["-"] * (R.random() < .1), [data([bytes(range(256)), b"ab \n", b"a \t\v\f\r\n\0\1\200"]) for _ in range(R.choice([0, 0, 1, 1, 2, 3]))], data([bytes(range(256)), b"ab \n", b"a \t\v\f\r\n\0"])
 @tool("head")
 def _(): return bad(R.choice([[], val("-n", count()), val("-c", count())])), [], data()
 @tool("tail")
