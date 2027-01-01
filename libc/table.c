@@ -236,6 +236,15 @@ static long tidy(const char *p, char *to) {
   }
   to[n] = 0; return 0;
 }
+/* is path a name of blocks, or of a text in them? then what access() says: it is there, and the right to it is the typed one. 1: not such a name */
+static long block_access(const char *path, long mode) {
+  u64 first, count; int text, r = blocks_named(path, 0, &first, &count, &text), w = blocks_named(path, 1, &first, &count, &text);
+  if (!r && !w) return 1;
+  int may_read = r, may_write = w;
+  if (r && !text) { long i = 0; while (i < S.nread && !(first >= S.read[i].first && first - S.read[i].first < S.read[i].count)) i++; may_read = i < S.nread; }
+  if (w && !text) { long i = 0; while (i < S.nwrite && !(first >= S.write[i].first && first - S.write[i].first < S.write[i].count)) i++; may_write = i < S.nwrite; }
+  return ((mode & 4) && !may_read) || ((mode & 2) && !may_write) || (mode & 1) ? -EACCES : 0;
+}
 static long find(int dirfd, const char *path, struct node *out) { const char *p; long r = from_dir(dirfd, path, &p); return r ? r : lookup(p, out); }
 /* nobody else runs: a read or a write that would wait would wait for ever. It is said, and refused */
 static long pipe_read(struct open *o, u8 *to, long n) {
@@ -435,12 +444,24 @@ long lb_answer(long number, long a, long b, long c, long d, long e, long f) {
   case 204: if (b < 8) return -EINVAL; zero((void *)c, 8); *(u8 *)c = 1; return 8;              /* sched_getaffinity: one processor */
   case 82: case 83: case 84: case 87: case 263: return -EROFS;                                  /* rename, mkdir, rmdir, unlink, unlinkat */
   case 22: case 293: return do_pipe((int *)a);                                                   /* pipe, pipe2 */
+  case 7: case 271: {                                                                          /* poll, ppoll: files never keep anybody waiting; a pipe may */
+    struct { int fd; short events, revents; } *f = (void *)a; long ready = 0;
+    for (long i = 0; i < b; i++) {
+      struct open *o = f[i].fd < 0 ? 0 : get(f[i].fd); f[i].revents = 0; if (f[i].fd < 0) continue;
+      if (!o) f[i].revents = 0x20;                                                                /* POLLNVAL */
+      else { f[i].revents = f[i].events & 5;                                                       /* POLLIN, POLLOUT */
+        if (o->kind == PIPE_OUT && pipes[o->at].taken == pipes[o->at].put) { f[i].revents &= ~1; if (!ends(o->at, PIPE_IN)) f[i].revents |= 0x10; }      /* POLLHUP */ }
+      if (f[i].revents) ready++;
+    }
+    long forever = number == 7 ? (int)c < 0 : !c;
+    if (!ready && b && forever) { say("table: waiting for what only this program could bring, call ", number); return -EAGAIN; }
+    return ready; }
   case 25: return -ENOMEM;                                                                      /* mremap: a C library then copies */
   case 13: case 14: return 0;                                                                   /* rt_sigaction, rt_sigprocmask: no signal ever comes */
   case 205: lb_tp = a; return 0;                                                                /* set_thread_area, only from a rebuilt C library */
-  case 269: case 439: { struct node n; long r = find(a, (char *)b, &n); return r ? r : c & 2 ? -EROFS : 0; }   /* faccessat */
+  case 269: case 439: { long k = block_access((char *)b, c); if (k <= 0) return k; struct node n; long r = find(a, (char *)b, &n); return r ? r : c & 2 ? -EROFS : 0; }   /* faccessat */
   case 89: { struct node n; long r = lookup((char *)a, &n); return r ? r : -EINVAL; }             /* readlink: there are no links */
-  case 21: { struct node n; long r = find(-100, (char *)a, &n); return r ? r : b & 2 ? -EROFS : 0; }   /* access */
+  case 21: { long k = block_access((char *)a, b); if (k <= 0) return k; struct node n; long r = find(-100, (char *)a, &n); return r ? r : b & 2 ? -EROFS : 0; }   /* access */
   case 10: return c & 4 ? -EACCES : 0;                                                          /* mprotect: a pretence, nothing becomes read only */
   case 158: return a == 0x1002 ? lb_host_set_fs(b) : -EINVAL;                                      /* arch_prctl: ARCH_SET_FS */
   case 218: case 39: case 186: return 1;                                                        /* set_tid_address, getpid, gettid */
