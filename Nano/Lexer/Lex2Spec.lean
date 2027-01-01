@@ -37,7 +37,7 @@ def opTable : List (List UInt8 × UInt64) :=
    ([58, 61], 9), ([58, 58], 86), ([43, 43], 87), ([61, 62], 19), ([61, 61], 23), ([195, 151], 16), ([60, 124], 52), ([124, 62], 53), ([36, 32], 52),
    ([62, 61], 61), ([60, 61], 62), ([33, 61], 63), ([38, 38], 64), ([124, 124], 65), ([226, 134, 166], 71), ([206, 187], 73),
    ([226, 137, 165], 77), ([226, 137, 164], 78), ([226, 137, 160], 79), ([226, 136, 167], 80), ([226, 136, 168], 81), ([194, 172], 82), ([61, 126], 84),
-   ([64, 38], 67), ([40], 6), ([41], 7), ([58], 8), ([43], 10), ([45], 11), ([42], 12), ([59], 13), ([44], 15),
+   ([64, 38], 67), ([35, 91], 162), ([93, 33, 61], 166), ([93, 33, 33], 167), ([93, 33], 163), ([93, 63], 164), ([40], 6), ([41], 7), ([58], 8), ([43], 10), ([45], 11), ([42], 12), ([59], 13), ([44], 15),
    ([124], 18), ([60], 20), ([91], 30), ([93], 31), ([47], 24), ([37], 25), ([62], 60), ([33], 66), ([46], 55), ([61], 83), ([123], 100), ([125], 101),
    ([226, 159, 168], 102), ([226, 159, 169], 103), ([32, 46], 108)]
 
@@ -57,6 +57,8 @@ def kwTable : List (List UInt8 × UInt64) :=
    ([76, 105, 115, 116], 37),
    ([85, 73, 110, 116, 56], 38),
    ([85, 73, 110, 116, 51, 50], 96),
+   ([65, 114, 114, 97, 121], 97),
+   ([66, 121, 116, 101, 65, 114, 114, 97, 121], 98),
    ([108, 101, 110, 39], 39),
    ([114, 100], 40),
    ([108, 101, 110], 41),
@@ -260,6 +262,12 @@ def charNum (l : List UInt8) : Option (List UInt64 × List UInt8) :=
 3 bytes or with a digit may stand right before `%`.  Testing/nano/v2self/fuzz/wordtok.py checks this against Lean's own table -/
 def pctW (w : List UInt8) : Bool := decide (3 < w.length) && !w.any isD
 
+/-- words behind which a `[` is a list also without a space: `if` `then` `else` `match` `with` -/
+def noIdx : List (List UInt8) := [[105, 102], [116, 104, 101, 110], [101, 108, 115, 101], [109, 97, 116, 99, 104], [119, 105, 116, 104]]
+/-- `get` and `set` may end with a `!` -/
+def bang : List (List UInt8) := [[103, 101, 116], [115, 101, 116]]
+/-- a `[` that touches the token in front is an index, 165 -/
+def idx (l : List UInt8) : List UInt64 × List UInt8 := if l.head? = some 91 then ([165], l.tail) else ([], l)
 /-- one lexing step: emitted words and the rest of the input.  A doc comment's text begins directly after its opener (Lean 4.37, Parser/Term.lean,
 `docCommentOpen`; Lean 4.35 skipped comments there first), but Lean's whitespace after the opener must still be free of errors -/
 def step : List UInt8 → Option (List UInt64 × List UInt8)
@@ -278,12 +286,14 @@ def step : List UInt8 → Option (List UInt64 × List UInt8)
         if declNext 1 t then some ([], t) else none
     else if c == 34 then (text r.length r).map fun (w, t) => (88 :: w, t)
     else if c == 39 then charNum r
+    else if (c == 41 || c == 93) && r.head? == some 91 then some ([if c = 41 then 7 else 31, 165], r.tail)
     else match opTable.find? (fun e => e.1.isPrefixOf (c :: r)) with
       | some (s, k) => some ([k], (c :: r).drop s.length)
       | none =>
         let w := (c :: r).takeWhile isW
         let rest := (c :: r).dropWhile isW
         if isD c then
+          if rest.head? = some 91 then none else
           (if w.all isD ∧ numN w < 2 ^ 64 then some (5 :: le8 (numVal w), rest)
            else if numLit w then some (5 :: le8 (numV w), rest) else none)
         else if isW c then
@@ -292,10 +302,13 @@ def step : List UInt8 → Option (List UInt64 × List UInt8)
           | some k => (scopeLine k rest).map fun (n, e) => (scopeTok (k != 2) n, e)
           | none =>
             if dropKw.contains w then (if declNext 0 rest then some ([], rest) else none)
+            else if rest.head? == some 33 && bang.contains w && ((rest.tail.head?.map fun b => !isW b && b != 33 && b != 63 && b != 61 && b != 91).getD true) then
+              some (14 :: (w.flatMap fun b => [1, b.toUInt64]) ++ [1, 33, 0], rest.tail)
             else if rest.head? == some 33 || (rest.head? == some 37 && pctW w) then none   -- `a!` is one name in Lean (`!` may end a name)
-            else some ((match kwTable.lookup w with
+            else let (ix, rest) := if noIdx.contains w then ([], rest) else idx rest
+              some ((match kwTable.lookup w with
                    | some k => [k]
-                   | none => 14 :: (w.flatMap fun b => [1, b.toUInt64]) ++ [0]), rest)
+                   | none => 14 :: (w.flatMap fun b => [1, b.toUInt64]) ++ [0]) ++ ix, rest)
         else none
 
 inductive Lexes : List UInt8 → List UInt64 → Prop

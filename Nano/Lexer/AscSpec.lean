@@ -33,6 +33,9 @@ def IDW : List UInt64 := [14, 1, 64, 1, 51, 1, 50, 0]
 /-- `def @32 ( a : UInt32 ) : UInt32 := a` -/
 def IDDEFW : List UInt64 := [1, 14, 1, 64, 1, 51, 1, 50, 0, 6, 14, 1, 97, 0, 8, 96, 7, 8, 96, 9, 14, 1, 97, 0]
 
+/-- `@a`, `@w`, `@y`, `@z`: the identities of `Array UInt64`, `Array UInt32`, `Array UInt8`, `ByteArray` -/
+def arrI : List (List UInt64 × List UInt64) := [([97, 3], [14, 1, 64, 1, 97, 0]), ([97, 96], [14, 1, 64, 1, 119, 0]), ([97, 38], [14, 1, 64, 1, 121, 0]), ([98], [14, 1, 64, 1, 122, 0])]
+def arrDef (t i : List UInt64) : List UInt64 := [1] ++ i ++ [6, 14, 1, 97, 0, 8] ++ t ++ [7, 8] ++ t ++ [9, 14, 1, 97, 0]
 /-- a token that starts with `x`, then `: UInt64` or `: Nat`, then the token `z`: the first token, the identity of the type and the tokens after `z` -/
 def ascHead (x z : UInt64) (r : List UInt64) : Option (List UInt64 × List UInt64 × List UInt64) :=
   match splitTok r with
@@ -40,7 +43,8 @@ def ascHead (x z : UInt64) (r : List UInt64) : Option (List UInt64 × List UInt6
     if n.head? = some x ∧ r1.take 3 = [8, 3, z] then some (n, IDN, r1.drop 3)
     else if n.head? = some x ∧ r1.take 3 = [8, 38, z] then some (n, IDB, r1.drop 3)
     else if n.head? = some x ∧ r1.take 3 = [8, 96, z] then some (n, IDW, r1.drop 3)
-    else if n.head? = some x ∧ r1.take 3 = [8, 35, z] then some (n, IDK, r1.drop 3) else none
+    else if n.head? = some x ∧ r1.take 3 = [8, 35, z] then some (n, IDK, r1.drop 3)
+    else if n.head? = some x then (arrI.find? fun (t, _) => ([8] ++ t ++ [z]).isPrefixOf r1).map fun (t, i) => (n, i, r1.drop (t.length + 2)) else none
   | none => none
 
 /-- an ascription after the token `a`: `let` name `: UInt64 :=`, or `(` number `: UInt64 )`; the same with `Nat` -/
@@ -77,10 +81,11 @@ def dsA (ts : List UInt64) : Option (List UInt64) :=
   let c := noAsc IDB (ts.length + 1) ts
   let w := noAsc IDW (ts.length + 1) ts
   let b := noAsc IDK (ts.length + 1) ts
-  if a && b && c && w then some ts
+  let ar := arrI.filter fun (_, i) => !noAsc i (ts.length + 1) ts
+  if a && b && c && w && ar.isEmpty then some ts
   else
     let p := if DotSpec.OPT.isPrefixOf ts then DotSpec.OPT else []
-    let q := p ++ (if a then [] else IDDEF) ++ (if b then [] else IDDEFK) ++ (if c then [] else IDDEFB) ++ (if w then [] else IDDEFW)
+    let q := p ++ (if a then [] else IDDEF) ++ (if b then [] else IDDEFK) ++ (if c then [] else IDDEFB) ++ (if w then [] else IDDEFW) ++ ar.flatMap fun (t, i) => arrDef t i
     (asc (ts.length + 1) (ts.drop p.length) []).bind fun o => if (q ++ o).length < 2 ^ 24 then some (q ++ o) else none
 
 end AscSpec

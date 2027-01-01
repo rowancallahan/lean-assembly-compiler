@@ -102,7 +102,9 @@ def sep (k : UInt64) : List W → W
   | a :: r => a ++ [k] ++ sep k r
 
 /-- the plain types are one type for this stage -/
-def norm (c : Nat) : Nat := if c = 2 ∨ c = 3 ∨ c = 4 then 1 else c
+def norm (c : Nat) : Nat := if c = 2 ∨ c = 3 ∨ c = 4 ∨ 1000000 ≤ c then 1 else c
+/-- the array types: the codes from 1000000 on -/
+def arrT : List (W × W) := AscSpec.arrI
 /-- the `let`s that split `cur` into the fields: the first, then the rest -/
 def splits : Nat → W → List Fld → W
   | _, _, [] => []
@@ -115,11 +117,11 @@ def row (ss : List S) (c : Nat) : Option S := if c < 5 then none else ss[c - 5]?
 /-- the value of constructor `i` of an enum -/
 def ctrW (i : Nat) : W := [6] ++ AscSpec.IDN ++ [6, 5] ++ LexSpec.le8 i ++ [7, 7]
 /-- the type words, the value of variable `n` and the splitting of variable `n`, for a type code -/
-def tyW (ss : List S) (c : Nat) : W := match row ss c with | some s => s.type | none => if c = 2 then [36] else if c = 3 then [37, 38] else if c = 4 then [35] else [3]
+def tyW (ss : List S) (c : Nat) : W := match row ss c with | some s => s.type | none => if 1000000 ≤ c then ((arrT[c - 1000000]?).map (·.1)).getD [] else if c = 2 then [36] else if c = 3 then [37, 38] else if c = 4 then [35] else [3]
 def valW (ss : List S) (c : Nat) (n : W) : W := match row ss c with | some s => sub n s.val | none => n
 /-- a value of type `c` whose numbers are all 0, from the type's words: `( @ ( 0 ) )` for `UInt64`, `( & ( 0 ) )` for `Nat`, `,` for `×`.  EACH 0 HAS ITS DECLARED TYPE: without a type at the `let` the parser takes a field's
 type from this value.  `Buf` and `List UInt8` have no such value: nothing stands there, and the parser refuses the program -/
-def zeroW (ss : List S) (c : Nat) : W := (tyW ss c).flatMap fun w =>
+def zeroW (ss : List S) (c : Nat) : W := if (tyW ss c).any (fun w => w == 97 || w == 98) then [] else (tyW ss c).flatMap fun w =>
   if w = 3 then ctrW 0 else if w = 35 then [6] ++ AscSpec.IDK ++ [6, 5] ++ LexSpec.le8 0 ++ [7, 7] else if w = 16 then [15] else if w = 6 then [6] else if w = 7 then [7] else []
 def splitW (ss : List S) (c : Nat) (n : W) : W := match row ss c with | some s => sub n s.split | none => []
 
@@ -335,7 +337,7 @@ def close : List Fr → St → Option St
 def isOp (k : UInt64) : Bool := (10 ≤ k && k ≤ 12) || k == 22 || k == 24 || k == 25 || (26 ≤ k && k ≤ 29)
 /-- how many arguments a primitive has -/
 def prim (k : UInt64) : Option Nat :=
-  if k = 43 then some 0 else if k = 39 ∨ k = 41 ∨ k = 44 ∨ k = 129 ∨ k = 130 ∨ k = 131 ∨ k = 132 ∨ k = 133 then some 1 else if k = 46 then some 3
+  if k = 43 ∨ k = 141 ∨ k = 146 then some 0 else if k ∈ [138, 139, 144, 145, 148, 149] then some 1 else if k = 136 ∨ k = 140 ∨ k = 150 then some 3 else if k ∈ [135, 137, 142, 143, 147] then some 2 else if k = 39 ∨ k = 41 ∨ k = 44 ∨ k = 129 ∨ k = 130 ∨ k = 131 ∨ k = 132 ∨ k = 133 then some 1 else if k = 46 then some 3
   else if (40 ≤ k ∧ k ≤ 47) ∨ k = 134 then some 2 else none
 
 /-- the identity defs on `UInt64`, `Nat`, `Buf` and `List UInt8` (no Lean names) -/
@@ -360,7 +362,7 @@ refused, except in an argument of a call: Lean postpones it, and a later `p.x < 
 def wrap (ss : List S) (l : Nat) (c : Nat) : Bool := c == 4 || (l == 1 && (norm c == 1 || isE ss c))
 /-- the words before a value of a field of type `c` -/
 def opn (c : Nat) (b : Bool) : W :=
-  if b then (if c = 2 then [6] ++ BID ++ [6] else if c = 3 then [6] ++ LID ++ [6, 5, 0, 0, 0, 0, 0, 0, 0, 0, 15] else if c = 4 then [6] ++ NID ++ [6] else [6] ++ UID ++ [6]) else []
+  if b then (if 1000000 ≤ c then [6] ++ ((arrT[c - 1000000]?).map (·.2)).getD [] ++ [6] else if c = 2 then [6] ++ BID ++ [6] else if c = 3 then [6] ++ LID ++ [6, 5, 0, 0, 0, 0, 0, 0, 0, 0, 15] else if c = 4 then [6] ++ NID ++ [6] else [6] ++ UID ++ [6]) else []
 def shut (b : Bool) : W := if b then [7, 7] else []
 
 /-- the identity on the type `c`, `@:T`, for `Option T` `@: T`; its def is written where the type is declared (`top`) -/
@@ -542,7 +544,7 @@ def plainTy : Nat → W → W × W
   | _, [] => ([], [])
   | d, k :: r =>
     if k = 7 ∧ d = 0 then ([], k :: r)
-    else if k = 3 ∨ k = 4 ∨ k = 6 ∨ k = 7 ∨ k = 16 ∨ (35 ≤ k ∧ k ≤ 38) ∨ k = 96 then
+    else if k = 3 ∨ k = 4 ∨ k = 6 ∨ k = 7 ∨ k = 16 ∨ (35 ≤ k ∧ k ≤ 38) ∨ k = 96 ∨ k = 97 ∨ k = 98 then
       let (w, r') := plainTy (if k = 6 then d + 1 else if k = 7 then d - 1 else d) r
       (k :: w, r')
     else ([], k :: r)
@@ -617,6 +619,10 @@ def fldTy (ss : List S) : W → Option (Nat × W)
   | 36 :: r => some (2, r)
   | 37 :: 38 :: r => some (3, r)
   | 4 :: r => some (3, r)
+  | 98 :: r => some (1000003, r)
+  | 97 :: 3 :: r => some (1000000, r)
+  | 97 :: 96 :: r => some (1000001, r)
+  | 97 :: 38 :: r => some (1000002, r)
   | ts => named ss ts
 
 /-- the fields `x : T` of a declaration.  A field may not have the name of an earlier
@@ -727,7 +733,7 @@ def tyDs (ts : W) : Option W :=
   let r := if DotSpec.OPT.isPrefixOf ts then ts.drop DotSpec.OPT.length else ts
   ((top (r.length + 1) s0 [] r).map ((if s0 = [] then [] else tdef s0 5 r) ++ ·)).bind fun o =>
     let has (n : W) (d : W) : W := if occurs n (o.length + 1) o then d else []
-    let o' := (if occurs UID (ts.length + 1) ts then [] else has UID AscSpec.IDDEF) ++ (if occurs NID (ts.length + 1) ts then [] else has NID AscSpec.IDDEFK) ++ has BID BDEF ++ has LID LDEF ++ o
+    let o' := (if occurs UID (ts.length + 1) ts then [] else has UID AscSpec.IDDEF) ++ (if occurs NID (ts.length + 1) ts then [] else has NID AscSpec.IDDEFK) ++ has BID BDEF ++ has LID LDEF ++ (arrT.flatMap fun (t, i) => if occurs i (ts.length + 1) ts then [] else has i (AscSpec.arrDef t i)) ++ o
     if o'.length < 2 ^ 24 then some o' else none
 
 end TypSpec

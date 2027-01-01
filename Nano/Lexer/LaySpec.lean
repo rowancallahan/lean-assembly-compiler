@@ -288,7 +288,7 @@ def word (x : List UInt8) (i j : Nat) (s : St) : St :=
   else if w = [119, 105, 116, 104] then withTok s c
   else if w = [119, 104, 101, 114, 101] then { tok s false false c with pk := 3 }
   else if w = [85, 73, 110, 116, 56] then tok s true true c
-  else if w = [79, 112, 116, 105, 111, 110] then { nameTok s c with pk := 4 }
+  else if w = [79, 112, 116, 105, 111, 110] ∨ w = [65, 114, 114, 97, 121] then { nameTok s c with pk := 4 }
   else nameTok s c
 
 /-- the scan from byte `i`: accepted, and the offsets of the NL body starts from `i` on -/
@@ -344,6 +344,9 @@ def go : Nat → List UInt8 → Nat → St → Bool × List Nat
       else if closeW x i != 0 then
         go f x (i + closeW x i) { tok s false true (s.col + 1) with depth := s.depth - 1, ps := popTo s.depth s.ps }
       else if c == 44 then go f x (i + 1) (comma s)
+      else if c == 91 && s.adj && s.pk == 1 then go f x (i + 1) (opTok s 0 (s.col + 1))  -- an index `a[i]!`: it must touch the array
+      else if c == 35 && byte x (i + 1) == 91 then con (nlR s false).isSome i (go f x (i + 2) (tok (nl s false) true false (s.col + 2)))
+      else if c == 93 && byte x (i + 1) == 33 then go f x (i + 2) (tok s false true (s.col + 2))
       else if c == 91 then con (nlR s false).isSome i (go f x (i + 1) (tok (nl s false) true false (s.col + 1)))
       else if c == 93 then go f x (i + 1) (tok s false true (s.col + 1))
       else if c == 59 then
@@ -354,6 +357,7 @@ def go : Nat → List UInt8 → Nat → St → Bool × List Nat
       else if c == 46 then go f x (i + 1) (dotTok s (afterDot (x.getD (i + 1) 0) (x.getD (i + 2) 0)) (i != 0 && byte x (i - 1) == 32) (i != 0 && LexSpec.isW (x.getD (i - 1) 0)))
       else if LexSpec.isW (x.getD i 0) then
         let j := wordEnd x.length x i
+        let j := if byte x j == 33 && LexSpec.bang.contains ((x.drop i).take (j - i)) then j + 1 else j
         con (nlW x i j s).isSome i (go f x j (word x i j (nlS x i j s)))
       else go f x (i + 1) (opTok s 0 (s.col + cw c))
     else (s.ok, [])

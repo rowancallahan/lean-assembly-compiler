@@ -55,6 +55,8 @@ def ev : Nd → Bool
   | .bin op a b => isShift op || ev a || ev b
   | .ite _ a b t e => ev a || ev b || ev t || ev e
   | .letE .. => true
+  | .pair [.pair [.pair [.pair [.prim 7 _]]]] => true
+  | .pair [.pair [.pair [a]]] => ev a
   | .pair cs | .call _ cs | .prim _ cs => evs cs
   | .loop z s => ev z || ev s
   | .cont e => ev e
