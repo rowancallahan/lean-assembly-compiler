@@ -102,7 +102,7 @@ structure Gate (r r' : Real) : Prop where
   still : Wants (cpuOf r.cpu) → r'.disks = r.disks
 /-- the question to `enter` of ring.S: the context in the window, the page tables at their real address -/
 def Question (a b : Nat) (c : Cpu) : Prop := (c.reg 1 = UInt64.ofNat (Code.W + a)) ∧ (c.reg 2 = UInt64.ofNat (Code.W + b) + B.add) ∧ (a + 1024 ≤ Code.OWN) ∧ (b + 16384 ≤ Code.OWN)
-/-- **so are the two entries of ring.S**: at BOSS `enter`, which lets a process run (`Back`), at BOSS + 16 `begin`, which leaves our memory alone -/
+/-- **so are the two entries of ring.S**: at BOSS `enter`, which lets a process run (`Back`), at BOSS + 16 `begin`, which leaves our memory alone. **How to read the memory:** the real one, but without the five bits that the processor sets in BOSS by itself (`busy`, and four times `accessed`: `State` in proofs/Rounds.lean); with them `Boxed` would be false at the first program. -/
 structure Enter (s s' : X86KState) : Prop where
   comes : Comes s s'
   done : ∀ (a b : Nat), Question a b (cpuOf s) → ∃ (m9 : Sys.Mem), Back a b (cpuOf s) (cpuOf s') m9
@@ -490,7 +490,7 @@ theorem loop_typed (hP : Programs P src comp C) (aw : Away C) (box : Boxed (Boot
     · rcases Classical.em (Sys.phase t' = 3) with q | q
       · exact .inl ⟨.inr ⟨c', I', t', H', Sys.round_waits b H.rounds (.inl f3) R q⟩, within_part b g0 f (.more u f3 R) H'⟩
       · exact .inr ⟨ne, c', ⟨_, _, _, _, .more u f3 R, q, H'⟩, I'⟩
-/-- **what is assumed of the start**: the bytes of the base lie at START, those of nano's programs where the table says, its memory is there; register 12 leads from an address here to the real one, 6, 13, 14 and 7 have the tables of the firmware, the gate and CopyMem; and `Boxed`: a process keeps to its box -/
+/-- **what is assumed of the start**: the bytes of the base lie at START, those of nano's programs where the table says, its memory is there; register 12 leads from an address here to the real one, 6, 13, 14 and 7 have the tables of the firmware, the gate and CopyMem; and `Boxed`: a process keeps to its box. **How to read the memory:** the real one, but without the five bits that the processor sets in BOSS by itself (`busy`, and four times `accessed`: `State` in proofs/Rounds.lean); with them `Boxed` would be false at the first program. -/
 structure Loaded (src : Nat → List UInt8) (comp : Nat → CompiledA) (s : X86KState) : Prop where
   room : Room s
   first : pcOf s = UInt64.ofNat _root_.Code.START
@@ -523,7 +523,7 @@ theorem never_until {s : X86KState} (A : Loaded src comp s) (d : Disks) (n : Nat
     rcases u with u | ⟨rfl, s0, b, e0, w⟩
     · exact .inr ⟨m, h1, ⟨⟨l', c', u, I'⟩, kept_touched k0 t⟩, bf⟩
     · subst e0; exact Until.join h1 bf (loop_ok A.programs A.away A.box b (n - m) (fun j => p (m + j)) c' (by show Between _ (p m).disks _; rw [e]; exact w) I' h4 fun j hj => hp (m + j) (by omega))
-/-- **The sandbox's base, byte for byte, on Kraken's x86-64.** `p`: any run of `n` steps from its first instruction on, whatever the firmware answers and whatever the processes do. In each of its states: each block of each disk is as it was at the start, or that disk itself allows to write it (`Sys.Allowed`: its first block says `SANDBOX DISK`, its table of limits allows the block, the block lies behind partition 1); and the machine has done nothing that it must not (`Alive`) -/
+/-- **The sandbox's base, byte for byte, on Kraken's x86-64.** `p`: any run of `n` steps from its first instruction on, whatever the firmware answers and whatever the processes do. In each of its states: each block of each disk is as it was at the start, or that disk itself allows to write it (`Sys.Allowed`: its first block says `SANDBOX DISK`, its table of limits allows the block, the block lies behind partition 1); and the machine has done nothing that it must not (`Alive`). **How to read the memory:** the real one, but without the five bits that the processor sets in BOSS by itself (`busy`, and four times `accessed`: `State` in proofs/Rounds.lean); with them `Boxed` would be false at the first program. -/
 theorem kraken_never {s : X86KState} (A : Loaded src comp s) (d : Disks) (n : Nat) (p : Nat → Real) (e0 : p 0 = ⟨s, d⟩) (hp : Path n p) (k : Nat) (hk : k ≤ n) : (Alive (S := allowed d) True (p k)) ∧ (Kept d (p k).disks) := by
   rcases never_until A d n p e0 hp with w | ⟨m, h1, ⟨st, kept⟩, before⟩
   · exact w k hk
