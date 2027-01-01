@@ -193,29 +193,32 @@ theorem room_of {machine : Machine} {s : machine.State} {call : Call} {code inpu
 
 /-! ## there is room for every size that fits -/
 
-/-- one layout: the return address at the start of RAM, then the code, the input, the output and (8-aligned) the work block -/
-def layout (input : List UInt8) (codeLength outputLength workLength : Nat) : UInt64 × Call :=
+/-- one layout: the return address `shift` bytes (at most 4) behind the start of RAM, 8 bytes behind that start the code, the input, the output and (8-aligned) the work block -/
+def layoutAt (shift : Nat) (input : List UInt8) (codeLength outputLength workLength : Nat) : UInt64 × Call :=
   let pc := 0x80000008
   let ia := pc + codeLength
   let oa := ia + input.length
   let wa := (oa + outputLength + 7) / 8 * 8
-  (UInt64.ofNat pc, ⟨UInt64.ofNat 0x80000000, UInt64.ofNat ia, input.length, UInt64.ofNat wa, workLength,
+  (UInt64.ofNat pc, ⟨UInt64.ofNat (0x80000000 + shift), UInt64.ofNat ia, input.length, UInt64.ofNat wa, workLength,
     UInt64.ofNat oa, outputLength⟩)
+
+/-- the return address at the start of RAM -/
+abbrev layout := layoutAt 0
 
 /-- the sizes fit into `ram` bytes (8 for the return address, at most 7 to align the work block) -/
 def Fits (ram : Nat) (code input : List UInt8) (outputLength workLength : Nat) : Prop :=
   8 + code.length + input.length + outputLength + 7 + workLength ≤ ram
 
-theorem layout_room {machine : Machine} {code input : List UInt8} {outputLength workLength : Nat}
-    (start : machine.ramStart = 0x80000000) (stop : machine.ramEnd ≤ 2 ^ 63) (small : input.length ≤ maxInput) (align : machine.returnAlignment ∣ 4)
+theorem layoutAt_room {machine : Machine} {shift : Nat} (near : shift ≤ 4) {code input : List UInt8} {outputLength workLength : Nat}
+    (start : machine.ramStart = 0x80000000) (stop : machine.ramEnd ≤ 2 ^ 63) (small : input.length ≤ maxInput) (align : machine.returnAlignment ∣ 0x80000000 + shift)
     (fit : Fits (machine.ramEnd - machine.ramStart) code input outputLength workLength) :
-    Room machine (layout input code.length outputLength workLength).1
-      (layout input code.length outputLength workLength).2 code input := by
+    Room machine (layoutAt shift input code.length outputLength workLength).1
+      (layoutAt shift input code.length outputLength workLength).2 code input := by
   unfold Fits at fit
   have n : ∀ a : Nat, a ≤ machine.ramEnd → (UInt64.ofNat a).toNat = a := fun a h => by
     rw [UInt64.toNat_ofNat']; omega
   have h1 : 0x80000008 + code.length + input.length + outputLength + 7 + workLength ≤ machine.ramEnd := by omega
-  have e0 : (UInt64.ofNat 0x80000000).toNat = 0x80000000 := n _ (by omega)
+  have e0 : (UInt64.ofNat (0x80000000 + shift)).toNat = 0x80000000 + shift := n _ (by omega)
   have e1 : (UInt64.ofNat 0x80000008).toNat = 0x80000008 := n _ (by omega)
   have e2 : (UInt64.ofNat (0x80000008 + code.length)).toNat = 0x80000008 + code.length := n _ (by omega)
   have e3 : (UInt64.ofNat (0x80000008 + code.length + input.length)).toNat = 0x80000008 + code.length + input.length :=
@@ -223,31 +226,43 @@ theorem layout_room {machine : Machine} {code input : List UInt8} {outputLength 
   have e4 : (UInt64.ofNat ((0x80000008 + code.length + input.length + outputLength + 7) / 8 * 8)).toNat
       = (0x80000008 + code.length + input.length + outputLength + 7) / 8 * 8 := n _ (by omega)
   constructor
-  all_goals try simp only [layout, Call.blocks, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp,
+  all_goals try simp only [layoutAt, Call.blocks, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp,
     forall_eq, List.pairwise_cons, Apart, Outside, e0, e1, e2, e3, e4, start, List.Pairwise.nil, and_true]
   all_goals first
     | exact small
-    | exact Nat.mod_eq_zero_of_dvd (Nat.dvd_trans align (by decide))
+    | exact Nat.mod_eq_zero_of_dvd align
     | omega
     | (refine ⟨?_, ?_, ?_⟩ <;> omega)
     | (refine ⟨?_, ?_, ?_, ?_⟩ <;> omega)
     | (refine ⟨⟨?_, ?_, ?_⟩, ⟨?_, ?_⟩, ?_, ?_⟩ <;> first | omega | (intro _ h; cases h))
 
+theorem layout_room {machine : Machine} {code input : List UInt8} {outputLength workLength : Nat}
+    (start : machine.ramStart = 0x80000000) (stop : machine.ramEnd ≤ 2 ^ 63) (small : input.length ≤ maxInput) (align : machine.returnAlignment ∣ 4)
+    (fit : Fits (machine.ramEnd - machine.ramStart) code input outputLength workLength) :
+    Room machine (layout input code.length outputLength workLength).1
+      (layout input code.length outputLength workLength).2 code input :=
+  layoutAt_room (by decide) start stop small (Nat.dvd_trans align (by decide)) fit
+
 /-- the four bytes at the return address are in no block of the call -/
 def Free (pc : UInt64) (call : Call) (codeLength : Nat) : Prop := ∀ block ∈ call.blocks pc codeLength, Apart (call.returnAddress, 4) block
 
-theorem layout_free {machine : Machine} {code input : List UInt8} {outputLength workLength : Nat}
+theorem layoutAt_free {machine : Machine} {shift : Nat} (near : shift ≤ 4) {code input : List UInt8} {outputLength workLength : Nat}
     (start : machine.ramStart = 0x80000000) (stop : machine.ramEnd ≤ 2 ^ 63) (fit : Fits (machine.ramEnd - machine.ramStart) code input outputLength workLength) :
-    Free (layout input code.length outputLength workLength).1 (layout input code.length outputLength workLength).2 code.length := by
+    Free (layoutAt shift input code.length outputLength workLength).1 (layoutAt shift input code.length outputLength workLength).2 code.length := by
   unfold Fits at fit
   have n : ∀ a : Nat, a ≤ machine.ramEnd → (UInt64.ofNat a).toNat = a := fun a h => by rw [UInt64.toNat_ofNat']; omega
-  have e0 : (UInt64.ofNat 0x80000000).toNat = 0x80000000 := n _ (by omega)
+  have e0 : (UInt64.ofNat (0x80000000 + shift)).toNat = 0x80000000 + shift := n _ (by omega)
   have e1 : (UInt64.ofNat 0x80000008).toNat = 0x80000008 := n _ (by omega)
   have e2 : (UInt64.ofNat (0x80000008 + code.length)).toNat = 0x80000008 + code.length := n _ (by omega)
   have e3 : (UInt64.ofNat (0x80000008 + code.length + input.length)).toNat = 0x80000008 + code.length + input.length := n _ (by omega)
   have e4 : (UInt64.ofNat ((0x80000008 + code.length + input.length + outputLength + 7) / 8 * 8)).toNat = (0x80000008 + code.length + input.length + outputLength + 7) / 8 * 8 := n _ (by omega)
-  simp only [Free, layout, Call.blocks, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq, Apart, e0, e1, e2, e3, e4]
+  simp only [Free, layoutAt, Call.blocks, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq, Apart, e0, e1, e2, e3, e4]
   omega
+
+theorem layout_free {machine : Machine} {code input : List UInt8} {outputLength workLength : Nat}
+    (start : machine.ramStart = 0x80000000) (stop : machine.ramEnd ≤ 2 ^ 63) (fit : Fits (machine.ramEnd - machine.ramStart) code input outputLength workLength) :
+    Free (layout input code.length outputLength workLength).1 (layout input code.length outputLength workLength).2 code.length :=
+  layoutAt_free (by decide) start stop fit
 
 /-- `t` is the correct start `s` with the bytes `ins` at the return address -/
 theorem returns_of {M : Machine} (hr : M.ramEnd ≤ 2 ^ 63) {s t : M.State} {call : Call} {code input ins : List UInt8} (h : StartCorrect M s call code input)

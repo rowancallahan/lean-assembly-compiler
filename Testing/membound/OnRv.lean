@@ -61,12 +61,32 @@ theorem compileC_small_other_refused : ¬ SmallSaysOther riscv (fun _ _ => True)
     ¬ SmallSaysOther riscv (fun _ _ => True) (fun _ _ => True) compileC outputFlag ∧ ¬ SmallSaysOther riscv (fun _ _ => True) (fun _ _ => True) compileC 0xFFFFFFFFFFFFFFFF :=
   ⟨small_other_refused compileC_small (by decide), small_other_refused compileC_small (by decide), small_other_refused compileC_small (by decide)⟩
 
+/-- **the copy program runs for a caller with compressed instructions**: on every input, from a correct start whose return address is 2 mod 4, it arrives there with its answer -/
+theorem compileC_returns_two (input : List UInt8) (h : input.length ≤ maxInput) :
+    ∃ compiled, compileC ⟨copyProgram.text.toUTF8.toList⟩ = some compiled ∧
+    ∃ (s finish : riscv.State) (call : Call), StartCorrect riscv s call compiled.code input ∧ call.returnAddress.toNat % 4 = 2 ∧
+      readMemory (riscv.observe s) call.returnAddress 4 = some [1, 0, 1, 0] ∧ RunsTo riscv call.returnAddress s finish ∧
+      (riscv.observe finish).register riscv.mapping.status = 0 ∧ readMemory (riscv.observe finish) call.outputAddress input.length = some input := by
+  have hp : copyProgram ∈ named := List.mem_cons_self ..
+  have g := rv_gives _ hp
+  have compiles := compiled_of rv_gives _ hp
+  refine ⟨_, compiles, ?_⟩
+  have m : maxInput = 2 ^ 20 := rfl
+  obtain ⟨s, call, hs, here, two, ho, hw⟩ := StartWitness.riscv_return_two (mC copyProgram.text.toUTF8.toList) input input.length (memoryRoom input.length) h
+    (by have := g.2; unfold StartWitness.Fits memoryRoom; omega)
+  obtain ⟨finish, run, ok, out, -⟩ := C_correctLO (α := { l : List UInt8 // l.length ≤ maxInput }) (β := List UInt8)
+    ⟨copyProgram.text.toUTF8.toList⟩ _ (fun a => copyProgram.meaning a.val) Subtype.val id ⟨input, h⟩ s call compiles
+    (fun a => named_mean _ hp a.val a.property) hs (Nat.le_of_eq ho.symm)
+    (by rw [hw]; simpa [memoryNeeded, peak, inUse] using named_space _ hp input h)
+  exact ⟨s, finish, call, hs, two, here, run, ok, out⟩
+
 theorem compileC_wrong_refused : Refused compileC := wrong_refused _
 
 #print axioms compileC_serves
 #print axioms compileC_ends
 #print axioms compileC_right_must_say_0
 #print axioms compileC_wrong_refused
+#print axioms compileC_returns_two
 #print axioms compileC_correct_serves
 #print axioms compileC_long
 #print axioms compileC_other_refused

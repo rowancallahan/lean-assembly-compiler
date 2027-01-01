@@ -9,8 +9,9 @@ Every machine theorem says "for every state with `StartCorrect` (and `LoaderMaps
 | same | `*_start_exists` | for every code, input (≤ `maxInput`), output length and work length that fit the RAM window there is one |
 | `EndRv.lean` | `rv_premises`, `rv_headline_applies` | the premises of `JointCloseRV.nano_theorem_rv` that speak of the state can be met for every accepted text whose sizes fit |
 | `EndRv.lean` | `ex1_runs` | a program compiled by nano (`ex1`, input [5]) runs on a built state and leaves its output. **One hypothesis, `hy`**: the parser's run, checked natively only |
+| `Riscv.lean` | `riscv_return_two`, `riscv_odd_refused` | one whose return address is 2 mod 4, with two-byte instructions there (the whole run: `compileC_returns_two`, `../membound/OnRv.lean`); none returns to an odd address |
 | `EndX86.lean` | `copy_runs` | no hypothesis: the hand-written copy program on x86-64, every input, with a `nop` at the return address |
-| same | `*_return_exists`, `*_return_nop` | for every four bytes there is one with them **at the return address**; one with an instruction (`nop`) there |
+| `Riscv.lean`, `X86.lean`, `Arm.lean` | `*_return_exists`, `*_return_nop` | for every four bytes there is one with them **at the return address**; one with an instruction (`nop`) there |
 
 `Room` is the clauses of `StartCorrect` that do not mention the state.
 

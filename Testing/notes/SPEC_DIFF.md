@@ -69,7 +69,7 @@ The start condition now asks only that the return address lies in none of the ca
 +      KeptRegisters machine startState finishState ∧ machine.configured finishState
 ```
 
-In the four statements, the one word `RunsTo` stands for three lines: it ran, it is at the return address, it cannot go on. (The lines with `status` are section 5.)
+In the four statements, the one word `RunsTo` stands for the first two of the three old lines, and makes the second stricter: it ran, and it is at the return address **for the first time**. The third, "it cannot go on", is gone without replacement. (The lines with `status` are section 5.)
 
 ```diff
 # Spec/Alloc.lean
@@ -91,7 +91,7 @@ Comment only. The two `Weak` statements keep their old wording: they are weaker 
 
 ## 2. The alignment of the return address (F1)
 
-Each machine states which return addresses its callers can have: every address on x86-64, multiples of 4 on ARM and RISC-V (as until now).
+Each machine states which return addresses its callers can have: every address on x86-64, multiples of 2 on RISC-V (its instructions may be two bytes long; the model has them switched on), multiples of 4 on ARM (as until now). The owner, 2027-01-01, on RISC-V: "yes multiple of 2".
 
 ```diff
 # Spec/Top.lean
@@ -118,11 +118,12 @@ Each machine states which return addresses its callers can have: every address o
 
 ```diff
 # Spec/RiscvMachine.lean
-+  returnAlignment := 4
++  returnAlignment := 2
 ```
 
-* Can be met: `x86_start_odd` (a correct start on x86-64 that returns to an odd address).
-* No conclusion changes, so there is nothing to plant. On x86-64 the theorem now covers more callers.
+* Can be met: `x86_start_odd` (a correct start on x86-64 that returns to an odd address); `riscv_return_two` (one on RISC-V whose return address is 2 mod 4, with two-byte instructions there); `compileC_returns_two` (the whole run of the copy program from such a start, on every input).
+* Planted: `riscv_odd_refused` (on RISC-V an odd return address is still no correct start).
+* No conclusion changes. On x86-64 and RISC-V the theorems now cover more callers.
 
 ## 3. Too little work memory, or an output that does not fit its block
 
@@ -301,6 +302,8 @@ The line above as Lean prints it, compared by every gate. It protects only the l
 
 The owner, 2027-01-01: "yes a right answer must report success if it is able to do it with no issues". Until now a right answer could come with any number except the one for out of memory: with -34, say, or with the 1 that the compiler gave for an empty output. Now the status of a right answer is 0, also when the output is empty.
 
+**Status 0 alone does not say that a program was compiled.** The theorems speak only of programs that the compiler accepts. A compiler that refuses a program ends with status 0 and length 0, so its caller must look at the length too (or at exit code 4 of the test runner).
+
 The lines stand in section 1, in `CompileCorrect` and `CompileCorrectLoaded`: `status ≠ oomFlag` became `status = 0`, with the comment (6). The two `Weak` statements keep the old words and follow from the new ones.
 
 ```diff
@@ -322,7 +325,7 @@ The lines stand in section 1, in `CompileCorrect` and `CompileCorrectLoaded`: `s
 
 * Can be met: `compileC_ends`, `compileNano_ends`, `compileNanoX86_ends` (section 4) say `status = 0`.
 * Planted: `compileC_right_must_say_0`, `compileNano_right_must_say_0`, `compileNanoX86_right_must_say_0`: "the right output with -34", "with -12" and "with 1" are false.
-* A consequence outside Spec: a compiler that refuses a program ends with status 0 and length 0. The runners for tests say `nano: program refused` there and exit with 4.
+* Outside Spec: for a refused program the runners for tests say `nano: program refused` and exit with 4.
 
 ## 6. The headline files
 

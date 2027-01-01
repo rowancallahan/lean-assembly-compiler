@@ -225,13 +225,13 @@ theorem rv_addi {K : LayW} {C : List J} {s0 : Proven.St} {pc : Nat} {st : CallPr
   exact ⟨t', Top.step_of_retires hr, rel_of hl hR'⟩
 
 theorem rv_ret {K : LayW} {C : List J} {s0 : Proven.St} {pc : Nat} {st : CallProbe.St} {s : Proven.St} (hl : rvTarget.lay K C)
-    (hR : rvTarget.Rel K C s0 (pc, st) s) (hC : C[pc]? = some (.jalr 0 1)) (h4 : (st.x 1).toNat % 4 = 0) :
+    (hR : rvTarget.Rel K C s0 (pc, st) s) (hC : C[pc]? = some (.jalr 0 1)) (h2 : (st.x 1).toNat % 2 = 0) :
     ∃ s', riscv.step s = some s' ∧ (rvTarget.M.observe s').programCounter = st.x 1 ∧ (∀ r, (rvTarget.M.observe s').register r = (rvTarget.M.observe s).register r) ∧
       (rvTarget.M.observe s').memory = (rvTarget.M.observe s).memory ∧ rvTarget.M.configured s' := by
   have hW := relW_of hl hR
   have hWc : (rvLay K C).W[pc]? = some (_root_.C.g2 _root_.C.g_103 0 0 (UInt64.ofNat 1) 0).toNat := by
     simp [hC, encJX, encJ]
-  obtain ⟨t', v, hN⟩ := sim_ret hl hW (a := 1) (by omega) hWc (by omega)
+  obtain ⟨t', v, hN⟩ := sim_ret hl hW (a := 1) (by omega) hWc h2
   refine ⟨t', Top.step_of_retires hN.ret, ?_, ?_, ?_, hN.cfg⟩
   · show ((t'.regs.get? .PC).map UInt64.ofBitVec).getD 0 = st.x 1
     rw [hN.pc]; rfl
