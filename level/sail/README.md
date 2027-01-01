@@ -14,14 +14,15 @@ sail-x86 is a large model of the processor, written from Intel's manual by someb
 | `trap_refused`, `refused_delivered` (`Refuse.lean`) | If `Level.lean` says that the gate is refused with a fault, it is the same fault with the same code in the model. And this fault is then delivered in its turn: where `Level.lean` sends it. So `int n` with a closed gate comes up as fault 13 |
 | `both_up`, `both_refused` (`BothUp.lean`) | From ring 3 in the machine of `../Example.lean`: `int 128` comes up at 0x4800; `int 13` as fault 13 at 0x40D0. So these theorems are not empty either |
 | `cr3_forgets`, `cr4_forgets` (`Cr3.lean`) | `mov cr3` leaves no old page entry that could be used; switching PGE off in cr4 takes out the global ones too |
-| `first_known` (`Clean.lean`) | **Our first instructions in their order**: `mov cr4` with PGE off, `mov cr0`, `mov cr3`, and whatever lies between, if it leaves no global entry. Then no old page entry is left that could be used, whatever tables the firmware had |
+| `first_known` (`Clean.lean`) | **Our first instructions in their order**: `mov cr4` with PGE off, `mov cr0`, `mov cr3`, and whatever lies between, if it leaves no global entry and comes to the next of the three. Then no old page entry is left that could be used, whatever tables the firmware had |
 | `keeps_translate` (`Clean.lean`) | As long as PGE is off, no address that goes through any page tables whatever makes a global entry |
 | `cr0_agrees`, `cr3_agrees`, `cr4_agrees`, `wrmsr_agrees`, `lldt_agrees` (`Sets.lean`) | If `Level.lean` says that the instruction goes to a new state, so it is in the model. `wrmsr`: for EFER and SYSENTER_CS. After `mov` to cr0, cr3 or cr4 six flags may be anything in the model; `Level.lean` leaves them as they were. Our code does not look at them before it loads new ones |
 | `ltr_agrees` (`Busy.lean`) | The same for `ltr`, on Intel and AMD: the task state is loaded, and its line in the table is marked as busy |
 | `seg_agrees` (`Load.lean`) | The same for `mov` to ds, es, fs, gs |
+| `both_cr0`, `both_cr3`, `both_cr4`, `both_efer`, `both_sysenter`, `both_lldt`, `both_ltr`, `both_seg`, `both_first` (`First.lean`) | There are such machines for each of the theorems above: that of `../Example.lean`, with the three `mov` to control registers in its memory, which the model fetches from there. For `first_known` PGE is still on before |
 | `iret_goes` (`Iret.lean`) | The same step, said in the words of the model alone |
 
-**Only where `Level.lean` says "it goes":** for the instructions of the start and the segment loads, its faults are not compared; our code makes none. No example machine is shown for these theorems yet, as `both_go` does for `iretq`.
+**Only where `Level.lean` says "it goes":** for the instructions of the start and the segment loads, its faults are not compared; our code makes none.
 
 **Not compared:** `lgdt`, `lidt`, `mov dr7`, `cli`, `hlt`; `iretq` that goes to ring 0, 1 or 2 (our code never does that), and all cases of which `Level.lean` says nothing (`unsaid`).
 
@@ -39,6 +40,7 @@ sail-x86 is a large model of the processor, written from Intel's manual by someb
 | `Start.lean`, `Clean.lean`, `Sets.lean` | the switches, and the cache behind them |
 | `Task.lean`, `Busy.lean` | `ltr` in the model; the same in `Level.lean` |
 | `Load.lean` | `mov` to a data segment, in both |
+| `First.lean` | one byte of code is fetched; examples for the start and the segments |
 | `Bridge.lean`, `Faults.lean`, `Both.lean` | the same machine in both; the step; the faults; examples |
 
 ## What is assumed
@@ -63,7 +65,9 @@ Two more, from the trap. `Level.lean` let a trap put its numbers on a page that 
 
 A fourth, from `ltr`: `Level.lean` did not ask whether ring 0 may write the line that `ltr` marks. Now it does (`writable`), and that our start gives such a page is proved (`act_task`).
 
+**A theorem that said almost nothing.** `first_known` asked, in its first form, that the code between the three instructions does its work whatever lies in the cache behind `mov cr4`, and did not tell it what is in cr4 then. No real code can do that: its next byte could come from anywhere. All checks were green. The search for an example machine has shown it; now the code between may count on what the model guarantees: the new number is in the register, and the cache holds nothing that was not there before.
+
 One thing for the manual: in 3A, 7.14.1, its text says that a gate to a segment that is not 64-bit gives fault 13 with the number of the *gate*; `Level.lean` and the model give that of the *segment*. It cannot come with `Good` tables. A third model, compared with real processors, says the segment too (`../RATTLE.md`).
 
 ## Run it
-`check.sh OUT`. About eight minutes. It builds the model from commit 95fb41a02 of this repository (branch `keep_round1_deps-sailx86`), for our version of Lean, and then our files.
+`check.sh OUT`. About ten minutes. It builds the model from commit 95fb41a02 of this repository (branch `keep_round1_deps-sailx86`), for our version of Lean, and then our files.

@@ -161,12 +161,12 @@ theorem Only.clean {c : Register} {v u : St} (o : Only c v u) (hc : c = .CR0 ∨
   · exact p.nx
   · exact p.mode
   · exact p.free
-/-- **our first instructions, in their order**: `mov cr4, rax`, `mov cr0, rax`, `mov cr3, rax`, and between them `m1` and `m2`, whatever they are, if they only leave the machine clean (`Keeps`) and bring it to the next of the three. Then no old page entry is left that could be used: what the processor knows is what the new tables say, whatever stands there. Before, in the firmware's machine, either PGE was on, or the firmware has left no global entry -/
+/-- **our first instructions, in their order**: `mov cr4, rax`, `mov cr0, rax`, `mov cr3, rax`, and between them `m1` and `m2`, whatever they are, if they only leave the machine clean (`Keeps`) and bring it to the next of the three. What they may count on: the register now holds the number; `mov cr4` has taken entries out of the cache and put none in, `mov cr0` has left it alone; no other register has changed but flags. Then no old page entry is left that could be used: what the processor knows is what the new tables say, whatever stands there. Before, in the firmware's machine, either PGE was on, or the firmware has left no global entry -/
 theorem first_known (pfx : Prefixes) (h1 : pfx.has_lock = false) (h2 : pfx.rex_r = 0#1) (h3 : pfx.rex_b = 0#1) (m1 m2 : SailM Unit) (k1 : Keeps m1) (k2 : Keeps m2) (x3 : BitVec 64) (small : x3.toNat < 2 ^ 39) (P Q : St → Prop) (p : Plain s)
     (before : BitVec.access (s.regs .CR4) 7 = 1#1 ∨ NoGlobal (s.regs .ptc))
     (a4 : At 0xE0 0x24 P s)
-    (a0 : ∀ v u, P v → Only .CR4 v u → Runs m1 (fun _ w => At 0xC0 0x80010035 Q w) (fun _ _ => False) u)
-    (a3 : ∀ v u, Q v → Only .CR0 v u → Runs m2 (fun _ w => At 0xD8 x3 (fun _ => True) w) (fun _ _ => False) u) :
+    (a0 : ∀ v u, P v → Only .CR4 v u → u.regs .CR4 = 0x24 → Fewer v u → Runs m1 (fun _ w => At 0xC0 0x80010035 Q w) (fun _ _ => False) u)
+    (a3 : ∀ v u, Q v → Only .CR0 v u → u.regs .CR0 = 0x80010035 → u.regs .ptc = v.regs .ptc → Runs m2 (fun _ w => At 0xD8 x3 (fun _ => True) w) (fun _ _ => False) u) :
     Runs (do dispatch_2byte_gpr 34 pfx; m1; dispatch_2byte_gpr 34 pfx; m2; dispatch_2byte_gpr 34 pfx) (fun _ u => (u.regs .CR3 = x3) ∧ ∀ m, Known m (u.regs .ptc)) (fun _ _ => False) s := by
   have d4 : Runs (decode_mov_cr pfx) (fun a v => (a = (4, 0)) ∧ (Plain v) ∧ (gpr v 0 = 0x24) ∧ (v.regs .in_vmx_root = false) ∧ (BitVec.access (v.regs .CR4) 7 = 1#1 ∨ NoGlobal (v.regs .ptc)) ∧ ((P v) ∧ (Plain v))) (fun _ _ => False) s := by
     refine mono (decoded 0xE0 4 0 P pfx h1 h2 h3 a4.zero a4.next (by decide) (by decide)) (fun a v h => ?_) (fun _ _ h => h)
@@ -177,9 +177,9 @@ theorem first_known (pfx : Prefixes) (h1 : pfx.has_lock = false) (h2 : pfx.rex_r
     · exact .inr (c ⟨p, z, before.resolve_left (by rw [z]; decide)⟩).none
     · exact .inl (by rw [k _ (by decide) (by decide)]; exact z)
   refine (bind' _ _ _).2 (mono (cr4_clean pfx 0 0x24 (by decide) (by decide) (by decide) (by decide) (by decide) _ d4) (fun _ u h => ?_) (fun _ _ h => h))
-  obtain ⟨e4, g4, v, ⟨pv, pl⟩, o4⟩ := h
+  obtain ⟨e4, g4, v, ⟨pv, pl⟩, o4, f4⟩ := h
   have c4 : Clean u := o4.clean (.inr rfl) pl (by rw [o4.2 _ rfl (by decide) (by decide)]; exact pl.paging) (by rw [e4]; decide) g4
-  refine (bind' _ _ _).2 (mono (both (a0 v u pv o4) (k1 u c4)) (fun _ w h => ?_) (fun _ _ h => h.1))
+  refine (bind' _ _ _).2 (mono (both (a0 v u pv o4 e4 f4) (k1 u c4)) (fun _ w h => ?_) (fun _ _ h => h.1))
   obtain ⟨a, c⟩ := h
   have d0 : Runs (decode_mov_cr pfx) (fun a v => (a = (0, 0)) ∧ (Plain v) ∧ (gpr v 0 = 0x80010035) ∧ (v.regs .in_vmx_root = false) ∧ (BitVec.access (v.regs .EFER) 8 = 1#1) ∧ ((v.regs .SegCache)[1]!.seg_l = 1#1) ∧ ((Q v) ∧ (Clean v))) (fun _ _ => False) w := by
     refine mono (decoded 0xC0 0 0 Q pfx h1 h2 h3 a.zero a.next (by decide) (by decide)) (fun a' v h => ?_) (fun _ _ h => h)
@@ -189,7 +189,7 @@ theorem first_known (pfx : Prefixes) (h1 : pfx.has_lock = false) (h2 : pfx.rex_r
   obtain ⟨e0, v, ⟨qv, cv⟩, o0, same⟩ := h
   have r4 : u.regs .CR4 = v.regs .CR4 := o0.2 _ rfl (by decide) (by decide)
   have c0 : Clean u := o0.clean (.inl rfl) cv.plain (by rw [e0]; decide) (by rw [r4]; exact ⟨cv.pge, cv.plain.four, cv.plain.pcid⟩) (by rw [same]; exact cv.none)
-  refine (bind' _ _ _).2 (mono (both (a3 v u qv o0) (k2 u c0)) (fun _ w h => ?_) (fun _ _ h => h.1))
+  refine (bind' _ _ _).2 (mono (both (a3 v u qv o0 e0 same) (k2 u c0)) (fun _ w h => ?_) (fun _ _ h => h.1))
   obtain ⟨a, c⟩ := h
   refine mono (cr3_forgets pfx 0 x3 small (fun _ => True) ?_) (fun _ u h => ⟨h.1, fun m => known_empty m h.2.1⟩) (fun _ _ h => h)
   refine mono (decoded 0xD8 3 0 _ pfx h1 h2 h3 a.zero a.next (by decide) (by decide)) (fun a' v h => ?_) (fun _ _ h => h)

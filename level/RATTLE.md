@@ -7,7 +7,7 @@ github.com/anthropics/rattle (Apache-2.0), folder `x86-model`, here at commit 32
 
 | | |
 |---|---|
-| `Level.lean` and the model | **10,559 cases the same, 0 different**, on both; of the other 290 `Level.lean` says nothing |
+| `Level.lean` and the model | **10,559 cases the same, 0 different**, on both; of the other 290 `Level.lean` says nothing. In 264 of the 10,559 a program of ring 3 runs its own code: there only its ring, the flags that it cannot change, and the trap at its end are compared |
 | the start of `min.S` | goes through: `lgdt lidt wrmsr`, cr4, cr0, cr3, `ltr lldt`, dr7, ds es fs gs. `ltr` marks its line, and nothing else of our tables changes |
 | with SMEP and SMAP on | all 2,925 cases for ring 3 end as without |
 
@@ -22,9 +22,24 @@ It needs one module of the model, `X86.Proofs.Paging`, which our version of Lean
 
 ## 3. Where they disagree
 **QEMU and this model**, for the same case (numbers for Intel):
-* 9,667 times the bit RF in the flags that a fault puts on the stack: 1 on the model, as in the manual (3B, 20.3.1.1), 0 in QEMU. `Level.lean` takes these flags as they go to the stack; `armed` in `sail/Whole.lean` puts RF in.
-* 107 times EXT, bit 0 of the error code: 1 on the model. `Level.lean` has it so; QEMU was known to leave it 0.
-* 165 times something else, of which `Level.lean` has the model's side or says nothing. Among them: `iretq` to ring 0 with an empty stack segment whose ring is another one is a fault on Intel and goes on AMD; `Level.lean` says "processors differ" there, and the two runs show just that.
+* 9,667 times only the bit RF in the flags that a fault puts on the stack: 1 on the model, as in the manual (3B, 20.3.1.1), 0 in QEMU. The comparison with `Level.lean` leaves RF out; `armed` in `sail/Whole.lean` puts it in.
+* 107 times only EXT, bit 0 of the error code: 1 on the model, 0 in QEMU. **In 27 of them `Level.lean` speaks, and has the 1.** These are the only cases where it takes the model's side against QEMU. The other 80 are free code in ring 3.
+* 165 times something else. `Level.lean` takes no side in any of them: it says nothing (135); or the case is free code in ring 3, where it does not say which fault comes (18); or only RF differs, or the stack segment that an earlier case has left, which the comparison takes from the run (12).
+
+**What the 165 are**, for a try on the real machine. Our code does none of this; a program in ring 3 can do the last group.
+
+| How many | What | The model | QEMU |
+|---|---|---|---|
+| 84 | `iretq` to a code segment with L and D both 1 | fault 13 with the segment's number, in ring 0 | goes there |
+| 26 | `iretq` to ring 0, 1 or 2 with an empty stack segment of another ring (18), and the case after it (8) | Intel: fault 13; AMD goes there | goes there |
+| 5 | `iretq` to a stack segment that is not present | fault 12 | fault 11 |
+| 12 | `iretq` to an address that is not canonical | fault 13 in ring 0 | goes to ring 3, and faults there |
+| 12 | `iretq` with VIF or VIP in the flags | they are loaded | they are dropped |
+| 4 | `iretq` with RF in the flags, then `int 0x80` | RF is 0 again after one instruction | RF stays |
+| 4 | a gate whose address is not canonical | fault 13, still outside | goes there, and faults in ring 0 |
+| 18 | ring 3, nine cases, each twice: `int1`; `sysenter`; `xsetbv`; using (2) and jumping to an address that is not canonical; `lock` before `mov`; `xbegin`; a far return to a segment with L and D | trap 1; 13; 6; 13; 13; 6; 6; 13 at the `retfq` | 6; 6; 13; 14; 14; goes on; goes to its way out; goes there |
+
+For the sandbox the fourth row counts most: an `iretq` that faults in ring 0, on the way down. `Level.lean` says nothing there, and our code never loads such an address. The last row is what a program can do by itself; on both machines it comes back to our code through a trap.
 
 **sail-x86 and this model:** no difference found in a step that we have proved and these cases touch: `Level.lean` agrees with both. Our proofs about sail-x86 speak only of what `Level.lean` allows, so this is no comparison of the two. One question from the manual is answered: a gate that leads to a segment which is not 64-bit gives fault 13 with the number of the *segment*, here as in sail-x86 and `Level.lean`; the text of 3A, 7.14.1 says the gate.
 

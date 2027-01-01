@@ -97,7 +97,7 @@ theorem cr4_agrees (pfx : Prefixes) (rm : Nat) (x : BitVec 64) (d : Reads (fun v
   · refine mono d (fun a v h => ?_) (fun _ _ h => h)
     obtain ⟨h1, h2, h3, h4, _, h6, h7⟩ := h
     exact ⟨h1, h2, h3, h4, h7, h2, h6⟩
-  · obtain ⟨e, n, v, ⟨p, h⟩, o⟩ := h
+  · obtain ⟨e, n, v, ⟨p, h⟩, o, _⟩ := h
     have := cr_shows (.inr (.inr rfl)) o p.mode h
     rw [e, o.2 .CR0 rfl (by decide) (by decide), o.2 .CR3 rfl (by decide) (by decide), ← h.cr0, ← h.cr3] at this
     cases g; exact ⟨this, n⟩

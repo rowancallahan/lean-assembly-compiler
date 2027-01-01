@@ -25,10 +25,12 @@ theorem cr4_known (x : BitVec 64) (low : x.toNat < 2 ^ 11) (Q : BitVec 64 → St
   · simp only [upd1]; simp [-BitVec.getLsbD_eq_getElem, hj, c j a, show j ≠ 12 by omega, show j ≠ 13 by omega, show j ≠ 16 by omega, show j ≠ 17 by omega, show j ≠ 18 by omega, show j ≠ 21 by omega]
   · have : x.getLsbD j = false := Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le low (Nat.pow_le_pow_right (by omega) (by omega)))
     simp [-BitVec.getLsbD_eq_getElem, this]
+/-- the cache of `u` holds nothing that that of `v` did not hold -/
+def Fewer (v u : St) : Prop := ∀ e ∈ u.regs .ptc, e ∈ v.regs .ptc
 /-- **`mov cr4, x` with PGE off**, whether PGE was on before or not. If it was off, we must believe that the firmware has left no global entry -/
 theorem cr4_clean (pfx : Prefixes) (rm : Nat) (x : BitVec 64) (off : BitVec.access x 7 = 0#1) (pae : BitVec.access x 5 = 1#1) (la57 : BitVec.access x 12 = 0#1) (pcid : BitVec.access x 17 = 0#1) (low : x.toNat < 2 ^ 11) (R : St → Prop)
     (D : Runs (decode_mov_cr pfx) (fun a v => (a = (4, rm)) ∧ (Plain v) ∧ (gpr v rm = x) ∧ (v.regs .in_vmx_root = false) ∧ (BitVec.access (v.regs .CR4) 7 = 1#1 ∨ NoGlobal (v.regs .ptc)) ∧ (R v)) (fun _ _ => False) s) :
-    Runs (dispatch_2byte_gpr 34 pfx) (fun _ u => (u.regs .CR4 = x) ∧ (NoGlobal (u.regs .ptc)) ∧ (∃ v, (R v) ∧ (Only .CR4 v u))) (fun _ _ => False) s := by
+    Runs (dispatch_2byte_gpr 34 pfx) (fun _ u => (u.regs .CR4 = x) ∧ (NoGlobal (u.regs .ptc)) ∧ (∃ v, (R v) ∧ (Only .CR4 v u) ∧ (Fewer v u))) (fun _ _ => False) s := by
   unfold dispatch_2byte_gpr
   simp (config := { decide := true }) only [bind', ite_true, ite_false, Bool.false_eq_true]
   refine mono D (fun a v ha => ?_) (fun _ _ h => h)
@@ -38,19 +40,20 @@ theorem cr4_clean (pfx : Prefixes) (rm : Nat) (x : BitVec 64) (off : BitVec.acce
   simp [bind', ite', p.vmx, vmx_prepare_cr_write, read_system_gpr, p.mode, read_gpr, cr_reserved_mask, long, gx]
   refine cr4_known x low _ _ fun k hk => ?_
   simp [hk, zeros, p.long, p.paging, p.four, p.pcid, pae, la57, pcid, off, vmx_cr_fixed_check, root, bind', ite', ptc_sel_linear, p.ept, ptc_cur_vpid, p.vmx, ptc_invalidate, ptc_cur_pcid, ptc_invalidate_pcid]
-  have fin (c : List ptc_entry) (hc : NoGlobal c) : Runs (finish_system_register_move ()) (fun _ u => (u.regs .CR4 = x) ∧ (NoGlobal (u.regs .ptc)) ∧ (∃ v, (R v) ∧ (Only .CR4 v u))) (fun _ _ => False) ((v.set .ptc c).set .CR4 x) := by
-    refine finish _ _ fun u hm hr => ⟨?_, ?_, v, rv, hm, fun r h1 h2 h3 => ?_⟩
+  have fin (c : List ptc_entry) (hc : NoGlobal c) (few : ∀ e ∈ c, e ∈ v.regs .ptc) : Runs (finish_system_register_move ()) (fun _ u => (u.regs .CR4 = x) ∧ (NoGlobal (u.regs .ptc)) ∧ (∃ v, (R v) ∧ (Only .CR4 v u) ∧ (Fewer v u))) (fun _ _ => False) ((v.set .ptc c).set .CR4 x) := by
+    refine finish _ _ fun u hm hr => ⟨?_, ?_, v, rv, ⟨hm, fun r h1 h2 h3 => ?_⟩, ?_⟩
     · rw [hr _ rfl]; simp
     · rw [hr _ rfl, other _ _ _ (by decide), same]; exact hc
     · rw [hr r h1, other _ _ _ (Ne.symm h2), other _ _ _ (Ne.symm h3)]
+    · intro e h; rw [hr _ rfl, other _ _ _ (by decide), same] at h; exact few e h
   have self : v.set .ptc (v.regs .ptc) = v := v.set_self _
   split
   · rename_i h
     have g : NoGlobal (v.regs .ptc) := on.resolve_left (by rw [← h]; decide)
     split
-    · exact fin _ (remove_keeps _ g)
-    · have := fin _ g; rwa [self] at this
-  · exact fin _ fun e h l => absurd l (none_left _ e h)
+    · exact fin _ (remove_keeps _ g) fun e h => ((removed _ _ _).1 h).1
+    · have := fin _ g fun _ h => h; rwa [self] at this
+  · exact fin _ (fun e h l => absurd l (none_left _ e h)) fun e h => ((removed _ _ _).1 h).1
 set_option maxHeartbeats 4000000 in
 /-- **`mov cr0, x`** with paging on before and after, in 64-bit mode: nothing else changes but flags that say nothing -/
 theorem cr0_sets (pfx : Prefixes) (rm : Nat) (x : BitVec 64) (pg : BitVec.access x 31 = 1#1) (pe : BitVec.access x 0 = 1#1) (nw : BitVec.access x 29 = 0#1 ∨ BitVec.access x 30 = 1#1) (hx : (x &&& 0xE005003F#64) ||| 0x10#64 = x) (hi : x &&& 0xFFFFFFFF00000000#64 = 0#64) (R : St → Prop)
