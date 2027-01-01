@@ -18,7 +18,4 @@ long lb_host_read_block(unsigned long long block, void *to) { return read_block(
 long lb_host_write_block(unsigned long long block, const void *from) { return write_block(block, from); }
 long lb_host_flush(void) { return flush(); }
 long lb_host_set_fs(unsigned long base) { (void)base; return -38; }
-long lb_host_random(void *to, long n) {
-  for (long i = 0; i < n; i++) { unsigned long long r; unsigned char ok; __asm__ volatile("rdrand %0; setc %1" : "=r"(r), "=qm"(ok) : : "cc"); if (!ok) return -11; ((unsigned char *)to)[i] = (unsigned char)r; }
-  return n;
-}
+long lb_host_random(void *to, long n) { (void)to; (void)n; return -38; }      /* LeanBox gives no random numbers, and none are made up */

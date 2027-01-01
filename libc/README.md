@@ -16,7 +16,7 @@ Needs what the top README names (`../nano`, Lean, QEMU, OVMF, mtools, mingw), an
 At `$ ` type `r:2 count main.c`: `main.c: 8 lines`.
 
 * `leanbox-cc` is used like `cc` (`-c`, `-o`, `-I`, `-D`, `.o`, `.a`). A folder of C files: `libc/leanbox-cc -o NAME dir/*.c`. NAME: at most 8 letters. The only library is musl.
-* Names: files and folders of partition 2 (`r:2`), read only; long names work; capitals and small letters are the same (ASCII). A short name with a letter that is not ASCII shows as its bytes. `/r0`: the text in the first space of `r:`, up to a byte 0; standard input is this if the space is no FAT32 volume. `/wN`: write a text into the Nth space of `w:`. `/block/N`: one block.
+* Names: files and folders of partition 2 (`r:2`), read only; long names work; capitals and small letters are the same (ASCII). A short name with a letter that is not ASCII shows as its bytes. `/r0`: the text in the first space of `r:`, up to a byte 0; standard input is this if the space is no FAT32 volume. `/wN`: write a text into the Nth space of `w:`. `/block/N`: one block. No clock and no random numbers (`libc/NETWORK.md`).
 * A request that the table does not know prints its number and gets "no such call".
 
 ## What runs (`libc/test.py OUT DIR`, 20 s: the same sources on Linux give the right answers)

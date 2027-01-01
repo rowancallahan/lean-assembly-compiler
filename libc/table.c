@@ -16,7 +16,7 @@ _Static_assert(sizeof(struct stat) == 144, "as Linux on x86-64");
 static struct table_setup S;
 static struct open opens[NFD]; static struct open *fds[NFD];
 #define PAGES (1L << 16)                          /* of at most 256 MiB for mmap */
-static int told_no_clock; static u32 mask = 022; static long brk_used; static u8 page_used[PAGES];
+static int told_no_clock, told_no_random; static u32 mask = 022; static long brk_used; static u8 page_used[PAGES];
 static struct { u32 spc, reserved, data, clusters, root; int ready; } V;
 static u8 fat_block[512], data_block[512], copy_buf[4096]; static u64 fat_tag, data_tag;
 
@@ -323,7 +323,7 @@ static long do_munmap(long at, long len) {                           /* the page
 }
 
 void lb_table_init(const struct table_setup *s) {
-  S = *s; brk_used = 0; cwd[0] = 0; told_no_clock = 0; lb_tp = 0; zero(page_used, sizeof page_used); V.ready = 0; fat_tag = data_tag = 0;
+  S = *s; brk_used = 0; cwd[0] = 0; told_no_clock = 0; told_no_random = 0; lb_tp = 0; zero(page_used, sizeof page_used); V.ready = 0; fat_tag = data_tag = 0;
   for (int d = 0; d < NFD; d++) { fds[d] = 0; opens[d].refs = 0; }
   for (int d = 0; d < 3; d++) { zero(&opens[d], sizeof opens[d]); opens[d].refs = 1; opens[d].kind = d + IN; opens[d].n.ino = 1; fds[d] = &opens[d]; }
   opens[0].n = (struct node){ S.in, 0, S.in_size, 0, 98 }; if (!S.in) { must(!S.in_size); if (S.nread) opens[0].n.ino = 97; }      /* the text of /r0: its length is not known */
@@ -418,7 +418,8 @@ long lb_answer(long number, long a, long b, long c, long d, long e, long f) {
   case 102: case 104: case 107: case 108: return 0;                                             /* getuid .. getegid */
   case 302: if (a || c || b != 3) return -EPERM; if (d) ((long *)d)[0] = ((long *)d)[1] = 1 << 20; return 0;   /* prlimit64: the stack's size */
   case 267: { struct node n; long r = find(a, (char *)b, &n); return r ? r : -EINVAL; }          /* readlinkat */
-  case 318: return lb_host_random((void *)a, b);                                                   /* getrandom */
+  case 318: {                                                                                   /* getrandom: where the host has none, said once and refused */
+    long r = lb_host_random((void *)a, b); if (r == -ENOSYS && !told_no_random) { say("table: there are no random numbers, call ", 318); told_no_random = 1; } return r; }
   case 157: return -EINVAL;                                                                     /* prctl */
   case 334: return -ENOSYS;                                                                     /* rseq: refused, libc goes on */
   case 60: case 231:                                                                          /* exit, exit_group: what was written gets its end */
