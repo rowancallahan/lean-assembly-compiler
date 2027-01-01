@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-2.0-only
+# The applets that stay on; every other applet of Alpine's config is switched off (it needs processes, users, the network, a terminal, time, or it changes files)
+cat head tail wc sort uniq cut tr nl paste comm fold expand unexpand seq tac od base64 base32 rev shuf tsort factor
+md5sum sha1sum sha256sum sha512sum sha3sum cksum crc32 sum
+expr printf echo test test1 test2 basename dirname true false yes printenv env pwd date uname nproc id
+ls stat readlink realpath du tree find xargs which
+sed grep egrep fgrep awk diff cmp patch bc dc strings hexdump hd xxd
+gzip gunzip zcat bzip2 bunzip2 bzcat unxz xzcat lzcat unlzma unzip tar cpio
+busybox ash sh getopt dd tee split uuencode uudecode more ed
