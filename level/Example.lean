@@ -14,7 +14,7 @@ def memory (l : List (Nat × Nat)) : Mem := fun q =>
   let a := q / 8 * 8
   UInt8.ofNat (((l ++ words).lookup a).getD (if 0x1000 ≤ a ∧ a < 0x2000 ∧ a % 16 = 0 then gateWord (0x4000 + (a - 0x1000)) (if a = 0x1800 then 0xEE else 0x8E) else 0) / 256 ^ (q % 8))
 def example' : Ours := ⟨0x4000, 0xB000, 0, 0x10000, 0x6000, 0xA000, 0x800, 0x1000, 0xA04, 0xAFD0, 0x4000, 36⟩
-def rights : Rights := ⟨0x80010035, 0x6000, 0x24, 0xD00, 0, 0x800, 55, 0x1000, 4095, 0xA04, 103, 0, 0x400, 36⟩
+def rights : Rights := ⟨0x80010035, 0x6000, 0x300024, 0xD00, 0, 0x800, 55, 0x1000, 4095, 0xA04, 103, 0, 0x400, 36⟩
 /-- a program in ring 3; `U`: it has one more register, of one byte -/
 def machine (l : List (Nat × Nat)) (rsp : Nat) (b : UInt8) : State UInt8 := ⟨⟨0x40001000, 0x23, 0x202, rsp, 0x1B⟩, b, rights, memory l, ⟨⟨0x1B, 0, 3⟩, ⟨0x1B, 0, 3⟩, ⟨0x1B, 0, 3⟩, ⟨0x1B, 0, 3⟩⟩⟩
 /-- the page tables, if the two numbers that matter are as above: below 1 GiB each address is its own, for ring 0 -/

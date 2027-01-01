@@ -76,7 +76,7 @@ theorem way_end {o : Nat} {l : List UInt8} (h : wayLines o = some l) : o + l.len
         · have := inRow_end h; simp only [List.map_cons, List.map_nil, List.length_cons, List.length_nil, List.sum_cons, List.sum_nil] at this; omega
         · split at h
           · have := inRow_end h; rw [show 0x1090 + (marksCode.map List.length).sum = 0x1123 by decide] at this; omega
-          · have := inRow_end h; rw [show 0x1123 + (onceCode.map List.length).sum = 0x11B7 by decide] at this; omega
+          · have := inRow_end h; rw [show 0x1123 + (onceCode.map List.length).sum = 0x11C4 by decide] at this; omega
 section
 variable {W : Nat → Bool} {base : Nat} {m : Mem}
 def ours' (base : Nat) : Code := ⟨base, wayLines⟩

@@ -14,7 +14,7 @@ def wrong : List (Nat × Nat) := (0x5008, 0x1B) :: frame
 def before (w : List (Nat × Nat)) : Level.State UInt8 := { Level.machine w 0 0 with at' := ⟨0, 8, 2, 0x5000, 0x1B⟩ }
 /-- it in the model; `s`: all that Level.lean does not name -/
 def St.before (s : St) (w : List (Nat × Nat)) : St :=
-  let a := ((({ s.ours with mem := fun q => (Level.memory w q.toNat).toBitVec }.set .CR3 0x6000#64).set .GDTR_base 0x800#64).set .GDTR_limit 55#16).set .IDTR_base 0x1000#64
+  let a := (((({ s.ours with mem := fun q => (Level.memory w q.toNat).toBitVec }.set .CR4 0x300024#64).set .CR3 0x6000#64).set .GDTR_base 0x800#64).set .GDTR_limit 55#16).set .IDTR_base 0x1000#64
   let b := (((a.set .IDTR_limit 4095#16).set .TR_base 0xA04#64).set .TR_limit 103#32).set .GPR (Vector.replicate 16 0x5000#64) |>.set .LDTR_valid false
   (b.flags 2#64).set .SegReg (vectorUpdate (Vector.replicate 6 0x1B#16) 1 0x8#16)
 variable (s : St) (w : List (Nat × Nat))

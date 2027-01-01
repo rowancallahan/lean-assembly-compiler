@@ -39,7 +39,7 @@ def run(where, wrong=None):      # wrong: (where in way.S the number lies, the n
     for x in range(0x6000, 0xA000, 8): e = word(m, x); assert word(a, x) == (e | 0x60 if e else 0), hex(x)
     for x in range(0x808, 0x828, 8): assert word(a, x) == word(m, x) | 1 << 40, hex(x)
     assert word(a, 0x828) == word(m, 0x828) | 1 << 41, "the task state is not marked as busy"
-    for n, v in dict(CR0=0x80010035, CR3=BASE + 0x6000, CR4=0x24, EFER=0xD00, DR7=0x400).items(): assert reg(i, n) == v, (n, hex(reg(i, n)))
+    for n, v in dict(CR0=0x80010035, CR3=BASE + 0x6000, CR4=0x300024, EFER=0xD00, DR7=0x400).items(): assert reg(i, n) == v, (n, hex(reg(i, n)))
     for n, b, l in (("GDT", BASE + 0x800, 55), ("IDT", BASE + 0x1000, 4095)): g = re.search(n + r"=\s+([0-9a-f]+) ([0-9a-f]+)", i); assert (int(g[1], 16), int(g[2], 16)) == (b, l), n
     g = re.search(r"TR =0028 ([0-9a-f]+) ([0-9a-f]+)", i); assert (int(g[1], 16), int(g[2], 16)) == (BASE + 0xA00, 103); assert "LDT=0000" in i
     for n in ("DS ", "ES ", "FS ", "GS "): assert re.search(n + r"=001b 0000000000000000", i), n
@@ -48,13 +48,13 @@ def run(where, wrong=None):      # wrong: (where in way.S the number lies, the n
     assert reg(i2, "RIP") in (BASE + 0x4020, BASE + 0x4021) and "HLT=1" in i2 and "CPL=0" in i2, i2[:900]; top = S if where else S - 176; assert reg(i2, "RSP") == BASE + top - 40
     assert [x for x in range(0x12000) if a[x] != a2[x] and not top - 40 <= x < top] == []; assert word(a2, top - 32) == (0x23 if where else 8) and word(a2, top - 40) == reg(i, "RIP")
 run(0); run(1)
-place = dict(efer=0x1136, cr4=0x1162, cr0=0x116F, ltr=0x1186, dr7=0x11A0); shutil.copy(H + "/Level.lean", O); shutil.copy(H + "/values.lean", O); env = {**os.environ, "LEAN_PATH": O}
-subprocess.run(["lean", "-o", "Level.olean", "Level.lean"], check=True, cwd=O, env=env); L = [l.split() for l in subprocess.run(["lean", "--run", "values.lean"], check=True, cwd=O, env=env, capture_output=True, text=True).stdout.splitlines()]; assert len(L) == 29
+place = dict(efer=0x1136, cr4=0x1162, cr0=0x116F, guards=0x1186, ltr=0x1193, dr7=0x11AD); shutil.copy(H + "/Level.lean", O); shutil.copy(H + "/values.lean", O); env = {**os.environ, "LEAN_PATH": O}
+subprocess.run(["lean", "-o", "Level.olean", "Level.lean"], check=True, cwd=O, env=env); L = [l.split() for l in subprocess.run(["lean", "--run", "values.lean"], check=True, cwd=O, env=env, capture_output=True, text=True).stdout.splitlines()]; assert len(L) == 35
 def tried(*wrong):
     try: return run(2, wrong)
     except (BrokenPipeError, ConnectionResetError): return "lost"      # the machine has reset itself: a trap has found no way
 seen = [(n, hex(int(x)), a, tried(place[n], int(x))) for n, x, a in L if a != "unsaid"]; bad = [x for x in seen if x[2] != x[3]]; 
 # here Level.lean (from the manual) says fault, and QEMU 8 does not look: it goes on, or is lost. None of them is a value of ours
-LAX = [("cr0", "0x80010034"), ("cr0", "0x10035"), ("cr0", "0x10034"), ("cr0", "0xa0010035"), ("cr0", "0x180010035"), ("cr4", "0x4"), ("cr4", "0x100000024"), ("efer", "0xc00"), ("ltr", "0x0"), ("ltr", "0x3")]
+LAX = [("cr0", "0x80010034"), ("cr0", "0x10035"), ("cr0", "0x10034"), ("cr0", "0xa0010035"), ("cr0", "0x180010035"), ("cr4", "0x4"), ("cr4", "0x100000024"), ("guards", "0x300004"), ("efer", "0xc00"), ("ltr", "0x0"), ("ltr", "0x3")]
 assert [x[:2] for x in bad] == LAX and all(x[2] == "13,0" for x in bad), bad; print(f"ok {len(seen)} values for cr0, cr4, EFER, ltr, dr7: {len(seen) - len(bad)} times QEMU does what Level.lean says; {len(bad)} wrong values it lets pass, Level.lean does not")
 print("ok way.S in QEMU, from the firmware on: the registers of `Rights` and the marks are as `Good` says; a program came back from 4 traps (int 0x80, 13, 14, int 0x80) with all its registers, and lay on the stack as `Stopped` says; an NMI in ring 0 and one in ring 3 stopped the machine at piece 2, and only the 40 bytes below rsp have changed")

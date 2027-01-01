@@ -10,6 +10,7 @@ def say (n : String) (x : Nat) (a : Answer Unit) : IO Unit := IO.println s!"{n} 
 def main : IO Unit := do
   for x in [0x80010035, 0x80010033, 0xE0010035, 0x80010034, 0x00010035, 0x00010034, 0xA0010035, 0x180010035] do say "cr0" x (setCr0 x s)
   for x in [0x24, 0x20, 0x6A8, 0x04, 0x1024, 0x100000024] do say "cr4" x (setCr4 x s)
+  for x in [0x300024, 0x100024, 0x200024, 0x24, 0x300004, 0x301024] do say "guards" x (setCr4 x s)      -- the second `mov cr4`, behind `mov cr3`
   for x in [0xD00, 0xD01, 0x500, 0xC00] do say "efer" x (writeMsr 0xC0000080 x s)
   for x in [0x28, 0, 3, 0x08, 0x2C, 0x30, 0x38, 0x18] do say "ltr" x (loadTask x s)
   for x in [0x400, 0x455, 0x100000400] do say "dr7" x (setDr7 x s)

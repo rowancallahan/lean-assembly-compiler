@@ -106,11 +106,11 @@ variable (pfx : Prefixes)
 section
 variable (bare : Bare pfx)
 include bare
-/-- `mov cr4, rax` with 0x20, where 0x24 was -/
+/-- `mov cr4, rax` with 0x20, where 0x300024 was -/
 theorem both_cr4 : ∃ l', (Level.setCr4 0x20 (before code) = .goes l') ∧ (l'.rights.cr4 = 0x20) ∧ Runs (dispatch_2byte_gpr 34 pfx) (fun _ u => ShowsBut u 0#64 l') (fun _ _ => False) (s.first 0x20 0 0 0x3000) := by
   obtain ⟨l', g, w⟩ := goes (a := Level.setCr4 0x20 (before code)) (fun t => t.rights.cr4 = 0x20) (by decide +kernel)
   have d := reads 4 pfx bare.1 bare.2.1 bare.2.2 (first_clean s _ _ _ _) (first_shown s _ _ _ _) (first_at s 0x20 0 0 0x3000 0xE0 (.inl ⟨rfl, rfl⟩)) (by decide) (by decide)
-  exact ⟨l', g, w, mono (cr4_agrees pfx 0 0x20 (mono d (fun _ _ h => ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1, .inr h.2.2.2.2.2.2⟩) (fun _ _ h => h)) (by decide) g) (fun _ _ h => h.1) (fun _ _ h => h)⟩
+  exact ⟨l', g, w, mono (cr4_agrees pfx 0 0x20 (mono d (fun _ _ h => ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1, .inr h.2.2.2.2.2.2⟩) (fun _ _ h => h)) (by decide) (by decide) g) (fun _ _ h => h.1) (fun _ _ h => h)⟩
 /-- `mov cr0, rax` with 0x80010033, where 0x80010035 was -/
 theorem both_cr0 : ∃ l', (Level.setCr0 0x80010033 (before code) = .goes l') ∧ (l'.rights.cr0 = 0x80010033) ∧ Runs (dispatch_2byte_gpr 34 pfx) (fun _ u => ShowsBut u 0#64 l') (fun _ _ => False) (s.first 0x80010033 0 0 0x3003) := by
   obtain ⟨l', g, w⟩ := goes (a := Level.setCr0 0x80010033 (before code)) (fun t => t.rights.cr0 = 0x80010033) (by decide +kernel)

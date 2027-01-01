@@ -37,7 +37,7 @@ structure Good (o : Ours) (s : State U) : Prop where
   code3 : line s 0x23 = 0x00AFFB000000FFFF
   task : s.read (s.rights.tss + 4) = o.stack
   ends : (s.rights.gdtLast = 55) ∧ (s.rights.idtLast = 4095) ∧ (s.rights.tssLast = 103)
-  switches : (s.rights.cr0 = 0x80010035) ∧ (s.rights.cr4 = 0x24) ∧ (s.rights.efer = 0xD00) ∧ (s.rights.sysenter = 0) ∧ (s.rights.ldt = 0) ∧ (s.rights.dr7 = 0x400) ∧ (s.rights.phys = o.phys)
+  switches : (s.rights.cr0 = 0x80010035) ∧ (s.rights.cr4 = 0x300024) ∧ (s.rights.efer = 0xD00) ∧ (s.rights.sysenter = 0) ∧ (s.rights.ldt = 0) ∧ (s.rights.dr7 = 0x400) ∧ (s.rights.phys = o.phys)
   round : (o.stack % 16 = 0) ∧ (48 ≤ o.stack) ∧ (o.stack < 2 ^ 47) ∧ (o.stubs + 4096 ≤ 2 ^ 47)
   inside : (o.lo ≤ o.gdtAt) ∧ (o.gdtAt + 56 ≤ o.hi) ∧ (o.lo ≤ o.idtAt) ∧ (o.idtAt + 4096 ≤ o.hi) ∧ (o.lo ≤ o.tssAt) ∧ (o.tssAt + 104 ≤ o.hi) ∧ (o.lo ≤ o.stackAt) ∧ (o.stackAt + 48 ≤ o.hi) ∧ (o.lo ≤ o.stubsAt) ∧ (o.stubsAt + 4096 ≤ o.hi)
   apart : (o.stackAt + 48 ≤ o.tlo ∨ o.thi ≤ o.stackAt) ∧ (o.stackAt + 48 ≤ o.gdtAt ∨ o.gdtAt + 56 ≤ o.stackAt) ∧ (o.stackAt + 48 ≤ o.stubsAt ∨ o.stubsAt + 4096 ≤ o.stackAt)

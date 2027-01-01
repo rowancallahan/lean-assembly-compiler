@@ -83,14 +83,13 @@ theorem cr3_agrees (pfx : Prefixes) (rm : Nat) (x : BitVec 64) (d : Reads (fun v
     have := cr_shows (.inr (.inl rfl)) o p.mode h
     rw [e, o.2 .CR0 rfl (by decide) (by decide), o.2 .CR4 rfl (by decide) (by decide), ← h.cr0, ← h.cr4] at this
     cases g; exact ⟨this, fun m => known_empty m n⟩
-/-- **`mov cr4, x`**, PGE off. Besides: no usable entry of the cache is global any more, if PGE was on before, or if none was -/
-theorem cr4_agrees (pfx : Prefixes) (rm : Nat) (x : BitVec 64) (d : Reads (fun v => BitVec.access (v.regs .CR4) 7 = 1#1 ∨ NoGlobal (v.regs .ptc)) pfx 4 rm x ip l s) (off : Level.bit 7 x.toNat = false) (g : Level.setCr4 x.toNat l = .goes l') :
+/-- **`mov cr4, x`**, PGE off, without SMEP and SMAP (`low`): the model knows no SMEP, for it bit 20 is a fault. So it says nothing of our second `mov cr4`. Besides: no usable entry of the cache is global any more, if PGE was on before, or if none was -/
+theorem cr4_agrees (pfx : Prefixes) (rm : Nat) (x : BitVec 64) (d : Reads (fun v => BitVec.access (v.regs .CR4) 7 = 1#1 ∨ NoGlobal (v.regs .ptc)) pfx 4 rm x ip l s) (low : x.toNat < 2 ^ 11) (off : Level.bit 7 x.toNat = false) (g : Level.setCr4 x.toNat l = .goes l') :
     Runs (dispatch_2byte_gpr 34 pfx) (fun _ u => (ShowsBut u ip l') ∧ (NoGlobal (u.regs .ptc))) (fun _ _ => False) s := by
   unfold Level.setCr4 at g
   obtain ⟨_, g⟩ := skip g nofun
   obtain ⟨a2, g⟩ := skip g nofun
-  obtain ⟨a3, g⟩ := skip g nofun
-  have low : x.toNat < 2 ^ 11 := by omega
+  obtain ⟨_, g⟩ := skip g nofun
   have z (i : Nat) (h : 11 ≤ i) : Level.bit i x.toNat = false := by rw [bit_eq]; exact Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le low (Nat.pow_le_pow_right (by omega) h))
   simp at a2
   refine mono (cr4_clean pfx rm x (by rw [bit_zero _ _ (by omega)]; exact off) (by rw [access_eq _ _ (by omega)]; exact a2.1) (by rw [bit_zero _ _ (by omega)]; exact z _ (by omega)) (by rw [bit_zero _ _ (by omega)]; exact z _ (by omega)) low (fun v => (Plain v) ∧ (Shows v ip l)) ?_) (fun _ u h => ?_) (fun _ _ h => h)

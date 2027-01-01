@@ -139,6 +139,10 @@ Level.tool_ready
                 (∀ (q : Nat), w.stack - 224 ≤ q → q < w.stack → (q < w.stubs ∨ w.stubs + 4608 ≤ q) ∧ (q < w.gdt ∨ w.gdt + 56 ≤ q) ∧ (q < w.idt ∨ w.idt + 4096 ≤ q) ∧ (q < w.tss ∨ w.tss + 104 ≤ q)) →
                   Level.Good (Level.ours phys p w) s ∧ Level.Ready (Level.small w) (Level.ours phys p w) s
 
+Level.own_pages
+∀ {phys : Nat} {p : Box.Places} {w : Gat.Ways},
+  Level.Fits phys p w → ∀ {m : Level.Mem}, Level.Tables p m → ∀ {a : Nat}, p.boss ≤ a → a < p.boss + 2097152 → ∃ g, Level.translate m p.tables a = Option.some g ∧ g.place = a ∧ g.user = Bool.false
+
 Level.round_trip
 ∀ {W : Nat → Bool} {o : Level.Ours} {s : Level.State MachineData},
   Level.Ready W o s →

@@ -75,6 +75,8 @@ theorem tool_alone (T : Tables p m) {a : Nat} {r : Page} (h : translate m p.tabl
 /-- the window can be any part of that page -/
 theorem tool_ident (T : Tables p m) {W : Nat → Bool} (h : ∀ (a : Nat), W a = true → (p.boss ≤ a) ∧ (a < p.boss + 2097152)) : Ident (translate m p.tables) W :=
   ⟨fun a ha => ⟨_, boss_page F T (h a ha).1 (h a ha).2, rfl, rfl, rfl⟩, fun a r e hr => tool_alone F T e (h _ hr).1 (h _ hr).2, fun a ha => by have := h a ha; have := F.places.low.2.1; omega⟩
+/-- **no page that our own code touches is open to ring 3**: all 2 MiB in which our code, the segments, the gates, the task state and our stack lie (`Fits.inside`). `up_way`, `down_way` and `start_way` run with a memory that has nothing but a part of these 2 MiB, and the page tables from `once` before its `mov cr3`. So SMEP and SMAP, which add faults only where ring 0 uses a page of ring 3 (3A, 5.6), never stop our code; and since this does not ask for the flag AC, which a program can set and a trap does not clear, no `clac` is needed -/
+theorem own_pages (T : Tables p m) {a : Nat} (h1 : p.boss ≤ a) (h2 : a < p.boss + 2097152) : ∃ (g : Page), (translate m p.tables a = some g) ∧ (g.place = a) ∧ (g.user = false) := ⟨_, boss_page F T h1 h2, rfl, rfl⟩
 /-- the bytes of our code, and the 224 below the end of the stack -/
 def small (w : Gat.Ways) (a : Nat) : Bool := decide ((w.stubs ≤ a ∧ a < w.stubs + 0x1200) ∨ (w.stack - 224 ≤ a ∧ a < w.stack))
 /-- **with nano's tables all that `up_way` and `down_way` ask of them is there**: `Good`, and `Ready` with the window `small`; if our bytes lie at `w.stubs`, and the stack apart from everything -/
