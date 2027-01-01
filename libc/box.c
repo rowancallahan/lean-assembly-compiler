@@ -18,4 +18,5 @@ long lb_host_read_block(unsigned long long block, void *to) { return read_block(
 long lb_host_write_block(unsigned long long block, const void *from) { return write_block(block, from); }
 long lb_host_flush(void) { return flush(); }
 long lb_host_set_fs(unsigned long base) { (void)base; return -38; }
-long lb_host_random(void *to, long n) { (void)to; (void)n; return -38; }      /* LeanBox gives no random numbers, and none are made up */
+/* LeanBox gives no random numbers, and none are made up. Weak: a test, and only a test, puts its own source in this place (net/tls.c) */
+__attribute__((weak)) long lb_host_random(void *to, long n) { (void)to; (void)n; return -38; }

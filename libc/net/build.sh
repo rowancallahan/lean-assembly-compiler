@@ -16,3 +16,9 @@ for t in box linux; do
   O=dropbear-$t; C=$O/libtomcrypt/src; F=(-DLTC_SOURCE -DLTC_TEST -I $O -I $O/src -I $O/libtomcrypt/src/headers -I $O/libtommath "$H/crypto.c" $C/hashes/sha2/{sha256,sha384,sha512}.c $C/mac/{hmac/hmac,poly1305/poly1305}_test.c $C/stream/chacha/chacha_test.c $C/ciphers/aes/aes.c $C/modes/ctr/ctr_test.c $O/obj/curve25519.o $O/obj/dbhelpers.o $O/obj/dbmalloc.o $O/libtomcrypt/libtomcrypt.a $O/libtommath/libtommath.a)      # the sources with a test, made again with the test in them
   if [ $t = box ]; then "$L" -o "$D/net/box/CRYPTO" "${F[@]}"; else gcc -w -O2 -o "$D/net/linux/CRYPTO" "${F[@]}"; fi
 done
+# HACL*: its C as distributed, MIT
+[ -d hacl ] || { git clone -q --filter=blob:none --sparse https://github.com/hacl-star/hacl-star hacl; git -C hacl sparse-checkout set dist/gcc-compatible dist/karamel; }
+git -C hacl checkout -q f557259007db9933442dde10aa995c1b00bd3446
+G=hacl/dist/gcc-compatible; (cd $G && ./configure > /dev/null)
+C=(-I $G -I hacl/dist/karamel/include -I hacl/dist/karamel/krmllib/dist/minimal "$H/hacl.c" $G/{Hacl_AEAD_Chacha20Poly1305,Hacl_Chacha20,Hacl_MAC_Poly1305,Hacl_Curve25519_51,Hacl_Ed25519,Hacl_Hash_SHA2}.c)
+"$L" -o "$D/net/box/HACL" "${C[@]}"; gcc -w -O2 -o "$D/net/linux/HACL" "${C[@]}"
