@@ -194,24 +194,25 @@ theorem cell_right {A B : List Line} {d k u c v : Nat} (hd : 0 < d) (hk : k ≤ 
         refine Near.diag (v - 1 - i) ?_
         rw [show i + (v - 1 - i) = s + (v - 1 - s) by omega, show j + (v - 1 - i) = s + d - 2 * k + (v - 1 - s) by omega]; exact n1
 /-- every way from a place to the end -/
-theorem Reach.along {A B : List Line} (s : List Step) : ∀ {i j e}, Reach A B i j e → old s = A.drop i → new s = B.drop j → Reach A B A.length B.length (e + changes s) := by
+theorem Reach.along {A B : List Line} (s : List Step) : ∀ {i j e}, Reach A B i j e → old s = A.drop i → new s = B.drop j → Level id s → Reach A B A.length B.length (e + changes s) := by
   have cons : ∀ {X : List Line} {n l t}, l :: t = X.drop n → ∃ h : n < X.length, X[n] = l ∧ t = X.drop (n + 1) := by
     intro X n l t h
     have hn : n < X.length := Classical.byContradiction fun q => by rw [List.drop_eq_nil_of_le (by omega)] at h; cases h
     rw [List.drop_eq_getElem_cons hn] at h; cases h; exact ⟨hn, rfl, rfl⟩
   induction s with
   | nil =>
-    intro i j e h h1 h2
+    intro i j e h h1 h2 _
     have := h.le
     have a1 := congrArg List.length h1; have a2 := congrArg List.length h2; simp [old, new] at a1 a2
     rw [show A.length = i by omega, show B.length = j by omega]; exact h
   | cons c s ih =>
-    intro i j e h h1 h2
+    intro i j e h h1 h2 hl
     cases c with
-    | keep l =>
+    | keep l m =>
       obtain ⟨p1, p2, p3⟩ := cons h1
       obtain ⟨q1, q2, q3⟩ := cons h2
-      exact ih (.keep p1 q1 h (by rw [p2, q2])) p3 q3
+      have lm : l = m := hl.1
+      exact ih (.keep p1 q1 h (by rw [p2, q2, lm])) p3 q3 hl.2
     | swap d a =>
       have dels : ∀ (d t : List Line) {i e}, Reach A B i j e → d ++ t = A.drop i → ∃ i', Reach A B i' j (e + d.length) ∧ t = A.drop i' := by
         intro d; induction d with
@@ -227,7 +228,7 @@ theorem Reach.along {A B : List Line} (s : List Step) : ∀ {i j e}, Reach A B i
           exact ⟨i', by rw [show e + (l :: d).length = e + 1 + d.length by simp; omega]; exact h3, h4⟩
       obtain ⟨i', h3, h4⟩ := dels d (old s) h h1
       obtain ⟨j', h5, h6⟩ := inss a (new s) h3 h2
-      have := ih h5 h4 h6
+      have := ih h5 h4 h6 hl
       rw [changes, show e + (d.length + a.length + changes s) = e + d.length + a.length + changes s by omega]; exact this
 /-- one step back from a place that can be reached by `d` changes -/
 theorem Near.back {A B d i j k} (h : Near A B d i j) (hk : i + d = j + 2 * k) (h0 : ¬ (i = 0 ∧ j = 0)) :

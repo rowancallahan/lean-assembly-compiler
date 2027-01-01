@@ -22,20 +22,129 @@ theorem starts_eq {x e} (l : List UInt8) : ∀ (n : Nat) (i : UInt64) (b : Buf),
       simp only [c1, List.getElem_cons_succ]
       rw [Nat.zero_add] at this ⊢; exact this
 /-- the buffer has the lines of both files -/
-structure Both (x : List UInt8) (p : Buf) (A B : List Line) : Prop where
+structure Lines (x : List UInt8) (p : Buf) (A B : List Line) : Prop where
   one : Starts x p 0 A
   two : Starts x p (A.length + 1) B
   few : A.length + B.length < 2 ^ 33
+/-- what -b asks for stands behind all that -/
+def folds (p : Buf) : Bool := p.getD (p.length - 1) 0 == 1
+/-- the buffer has the lines of two files, and `A` and `B` are what is compared of them -/
+def Both (x : List UInt8) (p : Buf) (A B : List Line) : Prop := ∃ A0 B0, Lines x p A0 B0 ∧ 0 < p.length ∧ p.length < 2 ^ 40 ∧ A = A0.map (key (folds p)) ∧ B = B0.map (key (folds p))
+theorem Both.few {x p A B} (h : Both x p A B) : A.length + B.length < 2 ^ 33 := by
+  obtain ⟨A0, B0, h, _, _, rfl, rfl⟩ := h; simpa using h.few
+theorem space_byte : ∀ c : UInt8, (space c.toUInt64 == 1) = isSpace c := allBytes (by decide)
+theorem blank_byte' : ∀ c : UInt8, (blank c.toUInt64 == 1) = isBlank c ∧ (blank c.toUInt64 == 0) = !isBlank c := allBytes (by decide)
+theorem trimmed_eq {x i} (r : List UInt8) : ∀ (n : Nat) (e : UInt64), Seg x i e r.reverse → r.length < n → Seg x i (trimmed n x i e) (r.dropWhile isSpace).reverse := by
+  induction r with
+  | nil =>
+    intro n e h hn; obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (Nat.ne_of_gt hn)
+    have : Seg x i e [] := h
+    rw [trimmed, if_neg (by simp [this.nil])]; exact h
+  | cons c r ih =>
+    intro n e h hn; obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show n ≠ 0 by omega)
+    rw [List.reverse_cons] at h
+    obtain ⟨h1, h2, h3⟩ := h.snoc
+    rw [trimmed, h2, space_byte, List.dropWhile_cons]
+    by_cases q : isSpace c = true
+    · rw [if_pos (by simp [h1, q]), if_pos q]; exact ih n (e - 1) h3 (by simpa using hn)
+    · rw [if_neg (by simp [q]), if_neg q, List.reverse_cons]; exact h
+theorem skip_eq {x e} (l : List UInt8) : ∀ (n : Nat) (i : UInt64), Seg x i e l → l.length < n → Seg x (skip n x i e) e (l.dropWhile isBlank) := by
+  induction l with
+  | nil =>
+    intro n i h hn; obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (Nat.ne_of_gt hn)
+    rw [skip, if_neg (by simp [h.nil])]; exact h
+  | cons c l ih =>
+    intro n i h hn; obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show n ≠ 0 by omega)
+    obtain ⟨h1, h2, h3, _⟩ := h.cons
+    rw [skip, h2, (blank_byte' c).1, List.dropWhile_cons]
+    by_cases q : isBlank c = true
+    · rw [if_pos (by simp [h1, q]), if_pos q]; exact ih n (i + 1) h3 (by simpa using hn)
+    · rw [if_neg (by simp [q]), if_neg q]; exact h
+theorem collapse_blank (c : UInt8) (l : List UInt8) (h : isBlank c = true) : collapse (c :: l) = 32 :: collapse (l.dropWhile isBlank) := by rw [collapse, if_pos h]
+theorem collapse_other (c : UInt8) (l : List UInt8) (h : ¬ isBlank c = true) : collapse (c :: l) = c :: collapse l := by rw [collapse, if_neg h]
+theorem collapse_nil (l : List UInt8) : collapse l = [] ↔ l = [] := by
+  cases l with
+  | nil => simp [collapse]
+  | cons c l => rw [collapse]; split <;> simp
+theorem alike_eq {x e d} (n : Nat) : ∀ (a b : List UInt8) (i j : UInt64), Seg x i e a → Seg x j d b → a.length < n → alike n x i e j d = if collapse a = collapse b then 1 else 0 := by
+  induction n with
+  | zero => intro a b i j _ _ h; omega
+  | succ n ih =>
+    intro a b i j h h' hn
+    rw [alike]
+    cases a with
+    | nil =>
+      cases b with
+      | nil => rw [if_neg (by simp [h.nil]), if_neg (by simp [h.nil, h'.nil])]; simp
+      | cons c b =>
+        have := h'.cons.1
+        rw [if_neg (by simp [h.nil]), if_pos (by simp [this]), if_neg (fun q => by rw [show collapse [] = [] by simp [collapse]] at q; have := (collapse_nil _).1 q.symm; cases this)]
+    | cons c a =>
+      obtain ⟨h1, h2, h3, _⟩ := h.cons
+      cases b with
+      | nil =>
+        rw [if_neg (by simp [h'.nil]), if_pos (by simp [h1]), if_neg (fun q => by rw [show collapse [] = [] by simp [collapse]] at q; have := (collapse_nil _).1 q; cases this)]
+      | cons c' b =>
+        obtain ⟨g1, g2, g3, _⟩ := h'.cons
+        rw [if_pos (by simp [h1, g1]), h2, g2, (blank_byte' c).1, (blank_byte' c').1, (blank_byte' c).2]
+        simp only [List.length_cons] at hn
+        by_cases q : isBlank c = true ∧ isBlank c' = true
+        · have la := dropWhile_le isBlank a
+          have N : (1099511627776 : Nat) = 1099511627776 := rfl
+          have fa : a.length < 1099511627776 := by have := h3.le; omega
+          have fb : b.length < 1099511627776 := by have := g3.le; omega
+          rw [if_pos (by simp [q.1, q.2]), ih _ _ _ _ (skip_eq a _ _ h3 fa) (skip_eq b _ _ g3 fb) (by omega), collapse_blank _ _ q.1, collapse_blank _ _ q.2]
+          simp
+        · rw [if_neg (by simpa using q)]
+          by_cases same : c = c' ∧ ¬ isBlank c = true
+          · obtain ⟨rfl, nb⟩ := same
+            rw [if_pos (by simp [nb]), ih a b _ _ h3 g3 (by omega), collapse_other _ _ nb, collapse_other _ _ nb]
+            simp
+          · rw [if_neg (by simp only [Bool.and_eq_true, beq_iff_eq, u8c, Bool.not_eq_true']; intro r; exact same ⟨r.1, by simp [r.2]⟩), if_neg]
+            intro r
+            by_cases b1 : isBlank c = true
+            · have b2 : ¬ isBlank c' = true := fun b2 => q ⟨b1, b2⟩
+              rw [collapse_blank _ _ b1, collapse_other _ _ b2, List.cons.injEq] at r
+              exact b2 (by rw [← r.1]; decide)
+            · by_cases b2 : isBlank c' = true
+              · rw [collapse_other _ _ b1, collapse_blank _ _ b2, List.cons.injEq] at r
+                exact b1 (by rw [r.1]; decide)
+              · rw [collapse_other _ _ b1, collapse_other _ _ b2, List.cons.injEq] at r
+                exact same ⟨r.1, b1⟩
 theorem equal_eq {x p A B} (h : Both x p A B) {a i j : UInt64} (ha : a.toNat = A.length) (hi : i.toNat < A.length) (hj : j.toNat < B.length) : (equal x p a i j == 1) = decide (A[i.toNat] = B[j.toNat]) := by
+  obtain ⟨A0, B0, h, p0, pl, rfl, rfl⟩ := h
+  simp only [List.length_map] at ha hi hj
   have hf := h.few
   have g : ∀ u : UInt64, bget p u = p.getD u.toNat 0 := fun _ => rfl
   have e1 : (i + 1).toNat = i.toNat + 1 := by rw [add_nat _ _ (by simp; omega)]; rfl
-  have e2 : (a + 1 + j).toNat = A.length + 1 + j.toNat := by rw [add_nat _ _ (by rw [add_nat _ _ (by simp; omega)]; simp; omega), add_nat _ _ (by simp; omega), ha]; rfl
-  have e3 : (a + 2 + j).toNat = A.length + 1 + j.toNat + 1 := by rw [add_nat _ _ (by rw [add_nat _ _ (by simp; omega)]; simp; omega), add_nat _ _ (by simp; omega), ha]; simp; omega
+  have e2 : (a + 1 + j).toNat = A0.length + 1 + j.toNat := by rw [add_nat _ _ (by rw [add_nat _ _ (by simp; omega)]; simp; omega), add_nat _ _ (by simp; omega), ha]; rfl
+  have e3 : (a + 2 + j).toNat = A0.length + 1 + j.toNat + 1 := by rw [add_nat _ _ (by rw [add_nat _ _ (by simp; omega)]; simp; omega), add_nat _ _ (by simp; omega), ha]; simp; omega
   have h1 := (h.one i.toNat hi).1; have h2 := (h.two j.toNat hj).1
   rw [Nat.zero_add] at h1
-  rw [equal, g, g, g, g, e1, e2, e3, same_seg h1 h2]
-  by_cases q : A[i.toNat] = B[j.toNat] <;> simp [q]
+  have last : bget p (bsize p - 1) = p.getD (p.length - 1) 0 := by
+    have : (bsize p).toNat = p.length := size_at p (by omega)
+    rw [g, sub_nat _ _ (by rw [this]; simp; omega), this]; rfl
+  have fl : (bget p (bsize p - 1) == 1) = folds p := by rw [last]; rfl
+  rw [equal]
+  simp only [g, e1, e2, e3, List.getElem_map]
+  rw [← g, fl]
+  by_cases q : folds p = true
+  case neg =>
+    replace q : folds p = false := Bool.eq_false_iff.2 q
+    simp only [q, Bool.false_eq_true, if_false]
+    rw [same_seg h1 h2]
+    by_cases q : A0[i.toNat] = B0[j.toNat] <;> simp [q, key]
+  case pos =>
+    simp only [q, if_true]
+    have fit : ∀ {s e : UInt64} {l : List UInt8}, Seg x s e l → l.reverse.length < 1099511627776 := fun h => by have := h.le; simp only [List.length_reverse]; omega
+    have t1 := trimmed_eq A0[i.toNat].reverse 1099511627776 _ (h1.of_eq (List.reverse_reverse _).symm) (fit h1)
+    have t2 := trimmed_eq B0[j.toNat].reverse 1099511627776 _ (h2.of_eq (List.reverse_reverse _).symm) (fit h2)
+    rw [alike_eq 1099511627776 _ _ _ _ t1 t2 (by
+      have le := h1.le
+      have d := dropWhile_le isSpace A0[i.toNat].reverse
+      rw [List.length_reverse] at d ⊢; omega)]
+    simp only [key, if_true]
+    by_cases q : collapse (A0[i.toNat].reverse.dropWhile isSpace).reverse = collapse (B0[j.toNat].reverse.dropWhile isSpace).reverse <;> simp [q]
 theorem slide_eq {x p A B} (h : Both x p A B) {a b : UInt64} (ha : a.toNat = A.length) (hb : b.toNat = B.length) (n : Nat) : ∀ (i j : UInt64), A.length - i.toNat < n → i.toNat ≤ A.length → j.toNat ≤ B.length → Slid A B i.toNat j.toNat (slide n x p a b i j).toNat := by
   have hf := h.few
   induction n with
@@ -260,11 +369,11 @@ theorem furthest_eq {t : Buf} {o d : UInt64} (ho : o.toNat + d.toNat < 2 ^ 60) (
 /-- the marks of a way: 1 for a line that goes, or that comes -/
 def marksA : List Step → List UInt64
   | [] => []
-  | .keep _ :: s => 0 :: marksA s
+  | .keep _ _ :: s => 0 :: marksA s
   | .swap d _ :: s => List.replicate d.length 1 ++ marksA s
 def marksB : List Step → List UInt64
   | [] => []
-  | .keep _ :: s => 0 :: marksB s
+  | .keep _ _ :: s => 0 :: marksB s
   | .swap _ a :: s => List.replicate a.length 1 ++ marksB s
 theorem marksA_len (s) : (marksA s).length = (old s).length := by induction s with | nil => rfl | cons c s ih => cases c <;> simp [marksA, old, ih]
 theorem marksB_len (s) : (marksB s).length = (new s).length := by induction s with | nil => rfl | cons c s ih => cases c <;> simp [marksB, new, ih]
@@ -275,16 +384,16 @@ def addGone (l : Line) : List Step → List Step
 def addCome (l : Line) : List Step → List Step
   | .swap d a :: s => .swap d (l :: a) :: s
   | s => .swap [] [l] :: s
-theorem addGone_is (l s) (h : tidy s) : old (addGone l s) = l :: old s ∧ new (addGone l s) = new s ∧ changes (addGone l s) = changes s + 1 ∧ tidy (addGone l s) ∧ marksA (addGone l s) = 1 :: marksA s ∧ marksB (addGone l s) = marksB s := by
+theorem addGone_is (l s) (h : tidy s) : old (addGone l s) = l :: old s ∧ new (addGone l s) = new s ∧ changes (addGone l s) = changes s + 1 ∧ tidy (addGone l s) ∧ marksA (addGone l s) = 1 :: marksA s ∧ marksB (addGone l s) = marksB s ∧ (Level id s → Level id (addGone l s)) := by
   match s, h with
-  | [], _ => simp [addGone, old, new, changes, tidy, marksA, marksB]
-  | .keep k :: s, h => refine ⟨rfl, rfl, by simp [addGone, changes]; omega, ⟨.inl (by simp), .inr ⟨_, _, rfl⟩, h⟩, rfl, rfl⟩
-  | .swap d a :: s, h => refine ⟨rfl, rfl, by simp [addGone, changes]; omega, ⟨.inl (by simp), h.2⟩, by simp [addGone, marksA, List.replicate_succ], rfl⟩
-theorem addCome_is (l s) (h : tidy s) : old (addCome l s) = old s ∧ new (addCome l s) = l :: new s ∧ changes (addCome l s) = changes s + 1 ∧ tidy (addCome l s) ∧ marksA (addCome l s) = marksA s ∧ marksB (addCome l s) = 1 :: marksB s := by
+  | [], _ => simp [addGone, old, new, changes, tidy, marksA, marksB, Level]
+  | .keep k k' :: s, h => refine ⟨rfl, rfl, by simp [addGone, changes]; omega, ⟨.inl (by simp), .inr ⟨_, _, _, rfl⟩, h⟩, rfl, rfl, fun q => q⟩
+  | .swap d a :: s, h => refine ⟨rfl, rfl, by simp [addGone, changes]; omega, ⟨.inl (by simp), h.2⟩, by simp [addGone, marksA, List.replicate_succ], rfl, fun q => q⟩
+theorem addCome_is (l s) (h : tidy s) : old (addCome l s) = old s ∧ new (addCome l s) = l :: new s ∧ changes (addCome l s) = changes s + 1 ∧ tidy (addCome l s) ∧ marksA (addCome l s) = marksA s ∧ marksB (addCome l s) = 1 :: marksB s ∧ (Level id s → Level id (addCome l s)) := by
   match s, h with
-  | [], _ => simp [addCome, old, new, changes, tidy, marksA, marksB]
-  | .keep k :: s, h => refine ⟨rfl, rfl, by simp [addCome, changes]; omega, ⟨.inr (by simp), .inr ⟨_, _, rfl⟩, h⟩, rfl, rfl⟩
-  | .swap d a :: s, h => refine ⟨rfl, rfl, by simp [addCome, changes]; omega, ⟨.inr (by simp), h.2⟩, rfl, by simp [addCome, marksB, List.replicate_succ]⟩
+  | [], _ => simp [addCome, old, new, changes, tidy, marksA, marksB, Level]
+  | .keep k k' :: s, h => refine ⟨rfl, rfl, by simp [addCome, changes]; omega, ⟨.inr (by simp), .inr ⟨_, _, _, rfl⟩, h⟩, rfl, rfl, fun q => q⟩
+  | .swap d a :: s, h => refine ⟨rfl, rfl, by simp [addCome, changes]; omega, ⟨.inr (by simp), h.2⟩, rfl, by simp [addCome, marksB, List.replicate_succ], fun q => q⟩
 theorem ones_eq (n : Nat) : ∀ (k : UInt64) (f : Buf), k.toNat < n → ones n k f = f ++ List.replicate k.toNat 1 := by
   induction n with
   | zero => intro k f h; omega
@@ -299,17 +408,17 @@ theorem ones_eq (n : Nat) : ∀ (k : UInt64) (f : Buf), k.toNat < n → ones n k
 /-- the buffer with the marks of `s`, when `i` and `j` lines stand before it -/
 def Marks (i j : Nat) (s : List Step) : Buf := List.replicate i 1 ++ (marksA s ++ (List.replicate j 1 ++ marksB s))
 theorem back_eq {A B : List Line} {t : Buf} {m : Nat} (ht : Table A B t m) (hf : A.length + B.length < 2 ^ 33) {a : UInt64} (ha : a.toNat = A.length) (n : Nat) : ∀ (o d i j : UInt64) (D K : Nat) (s : List Step), d.toNat = D → D ≤ 2000 → tri D ≤ m → (0 < D → o.toNat = tri (D - 1)) → i.toNat + D = j.toNat + 2 * K → K ≤ D →
-    Near A B D i.toNat j.toNat → old s = A.drop i.toNat → new s = B.drop j.toNat → tidy s → i.toNat + j.toNat < n →
-    ∃ s', back n t a o d i j (Marks i.toNat j.toNat s) = marksA s' ++ marksB s' ∧ old s' = A ∧ new s' = B ∧ tidy s' ∧ changes s' ≤ D + changes s := by
+    Near A B D i.toNat j.toNat → old s = A.drop i.toNat → new s = B.drop j.toNat → tidy s → Level id s → i.toNat + j.toNat < n →
+    ∃ s', back n t a o d i j (Marks i.toNat j.toNat s) = marksA s' ++ marksB s' ∧ old s' = A ∧ new s' = B ∧ tidy s' ∧ Level id s' ∧ changes s' ≤ D + changes s := by
   induction n with
-  | zero => intro o d i j D K s _ _ _ _ _ _ _ _ _ _ h; omega
+  | zero => intro o d i j D K s _ _ _ _ _ _ _ _ _ _ _ h; omega
   | succ n ih =>
-    intro o d i j D K s hd hD hm ho hk hK hN h1 h2 h3 hn
+    intro o d i j D K s hd hD hm ho hk hK hN h1 h2 h3 h4 hn
     have hb := hN.choose_spec.2.le
     rw [back]
     by_cases z : i.toNat = 0 ∧ j.toNat = 0
     · rw [if_pos (by simp only [Bool.and_eq_true, beq_iff_eq, ← UInt64.toNat_inj]; exact z)]
-      exact ⟨s, by simp [Marks, z.1, z.2], by simpa [z.1] using h1, by simpa [z.2] using h2, h3, by omega⟩
+      exact ⟨s, by simp [Marks, z.1, z.2], by simpa [z.1] using h1, by simpa [z.2] using h2, h3, h4, by omega⟩
     rw [if_neg (by simp only [Bool.and_eq_true, beq_iff_eq, ← UInt64.toNat_inj]; exact z)]
     have k1 : ((i + d - j) / 2).toNat = K := by rw [UInt64.toNat_div, sub_nat _ _ (by rw [add_nat _ _ (by omega)]; omega), add_nat _ _ (by omega), hd]; simp; omega
     generalize (i + d - j) / 2 = k at k1 ⊢
@@ -347,24 +456,24 @@ theorem back_eq {A B : List Line} {t : Buf} {m : Nat} (ht : Table A B t m) (hf :
     by_cases c1 : 0 < D ∧ 0 < j.toNat ∧ K < D ∧ Near A B (D - 1) i.toNat (j.toNat - 1)
     · obtain ⟨a1, a2, a3, a4⟩ := c1
       rw [if_pos (by simp only [Bool.and_eq_true, decide_eq_true_eq, d0, j0, kd, t1 a1 a2 a3]; exact ⟨⟨⟨a1, a2⟩, a3⟩, a4⟩)]
-      obtain ⟨g1, g2, g3, g4, g5, g6⟩ := addCome_is (B[j.toNat - 1]'(by omega)) s h3
+      obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := addCome_is (B[j.toNat - 1]'(by omega)) s h3
       have e : Marks i.toNat j.toNat s = Marks i.toNat (j.toNat - 1) (addCome (B[j.toNat - 1]'(by omega)) s) := by rw [Marks, Marks, g5, g6, rep _ a2]; simp
       rw [e]
-      obtain ⟨s', r1, r2, r3, r4, r5⟩ := ih (o + 1 - d) (d - 1) i (j - 1) (D - 1) K _ (dm a1) (by omega) (by have := td a1; omega) (o' a1) (by rw [jm a2]; omega) (by omega) (by rw [jm a2]; exact a4) (by rw [g1]; exact h1) (by rw [g2, h2, jm a2, dropB (by omega) a2]) g4 (by rw [jm a2]; omega)
+      obtain ⟨s', r1, r2, r3, r4, r5, r6⟩ := ih (o + 1 - d) (d - 1) i (j - 1) (D - 1) K _ (dm a1) (by omega) (by have := td a1; omega) (o' a1) (by rw [jm a2]; omega) (by omega) (by rw [jm a2]; exact a4) (by rw [g1]; exact h1) (by rw [g2, h2, jm a2, dropB (by omega) a2]) g4 (g7 h4) (by rw [jm a2]; omega)
       rw [jm a2] at r1
-      exact ⟨s', r1, r2, r3, r4, by omega⟩
+      exact ⟨s', r1, r2, r3, r4, r5, by omega⟩
     rw [if_neg (by
       intro q; simp only [Bool.and_eq_true, decide_eq_true_eq, d0, j0, kd] at q
       exact c1 ⟨q.1.1.1, q.1.1.2, q.1.2, (t1 q.1.1.1 q.1.1.2 q.1.2).1 q.2⟩)]
     by_cases c2 : 0 < D ∧ 0 < i.toNat ∧ 0 < K ∧ Near A B (D - 1) (i.toNat - 1) j.toNat
     · obtain ⟨a1, a2, a3, a4⟩ := c2
       rw [if_pos (by simp only [Bool.and_eq_true, decide_eq_true_eq, d0, i0, kk, t2 a1 a2 a3]; exact ⟨⟨⟨a1, a2⟩, a3⟩, a4⟩)]
-      obtain ⟨g1, g2, g3, g4, g5, g6⟩ := addGone_is (A[i.toNat - 1]'(by omega)) s h3
+      obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := addGone_is (A[i.toNat - 1]'(by omega)) s h3
       have e : Marks i.toNat j.toNat s = Marks (i.toNat - 1) j.toNat (addGone (A[i.toNat - 1]'(by omega)) s) := by rw [Marks, Marks, g5, g6, rep _ a2]; simp
       rw [e]
-      obtain ⟨s', r1, r2, r3, r4, r5⟩ := ih (o + 1 - d) (d - 1) (i - 1) j (D - 1) (K - 1) _ (dm a1) (by omega) (by have := td a1; omega) (o' a1) (by rw [im a2]; omega) (by omega) (by rw [im a2]; exact a4) (by rw [g1, h1, im a2, dropA (by omega) a2]) (by rw [g2]; exact h2) g4 (by rw [im a2]; omega)
+      obtain ⟨s', r1, r2, r3, r4, r5, r6⟩ := ih (o + 1 - d) (d - 1) (i - 1) j (D - 1) (K - 1) _ (dm a1) (by omega) (by have := td a1; omega) (o' a1) (by rw [im a2]; omega) (by omega) (by rw [im a2]; exact a4) (by rw [g1, h1, im a2, dropA (by omega) a2]) (by rw [g2]; exact h2) g4 (g7 h4) (by rw [im a2]; omega)
       rw [im a2] at r1
-      exact ⟨s', r1, r2, r3, r4, by omega⟩
+      exact ⟨s', r1, r2, r3, r4, r5, by omega⟩
     rw [if_neg (by
       intro q; simp only [Bool.and_eq_true, decide_eq_true_eq, d0, i0, kk] at q
       exact c2 ⟨q.1.1.1, q.1.1.2, q.1.2, (t2 q.1.1.1 q.1.1.2 q.1.2).1 q.2⟩)]
@@ -374,12 +483,12 @@ theorem back_eq {A B : List Line} {t : Buf} {m : Nat} (ht : Table A B t m) (hf :
     · -- the line stays
       have aj : (a + j - 1).toNat = A.length + (j.toNat - 1) := by rw [sub_nat _ _ (by rw [add_nat _ _ (by omega)]; simp; omega), add_nat _ _ (by omega), ha]; simp; omega
       have la : i.toNat + (marksA s).length = A.length := by rw [marksA_len, h1, List.length_drop]; omega
-      have e : bset (bset (Marks i.toNat j.toNat s) (i - 1) 0) (a + j - 1) 0 = Marks (i.toNat - 1) (j.toNat - 1) (.keep (A[i.toNat - 1]'a4) :: s) := by
+      have e : bset (bset (Marks i.toNat j.toNat s) (i - 1) 0) (a + j - 1) 0 = Marks (i.toNat - 1) (j.toNat - 1) (.keep (A[i.toNat - 1]'a4) (B[j.toNat - 1]'a5) :: s) := by
         have b1 : bset (Marks i.toNat j.toNat s) (i - 1) 0 = List.replicate (i.toNat - 1) 1 ++ 0 :: (marksA s ++ (List.replicate (j.toNat - 1) 1 ++ [1] ++ marksB s)) :=
           bset_at (List.replicate (i.toNat - 1) 1) 1 _ 0 (by rw [Marks, rep _ a1, rep _ a2]; simp) (by rw [im a1]; simp)
         rw [b1, bset_at (List.replicate (i.toNat - 1) 1 ++ 0 :: (marksA s ++ List.replicate (j.toNat - 1) 1)) 1 (marksB s) 0 (by simp) (by rw [aj]; simp; omega)]
         simp [Marks, marksA, marksB]
       rw [e]
-      obtain ⟨s', r1, r2, r3, r4, r5⟩ := ih o d (i - 1) (j - 1) D K (.keep (A[i.toNat - 1]'a4) :: s) hd hD hm ho (by rw [im a1, jm a2]; omega) hK (by rw [im a1, jm a2]; exact a3) (by rw [old, h1, im a1, dropA a4 a1]) (by rw [new, h2, jm a2, dropB a5 a2, a6]) h3 (by rw [im a1, jm a2]; omega)
+      obtain ⟨s', r1, r2, r3, r4, r5, r6⟩ := ih o d (i - 1) (j - 1) D K (.keep (A[i.toNat - 1]'a4) (B[j.toNat - 1]'a5) :: s) hd hD hm ho (by rw [im a1, jm a2]; omega) hK (by rw [im a1, jm a2]; exact a3) (by rw [old, h1, im a1, dropA a4 a1]) (by rw [new, h2, jm a2, dropB a5 a2]) h3 ⟨a6, h4⟩ (by rw [im a1, jm a2]; omega)
       rw [im a1, jm a2] at r1
-      exact ⟨s', r1, r2, r3, r4, r5⟩
+      exact ⟨s', r1, r2, r3, r4, r5, r6⟩

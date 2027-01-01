@@ -1,4 +1,5 @@
--- diff [-acdefqu] [-C N] [-U N] FILE1 FILE2: how to change FILE1 into FILE2, line by line, with as few changed lines as possible: in the normal form, with -u or -U N in the unified one with 3 or N lines around each change (-c, -C N: the same in the context form), with -q only that they differ; with -e as a script for ed, the last change first, and with -f as the same commands in the order of the file.
+-- diff [-abcdefqu] [-C N] [-U N] FILE1 FILE2: how to change FILE1 into FILE2, line by line, with as few changed lines as possible: in the normal form, with -u or -U N in the unified one with 3 or N lines around each change (-c, -C N: the same in the context form; -b: blanks at the end of a line do not count, and any run of
+-- blanks is like any other), with -q only that they differ; with -e as a script for ed, the last change first, and with -f as the same commands in the order of the file.
 -- lib: Text Args Opts Num Print Say Files Same
 -- stdin: no
 -- args: count
@@ -9,8 +10,33 @@
 def starts : Nat → List UInt8 → UInt64 → UInt64 → Buf → Buf
   | 0, x, i, e, b => b
   | n + 1, x, i, e, b => if i < e then starts n x (nextLine (lineEnd (len' x) x i e) e) e (bpush b i) else bpush b e
+-- 1 for space, tab, newline, vertical tab, form feed, return
+def space (c : UInt64) : UInt64 := if c == 32 || 9 <= c && c <= 13 then 1 else 0
+def blank (c : UInt64) : UInt64 := if c == 32 || c == 9 then 1 else 0
+-- where the line i .. e - 1 ends without the white space at its end
+def trimmed : Nat → List UInt8 → UInt64 → UInt64 → UInt64
+  | 0, x, i, e => e
+  | n + 1, x, i, e => if i < e && space (rd x (e - 1)) == 1 then trimmed n x i (e - 1) else e
+def skip : Nat → List UInt8 → UInt64 → UInt64 → UInt64
+  | 0, x, i, e => i
+  | n + 1, x, i, e => if i < e && blank (rd x i) == 1 then skip n x (i + 1) e else i
+-- 1 if the two pieces are equal when a run of blanks is one blank
+def alike : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, x, i, e, j, d => if i < e || j < d then 0 else 1
+  | n + 1, x, i, e, j, d =>
+    if i < e && j < d then
+      (if blank (rd x i) == 1 && blank (rd x j) == 1 then alike n x (skip 1099511627776 x (i + 1) e) e (skip 1099511627776 x (j + 1) d) d else
+      if rd x i == rd x j && blank (rd x i) == 0 then alike n x (i + 1) e (j + 1) d else 0)
+    else if i < e || j < d then 0 else 1
 -- p: the starts of the lines 0 .. a - 1 of the first file, its end, the starts of the lines 0 .. b - 1 of the second one, its end
-def equal (x : List UInt8) (p : Buf) (a i j : UInt64) : UInt64 := same (len' x) x (bget p i) (bget p (i + 1)) (bget p (a + 1 + j)) (bget p (a + 2 + j))
+-- Behind all that p has a 1 for -b
+def equal (x : List UInt8) (p : Buf) (a i j : UInt64) : UInt64 :=
+  let s : UInt64 := bget p i
+  let e : UInt64 := bget p (i + 1)
+  let t : UInt64 := bget p (a + 1 + j)
+  let u : UInt64 := bget p (a + 2 + j)
+  if bget p (bsize p - 1) == 1 then alike 1099511627776 x s (trimmed 1099511627776 x s e) t (trimmed 1099511627776 x t u)
+  else same (len' x) x s e t u
 -- from the lines i and j on: the first i whose line is not equal to its partner
 def slide : Nat → List UInt8 → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
   | 0, x, p, a, b, i, j => i
@@ -210,14 +236,14 @@ def forward : Nat → List UInt8 → Buf → Buf → UInt64 → UInt64 → UInt6
     let o := put (spaced x i1 i2 (put o (letter i1 i2 j1 j2))) 10
     let o := if j1 == j2 then o else put (put (bares 1099511627776 x p (a + 1 + j1) (a + 1 + j2) o) 46) 10
     forward n x p f a b i2 j2 o
-def optOn (x : List UInt8) (c : UInt64) : UInt64 := if (optOf x 0x63666575716461 0x4355 c).val == 0 then 0 else 1
+def optOn (x : List UInt8) (c : UInt64) : UInt64 := if (optOf x 0x6263666575716461 0x4355 c).val == 0 then 0 else 1
 def m (x : List UInt8) : List UInt8 :=
   let s : UInt64 := argsEnd x
-  let y := optOf x 0x63666575716461 0x4355 85
+  let y := optOf x 0x6263666575716461 0x4355 85
   let ed : UInt64 := optOn x 101
   let fw : UInt64 := optOn x 102
   let r : UInt64 := y.ops
-  let z := optOf x 0x63666575716461 0x4355 67
+  let z := optOf x 0x6263666575716461 0x4355 67
   let uni : UInt64 := if y.val != 0 then 1 else optOn x 117
   let con : UInt64 := if z.val != 0 then 1 else optOn x 99
   if r == 0 || r == s then put [] 2 else
@@ -233,9 +259,10 @@ def m (x : List UInt8) : List UInt8 :=
   let a : UInt64 := bsize p - 1
   let p := starts (len' x) x (e + 4) (e + 4 + size x e) p
   let b : UInt64 := bsize p - a - 2
+  let p := bpush p (optOn x 98)
   let g := slide 1099511627776 x p a b 0 0
   if g == a && g == b then put [] 0 else
-  if (optOf x 0x63666575716461 0x4355 113).val != 0 then
+  if (optOf x 0x6263666575716461 0x4355 113).val != 0 then
     put (put (say 8 x 0x726566666964 (put (copy (len' x) x (r1 + 1) r2 (say 8 x 0x20646e6120 (copy (len' x) x r r1 (say 8 x 0x2073656c6946 [])))) 32)) 10) 1 else
   let q := rows 1099511627776 x p a b 0 1 0 (bpush bnew (g + 1))
   let d := q.d

@@ -17,10 +17,10 @@ theorem Here.app {A B f} (p : List Step) : ∀ {i j r}, Here A B f i j (p ++ r) 
     intro i j r h
     obtain ⟨⟨pa, pb, h1, h2, h3⟩, h4, h5, h6, h7⟩ := h
     cases c with
-    | keep l =>
-      have a1 := drop_app (u := [l]) h4 h6; have a2 := drop_app (u := [l]) h5 h7
+    | keep l m =>
+      have a1 := drop_app (u := [l]) h4 h6; have a2 := drop_app (u := [m]) h5 h7
       have := ih (i := i + 1) (j := j + 1) (r := r) ⟨⟨pa ++ [0], pb ++ [0], by rw [h1]; simp [marksA, marksB], by simp [h2], by simp [h3]⟩, a1.1, a2.1, a1.2.1, a2.2.1⟩
-      rw [show i + (old (.keep l :: p)).length = i + 1 + (old p).length by simp [old]; omega, show j + (new (.keep l :: p)).length = j + 1 + (new p).length by simp [new]; omega]; exact this
+      rw [show i + (old (.keep l m :: p)).length = i + 1 + (old p).length by simp [old]; omega, show j + (new (.keep l m :: p)).length = j + 1 + (new p).length by simp [new]; omega]; exact this
     | swap d a =>
       have a1 := drop_app (u := d) h4 h6; have a2 := drop_app (u := a) h5 h7
       have := ih (i := i + d.length) (j := j + a.length) (r := r) ⟨⟨pa ++ List.replicate d.length 1, pb ++ List.replicate a.length 1, by rw [h1]; simp [marksA, marksB], by simp [h2], by simp [h3]⟩, a1.1, a2.1, a1.2.1, a2.2.1⟩
@@ -38,40 +38,40 @@ theorem Here.getB {A B f i j s} (h : Here A B f i j s) (t : Nat) : f.getD (A.len
 /-- behind a change there is a line that stays, or the end -/
 def apart : List Step → Prop
   | [] => True
-  | .keep _ :: s => apart s
-  | .swap _ _ :: s => (s = [] ∨ ∃ l t, s = .keep l :: t) ∧ apart s
-theorem tidy.apart {s} (h : tidy s) : apart s := by induction s with | nil => trivial | cons c s ih => cases c with | keep l => exact ih h | swap d a => exact ⟨h.2.1, ih h.2.2⟩
-theorem apart.right {p r} (h : apart (p ++ r)) : apart r := by induction p with | nil => exact h | cons c p ih => cases c with | keep l => exact ih h | swap d a => exact ih h.2
+  | .keep _ _ :: s => apart s
+  | .swap _ _ :: s => (s = [] ∨ ∃ l m t, s = .keep l m :: t) ∧ apart s
+theorem tidy.apart {s} (h : tidy s) : apart s := by induction s with | nil => trivial | cons c s ih => cases c with | keep l m => exact ih h | swap d a => exact ⟨h.2.1, ih h.2.2⟩
+theorem apart.right {p r} (h : apart (p ++ r)) : apart r := by induction p with | nil => exact h | cons c p ih => cases c with | keep l m => exact ih h | swap d a => exact ih h.2
 theorem apart.left {p r} (h : apart (p ++ r)) : apart p := by
   induction p with
   | nil => trivial
   | cons c p ih => cases c with
-    | keep l => exact ih h
+    | keep l m => exact ih h
     | swap d a =>
       refine ⟨?_, ih h.2⟩
       cases p with
       | nil => exact .inl rfl
-      | cons c p => rcases h.1 with q | ⟨l, t, q⟩; cases q; simp at q; exact .inr ⟨l, p, by rw [q.1]⟩
-theorem tidy.right {p r} (h : tidy (p ++ r)) : tidy r := by induction p with | nil => exact h | cons c p ih => cases c with | keep l => exact ih h | swap d a => exact ih h.2.2
+      | cons c p => rcases h.1 with q | ⟨l, m, t, q⟩; cases q; simp at q; exact .inr ⟨l, m, p, by rw [q.1]⟩
+theorem tidy.right {p r} (h : tidy (p ++ r)) : tidy r := by induction p with | nil => exact h | cons c p ih => cases c with | keep l m => exact ih h | swap d a => exact ih h.2.2
 def run (s : List Step) : List Step := s.takeWhile Step.stays
 def later (s : List Step) : List Step := s.dropWhile Step.stays
-theorem run_keep (l s) : run (.keep l :: s) = .keep l :: run s := rfl
+theorem run_keep (l m s) : run (.keep l m :: s) = .keep l m :: run s := rfl
 theorem run_swap (d a s) : run (.swap d a :: s) = [] := rfl
-theorem later_keep (l s) : later (.keep l :: s) = later s := rfl
+theorem later_keep (l m s) : later (.keep l m :: s) = later s := rfl
 theorem later_swap (d a s) : later (.swap d a :: s) = .swap d a :: s := rfl
 theorem run_later (s) : run s ++ later s = s := List.takeWhile_append_dropWhile
 theorem run_len (s) : (old (run s)).length = (run s).length ∧ (new (run s)).length = (run s).length := by
   induction s with
   | nil => exact ⟨rfl, rfl⟩
   | cons c s ih => cases c with
-    | keep l => rw [run_keep]; simp [old, new]; exact ih
+    | keep l m => rw [run_keep]; simp [old, new]; exact ih
     | swap d a => exact ⟨rfl, rfl⟩
 /-- what is behind the lines that stay: nothing, or a change -/
-theorem later_is (s) (h : tidy s) : later s = [] ∨ ∃ d a t, later s = .swap d a :: t ∧ (d ≠ [] ∨ a ≠ []) ∧ (t = [] ∨ ∃ l t', t = .keep l :: t') ∧ tidy t := by
+theorem later_is (s) (h : tidy s) : later s = [] ∨ ∃ d a t, later s = .swap d a :: t ∧ (d ≠ [] ∨ a ≠ []) ∧ (t = [] ∨ ∃ l m t', t = .keep l m :: t') ∧ tidy t := by
   induction s with
   | nil => exact .inl rfl
   | cons c s ih => cases c with
-    | keep l => rw [later_keep]; exact ih h
+    | keep l m => rw [later_keep]; exact ih h
     | swap d a => exact .inr ⟨d, a, s, rfl, h.1, h.2.1, h.2.2⟩
 theorem Here.later {A B f i j s} (h : Here A B f i j s) : Here A B f (i + (run s).length) (j + (run s).length) (later s) := by
   have : Here A B f i j (run s ++ _root_.later s) := by rw [run_later]; exact h
@@ -90,12 +90,12 @@ theorem kept_eq {A B f} (hf : A.length + B.length < 2 ^ 33) {a b : UInt64} (ha :
     have aj : (a + j).toNat = A.length + j.toNat := by rw [add_nat _ _ (by omega), ha]
     have rb : bget f (a + j) = f.getD (A.length + j.toNat + 0) 0 := by show f.getD (a + j).toNat 0 = _; rw [aj]; rfl
     cases c with
-    | keep l =>
+    | keep l m =>
       simp only [old, new, List.length_cons] at hl
       have e1 : (i + 1).toNat = i.toNat + 1 := by rw [add_nat _ _ (by simp; omega)]; rfl
       have e2 : (j + 1).toNat = j.toNat + 1 := by rw [add_nat _ _ (by simp; omega)]; rfl
       rw [kept, ra, rb, g1 (by simp [old]), g2, if_pos (by simp [marksA, marksB, lt64, ha, hb]; omega)]
-      have := ih n (i + 1) (j + 1) (by rw [e1, e2]; exact h.app (p := [.keep l])) ht (by simpa using hn)
+      have := ih n (i + 1) (j + 1) (by rw [e1, e2]; exact h.app (p := [.keep l m])) ht (by simpa using hn)
       rw [this, e1, run_keep, List.length_cons]; omega
     | swap d c =>
       rw [kept, if_neg, run_swap]; rfl
@@ -122,7 +122,7 @@ theorem past_eq {f : Buf} (m : Nat) : ∀ (n : Nat) (i e : UInt64), (∀ t, t < 
     rw [ih n (i + 1) e (fun t ht => by rw [e1, show i.toNat + 1 + t = i.toNat + (t + 1) by omega]; exact h _ (by omega)) (by omega) (by rw [e1, show i.toNat + 1 + m = i.toNat + (m + 1) by omega]; exact h2) he (by omega), e1]; omega
 theorem rep_get (n t : Nat) (s : List UInt64) : t < n → (List.replicate n 1 ++ s).getD t 0 = 1 := fun h => by rw [getD_left _ _ _ (by simpa using h)]; simp [List.getD_eq_getElem?_getD, h]
 /-- behind both parts of a change -/
-theorem Here.change {A B f i j d c s} (h : Here A B f i j (.swap d c :: s)) (hs : s = [] ∨ ∃ l t, s = .keep l :: t) (hf : A.length + B.length < 2 ^ 33) {a b : UInt64} (ha : a.toNat = A.length) (hb : b.toNat = B.length) {i' j' : UInt64} (hi : i'.toNat = i) (hj : j'.toNat = j) (n : Nat) (hn : 2 ^ 33 < n) :
+theorem Here.change {A B f i j d c s} (h : Here A B f i j (.swap d c :: s)) (hs : s = [] ∨ ∃ l m t, s = .keep l m :: t) (hf : A.length + B.length < 2 ^ 33) {a b : UInt64} (ha : a.toNat = A.length) (hb : b.toNat = B.length) {i' j' : UInt64} (hi : i'.toNat = i) (hj : j'.toNat = j) (n : Nat) (hn : 2 ^ 33 < n) :
     (past n f i' a).toNat = i + d.length ∧ (past n f (a + j') (a + b) - a).toNat = j + c.length := by
   have hl := h.lens; simp only [old, new, List.length_append] at hl
   have ab : (a + b).toNat = A.length + B.length := by rw [add_nat _ _ (by omega), ha, hb]
@@ -132,14 +132,14 @@ theorem Here.change {A B f i j d c s} (h : Here A B f i j (.swap d c :: s)) (hs 
     · intro t ht; rw [hi, h.getA t (by simp [old]; omega)]; exact rep_get _ _ _ ht
     · omega
     · rw [hi, ha]
-      rcases hs with rfl | ⟨l, t, rfl⟩
+      rcases hs with rfl | ⟨l, m, t, rfl⟩
       · simp [old] at hl; exact .inl hl.1
       · right; rw [h.getA d.length (by simp [old]), marksA, getD_right _ _ _ (by simp)]; simp [marksA]
     · omega
     · omega
   · have := past_eq (f := f) c.length n (a + j') (a + b) (fun t ht => by rw [aj, h.getB t]; exact rep_get _ _ _ ht) (by omega) (by
       rw [aj, ab]
-      rcases hs with rfl | ⟨l, t, rfl⟩
+      rcases hs with rfl | ⟨l, m, t, rfl⟩
       · simp [new] at hl; exact .inl (by omega)
       · right; rw [h.getB c.length, marksB, getD_right _ _ _ (by simp)]; simp [marksB]) (by omega) (by omega)
     rw [sub_nat _ _ (by omega), this, aj, ha]; omega
@@ -194,7 +194,7 @@ theorem normalForm_run (s : List Step) : ∀ i j, normalForm i j s = normalForm 
   | nil => intro i j; rfl
   | cons c s ih => intro i j; cases c with
     | swap d a => rw [run_swap, later_swap]; rfl
-    | keep l => rw [normalForm, ih, run_keep, later_keep, List.length_cons]; congr 1 <;> omega
+    | keep l m => rw [normalForm, ih, run_keep, later_keep, List.length_cons]; congr 1 <;> omega
 theorem later_len (s) : (run s).length + (later s).length = s.length := by rw [← List.length_append, run_later]
 theorem Here.done {A B f i j} (h : Here A B f i j []) : i = A.length ∧ j = B.length := h.lens
 /-- the end is where nothing is to go -/
@@ -206,7 +206,7 @@ theorem Here.atEnd {A B f i j s} (h : Here A B f i j s) (ht : s = [] ∨ ∃ d a
     rcases r with r | r <;> have := List.length_pos_iff.2 r <;> omega
 theorem frontA : ([(60 : UInt64).toUInt8] ++ if (1 : UInt64) == 1 then [32] else []) = text "< " := by decide
 theorem frontB : ([(62 : UInt64).toUInt8] ++ if (1 : UInt64) == 1 then [32] else []) = text "> " := by decide
-theorem normal_eq {x p A B f} (hb' : Both x p A B) {a b : UInt64} (ha : a.toNat = A.length) (hb : b.toNat = B.length) (n : Nat) : ∀ (i j : UInt64) (s : List Step) (o : List UInt8), Here A B f i.toNat j.toNat s → tidy s → s.length < n → s.length < 2 ^ 34 →
+theorem normal_eq {x p A B f} (hb' : Lines x p A B) {a b : UInt64} (ha : a.toNat = A.length) (hb : b.toNat = B.length) (n : Nat) : ∀ (i j : UInt64) (s : List Step) (o : List UInt8), Here A B f i.toNat j.toNat s → tidy s → s.length < n → s.length < 2 ^ 34 →
     normal n x p f a b i j o = o ++ normalForm i.toNat j.toNat s := by
   have hf := hb'.few
   induction n with
@@ -381,7 +381,7 @@ theorem edForm_run (s : List Step) : ∀ i, edForm i s = edForm (i + (run s).len
   | nil => intro i; exact ⟨rfl, rfl⟩
   | cons c s ih => intro i; cases c with
     | swap d a => exact ⟨rfl, rfl⟩
-    | keep l =>
+    | keep l m =>
       rw [run_keep, later_keep, List.length_cons, edForm, forwardForm, show i + ((run s).length + 1) = i + 1 + (run s).length by omega]; exact ih (i + 1)
 theorem spaced_eq (x : List UInt8) {i e : UInt64} {I n : Nat} (hi : i.toNat = I) (he : e.toNat = I + n) (h : I + n < 2 ^ 60) (o : List UInt8) : spaced x i e o = o ++ spacedRange I n := by
   have i1 : (i + 1).toNat = I + 1 := by rw [add_nat _ _ (by simp; omega), hi]; rfl
@@ -430,7 +430,7 @@ theorem nextChange {A B : List Line} {f : Buf} (hf : A.length + B.length < 2 ^ 3
     refine .inr ⟨d, c, t, rfl, by rw [hi, hj]; simp; omega, f1, f2, by rw [f1, f2]; exact hh, h3, by simp at ll; omega, (drop_app hl.gone hl.leA).2.2.symm, (drop_app hl.come hl.leB).2.2.symm, by omega, by omega, ?_, ?_⟩
     · rw [add_nat _ _ (by rw [add_nat _ _ (by simp; omega)]; simp; omega), add_nat _ _ (by simp; omega), ha]; rfl
     · rw [add_nat _ _ (by rw [add_nat _ _ (by simp; omega)]; simp; omega), add_nat _ _ (by simp; omega), ha]; rfl
-theorem edScript_eq {x p A B f} (hb' : Both x p A B) {a b : UInt64} (ha : a.toNat = A.length) (hb : b.toNat = B.length) (n : Nat) : ∀ (i j : UInt64) (s : List Step) (o : List UInt8), Here A B f i.toNat j.toNat s → tidy s → s.length < n → s.length < 2 ^ 34 →
+theorem edScript_eq {x p A B f} (hb' : Lines x p A B) {a b : UInt64} (ha : a.toNat = A.length) (hb : b.toNat = B.length) (n : Nat) : ∀ (i j : UInt64) (s : List Step) (o : List UInt8), Here A B f i.toNat j.toNat s → tidy s → s.length < n → s.length < 2 ^ 34 →
     edScript n x p f a b i j o = o ++ edForm i.toNat s := by
   have hf := hb'.few
   induction n with
@@ -460,7 +460,7 @@ theorem edScript_eq {x p A B f} (hb' : Both x p A B) {a b : UInt64} (ha : a.toNa
       by_cases q : c = []
       · rw [if_pos q, if_pos q, r2, r1]; simp
       · rw [if_neg q, if_neg q, edLines_eq hb'.two (by omega) c.length _ j1.toNat _ _ o2 a1 (by omega) (by omega) (by omega), dB, r2, r1]; simp
-theorem forward_eq {x p A B f} (hb' : Both x p A B) {a b : UInt64} (ha : a.toNat = A.length) (hb : b.toNat = B.length) (n : Nat) : ∀ (i j : UInt64) (s : List Step) (o : List UInt8), Here A B f i.toNat j.toNat s → tidy s → s.length < n → s.length < 2 ^ 34 →
+theorem forward_eq {x p A B f} (hb' : Lines x p A B) {a b : UInt64} (ha : a.toNat = A.length) (hb : b.toNat = B.length) (n : Nat) : ∀ (i j : UInt64) (s : List Step) (o : List UInt8), Here A B f i.toNat j.toNat s → tidy s → s.length < n → s.length < 2 ^ 34 →
     forward n x p f a b i j o = o ++ forwardForm i.toNat s := by
   have hf := hb'.few
   induction n with
@@ -503,7 +503,7 @@ theorem run_stays (s : List Step) : ∀ c ∈ run s, c.stays = true := by
   | nil => intro c h; cases h
   | cons c s ih => cases c with
     | swap d a => intro c h; cases h
-    | keep l => intro c h; rw [run_keep] at h; rcases List.mem_cons.1 h with rfl | h; rfl; exact ih c h
+    | keep l m => intro c h; rw [run_keep] at h; rcases List.mem_cons.1 h with rfl | h; rfl; exact ih c h
 theorem take_run (s : List Step) (k : Nat) (h : k ≤ (run s).length) : s.take k = (run s).take k := by
   conv => lhs; rw [← run_later s, List.take_append_of_le_length h]
 theorem pieceEnd_eq {A B f} (hf : A.length + B.length < 2 ^ 33) {a b c : UInt64} (ha : a.toNat = A.length) (hb : b.toNat = B.length) (hc : c.toNat ≤ 2 ^ 40) (n : Nat) : ∀ (i j : UInt64) (d g : List Line) (t : List Step), Here A B f i.toNat j.toNat (.swap d g :: t) → tidy (.swap d g :: t) → t.length < n → t.length < 2 ^ 34 →
@@ -564,7 +564,7 @@ theorem Here.comeOne {A B f i j l d c s} (h : Here A B f i j (.swap d (l :: c) :
 theorem firstOf {X : List Line} {i l t} (h : l :: t = X.drop i) : ∃ h : i < X.length, X[i] = l := by
   have hn : i < X.length := Classical.byContradiction fun q => by rw [List.drop_eq_nil_of_le (by omega)] at h; cases h
   rw [List.drop_eq_getElem_cons hn] at h; cases h; exact ⟨hn, rfl⟩
-theorem piece_eq {x p A B f} (hb' : Both x p A B) {a e g : UInt64} (ha : a.toNat = A.length) (r : List Step) (q : List Step) : ∀ (n : Nat) (i j : UInt64) (o : List UInt8), Here A B f i.toNat j.toNat (q ++ r) → apart q → e.toNat = i.toNat + (old q).length → g.toNat = j.toNat + (new q).length → (old q).length + (new q).length < n →
+theorem piece_eq {x p A B f} (hb' : Lines x p A B) {a e g : UInt64} (ha : a.toNat = A.length) (r : List Step) (q : List Step) : ∀ (n : Nat) (i j : UInt64) (o : List UInt8), Here A B f i.toNat j.toNat (q ++ r) → apart q → e.toNat = i.toNat + (old q).length → g.toNat = j.toNat + (new q).length → (old q).length + (new q).length < n →
     piece n x p f a i j e g o = o ++ q.flatMap Step.written := by
   have hf := hb'.few
   have f0 : ∀ i j s, Here A B f i j s → i + (old s).length < 2 ^ 33 ∧ j + (new s).length < 2 ^ 33 := fun i j s h => by have := h.lens; omega
@@ -586,13 +586,13 @@ theorem piece_eq {x p A B f} (hb' : Both x p A B) {a e g : UInt64} (ha : a.toNat
     rw [piece, if_neg (by simp [e1]), if_neg (by simp [e2]), if_neg e1]; simp
   | cons k q ih =>
     cases k with
-    | keep l =>
+    | keep l m =>
       intro n i j o h hq he hg hn; obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show n ≠ 0 by omega)
       have b := f0 _ _ _ h
       simp only [List.cons_append, old, new, List.length_cons] at he hg hn b
       have g1 := h.getA 0 (by simp [old]); have g2 := h.getB 0
       rw [piece, rA, rB _ (by omega), g1, g2, if_neg (by simp [marksA]), if_neg (by simp [marksB]), if_pos (by rw [lt64]; omega), lineA i l _ 32 o h.gone,
-        ih n (i + 1) (j + 1) _ (by rw [s1 _ (by omega), s1 _ (by omega)]; exact h.app (p := [.keep l])) hq (by rw [s1 _ (by omega)]; omega) (by rw [s1 _ (by omega)]; omega) (by omega)]
+        ih n (i + 1) (j + 1) _ (by rw [s1 _ (by omega), s1 _ (by omega)]; exact h.app (p := [.keep l m])) hq (by rw [s1 _ (by omega)]; omega) (by rw [s1 _ (by omega)]; omega) (by omega)]
       simp [Step.written]
     | swap d c =>
       have adds : ∀ (c : List Line) (n : Nat) (i j : UInt64) (o : List UInt8), Here A B f i.toNat j.toNat (.swap [] c :: (q ++ r)) → apart (.swap [] c :: q) → e.toNat = i.toNat + (old q).length → g.toNat = j.toNat + c.length + (new q).length → (old q).length + c.length + (new q).length < n →
@@ -605,7 +605,7 @@ theorem piece_eq {x p A B f} (hb' : Both x p A B) {a e g : UInt64} (ha : a.toNat
           simp only [old, new, List.length_append, List.length_cons, List.nil_append] at he hg hn b
           have g2 := h.getB 0
           have no : ¬ (decide (i < e) && bget f i == 1) = true := by
-            rcases hq.1 with rfl | ⟨l', t', rfl⟩
+            rcases hq.1 with rfl | ⟨l', m', t', rfl⟩
             · simp [old] at he; simp [lt64, he]
             · rw [rA, h.getA 0 (by simp [old])]; simp [marksA]
           rw [piece, if_neg no, rB _ (by omega), g2, if_pos (by simp [marksB, List.replicate_succ, lt64]; omega), lineB j l _ 43 o h.come,
@@ -625,7 +625,7 @@ theorem piece_eq {x p A B f} (hb' : Both x p A B) {a e g : UInt64} (ha : a.toNat
       intro n i j o h hq he hg hn
       simp only [old, new, List.length_append] at he hg hn
       rw [dels d n i j o h hq (by omega) (by omega) (by omega)]; simp [Step.written]
-theorem unified_eq {x p A B f} (hb' : Both x p A B) {a b c : UInt64} (ha : a.toNat = A.length) (hb : b.toNat = B.length) (hc : c.toNat ≤ 2 ^ 40) (n : Nat) : ∀ (n' : Nat) (i j : UInt64) (s : List Step) (o : List UInt8), Here A B f i.toNat j.toNat s → tidy s → s.length < n → s.length < n' → s.length < 2 ^ 34 →
+theorem unified_eq {x p A B f} (hb' : Lines x p A B) {a b c : UInt64} (ha : a.toNat = A.length) (hb : b.toNat = B.length) (hc : c.toNat ≤ 2 ^ 40) (n : Nat) : ∀ (n' : Nat) (i j : UInt64) (s : List Step) (o : List UInt8), Here A B f i.toNat j.toNat s → tidy s → s.length < n → s.length < n' → s.length < 2 ^ 34 →
     unified n x p f a b c i j o = o ++ unifiedForm c.toNat n' i.toNat j.toNat s := by
   have hf := hb'.few
   induction n with
@@ -708,7 +708,7 @@ theorem takes_marks (s : List Step) : (marksA s).contains 1 = s.any Step.takes :
   induction s with
   | nil => rfl
   | cons c s ih => cases c with
-    | keep l => simpa [marksA, Step.takes] using ih
+    | keep l m => simpa [marksA, Step.takes] using ih
     | swap d a => cases d with
       | nil => simpa [marksA, Step.takes] using ih
       | cons l d => simp [marksA, Step.takes, List.replicate_succ]
@@ -716,7 +716,7 @@ theorem puts_marks (s : List Step) : (marksB s).contains 1 = s.any Step.puts := 
   induction s with
   | nil => rfl
   | cons c s ih => cases c with
-    | keep l => simpa [marksB, Step.puts] using ih
+    | keep l m => simpa [marksB, Step.puts] using ih
     | swap d a => cases a with
       | nil => simpa [marksB, Step.puts] using ih
       | cons l a => simp [marksB, Step.puts, List.replicate_succ]
@@ -738,7 +738,7 @@ theorem hit_eq {f : Buf} (L : List UInt64) : ∀ (n : Nat) (i e : UInt64), (∀ 
     · rw [if_neg (by simpa using q), ih n (i + 1) e (fun t ht => by
         rw [e1, show i.toNat + 1 + t = i.toNat + (t + 1) by omega, h (t + 1) (by simpa using ht)]; rfl) (by omega) (by omega)]
       simp [List.contains_cons, Ne.symm q]
-theorem sides_eq {x p A B f} (hb' : Both x p A B) {a b e g : UInt64} (ha : a.toNat = A.length) (hb : b.toNat = B.length) (second : UInt64) (r : List Step) (q : List Step) : ∀ (n : Nat) (i j : UInt64) (o : List UInt8), Here A B f i.toNat j.toNat (q ++ r) → tidy (q ++ r) → e.toNat = i.toNat + (old q).length → g.toNat = j.toNat + (new q).length → q.length < n →
+theorem sides_eq {x p A B f} (hb' : Lines x p A B) {a b e g : UInt64} (ha : a.toNat = A.length) (hb : b.toNat = B.length) (second : UInt64) (r : List Step) (q : List Step) : ∀ (n : Nat) (i j : UInt64) (o : List UInt8), Here A B f i.toNat j.toNat (q ++ r) → tidy (q ++ r) → e.toNat = i.toNat + (old q).length → g.toNat = j.toNat + (new q).length → q.length < n →
     sides n x p f a b second i j e g o = o ++ q.flatMap (if second == 1 then Step.right else Step.left) := by
   have hf := hb'.few
   induction q with
@@ -757,7 +757,7 @@ theorem sides_eq {x p A B f} (hb' : Both x p A B) {a b e g : UInt64} (ha : a.toN
       rw [add_nat _ _ (by rw [add_nat _ _ (by simp; omega)]; simp; omega), add_nat _ _ (by simp; omega), ha]; rfl
     have same : ∀ (u v : UInt64), (u == v) = decide (u.toNat = v.toNat) := fun u v => by rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq, UInt64.toNat_inj]
     cases k with
-    | keep l =>
+    | keep l m =>
       simp only [List.cons_append, old, new, List.length_cons] at he hg le
       have s1 : (i + 1).toNat = i.toNat + 1 := by rw [add_nat _ _ (by simp; omega)]; rfl
       have s2 : (j + 1).toNat = j.toNat + 1 := by rw [add_nat _ _ (by simp; omega)]; rfl
@@ -771,9 +771,9 @@ theorem sides_eq {x p A B f} (hb' : Both x p A B) {a b e g : UInt64} (ha : a.toN
       rw [if_pos (by simp only [Bool.or_eq_true, decide_eq_true_eq, lt64]; omega)]
       simp only [same, p1, p2]
       simp only [decide_true, Bool.and_self, if_true]
-      have hh := h.app (p := [.keep l])
+      have hh := h.app (p := [.keep l m])
       simp only [old, new, List.length_cons, List.length_nil] at hh
-      have line : oneLine x p 32 1 (if (second == 1) = true then a + 1 + j else i) o = o ++ shown (text "  ") l := by
+      have line : oneLine x p 32 1 (if (second == 1) = true then a + 1 + j else i) o = o ++ shown (text "  ") (if (second == 1) = true then m else l) := by
         have f0 : ([(32 : UInt64).toUInt8] ++ if (1 : UInt64) == 1 then [32] else []) = text "  " := by decide
         cases s : (second == 1)
         · obtain ⟨h1, h2⟩ := firstOf h.gone
@@ -826,7 +826,7 @@ theorem contextForm_eq (c n i j : Nat) (s) : contextForm c (n + 1) i j s = if (l
       text "--- " ++ lineRange (j + ((run s).length - c)) (new ((run s).drop ((run s).length - c) ++ (pieceOf c (later s)).1)).length ++ text " ----\n" ++
       (if ((run s).drop ((run s).length - c) ++ (pieceOf c (later s)).1).any Step.puts then ((run s).drop ((run s).length - c) ++ (pieceOf c (later s)).1).flatMap Step.right else []) ++
       contextForm c n (i + ((run s).length - c) + (old ((run s).drop ((run s).length - c) ++ (pieceOf c (later s)).1)).length) (j + ((run s).length - c) + (new ((run s).drop ((run s).length - c) ++ (pieceOf c (later s)).1)).length) (pieceOf c (later s)).2 := rfl
-theorem context_eq {x p A B f} (hb' : Both x p A B) {a b c : UInt64} (ha : a.toNat = A.length) (hb : b.toNat = B.length) (hc : c.toNat ≤ 2 ^ 40) (n : Nat) : ∀ (n' : Nat) (i j : UInt64) (s : List Step) (o : List UInt8), Here A B f i.toNat j.toNat s → tidy s → s.length < n → s.length < n' → s.length < 2 ^ 34 →
+theorem context_eq {x p A B f} (hb' : Lines x p A B) {a b c : UInt64} (ha : a.toNat = A.length) (hb : b.toNat = B.length) (hc : c.toNat ≤ 2 ^ 40) (n : Nat) : ∀ (n' : Nat) (i j : UInt64) (s : List Step) (o : List UInt8), Here A B f i.toNat j.toNat s → tidy s → s.length < n → s.length < n' → s.length < 2 ^ 34 →
     context n x p f a b c i j o = o ++ contextForm c.toNat n' i.toNat j.toNat s := by
   have hf := hb'.few
   induction n with
@@ -900,7 +900,7 @@ theorem context_eq {x p A B f} (hb' : Both x p A B) {a b c : UInt64} (ha : a.toN
       | cons k w ih =>
         intro t
         cases k with
-        | keep l => have := ih t; simp only [old, new, List.length_cons]; omega
+        | keep l m => have := ih t; simp only [old, new, List.length_cons]; omega
         | swap d g => have := ih t.2.2; have lp : 0 < d.length ∨ 0 < g.length := t.1.imp List.length_pos_iff.2 List.length_pos_iff.2
                       simp only [old, new, List.length_cons, List.length_append]; omega
     have tp : tidy (pp ++ (pieceOf c.toNat (later s)).2) := by

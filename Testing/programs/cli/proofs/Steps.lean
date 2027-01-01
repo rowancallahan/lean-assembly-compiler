@@ -15,5 +15,5 @@ theorem stays_len (t : List Step) (h : ∀ c ∈ t, c.stays = true) : (old t).le
   | cons c t ih =>
     have := ih fun c hc => h c (List.mem_cons_of_mem _ hc)
     cases c with
-    | keep l => simp [old, new, this]
+    | keep l m => simp [old, new, this]
     | swap d a => have := h _ List.mem_cons_self; cases this

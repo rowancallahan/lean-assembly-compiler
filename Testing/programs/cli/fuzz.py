@@ -558,6 +558,15 @@ def near(k):  # two texts, the second made from the first one
         i = R.randint(0, len(b)) if R.random() < .85 else len(b); j = R.randint(i, min(len(b), i + 4)); r = R.random()
         b[i:j] = [] if r < .3 else R.choices(a or ["x"], k=R.randint(1, 3)) if r < .6 else ["%d" % R.randint(0, 9)] * R.randint(1, 3) if r < .9 else b[i:j] * 2
     return [("\n".join(l) + "\n" * (len(l) > 0 and R.random() < .8)).encode() for l in (a, b)]
+def blanky():  # for -b: two texts whose lines differ in blanks
+    line = lambda: "".join(R.choices(["a", "b", " ", "  ", "\t"], k=R.choice([0, 1, 2, 2, 3, 5])))
+    a = [line() for _ in range(R.choice([1, 2, 3, 6, 12]))]; b = list(a)
+    for i in range(len(b)):
+        r = R.random()
+        if r < .3: b[i] = re.sub("[ \t]+", lambda m: R.choice([" ", "\t", " \t "]), b[i]) + R.choice(["", " ", "\t", "\r", " \v"])
+        elif r < .45: b[i] = line()
+    if R.random() < .3: b.insert(R.randint(0, len(b)), line())
+    return [("\n".join(l) + "\n" * (R.random() < .8)).encode() for l in (a, b)]
 def changed(t):  # the changed lines of a unified output, with their places
     i = j = 0; c = []
     for l in t.split(b"\n")[2:]:
@@ -580,6 +589,9 @@ def by_script(script, text, forward):  # what the commands of diff -e or -f make
         k += 1; cur = at
     return b"".join(x + b"\n" for x in L)
 def diff_ok(a, fs, me, ref):
+    if "-b" in a:  # patch and ed would not make the second file; so: equal bytes, or as many lines changed
+        n = lambda t: sum(l[:1] in (b"-", b"+", b"<", b">") and l[1:2] != b"-" or l[:2] == b"! " for l in t.split(b"\n"))
+        return me[1] == ref[1] and (me == ref or me[1] == 1 and not {"-e", "-f", "-q"} & set(a) and n(me[0]) == n(ref[0]))
     if {"-e", "-f"} & set(a) and "-q" not in a:
         if me[1] == 2 or ref[1] == 2 and all(f[-1:] in (b"", b"\n") for f in fs): return me[1] == ref[1]
         whole = [f if f[-1:] in (b"", b"\n") else f + b"\n" for f in fs]; forward = "-f" in a
@@ -596,7 +608,9 @@ def diff_ok(a, fs, me, ref):
     if c: n = lambda t: sum(l[:2] in (b"- ", b"+ ", b"! ") for l in t.split(b"\n")); return me[0] == ref[0] or abs(n(me[0]) - n(ref[0])) == 0 or n(me[0]) >= n(ref[0]) > 2000
     n = lambda t: sum(l[:1] in (b"-", b"+") if u else l[:2] in (b"< ", b"> ") for l in t.split(b"\n")[2 * u:]); return n(me[0]) == n(ref[0]) or n(me[0]) >= n(ref[0]) > 2000  # from 2000 changed lines on ours is right, but need not be shortest
 @tool("diff", lambda a, f: ["diff", "-ad"] + sum((["--label", n] for n in f if not {"-q"} & set(a) and any(l[:2] in ("-u", "-U", "-c", "-C") for l in a)), []) + a + f)
-def _(): return bad(R.choice([[], [], ["-u"], ["-u"], val("-U", R.choice(["0", "1", "2", "5", "x"])), ["-q"], ["-ad"], ["-e"], ["-e"], ["-f"], ["-e", "-u"], ["-c"], ["-c"], val("-C", R.choice(["0", "1", "2", "5", "x"])), ["-c", "-u"]])), near(R.choice([0, 1, 3, 6, 12, 40, 200])) if R.random() < .8 else two(), b""
+def _():
+    if R.random() < .2: return ["-b"] + R.choice([[], [], ["-u"], ["-c"], ["-q"]]), blanky(), b""  # not -e -f: nothing to apply them with
+    return bad(R.choice([[], [], ["-u"], ["-u"], val("-U", R.choice(["0", "1", "2", "5", "x"])), ["-q"], ["-ad"], ["-e"], ["-e"], ["-f"], ["-e", "-u"], ["-c"], ["-c"], val("-C", R.choice(["0", "1", "2", "5", "x"])), ["-c", "-u"]])), near(R.choice([0, 1, 3, 6, 12, 40, 200])) if R.random() < .8 else two(), b""
 
 # patch. GNU's leaves files behind, so it runs in the temporary directory. Ours takes a piece only at its place, prints nothing if one does not fit, and refuses a broken patch; GNU's looks for another place, prints what it has and passes over the rest. So: with status 0 the bytes are GNU's; with 1 GNU's fails too, or it says that a piece was moved or had no exact place; 2 is only right for a patch that was damaged, or wrong options
 def hurt(p):  # a patch with a mistake

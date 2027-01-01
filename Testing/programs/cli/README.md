@@ -33,7 +33,7 @@ Each of them equals the real program in the fuzzing (`tsort` and `diff`: as righ
 | `comm` | `-1 -2 -3` | full | does not say that the input is not sorted |
 | `cut` | `-b -c -f -d -s` | full | no `-n`; a repeated option is no error |
 | `dd` | `bs ibs obs cbs skip seek count`, sizes with `k b x`, `conv=lcase,ucase,swab,sync,block,unblock,noerror,notrunc` | full, stdout and stderr | no `if= of=`, no EBCDIC; sizes at most 16 MiB |
-| `diff` | `-c`, `-C N`, `-e`, `-f`, `-u`, `-U N`, `-q`; `-a -d` change nothing | full: the output is a way from the first file to the second, and a shortest one if there is one with up to 2000 changed lines | see below |
+| `diff` | `-b`, `-c`, `-C N`, `-e`, `-f`, `-u`, `-U N`, `-q`; `-a -d` change nothing | full: the output is a way from the first file to the second, and a shortest one if there is one with up to 2000 changed lines | see below |
 | `dirname` | `NAME` | full | |
 | `echo` | | full | `-n` is a word (POSIX leaves it open) |
 | `expand` | `-t TABLIST` | full | stops up to 65536 |
