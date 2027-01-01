@@ -15,14 +15,15 @@ def nano(blob, i, o, mb): r = subprocess.run([NR, blob, i, o, mb], capture_outpu
 def build(t, text, c, name):
     p = f"{W}/{name}"; open(p + ".lean", "w").write(text); open(p + ".c", "w").write(c); nano(f"{V}/B2.bin", p + ".lean", p + ".rv", "600"); nano(f"{OUT}/w/jx86.bin", p + ".rv", p + ".x86", "1024")
     for o in ("", "_cuts"): subprocess.run(["cc", "-O2", *(["-DCUTS"] if o else []), "-DROOM=2097152", f'-DBLOB="{p}.x86"', p + ".c", "-o", p + o], check=True)
+def ref(t, a): f = fuzz.T[t][1]; return f(a, []) if callable(f) else [t, *a]  # wc: the model of POSIX, fuzz.py
 def cuts(): return ",".join(map(str, R.choice([[1], [0, 1], [2, 0, 0, 1], [65536], [R.randint(1, 9) for _ in range(5)], [R.choice([0, 1, 1, 2, 3, 7, 40, 500]) for _ in range(9)] + [1]])))
 def one(t, name, n):
     """None, or the first difference; how many stops there were"""
     R.seed(SEED + t); stops = full = bad = 0
     for k in range(n):
-        a, _, i = fuzz.T[t][0](); k = cuts()
+        a, _, i = fuzz.T[t][0](); k = cuts(); a = [w for w in a if w != "-"]  # the steps take no file operands
         if t == "expand" and R.random() < .02: a = ["-t", "4096"]; i = b"\t" * R.randint(400, 3000) + b"x\n" + i; k = "65536"
-        me = subprocess.run([f"{W}/{name}_cuts", *a], input=i, capture_output=True, env={**fuzz.E, "CUTS": k}); whole = subprocess.run([f"{OUT}/{t}", *a], input=i, capture_output=True); real = subprocess.run([t, *a], input=i, capture_output=True, env=fuzz.E)
+        me = subprocess.run([f"{W}/{name}_cuts", *a], input=i, capture_output=True, env={**fuzz.E, "CUTS": k}); whole = subprocess.run([f"{OUT}/{t}", *a], input=i, capture_output=True); real = subprocess.run(ref(t, a), input=i, capture_output=True, env=fuzz.E)
         s = re.fullmatch(rb"stops (\d+)\n", me.stderr); big = whole.returncode == 3 and len(real.stdout) > 2 ** 21  # the whole tool can't do this one
         if (me.stdout, me.returncode) != (real.stdout, real.returncode) or not big and (me.stdout, me.returncode) != (whole.stdout, whole.returncode) or (me.returncode == 0) != bool(s): return f"{t} {a} on {i[:200]!r}, cut {k}: {me.stdout[-200:]!r} {me.returncode} {me.stderr!r}, whole {whole.stdout[-200:]!r} {whole.returncode}, real {real.stdout[-200:]!r} {real.returncode}", stops
         stops += int(s[1]) if s else 0; full += bool(i); bad += me.returncode != 0
@@ -32,7 +33,7 @@ def claim(t, text, n):
     old = subprocess.run([f"{C}/prove.sh", "--spec", t], capture_output=True, text=True, check=True).stdout
     b = lambda l: "[" + ",".join(map(str, l)) + "]"; R.seed(SEED + t + "claim"); cases = []
     while len(cases) < n:
-        a, _, i = fuzz.T[t][0](); i = i[:R.choice([0, 1, 9, 60, 300])]; ps = []
+        a, _, i = fuzz.T[t][0](); a = [w for w in a if w != "-"]; i = i[:R.choice([0, 1, 9, 60, 300])]; ps = []
         while i: k = R.choice([0, 0, 1, 1, 2, 5, 30, 300]); ps.append(i[:k]); i = i[k:]
         cases.append(f"([{','.join(b(w.encode('utf8', 'surrogateescape')) for w in a)}], [{','.join(map(b, ps))}])")
     f = f"{W}/{t}_claim.lean"; open(f, "w").write(old + "\nnamespace Step\n" + text[text.index("-- What every step has"):] + read(f"{H}/Claim.lean") + "\nend Step\n" + "\n".join(f"#eval if (fun (q : List (List UInt8) × List (List UInt8)) => Step.good q.1 q.2) {c} then \"good\" else \"BAD\"" for c in cases) + "\n")
@@ -50,7 +51,7 @@ if __name__ == "__main__":
         x = claim(t, step(t), N // 5); print(f"{t}: the claim in Lean, {N // 5 - x} random cases hold, {x} do not"); fails += x > 0
     big = random.Random(1).randbytes(1 << 20) * 40 + b"some words\n" * 100000
     for t, a in (("wc", []), ("tr", ["-s", "a-z", "A-Z"]), ("expand", [])):
-        me = subprocess.run([f"{W}/{t}", *a], input=big, capture_output=True); assert me.returncode == 0 and me.stdout == subprocess.run([t, *a], input=big, capture_output=True, env=fuzz.E).stdout, t; print(f"{t}: {len(big)} bytes, equal to the real one")
+        me = subprocess.run([f"{W}/{t}", *a], input=big, capture_output=True); assert me.returncode == 0 and me.stdout == subprocess.run(ref(t, a), input=big, capture_output=True, env=fuzz.E).stdout, t; print(f"{t}: {len(big)} bytes, equal to the real one")
     for t, k, old, new in PLANTS:
         s = [step(t), c]; assert s[k].count(old) == 1, old; s[k] = s[k].replace(old, new); build(t, lib(t) + s[0], s[1], "planted"); bad, _ = one(t, "planted", N); bad = bad and (k == 1 or claim(t, s[0], N // 5)); print(("found   " if bad else "MISSED  ") + f"{t}: `{old.strip()}` -> `{new.strip()}`", flush=True); fails += not bad
     print("all good" if not fails else f"{fails} FAILED"); sys.exit(fails > 0)
