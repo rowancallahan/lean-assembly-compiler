@@ -157,7 +157,8 @@ theorem bltRN_tag {p : Nat} {ks : List RN} (hp : p = 1 ∨ p = 2 ∨ p = 3) : (b
 theorem bltRN_pend {p : Nat} {ks : List RN} (hp : p = 1 ∨ p = 2 ∨ p = 3) : (bltRN p ks).pend = false := by
   rcases hp with rfl | rfl | rfl <;> rfl
 theorem bltNd_tc (p : Nat) (as : List Nd) : (bltNd p as).tailCont = false := by unfold bltNd; (repeat' split) <;> rfl
-theorem bltNd_SP (p : Nat) (as : List Nd) (d : Nat) : (bltNd p as).SP d := by unfold bltNd; (repeat' split) <;> trivial
+theorem bltNd_SP (p : Nat) (as : List Nd) (d : Nat) : (bltNd p as).SP d := by
+  unfold bltNd; (repeat' split) <;> first | trivial | exact prim_SP (by decide) _ _
 
 /-- its validated operands are not the input -/
 theorem bltRN_kids {ds : List DefR} {p : Nat} {ks : List RN} (hb : isBlt p ks) (h : VT ds (bltRN p ks)) :
@@ -291,7 +292,7 @@ theorem hcall_prim {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md : Nat} {ks : Lis
     | nil => simp at this
     | cons q qs => simpa using this
   have htn := prim_toNd (p := t - 38) (sh := some (primRes (t - 38))) hinp h4
-  refine ⟨.s (primRes (t - 38)), ⟨.inl rfl, by simp [RN.isInp, RN.tag], by simp [RN.tag]⟩, (by show _ = false; rw [htn]; rfl), fun _ => by rw [htn]; trivial, fun f hf _ => ?_⟩
+  refine ⟨.s (primRes (t - 38)), ⟨.inl rfl, by simp [RN.isInp, RN.tag], by simp [RN.tag]⟩, (by show _ = false; rw [htn]; rfl), fun _ => by rw [htn]; exact prim_SP (by omega) _ _, fun f hf _ => ?_⟩
   obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
   rw [ht, pApp, ite_eq_right (by omega)]
   simp only [hsig]
@@ -392,12 +393,12 @@ theorem hcall_mark {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md : Nat} {ks : Lis
   obtain ⟨ty, hty, hp, hf⟩ := hsp (fun u hu => hvt u (q5 u hu))
   have hb : ty ≠ .bot := (nobot _).2.2.2 _ _ _ _ (hf _ (Nat.le_refl _))
   have hm := mark_node h1 hty hb hp hsh
-  have hpr : ∃ c, (markRN (t - 119) x).toNd = .pair [c] := by
+  have hpr : ∃ c, (markRN (t - 119) x).toNd = .pair [c] ∧ (Nd.pair [c]).SP cx.defs.length := by
     unfold mark at hm; repeat' split at hm
-    all_goals first | (simp only [Option.some.injEq, Prod.mk.injEq] at hm; exact ⟨_, hm.1.symm⟩) | (simp at hm; done)
-  obtain ⟨cs, hcs⟩ := hpr
+    all_goals first | (simp only [Option.some.injEq, Prod.mk.injEq] at hm; exact ⟨_, hm.1.symm, by simp [Nd.SP]⟩) | (simp at hm; done)
+  obtain ⟨cs, hcs, hsp1⟩ := hpr
   refine ⟨.s (if t - 119 = 12 then .uw else .b8), ⟨.inl q1, fun h => (by rw [q3] at h; cases h), fun h => absurd h q4⟩, (by show _ = _; rw [hcs, q2]; rfl),
-    fun _ => by rw [hcs]; simp [Nd.SP], fun f hf' _ => ?_⟩
+    fun _ => by rw [hcs]; exact hsp1, fun f hf' _ => ?_⟩
   obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
   have hpa := hf g (by rw [ht] at hf'; simp at hf' ⊢; omega)
   simp only at hpa

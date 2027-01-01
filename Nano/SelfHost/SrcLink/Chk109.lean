@@ -5,21 +5,21 @@ open ParSpec SrcLink
 
 set_option maxRecDepth 100000
 
-theorem lex798 : lexAll (x798.length + 1) x798 = some w798 := by decide +kernel
-theorem tok798 : tokens w798 = some S798 := by decide +kernel
-theorem nl798 : piece x798 = true := by decide +kernel
-theorem chk798 : chkDef (pDef F D798 T798) di798 d798 T799 = true := by decide +kernel
-theorem lex799 : lexAll (x799.length + 1) x799 = some w799 := by decide +kernel
-theorem tok799 : tokens w799 = some S799 := by decide +kernel
-theorem nl799 : piece x799 = true := by decide +kernel
-theorem chk799 : chkDef (pDef F D799 T799) di799 d799 T800 = true := by decide +kernel
-theorem lex800 : lexAll (x800.length + 1) x800 = some w800 := by decide +kernel
-theorem tok800 : tokens w800 = some S800 := by decide +kernel
-theorem nl800 : piece x800 = true := by decide +kernel
-theorem chk800 : chkDef (pDef F D800 T800) di800 d800 T801 = true := by decide +kernel
 theorem lex801 : lexAll (x801.length + 1) x801 = some w801 := by decide +kernel
 theorem tok801 : tokens w801 = some S801 := by decide +kernel
 theorem nl801 : piece x801 = true := by decide +kernel
 theorem chk801 : chkDef (pDef F D801 T801) di801 d801 T802 = true := by decide +kernel
+theorem lex802 : lexAll (x802.length + 1) x802 = some w802 := by decide +kernel
+theorem tok802 : tokens w802 = some S802 := by decide +kernel
+theorem nl802 : piece x802 = true := by decide +kernel
+theorem chk802 : chkDef (pDef F D802 T802) di802 d802 T803 = true := by decide +kernel
+theorem lex803 : lexAll (x803.length + 1) x803 = some w803 := by decide +kernel
+theorem tok803 : tokens w803 = some S803 := by decide +kernel
+theorem nl803 : piece x803 = true := by decide +kernel
+theorem chk803 : chkDef (pDef F D803 T803) di803 d803 T804 = true := by decide +kernel
+theorem lex804 : lexAll (x804.length + 1) x804 = some w804 := by decide +kernel
+theorem tok804 : tokens w804 = some S804 := by decide +kernel
+theorem nl804 : piece x804 = true := by decide +kernel
+theorem chk804 : chkDef (pDef F D804 T804) di804 d804 T805 = true := by decide +kernel
 
 end SrcGen

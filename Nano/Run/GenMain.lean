@@ -66,7 +66,7 @@ def MainRun (KL : SimW.LayW) (E0 : Nat) (ov : Nat → Option HandRun) (C : List 
          (∀ i, i < y.length → lbm s3.m ((s0.x 13).toNat + i) = (y.getD i 0).toUInt64)) ∧
       ((s0.x 14).toNat < y.length → StopAt KL C s0 (pr + 1))) ∧
     (∀ fk, fk ≠ .stuck → semAtF (pcOf 268435456 ((s0.x 12).toNat + 16) (s0.x 11) (NanoMain.inpW x) T ov) p (p.length - 1) [] E0 (startH ((s0.x 12).toNat + 16)) = .error fk →
-     StopAt KL C s0 (stubW fk))
+     StopK fk KL C s0 (stubW fk))
 
 /-- **the conclusion of `gen_main` / `gen_mainN` about a J program `C`** (Gen's, or Gen's with normal jal offsets):
 from the start state `s0` with a layout `KL`, if `semAt main` succeeds then `SemF κC p x = .ok y` and `C` runs on safe
@@ -103,7 +103,7 @@ theorem mainRuns_of {ov : Nat → Option HandRun} {p : List DefA} {C : List J} {
          ((s0.x 14).toNat < N.toNat → StopAt KL C s0 (S + 38))) ∧
          (∀ fk, fk ≠ .stuck → semAtF (pcOf 268435456 ((s0.x 12).toNat + 16) (s0.x 11) (NanoMain.inpW x) T ov) p (p.length - 1) [] E0 (startH ((s0.x 12).toNat + 16)) = .error fk →
          ∃ s2, SimW.SStarX KL C (0, s0) (stubW fk, s2) ∧ s2.m (s0.x 12).toNat = s0.x 1 ∧
-           s2.m ((s0.x 12).toNat + 8) = s0.x 8 ∧ s2.x 0 = 0 ∧ (∀ j, keepR j = true → s2.x j = s0.x j) ∧ s2.b = s0.b)) :
+           s2.m ((s0.x 12).toNat + 8) = s0.x 8 ∧ Z0 fk s2 ∧ (∀ j, keepR j = true → s2.x j = s0.x j) ∧ s2.b = s0.b)) :
     MainRuns ov C (S + 37) T p s0 x := by
   unfold MainRuns
   intro KL E0 hE0 z0 ha8 h2k hroom hE62 hcb hin63 hin hlo hhi hbase hinw

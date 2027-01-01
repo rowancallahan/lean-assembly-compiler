@@ -415,3 +415,7 @@ theorem deq_nat_eq : ∀ a b : Nat, deq.nat a b = instDecidableEqBool (@BEq.beq 
 theorem deceq_bool : DecidableEq Bool = ((a b : Bool) → Decidable (a = b)) := rfl
 /-- keeps a model from identifying `false` and `true`, and so different byte lists -/
 theorem bool_sep : false = true → False := fun h => nomatch h
+-- `-` on Nats is `Nat.sub` (whose equations are nsub_*); the value of a word, and a Nat made a word
+theorem br_subn : ∀ a b : Nat, a - b = Nat.sub a b := fun _ _ => rfl
+theorem br_toNat : ∀ a : Nat, (UInt64.ofNat a).toNat = a % 18446744073709551616 := fun _ => UInt64.toNat_ofNat'
+theorem br_toU64 : ∀ a : Nat, Nat.toUInt64 a = UInt64.ofNat a := fun _ => rfl

@@ -126,6 +126,16 @@ theorem sm_all (f : Nat) :
     intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ hb _ _ nb nl n0 hn0 na
     have m1 := mB hb
     exact nl n0 (by omega) (SM_bin na (nb.anti hn0))
+  case L.nat =>
+    intro cx minp a ta t r nx op p b tb r' nx2 c e ty rr nxr _ _ _ hb _ _ hc _ nb nl n0 hn0 na
+    have m1 := mB hb
+    refine nl n0 (by omega) ?_
+    rcases natNd_cases hc with ⟨-, rfl⟩ | ⟨-, rfl⟩
+    · refine SM_prim fun x hx => ?_
+      rcases List.mem_cons.1 hx with rfl | hx
+      · exact na
+      · rw [List.mem_singleton.1 hx]; exact nb.anti hn0
+    · exact SM_pair fun x hx => by rw [List.mem_singleton.1 hx]; exact SM_bin na (nb.anti hn0)
   case L.bin8 =>
     intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ hb _ nb nl n0 hn0 na
     have m1 := mB hb

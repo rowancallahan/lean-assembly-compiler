@@ -114,6 +114,7 @@ theorem nano_theorem_lean (V : Type w) [SetTheory V] {machine : Machine} {compil
     (∃ model : Name → List Nat → V, IsModel V model (Consts pre o)) ∧
       ∀ (compiled : CompiledA) (input : List UInt8) (startState : machine.State) (call : Call),
         ((compile (SrcC.mk src) = some compiled) ∧ (NoCap src input) ∧
+          (UsesNat src = true → NoBig src input) ∧
           (StartCorrect machine startState call compiled.code input) ∧
           (memoryNeeded compiled input ≤ call.workLength)) →
         ∃ out : List UInt8, (∀ model : Name → List Nat → V, IsModel V model (Consts pre o) → MainIs model input out) ∧

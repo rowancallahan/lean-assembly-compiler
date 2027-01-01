@@ -84,7 +84,7 @@ theorem stepF_stash {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st =
       split at h
       · obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3; have e := mkNode_stash h2; simp [Frame.isLPS, e]
       · cases h
-  | mkBin op => obtain ⟨rfl, y, x, r, -, ⟨-, rfl⟩ | ⟨-, -, rfl⟩⟩ := mkBin_inv h <;> simp [Frame.isLPS]
+  | mkBin op => obtain ⟨rfl, y, x, r, -, ⟨-, rfl⟩ | ⟨-, -, rfl⟩ | ⟨-, -, rfl⟩⟩ := mkBin_inv h <;> simp [Frame.isLPS]
   | afterColon | stateTy | armsStart | zeroDone | armBind s i | armCnt s i =>
     have c := ctr_step rfl h
     have e : st'.stash = st.stash := by rw [c.eq]

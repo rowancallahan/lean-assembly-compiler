@@ -64,10 +64,10 @@ theorem arg_bool {α : Type} (f : Bool → α) (e : Bool) : f e = if e = true th
 /-- a program that computes `f` of its input as nano reads it computes `f`: the input of a run is shorter than 2^64 -/
 theorem small {src : List UInt8} {f : List UInt8 → List UInt8} (h : CodeComputes src (fun x => f (cut x))) : CodeComputes src f := by
   intro machine compile H compiled input s call hy
-  have e := cut_small input (Nat.lt_of_le_of_lt hy.2.2.1.inputSmall (by decide))
+  have e := cut_small input (Nat.lt_of_le_of_lt hy.2.2.2.1.inputSmall (by decide))
   have := h machine compile H compiled input s call; simp only [e] at this; exact this hy
 theorem smallLoaded {src : List UInt8} {f : List UInt8 → List UInt8} (h : CodeComputesLoaded src (fun x => f (cut x))) : CodeComputesLoaded src f := by
   intro machine ex wr compile H compiled input s call hy
-  have e := cut_small input (Nat.lt_of_le_of_lt hy.2.2.1.inputSmall (by decide))
+  have e := cut_small input (Nat.lt_of_le_of_lt hy.2.2.2.1.inputSmall (by decide))
   have := h machine ex wr compile H compiled input s call; simp only [e] at this; exact this hy
 end Trial

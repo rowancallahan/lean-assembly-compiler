@@ -54,6 +54,11 @@ theorem binInst_res {n : String} {i j : String} (h : binInst n = some (i, j)) :
   unfold binInst at h
   split at h <;> (cases h <;> exact ⟨by decide, by decide⟩)
 
+theorem natInst_res {n : String} {i j : String} (h : natInst n = some (i, j)) :
+    reserved i = true ∧ reserved j = true := by
+  unfold natInst at h
+  split at h <;> (cases h <;> exact ⟨by decide, by decide⟩)
+
 theorem bin_res {n : String} (h : n ∈ ExprSpec.binNames) : reserved n = true := by
   simp only [ExprSpec.binNames, List.mem_cons, List.not_mem_nil, or_false] at h
   rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
@@ -71,11 +76,14 @@ def spec6 : List String := ["OfNat.ofNat", "ite", "Prod.mk", "Prod.casesOn", "Na
 theorem xshApp_gen' {sig : String → Option (List Sh × Sh)} {rec : List Sh → X → Option Sh} {Γ : List Sh}
     {n : String} {ls : List Nat} {as : List X} (hn : n ∉ spec6) :
     xshApp sig rec Γ (apps (.c n ls) as) = match binInst n with
-      | some (i, j) =>
+      | some _ =>
         match as with
         | [t1, t2, t3, inst, a, b] =>
-          if ls = [0, 0, 0] ∧ t1 = U ∧ t2 = U ∧ t3 = U ∧ inst = apps (X.c i [0]) [U, X.c j []] ∧
-              rec Γ a = some Sh.uw ∧ rec Γ b = some Sh.uw then some Sh.uw else none
+          match opSh n t1 with
+          | some (s, i, j) =>
+            if ls = [0, 0, 0] ∧ t2 = t1 ∧ t3 = t1 ∧ inst = apps (X.c i [0]) [t1, X.c j []] ∧
+              rec Γ a = some s ∧ rec Γ b = some s then some s else none
+          | none => none
         | _ => none
       | none =>
         if ls = [] then
@@ -285,26 +293,32 @@ theorem xshApp_ren {D : List String} (hD : ∀ n ∈ D, reserved n = false) (hB 
     rw [renX_apps']
     cases hbi : binInst n with
     | some q =>
-      obtain ⟨i, j⟩ := q
       have hnb := binInst_mem hbi
       have hrn : renN D n = n := renN_res hD (bin_res hnb)
-      have hij := binInst_res hbi
       rw [hrn, xshApp_gen' (bin_not_spec6 hnb), hbi]
       rw [hbi] at hx
       dsimp only at hx ⊢
       rcases as with _ | ⟨t1, _ | ⟨t2, _ | ⟨t3, _ | ⟨inst, _ | ⟨a, _ | ⟨b, _ | ⟨_, _⟩⟩⟩⟩⟩⟩⟩ <;>
         (try (dsimp only at hx; cases hx; done))
       dsimp only at hx ⊢
-      by_cases hc : ls = [0, 0, 0] ∧ t1 = U ∧ t2 = U ∧ t3 = U ∧ inst = apps (X.c i [0]) [U, X.c j []] ∧
-          rec Γ a = some Sh.uw ∧ rec Γ b = some Sh.uw
+      split at hx
+      rotate_left; · cases hx
+      rename_i s' i j ho
+      obtain ⟨ht, hij⟩ : renX D t1 = t1 ∧ reserved i = true ∧ reserved j = true := by
+        rcases opSh_cases ho with ⟨rfl, -, h⟩ | ⟨rfl, -, h⟩
+        · exact ⟨renX_U hD, binInst_res h⟩
+        · exact ⟨renX_c hD (by decide), natInst_res h⟩
+      by_cases hc : ls = [0, 0, 0] ∧ t2 = t1 ∧ t3 = t1 ∧ inst = apps (X.c i [0]) [t1, X.c j []] ∧
+          rec Γ a = some s' ∧ rec Γ b = some s'
       · rw [ite_eq_left hc] at hx
-        obtain ⟨h1, rfl, rfl, rfl, rfl, ha, hb⟩ := hc
+        obtain ⟨h1, rfl, rfl, rfl, ha, hb⟩ := hc
         simp only [List.map_cons, List.map_nil]
-        rw [ite_eq_left ⟨h1, renX_U hD, renX_U hD, renX_U hD,
+        rw [ht, ho]; dsimp only
+        rw [ite_eq_left ⟨h1, trivial, trivial,
           renX_apps_fix hD hij.1 (fun a ha => by
             simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
             rcases ha with rfl | rfl
-            · exact renX_U hD
+            · exact ht
             · exact renX_c hD hij.2), h _ _ _ ha, h _ _ _ hb⟩]
         exact hx
       · rw [ite_eq_right hc] at hx; cases hx

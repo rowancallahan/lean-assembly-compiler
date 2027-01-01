@@ -61,21 +61,21 @@ theorem jal53 (q : Nat) (hq : q < 2 ^ 32) :
   omega
 
 theorem g32_bpush_any (o : Buf) (p u : UInt64) (h1 : p ≠ 1) (h2 : p ≠ 2) (h3 : p ≠ 3) (h5 : p ≠ 5) (h6 : p ≠ 6)
-    (h7 : p ≠ 7) (h8 : p ≠ 8) (ho : o.length + 7 < 2 ^ 32) :
+    (h7 : p ≠ 7) (h8 : p ≠ 8) (h10 : ¬ 10 < p) (ho : o.length + 7 < 2 ^ 32) :
     g32 o p u = o ++ (bpushT 53 o.length).map encG := by
   have hh : ∀ l : Buf, bsize l = l.length.toUInt64 := fun _ => rfl
   have j := jal53 (o.length + 7) (by omega)
   unfold g32 g30
-  simp [h1, h2, h3, h5, h6, h7, h8, hh, g83, bpush]
+  simp [h1, h2, h3, h5, h6, h7, h8, h10, hh, g83, bpush]
   rw [show UInt64.ofNat o.length + 7 = UInt64.ofNat (o.length + 7) from by simp [UInt64.ofNat_add], j]
   simp [bpushT]; gsimp
 
 theorem g32_bpush (o : Buf) (u : UInt64) (ho : o.length + 7 < 2 ^ 32) : g32 o 9 u = o ++ (bpushT 53 o.length).map encG :=
-  g32_bpush_any o 9 u (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) ho
+  g32_bpush_any o 9 u (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) ho
 
 /-- PUT (p = 4) is BPUSH's code (no `p == 4` branch in g32) -/
 theorem g32_put (o : Buf) (u : UInt64) (ho : o.length + 7 < 2 ^ 32) : g32 o 4 u = o ++ (bpushT 53 o.length).map encG :=
-  g32_bpush_any o 4 u (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) ho
+  g32_bpush_any o 4 u (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) ho
 
 theorem jal1 (q : Nat) (hq : q < 2 ^ 32) :
     g13 0 (UInt64.ofNat q + 2) 1 = encG (.jal 0 (((1 : Nat) : Int) - ((q : Int) + 2))) := by

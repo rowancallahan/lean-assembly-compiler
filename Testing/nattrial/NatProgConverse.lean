@@ -133,6 +133,9 @@ theorem value (x : List UInt8) (hx : x.length ≤ 2 ^ 20) (h1 : (NatProg.go x.le
 theorem noStop (x : List UInt8) (hx : x.length ≤ 2 ^ 20) (h1 : (NatProg.go x.length x 0 0 1).1 < 2 ^ 64) (h2 : (NatProg.go x.length x 0 0 1).2 < 2 ^ 64) :
     NoCap N.src x := noCap_of N.reads (Nat.lt_of_le_of_lt hx (by decide)) (value x hx h1 h2)
 
+/-- its text has no `+` and no `*` on `Nat`s: the numbers are words, with a check at every operation -/
+theorem noNat : UsesNat N.src = false := by decide +kernel
+
 /-- **the program answers**: for every machine and every compiler with `CompileOutcome`, a correctly started run whose sum and product fit in 64 bits,
 with the work memory it needs and room for the output, ends normally with exactly `m input` -/
 theorem answers (machine : Machine) (ld : machine.State → Call → List UInt8 → List UInt8 → Prop) (compile : SrcC → Option CompiledA)
@@ -141,8 +144,9 @@ theorem answers (machine : Machine) (ld : machine.State → Call → List UInt8 
     (h1 : (NatProg.go input.length input 0 0 1).1 < 2 ^ 64) (h2 : (NatProg.go input.length input 0 0 1).2 < 2 ^ 64)
     (hmem : memoryNeeded compiled input ≤ call.workLength) (hout : (NatProg.m input).length ≤ call.outputLength) :
     ∃ finishState, EndsWith machine startState call (NatProg.m input) finishState := by
-  rcases correct.2 machine ld compile H compiled input startState call hr with h | h | ⟨-, h | h⟩
+  rcases correct.2 machine ld compile H compiled input startState call hr with h | h | h | ⟨-, h | h⟩
   · exact absurd h.1 (Nat.not_lt.2 hmem)
+  · exact absurd (noBig_of fun h' => absurd (noNat.symm.trans h') (by decide)) h.1
   · exact absurd (noStop input hr.2.1.inputSmall h1 h2) h.1
   · exact absurd h.1 (Nat.not_lt.2 hout)
   · exact h.2

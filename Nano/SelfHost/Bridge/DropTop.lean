@@ -121,9 +121,9 @@ theorem chk_prog : ∀ (p' p : List DefA) (Ks : List (List Nat)) {D sl : List Si
     · cases hO
 
 /-! ## the numbers -/
-theorem ar_g33 {p : Nat} (h1 : 1 ≤ p) (h : p ≤ 10) : (C.o11 (OwnP.u p)).toNat = (C.g33 p.toUInt64).toNat := by
-  rcases (by omega : p = 1 ∨ p = 2 ∨ p = 3 ∨ p = 4 ∨ p = 5 ∨ p = 6 ∨ p = 7 ∨ p = 8 ∨ p = 9 ∨ p = 10) with
-    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
+theorem ar_g33 {p : Nat} (h1 : 1 ≤ p) (h : p ≤ 13) : (C.o11 (OwnP.u p)).toNat = (C.g33 p.toUInt64).toNat := by
+  rcases (by omega : p = 1 ∨ p = 2 ∨ p = 3 ∨ p = 4 ∨ p = 5 ∨ p = 6 ∨ p = 7 ∨ p = 8 ∨ p = 9 ∨ p = 10 ∨ p = 11 ∨ p = 12 ∨ p = 13) with
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
 mutual
 theorem nb_g {D : List Sig} {G : Nat → Prop} {g : Prop} (np : Nat) (hD : D.length < 2 ^ 32) : ∀ {Γ S e ks}, TyG D G g Γ S e ks → Γ.length < 2 ^ 32 → (S ≠ none → 1 ≤ np) → WA e → NB np e
   | _, _, _, _, .const, _, _, _ => trivial
@@ -145,7 +145,7 @@ theorem nb_g {D : List Sig} {G : Nat → Prop} {g : Prop} (np : Nat) (hD : D.len
   | _, _, _, _, .call hc hd _, hl, _, w => ⟨by have := (List.getElem?_eq_some_iff.1 hd).1; omega, w.hd.2, nbL_g np hD hc hl fun c hc => w.kid c hc⟩
   | _, _, _, _, .prim hc hp _, hl, _, w => by
     have h9 := OwnWF.primK_le hp
-    exact ⟨by omega, by rw [w.hd.2, ar_g33 (by rcases kinds_cases hp with h | h | h | h | h | h | h | h | h <;> omega) (by omega)], nbL_g np hD hc hl fun c hc => w.kid c hc⟩
+    exact ⟨by omega, by rw [w.hd.2, ar_g33 (by rcases kinds_cases hp with h | h | h | h | h | h | h | h | h | h | h | h <;> omega) (by omega)], nbL_g np hD hc hl fun c hc => w.kid c hc⟩
   | _, _, _, _, .cont he, hl, hs, w => ⟨hs (by simp), nb_g np hD he hl (fun h => absurd rfl h) (w.kid _ (by simp [kids]))⟩
 theorem nbL_g {D : List Sig} {G : Nat → Prop} {g : Prop} (np : Nat) (hD : D.length < 2 ^ 32) : ∀ {Γ cs ks}, TyGL D G g Γ cs ks → Γ.length < 2 ^ 32 → (∀ c ∈ cs, WA c) → NBL np cs
   | _, _, _, .nil, _, _ => trivial
@@ -186,14 +186,6 @@ structure StageOut (p p' : List DefA) : Prop where
   /-- def by def -/
   defs : ∀ (inp : List UInt8) (κ : Nat), MsS (meansF inp κ [] p') (means inp κ [] p)
   ty : ∀ sigs, TyProg p sigs → ∃ G, TyGProg p' sigs G
-theorem StageOut.cap {p p' : List DefA} (h : StageOut p p') {κ : Nat} {inp : List UInt8} (hc : Sem κ p inp = .error .cap) : SemF κ p' inp = .error .cap := by
-  have ns := h.gen.not_stuck κ inp
-  rcases hs : SemF κ p' inp with e | y
-  · cases e with
-    | cap => rfl
-    | stuck => exact absurd hs ns
-  · rw [(h.sem κ inp y).1 hs] at hc; cases hc
-
 /-- the words of the parser's programs are those of trees -/
 theorem parsed_wa {ts : List UInt64} {p : List DefA} (hp : ParsesProgram ts p) (hb : OwnWF.Bnd p) (hl : (serialize p).length < 2 ^ 31) : ∀ d ∈ p, WA d.body := by
   obtain ⟨sigs, hsl, hty, hlast⟩ := refParse_ty hp

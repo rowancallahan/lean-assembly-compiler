@@ -140,6 +140,8 @@ Testing/comparator/wording_check.sh | tool | the wording shown to the owner is t
 Testing/denotes_real/statement_words.lean | tool | lists con-leche's definitions under the main statement, for STATEMENT.md
 Testing/nano/v2self/leandiff/two.py | tool | the same programs in two versions of Lean, for a move of Lean (LEAN_UPDATE.md): needs both toolchains; nano.py beside it is in step regress
 Testing/nano/v2self/leandiff/one.lean | part | what one version of Lean says, for two.py
+Testing/nano/nat4/chk.sh | tool | builds nano's reference front end alone, for nat4_planted.py; numrule/run.sh builds its own
+Testing/nano/nat4/nat4_planted.py | tool | planted mistakes in the rules of Nat's operations for fuzz4.py (step numrule): rebuilds the front end for each, by hand after a change of these rules
 Testing/targets_svg/run.sh | tool | counts what lean-svg needs (TARGETS_SVG.md); needs network, no verdict
 Testing/targets_svg/base.py | tool | counts what lean-svg needs (TARGETS_SVG.md); needs network, no verdict
 Testing/targets_svg/main_path.py | tool | counts what lean-svg needs (TARGETS_SVG.md); needs network, no verdict

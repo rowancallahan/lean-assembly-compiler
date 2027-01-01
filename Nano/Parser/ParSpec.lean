@@ -132,10 +132,18 @@ structure Cx where
 def byteOp (op : Nat) (a b : Nd) : Nd :=
   let r := Nd.bin op a (if op = 6 ∨ op = 7 then .bin 4 b (.const 7) else b)
   if op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 6 then .bin 4 r (.const 255) else r
+/-- an operator between two Nats, by the operator's code; `none`: Lean's has no form here (shifts and bits).  `+ - *` are the prims 11 12 13 (10 frees a list,
+`Own`): `+` and `*` stop when the result is 2^64 or more, `-` gives 0 below 0.  `/` and `%` are the ones of UInt64.  The pair with one field, which no source
+text gives, says that the operands are Nats: `ExprSpec` writes Lean's operator on Nat -/
+def natNd (op : Nat) (a b : Nd) : Option Nd :=
+  if op = 1 then some (.prim 11 [a, b]) else if op = 2 then some (.prim 12 [a, b]) else if op = 3 then some (.prim 13 [a, b])
+  else if op = 9 ∨ op = 10 then some (.pair [.bin op a b]) else none
+
 /-- the type and the node of an operator on `ta` and `tb` -/
 def binTy (op : Nat) (a : Nd) (ta : Ty) (b : Nd) (tb : Ty) : Option (Nd × Ty) :=
   if isU ta ∧ isU tb then some (.bin op a b, .s .uw)
-  else if ta.join tb = some (.s .b8) then some (byteOp op a b, .s .b8) else none
+  else if ta.join tb = some (.s .b8) then some (byteOp op a b, .s .b8)
+  else if isNum tb ∧ ta.join tb = some (.s .nt) then (natNd op a b).map fun e => (e, .s .nt) else none
 /-- the conversions, words that no text can write: 129 (`%b w`), a word known to be below 256, 130 `(w).toUInt8`, 131 `(b).toUInt64`.  The tuple of one hides the type
 outside from what is in it, as Lean does (`NumSpec.ty`); three deep, or around an operator, it is no `bltNd` -/
 def hide (a : Nd) : Nd := .pair [.pair [.pair [a]]]
@@ -256,7 +264,7 @@ def pLoop : Nat → Cx → Nat → Nd → Ty → List Tok → Nat → Res
       match opInfo t with
       | some (op, p) =>
         if p < minp then some (a, ta, ts, nx) else
-        if isU ta || ta == .s .b8 then
+        if isNum ta then
           (pBin f cx false (p + 1) r nx).bind fun (b, tb, r', nx') =>
             (binTy op a ta b tb).bind fun (n, t) => pLoop f cx minp n t r' nx'
         else none

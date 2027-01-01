@@ -13,7 +13,7 @@ open C DsSpec
 
 /-! ### one token (`t93`), the end of a prefix operator (`t103`, `t94`) -/
 
-theorem t103_eq (o : Buf) (k : UInt64) : t103 o k = o ++ [k, 5, 255, 255, 255, 255, 255, 255, 255, 255, 7] := by
+theorem t103_eq (o : Buf) (k : UInt64) : t103 o k = o ++ [k, 5, 255, 255, 255, 255, 255, 255, 255, 255] := by
   simp [t103, bpush]
 
 theorem t93_eq {A : List UInt64} {k q : UInt64} (hh : A.head? = some k) (hs : k ≠ 5 → k ≠ 14 → A = [k]) :
@@ -71,7 +71,7 @@ theorem t94_sound : ∀ (n : Nat) (s : Buf) (d h : UInt64) (o : Buf) (cs : List 
     · rw [ite_eq_left (bT c2)]
       simp only [pop, c2, UInt64.reduceToNat, show ¬ (2 = 0 ∨ 3 ≤ 2 ∨ (2 = 1 ∧ (h.toNat == 3) = true)) by simp, ite_false]
       refine ⟨?_, (IH _).2⟩
-      rw [(IH _).1, t103_eq]; simp [close]
+      rw [(IH _).1, t103_eq]; simp [close, bpush]
     · rw [ite_eq_right (bN c2)]
       have c2' : (bget s d).toNat ≠ 2 := fun e => c2 (UInt64.toNat_inj.1 e)
       simp only [pop, show ((bget s d).toNat = 0 ∨ 3 ≤ (bget s d).toNat ∨ ((bget s d).toNat = 1 ∧ (h.toNat == 3) = true)) from
@@ -86,7 +86,7 @@ theorem pop_len (s : Bool) : ∀ cs : List Nat, (pop s cs).1.length + 21 * (pop 
     simp only [pop]
     split
     · simp
-    · have hc : (close c).length ≤ 21 := by unfold close; split <;> simp
+    · have hc : (close c).length ≤ 21 := by unfold close; (repeat' split) <;> simp
       simp only [List.length_append, List.length_cons]; omega
 
 /-! ### the operator of a name token (`t98`, `t99`) -/
@@ -403,7 +403,7 @@ theorem t95_sound : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s : Buf) (q : UInt64
     t.length < 16777216 → i.toNat ≤ t.length → Rep s d cs → bget s 0 = 0 → s.length ≤ i.toNat + 1 →
     (q = 6 → 3 ≤ (bget s d).toNat) → 2 * (t.length - i.toNat) + (if q = 6 then 1 else 0) < f → t95 n t i d s q o ≠ [] →
     ∃ out, go f (t.drop i.toNat) cs q.toNat = some out ∧ t95 n t i d s q o = o ++ out ∧
-      out.length ≤ 21 * cs.length + 22 * (t.length - i.toNat) + (if q = 6 then 1 else 0)
+      out.length ≤ 21 * cs.length + 22 * (t.length - i.toNat) + (if q = 6 then 16 else 0)
   | 0, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hne => by simp [t95, bnew] at hne
   | n + 1, t, i, d, s, q, o, cs, f, ht, hi, hr, h0, hs, h6, hf, hne => by
     obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by omega⟩
@@ -424,14 +424,14 @@ theorem t95_sound : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s : Buf) (q : UInt64
       rw [hh]
       by_cases c3 : bget s d = 3
       · simp only [ite_true, c3, UInt64.reduceToNat] at hne ⊢
-        obtain ⟨out, g1, g2, g3⟩ := IH (d - 1) s 1 (t103 o 26) cs.tail (rep_dec hr hd) h0 hs (fun e => absurd e (by decide)) (by rw [ite_eq_right (by decide)]; omega) hne
+        obtain ⟨out, g1, g2, g3⟩ := IH (d - 1) s 1 (bpush o 7) cs.tail (rep_dec hr hd) h0 hs (fun e => absurd e (by decide)) (by rw [ite_eq_right (by decide)]; omega) hne
         rw [ite_eq_right (by decide)] at g3
-        exact ⟨close 3 ++ out, by rw [show (1 : UInt64).toNat = 1 from rfl] at g1; simp only [g1, Option.map_some], by rw [g2, t103_eq]; simp [close],
-          by simp [close] at g3 ⊢; omega⟩
+        exact ⟨[7] ++ out, by rw [show (1 : UInt64).toNat = 1 from rfl] at g1; simp only [g1, Option.map_some], by rw [g2]; simp [bpush],
+          by simp at g3 ⊢; omega⟩
       · have c3' : (bget s d).toNat ≠ 3 := fun e => c3 (UInt64.toNat_inj.1 e)
         simp only [bF c3, Bool.false_eq_true, ite_false, c3'] at hne ⊢
         obtain ⟨r1, r2, r3⟩ := rep_bset hr h0 hd 3
-        obtain ⟨out, g1, g2, g3⟩ := IH d (bset s d 3) 5 (bpush o (bget s d - 3)) _ r1 r3 (by omega) (fun e => absurd e (by decide)) (by rw [ite_eq_right (by decide)]; omega) hne
+        obtain ⟨out, g1, g2, g3⟩ := IH d (bset s d 3) 5 (bpush (bpush (bpush (bpush (bpush (t103 (bpush o 26) 6) 8) 3) 7) 7) (bget s d - 3)) _ r1 r3 (by omega) (fun e => absurd e (by decide)) (by rw [ite_eq_right (by decide)]; omega) hne
         rw [ite_eq_right (by decide)] at g3
         have e3 : UInt64.ofNat ((bget s d).toNat - 3) = bget s d - 3 := by
           apply UInt64.toNat_inj.1
@@ -439,10 +439,10 @@ theorem t95_sound : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s : Buf) (q : UInt64
           simp only [UInt64.reduceToNat]
           have := (bget s d).toNat_lt; omega
         rw [e3]
-        exact ⟨[bget s d - 3] ++ out, by
+        exact ⟨(close 3 ++ [bget s d - 3]) ++ out, by
           rw [show (5 : UInt64).toNat = 5 from rfl, show (3 : UInt64).toNat = 3 from rfl] at g1
           rw [ite_eq_left (by decide), ite_eq_right (by omega), g1]; rfl,
-          by rw [g2]; simp [bpush], by simp at g3 ⊢; omega⟩
+          by rw [g2, t103_eq]; simp [bpush, close], by simp [close] at g3 ⊢; omega⟩
     have hq6' : ¬ q.toNat = 6 := by rw [q6]; exact hq6
     rw [ite_eq_right hq6] at hf ⊢
     simp only [go, hq6', ite_false]
@@ -516,9 +516,9 @@ theorem t95_sound : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s : Buf) (q : UInt64
           have hm3 : (M + 3).toNat = M.toNat + 3 := by rw [UInt64.toNat_add]; simp only [UInt64.reduceToNat]; omega
           obtain ⟨p1, p2, p3⟩ := push (M + 3)
           rw [hm3] at p1
-          obtain ⟨out, g1, g2, g3⟩ := IH G (d + 1) _ 5 (bpush o 6) _ u2 p1 p3 (by omega) (fun e => absurd e (by decide)) (by rw [ite_eq_right (by decide)]; omega) hne
+          obtain ⟨out, g1, g2, g3⟩ := IH G (d + 1) _ 5 (bpush (bpush o 6) 6) _ u2 p1 p3 (by omega) (fun e => absurd e (by decide)) (by rw [ite_eq_right (by decide)]; omega) hne
           rw [ite_eq_right (by decide)] at g3
-          exact ⟨[6] ++ out, by rw [show (5 : UInt64).toNat = 5 from rfl] at g1; simp only [Option.bind_some, g1, Option.map_some], by rw [g2]; simp [bpush],
+          exact ⟨[6, 6] ++ out, by rw [show (5 : UInt64).toNat = 5 from rfl] at g1; simp only [Option.bind_some, g1, Option.map_some], by rw [g2]; simp [bpush],
             by simp at g3 ⊢; omega⟩
         have hA3 : ¬ A = [3] := fun e => k3 ((single_iff hh hsg (by decide) (by decide)).1 e)
         simp only [bF k3, Bool.false_eq_true, ite_false] at hne; exact absurd rfl hne
@@ -536,12 +536,13 @@ theorem t95_sound : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s : Buf) (q : UInt64
           · rw [ite_eq_left h] at e; exact absurd e (by decide)
           · rw [UInt64.lt_iff_toNat_lt] at h; simp at h; exact h⟩
       have one : ∀ x : UInt64, (if x = 6 then 1 else 0) ≤ 1 := fun x => by split <;> omega
+      have sixteen : ∀ x : UInt64, (if x = 6 then 16 else 0) ≤ 16 := fun x => by split <;> omega
       by_cases k0 : K = 0
       · -- an atom
         simp only [ite_eq_left k0] at hne ⊢
         obtain ⟨a1, a2⟩ := aft d cs hr
         generalize (if bget s d < 3 then (1 : UInt64) else 6) = Q at *
-        have := one Q
+        have := one Q; have := sixteen Q
         have h00 : t101 t i E ≠ 0 := by
           intro e'; simp only [e', show ¬ ((0 : UInt64) = 2) by decide, show (0 : UInt64) < 2 by decide, ite_true, ite_false] at hne
           exact hne rfl
@@ -629,7 +630,7 @@ theorem t95_sound : ∀ (n : Nat) (t : Buf) (i d : UInt64) (s : Buf) (q : UInt64
         rw [ite_eq_right hl1]
         obtain ⟨a1, a2⟩ := aft (d1 - 1) _ (rep_dec p2 d0)
         generalize (if bget s (d1 - 1) < 3 then (1 : UInt64) else 6) = Q at *
-        have := one Q
+        have := one Q; have := sixteen Q
         obtain ⟨out, g1, g2, g3⟩ := IH (d1 - 1) s Q (o1 ++ A) _ e2 (rep_dec p2 d0) h0 (by omega) a2 (by omega) hne
         refine ⟨((pop (U.toNat == 3) cs).1 ++ A) ++ out, by rw [a1] at g1; rw [g1]; rfl, by rw [g2, p1]; simp, ?_⟩
         simp at g3 ⊢; omega

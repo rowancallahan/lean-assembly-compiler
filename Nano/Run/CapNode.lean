@@ -5,6 +5,7 @@ packaged as `EVO` / `EVOt` / `DefO` (fields `ok`, `fail`); the fragment rules st
 RoomRun for failure) and are combined here, in ONE induction on the node.  Global facts: `RunCxS` (EVSRun) and `OCx`. -/
 import Nano.Run.RoomRun
 import Nano.Run.PushEV
+import Nano.Run.NatOp
 import Nano.Run.EVSRun
 import Nano.Run.GrpRun
 namespace Templates
@@ -45,6 +46,7 @@ structure CapCx (fk : Fail) (tg : Nat) (K : SC) (C : List J) (IG : St → Prop) 
   kap : K.κ < 2 ^ 40
   hb2k : 2048 ≤ K.hb
   t6 : fk = .cap → tg = 6
+  t2 : fk = .big → tg = 2
 
 section runCap
 variable {K : SC} {C : List J} {IG : St → Prop} {E0 : Nat} {c28 : UInt64} {KL : LayW} {fsX : Nat → SemDX} {fk : Fail}
@@ -101,7 +103,7 @@ structure OCx (K : SC) (C : List J) (IG : St → Prop) (E0 : Nat) (fsX : Nat →
 
 theorem OCx.cx {K : SC} {C : List J} {IG : St → Prop} {E0 : Nat} {fsX : Nat → SemDX} {KL : LayW}
     (Y : OCx K C IG E0 fsX KL) (fk : Fail) (hk : fk ≠ .stuck) : CapCx fk (stubW fk) K C IG E0 fsX KL :=
-  ⟨Y.hf, fun id h => Y.defs id h fk hk, Y.h6, hk, fun e => by subst e; rfl, Y.kap, Y.hb2k, fun e => by subst e; rfl⟩
+  ⟨Y.hf, fun id h => Y.defs id h fk hk, Y.h6, hk, fun e => by subst e; rfl, Y.kap, Y.hb2k, fun e => by subst e; rfl, fun e => by subst e; rfl⟩
 
 section runO
 variable {K : SC} {C : List J} {IG : St → Prop} {E0 : Nat} {c28 : UInt64} {KL : LayW} {fsX : Nat → SemDX}
@@ -139,7 +141,7 @@ theorem grpO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) {cs : Lis
 
 /-- a PRIM's code (Gen's g32) on its operands' fragment `rP` at word h, all outcomes -/
 theorem primO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) (pn : Nat) (as : List Nd) (h : Nat)
-    (n10 : pn ≠ 10) (oa : OkL K as) (wa : wdL K as = arity pn) (h0 : (pn = 1 ∨ pn = 3 ∨ pn = 5) → as = [])
+    (n10 : pn ≠ 10) (n13 : pn ≤ 13) (oa : OkL K as) (wa : wdL K as = arity pn) (h0 : (pn = 1 ∨ pn = 3 ∨ pn = 5) → as = [])
     (rP : EVO KL C h (lnL K as) K.p K.nl (IGp IG E0 K.p) IG K.hb E0 (rdL as) (wrL K.p as) (wdL K as) (svL K as)
       (svLG K fsX as))
     (hU : At C (h + lnL K as) (primT K pn (h + lnL K as))) (hl : h + (lnL K as + primLen K pn) < C.length) :
@@ -190,7 +192,11 @@ theorem primO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) (pn : Na
       by_cases p7 : pn = 7
       · simp only [p7, ite_true] at hU ⊢
         exact fin2X X.hI (hP.wid wa) (fin2_bget hU)
-      · simp only [p7, ite_false] at hU ⊢
+      simp only [p7, ite_false] at hU ⊢
+      by_cases p10 : 10 < pn
+      · simp only [p10, ite_true] at hU ⊢
+        exact fin2X X.hI (hP.wid wa) (fin2_nat (by omega) hU)
+      · simp only [p10, ite_false] at hU ⊢
         exact fin2X X.hI (hP.wid wa) (fin2_bpush X.al (fun s q => X.cb s q.1) X.c18 X.e62 hU)
     · have Y := Y0.cx fk hk
       have cP := rP.fail fk hk
@@ -209,6 +215,9 @@ theorem primO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) (pn : Na
         | cap =>
           refine noCap (fun env sp H => ?_) (fun _ _ _ _ _ => rfl)
           simp only [oneF]; intro h; exact takeF_cap _ _ _ _ (map_cap h)
+        | big =>
+          refine noCap (fun env sp H => ?_) (fun _ _ _ _ _ => rfl)
+          simp only [oneF]; intro h; exact takeF_big _ _ _ _ (map_cap h)
         | stuck => exact absurd rfl Y.hk
         | room =>
           rw [Y.t1 rfl]
@@ -231,7 +240,12 @@ theorem primO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) (pn : Na
       by_cases p7 : pn = 7
       · simp only [p7, ite_true] at hU ⊢
         exact fin2Cap (hP.wid wa) cP (fin2Cap_ofO Y.hk _)
-      · simp only [p7, ite_false] at hU ⊢
+      simp only [p7, ite_false] at hU ⊢
+      by_cases p10 : 10 < pn
+      · simp only [p10, ite_true] at hU ⊢
+        have h6 := Y.h6
+        exact fin2Cap (hP.wid wa) cP (fin2_natK (by omega) Y.hk Y.t2 X.hI (fun _ q => q.1) ⟨by omega, X.c18⟩ hU)
+      · simp only [p10, ite_false] at hU ⊢
         exact fin2Cap (hP.wid wa) cP (fin2_bpushK X.al X.c18 X.e62 Y.hk Y.t1 Y.t6 X.hI (fun _ q => q.1) hU)
 
 /-- **both operands of a BIN (z = 8) or a compare (z = 16), all outcomes** (Gen's item 13): the left operand's code, then the
@@ -418,7 +432,7 @@ theorem runVO (X : RunCxS K C IG E0 c28 KL) (Y0 : OCx K C IG E0 fsX KL) :
     have pl := primT_len K pn 0
     have rA := runLO X Y0 as h oa hop.2 hC.left (by unfold primLen at hl pl; split at hl <;> omega)
     have hU := hC.right; rw [tmL_len] at hU
-    exact primO X Y0 pn as h hop.1 oa wa h0 rA hU hl
+    exact primO X Y0 pn as h hop.1.1 hop.1.2 oa wa h0 rA hU hl
   | .loop z s, h, hok, hop, hC, hl => by
     simp only [tm, lnV, rd, wr, wd, sv, svG, OkV, OpV] at hok hop hC hl ⊢
     obtain ⟨oz, os, hp, hpn, hWp, hsc⟩ := hok

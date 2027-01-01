@@ -65,6 +65,7 @@ theorem gt_all (f : Nat) :
   case B.op => intro cx minp ts nx a ta t r0 nx1 a' ta' r' nx2 e ty rr nxr _ _ _ _ _ n2 nl h; exact nl h (n2 h)
   case B.one => intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr _ _ _ na nl h; exact nl h (na h)
   case L.bin => intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ _ nl h _; exact nl h (GT.of rfl)
+  case L.nat => intro cx minp a ta t r nx op p b tb r' nx2 c e ty rr nxr _ _ _ _ _ _ _ _ _ nl h _; exact nl h (GT.of rfl)
   case L.bin8 => intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ nl h _; exact nl h (GT.of rfl)
   case A.mark => intro cx tl t r nx a ta r1 nx1 e ty _ _ hm _ _; rcases mark_s hm with rfl | rfl <;> exact GT.of rfl
   case A.prim =>

@@ -204,6 +204,7 @@ theorem stepF_arena {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st =
     | (cases h; exact call_arena st _ _ _ hi)
     | (obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3; exact bltNode_ind h2 (fun _ _ _ _ _ _ _ _ => mkNode_arena) hi)
     | (obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3; exact byteNode_ind h2 (fun _ _ _ _ _ _ _ _ => mkNode_arena) hi)
+    | (obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3; exact natNode_ind h2 (fun _ _ _ _ _ _ _ _ => mkNode_arena) hi)
     | (obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3; exact markNode_ind h2 (fun _ _ _ _ _ _ _ _ => mkNode_arena) hi)
     | (obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3
        first
@@ -287,6 +288,7 @@ theorem stepF_cnt {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st = s
        first
        | refine bltNode_ind h2 (fun s t a b sh k s' ht hn => mkNode_cnt hn fun ks hk => ?_) hi
        | refine byteNode_ind h2 (fun s t a b sh k s' ht hn => mkNode_cnt hn fun ks hk => ?_) hi
+       | refine natNode_ind h2 (fun s t a b sh k s' ht hn => mkNode_cnt hn fun ks hk => ?_) hi
        | refine markNode_ind h2 (fun s t a b sh k s' ht hn => mkNode_cnt hn fun ks hk => ?_) hi
        rcases ht with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | rfl | ⟨rfl, -⟩ <;> simp_all [cntOK, RN.tag, RN.kids, List.length_eq_zero_iff])
     | (cases h; intro m hm; cases hm; done)
@@ -341,6 +343,7 @@ theorem stepF_out {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st = s
           rw [mkNode_out h2', mkNode_out h1]; simp)
        | (rw [bltNode_ind (P := fun s => s.out = st.out) h2 (fun _ _ _ _ _ _ _ _ hn hi => (mkNode_out hn).trans hi) rfl]; simp)
        | (rw [byteNode_ind (P := fun s => s.out = st.out) h2 (fun _ _ _ _ _ _ _ _ hn hi => (mkNode_out hn).trans hi) rfl]; simp)
+       | (rw [natNode_ind (P := fun s => s.out = st.out) h2 (fun _ _ _ _ _ _ _ _ hn hi => (mkNode_out hn).trans hi) rfl]; simp)
        | (rw [markNode_ind (P := fun s => s.out = st.out) h2 (fun _ _ _ _ _ _ _ _ hn hi => (mkNode_out hn).trans hi) rfl]; simp))
 
 theorem stepS_out {c d : List Frame × St} (hs : stepS c = some d) : d.2.out.length ≤ c.2.out.length + 6 := by

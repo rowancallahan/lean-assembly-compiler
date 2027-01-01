@@ -37,7 +37,7 @@ theorem stepF_names {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st =
         unfold mkNode at h2; split at h2 <;> cases h2
         exact ⟨id, .inl rfl, fun _ => .inl ⟨rfl, nofun⟩⟩
       · cases h
-  case mkBin op => obtain ⟨-, y, x, r, -, ⟨-, rfl⟩ | ⟨-, -, rfl⟩⟩ := mkBin_inv h <;> exact ⟨id, .inl rfl, fun _ => .inl ⟨rfl, nofun⟩⟩
+  case mkBin op => obtain ⟨-, y, x, r, -, ⟨-, rfl⟩ | ⟨-, -, rfl⟩ | ⟨-, -, rfl⟩⟩ := mkBin_inv h <;> exact ⟨id, .inl rfl, fun _ => .inl ⟨rfl, nofun⟩⟩
   case afterColon => have c := ctr_step rfl h; exact ⟨fun hI x hx => hI x (c.toks.subset hx), .inl (by rw [c.eq]), fun _ => .inl ⟨c.name, nofun⟩⟩
   case stateTy => have c := ctr_step rfl h; exact ⟨fun hI x hx => hI x (c.toks.subset hx), .inl (by rw [c.eq]), fun _ => .inl ⟨c.name, nofun⟩⟩
   case armsStart => have c := ctr_step rfl h; exact ⟨fun hI x hx => hI x (c.toks.subset hx), .inl (by rw [c.eq]), fun _ => .inl ⟨c.name, nofun⟩⟩

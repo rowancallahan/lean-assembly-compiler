@@ -166,25 +166,28 @@ theorem auxIte_app_case (hres : sig "Prod.casesOn" = none ∧ sig "ite" = none) 
     subst he
     cases hbi : binInst n with
     | some q =>
-      obtain ⟨i1, j1⟩ := q
       rw [hbi] at hxs; dsimp only at hxs
       have hn : n ≠ "Prod.casesOn" ∧ n ≠ "ite" := by
         constructor <;> (rintro rfl; simp [binInst] at hbi)
       split at hxs
       · rename_i t1 t2 t3 ins a b _ _ _ _ _ _ _
         split at hxs
+        rotate_left; · cases hxs
+        rename_i s' i1 j1 ho
+        split at hxs
         · rename_i hc
-          obtain ⟨rfl, rfl, rfl, rfl, rfl, ha', hb'⟩ := hc
+          obtain ⟨rfl, rfl, rfl, rfl, ha', hb'⟩ := hc
+          have ho := opSh_cases ho
           cases hxs
-          have hna : ∀ y ∈ [U, U, U, ExprSpec.apps (.c i1 [0]) [U, .c j1 []], a, b], noNC y = true :=
+          have hna : ∀ y ∈ [t3, t3, t3, ExprSpec.apps (.c i1 [0]) [t3, .c j1 []], a, b], noNC y = true :=
             fun y hy => Bridge.Gen.InferN.noNC_arg hnc hy
           refine auxIte_call sig kf hn _ ?_ i
           intro x hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
           rcases hx with rfl | rfl | rfl | rfl | rfl | rfl
-          · exact fun i => auxIte_inert sig kf _ _ _ (by simp [inert, U])
-          · exact fun i => auxIte_inert sig kf _ _ _ (by simp [inert, U])
-          · exact fun i => auxIte_inert sig kf _ _ _ (by simp [inert, U])
-          · exact fun i => auxIte_inert sig kf _ _ _ (binInst_inert hbi)
+          · exact fun i => auxIte_inert sig kf _ _ _ (op_inert ho).1
+          · exact fun i => auxIte_inert sig kf _ _ _ (op_inert ho).1
+          · exact fun i => auxIte_inert sig kf _ _ _ (op_inert ho).1
+          · exact fun i => auxIte_inert sig kf _ _ _ (op_inert ho).2
           · exact fun i => rec i Γ _ _ ha' (hna _ (by simp))
           · exact fun i => rec i Γ _ _ hb' (hna _ (by simp))
         · cases hxs

@@ -72,6 +72,9 @@ theorem binTy_SP {dl op : Nat} {a b e : Nd} {ta tb t : Ty} (h : binTy op a ta b 
   · cases h; simpa [Nd.SP] using ha
   split at h
   · cases h; unfold byteOp; simp only; split <;> simpa [Nd.SP] using ha
+  split at h
+  · obtain ⟨c, hc, h9⟩ := Option.map_eq_some_iff.1 h; cases h9
+    rcases natNd_cases hc with ⟨-, rfl⟩ | ⟨-, rfl⟩ <;> simp [Nd.SP, ha]
   · cases h
 
 theorem pLoop_SP {dl : Nat} : ∀ f cx m a ta ts nx r, pLoop f cx m a ta ts nx = some r → a.SP dl → r.1.SP dl := by

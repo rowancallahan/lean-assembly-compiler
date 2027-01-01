@@ -16,6 +16,7 @@ theorem Cap.Ev.up {P : Prog} : ∀ {env x v}, Cap.Ev P env x v → ExprSpec.Ev P
   | _, _, _, .litU => .litU
   | _, _, _, .litN => .litN
   | _, _, _, .bin h a b => .bin h a.up b.up
+  | _, _, _, .binN h a b => .binN h a.up b.up
   | _, _, _, .iteT c t => .iteT c.up t.up
   | _, _, _, .iteF c t => .iteF c.up t.up
   | _, _, _, .mk a b => .mk a.up b.up
@@ -139,9 +140,11 @@ theorem cap_push {cx p xs} (h : NanoMain.prim cx p xs = .error .cap) : ((p = 4) 
   unfold NanoMain.prim at h
   split at h <;> try cases h
   all_goals
-    unfold NanoMain.push at h; split at h
-    · cases h
-    · rename_i hl; exact ⟨by simp, _, _, rfl, by omega⟩
+    first
+      | (unfold NanoMain.push at h; split at h
+         · cases h
+         · rename_i hl; exact ⟨by simp, _, _, rfl, by omega⟩)
+      | (split at h <;> cases h)
 
 /-! ## the node lemma -/
 structure Hyp (P : Prog) (cx : Ctx) (cxe : Cx) (res : Sh) (k : Nat) (Kont : List W → Except Stop (List W)) (N : Nat) : Prop where
@@ -168,7 +171,10 @@ theorem no_eval {e x env venv} (h1 : ev cx (Na.erase e) env ≠ .error .cap) (h2
 
 theorem bin_any {op : Nat} {xa xb : X} {venv : List V} (ho : OpTab.OpOk op) (h : Any P venv xa ∨ Any P venv xb) : Any P venv (binX op xa xb) := by
   have key (n i j : String) (hn : n ∈ binNames) : Any P venv (apps (.c n [0, 0, 0]) [U, U, U, apps (.c i [0]) [U, .c j []], xa, xb]) := fun r =>
-    .bin' hn fun hP _ _ _ h1 h2 _ => by
+    .bin' hn (fun hP _ _ _ h1 h2 _ => by
+      rcases h with h | h
+      · exact (h.no hP h1).elim
+      · exact (h.no hP h2).elim) fun hP _ _ _ h1 h2 _ => by
       rcases h with h | h
       · exact (h.no hP h1).elim
       · exact (h.no hP h2).elim
@@ -698,6 +704,36 @@ theorem con_node {b : Bool} {e : Na} (ih : Node P cx cxe k Kont N e) : Node P cx
     refine ⟨fun h => ih.1 (cap_one (cap_one (cap_one h))), fun st h _ => ?_⟩
     obtain ⟨_, _, h2⟩ := Cap.ev_one h; cases h2
 
+/-- an operator between two `Nat`s stops at the capacity only where an operand does; at 2^64 it stops in another way -/
+theorem nat_node {op a b} (ha : Node P cx cxe k Kont N a) (hb : Node P cx cxe k Kont N b) : Node P cx cxe k Kont N (.nat op a b) := by
+  intro bs exp x sh env venv he hr hfu hc
+  simp only [emit, bind, Option.bind] at he
+  rcases hea : emit cxe bs (some .nt) a with _ | ⟨xa, sa⟩ <;> rw [hea] at he <;> simp only at he
+  · cases he
+  rcases heb : emit cxe bs (some .nt) b with _ | ⟨xb, sb⟩ <;> rw [heb] at he <;> simp only at he
+  · cases he
+  split at he
+  case isFalse => cases he
+  rename_i ho; cases he
+  have hn : ∀ r, (Any P venv xa ∨ Any P venv xb) → PEv P venv (binN op xa xb) r := fun r h => by
+    refine .bin' (n := binName op) (by rcases ho.2.2 with rfl | rfl | rfl | rfl | rfl <;> decide) (fun hP _ _ _ h1 h2 _ => ?_) fun hP _ _ _ h1 h2 _ => ?_ <;>
+      (rcases h with h | h; exact (h.no hP h1).elim; exact (h.no hP h2).elim)
+  by_cases h9 : op = 9 ∨ op = 10
+  · simp only [Na.erase, ite_eq_left h9] at hc ⊢
+    simp only [callsLt, callsLtL, Bool.and_eq_true, and_true] at hc
+    refine ⟨fun h r => hn r ?_, fun st h _ => by obtain ⟨_, _, h2⟩ := Cap.ev_one h; cases h2⟩
+    exact (cap_bin (cap_one h)).imp (ha _ _ _ _ _ _ hea hr hfu hc.1).1 (hb _ _ _ _ _ _ heb hr hfu hc.2).1
+  · simp only [Na.erase, ite_eq_right h9] at hc ⊢
+    simp only [callsLt, callsLtL, Bool.and_eq_true, and_true] at hc
+    refine ⟨fun h r => hn r ?_, fun st h _ => by obtain ⟨_, _, _, _, h2⟩ := ev_prim h; cases h2⟩
+    rcases cap_prim h with h | ⟨_, _, h⟩
+    · rcases cap_L h with h | h
+      · exact .inl ((ha _ _ _ _ _ _ hea hr hfu hc.1).1 h)
+      · rcases cap_L h with h | h
+        · exact .inr ((hb _ _ _ _ _ _ heb hr hfu hc.2).1 h)
+        · simp [evL] at h
+    · have := (cap_push h).1; have := ho.2.2; omega
+
 theorem none_node {e : Na} (h : ∀ bs exp, emit cxe bs exp e = none) : Node P cx cxe k Kont N e := fun bs exp _ _ _ _ he => by rw [h bs exp] at he; cases he
 
 mutual
@@ -705,6 +741,7 @@ theorem node (H : Hyp P cx cxe res k Kont N) : ∀ e, Node P cx cxe k Kont N e
   | .const v => fun _ _ _ _ _ _ _ _ _ _ => no_eval (e := .const v) (by simp [Na.erase, ev]) (by simp [Na.erase, ev])
   | .loc s w => fun _ _ _ _ _ _ _ _ _ _ => no_eval (e := .loc s w) (by simp only [Na.erase, ev]; split <;> simp) (by simp only [Na.erase, ev]; split <;> simp)
   | .bin _ a b => bin_node (node H a) (node H b)
+  | .nat _ a b => nat_node (node H a) (node H b)
   | .ite _ a b t e => ite_node H (node H a) (node H b) (node H t) (node H e)
   | .letE _ _ _ v b => let_node H (node H v) (node H b)
   | .pair [] => none_node fun _ _ => by unfold emit; rfl
@@ -721,6 +758,7 @@ theorem node (H : Hyp P cx cxe res k Kont N) : ∀ e, Node P cx cxe k Kont N e
   | .cont (.const v) => cont_node H (node H _) (fun _ h => by cases h)
   | .cont (.loc s w) => cont_node H (node H _) (fun _ h => by cases h)
   | .cont (.bin o a b) => cont_node H (node H _) (fun _ h => by cases h)
+  | .cont (.nat o a b) => cont_node H (node H _) (fun _ h => by cases h)
   | .cont (.ite c a b t e) => cont_node H (node H _) (fun _ h => by cases h)
   | .cont (.letE pr s w v b) => cont_node H (node H _) (fun _ h => by cases h)
   | .cont (.call i as) => cont_node H (node H _) (fun _ h => by cases h)
@@ -987,6 +1025,7 @@ theorem def_cap {P : Prog} {inp : List UInt8} {ms : List (List W → Except Stop
       cases b with
       | loop z s => exact absurd ⟨z, s, rfl⟩ hlp
       | con h e => cases h <;> simpa [Na.erase, ParSpec.hide] using hself
+      | nat op a b => by_cases h9 : op = 9 ∨ op = 10 <;> simpa [Na.erase, h9] using hself
       | blt p as =>
         rcases (by omega : p = 2 ∨ p = 3 ∨ (p ≠ 2 ∧ p ≠ 3)) with rfl | rfl | ⟨h2, h3⟩ <;> simp_all [Na.erase, bltNd]
       | _ => simpa [Na.erase] using hself

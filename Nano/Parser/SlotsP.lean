@@ -83,6 +83,11 @@ theorem len_cl : NdCl (fun e => ∀ w, e = .prim 1 w → w = []) := by
     subst hps
     match xs, hl with
     | [x], _ => rfl
+  case nat =>
+    intro op a b c h _ _ w e
+    rcases natNd_cases h with ⟨h, rfl⟩ | ⟨-, rfl⟩
+    · injection e with e _; omega
+    · cases e
   case blt => intro t pid ps rs xs _ _ _ _ w e; unfold bltNd at e; (repeat' split at e) <;> cases e
   case one => intro op a b _ w e; cases e
   case hid => intro a _ w e; unfold hide at e; repeat' split at e
@@ -140,6 +145,12 @@ theorem ch_all (f : Nat) :
   case L.bin =>
     intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ nb nl n0 na
     exact nl n0 (na.app nb)
+  case L.nat =>
+    intro cx minp a ta t r nx op p b tb r' nx2 c e ty rr nxr hop hp hu hb hub hj hc hl nb nl n0 na
+    refine nl n0 ?_
+    have e : bnds c = bnds a ++ bnds b := by rcases natNd_cases hc with ⟨-, rfl⟩ | ⟨-, rfl⟩ <;> simp [bnds, bndsL]
+    show Ch _ (bnds _) _
+    rw [e]; exact na.app nb
   case L.bin8 =>
     intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ nb nl n0 na
     refine nl n0 ?_

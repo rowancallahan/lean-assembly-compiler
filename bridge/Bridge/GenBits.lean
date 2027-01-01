@@ -53,7 +53,9 @@ def headsB : List (Name × Head) :=
    (nm "instXorOpUInt64", ⟨[], [], .app (.const (nm "XorOp") [.zero]) u64C⟩),
    (nm "instDivUInt64", ⟨[], [], .app (.const (nm "Div") [.zero]) u64C⟩),
    (nm "instModUInt64", ⟨[], [], .app (.const (nm "Mod") [.zero]) u64C⟩),
-   (nm2 "Nat" "xor", nat2)]
+   (nm2 "Nat" "xor", nat2),
+   -- `-` on Nats
+   (nm "instSubNat", ⟨[], [], .app (.const (nm "Sub") [.zero]) natC⟩)]
 
 def tabB : Tab := fun n => match NanoLDen.tab n with | some h => some h | none => headsB.lookup n
 
@@ -213,9 +215,14 @@ def addDivRight : Thm := ⟨nm "add_div_right'", [natC, natC], L1, natC,
 def divZero : Thm := ⟨nm "div_zero'", [natC], L1, natC, natDivC (.bvar 0) (ofNatNatC (litC 0)), ofNatNatC (litC 0)⟩
 def modZero : Thm := ⟨nm "mod_zero'", [natC], L1, natC, natModC (.bvar 0) (ofNatNatC (litC 0)), .bvar 0⟩
 
+/-- `a - b` on Nats, by `Nat.sub` -/
+def natHSubC (a b : Expr) : Expr := Engine.apps (.const (nm2 "HSub" "hSub") [.zero, .zero, .zero])
+  [natC, natC, natC, Engine.apps (.const (nm "instHSub") [.zero]) [natC, .const (nm "instSubNat") []], a, b]
+def brSubN : Thm := ⟨nm "br_subn", [natC, natC], L1, natC, natHSubC (.bvar 1) (.bvar 0), natSubC (.bvar 1) (.bvar 0)⟩
+
 def thmsBits : List Thm := [brAnd64, brOr64, brShl64, brShr64, shlZero, shlSucc, shrZero, shrSucc, div20, div21,
   div2ss, landZL, landZR, landSS, lorZL, lorZR, lorSS,
-  brXor64, brDiv64, brMod64, lxorZL, lxorZR, lxorSS, divSmall, addDivRight, divZero, modZero]
+  brXor64, brDiv64, brMod64, lxorZL, lxorZR, lxorSS, divSmall, addDivRight, divZero, modZero, brSubN]
 def thmsB : List Thm := thmsBits ++ thmsG
 
 abbrev CB (a b T : Expr) : Prop := Conv tabB NanoLDen.eqs thmsB [] a b T
@@ -273,6 +280,8 @@ theorem div2 : ∀ k : Nat, CB (natDivC (litC k) two) (litC (k / 2)) natC
 theorem mod2 (k : Nat) : CB (natModC (litC k) two) (litC (k % 2)) natC := liftB (conv_modM 2 (by decide) k)
 theorem addL (a b : Nat) : CB (natAddC (litC a) (litC b)) (litC (a + b)) natC := liftB (conv_add a b)
 theorem mulL (a b : Nat) : CB (natMulC (litC a) (litC b)) (litC (a * b)) natC := liftB (conv_mul a b)
+theorem subL (a b : Nat) : CB (natHSubC (litC a) (litC b)) (litC (a - b)) natC :=
+  .trans (.inst (t := brSubN) (as := [litC a, litC b]) memB (.cons .lit (.cons .lit .nil))) (liftB (conv_nsub b a))
 theorem mul2 (k : Nat) : CB (natMulC two (litC k)) (litC (2 * k)) natC :=
   .trans (congN tyb tyb (ofN 2) (rflB .lit)) (mulL 2 k)
 
@@ -551,6 +560,22 @@ theorem trName_mod_f : trName "HMod.hMod" = nm2 "HMod" "hMod" := by decide +kern
 theorem trName_mod_i : trName "instHMod" = nm "instHMod" := by decide +kernel
 theorem trName_mod_j : trName "instModUInt64" = nm "instModUInt64" := by decide +kernel
 
+theorem trName_nadd_f : trName "HAdd.hAdd" = AddOne.hAddN := by decide +kernel
+theorem trName_nadd_i : trName "instHAdd" = nm "instHAdd" := by decide +kernel
+theorem trName_nadd_j : trName "instAddNat" = nm "instAddNat" := by decide +kernel
+theorem trName_nsub_f : trName "HSub.hSub" = nm2 "HSub" "hSub" := by decide +kernel
+theorem trName_nsub_i : trName "instHSub" = nm "instHSub" := by decide +kernel
+theorem trName_nsub_j : trName "instSubNat" = nm "instSubNat" := by decide +kernel
+theorem trName_nmul_f : trName "HMul.hMul" = nm2 "HMul" "hMul" := by decide +kernel
+theorem trName_nmul_i : trName "instHMul" = nm "instHMul" := by decide +kernel
+theorem trName_nmul_j : trName "instMulNat" = nm "instMulNat" := by decide +kernel
+theorem trName_ndiv_f : trName "HDiv.hDiv" = nm2 "HDiv" "hDiv" := by decide +kernel
+theorem trName_ndiv_i : trName "instHDiv" = nm "instHDiv" := by decide +kernel
+theorem trName_ndiv_j : trName "Nat.instDiv" = nm2 "Nat" "instDiv" := by decide +kernel
+theorem trName_nmod_f : trName "HMod.hMod" = nm2 "HMod" "hMod" := by decide +kernel
+theorem trName_nmod_i : trName "instHMod" = nm "instHMod" := by decide +kernel
+theorem trName_nmod_j : trName "Nat.instMod" = nm2 "Nat" "instMod" := by decide +kernel
+
 section sem
 variable {env : Env} {M : Model V env} {φ : LevelParam → Nat} {encB : List UInt64 → Expr}
   {o : List (String × X × X)} {kf : Nat} {thms : List Thm}
@@ -575,16 +600,17 @@ enum_lemmas OP OE SN CA CB IA IB CV DC HZ HP over [
     (mod, x % y, "HMod.hMod", "HMod", "hMod", "instHMod", "instModUInt64", conv_mod64, mod64C, x.toNat % big % (y.toNat % big), (by rw [mx, my]; exact UInt64.toNat_mod x y))] in
 omit hps in
 theorem bin_OP {vs : List ExprSpec.V} {ls : List Nat} {t1 t2 t3 i a b : X} {x y : UInt64}
-    (ha : GenR.R M φ encB o kf thms vs a (.w x)) (hb' : GenR.R M φ encB o kf thms vs b (.w y)) :
+    (ha : GenR.R M φ encB o kf thms vs a (.w x)) (hb' : GenR.R M φ encB o kf thms vs b (.w y))
+    (hw : ∀ k s, xsh (sigOf o) k (vs.map valSh) a = some s → s = .uw) :
     GenR.R M φ encB o kf thms vs (ExprSpec.apps (.c SN ls) [t1, t2, t3, i, a, b]) (.w (OE)) := by
   refine R_spine_intro (by decide) (fun hfl sh hnc hx dd ii haux ρ => ?_)
   cases kf with
   | zero => simp [xsh] at hx
   | succ k =>
-    rw [xsh_apps] at hx
-    simp [xshApp, Bridge.Real.NanoTiny.spine_c, binInst] at hx
+    obtain ⟨i1, j1, hij, e1, e2, e3, e4, e5, hax, hbx⟩ := xsh_binU (by decide) hx (hw k)
+    simp only [binInst, Option.some.injEq, Prod.mk.injEq] at hij
     obtain ⟨p1, p2, p3, p4, pa, pb, hsp⟩ := spArgs6 ii (.c SN ls) t1 t2 t3 i a b
-    obtain ⟨⟨rfl, rfl, rfl, rfl, rfl, hax, hbx⟩, -⟩ := hx
+    obtain ⟨rfl, rfl⟩ := hij; subst e1 e2 e3 e4 e5
     simp [ExprSpec.apps, noNC, U, outside] at hnc
     have hA : ∀ q ∈ [(a, pa), (b, pb)], ∀ t ∈ auxEqs (sigOf o) (k + 1) dd q.2 (vs.map valSh) q.1, t ∈ thms := by
       intro e he t ht
@@ -618,6 +644,57 @@ theorem bin_OP {vs : List ExprSpec.V} {ls : List Nat} {t1 t2 t3 i a b : X} {x y 
       have hz : (OE).toNat = HZ := HP
       show Denotes M.cval env φ ρ (u64ofC (litC (OE).toNat)) X
       rw [hz]; exact d2
+
+/- `binN_add … binN_mod`: the operators on `Nat`s, the same way -/
+enum_lemmas OP OE SN FN IA IB IC CV DC over [
+    (nadd, x + y, "HAdd.hAdd", AddOne.hAddN, "instHAdd", "instAddNat", (nm "instAddNat"), addL, natAddC),
+    (nsub, x - y, "HSub.hSub", (nm2 "HSub" "hSub"), "instHSub", "instSubNat", (nm "instSubNat"), subL, natHSubC),
+    (nmul, x * y, "HMul.hMul", (nm2 "HMul" "hMul"), "instHMul", "instMulNat", (nm "instMulNat"), mulL, natMulC),
+    (ndiv, x / y, "HDiv.hDiv", (nm2 "HDiv" "hDiv"), "instHDiv", "Nat.instDiv", (nm2 "Nat" "instDiv"), divL, natDivC),
+    (nmod, x % y, "HMod.hMod", (nm2 "HMod" "hMod"), "instHMod", "Nat.instMod", (nm2 "Nat" "instMod"), modL, natModC)] in
+omit hps in
+theorem bin_OP {vs : List ExprSpec.V} {ls : List Nat} {t1 t2 t3 i a b : X} {x y : Nat}
+    (ha : GenR.R M φ encB o kf thms vs a (.n x)) (hb' : GenR.R M φ encB o kf thms vs b (.n y))
+    (hw : ∀ k s, xsh (sigOf o) k (vs.map valSh) a = some s → s = .nt) :
+    GenR.R M φ encB o kf thms vs (ExprSpec.apps (.c SN ls) [t1, t2, t3, i, a, b]) (.n (OE)) := by
+  refine R_spine_intro (by decide) (fun hfl sh hnc hx dd ii haux ρ => ?_)
+  cases kf with
+  | zero => simp [xsh] at hx
+  | succ k =>
+    obtain ⟨i1, j1, hij, e1, e2, e3, e4, e5, hax, hbx⟩ := xsh_binN (by decide) hx (hw k)
+    simp only [natInst, Option.some.injEq, Prod.mk.injEq] at hij
+    obtain ⟨p1, p2, p3, p4, pa, pb, hsp⟩ := spArgs6 ii (.c SN ls) t1 t2 t3 i a b
+    obtain ⟨rfl, rfl⟩ := hij; subst e1 e2 e3 e4 e5
+    simp [ExprSpec.apps, noNC, U, outside] at hnc
+    have hA : ∀ q ∈ [(a, pa), (b, pb)], ∀ t ∈ auxEqs (sigOf o) (k + 1) dd q.2 (vs.map valSh) q.1, t ∈ thms := by
+      intro e he t ht
+      apply haux t
+      rw [auxEqs_spine_eq (n := SN) (by decide) _ _ rfl]
+      refine List.mem_append_right _ (List.mem_flatMap.mpr ⟨e, ?_, ht⟩)
+      rw [hsp]
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at he
+      rcases he with rfl | rfl <;> simp
+    obtain ⟨Xa, da, ea⟩ := R_main hnc.1 ha hfl .nt (xsh_mono hax) dd pa (hA (a, pa) (by simp)) ρ
+    obtain ⟨Xb, db, eb⟩ := R_main hnc.2 hb' hfl .nt (xsh_mono hbx) dd pb (hA (b, pb) (by simp)) ρ
+    have h0 : GammaOk M φ ρ ([] : List Expr) := fun _ _ h => by simp at h
+    obtain ⟨X, -, d1, d2, -, -⟩ := conv_sound acc hP hnat htab heqs hthms h0
+      (TabMono.conv_mono2 htabB heqsE (Conv.mono hG (CV x y)))
+    refine ⟨X, ?_, ?_⟩
+    · have hN : substB (vs.map (encV encB)) (N dd ii (vs.map valSh)
+          (ExprSpec.apps (.c SN [0, 0, 0]) [.c "Nat" [], .c "Nat" [], .c "Nat" [], ExprSpec.apps (.c IA [0]) [.c "Nat" [], .c IB []], a, b])) =
+          Engine.apps (.const FN [.zero, .zero, .zero]) ([natC, natC, natC,
+            Engine.apps (.const (nm IA) [.zero]) [natC, .const IC []]] ++
+            [substB (vs.map (encV encB)) (N dd pa (vs.map valSh) a), substB (vs.map (encV encB)) (N dd pb (vs.map valSh) b)]) := by
+        rw [N_spine (by decide) _ _ rfl, hsp]
+        simp only [List.map_cons, List.map_nil]
+        rw [N_spine (n := IA) (by decide) _ _ rfl]
+        simp [spArgs, N, U, trName_OP_f, trName_OP_i, trName_OP_j, GenCases.trName_nat, trLevel, substB, Engine.apps]
+        rfl
+      rw [hN]
+      exact den_apps_last2 (e1 := litC x) (e2 := litC y)
+        (L := [natC, natC, natC, Engine.apps (.const (nm IA) [.zero]) [natC, .const IC []]])
+        (by simpa [DC, Engine.apps] using d1) ea da eb db
+    · exact d2
 
 end sem
 

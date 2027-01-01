@@ -264,6 +264,12 @@ theorem binInst_names {n i j : String} (h : binInst n = some (i, j)) :
   unfold binInst at h
   split at h <;> first | (simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h; decide) | (cases h)
 
+theorem op_noAux {n i j : String} {t : X} {s : Sh} (h : (t = U ∧ s = .uw ∧ binInst n = some (i, j)) ∨ (t = .c "Nat" [] ∧ s = .nt ∧ natInst n = some (i, j))) :
+    noAux t = true ∧ noAux (ExprSpec.apps (.c i [0]) [t, .c j []]) = true := by
+  rcases h with ⟨rfl, -, h⟩ | ⟨rfl, -, h⟩
+  · have := binInst_names h; exact ⟨by simp [noAux, U], by simp [noAux, U, ExprSpec.apps, this]⟩
+  · have := natInst_names h; exact ⟨by simp [noAux], by simp [noAux, ExprSpec.apps, this]⟩
+
 set_option maxHeartbeats 1000000 in
 theorem aux_app {sig ph kf} {k : Nat} {d : Name} {i : Nat} {Γ : List Sh} {e : X} {s : Sh} (hk : k ≤ kf)
     (hdef : DefTab sig ph) (hres : sig "Prod.casesOn" = none ∧ sig "ite" = none) (hsig : SigFlat sig)
@@ -355,24 +361,26 @@ theorem aux_app {sig ph kf} {k : Nat} {d : Name} {i : Nat} {Γ : List Sh} {e : X
     subst he
     cases hbi : binInst n with
     | some q =>
-      obtain ⟨i1, j1⟩ := q
       rw [hbi] at hx; dsimp only at hx
       have hn : n ≠ "Prod.casesOn" ∧ n ≠ "ite" := by
         constructor <;> (rintro rfl; simp [binInst] at hbi)
-      have hij := binInst_names hbi
       split at hx
       · rename_i t1 t2 t3 ins a b
         split at hx
+        rotate_left; · cases hx
+        rename_i s' i1 j1 ho
+        split at hx
         · rename_i hc
-          obtain ⟨rfl, rfl, rfl, rfl, rfl, ha, hb⟩ := hc
+          obtain ⟨rfl, rfl, rfl, rfl, ha, hb⟩ := hc
+          have ho := opSh_cases ho
           cases hx
           refine aux_call hn hnc ht ?_
           intro x hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
           rcases hx with rfl | rfl | rfl | rfl | rfl | rfl
-          · exact argOk_noAux (by simp [noAux, U])
-          · exact argOk_noAux (by simp [noAux, U])
-          · exact argOk_noAux (by simp [noAux, U])
-          · exact argOk_noAux (by simp [noAux, U, ExprSpec.apps, hij])
+          · exact argOk_noAux (op_noAux ho).1
+          · exact argOk_noAux (op_noAux ho).1
+          · exact argOk_noAux (op_noAux ho).1
+          · exact argOk_noAux (op_noAux ho).2
           · exact argOk_sh hΓ rec ha
           · exact argOk_sh hΓ rec hb
         · cases hx

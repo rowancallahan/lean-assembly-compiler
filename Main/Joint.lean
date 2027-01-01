@@ -9,6 +9,7 @@ On every machine whose compiler-correctness theorem `H` is given, the compiled c
 * x86-64 (Kraken, opt-in build): `X86K.C_correct_release_x86K`, applied in Main/JointCloseX86.lean
 "con-leche's checker accepts the prelude" gives `PreludeOk.model`: Main/JointChecked.lean.  No statement here names the checker (the proofs import parts of it,
 through con-leche's ConLeche/Semantics/IsModelBasis.lean). -/
+import Nano.Expr.NatUse
 import Nano.Expr.Chk
 import Nano.Expr.EntrySrc
 import Bridge.Close.Every
@@ -55,21 +56,22 @@ theorem out_unique (V : Type w) [SetTheory V] {src : List UInt8} {o : List (Stri
 
 /-! ## The output -/
 
-/-- every accepted source has an `Ev` value on every input, unless the reference semantics stops at the capacity -/
+/-- every accepted source has an `Ev` value on every input, unless the reference semantics stops at the capacity or at a `Nat` of 2^64 or more -/
 theorem ev_exists {src : List UInt8} {o : List (String × X × X)} (hemit : emitXs src = .ok o) {inp : List UInt8}
-    (hin : inp.length < 2 ^ 64) (hc : NoCap src inp) : ∃ v, Ev (progOf o) [.l inp] mainX (.l v) := by
+    (hin : inp.length < 2 ^ 64) (hc : NoCap src inp) (hb : NoBig src inp) : ∃ v, Ev (progOf o) [.l inp] mainX (.l v) := by
   obtain ⟨p, ds, st, dm, hp, he, hnd, -, hm, hmn, hmp, hmr⟩ := emitXs_slice hemit
   rcases hs : Sem κC p inp with e | out
   · cases e
     · exact absurd hs (hc p hp)
     · exact absurd hs (sem_not_stuck hp κC inp)
+    · exact absurd ⟨κC, hs⟩ (hb p hp)
   · exact ⟨out, eval_emit he hnd hin hm hmn hmp hmr hs⟩
 
-/-- every accepted source has an output on every input that does not stop at the capacity, and it is `m input` in every model -/
+/-- every accepted source has an output on every input that does not stop at the capacity or at a `Nat` of 2^64 or more, and it is `m input` in every model -/
 theorem out_exists (V : Type w) [SetTheory V] {src : List UInt8} {o : List (String × X × X)} (hemit : emitXs src = .ok o)
-    {pre : Array Declaration} (hpre : PreludeOk V pre) {inp : List UInt8} (hin : inp.length < 2 ^ 64) (hc : NoCap src inp) :
+    {pre : Array Declaration} (hpre : PreludeOk V pre) {inp : List UInt8} (hin : inp.length < 2 ^ 64) (hc : NoCap src inp) (hb : NoBig src inp) :
     ∃ v, Ev (progOf o) [.l inp] mainX (.l v) ∧ ∀ model : Name → List Nat → V, IsModel V model (Consts pre o) → MainIs model inp v :=
-  let ⟨v, hev⟩ := ev_exists hemit hin hc
+  let ⟨v, hev⟩ := ev_exists hemit hin hc hb
   ⟨v, hev, fun _ hM => (Close.every_model V hemit hpre.ok hM _ _ _).1 inp v hev⟩
 
 /-! ## The headline theorem -/
@@ -77,7 +79,7 @@ theorem out_exists (V : Type w) [SetTheory V] {src : List UInt8} {o : List (Stri
 /-- **THE HEADLINE THEOREM** (machine-generic).
 If the compiler accepts the source and the prelude is right, then
 * there is a con-leche model of the prelude and the program;
-* for every run that is compiled, does not stop at the capacity, starts correctly and has enough work memory, there is an output `out` with: in
+* for every run that is compiled, does not stop at the capacity, reaches no `Nat` of 2^64 (asked only of a program that adds or multiplies `Nat`s), starts correctly and has enough work memory, there is an output `out` with: in
   EVERY model of the prelude and the program, `m input` is `out`; and, if `out` fits the output block, the machine finishes with `out` there.
 `out` is the only byte list shorter than `2^64` that is `m input` in any such model (`out_unique`).
 TRUST BOUNDARY: the link to Lean is at the level of terms. con-leche gives meaning to the terms `emitXs` produces; that they equal what Lean makes
@@ -90,6 +92,7 @@ Quantitative assumptions carried by the back-end premises (trust statement: Test
 * `compile` returns `none` for source text over 2^20 bytes; the ARM machines' RAM window is `0x80000000..0xC0000000`;
 * `NoCap src inp`: no buffer reaches `κC = 2^28` words in the reference semantics `Sem` (checked by running
   `Sem`; not derived from sizes);
+* `UsesNat src = true → NoBig src input`: if the source has `+` or `*` on `Nat`s, no number reaches 2^64 on this input; true by computing for any other source;
 * `memoryNeeded compiled inp ≤ call.workLength`: `memoryNeeded` is `spaceC`, the least sufficient work size (noncomputable). -/
 theorem nano_theorem (V : Type w) [SetTheory V] (machine : Machine) (compile : SrcC → Option CompiledA)
     (H : CompileCorrect machine compile)
@@ -98,14 +101,15 @@ theorem nano_theorem (V : Type w) [SetTheory V] (machine : Machine) (compile : S
     (∃ model : Name → List Nat → V, IsModel V model (Consts pre o)) ∧
       ∀ (compiled : CompiledA) (input : List UInt8) (startState : machine.State) (call : Call),
         ((compile (SrcC.mk src) = some compiled) ∧ (NoCap src input) ∧
+          (UsesNat src = true → NoBig src input) ∧
           (StartCorrect machine startState call compiled.code input) ∧
           (memoryNeeded compiled input ≤ call.workLength)) →
         ∃ out : List UInt8, (∀ model : Name → List Nat → V, IsModel V model (Consts pre o) → MainIs model input out) ∧
           ((out.length ≤ call.outputLength) → (∃ finishState, Finishes machine startState call out finishState)) := by
-  refine ⟨model_exists V h.1 h.2, fun compiled input s call ⟨hc, hcap, hst, hmem⟩ => ?_⟩
+  refine ⟨model_exists V h.1 h.2, fun compiled input s call ⟨hc, hcap, hbig, hst, hmem⟩ => ?_⟩
   have hin : input.length < 2 ^ 64 := Nat.lt_of_le_of_lt hst.inputSmall (by decide)
-  obtain ⟨v, hev, hv⟩ := out_exists V h.1 h.2 hin hcap
-  exact ⟨v, hv, fun hfit => entrySrc H h.1 hc hin hcap hev hst hfit hmem⟩
+  obtain ⟨v, hev, hv⟩ := out_exists V h.1 h.2 hin hcap (noBig_of hbig)
+  exact ⟨v, hv, fun hfit => entrySrc H h.1 hc hin hcap (noBig_of hbig) hev hst hfit hmem⟩
 
 /-- **`nano_theorem` with a loader contract** (the DeepMind ARM back-end's form): the run premises include `LoaderMaps`. -/
 theorem nano_theorem_loaded (V : Type w) [SetTheory V] (machine : Machine) (Xp Wp : machine.State → Nat → Prop)
@@ -115,14 +119,15 @@ theorem nano_theorem_loaded (V : Type w) [SetTheory V] (machine : Machine) (Xp W
     (∃ model : Name → List Nat → V, IsModel V model (Consts pre o)) ∧
       ∀ (compiled : CompiledA) (input : List UInt8) (startState : machine.State) (call : Call),
         ((compile (SrcC.mk src) = some compiled) ∧ (NoCap src input) ∧
+          (UsesNat src = true → NoBig src input) ∧
           (StartCorrect machine startState call compiled.code input) ∧
           (LoaderMaps Xp Wp startState call compiled.code) ∧
           (memoryNeeded compiled input ≤ call.workLength)) →
         ∃ out : List UInt8, (∀ model : Name → List Nat → V, IsModel V model (Consts pre o) → MainIs model input out) ∧
           ((out.length ≤ call.outputLength) → (∃ finishState, Finishes machine startState call out finishState)) := by
-  refine ⟨model_exists V h.1 h.2, fun compiled input s call ⟨hc, hcap, hst, hload, hmem⟩ => ?_⟩
+  refine ⟨model_exists V h.1 h.2, fun compiled input s call ⟨hc, hcap, hbig, hst, hload, hmem⟩ => ?_⟩
   have hin : input.length < 2 ^ 64 := Nat.lt_of_le_of_lt hst.inputSmall (by decide)
-  obtain ⟨v, hev, hv⟩ := out_exists V h.1 h.2 hin hcap
-  exact ⟨v, hv, fun hfit => entrySrc_loaded H h.1 hc hin hcap hev hst hload hfit hmem⟩
+  obtain ⟨v, hev, hv⟩ := out_exists V h.1 h.2 hin hcap (noBig_of hbig)
+  exact ⟨v, hv, fun hfit => entrySrc_loaded H h.1 hc hin hcap (noBig_of hbig) hev hst hload hfit hmem⟩
 
 end Joint

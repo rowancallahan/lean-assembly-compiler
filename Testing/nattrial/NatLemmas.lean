@@ -4,12 +4,14 @@ import Res
 import ProofLemmas
 import NatDefs
 import Nano.Main.CleanStop
+import Nano.Expr.NatUse
 open ExprSpec NanoMain Proven.Top Proven.Top.Alloc
 namespace NatTrial
 
 /-- **the right answer or a visible stop**: on every machine, for every compiler with `CompileOutcome` that accepts `src`, every correctly
 started run does one of these things:
 * it has less work memory than the program needs on this input, and stops cleanly with status -12 and output length 0;
+* the program computes a `Nat` of 2^64 or more on this input (`NoBig` fails), and the run stops cleanly with status -75 and output length 0;
 * the reference semantics hits the buffer capacity on this input, and the run stops cleanly with status -105 and output length 0;
 * `f input` has at most an eighth of the work block's bytes. If it fits the output block, the run ends normally with exactly `f input` there; if not, it stops cleanly with
   status -34 and output length 0, and the output block is as before. -/
@@ -20,6 +22,7 @@ def RightOrStops (src : List UInt8) (f : List UInt8 → List UInt8) : Prop :=
       ((compile (SrcC.mk src) = some compiled) ∧ (StartCorrect machine startState call compiled.code input) ∧
         (ld startState call compiled.code input)) →
       ((call.workLength < memoryNeeded compiled input) ∧ (∃ finishState, StopsWith machine oomFlag startState call finishState)) ∨
+      ((¬ NoBig src input) ∧ (∃ finishState, StopsWith machine bigStatus startState call finishState)) ∨
       ((¬ NoCap src input) ∧ (∃ finishState, StopsWith machine capStatus startState call finishState)) ∨
       (((f input).length ≤ call.workLength / 8) ∧
         (((call.outputLength < (f input).length) ∧ (∃ finishState, StopsWith machine roomStatus startState call finishState)) ∨
@@ -39,15 +42,16 @@ theorem sem_eq {src o} {f : List UInt8 → List UInt8} (he : emitXs src = .ok o)
 
 theorem codeComputes {src o} {f : List UInt8 → List UInt8} (hev : ∀ input, PEv (progOf o) [.l input] mainX (.l (f input)))
     (he : emitXs src = .ok o) : Trial.CodeComputes src f := by
-  intro machine compile H compiled input s call ⟨hc, hcap, hst, hmem, hfit⟩
+  intro machine compile H compiled input s call ⟨hc, hcap, hbig, hst, hmem, hfit⟩
   have hin : input.length < 2 ^ 64 := Nat.lt_of_le_of_lt hst.inputSmall (by decide)
   obtain ⟨p, ds, st, dm, hp, hemit, hnd, -, hm, hmn, hmp, hmr⟩ := emitXs_slice he
   rcases hs : Sem κC p input with e | out
   · cases e
     · exact absurd hs (hcap p hp)
     · exact absurd hs (sem_not_stuck hp κC input)
+    · exact absurd ⟨κC, hs⟩ (noBig_of hbig p hp)
   · cases sem_eq he hev hin hp hs
-    exact entrySrc H he hc hin hcap (eval_emit hemit hnd hin hm hmn hmp hmr hs) hst hfit hmem
+    exact entrySrc H he hc hin hcap (noBig_of hbig) (eval_emit hemit hnd hin hm hmn hmp hmr hs) hst hfit hmem
 
 theorem rightOrStops {src o} {f : List UInt8 → List UInt8} (hev : ∀ input, PEv (progOf o) [.l input] mainX (.l (f input)))
     (he : emitXs src = .ok o) : RightOrStops src f := by
@@ -57,13 +61,16 @@ theorem rightOrStops {src o} {f : List UInt8 → List UInt8} (hev : ∀ input, P
   by_cases hm : call.workLength < memoryNeeded compiled input
   · exact .inl ⟨hm, hroom hm⟩
   obtain ⟨p, -, -, -, hp, -⟩ := emitXs_slice he
-  obtain ⟨hcap, hok⟩ := hrun (Nat.le_of_not_lt hm) p hp
+  obtain ⟨hbig, hcap, hok⟩ := hrun (Nat.le_of_not_lt hm) p hp
+  by_cases hb : BigNat p input
+  · exact .inr (.inl ⟨fun hn => hn p hp hb, hbig hb⟩)
   rcases hs : Sem κC p input with e | out
   · cases e
-    · exact .inr (.inl ⟨fun hn => hn p hp hs, hcap hs⟩)
+    · exact .inr (.inr (.inl ⟨fun hn => hn p hp hs, hcap hb hs⟩))
     · exact absurd hs (sem_not_stuck hp κC input)
+    · exact absurd ⟨κC, hs⟩ hb
   · cases sem_eq he hev hin hp hs; 
-    exact .inr (.inr ⟨(hok _ hs).1, (Nat.lt_or_ge call.outputLength (f input).length).imp (fun q => ⟨q, (hok _ hs).2.2 q⟩) (fun q => ⟨q, (hok _ hs).2.1 q⟩)⟩)
+    exact .inr (.inr (.inr ⟨(hok _ hs).1, (Nat.lt_or_ge call.outputLength (f input).length).imp (fun q => ⟨q, (hok _ hs).2.2 q⟩) (fun q => ⟨q, (hok _ hs).2.1 q⟩)⟩))
 
 theorem both {src o} {f : List UInt8 → List UInt8} (hev : ∀ input, PEv (progOf o) [.l input] mainX (.l (f input)))
     (he : emitXs src = .ok o) : (Trial.CodeComputes src f) ∧ (RightOrStops src f) := ⟨codeComputes hev he, rightOrStops hev he⟩
@@ -97,9 +104,9 @@ theorem noEv {e : X} (h : ∀ r, PEv P env e r) : NoEv P env e := fun hP r hr =>
 
 /-! ### a value that is not a word stops every operation -/
 theorem bin_l1 {n ls t1 t2 t3 i a b l r} (hn : n ∈ binNames) (ha : PEv P env a (.l l)) : PEv P env (apps (.c n ls) [t1, t2, t3, i, a, b]) r :=
-  .bin' hn fun hP _ _ _ h _ _ => by cases ha hP _ h
+  .bin' hn (fun hP _ _ _ h _ _ => by cases ha hP _ h) fun hP _ _ _ h _ _ => by cases ha hP _ h
 theorem bin_l2 {n ls t1 t2 t3 i a b l r} (hn : n ∈ binNames) (hb : PEv P env b (.l l)) : PEv P env (apps (.c n ls) [t1, t2, t3, i, a, b]) r :=
-  .bin' hn fun hP _ _ _ _ h _ => by cases hb hP _ h
+  .bin' hn (fun hP _ _ _ _ h _ => by cases hb hP _ h) fun hP _ _ _ _ h _ => by cases hb hP _ h
 theorem lt_l1 {ls T I a b l q} (ha : PEv P env a (.l l)) : PEvB P env (apps (.c "LT.lt" ls) [T, I, a, b]) q :=
   .lt' (fun hP _ _ h _ => by cases ha hP _ h) fun hP _ _ h _ => by cases ha hP _ h
 theorem lt_l2 {ls T I a b l q} (hb : PEv P env b (.l l)) : PEvB P env (apps (.c "LT.lt" ls) [T, I, a, b]) q :=
@@ -152,21 +159,25 @@ theorem litN {ls k i} (h : k < 2 ^ 64) : PEv P env (apps (.c "OfNat.ofNat" ls) [
   conv .litU (eN_w (UInt64.toNat_ofNat_of_lt' h))
 /-- `x.toNat` is the same word -/
 theorem ofU {e : X} {x : UInt64} (h : PEv P env e (.w x)) : PEv P env e (eN x.toNat) := conv h (eN_w rfl)
-/-- every value of `e` is a word -/
-def IsW (P : Prog) (env : List V) (e : X) : Prop := NamesOK P → ∀ r, Cap.Ev P env e r → ∃ w, r = .w w
+/-- every value of `e` is a word or a `Nat` -/
+def IsW (P : Prog) (env : List V) (e : X) : Prop := NamesOK P → ∀ r, Cap.Ev P env e r → (∃ w, r = .w w) ∨ (∃ k, r = .n k)
 theorem isW_bin {n ls t1 t2 t3 i a b} (hn : n ∈ binNames) : IsW P env (apps (.c n ls) [t1, t2, t3, i, a, b]) :=
-  fun hP _ hr => by obtain ⟨_, _, z, -, -, -, rfl⟩ := bin_inv hP hn hr; exact ⟨z, rfl⟩
+  fun hP _ hr => by
+    rcases bin_inv hP hn hr with ⟨_, _, z, -, -, -, rfl⟩ | ⟨_, _, z, -, -, -, rfl⟩
+    · exact .inl ⟨z, rfl⟩
+    · exact .inr ⟨z, rfl⟩
 /-- `n.toUInt64` where the term can only be a word: the same term. In Lean it is `n % 2^64`; for `n ≥ 2^64` the run has already stopped -/
 theorem toU {e : X} {n : Nat} (hw : IsW P env e) (h : PEv P env e (eN n)) : PEv P env e (.w (UInt64.ofNat n)) := by
   intro hP r hr
-  obtain ⟨w, rfl⟩ := hw hP r hr
+  rcases hw hP r hr with ⟨w, rfl⟩ | ⟨k, rfl⟩
+  rotate_left; · rcases eN_cases n with ⟨x, -, e⟩ | e <;> cases (h hP _ hr).trans e
   rw [← w_eN (h hP _ hr), UInt64.ofNat_toNat]
 /-- `n.toUInt64` in general: `n + 0`, which has a value only for a word -/
 theorem toU0 {ls t1 t2 t3 i} {e z : X} {n : Nat} (h : PEv P env e (eN n)) (hz : PEv P env z (.w 0)) :
     PEv P env (apps (.c "HAdd.hAdd" ls) [t1, t2, t3, i, e, z]) (.w (UInt64.ofNat n)) :=
-  .bin' (by decide) fun hP x y w ha hb hw => by
+  .bin' (by decide) (fun hP x y w ha hb hw => by
     cases hz hP _ hb; cases hw
-    rw [← w_eN (h hP _ ha), UInt64.ofNat_toNat]; simp
+    rw [← w_eN (h hP _ ha), UInt64.ofNat_toNat]; simp) fun hP _ _ _ _ hb _ => by cases hz hP _ hb
 
 /-! ## the overflow stop and the checked operations: Helpers.nano, as nano's front end reads it -/
 -- lake does not see a change of Helpers.nano: change this number too (here and in ../trialexport/ProofGen.lean). A mismatch makes the kernel refuse `haslib`. v2

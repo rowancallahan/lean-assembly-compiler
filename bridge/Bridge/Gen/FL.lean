@@ -12,5 +12,6 @@ def FL : List String :=
    "instLinearOrderPackageUInt64", "instBEqOfDecidableEq", "instDecidableEqNat",
    "instDecidableEqUInt64", "ite", "Eq", "Bool", "Bool.true", "instDecidableEqBool", "LT.lt", "instLTNat",
    "instLTUInt64", "Nat.decLt", "UInt64.decLt", "Prod.casesOn", "Prod.mk", "len'", "rd", "len", "put", "bsize",
-   "bget", "bset", "bpush", "List.nil", "bnew", "Nat.casesOn"]
+   "bget", "bset", "bpush", "List.nil", "bnew", "Nat.casesOn",
+   "instAddNat", "instSubNat", "instMulNat", "Nat.instDiv", "Nat.instMod"]
 end Bridge.Gen.Calls

@@ -3,6 +3,7 @@ is no way to write one down without the proofs.  `codeWith enc B x` compiles the
 routine.  It refuses, with a reason, a routine that no def of the text has, and one whose types or kinds of the arguments differ from what the compiler has found.
 `with_correct`, `with_runs`: the compiler's theorems (Spec's `CompileCorrect`, `CompileRuns`) hold of it, for every target (`_g`; x86-64: Testing/x86/X86K/XByHand).  Testing/notes/MEMORY_INTERFACE.md shows an example.
 NOT part of the compiled compiler: `codeWith` is a Lean function. -/
+import Nano.Main.NatStop
 import Nano.Main.TopOn
 import Nano.Run.HandCode
 import Nano.SelfHost.Bridge.Decode
@@ -70,20 +71,22 @@ theorem Does.enough (h : Does hb Pk P R f run) : DefEx hb κC Pk P f (oD run) :=
   · omega
   · exact ⟨(rs', H1), by simp only [oD, e]; rfl⟩
   · rw [hf] at e; cases e
-theorem Does.full (h : Does hb Pk P R f run) : DefExC hb κC Pk P f run := by
+theorem Does.full {xk : EStop} (h : Does hb Pk P R f run) : DefExC xk hb κC Pk P f run := by
   intro σ args ws H a1 a2 a3 a4 a5 hf
   obtain ⟨N, hN⟩ := h σ args ws H a1 a2 a3 a4 a5
   refine ⟨N, fun sp h1 h2 => ?_⟩
-  rcases hN sp with ⟨-, e⟩ | ⟨res, rs', H1, σ', e, -, -⟩ | ⟨-, e⟩
+  rcases hN sp with ⟨-, e⟩ | ⟨res, rs', H1, σ', e, -, -⟩ | ⟨e0, e⟩
   · omega
   · rw [hf] at e; cases e
-  · exact e
+  · rw [hf] at e0
+    obtain rfl : xk = .cap := by cases xk <;> first | rfl | cases e0
+    exact e
 theorem Does.fails (h : Does hb Pk P R f run) : DefFail hb κC Pk P f run := by
   intro σ args ws sp H fl a1 a2 a3 a4 a5 hs
   obtain ⟨N, hN⟩ := h σ args ws H a1 a2 a3 a4 a5
   rcases hN sp with ⟨e, -⟩ | ⟨res, rs', H1, σ', -, e, -⟩ | ⟨e1, e⟩ <;> rw [e] at hs <;> cases hs
   · exact .inl rfl
-  · exact .inr ⟨rfl, e1⟩
+  · exact .inr ⟨.cap, rfl, e1⟩
 end
 
 /-- **a routine written by hand**, for the def `d` (as the parser gives it; its `id` does not matter).  `sig`: the types of the arguments and of the results, a word or a
@@ -141,15 +144,16 @@ theorem sameModes_iff {Pk : List Kd} {a b : List Nat} (h : sameModes Pk a b = tr
   simp only [sameModes, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, List.mem_range, Bool.or_eq_true] at h
   exact ⟨h.1, fun j hj => (h.2 j (List.getElem?_eq_some_iff.1 hj).1).resolve_left fun q => q hj⟩
 /-- why the routine `e` does not fit to def k, if it does not -/
-def misfit (p' : List DefA) (sigs : List Sig) (Ks : List (List Nat)) (k : Nat) (e : ByHand) : Option String :=
+def misfit (p p' : List DefA) (sigs : List Sig) (Ks : List (List Nat)) (k : Nat) (e : ByHand) : Option String :=
   if OwnSpec.isId (dA p' k) then some "a def that gives back its arguments has no code of its own"
   else if sigs.getD k ([], []) ≠ e.sig then some "the def has other types"
   else if sameModes e.sig.1 ((Ks.getD k []).take (dA p' k).npw) e.take = false then some s!"the compiler has the arguments as {modesOf e.sig.1 (Ks.getD k [])} (0 a word, 1 given, 2 lent), the routine as {e.take}"
   else if resultsOf Ks p' k ≠ some e.give then some s!"the compiler has the results as {resultsOf Ks p' k} (0 a word, 1 a list), the routine as {e.give}"
   else if (dA p' k).npw ≠ e.d.npw ∨ (dA p' k).nres ≠ e.d.nres then some "the def has other sizes"
+  else if !(p.take (k + 1)).all fun d => nb d.body then some "it has `+` or `*` on `Nat`s, or a def in front of it has: the frees change which of two stops comes first"
   else none
 def misfits (B : List ByHand) (p p' : List DefA) (sigs : List Sig) (Ks : List (List Nat)) : List String :=
-  (List.range p.length).filterMap fun k => (routineOf B (dA p k)).bind fun e => (misfit p' sigs Ks k e).map (e.name ++ ": " ++ ·)
+  (List.range p.length).filterMap fun k => (routineOf B (dA p k)).bind fun e => (misfit p p' sigs Ks k e).map (e.name ++ ": " ++ ·)
 /-- the routines that no def of the program has; of two for the same def, one is never used -/
 def unused (B : List ByHand) (p : List DefA) : List String :=
   (B.filter fun e => !p.any fun d => defEq (anyId e.d) (anyId d)).map (·.name ++ ": no def of the program is this one") ++
@@ -267,7 +271,7 @@ structure HandFacts (B : List ByHand) (x : List UInt8) (p p' : List DefA) (c : L
   code : HasCode (ovOf B p) p' fun Cj => Cj.map CallProbe.encG = c.map CallProbe.encG
 
 /-- the meaning of def k in the program with frees is, on arguments of its types, that of the def of the text -/
-theorem mean_same {ts : List UInt64} {p p' : List DefA} (hp : ParsesProgram ts p) (hS : StageOut p p') (inp : List UInt8) {k : Nat} (hk : k < p.length) {f : List W → Except Stop (List W)}
+theorem mean_same {ts : List UInt64} {p p' : List DefA} (hp : ParsesProgram ts p) (hS : StageOut p p') (inp : List UInt8) {k : Nat} (hk : k < p.length) (hn : ∀ d ∈ p.take (k + 1), nb d.body = true) {f : List W → Except Stop (List W)}
     (hf : (meansF inp κC [] p')[k]? = some f) : ∀ a, kOf a = ((sigsOf ts).getD k ([], [])).1 → f a = defMeanX inp κC ((means inp κC [] p).take k) (dA p k) a := by
   intro a ha
   have hT := refParse_sigs hp
@@ -275,18 +279,37 @@ theorem mean_same {ts : List UInt64} {p p' : List DefA} (hp : ParsesProgram ts p
   have hks : k < (sigsOf ts).length := by rw [hT.1]; exact hk
   have hsg : (sigsOf ts)[k]? = some ((sigsOf ts).getD k ([], [])) := by simp [List.getD_eq_getElem?_getD, hks]
   have hC := meansF_ok inp κC p' [] [] (sigsOf ts) G ⟨rfl, by simp⟩ hTy.1 (by simpa using hTy.2.1)
-  have hC0 := means_ok inp κC p [] [] (sigsOf ts) ⟨rfl, by simp⟩ hT.1 (by simpa using hT.2.1)
+  have hC0 := fun κ => means_ok inp κ p [] [] (sigsOf ts) ⟨rfl, by simp⟩ hT.1 (by simpa using hT.2.1)
   simp only [List.nil_append] at hC hC0
-  have hl : (means inp κC [] p).length = (sigsOf ts).length := hC0.1
+  have hl : (means inp κC [] p).length = (sigsOf ts).length := (hC0 κC).1
   have h0 : (means inp κC [] p)[k]? = some (defMeanX inp κC ((means inp κC [] p).take k) (dA p k)) := by
     have := meansX_get inp κC p [] k hk
     simpa [dA_get p k hk] using this
   have r1 := (hC.2 k f _ hf hsg a ha).1
-  have r2 := (hC0.2 k _ _ h0 hsg a ha).1
+  have r2 := ((hC0 κC).2 k _ _ h0 hsg a ha).1
   rcases (hS.defs inp κC).2 k f _ hf h0 a with e | ⟨⟨e1, h1⟩, ⟨e2, h2⟩⟩
   · exact e
   · rw [h1] at r1 ⊢; rw [h2] at r2 ⊢
-    cases e1 <;> cases e2 <;> first | rfl | exact absurd rfl r1 | exact absurd rfl r2
+    -- the def of the text has no stop for a big Nat; the one with the frees has none, either
+    obtain ⟨g0, n0, m0⟩ := means_at noBigC hk (fun d hd => .inr (hn d hd)) (genp hp).self inp
+    have q2 : ∀ κ, g0 κ a ≠ .error .big := n0 a
+    have ne2 : e2 ≠ .big := fun e => by
+      have := m0 κC; rw [h0] at this; exact q2 κC (by rw [← Option.some.inj this, h2, e])
+    have ne1 : e1 ≠ .big := fun e => by
+      obtain ⟨g, n, m⟩ := means_at settlesC hk (fun _ _ => .inl trivial) (genp hp).self inp
+      have hlen : p'.length = p.length := by
+        have := (hS.defs inp κC).1; rwa [means_len, meansX_len, List.length_nil, Nat.zero_add, Nat.zero_add] at this
+      have hun : ∀ κ, meansF inp κ [] p' = means inp κ [] (p'.map unD) := fun κ => meansF_un inp κ p' [] hTy.mem
+      obtain ⟨g', n', m'⟩ := means_at (p := p'.map unD) settlesC (by rw [List.length_map, hlen]; exact hk) (fun _ _ => .inl trivial) (fun i d hd => by
+        rw [List.getElem?_map] at hd; obtain ⟨d0, hd0, rfl⟩ := Option.map_eq_some_iff.1 hd; exact SelfOK_un (hS.gen.self i d0 hd0)) inp
+      have hg' : ∀ κ, (meansF inp κ [] p')[k]? = some (g' κ) := fun κ => by rw [hun]; exact m' κ
+      obtain ⟨κ', hb⟩ := settles_big (x := fun κ => g κ a) (x' := fun κ => g' κ a) (n a) (n' a) (fun κ => ((hC0 κ).2 k _ _ (m κ) hsg a ha).1) (fun κ out ho => by
+        rcases (hS.defs inp κ).2 k _ _ (hg' κ) (m κ) a with e | ⟨-, ⟨_, h⟩⟩
+        · exact e.trans ho
+        · rw [ho] at h; cases h) (κ := κC) (by
+          have := hg' κC; rw [hf] at this; show g' κC a = _; rw [← Option.some.inj this, h1, e])
+      exact q2 κ' (by have := m κ'; rw [m0 κ'] at this; rw [Option.some.inj this]; exact hb)
+    cases e1 <;> cases e2 <;> first | rfl | exact absurd rfl r1 | exact absurd rfl r2 | exact absurd rfl ne1 | exact absurd rfl ne2
 
 theorem hand_facts {B : List ByHand} {x : List UInt8} {p p' : List DefA} {c : List CallProbe.J} (hx : x.length ≤ 2 ^ 20) (h : handProg B x = .ok (p, p', c)) :
     HandFacts B x p p' c := by
@@ -315,9 +338,9 @@ theorem hand_facts {B : List ByHand} {x : List UInt8} {p p' : List DefA} {c : Li
   have hlen : p'.length = p.length := by
     have := (hS.defs [] κC).1; rwa [means_len, meansX_len, List.length_nil, Nat.zero_add, Nat.zero_add] at this
   -- a routine fits to its def
-  have fit : ∀ k e, k < p.length → routineOf B (dA p k) = some e → misfit p' (sigsOf (C.t10 (C.s10 x))) Ks k e = none := by
+  have fit : ∀ k e, k < p.length → routineOf B (dA p k) = some e → misfit p p' (sigsOf (C.t10 (C.s10 x))) Ks k e = none := by
     intro k e hk he
-    cases hm : misfit p' (sigsOf (C.t10 (C.s10 x))) Ks k e with
+    cases hm : misfit p p' (sigsOf (C.t10 (C.s10 x))) Ks k e with
     | none => rfl
     | some r =>
       have : e.name ++ ": " ++ r ∈ misfits B p p' (sigsOf (C.t10 (C.s10 x))) Ks :=
@@ -325,7 +348,7 @@ theorem hand_facts {B : List ByHand} {x : List UInt8} {p p' : List DefA} {c : Li
       rw [(List.append_eq_nil_iff.1 hnil).2] at this; cases this
   have ovs : ∀ k g, ovOf B p k = some g → k < p.length ∧ ∃ e, routineOf B (dA p k) = some e ∧ e.run = g ∧ OwnSpec.isId (dA p' k) = false ∧
       (sigsOf (C.t10 (C.s10 x))).getD k ([], []) = e.sig ∧ sameModes e.sig.1 ((Ks.getD k []).take (dA p' k).npw) e.take = true ∧ resultsOf Ks p' k = some e.give ∧
-      (dA p' k).npw = e.d.npw ∧ (dA p' k).nres = e.d.nres := by
+      (dA p' k).npw = e.d.npw ∧ (dA p' k).nres = e.d.nres ∧ (∀ d ∈ p.take (k + 1), nb d.body = true) := by
     intro k g hg
     unfold ovOf at hg
     split at hg
@@ -339,40 +362,41 @@ theorem hand_facts {B : List ByHand} {x : List UInt8} {p p' : List DefA} {c : Li
     rename_i f2; split at hf; · cases hf
     rename_i f3; split at hf; · cases hf
     rename_i f4; split at hf; · cases hf
-    rename_i f5
-    exact ⟨hk, e, he, hr, by simpa using f1, by simpa using f2, by simpa using f3, by simpa using f4, by omega⟩
+    rename_i f5; split at hf; · cases hf
+    rename_i f6
+    exact ⟨hk, e, he, hr, by simpa using f1, by simpa using f2, by simpa using f3, by simpa using f4, by omega, by omega, by simpa using f6⟩
   -- the meaning of the def
-  have mean : ∀ inp k e f, k < p.length → routineOf B (dA p k) = some e → (sigsOf (C.t10 (C.s10 x))).getD k ([], []) = e.sig → (meansF inp κC [] p')[k]? = some f →
+  have mean : ∀ inp k e f, k < p.length → (∀ d ∈ p.take (k + 1), nb d.body = true) → routineOf B (dA p k) = some e → (sigsOf (C.t10 (C.s10 x))).getD k ([], []) = e.sig → (meansF inp κC [] p')[k]? = some f →
       ∃ ms, ∀ a, kOf a = e.sig.1 → f a = defMeanX inp κC ms e.d a := by
-    intro inp k e f hk he hs hf
+    intro inp k e f hk hn he hs hf
     refine ⟨(means inp κC [] p).take k, fun a ha => ?_⟩
-    rw [mean_same hp hS inp hk hf a (by rw [hs]; exact ha), anyId_mean (routineOf_eq he)]
+    rw [mean_same hp hS inp hk hn hf a (by rw [hs]; exact ha), anyId_mean (routineOf_eq he)]
   have hov : OvOKs (ovOf B p) (sigsOf (C.t10 (C.s10 x))) Ks p' := {
     ty := hS.ty _ (refParse_sigs hp)
     lin := hO
     k2 := hK2
     val := fun inp k g hg => by
-      obtain ⟨hk, e, he, rfl, i1, i2, i3, i4, -⟩ := ovs k g hg
+      obtain ⟨hk, e, he, rfl, i1, i2, i3, i4, -, -, hn⟩ := ovs k g hg
       refine ⟨i1, fun hb R f hR hf => ?_⟩
-      obtain ⟨ms, hmf⟩ := mean inp k e f hk he i2 hf
+      obtain ⟨ms, hmf⟩ := mean inp k e f hk hn he i2 hf
       rw [hR] at i4; cases i4; rw [i2]; have i3 := sameModes_iff i3
       exact (((e.does inp ms hb).modes i3.1 i3.2).congr hmf).value
     ex := fun inp k g hg => by
-      obtain ⟨hk, e, he, rfl, i1, i2, i3, i4, -⟩ := ovs k g hg
+      obtain ⟨hk, e, he, rfl, i1, i2, i3, i4, -, -, hn⟩ := ovs k g hg
       refine ⟨i1, fun hb R f hR hf => ?_⟩
-      obtain ⟨ms, hmf⟩ := mean inp k e f hk he i2 hf
+      obtain ⟨ms, hmf⟩ := mean inp k e f hk hn he i2 hf
       rw [i2]; have i3 := sameModes_iff i3
       exact (((e.does inp ms hb).modes i3.1 i3.2).congr hmf).enough
-    exC := fun inp k g hg => by
-      obtain ⟨hk, e, he, rfl, i1, i2, i3, i4, -⟩ := ovs k g hg
+    exC := fun xk inp k g hg => by
+      obtain ⟨hk, e, he, rfl, i1, i2, i3, i4, -, -, hn⟩ := ovs k g hg
       refine ⟨i1, fun hb R f hR hf => ?_⟩
-      obtain ⟨ms, hmf⟩ := mean inp k e f hk he i2 hf
+      obtain ⟨ms, hmf⟩ := mean inp k e f hk hn he i2 hf
       rw [i2]; have i3 := sameModes_iff i3
       exact (((e.does inp ms hb).modes i3.1 i3.2).congr hmf).full
     fail := fun inp k g hg => by
-      obtain ⟨hk, e, he, rfl, i1, i2, i3, i4, -⟩ := ovs k g hg
+      obtain ⟨hk, e, he, rfl, i1, i2, i3, i4, -, -, hn⟩ := ovs k g hg
       refine ⟨i1, fun hb R f hR hf => ?_⟩
-      obtain ⟨ms, hmf⟩ := mean inp k e f hk he i2 hf
+      obtain ⟨ms, hmf⟩ := mean inp k e f hk hn he i2 hf
       rw [i2]; have i3 := sameModes_iff i3
       exact (((e.does inp ms hb).modes i3.1 i3.2).congr hmf).fails
     sh := fun k g hg hb δ h1 h2 => by
@@ -388,7 +412,7 @@ theorem hand_facts {B : List ByHand} {x : List UInt8} {p p' : List DefA} {c : Li
       | none => rfl
       | some e => rw [hr] at h0; cases h0
     · rename_i hk; rw [ite_eq_right hk]
-  · obtain ⟨hk, e, he, rfl, -, -, -, -, i5, i6⟩ := ovs k g hg
+  · obtain ⟨hk, e, he, rfl, -, -, -, -, i5, i6, -⟩ := ovs k g hg
     refine ⟨e.code, by rw [codes_get, ite_eq_left hk, he]; rfl, ?_⟩
     rw [i5, i6]; exact e.placed
   · intro y hy L j hj

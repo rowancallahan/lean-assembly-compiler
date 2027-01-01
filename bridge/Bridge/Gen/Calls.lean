@@ -12,6 +12,7 @@ theorem erase_ne_loop {b : Na} (h : ∀ z s, b ≠ .loop z s) : ∀ z s, b.erase
   | loop => exact h _ _ rfl
   | blt p as => unfold Na.erase bltNd at h'; (repeat' split at h') <;> cases h'
   | con b e => cases b <;> simp [Na.erase, ParSpec.hide] at h'
+  | nat op a b => unfold Na.erase at h'; split at h' <;> cases h'
   | _ => simp [Na.erase] at h'
 
 /-! ## parser side: the ids of the `.call` nodes of an `Nd` -/
@@ -421,6 +422,21 @@ theorem inpX_nil {bs : Bs} {x : X} (h : inpX bs = some x) : consts x = [] := by
 theorem Cn_inpX {bs : Bs} {x : X} (h : inpX bs = some x) {defs sf L nc} : Cn defs sf L nc x := by
   intro m hm; rw [inpX_nil h] at hm; cases hm
 
+theorem Cn_binN (op : Nat) (hop : NatOp op) {a b : X} (ha : Cn defs sf L nc a) (hb : Cn defs sf L nc b) :
+    Cn defs sf L nc (binN op a b) := by
+  have hF : ∀ m ∈ consts (binN op (.nat 0) (.nat 0)), m ∈ FL := by
+    rcases hop with rfl | rfl | rfl | rfl | rfl <;> decide
+  intro m hm
+  have h : m ∈ consts (binN op (.nat 0) (.nat 0)) ∨ m ∈ consts a ∨ m ∈ consts b := by
+    unfold binN at hm ⊢
+    simp only [consts_apps, consts, List.flatMap_cons, List.flatMap_nil, List.mem_append, List.mem_cons, List.not_mem_nil,
+      or_false, false_or] at hm ⊢
+    grind
+  rcases h with h | h | h
+  · exact Or.inl (hF m h)
+  · exact ha m h
+  · exact hb m h
+
 /-- the emit clauses: each constant of the result is accounted for -/
 theorem emit_cl : EmitCl cx (CM cx) (CA cx) where
   const := fun _ _ _ => Cn_lit _ _
@@ -429,6 +445,10 @@ theorem emit_cl : EmitCl cx (CM cx) (CA cx) where
     intro bs exp op a b x y _ _ hop na nb
     exact Cn_binX _ hop (Cn_mono na (by intro i hi; simp [Na.erase, callIds, hi]) (by simp_all [noCont]))
       (Cn_mono nb (by intro i hi; simp [Na.erase, callIds, hi]) (by simp_all [noCont]))
+  nat := by
+    intro bs exp op a b x y _ _ hop na nb
+    exact Cn_binN _ hop (Cn_mono na (by intro i hi; simp only [Na.erase]; split <;> simp [callIds, callIdsL, hi]) (by simp_all [noCont]))
+      (Cn_mono nb (by intro i hi; simp only [Na.erase]; split <;> simp [callIds, callIdsL, hi]) (by simp_all [noCont]))
   ite := by
     intro bs exp cmp a b t e n x y tx ex ts es r _ _ _ _ _ _ _ _ _ na nb nt ne
     exact Cn_iteX _ _ _ (Cn_mono na (by intro i hi; simp [Na.erase, callIds, hi]) (by simp_all [noCont]))

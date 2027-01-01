@@ -38,22 +38,31 @@ theorem ty_let {s w v b} (h : RT x (.letE s w v b)) : RT .num v ∧ x ≠ .num �
   · cases h2
   · rename_i hx; rw [not_or] at hx; exact ⟨⟨p, h1⟩, hx.1, ⟨t, h2⟩⟩
 theorem ty_pair {cs} (h1 : cs.length ≠ 1) (h : RT x (.pair cs)) : tys x cs = true := by
-  have h1 : NumSpec.one x cs = x := by
-    match cs, h1 with
-    | [], _ => rfl
-    | [_], h1 => exact absurd rfl h1
-    | _ :: _ :: _, _ => simp [NumSpec.one]
-  obtain ⟨t, h⟩ := h; simp only [ty, h1] at h; split at h
-  · assumption
-  · cases h
+  obtain ⟨t, h⟩ := h
+  match cs, h1, h with
+  | [], _, h => rfl
+  | [_], h1, _ => exact absurd rfl h1
+  | _ :: _ :: _, _, h =>
+    simp only [ty, NumSpec.one] at h; split at h
+    · assumption
+    · cases h
 theorem ty_call {i as} (h : RT x (.call i as)) : tys .u as = true := by
   obtain ⟨t, h⟩ := h; simp only [ty] at h; split at h
   · assumption
   · cases h
-theorem ty_prim {p as} (h : RT x (.prim p as)) : tys .u as = true := by
-  obtain ⟨t, h⟩ := h; simp only [ty] at h; split at h
-  · assumption
-  · cases h
+theorem ty_prim {p as} (hp : p < 11) (h : RT x (.prim p as)) : tys .u as = true := by
+  obtain ⟨t, h⟩ := h
+  match as, h with
+  | [], h => rfl
+  | [_], h => simp only [ty] at h; split at h; assumption; cases h
+  | [_, _], h => simp only [ty, hp, ite_true] at h; split at h; assumption; cases h
+  | _ :: _ :: _ :: _, h => simp only [ty] at h; split at h; assumption; cases h
+/-- the operands of an operator between Nats -/
+theorem ty_nat {op : Nat} (ho : op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 9 ∨ op = 10) {a b : Nd}
+    (h : RT x (if op = 9 ∨ op = 10 then .pair [.bin op a b] else .prim (10 + op) [a, b])) : RT .num a ∧ RT .num b := by
+  obtain ⟨t, h⟩ := h
+  rcases ho with rfl | rfl | rfl | rfl | rfl <;> simp [ty, bind, Option.bind_eq_some_iff] at h <;>
+    (obtain ⟨p, h1, q, h2, _⟩ := h; exact ⟨⟨p, h1⟩, ⟨q, h2⟩⟩)
 theorem ty_cont {e} (h : RT x (.cont e)) : RT .u e := by
   obtain ⟨t, h⟩ := h; simp only [ty, Option.map_eq_some_iff] at h; obtain ⟨p, h1, _⟩ := h; exact ⟨p, h1⟩
 theorem tys_cons {c cs} (h : tys x (c :: cs) = true) : RT x c ∧ tys x cs = true := by
@@ -64,11 +73,21 @@ theorem tys_cons {c cs} (h : tys x (c :: cs) = true) : RT x c ∧ tys x cs = tru
   · cases h
 /-- one field: a list's `rd`, `len`, `len'` or a conversion -/
 theorem ty_one {x e} (h : RT x (.pair [e])) : ∃ x', RT x' e := by
+  have g : ∀ {y : T} {t : T}, (if tys y [e] then some T.u else none) = some t → ∃ x', RT x' e := fun h => by
+    split at h
+    · rename_i h2; exact ⟨_, (tys_cons h2).1⟩
+    · cases h
   obtain ⟨t, h⟩ := h
-  simp only [ty] at h
-  split at h
-  · rename_i h2; exact ⟨_, (tys_cons h2).1⟩
-  · cases h
+  cases e with
+  | bin op a b =>
+    simp only [ty] at h; split at h
+    · exact g h
+    · rename_i ho
+      have hs : isShift op = false := by simp [isShift]; omega
+      simp only [bind, Option.bind_eq_some_iff] at h
+      obtain ⟨p, h1, q, h2, r, h3, _⟩ := h
+      exact ⟨.num, fit .num r, by simp only [ty, hs, h1, h2, h3, bind, Option.bind_some]; rfl⟩
+  | _ => simp only [ty] at h; exact g h
 theorem ty_con {x : T} {b : Bool} {e : Na} (h : RT x (Na.con b e).erase) : ∃ x', RT x' e.erase := by
   cases b with
   | false => exact ty_one h
@@ -76,9 +95,9 @@ theorem ty_con {x : T} {b : Bool} {e : Na} (h : RT x (Na.con b e).erase) : ∃ x
 theorem ty_blt {t p : Nat} {ps : List Ps} {rs : Sh} (hp : primSig t = some (p, ps, rs)) (ht : 38 < t ∧ t < 42) {as} (h : RT x (bltNd p as)) :
     tys .u as = true := by
   rcases bltSig_split hp ht with ⟨-, rfl, -⟩ | ⟨-, rfl, -⟩ | ⟨-, rfl, -⟩
-  · obtain ⟨_, h⟩ := ty_one h; obtain ⟨_, h⟩ := ty_one h; exact ty_prim h
-  · exact ty_prim (ty_bin h).1
-  · obtain ⟨_, h⟩ := ty_one h; exact ty_prim h
+  · obtain ⟨_, h⟩ := ty_one h; obtain ⟨_, h⟩ := ty_one h; exact ty_prim (by decide) h
+  · exact ty_prim (by decide) (ty_bin h).1
+  · obtain ⟨_, h⟩ := ty_one h; exact ty_prim (by decide) h
 end rule
 
 theorem erase_flat (as : List Na) : (mkFlatA as).erase = mkPairFlat (Na.eraseL as) := by
@@ -90,7 +109,7 @@ theorem erase_flat (as : List Na) : (mkFlatA as).erase = mkPairFlat (Na.eraseL a
 /-- the slots go up -/
 theorem STy.le {C : SC} {bs tl nx a y nx'} (h : STy C bs tl nx a y nx') : nx ≤ nx' := by
   refine STy.rec (C := C) (motive_1 := fun _ _ nx _ _ nx' _ => nx ≤ nx') (motive_2 := fun _ nx _ _ nx' _ => nx ≤ nx')
-    ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ h <;> intros <;> omega
+    ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ h <;> intros <;> omega
 
 theorem args_nil_some {C : SC} {bs nx ps nx'} (h : SArgs C bs nx ps [] nx') : nx' = nx := by
   generalize he : ([] : List Na) = as at h
@@ -333,7 +352,7 @@ theorem emit_ok {C : SC} {cx : Cx} (K : Ctx C cx) {bs tl nx a y nx'} (h : STy C 
     ∀ x, RT x a.erase → BI bs nx → y ≠ .inp → EOk cx bs tl a y x := by
   refine STy.rec (C := C) (motive_1 := fun bs tl nx a y _ _ => ∀ x, RT x a.erase → BI bs nx → y ≠ .inp → EOk cx bs tl a y x)
     (motive_2 := fun bs nx ps as _ _ => AOk cx bs nx ps as)
-    ?const ?loc ?inp ?bin ?ite ?letE ?letP ?pair ?call ?self ?prim ?blt ?con ?nil ?cont ?anil ?ainp ?acons h
+    ?const ?loc ?inp ?bin ?nat ?ite ?letE ?letP ?pair ?call ?self ?prim ?blt ?con ?nil ?cont ?anil ?ainp ?acons h
   case const =>
     intro bs tl nx v x _ _ _
     refine ⟨fun _ => by simp, fun s hm _ => ?_, fun _ _ => by simp [natE, isNt], fun _ _ s hs hm => ?_, fun _ _ _ t ht => ?_⟩
@@ -362,6 +381,18 @@ theorem emit_ok {C : SC} {cx : Cx} (K : Ctx C cx) {bs tl nx a y nx'} (h : STy C 
     obtain ⟨Y, _, h5, _, k5⟩ := (ib _ h2 (hB.mono sa.le) nb).u _ mb (by simp)
     rw [k4 ba] at h4; rw [k5 bb] at h5
     refine .fix (X := binX op X Y) (fun exp => ?_) (by simp [natE])
+    simp only [emit, h4, h5, bind, Option.bind_some]; exact ite_eq_left ⟨trivial, trivial, hop⟩
+  case nat =>
+    intro bs tl nx op a ta n1 b tb n2 hop sa sb hj ia ib x h hB _
+    obtain ⟨h1, h2⟩ := ty_nat hop h
+    obtain ⟨na, nb⟩ := inp_join hj
+    obtain ⟨ma, mb⟩ := mt_join (s := .nt) hj sa.cl sb.cl (.inl rfl)
+    have ea := ia _ h1 hB na
+    have eb := ib _ h2 (hB.mono sa.le) nb
+    obtain ⟨X, _, h4, _, k4⟩ := ea.u _ ma (by simp)
+    obtain ⟨Y, _, h5, _, k5⟩ := eb.u _ mb (by simp)
+    rw [k4 (ea.nb rfl)] at h4; rw [k5 (eb.nb rfl)] at h5
+    refine .fix (X := binN op X Y) (fun exp => ?_) (by simp [natE])
     simp only [emit, h4, h5, bind, Option.bind_some]; exact ite_eq_left ⟨trivial, trivial, hop⟩
   case ite =>
     intro bs tl nx c a ta n1 b tb n2 t1 tt n3 e1 te n4 y hc sa hua sb hub st se hj ia ib it ie x h hB hi
@@ -495,7 +526,7 @@ theorem emit_ok {C : SC} {cx : Cx} (K : Ctx C cx) {bs tl nx a y nx'} (h : STy C 
   case prim =>
     intro bs tl nx tg p ps rs as n1 hp h5 _ ia x h hB _
     obtain ⟨⟨n, k1⟩, k2, k4⟩ := prim_info hp h5
-    obtain ⟨xs, h3⟩ := ia.all (ty_prim h) hB
+    obtain ⟨xs, h3⟩ := ia.all (ty_prim (by unfold primSig at hp; split at hp <;> first | (cases hp; decide) | cases hp) h) hB
     exact .fix (X := apps (.c n []) xs) (fun exp => by simp only [emit, k2, ite_false, k1, h3, bind, Option.bind_some]) (by simp [natE, k4])
   case blt =>
     intro bs tl nx tg p ps rs as n1 hp ht _ ia x h hB _

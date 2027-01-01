@@ -935,11 +935,11 @@ theorem close_frag (c : Nat) : FragO (OpSpec.close c) := fun r h => by
   have h7 : TokLG (7 :: r) := .kw 7 (by decide) (by decide) (by decide) h
   have h5 : TokLG ([5, 255, 255, 255, 255, 255, 255, 255, 255, 7] ++ r) :=
     TokLQ.num [255, 255, 255, 255, 255, 255, 255, 255] rfl (by decide) h7
-  have h2 : TokLG ([if c = 3 then 26 else 22, 5, 255, 255, 255, 255, 255, 255, 255, 255, 7] ++ r) := by
-    split
-    · exact .kw 26 (by decide) (by decide) (by decide) h5
-    · exact .kw 22 (by decide) (by decide) (by decide) h5
+  have h2 : TokLG ([22, 5, 255, 255, 255, 255, 255, 255, 255, 255, 7] ++ r) := .kw 22 (by decide) (by decide) (by decide) h5
   unfold OpSpec.close
+  split
+  · exact .kw 26 (by decide) (by decide) (by decide) (.kw 6 (by decide) (by decide) (by decide) (TokLQ.num [255, 255, 255, 255, 255, 255, 255, 255] rfl (by decide)
+      (.kw 8 (by decide) (by decide) (by decide) (.kw 3 (by decide) (by decide) (by decide) (.kw 7 (by decide) (by decide) (by decide) h7)))))
   split
   · exact .kw 11 (by decide) (by decide) (by decide) (TokLQ.num [1, 0, 0, 0, 0, 0, 0, 0] rfl (by decide) h2)
   · exact h2
@@ -1676,7 +1676,7 @@ theorem named_frag {a r w r2 : List UInt64} {c : Nat} (hr : TokLO r)
   obtain ⟨k1, k2⟩ := mtag_frag h2
   rcases NanoMain.if_some h with ⟨-, h⟩ | ⟨-, h⟩
   · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl⟩ := h
-    exact ⟨fragO6, hrest, fun _ => by rw [Nat.add_sub_cancel, k2]; exact k1⟩
+    exact ⟨fragO_app fragO6 fragO6, hrest, fun _ => by rw [Nat.add_sub_cancel, k2]; exact k1⟩
   · cases h
 
 /-- a one-token operand is a whole token -/
@@ -1727,7 +1727,7 @@ theorem ogo_frag : ∀ (f : Nat) (ts : List UInt64) (cs : List Nat) (q : Nat) (o
     · -- an argument ended
       rcases NanoMain.if_some h with ⟨-, h⟩ | ⟨c3, h⟩
       · obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
-        exact fragO_app (close_frag 3) (ogo_frag f ts _ _ _ ht (cellF_tail hc) h1)
+        exact fragO_app h7 (ogo_frag f ts _ _ _ ht (cellF_tail hc) h1)
       rcases NanoMain.if_some h with ⟨-, h⟩ | ⟨h3, h⟩
       · cases h
       · obtain ⟨o', h1, rfl⟩ := Option.map_eq_some_iff.1 h
@@ -1736,7 +1736,7 @@ theorem ogo_frag : ∀ (f : Nat) (ts : List UInt64) (cs : List Nat) (q : Nat) (o
         | nil => exact absurd (by decide) h3
         | cons c cs =>
           simp only [List.headD_cons] at c3 h3
-          exact hc c (by simp) (by omega)
+          exact fragO_app (close_frag 3) (hc c (by simp) (by omega))
     rcases NanoMain.if_some h with ⟨-, h⟩ | ⟨hne, h⟩
     · rcases NanoMain.if_some h with ⟨-, h⟩ | ⟨-, h⟩
       · cases h; exact oppop_frag _ _

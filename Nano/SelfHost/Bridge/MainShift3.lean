@@ -165,7 +165,7 @@ theorem sv_sh : ∀ {Γ S e ks}, TyG D G True Γ S e ks →
   | _, _, _, _, .prim tl hpk hnil => by
     simp only [svF]
     rcases kinds_cases hpk with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
-      ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> simp (config := { decide := true }) only [primK, Option.some.injEq] at hpk <;> subst hpk
+      ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> simp (config := { decide := true }) only [primK, Option.some.injEq] at hpk <;> subst hpk
     · simp (config := { decide := true }) only [primSF, ite_true, ite_false]; exact leafF_sim (fun _ _ _ => rfl)
     · simp (config := { decide := true }) only [primSF, ite_true, ite_false, primF1]
       exact fin1F_sim (svL_sh tl) (rd_sh _ _)
@@ -181,6 +181,9 @@ theorem sv_sh : ∀ {Γ S e ks}, TyG D G True Γ S e ks →
       exact fin3F_sim (svL_sh tl) (bset_sh hδ8 hδ)
     · simp (config := { decide := true }) only [primSF, ite_false, primF2F]
       exact fin2F_sim (svL_sh tl) (bpush_sh hδ8 hδ)
+    all_goals
+      simp (config := { decide := true }) only [primSF, ite_true, ite_false, primF2F]
+      exact fin2F_sim (svL_sh tl) (nat_sh _)
   | _, _, _, _, .cont _ => fun _ _ _ _ _ _ _ _ _ _ => by simp only [svF]; exact rfl
 theorem svH_sh : ∀ {Γ v vs}, TyGH D G True Γ v vs → ∀ {w}, vs.length = w →
     Sim δ K.hb (ER δ Γ) (LR δ vs) (letVF K.hb (frV w v) (svF K fsX v)) (letVF (K.hb + δ) (frV w v) (svF { K with hb := K.hb + δ } fsX' v))

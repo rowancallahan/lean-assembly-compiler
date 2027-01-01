@@ -88,6 +88,7 @@ theorem stepF_nni {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st = s
          | (rw [mkNode_cur' h2]; exact hi)
          | (rw [locOf_cur' h2]; exact hi)
          | (rw [byteNode_ind (P := fun s => s.cur = st.cur) h2 (fun _ _ _ _ _ _ _ _ hn e => (mkNode_cur' hn).trans e) rfl]; exact hi)
+         | (rw [natNode_ind (P := fun s => s.cur = st.cur) h2 (fun _ _ _ _ _ _ _ _ hn e => (mkNode_cur' hn).trans e) rfl]; exact hi)
          | (obtain ⟨s1, a1, a2⟩ := Option.bind_eq_some_iff.mp h2; rw [mkNode_cur' a2, mkNode_cur' a1]; exact hi))
 
 theorem reach_nni {toks : List Tok} {fs : List Frame} {st : St} (h : Star ([.defs], init toks) (fs, st)) : NniOK st := by
@@ -146,6 +147,7 @@ theorem stepF_same {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st = 
          | (unfold locOf at h2; cases h2; exact ⟨rfl, rfl⟩)
          | (have := mkNode_defs' h2; exact this)
          | exact byteNode_ind (P := fun s => s.defs = st.defs ∧ s.cur = st.cur) h2 (fun _ _ _ _ _ _ _ _ hn e => ⟨(mkNode_defs' hn).1.trans e.1, (mkNode_defs' hn).2.trans e.2⟩) ⟨rfl, rfl⟩
+         | exact natNode_ind (P := fun s => s.defs = st.defs ∧ s.cur = st.cur) h2 (fun _ _ _ _ _ _ _ _ hn e => ⟨(mkNode_defs' hn).1.trans e.1, (mkNode_defs' hn).2.trans e.2⟩) ⟨rfl, rfl⟩
          | (obtain ⟨s1, a1, a2⟩ := Option.bind_eq_some_iff.mp h2
             exact ⟨(mkNode_defs' a2).1.trans (mkNode_defs' a1).1, (mkNode_defs' a2).2.trans (mkNode_defs' a1).2⟩))
 
@@ -357,6 +359,7 @@ theorem stepF_p9 {f : Frame} {r k : List Frame} {st st' : St} (hw : WF (f :: r) 
        | exact p9_mkNode h2 (fun e => absurd e (by decide)) hi
        | (unfold locOf at h2; cases h2; exact p9_app (by simp [RN.tag]) hi)
        | exact byteNode_ind h2 (fun s t a b sh k s' ht hn => p9_mkNode hn fun e ha => by omega) hi
+       | exact natNode_ind h2 (fun s t a b sh k s' ht hn => p9_mkNode hn fun e ha => by omega) hi
        | (obtain ⟨s1, a1, a2⟩ := Option.bind_eq_some_iff.mp h2
           exact p9_mkNode a2 (fun e => absurd e (by decide)) (p9_mkNode a1 (fun e => absurd e (by decide)) hi))
        | (obtain ⟨s1, a1, a2⟩ := Option.bind_eq_some_iff.mp h2

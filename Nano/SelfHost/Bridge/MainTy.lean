@@ -17,11 +17,12 @@ def kOf (l : List W) : List Kd := l.map W.k
 def primK : Nat → List Kd → Option (List Kd)
   | 1, [] => some [.w] | 2, [.w] => some [.w] | 3, [] => some [.w] | 4, [.b, .w] => some [.b]
   | 5, [] => some [.b] | 6, [.b] => some [.w] | 7, [.b, .w] => some [.w] | 8, [.b, .w, .w] => some [.b]
-  | 9, [.b, .w] => some [.b] | _, _ => none
+  | 9, [.b, .w] => some [.b] | 11, [.w, .w] => some [.w] | 12, [.w, .w] => some [.w] | 13, [.w, .w] => some [.w] | _, _ => none
 
 theorem kinds_cases {ps rs : List Kd} {p : Nat} (h : primK p ps = some rs) :
     (p = 1 ∧ ps = []) ∨ (p = 2 ∧ ps = [.w]) ∨ (p = 3 ∧ ps = []) ∨ (p = 4 ∧ ps = [.b, .w]) ∨ (p = 5 ∧ ps = []) ∨
-    (p = 6 ∧ ps = [.b]) ∨ (p = 7 ∧ ps = [.b, .w]) ∨ (p = 8 ∧ ps = [.b, .w, .w]) ∨ (p = 9 ∧ ps = [.b, .w]) := by
+    (p = 6 ∧ ps = [.b]) ∨ (p = 7 ∧ ps = [.b, .w]) ∨ (p = 8 ∧ ps = [.b, .w, .w]) ∨ (p = 9 ∧ ps = [.b, .w]) ∨
+    (p = 11 ∧ ps = [.w, .w]) ∨ (p = 12 ∧ ps = [.w, .w]) ∨ (p = 13 ∧ ps = [.w, .w]) := by
   unfold primK at h; split at h <;> simp_all
 
 def setK (Γ : List (Option Kd)) (s : Nat) (ks : List Kd) : List (Option Kd) :=
@@ -135,7 +136,7 @@ theorem prim_ok (cx : Ctx) (p : Nat) (as : List W) (rs : List Kd) (h : primK p (
   | [x] => cases x <;> (simp only [kOf, List.map, W.k, primK] at h; (try split at h) <;> simp_all [prim, kOf, W.k])
   | [x, y] =>
     cases x <;> cases y <;> (simp only [kOf, List.map, W.k, primK] at h; (try split at h) <;> simp_all [prim, kOf, W.k]) <;>
-      (unfold push; split <;> simp_all [W.k])
+      (first | (unfold push; split <;> simp_all [W.k]) | (split <;> simp_all [W.k]))
   | [x, y, z] => cases x <;> cases y <;> cases z <;> (simp only [kOf, List.map, W.k, primK] at h; (try split at h) <;> simp_all [prim, kOf, W.k])
   | _ :: _ :: _ :: _ :: _ => simp only [kOf, List.map, primK] at h; split at h <;> simp_all
 
@@ -190,12 +191,13 @@ theorem kw1 {v : List W} (h : kOf v = [Kd.w]) : ∃ x, v = [.w x] := by
   match v, h with
   | [.w x], _ => exact ⟨x, rfl⟩
 
-theorem out_cap {S ks} : OutOK S ks (.error .cap) := ⟨by simp, by simp, by simp⟩
+theorem out_cap {S ks e} (h : e ≠ .stuck) : OutOK S ks (.error e) := ⟨by simpa using h, by simp, by simp⟩
 
 /-- case split on a non-stuck result -/
-theorem ex_cases {α} {r : Except Stop α} (h : r ≠ .error .stuck) : r = .error .cap ∨ ∃ a, r = .ok a := by
+theorem ex_cases {α} {r : Except Stop α} (h : r ≠ .error .stuck) : (∃ e, e ≠ .stuck ∧ r = .error e) ∨ ∃ a, r = .ok a := by
   match r with
-  | .error .cap => exact .inl rfl
+  | .error .cap => exact .inl ⟨_, by decide, rfl⟩
+  | .error .big => exact .inl ⟨_, by decide, rfl⟩
   | .error .stuck => exact absurd rfl h
   | .ok a => exact .inr ⟨a, rfl⟩
 
@@ -210,25 +212,25 @@ theorem ev_ok {cx : Ctx} {D : List Sig} (hc : CtxOK cx D) : ∀ {Γ S e ks}, TyN
     obtain ⟨na, ka⟩ := val_ok (ev_ok hc ha env he)
     obtain ⟨nb, kb⟩ := val_ok (ev_ok hc hb env he)
     simp only [ev]
-    rcases ex_cases na with ea | ⟨va, ea⟩
-    · simp [ea, bind, Except.bind]; exact out_cap
+    rcases ex_cases na with ⟨_, hz, ea⟩ | ⟨va, ea⟩
+    · simp [ea, bind, Except.bind]; exact out_cap hz
     obtain ⟨x, rfl⟩ := kw1 (ka _ ea)
-    rcases ex_cases nb with eb | ⟨vb, eb⟩
-    · simp [ea, eb, bind, Except.bind]; exact out_cap
+    rcases ex_cases nb with ⟨_, hz, eb⟩ | ⟨vb, eb⟩
+    · simp [ea, eb, bind, Except.bind]; exact out_cap hz
     obtain ⟨y, rfl⟩ := kw1 (kb _ eb)
     simp only [ea, eb, bind, Except.bind]
-    rcases ex_cases (binop_ok _ x y o1) with ec | ⟨z, ec⟩
-    · simp [ec]; exact out_cap
+    rcases ex_cases (binop_ok _ x y o1) with ⟨_, hz, ec⟩ | ⟨z, ec⟩
+    · simp [ec]; exact out_cap hz
     · simp [ec, pure, Except.pure, OutOK, kOf, W.k]
   | _, _, _, _, .ite hc12 ha hb ht he', env, he => by
     obtain ⟨na, ka⟩ := val_ok (ev_ok hc ha env he)
     obtain ⟨nb, kb⟩ := val_ok (ev_ok hc hb env he)
     simp only [ev]
-    rcases ex_cases na with ea | ⟨va, ea⟩
-    · simp [ea, bind, Except.bind]; exact out_cap
+    rcases ex_cases na with ⟨_, hz, ea⟩ | ⟨va, ea⟩
+    · simp [ea, bind, Except.bind]; exact out_cap hz
     obtain ⟨x, rfl⟩ := kw1 (ka _ ea)
-    rcases ex_cases nb with eb | ⟨vb, eb⟩
-    · simp [ea, eb, bind, Except.bind]; exact out_cap
+    rcases ex_cases nb with ⟨_, hz, eb⟩ | ⟨vb, eb⟩
+    · simp [ea, eb, bind, Except.bind]; exact out_cap hz
     obtain ⟨y, rfl⟩ := kw1 (kb _ eb)
     simp only [ea, eb, bind, Except.bind]
     rw [ite_eq_left hc12]; split
@@ -237,8 +239,8 @@ theorem ev_ok {cx : Ctx} {D : List Sig} (hc : CtxOK cx D) : ∀ {Γ S e ks}, TyN
   | _, _, _, _, .letE (vs := vs) hv hw hs _ hb, env, he => by
     obtain ⟨nv, kv⟩ := val_ok (ev_ok hc hv env he)
     simp only [ev]
-    rcases ex_cases nv with ev' | ⟨x, ev'⟩
-    · simp [ev', bind, Except.bind]; exact out_cap
+    rcases ex_cases nv with ⟨_, hz, ev'⟩ | ⟨x, ev'⟩
+    · simp [ev', bind, Except.bind]; exact out_cap hz
     have hk := kv _ ev'
     have hxl : x.length = vs.length := by rw [← kOf_length, hk]
     obtain ⟨env', e1, he'⟩ := setSlots_ok he (vs := x) (by rw [hxl, hw]; exact hs)
@@ -248,42 +250,42 @@ theorem ev_ok {cx : Ctx} {D : List Sig} (hc : CtxOK cx D) : ∀ {Γ S e ks}, TyN
   | _, _, _, _, .pair hl, env, he => by
     obtain ⟨n1, k1⟩ := evL_ok hc hl env he
     simp only [ev]
-    rcases ex_cases n1 with e | ⟨v, e⟩
-    · simp [e, bind, Except.bind]; exact out_cap
+    rcases ex_cases n1 with ⟨_, hz, e⟩ | ⟨v, e⟩
+    · simp [e, bind, Except.bind]; exact out_cap hz
     · simp only [e, bind, Except.bind, pure, Except.pure]
       exact ⟨by simp, fun v' h => by cases h; exact k1 _ e, by simp⟩
   | _, _, _, _, .call (i := i) hl hd, env, he => by
     obtain ⟨n1, k1⟩ := evL_ok hc hl env he
     simp only [ev]
-    rcases ex_cases n1 with e | ⟨v, e⟩
-    · simp [e, bind, Except.bind]; exact out_cap
+    rcases ex_cases n1 with ⟨_, hz, e⟩ | ⟨v, e⟩
+    · simp [e, bind, Except.bind]; exact out_cap hz
     obtain ⟨hlen, hr⟩ := hc
     have hi : i < cx.defs.length := by rw [hlen]; exact (List.getElem?_eq_some_iff.1 hd).1
     obtain ⟨f, hf⟩ : ∃ f, cx.defs[i]? = some f := ⟨_, List.getElem?_eq_getElem hi⟩
     obtain ⟨r1, r2⟩ := hr i f _ hf hd v (k1 _ e)
     simp only [e, bind, Except.bind, hf]
-    rcases ex_cases r1 with e2 | ⟨w, e2⟩
-    · simp [e2]; exact out_cap
+    rcases ex_cases r1 with ⟨_, hz, e2⟩ | ⟨w, e2⟩
+    · simp [e2]; exact out_cap hz
     · simp only [e2, pure, Except.pure]
       exact ⟨by simp, fun v' h => by cases h; exact r2 _ e2, by simp⟩
   | _, _, _, _, .prim (p := p) hl hp _, env, he => by
     obtain ⟨n1, k1⟩ := evL_ok hc hl env he
     simp only [ev]
-    rcases ex_cases n1 with e | ⟨v, e⟩
-    · simp [e, bind, Except.bind]; exact out_cap
+    rcases ex_cases n1 with ⟨_, hz, e⟩ | ⟨v, e⟩
+    · simp [e, bind, Except.bind]; exact out_cap hz
     have hk := k1 _ e
     rw [← hk] at hp
     obtain ⟨r1, r2⟩ := prim_ok cx p v _ hp
     simp only [e, bind, Except.bind]
-    rcases ex_cases r1 with e2 | ⟨w, e2⟩
-    · simp [e2]; exact out_cap
+    rcases ex_cases r1 with ⟨_, hz, e2⟩ | ⟨w, e2⟩
+    · simp [e2]; exact out_cap hz
     · simp only [e2, pure, Except.pure]
       exact ⟨by simp, fun v' h => by cases h; exact r2 _ e2, by simp⟩
   | _, _, _, _, .cont (sk := sk) hc', env, he => by
     obtain ⟨n1, k1⟩ := val_ok (ev_ok hc hc' env he)
     simp only [ev]
-    rcases ex_cases n1 with e | ⟨v, e⟩
-    · simp [e, bind, Except.bind]; exact out_cap
+    rcases ex_cases n1 with ⟨_, hz, e⟩ | ⟨v, e⟩
+    · simp [e, bind, Except.bind]; exact out_cap hz
     · simp only [e, bind, Except.bind, pure, Except.pure]
       exact ⟨by simp, by simp, fun st h => by cases h; exact ⟨sk, rfl, k1 _ e⟩⟩
 
@@ -294,10 +296,10 @@ theorem evL_ok {cx : Ctx} {D : List Sig} (hc : CtxOK cx D) : ∀ {Γ cs ks}, TyL
     obtain ⟨n1, k1⟩ := val_ok (ev_ok hc hn env he)
     obtain ⟨n2, k2⟩ := evL_ok hc hr env he
     simp only [evL]
-    rcases ex_cases n1 with e | ⟨v, e⟩
-    · simp [e, bind, Except.bind]
-    rcases ex_cases n2 with e2 | ⟨w, e2⟩
-    · simp [e, e2, bind, Except.bind]
+    rcases ex_cases n1 with ⟨_, hz, e⟩ | ⟨v, e⟩
+    · simp [e, bind, Except.bind]; exact hz
+    rcases ex_cases n2 with ⟨_, hz, e2⟩ | ⟨w, e2⟩
+    · simp [e, e2, bind, Except.bind]; exact hz
     · simp only [e, e2, bind, Except.bind, pure, Except.pure]
       exact ⟨by simp, fun v' h => by cases h; rw [kOf_append, k1 _ e, k2 _ e2]⟩
 end
@@ -316,8 +318,8 @@ theorem evB_ok {cx : Ctx} {D : List Sig} (hc : CtxOK cx D) : ∀ {Γ e ks}, TyB 
       have he' : EnvOK (W.w x :: l) (some .w :: sk.map some ++ List.replicate n none) := .cons h0 he1
       obtain ⟨n1, k1⟩ := loopRun_ok (fun env h => ev_ok hc hz env h) (fun env h => ev_ok hc hs env h) x.toNat _ he'
       simp only [ev]
-      rcases ex_cases n1 with e | ⟨v, e⟩
-      · simp [e, bind, Except.bind]; exact out_cap
+      rcases ex_cases n1 with ⟨_, hz, e⟩ | ⟨v, e⟩
+      · simp [e, bind, Except.bind]; exact out_cap hz
       · simp only [e, bind, Except.bind, pure, Except.pure]
         exact ⟨by simp, fun v' h => by cases h; exact k1 _ e, by simp⟩
 
@@ -347,8 +349,8 @@ theorem defMean_ok {inp κ ms D d sg} (hc : CtxOK ⟨inp, κ, ms⟩ D) (hd : TyD
     rw [← hx]; exact (f2_kOf xs).append (envOK_rep _)
   obtain ⟨n1, k1⟩ := val_ok (evB_ok hc h4 _ he)
   simp only [defMean, hl, h2, and_self, ite_true]
-  rcases ex_cases n1 with e | ⟨v, e⟩
-  · simp [e, bind, Except.bind]
+  rcases ex_cases n1 with ⟨_, hz, e⟩ | ⟨v, e⟩
+  · simp [e, bind, Except.bind]; exact hz
   · have hv : v.length = d.nres := by rw [← kOf_length, k1 _ e, h3]
     simp only [e, bind, Except.bind, hv, ite_true, pure, Except.pure]
     exact ⟨by simp, fun v' h => by cases h; exact k1 _ e⟩
@@ -421,8 +423,8 @@ theorem sem_ok (κ : Nat) (p : List DefA) (sigs : List Sig) (h : TyProg p sigs) 
   rw [List.getLast?_eq_getElem?, show (means inp κ [] p).length - 1 = sigs.length - 1 by rw [hl2]]
   rw [List.getElem?_eq_getElem hlen]
   simp only
-  rcases ex_cases r1 with e | ⟨v, e⟩
-  · simp [e]
+  rcases ex_cases r1 with ⟨_, hz, e⟩ | ⟨v, e⟩
+  · simp [e]; exact hz
   · have := r2 v e
     rw [e]
     match v, this with

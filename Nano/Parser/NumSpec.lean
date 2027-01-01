@@ -90,8 +90,18 @@ def ty (x : T) : Nd → Option T
   | .letE _ _ v b => do
     let p ← ty .num v
     if x = .num ∨ p = .ar then none else ty x b
+  | .pair [.bin op a b] => if op < 9 then (if tys .num [.bin op a b] then some .u else none) else do   -- `/`, `%` on Nats (`ParSpec.natNd`)
+    let p ← ty .num a
+    let q ← ty .num b
+    let t ← (join (ev b) p q).map opT
+    some (fit x t)
   | .pair cs => if tys (one x cs) cs then some .u else none
   | .call _ as => if tys .u as then some .u else none
+  | .prim q [a, b] => if q < 11 then (if tys .u [a, b] then some .u else none) else do   -- `+ - *` on Nats
+    let p ← ty .num a
+    let q ← ty .num b
+    let t ← (join (ev b) p q).map opT
+    some (fit x t)
   | .prim _ as => if tys .u as then some .u else none
   | .loop z s => (ty .u z).bind fun _ => (ty .u s).map fun _ => .u
   | .cont e => (ty .u e).map fun _ => .u
@@ -163,6 +173,7 @@ def isC : Nd → Bool | .const _ => true | _ => false
 /-- a plain number is directly an operand of an operator (no shift) or a branch: it waits for its type (`b + 1`) -/
 def numN : Nd → Bool
   | .bin op a b => !isShift op && (isC a || isC b)
+  | .prim q [a, b] => decide (10 < q) && (isC a || isC b)
   | .ite _ _ _ t e => isC t || isC e
   | _ => false
 

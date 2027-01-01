@@ -178,6 +178,36 @@ def bpushFF (hb : Nat) : UInt64 → UInt64 → Nat → Hp → Except Fail (UInt6
     else if maxRoom ≤ lc.2.toNat then .error .cap
     else (growF hb buf lc.2.toNat sp H).map fun r => putS r.1 lc.1 v r.2
 
+/-- only a Nat's operation gives the stop `big` -/
+theorem ofO_big {α : Type} {f : Fail} (hf : f ≠ .big) (o : Option α) : ofO f o ≠ .error .big := by cases o <;> simp [ofO, hf]
+theorem bind_big {α β : Type} {x : Except Fail α} {f : α → Except Fail β} (h : x ≠ .error .big) (hf : ∀ a, f a ≠ .error .big) : x.bind f ≠ .error .big := by
+  cases x with
+  | error e => simpa [Except.bind] using h
+  | ok a => exact hf a
+theorem map_big {α β : Type} {x : Except Fail α} {f : α → β} (h : x ≠ .error .big) : x.map f ≠ .error .big := by
+  cases x with
+  | error e => simpa [Except.map] using h
+  | ok a => simp [Except.map]
+theorem takeF_big (hb i sp : Nat) (H : Hp) : takeF hb i sp H ≠ .error .big := by
+  unfold takeF; split
+  · refine bind_big (ofO_big (by decide) _) fun d => ?_
+    split
+    · exact ofO_big (by decide) _
+    · exact bind_big (ofO_big (by decide) _) fun _ => ofO_big (by decide) _
+  · simp
+theorem growF_big (hb : Nat) (b : UInt64) (r sp : Nat) (H : Hp) : growF hb b r sp H ≠ .error .big := by
+  unfold growF; refine bind_big (ofO_big (by decide) _) fun i => ?_
+  split
+  · exact bind_big (takeF_big _ _ _ _) fun _ => ofO_big (by decide) _
+  · simp
+theorem bpushFF_big (hb : Nat) (buf v : UInt64) (sp : Nat) (H : Hp) : bpushFF hb buf v sp H ≠ .error .big := by
+  unfold bpushFF; refine bind_big (ofO_big (by decide) _) fun lc => ?_
+  split
+  · simp
+  split
+  · simp
+  · exact map_big (growF_big _ _ _ _ _)
+
 theorem toO_bpush (hb : Nat) (buf v : UInt64) (sp : Nat) (H : Hp) : toO (bpushFF hb buf v sp H) = bpushF hb buf v sp H := by
   unfold bpushFF bpushF; simp only [toO_bind, toO_ofO]; congr 1; funext lc; split
   · rfl
@@ -187,10 +217,13 @@ theorem toO_bpush (hb : Nat) (buf v : UInt64) (sp : Nat) (H : Hp) : toO (bpushFF
 
 /-- the prims of two operands with their kinds -/
 def primF2F (K : SC) (pn : Nat) : UInt64 → UInt64 → Nat → Hp → Except Fail (UInt64 × Hp) :=
-  if pn = 7 then fun a b sp H => ofO .stuck (bgetF K.hb a b sp H) else bpushFF K.hb
+  if pn = 7 then fun a b sp H => ofO .stuck (bgetF K.hb a b sp H)
+  else if 10 < pn then (fun a b _ H => ofO .big ((natW pn a b).map (·, H))) else bpushFF K.hb
 
 theorem toO_primF2 (K : SC) (pn : Nat) : (fun a b sp H => toO (primF2F K pn a b sp H)) = primF2 K pn := by
   funext a b sp H; unfold primF2F primF2; split
+  · simp
+  split
   · simp
   · exact toO_bpush _ _ _ _ _
 

@@ -11,6 +11,7 @@ def clt (j : Nat) : Na → Bool
   | .const _ => true
   | .loc _ _ => true
   | .bin _ a b => clt j a && clt j b
+  | .nat _ a b => clt j a && clt j b
   | .ite _ a b t e => clt j a && clt j b && clt j t && clt j e
   | .letE _ _ _ v b => clt j v && clt j b
   | .pair cs => cltL j cs
@@ -33,6 +34,9 @@ theorem nsc_of_clt {cx : ExprSpec.Cx} {j : Nat} {dj : DefI} (hj : cx.defs[j]? = 
   | .const _, _ => by simp [nsc]
   | .loc _ _, _ => by simp [nsc]
   | .bin _ a b, h => by
+    simp only [clt, Bool.and_eq_true] at h
+    simp [nsc, nsc_of_clt hj hnm hs a h.1, nsc_of_clt hj hnm hs b h.2]
+  | .nat _ a b, h => by
     simp only [clt, Bool.and_eq_true] at h
     simp [nsc, nsc_of_clt hj hnm hs a h.1, nsc_of_clt hj hnm hs b h.2]
   | .ite _ a b t e, h => by
@@ -71,6 +75,7 @@ theorem nsc_all (cx : ExprSpec.Cx) : ∀ e : Na, nsc cx e = true
   | .loc _ _ => rfl
   | .nil _ => rfl
   | .bin _ a b => by simp [nsc, nsc_all cx a, nsc_all cx b]
+  | .nat _ a b => by simp [nsc, nsc_all cx a, nsc_all cx b]
   | .ite _ a b t e => by simp [nsc, nsc_all cx a, nsc_all cx b, nsc_all cx t, nsc_all cx e]
   | .letE _ _ _ v b => by simp [nsc, nsc_all cx v, nsc_all cx b]
   | .pair cs => by simpa [nsc] using nscL_all cx cs

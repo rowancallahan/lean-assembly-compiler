@@ -48,6 +48,20 @@ def binX (op : Nat) (a b : X) : X :=
   let (f, i, j) := (OpTab.row op).lc
   apps (.c f [0, 0, 0]) [U, U, U, apps (.c i [0]) [U, .c j []], a, b]
 
+/-- the operators between Nats, by the operator's code: + - * / % -/
+abbrev NatOp (op : Nat) : Prop := op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 9 ∨ op = 10
+
+/-- the name of the operator's function in Lean -/
+def binName (op : Nat) : String :=
+  if op = 1 then "HAdd.hAdd" else if op = 2 then "HSub.hSub" else if op = 3 then "HMul.hMul" else if op = 9 then "HDiv.hDiv" else "HMod.hMod"
+
+/-- Lean's operator on Nats, by the operator's code -/
+def binN (op : Nat) (a b : X) : X :=
+  let (i, j) := if op = 1 then ("instHAdd", "instAddNat") else if op = 2 then ("instHSub", "instSubNat")
+    else if op = 3 then ("instHMul", "instMulNat") else if op = 9 then ("instHDiv", "Nat.instDiv") else ("instHMod", "Nat.instMod")
+  let N := X.c "Nat" []
+  apps (.c (binName op) [0, 0, 0]) [N, N, N, apps (.c i [0]) [N, .c j []], a, b]
+
 /-- shift free bvars ≥ `c` by `d` -/
 def X.lift (d : Nat) : Nat → X → X
   | k, .bv i => .bv (if i < k then i else i + d)
@@ -121,7 +135,7 @@ def sideNils : List Tok → List Bool
 inductive Na
   | const (v : UInt64) | loc (slot w : Nat) | bin (op : Nat) (a b : Na) | ite (cmp : Nat) (a b t e : Na)
   | letE (pr : Bool) (slot w : Nat) (v b : Na) | pair (cs : List Na) | call (id : Nat) (args : List Na)
-  | prim (p : Nat) (args : List Na) | blt (p : Nat) (args : List Na) | con (h : Bool) (e : Na) | nil (lst : Bool) | loop (z s : Na) | cont (e : Na)
+  | nat (op : Nat) (a b : Na) | prim (p : Nat) (args : List Na) | blt (p : Nat) (args : List Na) | con (h : Bool) (e : Na) | nil (lst : Bool) | loop (z s : Na) | cont (e : Na)
 
 mutual
 def Na.erase : Na → Nd
@@ -130,6 +144,7 @@ def Na.erase : Na → Nd
   | .pair cs => .pair (Na.eraseL cs) | .call i as => .call i (Na.eraseL as) | .prim p as => .prim p (Na.eraseL as)
   | .blt p as => bltNd p (Na.eraseL as)
   | .con h e => if h then hide e.erase else .pair [e.erase]
+  | .nat op a b => if op = 9 ∨ op = 10 then .pair [.bin op a.erase b.erase] else .prim (10 + op) [a.erase, b.erase]
   | .nil _ => .prim 5 [] | .loop z s => .loop z.erase s.erase | .cont e => .cont e.erase
 def Na.eraseL : List Na → List Nd
   | [] => [] | a :: as => a.erase :: Na.eraseL as
@@ -144,9 +159,14 @@ def annot : Nd → Sd → Option (Na × Sd)
   | .const v, st => some (.const v, st)
   | .bin 4 (.prim 7 as) (.pair [.const 255]), st => do let (as', st) ← annotL as st; pure (.blt 2 as', st)
   | .pair [.pair [.pair [a]]], st => do let (a', st) ← annot a st; pure (.con true a', st)   -- the conversions, `ParSpec.mark`
+  | .pair [.bin 9 a b], st => do let (a', st) ← annot a st; let (b', st) ← annot b st; pure (.nat 9 a' b', st)
+  | .pair [.bin 10 a b], st => do let (a', st) ← annot a st; let (b', st) ← annot b st; pure (.nat 10 a' b', st)
   | .pair [.bin op a b], st => do let (e, st) ← annot (.bin op a b) st; pure (.con false e, st)
   | .pair [.pair [.prim 6 as]], st => do let (as', st) ← annotL as st; pure (.blt 1 as', st)
   | .pair [.prim 6 as], st => do let (as', st) ← annotL as st; pure (.blt 3 as', st)
+  | .prim 11 [a, b], st => do let (a', st) ← annot a st; let (b', st) ← annot b st; pure (.nat 1 a' b', st)
+  | .prim 12 [a, b], st => do let (a', st) ← annot a st; let (b', st) ← annot b st; pure (.nat 2 a' b', st)
+  | .prim 13 [a, b], st => do let (a', st) ← annot a st; let (b', st) ← annot b st; pure (.nat 3 a' b', st)
   | .loc s w, st => some (.loc s w, st)
   | .bin op a b, st => do let (a', st) ← annot a st; let (b', st) ← annot b st; pure (.bin op a' b', st)
   | .ite c a b t e, st => do
@@ -208,6 +228,7 @@ def natE (ds : List DefI) (bs : Bs) : Na → Bool
   | .loc s _ => (match findSlot s bs with | some (_, .nt) => true | _ => false)
   | .ite _ _ _ t e => natE ds bs t && natE ds bs e
   | .call i _ => (match ds[i]? with | some d => d.res == .nt | none => false)
+  | .nat _ _ _ => true
   | .prim p _ => p == 1
   | .blt p _ => p == 1
   | _ => false
@@ -248,6 +269,10 @@ def emit (cx : Cx) (bs : Bs) (exp : Option Sh) : Na → Option (X × Option Sh)
     let (x, sa) ← emit cx bs (some .uw) a
     let (y, sb) ← emit cx bs (some .uw) b
     if sa = some .uw ∧ sb = some .uw ∧ OpTab.OpOk op then some (binX op x y, some .uw) else none
+  | .nat op a b => do
+    let (x, sa) ← emit cx bs (some .nt) a
+    let (y, sb) ← emit cx bs (some .nt) b
+    if sa = some .nt ∧ sb = some .nt ∧ NatOp op then some (binN op x y, some .nt) else none
   | .ite cmp a b t e => do
     let n := natE cx.defs bs a && natE cx.defs bs b
     let o := if n then Sh.nt else .uw
@@ -374,7 +399,7 @@ def emitDef (defs : List DefI) (di : DefI) (b : Na) : Option (X × X) := do
 /-- names a program may not use for its defs: the fragment's fixed constants -/
 def reserved (n : String) : Bool :=
   n.toList.any (· == '.') || n ∈ ["ite", "rd", "len", "len'", "put", "bnew", "bsize", "bget", "bset", "bpush",
-    "Nat", "instOfNatNat", "cond", "instHMod", "instHAdd", "instAddNat", "outParam", "instHMul", "instMulUInt64", "instAddUInt64", "instMulNat", "instHSub", "instSubUInt64", "List", "UInt8", "UInt64", "Bool", "instHAndOfAndOp", "instAndOpUInt64", "instHOrOfOrOp", "instOrOpUInt64", "instHShiftLeftOfShiftLeft", "instShiftLeftUInt64", "instHShiftRightOfShiftRight", "instShiftRightUInt64", "instHDiv",
+    "Nat", "instOfNatNat", "cond", "instHMod", "instHAdd", "instAddNat", "outParam", "instHMul", "instMulUInt64", "instAddUInt64", "instMulNat", "instHSub", "instSubUInt64", "instSubNat", "List", "UInt8", "UInt64", "Bool", "instHAndOfAndOp", "instAndOpUInt64", "instHOrOfOrOp", "instOrOpUInt64", "instHShiftLeftOfShiftLeft", "instShiftLeftUInt64", "instHShiftRightOfShiftRight", "instShiftRightUInt64", "instHDiv",
     "instHXorOfXorOp", "instXorOpUInt64", "instDivUInt64", "instModUInt64", "Eq", "DecidableEq", "instBEqOfDecidableEq", "instDecidableEqUInt64", "instDecidableEqNat", "Prod", "instLTNat", "instLTUInt64", "Buf", "bgetN", "bsetN", "instHAppendOfAppend", "instDecidableEqBool", "instLinearOrderPackageUInt64"]
 
 /-- the Exprs of a parsed program (defs `ds`, bodies `as` from position `i`, side flags `st`): (name, type, value)

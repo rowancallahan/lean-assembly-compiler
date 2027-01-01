@@ -153,18 +153,24 @@ theorem case_app {sig ph kf} {k : Nat} {d : Name} {i : Nat} {Γ : List Sh} {e : 
     subst he
     cases hbi : binInst n with
     | some q =>
-      obtain ⟨i1, j1⟩ := q
       rw [hbi] at hx; dsimp only at hx
       have hn : n ≠ "Prod.casesOn" ∧ n ≠ "ite" := by
         constructor <;> (rintro rfl; simp [binInst] at hbi)
       split at hx
       · rename_i t1 t2 t3 ins a b
         split at hx
+        rotate_left; · cases hx
+        rename_i s' i1 j1 ho
+        split at hx
         · rename_i hc
-          obtain ⟨rfl, rfl, rfl, rfl, rfl, ha, hb⟩ := hc
+          obtain ⟨rfl, rfl, rfl, rfl, ha, hb⟩ := hc
+          have ho := opSh_cases ho
           cases hx
-          exact case_bin hbi (rec _ _ _ ha (noNC_arg hnc (by simp)) (KTab.arg hn rfl ht (q := (_, _)) (by simp [spArgs, U, ExprSpec.apps, size])))
-            (rec _ _ _ hb (noNC_arg hnc (by simp)) (KTab.arg hn rfl ht (q := (_, _)) (by simp [spArgs, U, ExprSpec.apps, size])))
+          rcases ho with ⟨rfl, rfl, hbi⟩ | ⟨rfl, rfl, hbi⟩
+          · exact case_bin hbi (rec _ _ _ ha (noNC_arg hnc (by simp)) (KTab.arg hn rfl ht (q := (_, _)) (by simp [spArgs, U, ExprSpec.apps, size])))
+              (rec _ _ _ hb (noNC_arg hnc (by simp)) (KTab.arg hn rfl ht (q := (_, _)) (by simp [spArgs, U, ExprSpec.apps, size])))
+          · exact case_binN hbi (rec _ _ _ ha (noNC_arg hnc (by simp)) (KTab.arg hn rfl ht (q := (_, _)) (by simp [spArgs, U, ExprSpec.apps, size])))
+              (rec _ _ _ hb (noNC_arg hnc (by simp)) (KTab.arg hn rfl ht (q := (_, _)) (by simp [spArgs, U, ExprSpec.apps, size])))
         · cases hx
       · cases hx
     | none =>

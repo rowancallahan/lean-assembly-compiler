@@ -25,7 +25,7 @@ opt-in build, a native x86-64 back end against Kraken's x86-64 model (`nano_theo
 
 `Joint.nano_theorem` (Main/Joint.lean) says: if `emitXs src = .ok o` and the prelude fact `Close.PreludeOk` holds, there
 is a con-leche model `S` of the emitted program such that for every compiled run that starts correctly (`StartCorrect`),
-has enough work memory and does not hit the capacity (`NoCap`; not assumed by the theorems for the three machines, where it is proved) there is an output `out` with: main denotes `out` in `S`,
+has enough work memory, computes no `Nat` of 2^64 or more (`NoBig`; asked only of a program that adds or multiplies `Nat`s) and does not hit the capacity (`NoCap`; not assumed by the theorems for the three machines, where it is proved) there is an output `out` with: main denotes `out` in `S`,
 and, **if `out` fits the output block** (`out.length ≤ call.outputLength`), the machine finishes with `out` there
 (`Finishes`). If `out` does not fit, the theorem says nothing about the machine run (Main/Joint.lean:318-319).
 

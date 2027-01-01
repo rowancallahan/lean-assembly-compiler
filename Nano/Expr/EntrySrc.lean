@@ -22,12 +22,12 @@ def Finishes (machine : Machine) (startState : machine.State) (call : Call) (v :
 theorem entrySrc {machine : Machine} {compile : SrcC → Option CompiledA} (H : CompileCorrect machine compile)
     {src : List UInt8} {o : List (String × X × X)} (hemit : emitXs src = .ok o) {compiled : CompiledA}
     {inp v : List UInt8} {startState : machine.State} {call : Call} (hcomp : compile ⟨src⟩ = some compiled)
-    (hin : inp.length < 2 ^ 64) (hc : NoCap src inp) (hev : Ev (progOf o) [.l inp] mainX (.l v))
+    (hin : inp.length < 2 ^ 64) (hc : NoCap src inp) (hb : NoBig src inp) (hev : Ev (progOf o) [.l inp] mainX (.l v))
     (hstart : StartCorrect machine startState call compiled.code inp) (hfit : v.length ≤ call.outputLength)
     (henough : memoryNeeded compiled inp ≤ call.workLength) :
     ∃ finishState, Finishes machine startState call v finishState := by
   have hcomp' : Computes (⟨src⟩ : SrcC) (fun _ : Unit => v) (fun _ => inp) id :=
-    fun _ => slice_run (emitXs_slice hemit) hin hc hev
+    fun _ => slice_run (emitXs_slice hemit) hin hc hb hev
   obtain ⟨fs, h⟩ := H (β := List UInt8) ⟨src⟩ compiled (fun _ : Unit => v) (fun _ => inp) id () startState call hcomp
     hcomp' hstart hfit henough
   exact ⟨fs, h⟩
@@ -36,13 +36,13 @@ theorem entrySrc_loaded {machine : Machine} {Xp Wp : machine.State → Nat → P
     (H : CompileCorrectLoaded machine Xp Wp compile)
     {src : List UInt8} {o : List (String × X × X)} (hemit : emitXs src = .ok o) {compiled : CompiledA}
     {inp v : List UInt8} {startState : machine.State} {call : Call} (hcomp : compile ⟨src⟩ = some compiled)
-    (hin : inp.length < 2 ^ 64) (hc : NoCap src inp) (hev : Ev (progOf o) [.l inp] mainX (.l v))
+    (hin : inp.length < 2 ^ 64) (hc : NoCap src inp) (hb : NoBig src inp) (hev : Ev (progOf o) [.l inp] mainX (.l v))
     (hstart : StartCorrect machine startState call compiled.code inp)
     (hload : LoaderMaps Xp Wp startState call compiled.code) (hfit : v.length ≤ call.outputLength)
     (henough : memoryNeeded compiled inp ≤ call.workLength) :
     ∃ finishState, Finishes machine startState call v finishState := by
   have hcomp' : Computes (⟨src⟩ : SrcC) (fun _ : Unit => v) (fun _ => inp) id :=
-    fun _ => slice_run (emitXs_slice hemit) hin hc hev
+    fun _ => slice_run (emitXs_slice hemit) hin hc hb hev
   obtain ⟨fs, h⟩ := H (β := List UInt8) ⟨src⟩ compiled (fun _ : Unit => v) (fun _ => inp) id () startState call hcomp
     hcomp' hstart hload hfit henough
   exact ⟨fs, h⟩

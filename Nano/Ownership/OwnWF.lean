@@ -54,6 +54,11 @@ theorem ndAr_cl : NdCl NdAr where
   const _ := trivial
   loc _ _ := trivial
   bin _ _ _ na nb := ⟨na, nb⟩
+  nat op a b c h na nb := by
+    rcases natNd_cases h with ⟨q, rfl⟩ | ⟨-, rfl⟩
+    · refine ⟨?_, (ndArL_iff _).2 (by simpa using ⟨na, nb⟩)⟩
+      clear h; rcases q with rfl | rfl | rfl <;> intro _ _ <;> rfl
+    · exact (ndArL_iff _).2 (by intro x hx; rw [List.mem_singleton.1 hx]; exact ⟨na, nb⟩)
   ite _ _ _ _ _ na nb nt ne := ⟨na, nb, nt, ne⟩
   letE _ _ _ _ nw nb := ⟨nw, nb⟩
   pair _ _ h := (ndArL_iff _).2 h
@@ -104,7 +109,7 @@ theorem refParse_ar {ts : List UInt64} {p : List DefA} (h : refParse ts = some p
   · cases h
 
 /-! ## (2) kinding bounds every slot by nslots and every call id by the def count -/
-theorem primK_le {p : Nat} {ps rs : List Kd} (h : primK p ps = some rs) : p ≤ 9 := by
+theorem primK_le {p : Nat} {ps rs : List Kd} (h : primK p ps = some rs) : p ≤ 13 := by
   unfold primK at h; split at h <;> first | omega | cases h
 
 mutual

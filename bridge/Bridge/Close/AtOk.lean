@@ -161,22 +161,25 @@ theorem AT_app_case {sig : String → Option (List Sh × Sh)} (hres : sig "Prod.
     subst he
     cases hbi : binInst n with
     | some q =>
-      obtain ⟨i1, j1⟩ := q
       rw [hbi] at hxs; dsimp only at hxs
       have hn : n ≠ "Prod.casesOn" ∧ n ≠ "ite" := by
         constructor <;> (rintro rfl; simp [binInst] at hbi)
       split at hxs
       · rename_i t1 t2 t3 ins a b
         split at hxs
+        rotate_left; · cases hxs
+        rename_i s' i1 j1 ho
+        split at hxs
         · rename_i hc
-          obtain ⟨rfl, rfl, rfl, rfl, rfl, ha', hb'⟩ := hc
+          obtain ⟨rfl, rfl, rfl, rfl, ha', hb'⟩ := hc
+          have ho := opSh_cases ho
           refine AT_apps sig kf Γ _ hn.1 hn.2 _ ?_
           intro x hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
           rcases hx with rfl | rfl | rfl | rfl | rfl | rfl
-          · exact AT_inert sig kf Γ _ (by simp [NokC.inert, U])
-          · exact AT_inert sig kf Γ _ (by simp [NokC.inert, U])
-          · exact AT_inert sig kf Γ _ (by simp [NokC.inert, U])
-          · exact AT_inert sig kf Γ _ (NokC.binInst_inert hbi)
+          · exact AT_inert sig kf Γ _ (NokC.op_inert ho).1
+          · exact AT_inert sig kf Γ _ (NokC.op_inert ho).1
+          · exact AT_inert sig kf Γ _ (NokC.op_inert ho).1
+          · exact AT_inert sig kf Γ _ (NokC.op_inert ho).2
           · exact rec _ _ _ ha' (Bridge.Gen.InferN.noNC_arg hnc (by simp))
           · exact rec _ _ _ hb' (Bridge.Gen.InferN.noNC_arg hnc (by simp))
         · cases hxs

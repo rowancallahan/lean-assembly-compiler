@@ -33,7 +33,7 @@ Earlier: 555b8bcf (clean) `nano_close` 38,117 / `nano_close_loaded` 38,118 accep
 
 ## THE ONE CHECK
 `check_prelude.sh` checks `Close.PreludeOk pre envPre` for `pre := closePre tinyg`: con-leche `.verified` with `closePins` accepts `pre` (acc) and `PreOk pre = true` (ok).
-It exits nonzero on any failure, on a sha256 mismatch (tinyg.ndjson `f5f477aa…`, PreludeX.lean) or if the constant count is not 2892 (2889 before the rc3 `==` instance; 2837 before the A3/A4 `^^^` `/` `%` lemmas; 2836 before `bool_sep : (false = true) → False` joined `preludeX`, Testing/notes/archive/SEPARATION.md); `REEXPORT=1` also re-exports TinyG.lean with leanexport and checks it reproduces the committed tinyg.ndjson. con-leche's soundness then gives the model in which `Denotes` is defined.
+It exits nonzero on any failure, on a sha256 mismatch (tinyg.ndjson `b3d8d7fa…`, PreludeX.lean) or if the constant count is not 2895 (2892 before the three `Nat` lines `br_subn`, `br_toNat`, `br_toU64`; 2889 before the rc3 `==` instance; 2837 before the A3/A4 `^^^` `/` `%` lemmas; 2836 before `bool_sep : (false = true) → False` joined `preludeX`, Testing/notes/archive/SEPARATION.md); `REEXPORT=1` also re-exports TinyG.lean with leanexport and checks it reproduces the committed tinyg.ndjson. con-leche's soundness then gives the model in which `Denotes` is defined.
 It prints the con-leche commit and sha256 of `tinyg.ndjson`, `PreludeX.lean`, `Prelude.lean`.
 
 ## What Lean's kernel checks
@@ -251,6 +251,8 @@ other numeric component occurs in the emitted names).
 >     `out` there (`Finishes`: returns, no out-of-memory flag, output and its length, other memory unchanged, kept registers
 >     kept). If `out` does not fit, the run stops with status −34 (`nano_outcome_full`, below).
 >
+> (If the program adds or multiplies `Nat`s, the theorem also assumes that no number reaches 2^64 on this input: `UsesNat src = true → NoBig src input`.)
+>
 > (The general `nano_theorem` also assumes a correct compiler for its machine and `NoCap src input`; for the three
 > processors both are proved.)
 >
@@ -273,7 +275,7 @@ other numeric component occurs in the emitted names).
 > **Runs that stop** (not in the headline; companion theorems in Main/CleanStop.lean, per target in
 > `Main/JointClose{RV,DM,X86}.lean`, Testing/notes/CLEAN_STOP.md): a correctly started run that hits the capacity
 > (`NoCap` fails; proved impossible on the three machines) returns with status -105, one that lacks work memory returns with status −12, one whose output is longer than its
-> block returns with status −34; all report output length 0, change only the work block and keep the kept registers. Every correctly
+> block returns with status −34, one that computes a `Nat` of 2^64 or more (`NoBig` fails) returns with status −75; all report output length 0, change only the work block and keep the kept registers. Every correctly
 > started run ends with the output main denotes and status 0, or stops in one of these ways
 > (`nano_outcome_full`). Trust, beyond the headline's: the definitions `StopsWith`, `EndsWith` (Nano/Main/CleanStop.lean).
 >

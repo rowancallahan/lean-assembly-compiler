@@ -300,6 +300,15 @@ theorem binInst_inert {n i j : String} (h : binInst n = some (i, j)) :
   unfold binInst at h
   split at h <;> first | (cases h; simp [inert, ExprSpec.apps, U]) | cases h
 
+/-- the type and the instance of an operator, on `UInt64` or `Nat` -/
+theorem op_inert {n i j : String} {t : X} {s : Sh} (h : (t = U ∧ s = .uw ∧ binInst n = some (i, j)) ∨ (t = .c "Nat" [] ∧ s = .nt ∧ natInst n = some (i, j))) :
+    inert t = true ∧ inert (ExprSpec.apps (.c i [0]) [t, .c j []]) = true := by
+  rcases h with ⟨rfl, -, h⟩ | ⟨rfl, -, h⟩
+  · exact ⟨by simp [inert, U], binInst_inert h⟩
+  · refine ⟨by simp [inert], ?_⟩
+    unfold natInst at h
+    split at h <;> first | (cases h; simp [inert, ExprSpec.apps]) | cases h
+
 theorem tyN (hdef : DefTab sig ph) (hres : sig "Prod.casesOn" = none ∧ sig "ite" = none) (hx : TabMono.TabExt (fragTab ph) tab)
     {k : Nat} {d : Name} {p : Nat} {Γ : List Sh} {y : X} {s : Sh} (hk : k ≤ kf)
     (h : xsh sig k Γ y = some s) (hnc : noNC y = true) (ht : KTab sig ph kf d p Γ y) :
@@ -451,23 +460,26 @@ theorem case_appN (hdef : DefTab sig ph) (hres : sig "Prod.casesOn" = none ∧ s
     subst he
     cases hbi : binInst n with
     | some q =>
-      obtain ⟨i1, j1⟩ := q
       rw [hbi] at hxs; dsimp only at hxs
       have hn : n ≠ "Prod.casesOn" ∧ n ≠ "ite" := by
         constructor <;> (rintro rfl; simp [binInst] at hbi)
       split at hxs
       · rename_i t1 t2 t3 ins a b
         split at hxs
+        rotate_left; · cases hxs
+        rename_i s' i1 j1 ho
+        split at hxs
         · rename_i hc
-          obtain ⟨rfl, rfl, rfl, rfl, rfl, ha', hb'⟩ := hc
+          obtain ⟨rfl, rfl, rfl, rfl, ha', hb'⟩ := hc
+          have ho := opSh_cases ho
           cases hxs
           refine call_gen hn hnc ht ha hdd ?_
           intro x hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
           rcases hx with rfl | rfl | rfl | rfl | rfl | rfl
-          · exact argI (by simp [inert, U])
-          · exact argI (by simp [inert, U])
-          · exact argI (by simp [inert, U])
-          · exact argI (binInst_inert hbi)
+          · exact argI (op_inert ho).1
+          · exact argI (op_inert ho).1
+          · exact argI (op_inert ho).1
+          · exact argI (op_inert ho).2
           · exact argX rec ha'
           · exact argX rec hb'
         · cases hxs

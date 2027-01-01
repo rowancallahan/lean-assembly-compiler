@@ -105,7 +105,8 @@ theorem stepF_callInv {f : Frame} {r k : List Frame} {st st' : St} (hw : WF (f :
       | (obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3
          first
          | exact callInv_mkNode h2 (fun e => absurd e (by decide)) hi
-         | exact byteNode_ind h2 (fun _ t _ _ _ _ _ ht hn => callInv_mkNode hn (fun e => by subst e; simp at ht)) hi)
+         | exact byteNode_ind h2 (fun _ t _ _ _ _ _ ht hn => callInv_mkNode hn (fun e => by subst e; simp at ht)) hi
+         | exact natNode_ind h2 (fun _ t _ _ _ _ _ ht hn => callInv_mkNode hn (fun e => by subst e; simp at ht)) hi)
   case argName =>
     simp only [stepF] at h
     repeat' split at h

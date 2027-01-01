@@ -132,7 +132,7 @@ theorem wa_of {D : List Sig} (hD : D.length < 2 ^ 64) : ∀ {Γ S e ks}, TyN D �
     have h9 := OwnWF.primK_le hp
     have h1 := waL_of hD hc hl na.2 (by omega)
     refine .mk ⟨by omega, ?_⟩ h1
-    have h1 : 1 ≤ p := by rcases kinds_cases hp with h | h | h | h | h | h | h | h | h <;> omega
+    have h1 : 1 ≤ p := by rcases kinds_cases hp with h | h | h | h | h | h | h | h | h | h | h | h <;> omega
     rw [na.1 h1 (by omega), o11_eq (by omega), u_toNat]
     unfold dsP; split <;> simp
   | _, _, _, _, .cont he, hl, na, hs => by

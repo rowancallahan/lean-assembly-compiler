@@ -28,6 +28,7 @@ theorem m_on_riscv (code : CompiledA) (input : List UInt8) (start : riscv.State)
     (started : StartCorrect riscv start call code.code input)
     (memory : memoryNeeded code input ≤ call.workLength)
     (capacity : NoCap nano.src input)
+    (numbers : UsesNat nano.src = true → NoBig nano.src input)
     (fits : (m input).length ≤ call.outputLength) :
     ∃ finish, Finishes riscv start call (m input) finish
 ```
@@ -39,6 +40,7 @@ theorem m_on_riscv (code : CompiledA) (input : List UInt8) (start : riscv.State)
 | `started` | The machine is about to run: code and input (at most 2^20 bytes) are in memory, the registers hold the addresses of input, work memory, output and return, and these blocks do not overlap. |
 | `memory` | The work memory is at least as large as the run needs (`memoryNeeded` is defined in `Spec/Alloc.lean`). |
 | `capacity` | The run does not need a buffer larger than nano's fixed limit of 2^21 entries. |
+| `numbers` | If the program adds or multiplies `Nat`s, no number gets to 2^64. This example does neither, so this is true by itself. |
 | `fits` | The output block is large enough for the result. |
 | conclusion | The machine runs and stops at the return address, the output block holds exactly `m input`, its length is in the length register, and nothing outside output and work memory has changed. |
 

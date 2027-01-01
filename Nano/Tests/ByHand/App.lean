@@ -375,6 +375,15 @@ theorem append (hC : At C L (code L)) (hlen : L + 53 ≤ C.length ∧ C.length <
           · exact takeF_cap _ _ _ _ hF
           · exact absurd hF (ofO_ne_cap hk _)
         · cases hF
+      | big =>
+        exfalso; unfold growF at hF
+        rcases bind_cap hF with hF | ⟨i, -, hF⟩
+        · exact absurd hF (ofO_ne_cap hk _)
+        split at hF
+        · rcases bind_cap hF with hF | ⟨_, _, hF⟩
+          · exact takeF_big _ _ _ _ hF
+          · exact absurd hF (ofO_ne_cap hk _)
+        · cases hF
       | room => exact stop .room (SStarX.grow_room M3 hR w33 (by omega) (by omega) hB hi hlt (by omega) (by rw [← e24]; exact hF))
 
 /-- the loop -/
@@ -466,8 +475,32 @@ theorem loop (hC : At C L (code L)) (hlen : L + 53 ≤ C.length ∧ C.length < 2
     exact ⟨fun c' H' q => by obtain ⟨st', n', i', r, rest⟩ := I1 c' H' q; exact ⟨st', n', i', go4 _ r, rest⟩, fun fk hk q => by obtain ⟨st', r, S⟩ := I2 fk hk q; exact ⟨st', go4 _ r, S⟩⟩
 end
 
+/-- it never stops for a Nat of 2^64 or more -/
+theorem go_big (hb : Nat) (a b : UInt64) : ∀ (n : Nat) (c i : UInt64) (sp : Nat) (H : Hp), go hb a b n c i sp H ≠ .error .big
+  | 0, _, _, _, _, h => by cases h
+  | n + 1, c, i, sp, H, h => by
+    simp only [go] at h
+    split at h
+    · cases h
+    · cases h
+    · rcases bind_cap h with h | ⟨_, -, h⟩
+      · unfold app1 at h
+        rcases bind_cap h with h | ⟨_, -, h⟩
+        · exact ofO_ne_cap (by decide) _ h
+        · split at h
+          · exact bpushFF_big _ _ _ _ _ h
+          · cases h
+      · exact go_big hb a b n _ _ _ _ h
+theorem no_big (hb : Nat) (ws : List UInt64) (sp : Nat) (H : Hp) : run.run hb ws sp H ≠ .error .big := by
+  intro h; simp only [run] at h
+  split at h
+  · cases h
+  · split at h
+    · exact go_big _ _ _ _ _ _ _ _ (map_cap h)
+    · cases h
+
 theorem placed : Placed 5 1 code run := by
-  refine placed_of (fun L i hi => ?_) (fun L => by simp [code]) (fun L => rfl) fun KL C IG hb E0 L hH hC s args H ret h => ?_
+  refine placed_of (fun L i hi => ?_) (fun L => by simp [code]) (fun L => rfl) no_big fun KL C IG hb E0 L hH hC s args H ret h => ?_
   · simp only [code, List.mem_cons, List.not_mem_nil, or_false] at hi
     repeat first | (rcases hi with rfl | hi; · simp [GoodX, GoodW]) | (subst hi; simp [GoodX, GoodW])
   have hlen : L + 53 ≤ C.length ∧ C.length < 2 ^ 18 := ⟨by have := At.len hC (by simp [code]); simpa [code] using this, hH.len⟩

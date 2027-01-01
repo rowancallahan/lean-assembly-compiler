@@ -32,6 +32,7 @@ theorem ev_bv0 {P : Prog} {v : V} {env : List V} {r : V} (h : Ev P (v :: env) (.
   | litU => exact absurd he.symm apps_ne_bv
   | litN => exact absurd he.symm apps_ne_bv
   | bin => exact absurd he.symm apps_ne_bv
+  | binN => exact absurd he.symm apps_ne_bv
   | iteT => exact absurd he.symm apps_ne_bv
   | iteF => exact absurd he.symm apps_ne_bv
   | mk => exact absurd he.symm apps_ne_bv
@@ -52,6 +53,7 @@ theorem ev_litU {P : Prog} {env : List V} {r : V} (k : Nat) (h : Ev P env (litUX
   | lt => cases he
   | litN => rw [hk] at he; exact absurd (apps_c_inj he).2.2 (by simp)
   | bin => rw [hk] at he; exact absurd (apps_c_inj he).2.2 (by simp)
+  | binN => rw [hk] at he; exact absurd (apps_c_inj he).2.2 (by simp)
   | iteT => rw [hk] at he; exact absurd (apps_c_inj he).1 (by simp)
   | iteF => rw [hk] at he; exact absurd (apps_c_inj he).1 (by simp)
   | mk => rw [hk] at he; exact absurd (apps_c_inj he).1 (by simp)

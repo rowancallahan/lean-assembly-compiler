@@ -192,6 +192,49 @@ theorem joinS_b8_inv {a b : Option Sh} (h : joinS a b = some (some .b8)) :
     · split at e <;> simp at e
   · cases h
 
+theorem TyRel.nat {v : RN} {ty : Ty} (h : TyRel v ty) (hb : ty ≠ .bot) (hp : v.pend = false) (hs : v.sh = none ∨ v.sh = some .big ∨ v.sh = some .nt) :
+    (v.sh = none → ty = .lit) ∧ (v.sh = some .big → ty = .s .big) ∧ (v.sh = some .nt → ty = .s .nt) ∧ v.isInp = false := by
+  have e := h.shE hb hp
+  cases ty with
+  | bot => exact absurd rfl hb
+  | inp => rw [e] at hs; simp [tyS] at hs
+  | lit => exact ⟨fun _ => rfl, fun h => (by rw [e] at h; cases h), fun h => (by rw [e] at h; cases h), h.1⟩
+  | s s =>
+    refine ⟨fun h => (by rw [e] at h; cases h), fun h => (by rw [e] at h; cases h; rfl), fun h => (by rw [e] at h; cases h; rfl), ?_⟩
+    cases hi : v.isInp
+    · rfl
+    · obtain ⟨l, r, rfl⟩ := h.2.1 hi; rw [e] at hs; simp [tyS] at hs
+
+theorem joinS_nt_inv {a b : Option Sh} (h : joinS a b = some (some .nt)) :
+    ((a = none ∨ a = some .big) ∧ b = some .nt) ∨ (a = some .nt ∧ (b = none ∨ b = some .big)) ∨ (a = some .nt ∧ b = some .nt) := by
+  unfold joinS at h
+  split at h
+  · rename_i e; cases h; exact .inr (.inr ⟨rfl, e.symm⟩)
+  split at h
+  · rename_i e; cases h; unfold numJ at e; split at e
+    · rename_i e'; exact .inl ⟨.inl e', rfl⟩
+    · split at e
+      · rename_i e'; exact .inl ⟨.inr e', rfl⟩
+      · cases e
+  split at h
+  · rename_i e; cases h; unfold numJ at e; split at e
+    · rename_i e'; exact .inr (.inl ⟨rfl, .inl e'⟩)
+    · split at e
+      · rename_i e'; exact .inr (.inl ⟨rfl, .inr e'⟩)
+      · cases e
+  · cases h
+
+/-- the node of an operator between two Nats is the rules' -/
+theorem natRN_toNd {op : Nat} {x y : RN} (ho : (op = 1 ∨ op = 2 ∨ op = 3) ∨ (9 ≤ op ∧ op ≤ 10)) (hx : x.isInp = false) (hy : y.isInp = false) :
+    natNd op x.toNd y.toNd = some (natRN op x y).toNd ∧ (natRN op x y).toNd.tailCont = false := by
+  have bi : (RN.mk 3 op 0 (some .uw) false [x, y]).isInp = false := by simp [RN.isInp, RN.tag]
+  have : op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 9 ∨ op = 10 := by omega
+  rcases this with rfl | rfl | rfl | rfl | rfl <;>
+    simp [natNd, natRN, RN.toNd_mk, RN.toNdL, hx, hy, bi, Nd.tailCont]
+
+theorem natRN_rel (op : Nat) (x y : RN) : TyRel (natRN op x y) (.s .nt) ∧ (natRN op x y).sh = some .nt ∧ (natRN op x y).pend = false := by
+  unfold natRN; split <;> exact ⟨⟨.inl rfl, by simp [RN.isInp, RN.tag], by simp [RN.tag]⟩, rfl, rfl⟩
+
 theorem byteRN_toNd {op : Nat} {x y : RN} (hx : x.isInp = false) (hy : y.isInp = false) : (byteRN op x y).toNd = byteOp op x.toNd y.toNd := by
   have a : ∀ {k : Nat} {z : RN}, z.isInp = false → (andRN k z).toNd = .bin 4 z.toNd (.const k.toUInt64) := fun {k z} hz => by
     have hl : (lfRN k).isInp = false := by simp [lfRN, RN.isInp, RN.tag]
@@ -230,17 +273,23 @@ theorem byteRN_nodes {op : Nat} {x y u : RN} (h : u ∈ nodes x ∨ u ∈ nodes 
   · exact kid_nodes_sub (List.mem_cons_self ..) h1
   · exact h1
 
+theorem natRN_nodes {op : Nat} {x y u : RN} (h : u ∈ nodes x ∨ u ∈ nodes y) : u ∈ nodes (natRN op x y) := by
+  unfold natRN
+  split
+  · exact h.elim (kid_nodes_sub (List.mem_cons_self ..)) (kid_nodes_sub (List.mem_cons_of_mem _ (List.mem_cons_self ..)))
+  · exact kid_nodes_sub (List.mem_cons_self ..) (h.elim (kid_nodes_sub (List.mem_cons_self ..)) (kid_nodes_sub (List.mem_cons_of_mem _ (List.mem_cons_self ..))))
+
 /-- **an operator's node**: its shape, its type, and that the rules make the same one -/
-theorem mkBin_node {op : Nat} {st st' : St} {k : List Frame} (h : stepF (.mkBin op) st = some (k, st')) :
+theorem mkBin_node {op : Nat} {st st' : St} {k : List Frame} (h10 : op ≤ 10) (h : stepF (.mkBin op) st = some (k, st')) :
     k = [] ∧ ∃ y x r w ar, st.vals = y :: x :: r ∧ st' = { st with vals := w :: r, arena := st.arena ++ ar } ∧ ShNN w.sh ∧ w.pend = false ∧
       (∀ u, u ∈ nodes x ∨ u ∈ nodes y → u ∈ nodes w) ∧
       ∀ {tx ty}, TyRel x tx → TyRel y ty → x.pend = false → y.pend = false → tx ≠ .bot → ty ≠ .bot →
-        (isU tx || tx == .s .b8) = true ∧ ∃ t, binTy op x.toNd tx y.toNd ty = some (w.toNd, t) ∧ TyRel w t ∧ PT w := by
-  obtain ⟨rfl, y, x, r, e, ⟨⟨hx, hy⟩, rfl⟩ | ⟨-, hj, rfl⟩⟩ := mkBin_inv h
+        isNum tx = true ∧ ∃ t, binTy op x.toNd tx y.toNd ty = some (w.toNd, t) ∧ TyRel w t ∧ PT w := by
+  obtain ⟨rfl, y, x, r, e, ⟨⟨hx, hy⟩, rfl⟩ | ⟨-, hj, rfl⟩ | ⟨hj, ho, rfl⟩⟩ := mkBin_inv h
   · refine ⟨rfl, y, x, r, _, _, e, rfl, fun s h => by cases h; rfl, rfl, fun u h => ?_, fun rx ry px py bx by' => ?_⟩
     · exact h.elim (kid_nodes_sub (List.mem_cons_self ..)) (kid_nodes_sub (List.mem_cons_of_mem _ (List.mem_cons_self ..)))
     · have ux := rx.isU hx px; have uy := ry.isU hy py
-      refine ⟨by rw [ux]; rfl, .s .uw, ?_, ⟨.inl rfl, by simp [RN.isInp, RN.tag], by simp [RN.tag]⟩, PT_bin _ _ _⟩
+      refine ⟨by unfold isNum; split <;> simp_all, .s .uw, ?_, ⟨.inl rfl, by simp [RN.isInp, RN.tag], by simp [RN.tag]⟩, PT_bin _ _ _⟩
       rw [binNode_toNd (rx.notInp hx bx) (ry.notInp hy by')]; simp [binTy, ux, uy]
   · obtain ⟨hr, hs, hp⟩ := byteRN_rel op x y
     refine ⟨rfl, y, x, r, _, _, e, rfl, fun s h => by rw [hs] at h; cases h; rfl, hp, fun u h => byteRN_nodes h, fun {tx ty} rx ry px py bx by' => ?_⟩
@@ -258,6 +307,25 @@ theorem mkBin_node {op : Nat} {st st' : St} {k : List Frame} (h : stepF (.mkBin 
     refine ⟨by rcases hj' with h | h | h; rw [x1 h.1]; rfl; rw [x2 h.1]; rfl; rw [x2 h.1]; rfl, _, k1, hr, ?_⟩
     show _ = _
     rw [byteRN_toNd x3 y3, byteOp_noTail, hp]
+  · obtain ⟨hr, hs, hp⟩ := natRN_rel op x y
+    refine ⟨rfl, y, x, r, _, _, e, rfl, fun s h => by rw [hs] at h; cases h; rfl, hp, fun u h => natRN_nodes h, fun {tx ty} rx ry px py bx by' => ?_⟩
+    have hj' := joinS_nt_inv hj
+    obtain ⟨x0, x1, x2, x3⟩ := rx.nat bx px (by rcases hj' with ⟨h | h, h'⟩ | ⟨h, h' | h'⟩ | ⟨h, h'⟩ <;> simp [h])
+    obtain ⟨y0, y1, y2, y3⟩ := ry.nat by' py (by rcases hj' with ⟨h | h, h'⟩ | ⟨h, h' | h'⟩ | ⟨h, h'⟩ <;> simp [h'])
+    obtain ⟨k1, k2⟩ := natRN_toNd (op := op) (by omega) x3 y3
+    have key : isNum tx = true ∧ isNum ty = true ∧ tx.join ty = some (.s .nt) ∧ ¬ (isU tx = true ∧ isU ty = true) := by
+      rcases hj' with ⟨h | h, h'⟩ | ⟨h, h' | h'⟩ | ⟨h, h'⟩
+      · rw [x0 h, y2 h']; decide
+      · rw [x1 h, y2 h']; decide
+      · rw [x2 h, y0 h']; decide
+      · rw [x2 h, y1 h']; decide
+      · rw [x2 h, y2 h']; decide
+    obtain ⟨n1, n2, n3, n4⟩ := key
+    refine ⟨n1, .s .nt, ?_, hr, ?_⟩
+    · unfold binTy
+      rw [ite_eq_right n4, n3, ite_eq_right (by simp), ite_eq_left ⟨n2, rfl⟩, k1]; rfl
+    · show _ = _
+      rw [k2, hp]
 
 theorem loop_sound : ∀ n, (∀ n' < n, BinSpec n') → LoopSpec n := by
   intro n
@@ -284,7 +352,7 @@ theorem loop_sound : ∀ n, (∀ n' < n, BinSpec n') → LoopSpec n := by
     | 0, h2 => exact absurd h2.zero_nil.1 (by simp)
     | n2 + 1, h2 =>
     obtain ⟨k3, st3, hs3, h3⟩ := h2.head
-    obtain ⟨hk3, y', x, rest3, w, ar, hv3, hst3, hnw, hpw, hsubw, hrw⟩ := mkBin_node hs3
+    obtain ⟨hk3, y', x, rest3, w, ar, hv3, hst3, hnw, hpw, hsubw, hrw⟩ := mkBin_node (by have := hop; unfold opInfo at this; split at this <;> simp at this <;> omega) hs3
     subst hk3
     rw [hp2.vals] at hv3
     simp only [hv, List.cons.injEq] at hv3
@@ -295,7 +363,7 @@ theorem loop_sound : ∀ n, (∀ n' < n, BinSpec n') → LoopSpec n := by
     have hrows1 : rows ({ st with toks := r } : St) = rows st := rfl
     have hrows : rows st3 = rows st := by simp [hst3, rows, hp2.defs, hp2.cur]
     -- the type the rules give the node
-    have hty3 : ∃ t3, VT (rows st3) w → TyRel w t3 ∧ PT w ∧ (isU ta || ta == .s .b8) = true ∧
+    have hty3 : ∃ t3, VT (rows st3) w → TyRel w t3 ∧ PT w ∧ isNum ta = true ∧
         ∃ tyy, (∀ f, 4 * r.length + 3 ≤ f → pBin f cx false (p + 1) r st.nx = some (y.toNd, tyy, st2.toks, st2.nx)) ∧ binTy op a.toNd ta y.toNd tyy = some (w.toNd, t3) := by
       by_cases hvb : VT (rows st) w
       · obtain ⟨hta, -⟩ := ha (fun u hu => hvb u (hsubw u (.inl hu)))

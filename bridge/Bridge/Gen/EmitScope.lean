@@ -34,6 +34,9 @@ theorem scX_lit (k : Nat) (s : Sh) (n : Nat) : scX k (lit s n) = true := by
 theorem scX_binX (k op : Nat) {a b : X} (ha : scX k a = true) (hb : scX k b = true) : scX k (binX op a b) = true := by
   unfold binX; split <;> simp [scX_apps, scX, U, ha, hb]
 
+theorem scX_binN (k op : Nat) {a b : X} (ha : scX k a = true) (hb : scX k b = true) : scX k (binN op a b) = true := by
+  unfold binN; simp [scX_apps, scX, ha, hb]
+
 theorem uses_inst : ∀ (d : X) (k j : Nat), (X.inst (.bv 0) k d).uses j = true →
     (j < k ∧ d.uses j = true) ∨ (k ≤ j ∧ (d.uses (j + 1) = true ∨ (j = k ∧ d.uses k = true)))
   | .bv i, k, j, h => by
@@ -215,6 +218,7 @@ theorem emit_cl : EmitCl cx SM SA where
   const := fun _ _ _ => scX_lit _ _ _
   loc := by intro bs exp s w i sh h1 _; show scX _ _ = true; simpa [scX] using findSlot_lt h1
   bin := fun _ _ _ _ _ _ _ _ _ _ na nb => scX_binX _ _ na nb
+  nat := fun _ _ _ _ _ _ _ _ _ _ na nb => scX_binN _ _ na nb
   ite := fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ na nb nt ne => scX_iteX _ _ _ _ na nb nt ne
   let_ := by
     intro bs exp s w e1 b ev x1 s1 bx bsh _ _ _ _ (h1 : scX bs.length x1 = true) (hbx : scX (_ :: bs).length bx = true)

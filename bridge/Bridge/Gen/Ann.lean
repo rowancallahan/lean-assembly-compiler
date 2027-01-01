@@ -165,6 +165,14 @@ theorem AOK_bin {sig : String → Option (List Sh × Sh)} {Γ : List Sh} {op : N
   have e1 := hka k' (by omega); have e2 := hkb k' (by omega)
   op_cases hop <;> simp [binX, ExprSpec.apps, List.foldl, annOk, U, e1, e2]
 
+theorem AOK_binN {sig : String → Option (List Sh × Sh)} {Γ : List Sh} {op : Nat} {a b : X} (hop : NatOp op)
+    (ha : AOK sig Γ a) (hb : AOK sig Γ b) : AOK sig Γ (binN op a b) := by
+  obtain ⟨ka, hka⟩ := ha
+  obtain ⟨kb, hkb⟩ := hb
+  refine ⟨max ka kb, fun k' hk => ?_⟩
+  have e1 := hka k' (by omega); have e2 := hkb k' (by omega)
+  rcases hop with rfl | rfl | rfl | rfl | rfl <;> simp [binN, binName, ExprSpec.apps, List.foldl, annOk, e1, e2]
+
 section emitInd
 variable (sig : String → Option (List Sh × Sh)) (cx : ExprSpec.Cx)
 
@@ -201,6 +209,18 @@ theorem bin_ann {op : Nat} {a b : Na} (iha : EA sig cx a) (ihb : EA sig cx b) : 
   split at h
   · rename_i hc; cases h
     exact AOK_bin hc.2.2 (iha _ _ _ _ h1) (ihb _ _ _ _ h2)
+  · cases h
+
+theorem nat_ann {op : Nat} {a b : Na} (iha : EA sig cx a) (ihb : EA sig cx b) : EA sig cx (.nat op a b) := by
+  intro bs exp x os h
+  simp only [emit, bind, Option.bind] at h
+  rcases h1 : emit cx bs (some .nt) a with _ | ⟨xa, sa⟩ <;> rw [h1] at h <;> simp only at h
+  · cases h
+  rcases h2 : emit cx bs (some .nt) b with _ | ⟨xb, sb⟩ <;> rw [h2] at h <;> simp only at h
+  · cases h
+  split at h
+  · rename_i hc; cases h
+    exact AOK_binN hc.2.2 (iha _ _ _ _ h1) (ihb _ _ _ _ h2)
   · cases h
 
 theorem ite_ann {c : Nat} {a b t e : Na} (iha : EA sig cx a) (ihb : EA sig cx b) (iht : EA sig cx t)
@@ -490,6 +510,7 @@ theorem emit_ann : ∀ e : Na, EA sig cx e
   | .const v => const_ann v
   | .loc sl w => loc_ann sl w
   | .bin _ a b => bin_ann (emit_ann a) (emit_ann b)
+  | .nat _ a b => nat_ann (emit_ann a) (emit_ann b)
   | .ite _ a b t e => ite_ann (emit_ann a) (emit_ann b) (emit_ann t) (emit_ann e)
   | .letE _ _ _ v b => let_ann H (emit_ann v) (emit_ann b)
   | .pair [a, b] => pair_ann (emit_ann a) (emit_ann b)
@@ -506,6 +527,7 @@ theorem emit_ann : ∀ e : Na, EA sig cx e
   | .cont (.const v) => cont_ann H (emit_ann _) (fun _ h => by cases h)
   | .cont (.loc s w) => cont_ann H (emit_ann _) (fun _ h => by cases h)
   | .cont (.bin o a b) => cont_ann H (emit_ann _) (fun _ h => by cases h)
+  | .cont (.nat o a b) => cont_ann H (emit_ann _) (fun _ h => by cases h)
   | .cont (.ite c a b t e) => cont_ann H (emit_ann _) (fun _ h => by cases h)
   | .cont (.letE pr s w v b) => cont_ann H (emit_ann _) (fun _ h => by cases h)
   | .cont (.call i as) => cont_ann H (emit_ann _) (fun _ h => by cases h)

@@ -23,7 +23,8 @@ example (V : Type w) [SetTheory V] (machine : Machine) (compile : SrcC → Optio
     ∃ o : List (String × X × X), (emitXs src = .ok o) ∧
       (∃ model : Name → List Nat → V, IsModel V model (Consts pre o)) ∧
         ∀ (input : List UInt8) (startState : machine.State) (call : Call),
-          ((NoCap src input) ∧ (StartCorrect machine startState call compiled.code input) ∧
+          ((NoCap src input) ∧ (UsesNat src = true → NoBig src input) ∧
+            (StartCorrect machine startState call compiled.code input) ∧
             (memoryNeeded compiled input ≤ call.workLength)) →
           ∃ out : List UInt8, (∀ model : Name → List Nat → V, IsModel V model (Consts pre o) → MainIs model input out) ∧
             ((out.length ≤ call.outputLength) → (∃ finishState, Finishes machine startState call out finishState)) :=
@@ -36,7 +37,8 @@ example (V : Type w) [SetTheory V] (machine : Machine) (Xp Wp : machine.State �
     ∃ o : List (String × X × X), (emitXs src = .ok o) ∧
       (∃ model : Name → List Nat → V, IsModel V model (Consts pre o)) ∧
         ∀ (input : List UInt8) (startState : machine.State) (call : Call),
-          ((NoCap src input) ∧ (StartCorrect machine startState call compiled.code input) ∧
+          ((NoCap src input) ∧ (UsesNat src = true → NoBig src input) ∧
+            (StartCorrect machine startState call compiled.code input) ∧
             (LoaderMaps Xp Wp startState call compiled.code) ∧ (memoryNeeded compiled input ≤ call.workLength)) →
           ∃ out : List UInt8, (∀ model : Name → List Nat → V, IsModel V model (Consts pre o) → MainIs model input out) ∧
             ((out.length ≤ call.outputLength) → (∃ finishState, Finishes machine startState call out finishState)) :=

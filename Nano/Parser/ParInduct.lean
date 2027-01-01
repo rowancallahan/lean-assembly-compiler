@@ -110,6 +110,20 @@ structure BinCl (MB : Nat → MotB) (MA : Nat → MotE) (ML : Nat → MotL) (f :
       (hl : pLoop f cx minp a ta r1 nx1 = some (e, ty, rr, nxr)),
     MA f cx tl ts nx a ta r1 nx1 → ML f cx minp a ta r1 nx1 e ty rr nxr → MB (f + 1) cx tl minp ts nx e ty rr nxr
 
+/-- the two forms of an operator between Nats: `+ - *` a prim of two arguments, `/ %` the operator in a pair with one field -/
+theorem natNd_cases {op : Nat} {a b c : Nd} (h : natNd op a b = some c) :
+    (((op = 1) ∨ (op = 2) ∨ (op = 3)) ∧ (c = .prim (10 + op) [a, b])) ∨ (((op = 9) ∨ (op = 10)) ∧ (c = .pair [.bin op a b])) := by
+  unfold natNd at h
+  split at h
+  · rename_i e; subst e; cases h; exact .inl ⟨.inl rfl, rfl⟩
+  · split at h
+    · rename_i e; subst e; cases h; exact .inl ⟨.inr (.inl rfl), rfl⟩
+    · split at h
+      · rename_i e; subst e; cases h; exact .inl ⟨.inr (.inr rfl), rfl⟩
+      · split at h
+        · rename_i e; cases h; exact .inr ⟨e, rfl⟩
+        · cases h
+
 /-- `pLoop`: stop (no operator, or one that binds less than `minp`), or an operator and its right operand -/
 structure LoopCl (ML : Nat → MotL) (MB : Nat → MotB) (f : Nat) : Prop where
   ret : ∀ (cx : Cx) (minp : Nat) (a : Nd) (ta : Ty) (ts : List Tok) (nx : Nat), ML (f + 1) cx minp a ta ts nx a ta ts nx
@@ -119,6 +133,15 @@ structure LoopCl (ML : Nat → MotL) (MB : Nat → MotB) (f : Nat) : Prop where
       (hb : pBin f cx false (p + 1) r nx = some (b, tb, r', nx2)) (hub : isU tb = true)
       (hl : pLoop f cx minp (.bin op a b) (.s .uw) r' nx2 = some (e, ty, rr, nxr)),
     MB f cx false (p + 1) r nx b tb r' nx2 → ML f cx minp (.bin op a b) (.s .uw) r' nx2 e ty rr nxr →
+    ML (f + 1) cx minp a ta (.k t :: r) nx e ty rr nxr
+  /-- an operator between two Nats: the node is `natNd` (`natNd_cases`) -/
+  nat : ∀ (cx : Cx) (minp : Nat) (a : Nd) (ta : Ty) (t : Nat) (r : List Tok) (nx op p : Nat) (b : Nd) (tb : Ty)
+      (r' : List Tok) (nx2 : Nat) (c e : Nd) (ty : Ty) (rr : List Tok) (nxr : Nat)
+      (hop : opInfo t = some (op, p)) (hp : ¬ p < minp) (hu : isNum ta = true)
+      (hb : pBin f cx false (p + 1) r nx = some (b, tb, r', nx2)) (hub : isNum tb = true) (hj : ta.join tb = some (.s .nt))
+      (hc : natNd op a b = some c)
+      (hl : pLoop f cx minp c (.s .nt) r' nx2 = some (e, ty, rr, nxr)),
+    MB f cx false (p + 1) r nx b tb r' nx2 → ML f cx minp c (.s .nt) r' nx2 e ty rr nxr →
     ML (f + 1) cx minp a ta (.k t :: r) nx e ty rr nxr
   /-- on two bytes -/
   bin8 : ∀ (cx : Cx) (minp : Nat) (a : Nd) (ta : Ty) (t : Nat) (r : List Tok) (nx op p : Nat) (b : Nd) (tb : Ty)
@@ -328,6 +351,11 @@ theorem pLoop_step {ML : Nat → MotL} {MB : Nat → MotB} {f : Nat} (c : LoopCl
           · rename_i hj
             simp only [Option.some.injEq, Prod.mk.injEq] at hn; obtain ⟨rfl, rfl⟩ := hn
             exact c.bin8 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hop hp hj hb h (hB _ _ _ _ _ _ _ _ _ hb) (hL _ _ _ _ _ _ _ _ _ _ h)
+          split at hn
+          · rename_i hj
+            obtain ⟨e1, hc, h9⟩ := Option.map_eq_some_iff.1 hn
+            simp only [Prod.mk.injEq] at h9; obtain ⟨rfl, rfl⟩ := h9
+            exact c.nat _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hop hp hu hb hj.1 hj.2 hc h (hB _ _ _ _ _ _ _ _ _ hb) (hL _ _ _ _ _ _ _ _ _ _ h)
           · cases hn
         · cases h
     · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h; exact c.ret _ _ _ _ _ _
@@ -546,6 +574,7 @@ structure NdCl (P : Nd → Prop) : Prop where
   const : ∀ (c : UInt64), P (.const c)
   loc : ∀ (slot w : Nat), P (.loc slot w)
   bin : ∀ (op : Nat) (a b : Nd), P a → P b → P (.bin op a b)
+  nat : ∀ (op : Nat) (a b c : Nd), natNd op a b = some c → P a → P b → P c
   ite : ∀ (c : Nat) (a b t e : Nd), P a → P b → P t → P e → P (.ite c a b t e)
   letE : ∀ (slot w : Nat) (x b : Nd), P x → P b → P (.letE slot w x b)
   pair : ∀ (cs : List Nd), cs.length ≠ 1 → (∀ c ∈ cs, P c) → P (.pair cs)
@@ -759,6 +788,8 @@ theorem nd_all {P : Nd → Prop} (c : NdCl P) (f : Nat) :
     intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr _ _ _ na nl; exact nl na
   case L.bin =>
     intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ nb nl na; exact nl (c.bin _ _ _ na nb)
+  case L.nat =>
+    intro cx minp a ta t r nx op p b tb r' nx2 c' e ty rr nxr _ _ _ _ _ _ hc _ nb nl na; exact nl (c.nat _ _ _ _ hc na nb)
   case L.bin8 =>
     intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ nb nl na; exact nl (byteOp_of c.bin c.const na nb)
   case A.mark =>

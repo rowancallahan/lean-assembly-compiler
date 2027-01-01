@@ -45,5 +45,9 @@ theorem lex542 : lexAll (x542.length + 1) x542 = some w542 := by decide +kernel
 theorem tok542 : tokens w542 = some S542 := by decide +kernel
 theorem nl542 : piece x542 = true := by decide +kernel
 theorem chk542 : chkDef (pDef F D542 T542) di542 d542 T543 = true := by decide +kernel
+theorem lex543 : lexAll (x543.length + 1) x543 = some w543 := by decide +kernel
+theorem tok543 : tokens w543 = some S543 := by decide +kernel
+theorem nl543 : piece x543 = true := by decide +kernel
+theorem chk543 : chkDef (pDef F D543 T543) di543 d543 T544 = true := by decide +kernel
 
 end SrcGen

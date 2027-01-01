@@ -10,7 +10,7 @@ Specification: `Nano/Lexer/OpSpec.lean` (rules, Lean's precedences, what is reje
 |---|---|---|
 | `-E` | `( E - 1 ^^^ M )`, M = 2^64 - 1 | `OpSpec.neg_eq` |
 | `~~~E` | `( E ^^^ M )` | `OpSpec.compl_eq` |
-| `UInt64.add A B` | `( A + B &&& M )` | `rfl`, `OpSpec.and_eq` |
+| `UInt64.add A B` | `( ( A &&& (M : UInt64) ) + B )` | `rfl`, `OpSpec.and_eq` |
 | `max P Q` (P, Q: one token each) | `( if P < Q then Q else P )` | `OpSpec.max_eq` |
 | `min P Q` | `( if Q < P then Q else P )` | `OpSpec.min_eq` |
 
@@ -25,22 +25,8 @@ A rewrite must not give an operand a type it does not have in Lean, nor hide tha
   numerals). `a + -5`, `-5 < a` are accepted.
 * 2027-01-01: it must also not accept an operand of another type. `( E * M )` and `( A + B )` were products and sums of `Nat`s and `UInt8`s too, so `-n` and `UInt64.add n 3` for a `Nat` `n`
   and `UInt64.add b b` for a `UInt8` `b` were accepted; Lean refuses them. `^^^` and `&&&` with M are operators of `UInt64` only. Test: `type_place.py`, places `unary -` and `UInt64.* 1`, `2`, `both`.
+* M has its type written in `UInt64.add A B` (not in `-E`: `-5` alone is an `Int`). Without it M is a number without a type to the left of a later shift, and NumSpec refuses `UInt64.add a b + (b <<< 2)`. Of 1,190 texts 714 were accepted before the repair; `( A + B &&& M )` (93088133d, the release before the numbers) loses 104 of them, `( ( A &&& M ) + B )` 64, this one none, and it takes 84 more (`UInt64.shiftLeft 3 b`). Test: `fuzz/named_ops.py`.
 * The operands of `max`, `min` stay untyped if they are: both are compared and returned, as in Lean.
-
-## Open: a form for the names that loses nothing
-
-`( A + B &&& M )` loses programs that were accepted before 2027-01-01: M is a numeral, and the number rule (NUM_RULE.md) refuses a numeral to the left of a shift in one operator tree.
-Parentheses do not end a tree, so every form with M in it loses something.  Each form was written out by hand in `def g (a b : UInt64) : UInt64 := ..` and run on B2.bin (`u`: `def u (a : UInt64) : UInt64 := a`):
-
-| text | before | `( A + B &&& M )`, now | `( ( A &&& M ) + B )` | `u ( A + B )` |
-|---|---|---|---|---|
-| `UInt64.add a b + (b <<< 2)` | accepted | refused | refused | accepted |
-| `UInt64.shiftLeft a 1 + UInt64.shiftLeft b 2` | accepted | refused | accepted | accepted |
-| `UInt64.add a (b <<< 2)` | accepted | accepted | refused | accepted |
-| operands `Nat` or `UInt8` (Lean refuses) | accepted, WRONG (`+`) | refused | refused | refused |
-
-`u ( A + B )` says what Lean says: the operation has the type `UInt64`.  `AscSpec` has this def already (`@`, for `let x : UInt64 := E`).  Not built, not proved.  To settle: AscSpec does not run at the place
-of OpSpec, so the def must get in front of the text there; and a call per named operation at run time (not measured).
 
 ## The dot form `a.add b`: built, proved, taken out
 

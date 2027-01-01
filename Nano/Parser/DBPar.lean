@@ -25,6 +25,15 @@ theorem par_cl : NdCl PAr where
   const _ := trivial
   loc _ _ := trivial
   bin _ _ _ na nb := ⟨na, nb⟩
+  nat op a b c h na nb := by
+    have k := natNd_cases h; clear h
+    rcases k with ⟨h, rfl⟩ | ⟨-, rfl⟩
+    · refine ⟨?_, (parL_iff _).2 (by simpa using ⟨na, nb⟩)⟩
+      rcases h with rfl | rfl | rfl
+      · exact (by decide : 2 = (C.g33 (11 : Nat).toUInt64).toNat)
+      · exact (by decide : 2 = (C.g33 (12 : Nat).toUInt64).toNat)
+      · exact (by decide : 2 = (C.g33 (13 : Nat).toUInt64).toNat)
+    · exact (parL_iff _).2 (by intro x hx; rw [List.mem_singleton.1 hx]; exact ⟨na, nb⟩)
   ite _ _ _ _ _ na nb nt ne := ⟨na, nb, nt, ne⟩
   letE _ _ _ _ nw nb := ⟨nw, nb⟩
   pair _ _ h := (parL_iff _).2 h

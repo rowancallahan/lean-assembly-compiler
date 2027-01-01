@@ -290,6 +290,30 @@ theorem rep_v222 {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) (
   · simp only [c, ite_true] at hs ⊢; exact rep_v221 r2 hnf (k := 255) (by decide) hs
   · simp only [c, ite_false]; exact ⟨st2, rfl, r2⟩
 
+/-- `v400` is `natNode` -/
+theorem rep_v400 {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) (hnf : fs.all (fun f => !f.isFlat)) (h0 : bget h 0 ≠ 0) {op : Nat} (hop : op < 2 ^ 64)
+    (hs : bget (v400 h op.toUInt64) 0 ≠ 0) : ∃ st', natNode st op = some st' ∧ Rep (v400 h op.toUInt64) ts st' fs := by
+  have t : op.toUInt64.toNat = op := by simp; omega
+  have c1 : (op.toUInt64 - 1 < 3) = (op = 1 ∨ op = 2 ∨ op = 3) := by rw [UInt64.lt_iff_toNat_lt, UInt64.toNat_sub, t]; simp; omega
+  have c2 : (op.toUInt64 < 9) = (op < 9) := by rw [UInt64.lt_iff_toNat_lt, t]; rfl
+  unfold v400 at hs ⊢; unfold natNode
+  simp only [c1, c2] at hs ⊢
+  by_cases c : op = 1 ∨ op = 2 ∨ op = 3
+  · simp only [c, ite_true] at hs ⊢
+    have e : op.toUInt64 + 10 = (op + 10).toUInt64 := by apply UInt64.toNat_inj.mp; rw [UInt64.toNat_add, t]; simp
+    rw [e] at hs ⊢
+    obtain ⟨s2, e2, r2⟩ := rep_v5 r hnf 2 9 (op + 10) 0 (some .nt) false 4 .nt (by decide) (by omega) (by decide) (by decide) (by simpa [b01] using hs)
+    exact ⟨s2, e2, by simpa [b01] using r2⟩
+  simp only [c, ite_false] at hs ⊢
+  by_cases d : op < 9
+  · simp only [d, ite_true] at hs
+    exact absurd (stat0 h (by have := (rep_bounds r).2.1; omega)) hs
+  simp only [d, ite_false] at hs ⊢
+  obtain ⟨s1, e1, r1⟩ := rep_v5 r hnf 2 3 op 0 (some .uw) false 1 .uw (by decide) hop (by decide) (by decide) (by simpa [b01] using v5_ne hs)
+  rw [e1]
+  obtain ⟨s2, e2, r2⟩ := rep_v5 r1 hnf 1 6 1 0 (some .nt) false 4 .nt (by decide) (by decide) (by decide) (by decide) (by simpa [b01] using hs)
+  exact ⟨s2, e2, by simpa [b01] using r2⟩
+
 theorem numJ_us {a b : Option Sh} (e : numJ a b = true) : isUS a = true := by
   unfold numJ at e
   split at e
@@ -308,6 +332,10 @@ theorem joinS_us {a b o : Option Sh} (h : joinS a b = some o) (ho : isUS o = tru
   · rename_i e; cases h; exact ⟨ho, numJ_us e⟩
   · cases h
 
+theorem joinS_nt {a b : Option Sh} (h : joinS a b = some (some .nt)) : ¬(isUS a = true ∧ isUS b = true) := by
+  rintro ⟨h1, h2⟩
+  simp only [isUS, Bool.or_eq_true, decide_eq_true_eq] at h1 h2
+  rcases h1 with (rfl | rfl) | rfl <;> rcases h2 with (rfl | rfl) | rfl <;> simp [joinS, numJ] at h
 theorem joinS_b8 {a b : Option Sh} (h : joinS a b = some (some .b8)) : ¬(isUS a = true ∧ isUS b = true) := by
   rintro ⟨h1, h2⟩
   simp only [isUS, Bool.or_eq_true, decide_eq_true_eq] at h1 h2
@@ -384,6 +412,25 @@ theorem h_mkBin {h ts : Buf} {st : St} {op : Nat} {fs : List Frame} (r : Rep h t
     rw [ShOpt.det' ho' (o' := some .b8) .b8] at hj
     exact ⟨[], st', by simp only [stepF, ev2]; rw [ite_eq_right (joinS_b8 hj), ite_eq_left hj, em]; rfl, R2⟩
   rw [ite_eq_right w3] at hs ⊢
+  by_cases w5 : w = 5
+  · rw [ite_eq_left w5] at hs ⊢; subst w5
+    obtain ⟨st', em, R2⟩ := rep_v400 R1 hnf (by
+      intro h0; refine hs ?_
+      unfold v400; repeat' split
+      · exact v5_stat _ _ _ _ _ _ _ h0
+      · exact stat0 _ (by omega)
+      · exact v5_stat _ _ _ _ _ _ _ (v5_stat _ _ _ _ _ _ _ h0)) hop hs
+    obtain ⟨y, x, rest, ev2, o', hj, ho'⟩ := two (by
+      unfold natNode at em
+      split at em
+      · unfold mkNode at em; split at em; assumption; cases em
+      split at em
+      · cases em
+      · obtain ⟨s1, e1, e2⟩ := Option.bind_eq_some_iff.mp em
+        unfold mkNode at e1; split at e1; assumption; cases e1)
+    rw [ShOpt.det' ho' (o' := some .nt) .nt] at hj
+    exact ⟨[], st', by simp only [stepF, ev2]; rw [ite_eq_right (joinS_nt hj), ite_eq_right (by rw [hj]; simp), ite_eq_left hj, em]; rfl, R2⟩
+  rw [ite_eq_right w5] at hs ⊢
   by_cases w4 : (if w = 1 then 1 else if 16385 < w then 1 else k0) = 1
   · rw [ite_eq_left w4] at hs ⊢
     by_cases w1 : w = 1

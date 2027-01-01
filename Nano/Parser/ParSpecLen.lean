@@ -32,6 +32,12 @@ theorem lenTy_all (f : Nat) :
     intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr _ _ _ na nl h; exact nl (na h)
   case L.bin =>
     intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ _ nl _; exact nl nofun
+  case L.nat =>
+    intro cx minp a ta t r nx op p b tb r' nx2 c e ty rr nxr hop hp hu hb hub hj hc hl _ nl _
+    refine nl ?_
+    rcases natNd_cases hc with ⟨h, rfl⟩ | ⟨-, rfl⟩
+    · intro as' e; injection e with e _; omega
+    · nofun
   case L.bin8 =>
     intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ nl _
     exact nl (by intro _ e; simp only [byteOp] at e; split at e <;> cases e)

@@ -4,6 +4,7 @@
 `pt_correct`: any correct nano compiler's code for the text finishes with `m input` in the output block. Its statement names no
 table, no `emitXs`, no `Ev`, no translator and no set-theory model: only Lean's `m`, the text, `NoCap` and Spec/'s definitions. -/
 import Nano.Expr.EntrySrc
+import Nano.Expr.NatUse
 import PtUser
 import PtUserTable
 open ExprSpec PtUserTable NanoMain Proven.Top Proven.Top.Alloc
@@ -60,11 +61,11 @@ theorem emits : emitXs src = .ok table := reads_ok (by decide +kernel)
 code that finishes with the value of LEAN'S OWN `m` -/
 theorem pt_correct {machine : Machine} {compile : SrcC → Option CompiledA} (H : CompileCorrect machine compile)
     (compiled : CompiledA) (input : List UInt8) (startState : machine.State) (call : Call)
-    (h : (compile (SrcC.mk src) = some compiled) ∧ (NoCap src input) ∧
+    (h : (compile (SrcC.mk src) = some compiled) ∧ (NoCap src input) ∧ (UsesNat src = true → NoBig src input) ∧
       (StartCorrect machine startState call compiled.code input) ∧ (memoryNeeded compiled input ≤ call.workLength) ∧
       ((_root_.m input).length ≤ call.outputLength)) :
     ∃ finishState, Finishes machine startState call (_root_.m input) finishState :=
-  entrySrc H emits h.1 (Nat.lt_of_le_of_lt h.2.2.1.inputSmall (by decide)) h.2.1 (ev_m input) h.2.2.1 h.2.2.2.2 h.2.2.2.1
+  entrySrc H emits h.1 (Nat.lt_of_le_of_lt h.2.2.2.1.inputSmall (by decide)) h.2.1 (noBig_of h.2.2.1) (ev_m input) h.2.2.2.1 h.2.2.2.2.2 h.2.2.2.2.1
 
 end PtProof
 #print axioms PtProof.ev_m

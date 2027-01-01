@@ -143,7 +143,10 @@ theorem pi_g32 (p u : UInt64) : PI (fun o => g32 o p u) := by
   by_cases h6 : p = 6; · subst h6; simp [em, g32, g83, bpush]
   by_cases h7 : p = 7; · subst h7; simp [em, g32, g30, g83, bpush]
   by_cases h8 : p = 8; · subst h8; simp [em, g32, g83, bpush]
-  simp [em, g32, g30, g83, bpush, bsize, h1, h2, h3, h5, h6, h7, h8]
+  by_cases h11 : p = 11; · subst h11; simp [em, g32, g87, g30, g83, bpush, bsize]
+  by_cases h12 : p = 12; · subst h12; simp [em, g32, g87, g30, g83, bpush]
+  by_cases h10 : 10 < p; · simp [em, g32, g87, g30, g83, bpush, bsize, h1, h2, h3, h11, h12, h10]
+  simp [em, g32, g30, g83, bpush, bsize, h1, h2, h3, h5, h6, h7, h8, h10]
 
 theorem u3 (n j : Nat) (h : 3 * n + j < 2 ^ 64) : (n.toUInt64 * 3 + j.toUInt64).toNat = 3 * n + j := by
   simp [Nat.toUInt64, UInt64.toNat_add, UInt64.toNat_mul]; omega
@@ -369,7 +372,7 @@ inductive CG (K : Cx) : Nat → Nat → Nat → List UInt64 → Nat → List Nat
       CGo K (d + 1) (i + 3) h (tg K.X (i + 2)).toNat c i' E →
       g14 (h + c.length).toUInt64 (bget K.T (tg K.X (i + 1))) = 1 →
       CG K d i h (c ++ [g13 1 (h + c.length).toUInt64 (bget K.T (tg K.X (i + 1)))]) i' E
-  | prim {d i h c i' E} : tg K.X i = 9 → tg K.X (i + 1) - 1 < 9 →
+  | prim {d i h c i' E} : tg K.X i = 9 → g86 (tg K.X (i + 1)) = 1 →
       CGo K (d + 1) (i + 2) h (g33 (tg K.X (i + 1))).toNat c i' E →
       CG K d i h (c ++
         em (fun o => g32 o (tg K.X (i + 1)) K.u) (h + c.length)) i' E
@@ -612,7 +615,10 @@ theorem g32_len (o : Buf) (p u : UInt64) : (g32 o p u).length ≤ o.length + 64 
     by_cases h6 : p = 6; · subst h6; simp [g32, g83, bpush]
     by_cases h7 : p = 7; · subst h7; simp [g32, g83, bpush]
     by_cases h8 : p = 8; · subst h8; simp [g32, g83, bpush]
-    simp [g32, g30, g83, bpush, bsize, h1, h2, h3, h5, h6, h7, h8]
+    by_cases h11 : p = 11; · subst h11; simp [g32, g87, g30, g83, bpush, bsize]
+    by_cases h12 : p = 12; · subst h12; simp [g32, g87, g30, g83, bpush]
+    by_cases h10 : 10 < p; · simp [g32, g87, g30, g83, bpush, bsize, h1, h2, h3, h11, h12, h10]
+    simp [g32, g30, g83, bpush, bsize, h1, h2, h3, h5, h6, h7, h8, h10]
   rw [e]; simp; omega
 
 /-- CONST -/
@@ -1860,22 +1866,22 @@ theorem g36_call (x r o k : Buf) (hc : bget x (bget r 0) = 8) :
   rw [ite_eq_right (by simp [ha]), ite_eq_right (by simp [hc, g_0]), ite_eq_right (by decide), ite_eq_right (by simp [hc]), ite_eq_right (by simp [hc]), ite_eq_right (by simp [hc]),
     ite_eq_right (by simp [hc]), ite_eq_right (by simp [hc]), ite_eq_right (by simp [hc]), ite_eq_left (by simp [hc])]
 
-theorem g36_prim (x r o k : Buf) (hc : bget x (bget r 0) = 9) (hb : bget x (bget r 0 + 1) - 1 < 9) :
+theorem g36_prim (x r o k : Buf) (hc : bget x (bget r 0) = 9) (hb : g86 (bget x (bget r 0 + 1)) = 1) :
     g36 x r o k 0 = g78 x (g15 r 0 (bget r 0 + 2)) o
         (g18 k (bget r 6) 8 (bget x (bget r 0 + 1)) 0) (bget r 6 + 1) (g33 (bget x (bget r 0 + 1))) := by
   unfold g36
   extract_lets i n c0 c z b a
   have hc : c = 8 := by simp [c, c0, i, hc]
-  have ha : (a == 0) = false := by simp [a, hc, b, i, hb, g_1]
+  have ha : (a == 0) = false := by simp [a, hc, b, i, hb]
   rw [ite_eq_right (by simp [ha]), ite_eq_right (by simp [hc, g_0]), ite_eq_right (by decide), ite_eq_right (by simp [hc]), ite_eq_right (by simp [hc]), ite_eq_right (by simp [hc]),
     ite_eq_right (by simp [hc]), ite_eq_right (by simp [hc]), ite_eq_right (by simp [hc]), ite_eq_right (by simp [hc]), ite_eq_left (by simp [hc])]
 
-theorem g36_prim_bad (x r o k : Buf) (y : UInt64) (hc : bget x (bget r 0) = 9) (hb : ¬ bget x (bget r 0 + 1) - 1 < 9) :
+theorem g36_prim_bad (x r o k : Buf) (y : UInt64) (hc : bget x (bget r 0) = 9) (hb : g86 (bget x (bget r 0 + 1)) = 0) :
     g36 x r o k y = (g16 r, (o, k)) := by
   unfold g36
   extract_lets i n c0 c z b a
   have hc : c = 8 := by simp [c, c0, i, hc]
-  have ha : (a == 0) = true := by simp [a, hc, b, i, hb, g_0]
+  have ha : (a == 0) = true := by simp [a, hc, b, i, hb]
   rw [ite_eq_left ha]
 
 theorem g37_t7 (x r o k t f : Buf) (hc : bget k ((bget r 6 - 1) * 3) = 7) :
@@ -2320,6 +2326,9 @@ theorem g33_lt (p : UInt64) : g33 p < 4 := by
   unfold g33
   repeat (first | split | decide)
 
+theorem g86_01 (p : UInt64) : g86 p = 0 ∨ g86 p = 1 := by
+  unfold g86; repeat (first | (split; exact .inr rfl) | split | exact .inl rfl)
+
 /-- PRIM -/
 theorem v_prim {K i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length) (IH : ∀ j, i < j → VS K j) (ht : tg K.X i = 9) :
     VS K i := by
@@ -2329,10 +2338,10 @@ theorem v_prim {K i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length) (IH : ∀ 
   obtain ⟨hl6, h0, h6⟩ := r6_get hI hr0 L.length.toUInt64
   have hx : bget s.x i.toUInt64 = 9 := by rw [hI.x, tg_u _ _ (by omega), ht]
   have hv1 : bget s.x (i.toUInt64 + 1) = tg K.X (i + 1) := by rw [hI.x]; exact tg_u1 _ i 1 (by omega)
-  by_cases hb' : ¬ tg K.X (i + 1) - 1 < 9
-  · rw [g36_prim_bad _ _ _ _ _ (by rw [h0]; exact hx) (by rw [h0, hv1]; exact hb')]
+  by_cases hb' : ¬ g86 (tg K.X (i + 1)) = 1
+  · rw [g36_prim_bad _ _ _ _ _ (by rw [h0]; exact hx) (by rw [h0, hv1]; exact (g86_01 _).resolve_right hb')]
     exact Reach.error (g16_err _ hl6)
-  have hb : tg K.X (i + 1) - 1 < 9 := Classical.not_not.mp hb'
+  have hb : g86 (tg K.X (i + 1)) = 1 := Classical.not_not.mp hb'
   rw [g36_prim _ _ _ _ (by rw [h0]; exact hx) (by rw [h0, hv1]; exact hb), h0, h6, hv1]
   have hq : g33 (tg K.X (i + 1)) < 251 := by
     have := g33_lt (tg K.X (i + 1)); rw [UInt64.lt_iff_toNat_lt] at this ⊢; simp at this ⊢; omega
@@ -2384,7 +2393,7 @@ theorem v_prim {K i} (hX : K.X.length < 2 ^ 31) (hi : i < K.X.length) (IH : ∀ 
 def nt (c0 : UInt64) : UInt64 := if c0 < 7 then c0 else if c0 == 7 then 999 else if c0 < 12 then c0 - 1 else 999
 def rngA (c b : UInt64) : UInt64 :=
   if c == 3 then (if b - 1 < 10 then g_1 else g_0) else if c == 4 then (if b - 1 < 4 then g_1 else g_0)
-  else if c == 8 then (if b - 1 < 9 then g_1 else g_0) else g_1
+  else if c == 8 then g86 b else g_1
 
 theorem nt_toNat (t : UInt64) : (nt t).toNat =
     if t.toNat < 7 then t.toNat else if t.toNat = 7 then 999 else if t.toNat < 12 then t.toNat - 1 else 999 := by

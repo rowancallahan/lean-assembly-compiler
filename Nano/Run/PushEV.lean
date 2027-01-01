@@ -199,6 +199,7 @@ theorem fin2_bpushK {fk : Fail} {tg p : Nat} {Inv G : St → Prop} (R : Routines
     (hk : fk ≠ .stuck) (t1 : fk = .room → tg = 1) (t6 : fk = .cap → tg = 6) (hI : InvOKH hb p Inv) (hG : ∀ s, Inv s → G s) (hC : At C q (bpushT 53 q)) :
     Fin2Cap fk tg KL C q p Inv G hb E0 (bpushFF hb) := by
   intro s2 H2 I2 z2 hR hl K2 A2 h8 hF
+  have nb : fk ≠ .big := fun e => absurd (e ▸ hF) (bpushFF_big _ _ _ _ _)
   unfold bpushFF at hF
   rcases bind_cap hF with hF | ⟨⟨n, r⟩, hbi, hF⟩
   · exact absurd hF (ofO_ne_cap hk _)
@@ -210,14 +211,14 @@ theorem fin2_bpushK {fk : Fail} {tg p : Nat} {Inv G : St → Prop} (R : Routines
   have e31 : ((link s1 (q + 7)).x 31).toNat = (s2.x 31).toNat + 8 := by rw [link_x _ _ (by decide), x31]
   -- both ends keep x0, x8, x28, x29 and the memory outside of the heap and the free stack
   have fin : ∀ s3, SStarX KL C (53, link s1 (q + 7)) (tg, s3) → (∀ i, i ≠ 1 → i ≠ 5 → i ≠ 6 → i ≠ 7 → i ≠ 10 → i ≠ 14 → i ≠ 15 → i ≠ 30 → i ≠ 31 → s3.x i = (link s1 (q + 7)).x i) →
-      (∀ y, y < hb ∨ (s2.x 31).toNat ≤ y → s3.m y = (link s1 (q + 7)).m y) → ∃ s3, SStarX KL C (q, s2) (tg, s3) ∧ G s3 ∧ s3.x 0 = 0 := fun s3 r3 x3 m3 => by
+      (∀ y, y < hb ∨ (s2.x 31).toNat ≤ y → s3.m y = (link s1 (q + 7)).m y) → ∃ s3, SStarX KL C (q, s2) (tg, s3) ∧ G s3 ∧ Z0 fk s3 := fun s3 r3 x3 m3 => by
     have r4 := r1.trans (j1.trans r3)
     have x : ∀ i, i ≠ 1 → i ≠ 5 → i ≠ 6 → i ≠ 7 → i ≠ 10 → i ≠ 14 → i ≠ 15 → i ≠ 30 → i ≠ 31 → s3.x i = s2.x i := fun i i1 i5 i6 i7 i10 i14 i15 i30 i31 => by
       rw [x3 i i1 i5 i6 i7 i10 i14 i15 i30 i31, link_x _ _ i1, xr i i5 i6 i7 i14 i31]
     refine ⟨s3, r4, hG _ (hI s2 s3 I2 (x 8 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
       (x 28 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
       (x 29 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)) r4.star.b r4.star.w fun y hy => ?_),
-      (x 0 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans z2⟩
+      (x 0 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans z2, fun e => absurd e nb⟩
     rw [m3 y (by omega), link_m, m1]
   split at hF
   · rename_i hrm; cases hF
@@ -227,6 +228,7 @@ theorem fin2_bpushK {fk : Fail} {tg p : Nat} {Inv G : St → Prop} (R : Routines
     have hF := map_cap hF
     cases fk with
     | stuck => exact absurd rfl hk
+    | big => exact absurd rfl nb
     | cap =>
       exfalso; unfold growF at hF
       rcases bind_cap hF with hF | ⟨i, -, hF⟩

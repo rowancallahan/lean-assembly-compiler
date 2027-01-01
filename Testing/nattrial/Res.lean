@@ -45,7 +45,8 @@ theorem PEv.litN {env ls k i} : PEv P env (apps (.c "OfNat.ofNat" ls) [.c "Nat" 
 /-- the values of an operator's term -/
 theorem bin_inv {env n ls t1 t2 t3 i a b r} (hP : NamesOK P) (hn : n ∈ binNames)
     (h2 : Cap.Ev P env (apps (.c n ls) [t1, t2, t3, i, a, b]) r) :
-    ∃ x y z, (Cap.Ev P env a (.w x)) ∧ (Cap.Ev P env b (.w y)) ∧ (binV n x y = some z) ∧ (r = .w z) := by
+    (∃ x y z, (Cap.Ev P env a (.w x)) ∧ (Cap.Ev P env b (.w y)) ∧ (binV n x y = some z) ∧ (r = .w z)) ∨
+    (∃ x y z, (Cap.Ev P env a (.n x)) ∧ (Cap.Ev P env b (.n y)) ∧ (binNV n x y = some z) ∧ (r = .n z)) := by
   generalize e : apps (.c n ls) [t1, t2, t3, i, a, b] = y at h2
   cases h2 <;> (try spk)
   all_goals first
@@ -54,18 +55,27 @@ theorem bin_inv {env n ls t1 t2 t3 i a b r} (hP : NamesOK P) (hn : n ∈ binName
     | (rename_i hz' ha' hb'
        obtain ⟨hn, -, e2⟩ := capps_eq e; subst hn; simp only [List.cons.injEq, and_true] at e2
        obtain ⟨-, -, -, -, rfl, rfl⟩ := e2
-       exact ⟨_, _, _, ha', hb', hz', rfl⟩)
+       first | exact .inl ⟨_, _, _, ha', hb', hz', rfl⟩ | exact .inr ⟨_, _, _, ha', hb', hz', rfl⟩)
     | (have hn' := (capps_eq e).1; subst hn'; exact absurd hn (by decide))
 
-/-- the general rule for an operator: from what the operands' word values are -/
+/-- the general rule for an operator: from what the operands' values are, words or `Nat`s -/
 theorem PEv.bin' {env n ls t1 t2 t3 i a b r} (hn : n ∈ binNames)
-    (h : NamesOK P → ∀ x y z, Cap.Ev P env a (.w x) → Cap.Ev P env b (.w y) → binV n x y = some z → V.w z = r) :
+    (h : NamesOK P → ∀ x y z, Cap.Ev P env a (.w x) → Cap.Ev P env b (.w y) → binV n x y = some z → V.w z = r)
+    (h' : NamesOK P → ∀ x y z, Cap.Ev P env a (.n x) → Cap.Ev P env b (.n y) → binNV n x y = some z → V.n z = r) :
     PEv P env (apps (.c n ls) [t1, t2, t3, i, a, b]) r := fun hP r' h2 => by
-  obtain ⟨x, y, z, ha, hb, hz, rfl⟩ := bin_inv hP hn h2; exact h hP x y z ha hb hz
+  rcases bin_inv hP hn h2 with ⟨x, y, z, ha, hb, hz, rfl⟩ | ⟨x, y, z, ha, hb, hz, rfl⟩
+  · exact h hP x y z ha hb hz
+  · exact h' hP x y z ha hb hz
 
 theorem PEv.bin {env n ls t1 t2 t3 i a b x y z} (hz : binV n x y = some z) (ha : PEv P env a (.w x)) (hb : PEv P env b (.w y)) :
     PEv P env (apps (.c n ls) [t1, t2, t3, i, a, b]) (.w z) :=
-  .bin' (binV_name hz) fun hP _ _ _ ha' hb' hz' => by
+  .bin' (binV_name hz) (fun hP _ _ _ ha' hb' hz' => by
+    cases ha hP _ ha'; cases hb hP _ hb'; rw [hz] at hz'; cases hz'; rfl) fun hP _ _ _ ha' _ _ => by cases ha hP _ ha'
+
+/-- the same between two `Nat`s -/
+theorem PEv.binN {env n ls t1 t2 t3 i a b x y z} (hz : binNV n x y = some z) (ha : PEv P env a (.n x)) (hb : PEv P env b (.n y)) :
+    PEv P env (apps (.c n ls) [t1, t2, t3, i, a, b]) (.n z) :=
+  .bin' (binNV_name hz) (fun hP _ _ _ ha' _ _ => by cases ha hP _ ha') fun hP _ _ _ ha' hb' hz' => by
     cases ha hP _ ha'; cases hb hP _ hb'; rw [hz] at hz'; cases hz'; rfl
 
 /-- `if`: from what each arm's value is -/
@@ -146,7 +156,7 @@ theorem PEv.prim' {env n as r} (hn : n ∈ primNames)
     | (have hn' := (capps_eq e).1; subst hn'
        exact (not_def hP (by assumption) (primNames_frag hn)).elim)
     | (have hn' := (capps_eq e).1; subst hn'
-       exact (bin_prim (binV_name (by assumption)) hn).elim)
+       exact (bin_prim (by first | exact binV_name (by assumption) | exact binNV_name (by assumption)) hn).elim)
     | (have hn' := (capps_eq e).1; subst hn'; exact absurd hn (by simp [primNames]))
     | (have h := congrArg spine e; simp at h; obtain ⟨⟨hn', -⟩, -⟩ := h; subst hn'
        exact absurd hn (by simp [primNames]))
@@ -190,7 +200,7 @@ theorem PEv.call' {env n as body r} (hl : P.lookup n = some body)
     | (have hn := (capps_eq e).1; subst hn
        exact (not_def hP hl (primNames_frag (prim_name (by assumption)))).elim)
     | (have hn := (capps_eq e).1; subst hn
-       exact (not_def hP hl (binNames_frag (binV_name (by assumption)))).elim)
+       exact (not_def hP hl (binNames_frag (by first | exact binV_name (by assumption) | exact binNV_name (by assumption)))).elim)
     | (have hn := (capps_eq e).1; subst hn
        exact (not_def hP hl (by simp [fragNames, binNames, primNames])).elim)
     | (have h := congrArg spine e; simp at h; obtain ⟨⟨hn, -⟩, -⟩ := h; subst hn

@@ -146,7 +146,8 @@ def emitConsts : List String :=
    "instLinearOrderPackageUInt64", "instBEqOfDecidableEq", "instDecidableEqNat",
    "instDecidableEqUInt64", "ite", "Eq", "Bool", "Bool.true", "instDecidableEqBool", "LT.lt", "instLTNat",
    "instLTUInt64", "Nat.decLt", "UInt64.decLt", "Prod.casesOn", "Prod.mk", "List.nil", "bnew", "Nat.casesOn",
-   "len'", "rd", "len", "put", "bsize", "bget", "bset", "bpush"]
+   "len'", "rd", "len", "put", "bsize", "bget", "bset", "bpush",
+   "instAddNat", "instSubNat", "instMulNat", "Nat.instDiv", "Nat.instMod"]
 
 theorem nmOk_emitConsts : ∀ c ∈ emitConsts, nmOk c = true := by
   decide +kernel

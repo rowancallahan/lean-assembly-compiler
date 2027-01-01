@@ -58,21 +58,14 @@ theorem cgV_prim (hS : SK S K) (pn : Nat) (as : List Nd) (IAS : CGL S K as) :
   obtain ⟨ca, hr, hl, rfl⟩ := inv_prim hc t0
   rw [t1, ← nl] at hl
   rw [t1] at hr ⊢
-  have r19 : 1 ≤ pn ∧ pn ≤ 9 := by
-    have q := hr; rw [UInt64.lt_iff_toNat_lt] at q
-    by_cases z : pn = 0
-    · subst z; exact absurd q (by decide)
-    · rw [UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le, toU_lt pn npn]; simp; omega),
-        toU_lt pn npn] at q
-      simp at q; omega
   simp only [List.length_append] at hh
   rw [em_of (B := 2 ^ 32 - 50) (t := fun q => primT S pn q)
-    (fun o ho => g32_prim S _ pn r19.1 r19.2 o (by omega)) (by omega)]
+    (fun o ho => g32_prim S _ pn (by omega) hr o (by omega)) (by omega)]
   obtain ⟨e1, m, eE, oL⟩ := IAS (d + 1) (i + 2) h as.length ca i' E na rfl sa2 hl (by omega)
     (by simp at hh; omega)
   have e0 := eE (by omega); subst e0
   have lA : ca.length = lnL S as := by rw [m.len, tmL_len]
-  refine ⟨by simp only [e1, Nd.ser, List.length_cons]; omega, ?_, fun _ => rfl, by omega, oL⟩
+  refine ⟨by simp only [e1, Nd.ser, List.length_cons]; omega, ?_, fun _ => rfl, (by have := g86_cases (p := pn) (by omega) hr; omega), oL⟩
   simp only [tm, tmL_def]
   have mi := Mt.app (m.retarget (h + (ca ++ (primT S pn (h + ca.length)).map encG).length))
     (Mt.plain (primT S pn (h + lnL S as)) (h + (tmL S as h).length) (h + (ca ++ (primT S pn (h + ca.length)).map encG).length))

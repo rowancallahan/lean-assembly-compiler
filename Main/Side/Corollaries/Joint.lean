@@ -33,6 +33,7 @@ theorem joint_gen (V : Type w) [SetTheory V] {machine : Machine} {compile : SrcC
     ∃ M : Model V env, CvalParams M ∧
       ∀ (compiled : CompiledA) (inp v : List UInt8) (startState : machine.State) (call : Call),
         compile ⟨decText e⟩ = some compiled → inp.length < 2 ^ 64 → NoCap (decText e) inp →
+        (UsesNat (decText e) = true → NoBig (decText e) inp) →
         Ev (progOf e) [.l inp] mainX (.l v) →
         StartCorrect machine startState call compiled.code inp → v.length ≤ call.outputLength →
         memoryNeeded compiled inp ≤ call.workLength →
@@ -40,8 +41,8 @@ theorem joint_gen (V : Type w) [SetTheory V] {machine : Machine} {compile : SrcC
           readMemory (machine.observe finishState) call.outputAddress v.length = some v) ∧
         DenotesMain M inp v := by
   obtain ⟨M, hP, hden⟩ := Gen.general_gen_frag V e accepted hok
-  exact ⟨M, hP, fun compiled inp v s call hc hin hcap hev hst hfit hmem =>
-    ⟨entryD H hchk hc hin hcap hev hst hfit hmem, fun φ ρ => hden inp v hev φ ρ⟩⟩
+  exact ⟨M, hP, fun compiled inp v s call hc hin hcap hbig hev hst hfit hmem =>
+    ⟨entryD H hchk hc hin hcap (noBig_of hbig) hev hst hfit hmem, fun φ ρ => hden inp v hev φ ρ⟩⟩
 
 /-- **joint theorem**, with a loader contract (the DeepMind ARM back-end's form) -/
 theorem joint_gen_loaded (V : Type w) [SetTheory V] {machine : Machine} {Xp Wp : machine.State → Nat → Prop}
@@ -52,6 +53,7 @@ theorem joint_gen_loaded (V : Type w) [SetTheory V] {machine : Machine} {Xp Wp :
     ∃ M : Model V env, CvalParams M ∧
       ∀ (compiled : CompiledA) (inp v : List UInt8) (startState : machine.State) (call : Call),
         compile ⟨decText e⟩ = some compiled → inp.length < 2 ^ 64 → NoCap (decText e) inp →
+        (UsesNat (decText e) = true → NoBig (decText e) inp) →
         Ev (progOf e) [.l inp] mainX (.l v) →
         StartCorrect machine startState call compiled.code inp → LoaderMaps Xp Wp startState call compiled.code →
         v.length ≤ call.outputLength → memoryNeeded compiled inp ≤ call.workLength →
@@ -59,8 +61,8 @@ theorem joint_gen_loaded (V : Type w) [SetTheory V] {machine : Machine} {Xp Wp :
           readMemory (machine.observe finishState) call.outputAddress v.length = some v) ∧
         DenotesMain M inp v := by
   obtain ⟨M, hP, hden⟩ := Gen.general_gen_frag V e accepted hok
-  exact ⟨M, hP, fun compiled inp v s call hc hin hcap hev hst hload hfit hmem =>
-    ⟨entryD_loaded H hchk hc hin hcap hev hst hload hfit hmem, fun φ ρ => hden inp v hev φ ρ⟩⟩
+  exact ⟨M, hP, fun compiled inp v s call hc hin hcap hbig hev hst hload hfit hmem =>
+    ⟨entryD_loaded H hchk hc hin hcap (noBig_of hbig) hev hst hload hfit hmem, fun φ ρ => hden inp v hev φ ρ⟩⟩
 
 /-- **joint theorem, checker-free per program** (machine-generic): con-leche runs ONCE, on the fixed prelude `pre`
 (`accPre`, with the prelude-only check `PreOk pre`); the program takes the program-only check `ProgCk` (reads no
@@ -76,6 +78,7 @@ theorem joint_close (V : Type w) [SetTheory V] {machine : Machine} {compile : Sr
         Denotes M.cval (Close.envClose envPre kf e) φ ρ (tr (Gen.genDef d.1 d.2.1 d.2.2).1.val) (M.cval (trName d.1) φ)) ∧
       ∀ (compiled : CompiledA) (inp v : List UInt8) (startState : machine.State) (call : Call),
         compile ⟨decText e⟩ = some compiled → inp.length < 2 ^ 64 → NoCap (decText e) inp →
+        (UsesNat (decText e) = true → NoBig (decText e) inp) →
         Ev (progOf e) [.l inp] mainX (.l v) →
         StartCorrect machine startState call compiled.code inp → v.length ≤ call.outputLength →
         memoryNeeded compiled inp ≤ call.workLength →
@@ -83,7 +86,7 @@ theorem joint_close (V : Type w) [SetTheory V] {machine : Machine} {compile : Sr
           readMemory (machine.observe finishState) call.outputAddress v.length = some v) ∧
         DenotesMain M inp v := by
   obtain ⟨M, hP, hδ, hden, -⟩ := Close.close_frag V e accPre hpreOk hok
-  exact ⟨M, hP, hδ, fun compiled inp v s call hc hin hcap hev hst hfit hmem =>
-    ⟨entryD H hchk hc hin hcap hev hst hfit hmem, fun φ ρ => hden inp v hev φ ρ⟩⟩
+  exact ⟨M, hP, hδ, fun compiled inp v s call hc hin hcap hbig hev hst hfit hmem =>
+    ⟨entryD H hchk hc hin hcap (noBig_of hbig) hev hst hfit hmem, fun φ ρ => hden inp v hev φ ρ⟩⟩
 
 end Joint

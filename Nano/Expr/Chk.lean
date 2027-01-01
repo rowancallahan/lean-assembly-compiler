@@ -91,23 +91,23 @@ has the value `.l v` and the meaning does not stop at the capacity, the code com
 theorem entryD {machine : Machine} {compile : SrcC → Option CompiledA} (H : CompileCorrect machine compile)
     {e : List (String × X × X)} (hchk : chkD e = true) {compiled : CompiledA} {inp v : List UInt8}
     {startState : machine.State} {call : Call} (hcomp : compile ⟨decText e⟩ = some compiled)
-    (hin : inp.length < 2 ^ 64) (hc : NoCap (decText e) inp) (hev : Ev (progOf e) [.l inp] mainX (.l v))
+    (hin : inp.length < 2 ^ 64) (hc : NoCap (decText e) inp) (hb : NoBig (decText e) inp) (hev : Ev (progOf e) [.l inp] mainX (.l v))
     (hstart : StartCorrect machine startState call compiled.code inp) (hfit : v.length ≤ call.outputLength)
     (henough : memoryNeeded compiled inp ≤ call.workLength) :
     ∃ finishState, RunsTo machine call.returnAddress startState finishState ∧
       readMemory (machine.observe finishState) call.outputAddress v.length = some v :=
-  entry_correct H e _ compiled inp v startState call (chk_sound hchk) hcomp hin hc hev hstart hfit henough
+  entry_correct H e _ compiled inp v startState call (chk_sound hchk) hcomp hin hc hb hev hstart hfit henough
 
 theorem entryD_loaded {machine : Machine} {Xp Wp : machine.State → Nat → Prop} {compile : SrcC → Option CompiledA}
     (H : CompileCorrectLoaded machine Xp Wp compile)
     {e : List (String × X × X)} (hchk : chkD e = true) {compiled : CompiledA} {inp v : List UInt8}
     {startState : machine.State} {call : Call} (hcomp : compile ⟨decText e⟩ = some compiled)
-    (hin : inp.length < 2 ^ 64) (hc : NoCap (decText e) inp) (hev : Ev (progOf e) [.l inp] mainX (.l v))
+    (hin : inp.length < 2 ^ 64) (hc : NoCap (decText e) inp) (hb : NoBig (decText e) inp) (hev : Ev (progOf e) [.l inp] mainX (.l v))
     (hstart : StartCorrect machine startState call compiled.code inp)
     (hload : LoaderMaps Xp Wp startState call compiled.code) (hfit : v.length ≤ call.outputLength)
     (henough : memoryNeeded compiled inp ≤ call.workLength) :
     ∃ finishState, RunsTo machine call.returnAddress startState finishState ∧
       readMemory (machine.observe finishState) call.outputAddress v.length = some v :=
-  entry_correct_loaded H e _ compiled inp v startState call (chk_sound hchk) hcomp hin hc hev hstart hload hfit henough
+  entry_correct_loaded H e _ compiled inp v startState call (chk_sound hchk) hcomp hin hc hb hev hstart hload hfit henough
 
 end ExprSpec

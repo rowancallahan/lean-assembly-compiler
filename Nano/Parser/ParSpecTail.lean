@@ -14,9 +14,10 @@ theorem pLoop_noop {f cx m a ta ts nx res} (hts : ∀ t r', ts = .k t :: r' → 
     (h : pLoop f cx m a ta ts nx = some res) : res = (a, ta, ts, nx) := by
   have key : HL (fun _ _ _ a ta ts nx e ty r nx' =>
       (∀ t r', ts = .k t :: r' → opInfo t = none) → (e, ty, r, nx') = (a, ta, ts, nx)) f := by
-    refine pLoop_induct (fun _ => { ret := ?_, bin := ?_, bin8 := ?_ }) f
+    refine pLoop_induct (fun _ => { ret := ?_, bin := ?_, bin8 := ?_, nat := ?_ }) f
     · intros; rfl
     · intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr hop _ _ _ _ _ _ _ hts; rw [hts t _ rfl] at hop; cases hop
+    · intro cx minp a ta t r nx op p b tb r' nx2 c e ty rr nxr hop _ _ _ _ _ _ _ _ _ hts; rw [hts t _ rfl] at hop; cases hop
     · intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr hop _ _ _ _ _ _ hts; exact absurd hop (by rw [hts t _ rfl]; simp)
   exact key _ _ _ _ _ _ _ _ _ _ h hts
 
@@ -209,6 +210,8 @@ theorem nobot_all (f : Nat) :
     intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr _ _ _ na nl h; exact nl (na h)
   case L.bin =>
     intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ _ nl _; exact nl (by simp)
+  case L.nat =>
+    intro cx minp a ta t r nx op p b tb r' nx2 c e ty rr nxr _ _ _ _ _ _ _ _ _ nl _; exact nl (by simp)
   case L.bin8 =>
     intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ nl _; exact nl (by simp)
   case A.mark => intro cx tl t r nx a ta r1 nx1 e ty _ _ hm _ _; rcases mark_s hm with rfl | rfl <;> simp
@@ -239,6 +242,10 @@ theorem notail_all (f : Nat) :
     | (intros; simp_all [Nd.tailCont]; done)
     | (intros; unfold bltNd; (repeat' split) <;> rfl)
     | skip
+  case L.nat =>
+    intro cx minp a ta t r nx op p b tb r' nx2 c e ty rr nxr hop hp hu hb hub hj hc hl _ nl _
+    refine nl ?_
+    rcases natNd_cases hc with ⟨-, rfl⟩ | ⟨-, rfl⟩ <;> rfl
   case L.bin8 => intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ nl _; exact nl (by unfold byteOp; simp only; split <;> rfl)
   case A.mark =>
     intro cx tl t r nx a ta r1 nx1 e ty _ _ hm _ _
@@ -266,7 +273,14 @@ def Nd.SP (dl : Nat) : Nd → Prop
   | .ite _ _ _ t e => t.SP dl ∧ e.SP dl
   | .letE _ _ _ b => b.SP dl
   | .pair (a :: _ :: _) => a.SP dl
+  | .pair [.bin op a _] => op = 9 ∨ op = 10 → a.SP dl     -- `/ %` and `+ - *` on Nats: the left operand, as for `.bin`
+  | .prim p (a :: _) => 10 < p → a.SP dl
   | _ => True
+
+theorem prim_SP {p : Nat} (h : p ≤ 10) (as : List Nd) (d : Nat) : (Nd.prim p as).SP d := by
+  cases as with
+  | nil => trivial
+  | cons a l => exact fun g => absurd g (by omega)
 
 theorem Ty.R_refl (x : Ty) : Ty.R x x := Or.inl rfl
 
@@ -342,6 +356,11 @@ theorem up_all (f : Nat) :
       rw [pBin_true_noop ha' hts]; exact ⟨a', ta', pLoop_noop_ex hts hl a' ta', R1⟩
   case L.bin =>
     intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ _ nl hsp; simpa [Nd.SP] using nl hsp
+  case L.nat =>
+    intro cx minp a ta t r nx op p b tb r' nx2 c e ty rr nxr hop hp hu hb hub hj hc hl _ nl hsp
+    rcases natNd_cases hc with ⟨h, rfl⟩ | ⟨h, rfl⟩
+    · exact nl hsp (by omega)
+    · exact nl hsp h
   case A.atom =>
     intro cx tl ts nx e ty r nx' _ hft nt htl hsp; rw [hft]; exact nt htl hsp
   case A.self =>
