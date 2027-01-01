@@ -318,7 +318,8 @@ theorem retS_returns {s : St} {back a0 m'} (h : back = xval s.regs 1)
         cases a0 with
         | none => simp [hr]
         | some v => simp [xset_there _ _ _ _ hr]
-      bytes := there }
+      bytes := there
+      hidden := ⟨rfl, rfl, rfl, rfl⟩ }
 
 /-- copy512: it ends at `ra`, having copied 512 bytes from `src` to `dst`; no other byte changed,
 and no register but t0, t1, a0, a1 -/

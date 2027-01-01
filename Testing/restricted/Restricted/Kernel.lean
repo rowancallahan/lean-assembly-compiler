@@ -34,6 +34,12 @@ def Present (s : St) (a b : Nat) : Prop := ∀ i : Nat, a ≤ i → i < b → (s
 def SameOutside (s s' : St) (areas : List (Nat × Nat)) : Prop :=
   ∀ a, (∀ r ∈ areas, a < r.1 ∨ r.2 ≤ a) → s'.mem[a]? = s.mem[a]?
 
+/-- the model's own bookkeeping, neither register nor memory: choice source, memory tags, cycle
+counter, printed debug text -/
+def SameHidden (s s' : St) : Prop :=
+  s'.choiceState = s.choiceState ∧ s'.tags = s.tags ∧ s'.cycleCount = s.cycleCount ∧
+    s'.sailOutput = s.sailOutput
+
 /-- a call that returns as the calling convention says: to `ra`, with sp, gp, tp, s0..s11 and all
 registers that are not x registers as before (but pc, nextPC and the count of instructions) -/
 structure Returns (s s' : St) : Prop where
@@ -46,6 +52,7 @@ structure Returns (s s' : St) : Prop where
   there : ∀ r, s.regs.contains r = true → s'.regs.contains r = true
   /-- no byte of memory goes away -/
   bytes : ∀ a : Nat, (s.mem[a]?).isSome = true → (s'.mem[a]?).isSome = true
+  hidden : SameHidden s s'
 
 /- The three contracts of the drivers. ASSUMED. -/
 
@@ -59,6 +66,7 @@ structure InitDoes (I : Image) (blocks : UInt64) (x y : Mc) : Prop where
     y.s.regs.get? r = x.s.regs.get? r
   there : ∀ r, x.s.regs.contains r = true → y.s.regs.contains r = true
   bytes : ∀ a : Nat, (x.s.mem[a]?).isSome = true → (y.s.mem[a]?).isSome = true
+  hidden : SameHidden x.s y.s
   blocks : (reg y.s 27).toNat = blocks.toNat
   mem : SameOutside x.s y.s [(I.queue.toNat, I.queueEnd.toNat)]
   rest : y.disk = x.disk ∧ y.out = x.out ∧ y.round = x.round
