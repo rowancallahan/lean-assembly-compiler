@@ -36,4 +36,4 @@ No statement of nano, `Spec/` or the Sail model is changed. `Joint.nano_theorem`
 ## Not covered
 
 * The drivers' contracts (`InitDoes`, `IoDoes`, `PutDoes`) are still assumed.
-* The clock in Machine mode: separate piece, not started.
+* The clock in Machine mode: not done, see `CLOCK_PLAN.md`.
