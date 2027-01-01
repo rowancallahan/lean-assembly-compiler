@@ -33,6 +33,9 @@ inductive Act where
   | x
   | first
   | list
+  | next
+  | nextMore
+  | firstDel
   | app (t : List UInt8)
   | ins (t : List UInt8)
   | chg (t : List UInt8)
@@ -140,7 +143,7 @@ def endAt (l : List UInt8) : Option (List UInt8) := match skipBlank l with
 /-- the commands without arguments; `q` takes no range -/
 def actOf (c : UInt8) (range : Bool) : Option Act :=
   if c = 100 then some .d else if c = 112 then some .p else if c = 61 then some .eq else if c = 104 then some .h else if c = 72 then some .hMore else
-  if c = 103 then some .g else if c = 71 then some .gMore else if c = 120 then some .x else if c = 80 then some .first else if c = 108 then some .list else if c = 113 ∧ !range then some .q else none
+  if c = 103 then some .g else if c = 71 then some .gMore else if c = 120 then some .x else if c = 80 then some .first else if c = 108 then some .list else if c = 110 then some .next else if c = 78 then some .nextMore else if c = 68 then some .firstDel else if c = 113 ∧ !range then some .q else none
 /-- the text of `i` and `c`, and what is behind it: it ends at a newline that has no backslash before it; a backslash is dropped and the character behind it taken as it is -/
 def textAt : List UInt8 → Option (List UInt8 × List UInt8)
   | [] => some ([], [])
@@ -269,6 +272,10 @@ inductive End where
   | d
   | q
   | long
+  /-- `n` (`more`: `N`): the next line is wanted; `rest` commands of the script are left -/
+  | next (more : Bool) (rest : Nat)
+  /-- `D`: the script starts again, without a new line -/
+  | again
 /-- no line may get as long as this -/
 def tooLong : Nat := 2 ^ 38
 /-- a byte as `l` writes it: the escapes of XBD File Format Notation, and `\n`; other bytes that do not print as three octal digits -/
@@ -299,6 +306,9 @@ def runLine (n : Nat) (last nl : Bool) : Nat → List (Cmd × Range) → List UI
     | .g => go o.hold o
     | .gMore => if tooLong ≤ (w ++ 10 :: o.hold).length then ((c, r) :: cs, w, o, .long) else go (w ++ 10 :: o.hold) o
     | .x => go o.hold { o with hold := w }
+    | .next => ((c, r) :: cs, w, o, .next false cs.length)
+    | .nextMore => ((c, r) :: cs, w, o, .next true cs.length)
+    | .firstDel => if 10 ∈ w then ((c, r) :: cs, (w.dropWhile (· ≠ 10)).drop 1, o, .again) else ((c, r) :: cs, w, o, .d)
     | .list => go w (o.add (listing 0 w) true)
     | .first => go w (o.add (w.takeWhile (· ≠ 10)) (decide (10 ∈ w) || nl))
     | .app t => if tooLong ≤ (o.waiting ++ t ++ [10]).length then ((c, r) :: cs, w, o, .long) else go w { o with waiting := o.waiting ++ t ++ [10] }
@@ -306,16 +316,29 @@ def runLine (n : Nat) (last nl : Bool) : Nat → List (Cmd × Range) → List UI
     | .chg t => ((c, r) :: cs, w, if c.b.isSome ∧ c.neg = false ∧ r = .inside ∧ (c.b.any Addr.isLast && last) = false then o else o.add t true, .d)
     | .s s => if tooLong ≤ (s.apply w).1.length then ((c, r) :: cs, w, o, .long) else
       go (s.apply w).1 (if (s.apply w).2 && s.show' then o.add (s.apply w).1 nl else o)
-/-- all lines, from number `n` on; `ended`: the last one has a newline. Status 4: a line got too long -/
-def run (quiet ended : Bool) : List (Cmd × Range) → Nat → List (List UInt8) → Out → UInt8 × List UInt8
-  | _, _, [], o => (0, o.o)
-  | cs, n, w :: ws, o =>
-    let nl := !ws.isEmpty || ended
-    match runLine n ws.isEmpty nl 0 cs w o with
-    | (cs, w, o, .on) => run quiet ended cs (n + 1) ws (if quiet then o else o.add w nl).flush
-    | (cs, _, o, .d) => run quiet ended cs (n + 1) ws o.flush
-    | (_, w, o, .q) => (0, (if quiet then o else o.add w nl).flush.close)
-    | (_, _, o, .long) => (4, o.o)
+/-- The line under work is `w`, its number `n`, and the lines `ws` follow it; the first `skip` commands are done. `ended`: the last line of the input has a newline; `d`: how often `D` may still start again.
+POSIX: `n` writes the line unless `-n`, and `N` adds the next one behind a newline. Without a next line both leave: `n` writes the line as at the end, `N` does not (GNU does). Status 4: a line got too long, or `D` went on too long -/
+def run (quiet ended : Bool) (d skip : Nat) (cs : List (Cmd × Range)) (n : Nat) (w : List UInt8) (ws : List (List UInt8)) (o : Out) : UInt8 × List UInt8 :=
+  let nl := !ws.isEmpty || ended
+  let shown := fun (w : List UInt8) (o : Out) => if quiet then o else o.add w nl
+  match runLine n ws.isEmpty nl skip cs w o with
+  | (cs, w, o, .on) => (match ws with
+    | [] => (0, (shown w o).flush.o)
+    | x :: r => run quiet ended d 0 cs (n + 1) x r (shown w o).flush)
+  | (cs, _, o, .d) => (match ws with
+    | [] => (0, o.flush.o)
+    | x :: r => run quiet ended d 0 cs (n + 1) x r o.flush)
+  | (_, w, o, .q) => (0, (shown w o).flush.close)
+  | (_, _, o, .long) => (4, o.o)
+  | (cs, w, o, .next more rest) => (match ws with
+    | [] => (0, (if more then o else shown w o).flush.o)
+    | x :: r => if more then
+        (if tooLong ≤ (w ++ 10 :: x).length then (4, o.flush.o) else run quiet ended d (cs.length - rest) cs (n + 1) (w ++ 10 :: x) r o.flush)
+      else run quiet ended d (cs.length - rest) cs (n + 1) x r (shown w o).flush)
+  | (cs, w, o, .again) => (match d with
+    | 0 => (4, o.o)
+    | d + 1 => run quiet ended d 0 cs n w ws o)
+termination_by ws.length + d
 def sedOptions (args : List (List UInt8)) := options [69, 110, 114, 115] [101] [] args
 /-- the scripts: those behind -e, or the first operand -/
 def scriptsOf (l : List (UInt8 × List UInt8)) (ops : List (List UInt8)) : Option (List (List UInt8)) :=
@@ -331,4 +354,6 @@ def spec (args files : List (List UInt8)) (_inp : List UInt8) : UInt8 × List UI
   | some (l, ops) => match (scriptsOf l ops).bind (readScripts (if has 69 l || has 114 l then .extended else .basic)) with
     | none => (1, [])
     | some cs => if 65536 < (cs.map Cmd.room).sum + 4 then (1, []) else
-      run (has 110 l || quietLine ((scriptsOf l ops).getD [])) (files.flatten.getLast? = some 10) (cs.map (·, .before)) 1 (files.flatMap lines) ⟨[], false, [], []⟩
+      match files.flatMap lines with
+      | [] => (0, [])
+      | w :: ws => run (has 110 l || quietLine ((scriptsOf l ops).getD [])) (files.flatten.getLast? = some 10) (2 ^ 32) 0 (cs.map (·, .before)) 1 w ws ⟨[], false, [], []⟩

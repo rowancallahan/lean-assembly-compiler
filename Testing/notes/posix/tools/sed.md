@@ -9,7 +9,7 @@ Theorem: `sed_correct`. Page read up to APPLICATION USAGE; XBD 9 read; see `REGE
 - OPEN a text, or `{ }`, that goes on in the next `-e`. `sed -e 'a\' -e x`. waits for nano (LIMITS.md, "One list, not two")
 - DONE `h H g G x`; `#` comments; `#n` on the first line of the first script. `sed_correct`
 - DONE `P`. `sed_correct`
-- OPEN `n N D`. `sed 'N;P;D'`. middle
+- DONE `n N D`. `N` on the last line quits without writing the pattern space, as the text says (GNU writes it). After `D` nothing is read, so text of `a` waits until a line is read or the script quits (GNU writes it at the restart); a range ending at `$` is judged again at the restart (GNU differs in one such case). A run that `D` starts again more than 2^32 times ends with status 4. `sed_correct`
 - OPEN `: b t`. `sed ':a;b'`. middle
 - OPEN `y/a/b/`. small
 - DONE `l`, folded at 69 characters and a backslash (GNU the same; the width is not set by POSIX). `sed_correct`

@@ -1,5 +1,20 @@
 -- uses: SedRun
 /-! ### `#n` -/
+/-- no line is longer than the text -/
+theorem lines_short (l : List UInt8) : ∀ w ∈ lines l, w.length ≤ l.length := by
+  have : ∀ (a l : List UInt8), ∀ w ∈ linesOf a l, w.length ≤ a.length + l.length := by
+    intro a l
+    induction l generalizing a with
+    | nil => intro w hw; cases a <;> simp [linesOf] at hw <;> subst hw <;> simp
+    | cons c l ih =>
+      intro w hw
+      rw [linesOf] at hw
+      split at hw
+      · rcases List.mem_cons.1 hw with rfl | hw
+        · simp
+        · have := ih [] w hw; simp at this ⊢; omega
+      · have := ih _ w hw; simp at this ⊢; omega
+  intro w hw; simpa using this [] l w hw
 theorem hashN_eq {x p j a} (h : At x j p a) (ts : List (List UInt8)) : hashN x p = oneIf (quietLine (a :: ts)) := by
   have w : ∀ (a : List UInt8) (p : UInt64), At x j p a → (match a with
       | [] => rd x p = 0
@@ -104,13 +119,17 @@ theorem sed_correct (args fs : List (List UInt8)) (h : Fine args fs []) : m (blo
     have finish : ∀ (y : Table) (Q : Bool) (r : Option (List Cmd)), (match r with
         | none => y.i = 0
         | some cs => y.i = 0 ∧ 65536 < (cs.map Cmd.room).sum + 4 ∨ y.i ≠ 0 ∧ y.b.length ≤ 2 ^ 57 ∧ y.t.length ≤ 2 ^ 49 ∧ Known' x y.b y.t cs) →
-        (if (y.i == 0 || decide (65536 < bsize y.b + 4)) = true then put [] 1 else go (len' x) x (oneIf Q) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) 1 0 0 (dup 65536 0 (bsize y.b) y.b) y.t bnew bnew bnew [] bnew) =
+        (if (y.i == 0 || decide (65536 < bsize y.b + 4)) = true then put [] 1 else go 1125899906842624 x (oneIf Q) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) 1 0 0 (dup 65536 0 (bsize y.b) y.b) y.t bnew bnew bnew [] bnew 0 0 0 0 0 0 4294967296) =
           (match r with
             | none => ((1, []) : UInt8 × List UInt8)
-            | some cs => if 65536 < (cs.map Cmd.room).sum + 4 then (1, []) else run Q (fs.flatten.getLast? = some 10) (cs.map (·, .before)) 1 (fs.flatMap lines) ⟨[], false, [], []⟩).2 ++
+            | some cs => if 65536 < (cs.map Cmd.room).sum + 4 then (1, []) else (match fs.flatMap lines with
+              | [] => (0, [])
+              | w :: ws => run Q (fs.flatten.getLast? = some 10) (2 ^ 32) 0 (cs.map (·, .before)) 1 w ws ⟨[], false, [], []⟩)).2 ++
           [(match r with
             | none => ((1, []) : UInt8 × List UInt8)
-            | some cs => if 65536 < (cs.map Cmd.room).sum + 4 then (1, []) else run Q (fs.flatten.getLast? = some 10) (cs.map (·, .before)) 1 (fs.flatMap lines) ⟨[], false, [], []⟩).1] := by
+            | some cs => if 65536 < (cs.map Cmd.room).sum + 4 then (1, []) else (match fs.flatMap lines with
+              | [] => (0, [])
+              | w :: ws => run Q (fs.flatten.getLast? = some 10) (2 ^ 32) 0 (cs.map (·, .before)) 1 w ws ⟨[], false, [], []⟩)).1] := by
       intro y Q r hy
       cases r with
       | none => have hy : y.i = 0 := hy; rw [if_pos (by simp [hy])]; rfl
@@ -133,9 +152,34 @@ theorem sed_correct (args fs : List (List UInt8)) (h : Fine args fs []) : m (blo
               rw [← hN]; simpa using this
             rw [two]
             have e0 : Text bnew 0 0 [] := text_of (r := []) rfl rfl (by simp [bnew])
-            have := go_eq hx Q (fs.flatten.getLast? = some 10) (len' x) [] (filled fs) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) 1 1 _ (y.b ++ y.b) y.t bnew bnew ⟨[], false, [], []⟩ (Seg.none hx (by omega)) nf r4 (by unfold len'; simp; omega) (by rw [r2]; simp) rfl (by simp; omega) y6 (by omega) (Dbl.of y5 (by omega)) (by rw [List.length_append]; omega) e0 e0 bnew 0 e0 (by simp) rfl bnew e0
-            rw [r1] at this
-            simpa [lines_nil, oneIf] using this
+            have small : ∀ w ∈ lines [] ++ (filled fs).flatMap lines, w.length < 2 ^ 38 := by
+              rw [lines_nil, List.nil_append, r1]
+              intro w hw
+              obtain ⟨f, f1, f2⟩ := List.mem_flatMap.1 hw
+              have := lines_short f w f2
+              have len : ∀ gs : List (List UInt8), f ∈ gs → f.length ≤ (enc gs).length := by
+                intro gs; induction gs with
+                | nil => intro h; cases h
+                | cons g gs ih =>
+                  intro h; rw [enc_len]
+                  rcases List.mem_cons.1 h with rfl | h
+                  · omega
+                  · have := ih h; omega
+              have := len fs f1
+              omega
+            have := go_eq (ps := ps) hx Q (fs.flatten.getLast? = some 10) 1125899906842624 [] (filled fs) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) 1 1 _ (y.b ++ y.b) y.t bnew bnew ⟨[], false, [], []⟩ bnew 0 bnew 0 0 0 0 0 0 4294967296 [] 0 (Seg.none hx (by omega)) nf r4
+              (by simp only [List.length_nil, show (4294967296 : UInt64).toNat = 4294967296 from rfl, if_neg (show ¬ (0 : UInt64) = 2 by decide)]; omega)
+              small (by rw [r2]; simp) rfl (by simp only [List.length_nil, show (4294967296 : UInt64).toNat = 4294967296 from rfl, if_neg (show ¬ (0 : UInt64) = 2 by decide)]; omega) y6 (by omega) (Dbl.of y5 (by omega)) (by rw [List.length_append]; omega) e0 e0 (by simp) e0 (by simp) rfl (Nat.zero_le _) (fun _ => e0) (fun h => absurd rfl h)
+            rw [lines_nil, List.nil_append, r1] at this
+            cases hl : fs.flatMap lines with
+            | nil => simpa [oneIf] using this.1 rfl hl
+            | cons a r =>
+              have short : ¬ tooLong ≤ a.length := by
+                have := small a (by rw [lines_nil, List.nil_append, r1, hl]; exact List.mem_cons_self)
+                show ¬ 2 ^ 38 ≤ a.length; omega
+              have := this.2 a r (.inl ⟨rfl, hl⟩) (fun h => absurd h (by decide))
+              rw [Answer, if_neg short] at this
+              simpa [oneIf] using this
     cases q : has 101 l
     · cases ops with
       | nil =>
@@ -205,5 +249,9 @@ example : spec [[115, 57, 97, 57, 98, 57]] [[97, 10]] [] = (0, [98, 10]) := by d
 example : spec [[71]] [[97, 10]] [] = (0, [97, 10, 10]) := by decide +kernel
 /-- `-n $p`: "`$` addresses the last line of input" -/
 example : spec [[45, 110], [36, 112]] [[97, 10, 98, 10]] [] = (0, [98, 10]) := by decide +kernel
+/-- `N`: "If no next line of input is available, the N command verb shall branch to the end of the script and quit without starting a new cycle or copying the pattern space to standard output" -/
+example : spec [[78]] [[97, 10]] [] = (0, []) := by decide +kernel
+/-- `$!N;P;D`: `P` writes the first line of two, `D` deletes it and starts again "without reading any new input" -/
+example : spec [[36, 33, 78, 59, 80, 59, 68]] [[97, 10, 98, 10]] [] = (0, [97, 10, 98, 10]) := by decide +kernel
 /-- an error: `k` is no command; status above 0 and nothing written -/
 example : spec [[107]] [[97, 10]] [] = (1, []) := by decide +kernel

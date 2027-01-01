@@ -538,6 +538,9 @@ def ActNum (x : List UInt8) (ps : List (UInt64 × Pat)) : Act → List UInt64 �
   | .x, l => l = [120, 0, 0, 0, 0, 0, 0]
   | .first, l => l = [80, 0, 0, 0, 0, 0, 0]
   | .list, l => l = [108, 0, 0, 0, 0, 0, 0]
+  | .next, l => l = [110, 0, 0, 0, 0, 0, 0]
+  | .nextMore, l => l = [78, 0, 0, 0, 0, 0, 0]
+  | .firstDel, l => l = [68, 0, 0, 0, 0, 0, 0]
   | .app t, l => ∃ s e, l = [97, s, e, 0, 0, 0, 0] ∧ TextIs x e s t ∧ t.length < x.length
   | .ins t, l => ∃ s e, l = [105, s, e, 0, 0, 0, 0] ∧ TextIs x e s t ∧ t.length < x.length
   | .chg t, l => ∃ s e, l = [99, s, e, 0, 0, 0, 0] ∧ TextIs x e s t ∧ t.length < x.length
@@ -687,10 +690,15 @@ theorem act_eq (c : UInt8) (range : Bool) (z : UInt64) (hz : (z == 0) = !range) 
   rw [e]; revert c; cases range <;> exact allBytes (by decide)
 theorem act_row {x ps c act range} (h : actOf c range = some act) : ActNum x ps act [c.toUInt64, 0, 0, 0, 0, 0, 0] := by
   simp only [actOf] at h
-  iterate 10 (split at h; next q => subst q; cases h; rfl)
-  split at h; next q => obtain ⟨rfl, _⟩ := q; cases h; rfl
+  have pick : ∀ {p : Prop} [Decidable p] {a b : Option Act}, (if p then a else b) = some act → p ∧ a = some act ∨ b = some act := by
+    intro p _ a b h; by_cases q : p
+    · rw [if_pos q] at h; exact .inl ⟨q, h⟩
+    · rw [if_neg q] at h; exact .inr h
+  iterate 13 (rcases pick h with ⟨q, h⟩ | h; (subst q; cases h; rfl))
+  split at h
+  next g => simp only [Option.some.injEq] at h; subst h; rw [g.1]; rfl
   cases h
-/-- `textEnd` stops where `textAt` says -/
+
 theorem textEnd_eq {x j} : ∀ (N n : Nat) (i : UInt64) (l : List UInt8), l.length ≤ N → At x j i l → l.length < n →
     match textAt l with
     | none => textEnd n x i = 0

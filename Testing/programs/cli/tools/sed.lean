@@ -1,4 +1,4 @@
--- sed [-nEr] SCRIPT [FILE ..], or -e SCRIPT once or more instead of SCRIPT. A script is commands with `;`, blanks or newlines between them: [ADDRESS[,ADDRESS]][!]COMMAND. ADDRESS: a line number, $, /PATTERN/ or \cPATTERNc. COMMAND: `{` commands `}`, d p q = h H g G x P, l, a, i and c (`i\`, newline, text; a backslash before a character of the text is dropped, and before a newline the text goes on) and s/PATTERN/NEW/ with the flags g, p and a number. `#` starts a comment; a first line `#n` is -n.
+-- sed [-nEr] SCRIPT [FILE ..], or -e SCRIPT once or more instead of SCRIPT. A script is commands with `;`, blanks or newlines between them: [ADDRESS[,ADDRESS]][!]COMMAND. ADDRESS: a line number, $, /PATTERN/ or \cPATTERNc. COMMAND: `{` commands `}`, d p q = h H g G x P, l, n N D, a, i and c (`i\`, newline, text; a backslash before a character of the text is dropped, and before a newline the text goes on) and s/PATTERN/NEW/ with the flags g, p and a number. `#` starts a comment; a first line `#n` is -n.
 -- lib: Text Args AllOpts Print Say Lit Class Files Pat First Groups Read
 -- stdin: no
 -- args: count
@@ -121,7 +121,7 @@ def ended (x : List UInt8) (i : UInt64) : UInt64 :=
   let j : UInt64 := blanks (len' x) x i
   if rd x j == 0 || rd x j == 10 || rd x j == 59 || rd x j == 35 || rd x j == 125 then j else 0
 -- 1 for the letters of the commands that take nothing: d p = h H g G x, and q without a range
-def bare (l q : UInt64) : UInt64 := if l == 108 || l == 80 || l == 100 || l == 112 || l == 61 || l == 104 || l == 72 || l == 103 || l == 71 || l == 120 || l == 113 && q == 0 then 1 else 0
+def bare (l q : UInt64) : UInt64 := if l == 110 || l == 78 || l == 68 || l == 108 || l == 80 || l == 100 || l == 112 || l == 61 || l == 104 || l == 72 || l == 103 || l == 71 || l == 120 || l == 113 && q == 0 then 1 else 0
 -- the end of the line at i
 def toEnd : Nat → List UInt8 → UInt64 → UInt64
   | 0, x, i => i
@@ -319,8 +319,9 @@ structure State where
   o : List UInt8
   aq : Buf
   an : UInt64
+  jr : UInt64
 def commands : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Buf → Buf → Buf → Buf → List UInt8 → Buf → UInt64 → State
-  | 0, x, j, h, last, l, e, he, w, b, t, s, r, hb, o, aq, an => { b := b, t := t, s := s, r := r, k := hb, e := e, he := he, w := w, c := 0, o := o, aq := aq, an := an }
+  | 0, x, j, h, last, l, e, he, w, b, t, s, r, hb, o, aq, an => { b := b, t := t, s := s, r := r, k := hb, e := e, he := he, w := w, c := 0, o := o, aq := aq, an := an, jr := 0 }
   | n + 1, x, j, h, last, l, e, he, w, b, t, s, r, hb, o, aq, an =>
     if j < bsize t then
       let y := chosen j h last e s b t
@@ -329,8 +330,8 @@ def commands : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 �
       let c : UInt64 := bget t (j + 5)
       if k == bget t (j + 4) then (let z : UInt64 := if c == 123 then bget t (j + 6) else 0; commands n x (j + 12 + z) h last l e he w y.b t s r hb o aq an) else
       if c == 123 then commands n x (j + 12) h last l e he w y.b t s r hb o aq an else
-      if c == 100 then { b := y.b, t := t, s := s, r := r, k := hb, e := e, he := he, w := w, c := 1, o := o, aq := aq, an := an } else
-      if c == 113 then { b := y.b, t := t, s := s, r := r, k := hb, e := e, he := he, w := w, c := 2, o := o, aq := aq, an := an } else
+      if c == 100 then { b := y.b, t := t, s := s, r := r, k := hb, e := e, he := he, w := w, c := 1, o := o, aq := aq, an := an, jr := 0 } else
+      if c == 113 then { b := y.b, t := t, s := s, r := r, k := hb, e := e, he := he, w := w, c := 2, o := o, aq := aq, an := an, jr := 0 } else
       if c == 112 then commands n x (j + 12) h last l e he (1 - l) y.b t s r hb (line x s e l w o) aq an else
       if c == 61 then commands n x (j + 12) h last l e he 0 y.b t s r hb (put (dec 20 x h (if w == 1 then put o 10 else o)) 10) aq an else
       if c == 104 then commands n x (j + 12) h last l e e w y.b t s r (carry 1099511627776 s 0 e 0 hb) o aq an else
@@ -338,11 +339,11 @@ def commands : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 �
       if c == 120 then commands n x (j + 12) h last l he e w y.b t hb r s o aq an else
       if c == 72 then
         let f : UInt64 := he + 1 + e
-        if !(f < 274877906944) then { b := y.b, t := t, s := s, r := r, k := hb, e := e, he := he, w := w, c := 3, o := o, aq := aq, an := an } else
+        if !(f < 274877906944) then { b := y.b, t := t, s := s, r := r, k := hb, e := e, he := he, w := w, c := 3, o := o, aq := aq, an := an, jr := 0 } else
         commands n x (j + 12) h last l e f w y.b t s r (carry 1099511627776 s 0 e (he + 1) (write hb he 10)) o aq an else
       if c == 71 then
         let f : UInt64 := e + 1 + he
-        if !(f < 274877906944) then { b := y.b, t := t, s := s, r := r, k := hb, e := e, he := he, w := w, c := 3, o := o, aq := aq, an := an } else
+        if !(f < 274877906944) then { b := y.b, t := t, s := s, r := r, k := hb, e := e, he := he, w := w, c := 3, o := o, aq := aq, an := an, jr := 0 } else
         commands n x (j + 12) h last l f he w y.b t (carry 1099511627776 hb 0 he (e + 1) (write s e 10)) r hb o aq an else
       if c == 80 then
         let u : UInt64 := upToNl 1099511627776 x s 0 e
@@ -351,7 +352,7 @@ def commands : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 �
       if c == 97 then
         let tx := textIn (len' x) x (bget t (j + 6)) (bget t (j + 7)) an aq
         let v : UInt64 := tx.w
-        if !(v + 1 < 274877906944) then { b := y.b, t := t, s := s, r := r, k := hb, e := e, he := he, w := w, c := 3, o := o, aq := tx.b, an := an } else
+        if !(v + 1 < 274877906944) then { b := y.b, t := t, s := s, r := r, k := hb, e := e, he := he, w := w, c := 3, o := o, aq := tx.b, an := an, jr := 0 } else
         commands n x (j + 12) h last l e he w y.b t s r hb o (write tx.b v 10) (v + 1) else
       if c == 105 then
         commands n x (j + 12) h last l e he 0 y.b t s r hb (put (textOut (len' x) x (bget t (j + 6)) (bget t (j + 7)) (if w == 1 then put o 10 else o)) 10) aq an else
@@ -359,48 +360,72 @@ def commands : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 �
         let q : UInt64 := bget t (j + 2)
         let p : UInt64 := bget t j
         let g : UInt64 := bget t (j + 4)
-        if q != 0 && g == 0 && 3 < p && p < 8 && !(q == 2 && last == 1) then { b := y.b, t := t, s := s, r := r, k := hb, e := e, he := he, w := w, c := 1, o := o, aq := aq, an := an } else
-        { b := y.b, t := t, s := s, r := r, k := hb, e := e, he := he, w := 0, c := 1, o := put (textOut (len' x) x (bget t (j + 6)) (bget t (j + 7)) (if w == 1 then put o 10 else o)) 10, aq := aq, an := an } else
+        if q != 0 && g == 0 && 3 < p && p < 8 && !(q == 2 && last == 1) then { b := y.b, t := t, s := s, r := r, k := hb, e := e, he := he, w := w, c := 1, o := o, aq := aq, an := an, jr := 0 } else
+        { b := y.b, t := t, s := s, r := r, k := hb, e := e, he := he, w := 0, c := 1, o := put (textOut (len' x) x (bget t (j + 6)) (bget t (j + 7)) (if w == 1 then put o 10 else o)) 10, aq := aq, an := an, jr := 0 } else
       if c == 108 then
         commands n x (j + 12) h last l e he 0 y.b t s r hb (listed 1099511627776 x s 0 e 0 (if w == 1 then put o 10 else o)) aq an else
+      if c == 110 then { b := y.b, t := t, s := s, r := r, k := hb, e := e, he := he, w := w, c := 4, o := o, aq := aq, an := an, jr := j + 12 } else
+      if c == 78 then { b := y.b, t := t, s := s, r := r, k := hb, e := e, he := he, w := w, c := 5, o := o, aq := aq, an := an, jr := j + 12 } else
+      if c == 68 then
+        let u : UInt64 := upToNl 1099511627776 x s 0 e
+        if !(u < e) then { b := y.b, t := t, s := s, r := r, k := hb, e := e, he := he, w := w, c := 1, o := o, aq := aq, an := an, jr := 0 } else
+        let f : UInt64 := e - (u + 1)
+        let v := carry 1099511627776 s (u + 1) e 0 r
+        { b := y.b, t := t, s := v, r := s, k := hb, e := f, he := he, w := w, c := 6, o := o, aq := aq, an := an, jr := 0 } else
       let d := change 1099511627776 x (bget t (j + 6)) (bget t (j + 7)) (bget t (j + 8)) (bget t (j + 10)) e 0 0 (bget t (j + 9)) 0 0 y.b s r
       let f := d.e
       let u := d.y
       let r := d.r
-      if !(f < 274877906944) then { b := d.b, t := t, s := s, r := r, k := hb, e := e, he := he, w := w, c := 3, o := o, aq := aq, an := an } else
+      if !(f < 274877906944) then { b := d.b, t := t, s := s, r := r, k := hb, e := e, he := he, w := w, c := 3, o := o, aq := aq, an := an, jr := 0 } else
       if u == 1 && bget t (j + 11) == 1 then commands n x (j + 12) h last l f he (1 - l) d.b t r s hb (line x r f l w o) aq an else commands n x (j + 12) h last l f he w d.b t r s hb o aq an
-    else { b := b, t := t, s := s, r := r, k := hb, e := e, he := he, w := w, c := 0, o := o, aq := aq, an := an }
+    else { b := b, t := t, s := s, r := r, k := hb, e := e, he := he, w := w, c := 0, o := o, aq := aq, an := an, jr := 0 }
 -- where the next file is that has something in it, from i on
 def nextFile : Nat → List UInt8 → UInt64 → UInt64
   | 0, x, i => i
   | n + 1, x, i => if i < len x && size x i == 0 then nextFile n x (i + 4) else i
--- the lines from i on in the file that ends at e; f: the file after it; h: the number of the line; q: 1 for -n; w: a newline is owed
-def go : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Buf → Buf → Buf → Buf → List UInt8 → Buf → List UInt8
-  | 0, x, q, i, e, f, h, he, w, b, t, s, r, hb, o, aq => put o 0
-  | n + 1, x, q, i, e, f, h, he, w, b, t, s, r, hb, o, aq =>
-    if i < e then
+-- the lines from i on in the file that ends at e; f: the file after it; h: the number of the line; q: 1 for -n; w: a newline is owed.
+-- The commands start at the row rj. md: 0 the next line is read, 1 it is read and added to the line of length ps (N), 2 nothing is read (D: lt and lf are
+-- the last and newline marks of the line); dc: how often D may still start again
+def go : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Buf → Buf → Buf → Buf → List UInt8 → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → List UInt8
+  | 0, x, q, i, e, f, h, he, w, b, t, s, r, hb, o, aq, an, rj, md, ps, lt, lf, dc => put o 0
+  | n + 1, x, q, i, e, f, h, he, w, b, t, s, r, hb, o, aq, an, rj, md, ps, lt, lf, dc =>
+    if md == 2 || i < e then
       let j : UInt64 := lineEnd (len' x) x i e
-      let i1 : UInt64 := nextLine j e
-      let last : UInt64 := if i1 == e && !(f < len x) then 1 else 0
-      let l : UInt64 := if last == 1 && j == e then 0 else 1
-      let y := commands 1125899906842624 x 0 h last l (j - i) he w b t (load (len' x) x i j 0 s) r hb o aq 0
+      let i1 : UInt64 := if md == 2 then i else nextLine j e
+      let last : UInt64 := if md == 2 then lt else if i1 == e && !(f < len x) then 1 else 0
+      let l : UInt64 := if md == 2 then lf else if last == 1 && j == e then 0 else 1
+      let w0 : UInt64 := if md == 1 then ps + 1 else 0
+      let le : UInt64 := if md == 2 then ps else w0 + (j - i)
+      if !(le < 274877906944) then put o 4 else
+      let s0 := if md == 1 then write s ps 10 else s
+      let s2 := if md == 2 then s0 else load (len' x) x i j w0 s0
+      let y := commands 1125899906842624 x rj h last l le he w b t s2 r hb o aq an
       let c := y.c
       let w1 := y.w
       let e1 := y.e
       let s1 := y.s
       let he1 := y.he
-      let p : UInt64 := if q == 0 && (c == 0 || c == 2) then 1 else 0
+      if c == 3 then put y.o 4 else
+      let more : UInt64 := if (c == 4 || c == 5) && last == 0 then 1 else 0
+      let p : UInt64 := if q == 0 && (c == 0 || c == 2 || c == 4) then 1 else 0
       let o := if p == 1 then line x s1 e1 l w1 y.o else y.o
       let w := if p == 1 then 1 - l else w1
-      if c == 3 then put o 4 else
-      let an : UInt64 := y.an
+      let an1 : UInt64 := y.an
       let aq1 := y.aq
-      let o := if an != 0 then shown 1099511627776 x aq1 0 an (if w == 1 then put o 10 else o) else o
-      let w := if an != 0 then 0 else w
-      if c == 2 then put (if w == 1 then put o 10 else o) 0 else go n x q i1 e f (h + 1) he1 w y.b y.t s1 y.r y.k o aq1
+      let fl : UInt64 := if an1 != 0 && c != 6 then 1 else 0
+      let o := if fl == 1 then shown 1099511627776 x aq1 0 an1 (if w == 1 then put o 10 else o) else o
+      let w := if fl == 1 then 0 else w
+      if c == 2 then put (if w == 1 then put o 10 else o) 0 else
+      if (c == 4 || c == 5) && more == 0 then put o 0 else
+      if c == 6 then
+        if dc == 0 then put o 4 else go n x q i1 e f h he1 w y.b y.t s1 y.r y.k o aq1 an1 0 2 e1 last l (dc - 1)
+      else
+      let md1 : UInt64 := if c == 5 then 1 else 0
+      let rj1 : UInt64 := if more == 1 then y.jr else 0
+      go n x q i1 e f (h + 1) he1 w y.b y.t s1 y.r y.k o aq1 0 rj1 md1 e1 0 0 dc
     else if f < len x then
       let e1 : UInt64 := f + 4 + size x f
-      go n x q (f + 4) e1 (nextFile (len' x) x e1) h he w b t s r hb o aq
+      go n x q (f + 4) e1 (nextFile (len' x) x e1) h he w b t s r hb o aq an rj md ps lt lf dc
     else put o 0
 -- where the script of the first -e stands, 0 if there is none
 def firstE : Nat → Buf → UInt64 → UInt64
@@ -422,4 +447,4 @@ def m (x : List UInt8) : List UInt8 :=
   let i := r.i
   if i == 0 || 65536 < bsize r.b + 4 then put [] 1 else
   let f : UInt64 := nextFile (len' x) x e
-  go (len' x) x quiet f f f 1 0 0 (dup 65536 0 (bsize r.b) r.b) r.t bnew bnew bnew [] bnew
+  go 1125899906842624 x quiet f f f 1 0 0 (dup 65536 0 (bsize r.b) r.b) r.t bnew bnew bnew [] bnew 0 0 0 0 0 0 4294967296
