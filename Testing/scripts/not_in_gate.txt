@@ -152,39 +152,39 @@ Testing/comparator/names.py | tool | run by hand before a commit becomes the off
 Testing/comparator/quick.sh | tool | run by hand before a commit becomes the official one (README.md there)
 Testing/comparator/release_check.sh | tool | run by hand before a commit becomes the official one (README.md there)
 Testing/gates/Gates.lean | tool | trial, not part of nano: a gate list for a few functions
-Testing/nano/adv/bigtext.py | tool | attacks run by hand on the compiler (Testing/notes, keep_round1_adv*); what they found stands in gate steps of its own
-Testing/nano/adv/bothforms.py | tool | attacks run by hand on the compiler (Testing/notes, keep_round1_adv*); what they found stands in gate steps of its own
-Testing/nano/adv/buildforms.py | tool | attacks run by hand on the compiler (Testing/notes, keep_round1_adv*); what they found stands in gate steps of its own
-Testing/nano/adv/buildlimits.py | tool | attacks run by hand on the compiler (Testing/notes, keep_round1_adv*); what they found stands in gate steps of its own
-Testing/nano/adv/cm.py | tool | attacks run by hand on the compiler (Testing/notes, keep_round1_adv*); what they found stands in gate steps of its own
-Testing/nano/adv/cmall.py | tool | attacks run by hand on the compiler (Testing/notes, keep_round1_adv*); what they found stands in gate steps of its own
-Testing/nano/adv/codecheck.py | tool | attacks run by hand on the compiler (Testing/notes, keep_round1_adv*); what they found stands in gate steps of its own
-Testing/nano/adv/cover.py | tool | attacks run by hand on the compiler (Testing/notes, keep_round1_adv*); what they found stands in gate steps of its own
-Testing/nano/adv/deadarm.py | tool | attacks run by hand on the compiler (Testing/notes, keep_round1_adv*); what they found stands in gate steps of its own
-Testing/nano/adv/freecontrol.py | tool | attacks run by hand on the compiler (Testing/notes, keep_round1_adv*); what they found stands in gate steps of its own
-Testing/nano/adv/frees.py | tool | attacks run by hand on the compiler (Testing/notes, keep_round1_adv*); what they found stands in gate steps of its own
-Testing/nano/adv/gatepool.py | tool | attacks run by hand on the compiler (Testing/notes, keep_round1_adv*); what they found stands in gate steps of its own
-Testing/nano/adv/growforms.py | tool | attacks run by hand on the compiler (Testing/notes, keep_round1_adv*); what they found stands in gate steps of its own
-Testing/nano/adv/hand.py | tool | attacks run by hand on the compiler (Testing/notes, keep_round1_adv*); what they found stands in gate steps of its own
-Testing/nano/adv/holes.py | tool | attacks run by hand on the compiler (Testing/notes, keep_round1_adv*); what they found stands in gate steps of its own
-Testing/nano/adv/hunt.py | tool | attacks run by hand on the compiler (Testing/notes, keep_round1_adv*); what they found stands in gate steps of its own
-Testing/nano/adv/limitlist.py | tool | attacks run by hand on the compiler (Testing/notes, keep_round1_adv*); what they found stands in gate steps of its own
-Testing/nano/adv/limitwhy.py | tool | attacks run by hand on the compiler (Testing/notes, keep_round1_adv*); what they found stands in gate steps of its own
-Testing/nano/adv/listforms.py | tool | attacks run by hand on the compiler (Testing/notes, keep_round1_adv*); what they found stands in gate steps of its own
-Testing/nano/adv/lost.py | tool | attacks run by hand on the compiler (Testing/notes, keep_round1_adv*); what they found stands in gate steps of its own
-Testing/nano/adv/lostval.py | tool | attacks run by hand on the compiler (Testing/notes, keep_round1_adv*); what they found stands in gate steps of its own
-Testing/nano/adv/newpool.py | tool | attacks run by hand on the compiler (Testing/notes, keep_round1_adv*); what they found stands in gate steps of its own
-Testing/nano/adv/optforms.py | tool | attacks run by hand on the compiler (Testing/notes, keep_round1_adv*); what they found stands in gate steps of its own
-Testing/nano/adv/pairs.py | tool | attacks run by hand on the compiler (Testing/notes, keep_round1_adv*); what they found stands in gate steps of its own
-Testing/nano/adv/reach.py | tool | attacks run by hand on the compiler (Testing/notes, keep_round1_adv*); what they found stands in gate steps of its own
-Testing/nano/adv/sample.py | tool | attacks run by hand on the compiler (Testing/notes, keep_round1_adv*); what they found stands in gate steps of its own
-Testing/nano/adv/small.py | tool | attacks run by hand on the compiler (Testing/notes, keep_round1_adv*); what they found stands in gate steps of its own
-Testing/nano/adv/stops.py | tool | attacks run by hand on the compiler (Testing/notes, keep_round1_adv*); what they found stands in gate steps of its own
-Testing/nano/adv/textforms.py | tool | attacks run by hand on the compiler (Testing/notes, keep_round1_adv*); what they found stands in gate steps of its own
-Testing/nano/adv/together.py | tool | attacks run by hand on the compiler (Testing/notes, keep_round1_adv*); what they found stands in gate steps of its own
-Testing/nano/adv/tokens_init.lean | tool | attacks run by hand on the compiler (Testing/notes, keep_round1_adv*); what they found stands in gate steps of its own
-Testing/nano/adv/why.py | tool | attacks run by hand on the compiler (Testing/notes, keep_round1_adv*); what they found stands in gate steps of its own
-Testing/nano/adv/witness.py | tool | attacks run by hand on the compiler (Testing/notes, keep_round1_adv*); what they found stands in gate steps of its own
+Testing/nano/adv/bigtext.py | tool | attacks run by hand on the compiler, no verdict for the gate
+Testing/nano/adv/bothforms.py | tool | attacks run by hand on the compiler, no verdict for the gate
+Testing/nano/adv/buildforms.py | tool | attacks run by hand on the compiler, no verdict for the gate
+Testing/nano/adv/buildlimits.py | tool | attacks run by hand on the compiler, no verdict for the gate
+Testing/nano/adv/cm.py | tool | attacks run by hand on the compiler, no verdict for the gate
+Testing/nano/adv/cmall.py | tool | attacks run by hand on the compiler, no verdict for the gate
+Testing/nano/adv/codecheck.py | tool | attacks run by hand on the compiler, no verdict for the gate
+Testing/nano/adv/cover.py | tool | attacks run by hand on the compiler, no verdict for the gate
+Testing/nano/adv/deadarm.py | tool | attacks run by hand on the compiler, no verdict for the gate
+Testing/nano/adv/freecontrol.py | tool | attacks run by hand on the compiler, no verdict for the gate
+Testing/nano/adv/frees.py | tool | attacks run by hand on the compiler, no verdict for the gate
+Testing/nano/adv/gatepool.py | tool | attacks run by hand on the compiler, no verdict for the gate
+Testing/nano/adv/growforms.py | tool | attacks run by hand on the compiler, no verdict for the gate
+Testing/nano/adv/hand.py | tool | attacks run by hand on the compiler, no verdict for the gate
+Testing/nano/adv/holes.py | tool | attacks run by hand on the compiler, no verdict for the gate
+Testing/nano/adv/hunt.py | tool | attacks run by hand on the compiler, no verdict for the gate
+Testing/nano/adv/limitlist.py | tool | attacks run by hand on the compiler, no verdict for the gate
+Testing/nano/adv/limitwhy.py | tool | attacks run by hand on the compiler, no verdict for the gate
+Testing/nano/adv/listforms.py | tool | attacks run by hand on the compiler, no verdict for the gate
+Testing/nano/adv/lost.py | tool | attacks run by hand on the compiler, no verdict for the gate
+Testing/nano/adv/lostval.py | tool | attacks run by hand on the compiler, no verdict for the gate
+Testing/nano/adv/newpool.py | tool | attacks run by hand on the compiler, no verdict for the gate
+Testing/nano/adv/optforms.py | tool | attacks run by hand on the compiler, no verdict for the gate
+Testing/nano/adv/pairs.py | tool | attacks run by hand on the compiler, no verdict for the gate
+Testing/nano/adv/reach.py | tool | attacks run by hand on the compiler, no verdict for the gate
+Testing/nano/adv/sample.py | tool | attacks run by hand on the compiler, no verdict for the gate
+Testing/nano/adv/small.py | tool | attacks run by hand on the compiler, no verdict for the gate
+Testing/nano/adv/stops.py | tool | attacks run by hand on the compiler, no verdict for the gate
+Testing/nano/adv/textforms.py | tool | attacks run by hand on the compiler, no verdict for the gate
+Testing/nano/adv/together.py | tool | attacks run by hand on the compiler, no verdict for the gate
+Testing/nano/adv/tokens_init.lean | tool | attacks run by hand on the compiler, no verdict for the gate
+Testing/nano/adv/why.py | tool | attacks run by hand on the compiler, no verdict for the gate
+Testing/nano/adv/witness.py | tool | attacks run by hand on the compiler, no verdict for the gate
 Testing/nano/cases/build.sh | tool | trial of a language feature, not in the compiler
 Testing/nano/cases/cases.py | tool | trial of a language feature, not in the compiler
 Testing/nano/cases/planted.py | tool | trial of a language feature, not in the compiler
