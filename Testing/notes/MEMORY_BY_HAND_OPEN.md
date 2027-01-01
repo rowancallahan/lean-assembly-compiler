@@ -1,6 +1,8 @@
 # Memory managed by hand: what must stay possible
 The owner, 2027-01-01: manually, or partly manually, managed memory is a **big wish, so that nano can compete with C on speed**. The owner decides its specification later. Until then every new feature and every change of `Spec` leaves the way open. Nothing here is decided but that.
 
+**Later the same day:** handing over a proof that it is safe is the good way. Not built now. Speed against C does not matter now and is optimised later; what matters now is **room in the specification**.
+
 ## What exists
 `ByHand` (`MEMORY_INTERFACE.md`): a function of the program gets machine code written by hand, together with proofs that it does what the function says and harms no other list. An entry without proofs cannot be written down. `with_correct` and `with_runs` give the compiler's theorems with such entries.
 **What it lacks for the wish:** the code is written instruction by instruction; the compiled nano does not know these entries (`codeWith` is a Lean function); only numbers and lists of numbers; one prover's proof per routine, by hand.
@@ -17,7 +19,7 @@ The owner, 2027-01-01: manually, or partly manually, managed memory is a **big w
 | input, output and work block never overlap | C may change the caller's buffer in place | a second form of call, in which input and output are the same block? |
 | input at most 1 MiB, all there at the start | C reads in pieces or maps a file | a larger limit; pieces |
 | one work block, given at the start | C asks for more when it needs it | later requests to the system (LeanBox too) |
-| how the proof reaches the compiler | | an argument with its proof, as `a[i]'h` has one; who checks it: Lean, or nano for a small certificate |
+| how the proof reaches the compiler | | direction chosen: a proof handed over, as in `a[i]'h`. Open: who checks it, Lean, or nano for a small certificate |
 | what the user writes | | a few operations (take, give back, read, write, lend a part) used in a Lean function; compared with the plain function by a proof |
 | one thread | C has several | not now |
 
@@ -29,4 +31,4 @@ The owner, 2027-01-01: manually, or partly manually, managed memory is a **big w
 * What closes one of these doors is asked first.
 
 ## Speed
-Memory is one part. The other: keeping values in registers, fewer checks of bounds, 16 bytes at a time, better division. The last comparison with `gcc -O2` (2026-12-04, RISC-V, instructions counted, the **first** compiler, small loops only; `archive/BENCH_FRONTX.md`): 2.7 to 6.7 times as many without the optimiser, about 1.0 to 1.5 times with it in most loops. **For nano itself there is no such table yet.** Before the specification is written it needs one: about ten programs (sum, copy, sort, search, hash, a table, a tree), nano against `gcc -O2`, time and memory, and for each the part that memory causes. Otherwise we would guess which door matters.
+Memory is one part. The other: keeping values in registers, fewer checks of bounds, 16 bytes at a time, better division. The last comparison with `gcc -O2` (2026-12-04, RISC-V, instructions counted, the **first** compiler, small loops only; `archive/BENCH_FRONTX.md`): 2.7 to 6.7 times as many without the optimiser, about 1.0 to 1.5 times with it in most loops. **For nano itself there is no such table yet.** Not needed now (owner). When speed gets its turn: about ten programs (sum, copy, sort, search, hash, a table, a tree), nano against `gcc -O2`, time and memory, and for each the part that memory causes.
