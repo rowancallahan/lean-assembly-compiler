@@ -11,6 +11,8 @@ open Level (letterA Rides)
 /-- `small`, but its processes do something -/
 @[reducible] noncomputable def busy : Boots := { small with ring := Rides letterA 36 }
 attribute [local instance] busy six
+/-- the six programs, and what `poor` means for them: that they give up -/
+@[reducible] noncomputable def named (src : Nat → List UInt8) (comp : Nat → CompiledA) : Progs := { six with poor := fun k x => semOf (src k) (comp k) x = none }
 /-- process `j` is ready in this memory, at its first instruction -/
 def Begins (j : Nat) (c : Cpu) : Prop := (j < 4) ∧ (Question (Sys.PRC j) (Sys.TAB j) c) ∧ (Sys.Right (view c.mem) j) ∧ (Sys.real (view c.mem) = 0x18E000000) ∧ (Sys.n8 (view c.mem) (Sys.CEL + 56) = 0x10000000) ∧ (Sys.kept (view c.mem) j 16 = 0x80000000)
 /-- it has written its letter, and asks -/
@@ -26,9 +28,9 @@ theorem busy_three : (busy.gate ≠ busy.boss) ∧ (busy.gate ≠ busy.boss + 16
   have bo : busy.boss = 0x10000000 := by decide +kernel
   rw [bo]; exact ⟨by decide, by decide, by decide⟩
 theorem believed_met {src : Nat → List UInt8} {comp : Nat → CompiledA} (s0 : X86KState) (made : ∀ k < 6, compileNanoX86 (SrcC.mk (src k)) = some (comp k)) (sem : ∀ k < 6, ∀ x l, semOf (src k) (comp k) x = some l → l = six.sem k x) (fit : ∀ k < 6, (comp k).code.length ≤ 0x100000) :
-    Believed (Pr := six) (B := busy) letterA 36 src comp Acts (startOf comp s0) := by
+    Believed (Pr := named src comp) (B := busy) letterA 36 src comp Acts (startOf comp s0) := by
   obtain ⟨⟨rb, ro⟩, a1, a2, ⟨w1, w2, w3, w4, w5⟩, b1, b2, b3, b4, b5, b6, b7, _⟩ := loaded_met comp s0 made sem fit; obtain ⟨n1, n2, n3⟩ := busy_three
-  refine ⟨Level.letterA_own, Level.letterA_wide, fun k r r' h a b c => ?_, fun k r r' h a => ?_, fun k r r' h a => ?_, fun _ _ _ _ h => h, fun k r r' h a => ?_, fun k r q r' q' e h1 h2 _ => ?_, a2, ⟨rb, ro⟩, a1, ⟨w1, w2, w3, w4, w5⟩, ⟨b1, b2, b3, b4, b5⟩, b6, b7⟩
+  refine Believed.mk (Pr := named src comp) (Level.letterA_own) (Level.letterA_wide) (fun k r r' h a b c => ?_) (fun k r r' h a => ?_) (fun k r r' h a => ?_) (fun _ _ _ _ h => h) (fun k r r' h a => ?_) (fun k r q r' q' e h1 h2 _ => ?_) (⟨a2.made, a2.sem, fun _ _ _ _ e => e, a2.low, a2.high, a2.bytes⟩) (fun _ _ _ _ e => e) (⟨rb, ro⟩) (a1) (⟨w1, w2, w3, w4, w5⟩) (⟨b1, b2, b3, b4, b5⟩) (b6) (b7)
   · obtain ⟨h1, h2⟩ := h; rw [if_neg a, if_neg b, if_neg c] at h2; exact ⟨h2, h1⟩
   · obtain ⟨_, h2⟩ := h; rw [if_pos a] at h2; exact h2.1
   · obtain ⟨h1, h2⟩ := h; rw [if_neg (by rw [a]; exact n1.symm), if_pos a] at h2; exact ⟨h2.1, h1⟩

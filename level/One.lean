@@ -97,13 +97,13 @@ structure Promises (src : Nat → List UInt8) (comp : Nat → CompiledA) (N : Na
   blind : ∀ (d : Disks) (n : Nat) (p : Nat → Real), Run N s d n p → ∀ (m : Nat) (b t : Sys.State) (k : Sandbox.Rights) (name : List UInt8) (ws : List (List UInt8)), m ≤ n → Typed p m b t k name ws →
     ∀ (q : Nat → Real), Alike (Sys.shared t k) (n8 t.mem (CEL + 72)) (p m) (q m) → (∀ (i : Nat), m ≤ i → i < n → N i (q i) (q (i + 1))) →
     ∃ (e : Nat), (m ≤ e) ∧ ((e = n) ∨ ((e ≤ n) ∧ (Ended b (p e)))) ∧ (∀ (i : Nat), m ≤ i → i ≤ e → Alike (Sys.shared t k) (n8 t.mem (CEL + 72)) (p i) (q i))
-  /-- SERVES: each time a process comes back to `sys`, it gets its answer, in every run in which the firmware comes back from its calls, and the programs to us (the clock sees to that): a run without an end -/
-  serves : ∀ (d : Disks) (p : Nat → Real), (∀ (n : Nat), Run N s d n p) → ∀ (m j : Nat) (b t : Sys.State), Sys.Start b → Stands b t (p m) → phase t = 8 → n8 t.mem (CEL + 112) = j →
+  /-- SERVES: each time a process comes back to `sys`, it gets its answer, in every run in which the firmware comes back from its calls, and the programs to us (the clock sees to that): a run without an end. At the start each block has 512 bytes; that it keeps them is proved -/
+  serves : ∀ (d : Disks) (p : Nat → Real), (∀ (i q : Nat), (d i q).length = 512) → (∀ (n : Nat), Run N s d n p) → ∀ (m j : Nat) (b t : Sys.State), Sys.Start b → Stands b t (p m) → phase t = 8 → n8 t.mem (CEL + 112) = j →
     ∃ (e : Nat), (m < e) ∧ (let d' := n8 t.mem (CEL + 72) % 4294967296; Served (Failed p m e) (Gone p d' m e) (Full src comp (p e)) b d' j t (p e))
   /-- STARTS: if partition 1 has the program that was typed (`Sandbox.program`, spec/Program.lean: a file in its first directory, 1 byte to 1 MiB) and the rights may be given, then it begins -/
-  starts : ∀ (d : Disks) (p : Nat → Real), (∀ (n : Nat), Run N s d n p) → ∀ (m : Nat) (b t : Sys.State) (k : Sandbox.Rights) (name : List UInt8) (ws : List (List UInt8)) (f : List UInt8), Typed p m b t k name ws → Given t k → Sandbox.program (Sys.blocks1 t) (Sys.part1 t) name = some f →
+  starts : ∀ (d : Disks) (p : Nat → Real), (∀ (i q : Nat), (d i q).length = 512) → (∀ (n : Nat), Run N s d n p) → ∀ (m : Nat) (b t : Sys.State) (k : Sandbox.Rights) (name : List UInt8) (ws : List (List UInt8)) (f : List UInt8), Typed p m b t k name ws → Given t k → Sandbox.program (Sys.blocks1 t) (Sys.part1 t) name = some f →
     ∃ (e : Nat), (m < e) ∧ (let d' := n8 t.mem (CEL + 72) % 4294967296; Started (Failed p m e) (Gone p d' m e) (Full src comp (p e)) (Long p m e) b f k ws t (p e))
-/-! ## Three of the five, from what is proved -/
+/-! ## Three of the five, from what is proved. The fourth, `serves`, is in Serves.lean, from statements about `sys` alone; `starts` is still open -/
 variable {P : X → State MachineData → State MachineData} {phys : Nat} {src : Nat → List UInt8} {comp : Nat → CompiledA} {N : Nat → Real → Real → Prop} {s : X86KState}
 theorem Believed.next (A : Believed P phys src comp N s) {k : Nat} {r r' : Real} (h : N k r r') : Next r r' := by
   obtain ⟨c, d⟩ := r; obtain ⟨c', d'⟩ := r'
