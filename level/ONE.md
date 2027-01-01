@@ -51,5 +51,5 @@ And there is **one whole run of such a machine, from its first instruction on** 
 * That a flush fails only if the disk does: it may say "error of the disk" without one (tested that it does not).
 * That a program does not see numbers of another one in the registers of x87, SSE and AVX. Only tested.
 * That a flush with the answer 0 reached the disk. Only tested.
-* That the unit of time is the right one (`sys` measures it at the start), or that it is the same when a program begins as it was at the prompt. How long anything takes; what a program learns from the time; hidden buffers of the processor.
+* That the unit of time is the right one (the base measures it at the start), or that it is the same when a program begins as it was at the prompt. How long anything takes; what a program learns from the time; hidden buffers of the processor.
 * Anything if the firmware is malicious, or the power is cut in the middle of a block.

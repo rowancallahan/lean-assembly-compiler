@@ -250,7 +250,7 @@ Cell 6 was not in the order. But `Late` asks for it, too: a system that makes th
 
 Planted (Serves.lean), each refused: `at_once_bad` ("late" at the first request), `early_note_bad` (notes 1), `no_unit_bad` (makes the unit 0). What it gives: `since_first`: who is late at the next request has used more than 200 units since the first.
 
-Still open: that the unit is the same when the program begins as at the prompt, and that it is the right one (`sys` measures it at the start).
+Still open: that the unit is the same when the program begins as at the prompt, and that it is the right one (the base measures it at the start).
 
 # The lists of `change.sh` and `carry.sh`
 `change.names` and `carry.names` named 2 and 31 theorems, but no script compared them, and nothing was recorded for them. Now both scripts do. The two lists are recorded for the first time, so there is no old text. `all.sh` runs every script and fails if a list in `pins/` was not compared exactly once.
