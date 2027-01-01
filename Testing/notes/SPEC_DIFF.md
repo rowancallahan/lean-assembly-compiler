@@ -289,9 +289,17 @@ theorem compileC_correct_serves : (CompileCorrect riscv compileC) ∧ (CompileSe
 +## MemBound.compileC_correct_serves 2506504080
 +Proven.Top.Alloc.CompileCorrect Proven.Top.riscv NanoMain.compileC ∧ Proven.Top.Alloc.CompileServes NanoMain.compileC NanoMain.SrcC.mk
 +
++## MemBound.compileNanoX86_correct_serves 402304939
++Proven.Top.Alloc.CompileCorrectLoaded Proven.Top.x86K Proven.Top.X86Executable Proven.Top.X86Writable X86K.compileNanoX86 ∧
++  Proven.Top.Alloc.CompileServes X86K.compileNanoX86 NanoMain.SrcC.mk
++
++## MemBound.compileNano_correct_serves 81272534
++Proven.Top.Alloc.CompileCorrectLoaded Proven.Top.armDM Proven.Top.ArmDMExecutable Proven.Top.ArmDMWritable NanoMain.compileNano ∧
++  Proven.Top.Alloc.CompileServes NanoMain.compileNano NanoMain.SrcC.mk
++
 ```
 
-The line above as Lean prints it, compared by every gate. It protects only the listed programs (WEIRD.md F2 to F4).
+The statements above (one for each machine) as Lean prints them, compared by every gate. They protect only the listed programs (WEIRD.md F2 to F4).
 
 * It protects **only the listed programs**. Every other program may still be refused, or be said to need too much memory. A compiler that knows these four and nothing else would pass.
 * It says nothing about what the code does. So it always stands beside `CompileCorrect`: `compileC_correct_serves`, `compileNano_correct_serves`, `compileNanoX86_correct_serves` state both together.
@@ -367,7 +375,11 @@ A step of a proof; no statement changes.
 
 ```diff
 # Main/Joint.lean
+-* the machine code compiled from `src` finishes as `CompileCorrect` promises (`Finishes`: returns, no out-of-memory
+-  flag, `v` in the output block and its length in the length register, other memory unchanged, kept registers kept,
 -  configured, halted (no step at the finish)) whenever `o`'s main has the value `v`;
++* the machine code compiled from `src` finishes as `CompileCorrect` promises (`Finishes`: returns, reports success
++  (status 0), `v` in the output block and its length in the length register, other memory unchanged, kept registers kept,
 +  configured) whenever `o`'s main has the value `v`;
 ```
 
@@ -443,8 +455,9 @@ Comments only: the new numbers.
 
 The headline theorems keep their words. The words `StartCorrect`, `Finishes`, `StopsWith` and `EndsWith` in them now have the new meaning: `RunsTo`, without `Halted`.
 
-## State when this was written (2027-01-01, 03:45 UTC)
+## State (2027-01-01)
 
-* Everything here stands complete in a local commit; no file under Spec is changed on a pushed branch. (`SPEC_WORK.patch` beside this file is older and still has other numbers.)
-* Proved with exactly these lines: the headline and the theorems about clean stops (`Main/`), x86-64, ARM.
-* Still running with exactly these lines: RISC-V, the root library, the start witnesses, and the theorems named above under "Can be met" and "Planted" that stand in `Testing/membound`.
+* These lines are in the tree of this branch, `keep_round1_optionbuild`; the owner said yes to the push in the chat of this work.
+* Proved with exactly these lines, without `sorry`: the headline and the theorems about clean stops (`Main/`), the closing theorems for RISC-V, ARM and x86-64, the root library, the start witnesses, and every theorem named above under "Can be met" and "Planted".
+* Axioms: Lean's three standard ones; on RISC-V also those of the Sail model (77 together).
+* Doppio, another proof checker, accepts the headline and the closing theorems for ARM and x86-64. It declines RISC-V, because of the Sail model's axioms.
