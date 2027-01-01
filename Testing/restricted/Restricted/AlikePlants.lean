@@ -87,7 +87,7 @@ theorem out_same (sys : Mc → Mc → Prop) (keeps : ∀ y z, sys y z → z.out 
     {l : List (Option Tick)} (r : Ran sys x l y) : y.out = x.out := by
   induction r with
   | here => rfl
-  | instr _ _ _ _ ih => exact ih
+  | instr _ _ _ ih => exact ih
   | wait _ _ _ ih => exact ih
   | time _ _ _ ih => exact ih
   | system _ _ st ih => exact (keeps _ _ st).trans ih
@@ -146,7 +146,7 @@ theorem onlyOne_refused : ¬ LearnsNothing image onlyOne := by
     intro l y r
     induction r with
     | here => rfl
-    | instr _ u _ _ ih => rw [ih] at u; exact absurd u (start_machine other)
+    | instr _ u _ ih => rw [ih] at u; exact absurd u (start_machine other)
     | wait _ u _ ih => rw [ih] at u; exact absurd u (start_machine other)
     | time _ _ u ih => rw [ih] at u; exact absurd u (start_machine other)
     | system _ _ st ih =>

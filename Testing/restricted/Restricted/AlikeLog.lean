@@ -24,10 +24,10 @@ theorem reach_iff_ran (I : Image) (v : Driver) (blocks : UInt64) (x y : Mc) :
       cases st with
       | cpu s' h _ round _ keeps =>
         rw [keeps (notM _)]
-        by_cases w : ∃ b, s' = idle y.s b
-        · obtain ⟨b, rfl⟩ := w
-          exact ⟨l, .wait run u h⟩
-        · exact ⟨_, .instr run u h (fun b e => w ⟨b, e⟩)⟩
+        obtain ⟨n, w, b, e⟩ := h
+        rcases step_cases e with c | ⟨i, rfl, _⟩
+        · exact ⟨_, .instr run u c⟩
+        · exact ⟨l, .wait run u ⟨n, w, b, e⟩⟩
       | init _ at_ => exact absurd at_ (notM _)
       | io _ at_ => exact absurd at_ (notM _)
       | put _ at_ => exact absurd at_ (notM _)
@@ -42,7 +42,7 @@ theorem reach_iff_ran (I : Image) (v : Driver) (blocks : UInt64) (x y : Mc) :
       exact .cpu y s' h (fun d _ => notM d) y.round (fun a => absurd a (notM _)) (fun _ => rfl)
     induction run with
     | here => exact .here
-    | instr _ u h _ ih => exact .more _ _ ih (cpu _ _ u h)
+    | instr _ u h ih => exact .more _ _ ih (cpu _ _ u ⟨_, _, _, h⟩)
     | wait _ u h ih => exact .more _ _ ih (cpu _ _ u h)
     | time k _ u ih => exact .more _ _ ih (.time _ u k.1 k.2.1 k.2.2)
     | system _ _ st ih => exact .more _ _ ih st
