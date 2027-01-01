@@ -1,0 +1,125 @@
+diff --git a/spec/Sandbox.lean b/spec/Sandbox.lean
+index 30073031d..278b76eff 100644
+--- a/spec/Sandbox.lean
++++ b/spec/Sandbox.lean
+@@ -1,4 +1,5 @@
+ -- SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only
++import Files
+ /-! # The sandbox: what a process may do. First draft; the owner will reshape it. The theorems about it are in proofs/Confined.lean, so that this file stays short. -/
+ namespace Sandbox
+ /-- `count` blocks of the disk, from `first` on -/
+@@ -12,27 +13,52 @@ instance (s t : Space) : Decidable (s.inside t) := inferInstanceAs (Decidable (_
+ structure Rights where
+   read : List Space
+   write : List Space
++  keys : Bool                 -- may it have the keys
++  screen : Bool               -- may it fill the rectangle
++  edit : List Files.Path      -- the files that it may replace
+ def may (l : List Space) (b : Nat) : Prop := ∃ s ∈ l, s.has b
+ def part (l k : List Space) : Prop := ∀ s ∈ l, ∃ t ∈ k, s.inside t
+ instance (l : List Space) (b : Nat) : Decidable (may l b) := inferInstanceAs (Decidable (∃ s ∈ l, s.has b))
+ instance (l k : List Space) : Decidable (part l k) := inferInstanceAs (Decidable (∀ s ∈ l, ∃ t ∈ k, s.inside t))
+-def Rights.within (r l : Rights) : Prop := (part r.read l.read) ∧ (part r.write l.write)
+-instance (r l : Rights) : Decidable (r.within l) := inferInstanceAs (Decidable (_ ∧ _))
++def Rights.within (r l : Rights) : Prop := (part r.read l.read) ∧ (part r.write l.write) ∧ (r.keys = true → l.keys = true) ∧ (r.screen = true → l.screen = true) ∧ (∀ p ∈ r.edit, p ∈ l.edit)
++instance (r l : Rights) : Decidable (r.within l) := inferInstanceAs (Decidable (_ ∧ _ ∧ _ ∧ _ ∧ _))
+ abbrev Block := List UInt8
++structure Cell where
++  letter : UInt8
++  colour : Fin 16
+ inductive Ask where
+   | read (b : Nat)
+   | write (b : Nat) (data : Block)
+   | start (r : Rights)
+   | flush      -- all that was written is to be on the disk when the answer comes
++  | wait (ms : Nat)                           -- until a key is there or the time has passed
++  | show (row : Nat) (col : Nat) (cells : List Cell)
++  | content (i : Nat)                         -- of the i-th file that it may replace
++  | save (i : Nat) (data : List UInt8)        -- the whole new content of that file
+ inductive Answer where
+   | data (x : Block)
+   | ok
+   | refused
++  | key (k : Nat)
++  | timeout
++  | file (x : Option (List UInt8))      -- none: it is not there yet
++  | saved
++  | notSaved
+ /-- `limit`: from a table on the disk that is written on another computer; nothing changes it. `procs`: the rights of the processes: what was typed, then what each one gave to the next -/
+ structure World where
+   limit : Rights
+   disk : Nat → Block
+   procs : List Rights
++  volume : Space                         -- where the files are
++  library : Files.Library                -- the system's file command; nothing changes it
++  events : List (Option Nat)             -- what comes at the next waits: a key, or none: the time has passed
++  rows : Nat                             -- the rectangle: the whole screen but the system's one line
++  cols : Nat
++  picture : Nat → Nat → Option Cell      -- what programs have put into the rectangle
++/-- the volume as a disk of its own, numbered from 0 -/
++def World.files (w : World) : Files.Disk := fun i => w.disk (w.volume.first + i)
++/-- the disk with the volume changed to `d` -/
++def World.put (w : World) (d : Files.Disk) : Nat → Block := fun b => if w.volume.has b then d (b - w.volume.first) else w.disk b
+ /-- what the system does when process `who` asks `a` -/
+ def serve (w : World) (who : Nat) (a : Ask) : World × Answer :=
+   match w.procs[who]? with
+@@ -43,6 +69,28 @@ def serve (w : World) (who : Nat) (a : Ask) : World × Answer :=
+     | .write b x => if may r.write b then ({ w with disk := fun c => if c = b then x else w.disk c }, .ok) else (w, .refused)
+     | .start q => if q.within r then ({ w with procs := w.procs ++ [q] }, .ok) else (w, .refused)
+     | .flush => if r.write = [] then (w, .refused) else (w, .ok)
++    | .wait _ =>
++      if r.keys = true then
++        match w.events with
++        | some k :: t => ({ w with events := t }, if k = 3 then .refused else .key k)      -- 3: Ctrl-C is never given to a program
++        | none :: t => ({ w with events := t }, .timeout)
++        | [] => (w, .timeout)
++      else (w, .refused)
++    | .show row col cells =>
++      if (r.screen = true) ∧ (row < w.rows) ∧ (col + cells.length ≤ w.cols) then
++        ({ w with picture := fun y x => if (y = row) ∧ (col ≤ x) ∧ (x < col + cells.length) then cells[x - col]? else w.picture y x }, .ok)
++      else (w, .refused)
++    | .content i =>
++      match r.edit[i]? with
++      | some p => (w, .file (Fat.file w.files p))
++      | none => (w, .refused)
++    | .save i data =>
++      match r.edit[i]? with
++      | some p =>
++        match w.library w.volume.count w.files (.write p data) with
++        | .ok os => ({ w with disk := w.put (Files.done w.files os) }, .saved)
++        | .error _ => (w, .notSaved)
++      | none => (w, .refused)
+ /-- any machine code with any input, and all that it starts: what is asked next, and by which process, after these answers; `none`: it has ended -/
+ abbrev Program := List Answer → Option (Nat × Ask)
+ /-- it runs for at most `n` requests; whatever ends it (itself, the time, a key, a mistake) is a smaller `n`. The answers are all that it learns -/
+@@ -51,14 +99,23 @@ def play (p : Program) : Nat → World → List Answer → World × List Answer
+   | n + 1, w, l => match p l with
+     | none => (w, l)
+     | some (who, a) => play p n (serve w who a).1 (l ++ [(serve w who a).2])
+-/-- one command: rights `r` are typed; then nothing of it is left but the disk -/
++/-- the rectangle is gone: the system draws its own text again -/
++def blank : Nat → Nat → Option Cell := fun _ _ => none
++/-- one command: rights `r` are typed; then nothing of it is left but the disk. For now at most one file: the second condition goes when there are lists -/
+ def command (w : World) (r : Rights) (p : Program) (n : Nat) : World :=
+-  if r.within w.limit then { (play p n { w with procs := [r] } []).1 with procs := [] } else w
++  if (r.within w.limit) ∧ (r.edit.length ≤ 1) then { (play p n { w with procs := [r] } []).1 with procs := [], picture := blank } else w
+ /-- the state in which the system waits for a command, and to which it comes back -/
+-def Safe (w : World) : Prop := w.procs = []
+-/-- the claim, for one command -/
+-def Claim : Prop := ∀ (w : World) (r : Rights) (p : Program) (n : Nat), Safe w →
++def Safe (w : World) : Prop := (w.procs = []) ∧ (w.picture = blank)
++/-- the answers to saves, in their order -/
++def saves (l : List Answer) : List Bool := l.filterMap fun a => match a with | .saved => some true | .notSaved => some false | _ => none
++/-- the claim, for one command, if the system's file command is a right one -/
++def Claim : Prop := ∀ (most : Nat) (wide : Nat) (w : World) (r : Rights) (p : Program) (n : Nat), Safe w → Files.Right most wide w.library → (∀ (b : Nat), (w.disk b).length = 512) →
+   (Safe (command w r p n) ∧ (command w r p n).limit = w.limit) ∧
+-  (∀ (b : Nat), ¬ may r.write b → (command w r p n).disk b = w.disk b) ∧
+-  (∀ (u : World), (∀ (b : Nat), may r.read b → u.disk b = w.disk b) → (play p n { u with procs := [r] } []).2 = (play p n { w with procs := [r] } []).2)
++  (∀ (b : Nat), ¬ may r.write b → (r.edit = [] ∨ ¬ w.volume.has b) → (command w r p n).disk b = w.disk b) ∧
++  (r.write = [] → ∀ (q : Files.Path), q ∉ r.edit → Files.tree (command w r p n).files q = Files.tree w.files q) ∧
++  -- the same keys at the same waits (`events`), the same readable blocks and files that it may edit, and the saves answered alike: the same answers
++  ((r.edit = [] ∨ (r.read = [] ∧ r.write = [])) → ∀ (u : World), u.events = w.events → u.rows = w.rows → u.cols = w.cols → u.volume = w.volume → u.library = w.library → (∀ (b : Nat), (u.disk b).length = 512) →
++    (∀ (b : Nat), may r.read b → u.disk b = w.disk b) → (∀ q ∈ r.edit, Fat.file u.files q = Fat.file w.files q) →
++    saves (play p n { u with procs := [r] } []).2 = saves (play p n { w with procs := [r] } []).2 →
++    (play p n { u with procs := [r] } []).2 = (play p n { w with procs := [r] } []).2)
+ end Sandbox

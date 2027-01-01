@@ -1,33 +1,27 @@
 <!-- SPDX-License-Identifier: GPL-2.0-only -->
-# What `vi` needs from the system: a proposal. Nothing of it is built.
-Today a program reads and writes blocks, prints lines, starts programs. `vi` needs four things more. Each is a right that you type; without it the request is refused. The letters and examples are only suggestions: `k: screen: edit:notes.txt vi`.
+# What `vi` needs from the system: the plan. Nothing of it is in the system.
+The owner said yes to the plan (keys, a screen almost as large as the screen, waiting, one file for now). The sentences below are not yet read. Today a program reads and writes blocks, prints lines, starts programs. `vi` needs four things more. Each is a right that you type; without it the request is refused: `keys: screen: edit:notes.txt vi`. Later `vi notes.txt` could be a short form for which the system shows the rights and asks.
 
 | | in one sentence | what a hostile program could do | what the sentence says against it |
 |---|---|---|---|
-| a. keys (`k:`) | While it runs, a program that you gave the keys gets the keys that you press from then on; Ctrl-C is never given to it and always stops it. | ask for a password and keep it; not react to `:q` | only keys pressed while it runs, and only with `k:`; keys typed ahead are thrown away at its start and end; Ctrl-C |
-| b. screen (`screen:`) | It may fill a rectangle with letters in 16 colours, which the system draws; one line outside the rectangle belongs to the system and says which program has the keys. | draw a false prompt, a false `stopped`, a false password question | it cannot reach the system's line; only letters and colour numbers, no control sequences; **inside the rectangle nothing is to be believed** |
+| a. keys (`keys:`) | While it runs, a program that you gave the keys gets the keys that you press from then on; Ctrl-C is never given to it and always stops it. | ask for a password and keep it; not react to `:q` | only keys pressed while it runs, and only with `keys:`; keys typed ahead are thrown away at its start and end; Ctrl-C |
+| b. screen (`screen:`) | It may fill a rectangle, all but one line of the screen, with letters in 16 colours, which the system draws; the one line belongs to the system and shows the rights. | draw a false prompt, a false `stopped`, a false password question | it cannot reach the system's line; only letters and colour numbers, no control sequences; **inside the rectangle nothing is to be believed** |
 | c. waiting | A program may wait until a key is there or a time has passed, and is told which. | wait for ever; learn how long things take, and tell a later program by how it behaves | Ctrl-C; the time is coarse (50 ms); the 10 s count its running, not its waiting |
-| d. saving (`edit:NAME`) | It may hand over once the whole new content of the ONE file that was named at its start, and the system's file command puts it in the file's place. | save rubbish, or save without being asked | no other file and no other block changes; old content or new, never half (what the file commands promise, `FILES.md`); you see that it saved, on the system's line |
+| d. one file (`edit:NAME`) | It is given the content of the ONE file named at its start, and may hand over its whole new content, as often as it likes; the system's file command puts it in the file's place. | save rubbish, save without being asked, save very often | it gets nothing else of the disk; no other file changes; each save is old or new as a whole, never half (`FILES.md`); the system's line says that it saved |
 
-Not promised: that the saved content is what you typed. Only the program knows that.
+- `edit:` alone is enough for `vi`: no `r:` of the volume. With `r:` for the volume a hostile editor could read every file.
+- The file may not exist yet: it is made at the first save.
+- When the program ends, its rectangle is gone and the system draws its own text again.
+- `keys:` together with `r:` and `w:` is allowed; the system's line shows all rights.
+- No limit on the number of saves. A limit would protect against wear and nothing else: a full disk is refused by the file command.
+- One process at a time: a save happens while the program is there. The system must run its file command with the program's memory kept. Whether today's system can do that I have not checked (for SANDBOX).
+- Not promised: that the saved content is what you typed. Only the program knows that.
 
-## The same in the words of `spec/Sandbox.lean` (text only, not compiled)
-    structure Rights where
-      read : List Space
-      write : List Space
-      keys : Bool                 -- may it have the keys
-      window : Option (Nat × Nat) -- rows, columns that it may fill
-      edit : Option File          -- the one file that it may replace
-    inductive Ask where ...
-      | wait (ms : Nat)                           -- a key, or the time has passed
-      | show (row col : Nat) (cells : List Cell)  -- Cell: a letter and one of 16 colours
-      | save (content : List UInt8)
-    inductive Answer where ...
-      | key (k : Nat) | timeout
-    -- wait:  refused without `keys`; the key is the next one pressed since the command began; never Ctrl-C
-    -- show:  refused unless every cell lies inside `window`; only `screen` changes, never the system's line
-    -- save:  refused without `edit`, or if content is longer than a limit, or after a save; else the file named in `edit` has this content, and every other file and block is as before
-    -- rights of a child stay `within` those of its parent, for the three new ones too; one program has the keys at a time
-    -- Claim, added: what a program learns depends, beyond its readable blocks, only on the keys pressed while it held them and on the times of its waits
+## The sentences: `VI.spec.diff`, for `spec/Sandbox.lean`
+It compiles (with `check.sh` up to `Sandbox`). `proofs/Confined.lean` will not compile after it: nothing of the new claim is proved.
 
-Open for you to decide: may a program that you gave `k:` also read blocks (a key logger that writes, if `w:` is there too)? Proposed: yes, what you type into an editor is meant for its file; the system's line shows every right while it runs.
+Where the claim is weaker than today's, and what is to be decided:
+1. **`edit:` with `w:` on the volume lets a program read every file:** it rewrites the table so that its file points elsewhere, and asks for the content. The claim on what it learns leaves out `edit:` together with `r:` or `w:`. Proposed: refuse `edit:` with `w:` on the volume.
+2. Whether a save succeeds depends on the rest of the disk (full, damaged). The claim says "and the saves answered alike", so a program learns one bit per save.
+3. `edit:` with `r:`: where a save puts the new blocks depends on blocks that the program may not read; so no claim there either.
+4. What may the limit on the disk say about `edit:`? As written it is a list of paths, like the command's. A limit written before the files exist cannot name them.
