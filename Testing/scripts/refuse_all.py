@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """refuse_all.py GATE OUT [NAME..] : does a test notice a compiler that refuses EVERYTHING?  UNPROVEN test glue.
-A refusal is status 0 and length 0.  A test that takes it for the right answer of a program, or for "both refuse", can pass with such a compiler.  OUT/t is a copy of the tree
+A refusal is status 0 and length 0 (the runners: `nano: program refused`, exit 4).  A test that takes it for the right answer of a program, or for "both refuse", can pass with such a compiler.  OUT/t is a copy of the tree
 whose compilers (RISC-V, and the two ARM ones) end at once with status 0 and length 0.  Every command of TABLE runs there and must FAIL, in time, with its pattern in what it prints:
 so it fails because programs are refused and not for a missing file.  GATE: the folder of a run of main_checks.sh with the steps selfhost, crossnative, enumnative, optionnative,
 lists, structnative and texts (its checkers and programs are used, copied to OUT/g)."""
@@ -8,7 +8,7 @@ import os, re, shutil, struct, subprocess, sys
 from multiprocessing.pool import ThreadPool
 R = os.path.abspath(os.path.dirname(os.path.abspath(__file__)) + "/../.."); G, O = map(os.path.abspath, sys.argv[1:3]); T, g = O + "/t", O + "/g"; V = "Testing/nano/v2self"
 TABLE = r"""
-crossnative/cross.py | findings .*[1-9] | python3 Testing/nano/crossnative/cross.py $G/crossnative/ck/.lake/build/bin/check $g/nanorun $g/cross 1 200
+crossnative/cross.py | too few accepted | python3 Testing/nano/crossnative/cross.py $G/crossnative/ck/.lake/build/bin/check $g/nanorun $g/cross 1 200
 enumnative/binary.py | accepted | python3 Testing/nano/enumnative/binary.py $G/enumnative/check/.lake/build/bin/check $G/enumnative/code/.lake/build/bin/code $g/nanorun $g/natural
 enumeq/clash.py | . | python3 Testing/nano/enumeq/clash.py $g/nanorun $g/clash
 optionnative/many.py | . | python3 Testing/nano/optionnative/many.py $V/B2.bin $g/nanorun $g/many
@@ -65,7 +65,7 @@ accept_cmp.py | . | python3 Testing/scripts/accept_cmp.py $g/nanorun $R/$V/B2.bi
 speed.py | . | python3 Testing/bench/nano-compile/speed.py $g/nanorun
 run_bench.sh | . | Testing/bench/nano-compile/run_bench.sh
 test_jx86.sh | . | $V/native_x86/test_jx86.sh $g/jx86
-test_jarm.sh | . | $V/native_arm/test_jarm.sh
+test_jarm.sh | B2 rejects the translator | $V/native_arm/test_jarm.sh
 """
 L = [[x.strip() for x in l.split(" | ", 2)] for l in TABLE.strip().split("\n")]; names = [n for n, _, _ in L]; assert len(set(names)) == len(L)
 want = sys.argv[3:] or names; assert set(want) <= set(names), set(want) - set(names)
