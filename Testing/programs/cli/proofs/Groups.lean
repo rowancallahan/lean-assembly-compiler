@@ -1,6 +1,6 @@
 -- uses: Longest Split
 /-! ## Where the groups of a pattern matched
-The rule of POSIX: a pattern is a row of parts, one after the other. Of all ways to match the text i .. j - 1, take the one where the first part is as long as possible; then, of these, the one where the second part is, and so on. Of `p|q`, `p` counts if it can match. A repetition is a row of rounds; a round that is not needed is not empty. A group in a repetition: the last round counts; each round forgets the groups inside it. -/
+The rule of POSIX: a pattern is a row of parts, one after the other. Of all ways to match the text i .. j - 1, take the one where the first part is as long as possible; then, of these, the one where the second part is, and so on. Of `p|q`, `p` counts if it can match. A repetition is a row of rounds; a round that is not needed is not empty (XBD 9.3.6: `x{1,2}` is `x` and then "`x` or the empty text", and of the empty text the second side counts, so `x`'s groups keep what the round before gave). A group in a repetition: the last round counts; each round forgets the groups inside it. -/
 /-- where a group matched -/
 abbrev Where := Nat × Nat
 /-- the largest k so that `a` fits from i to k and `b` from k to j; `ne`: `a` must not be empty there. `longest_right` says that it is that -/
@@ -26,11 +26,15 @@ def St.has (v : Nat) : St → Bool
   | .alt p q => p.has v || q.has v
   | .star _ p => p.has v
   | _ => false
+/-- is it the empty text? -/
+def St.isEmpty : St → Bool
+  | .empty => true
+  | _ => false
 /-- the parts of a pattern, and what each of them finds of the group with the mark `v`; a group that is entered forgets where the groups inside it were before -/
 def St.parts (w : List UInt8) (v : Nat) : St → List (St × (Nat → Nat → Where → Where))
   | .seq u f (.mark n) g => [(.seq u f (.mark n) g, fun i j s => inRow w (g.parts w v) i j (if n = v then (i, j) else if g.has v then (0, 0) else s))]
   | .seq _ _ p q => p.parts w v ++ [(q, inRow w (q.parts w v))]
-  | .alt p q => [(.alt p q, fun i j s => if fits w p i j then inRow w (p.parts w v) i j s else inRow w (q.parts w v) i j s)]
+  | .alt p q => [(.alt p q, fun i j s => if i = j ∧ q.isEmpty then s else if fits w p i j then inRow w (p.parts w v) i j s else inRow w (q.parts w v) i j s)]
   | .star f p => [(.star f p, fun i j s => roundsIn w p (.star f p) (inRow w (p.parts w v)) (j - i) i j s)]
   | t => [(t, fun _ _ s => s)]
 /-- the largest mark below v, 0 if there is none -/

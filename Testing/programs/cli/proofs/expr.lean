@@ -59,6 +59,11 @@ def matched (a b : Val) : Except UInt8 Val :=
       match firstMatch P a.text 0 with
       | some (0, y) => .ok (if P.markOf 1 = 0 then .num y else .word (piece a.text (P.group a.text 1 0 y)))
       | _ => .ok (if P.markOf 1 = 0 then .num 0 else .word [])
+-- a repeated group and the empty text (XBD 9.3.6)
+#guard match matched (.word (text "11a")) (.word (text "[0-9]\\(1*\\)\\{1,2\\}a")) with | .ok (.word r) => r == text "1" | _ => false
+#guard match matched (.word (text "bc")) (.word (text "\\(a*\\)*")) with | .ok (.word r) => r == text "" | _ => false
+#guard match matched (.word (text "a")) (.word (text "\\(a*\\)\\{2\\}")) with | .ok (.word r) => r == text "" | _ => false
+#guard match matched (.word (text "a")) (.word (text "\\(a*\\)\\{0,2\\}")) with | .ok (.word r) => r == text "a" | _ => false
 def applyOp (o : Nat) (a b : Val) : Except UInt8 Val :=
   if o = 1 then .ok (if !a.null then a else if !b.null then b else .num 0) else
   if o = 2 then .ok (if !a.null && !b.null then a else .num 0) else

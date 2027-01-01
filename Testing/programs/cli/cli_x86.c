@@ -7,7 +7,7 @@
    Exit status: status=1: the first output byte, which is not printed; 2: the last one; 3: the last one, and if the byte before it is 1, the output is the reason why the program stopped
    and goes to stderr (0: to stdout); else 0, or `empty` if the output is empty.
    What POSIX wants and no tool does itself is done here: a read that fails is an error; a file that cannot be read is named, the others go on, the status says it
-   (1; 2 for grep, cmp, diff, sort, awk, patch); a first `--` of a tool without options is dropped; `takes` below gives stdin-only tools file operands; a status other than
+   (1; 2 for grep, cmp, diff, sort, awk, patch, test; 3 for expr); a first `--` of a tool without options is dropped; `takes` below gives stdin-only tools file operands; a status other than
    0 with nothing written gets a line on stderr. 2 (or the above): this file cannot start the code, 3: the code stopped (memory, capacity).
    cc -O2 -DTABLE_FILE='"x.inc"' cli_x86.c -o tool */
 #define _GNU_SOURCE
@@ -43,7 +43,7 @@ static int one_of(const char *name, const char *list) {   // is `name` a word of
     char w[32]; snprintf(w, sizeof w, " %s ", name); return !!strstr(list, w);
 }
 static const char *tool;
-static int failed(void) { return one_of(tool, " grep cmp diff sort awk patch ") ? 2 : 1; }   // the status of an error
+static int failed(void) { return !strcmp(tool, "expr") ? 3 : one_of(tool, " grep cmp diff sort awk patch test ") ? 2 : 1; }   // the status of an error; not one that is an answer
 static void say(const char *what, const char *why) { fprintf(stderr, "%s: %s: %s\n", tool, what, why); }
 static int die(const char *what, const char *why) { say(what, why); return failed(); }
 // tools that read stdin only, and get file operands here: the files are their stdin, one after the other. opts: getopt's letters; how: 0 the files are one stream, 1 each ends with a newline, 2 one run of the tool for each file; most: how many files
