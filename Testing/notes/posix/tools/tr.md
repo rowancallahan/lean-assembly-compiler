@@ -13,3 +13,4 @@ Theorem: `tr_correct`. Page read in full up to APPLICATION USAGE.
 - DONE a diagnostic for an error (one line, by the launcher, not proved).
 - DONE unreadable stdin: message, status >0. launcher, `fuzz_launcher.py`
 - PURPOSE input up to 1 MiB (no streaming yet). C locale only.
+- OPEN an unknown class name is taken as characters, status 0. `printf a | tr '[:nope:]' b`. small (found by check.py)
