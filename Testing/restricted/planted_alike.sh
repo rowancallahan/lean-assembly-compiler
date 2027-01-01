@@ -29,3 +29,12 @@ sed -i 's/∀ i, 0x80400000 ≤ i → i < 0x80410000 → m\[i\]/∀ i, 0x8040000
 ! cmp -s $h $keep3
 if lake build Restricted.AlikeUp >/dev/null 2>&1; then echo "NOT CAUGHT: up"; exit 1; fi
 echo "caught: the windows are equal one byte past the window"
+r=Restricted/AlikeRounds.lean
+keep4=$(mktemp); cp $r $keep4
+trap 'cp $keep $f; cp $keep2 $g; cp $keep3 $h; cp $keep4 $r; rm -f $keep $keep2 $keep3 $keep4' EXIT
+cp $keep3 $h
+lake build Restricted.AlikeRounds >/dev/null
+sed -i 's/^  (z.out <+: z'"'"'.out ∨ z'"'"'.out <+: z.out) ∧$/  z.out = z'"'"'.out ∧/' $r
+! cmp -s $r $keep4
+if lake build Restricted.AlikeRounds >/dev/null 2>&1; then echo "NOT CAUGHT: rounds"; exit 1; fi
+echo "caught: at every moment both have shown exactly the same"
