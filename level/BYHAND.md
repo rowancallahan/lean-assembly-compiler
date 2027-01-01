@@ -2,6 +2,10 @@
 # To check by hand
 All of `way.S`: our whole code around ring 3, in order, one instruction a line. For each: does the manual (Intel SDM) say what stands here? Then tick the box. **The places are from memory; please correct them.** 2A to 2D are listed by the name of the instruction. All five parts are proved, if `Level.lean` and Kraken are right about each instruction; what is assumed besides stands in README.md under "To be believed".
 
+**"proved" instead of a box**: this line says the same as sail-x86, a model of the processor that others have written from the manual (`sail/README.md`, with what is assumed). Nobody needs to compare it by hand, if that model is believed.
+
+**SMAP and SMEP stay by hand:** no model that we have knows them. They are bits 21 and 20 of cr4 (3A 2.5, 5.6). `way.S` does not switch them on; `sandbox/ring.S` does, where the processor has them.
+
 **An NMI stops the machine, whenever it comes**, in our code or in a program.
 
 S is the end of our stack. A stopped program lies in the 176 bytes below it.
@@ -41,7 +45,7 @@ S is the end of our stack. A stopped program lies in the 176 bytes below it.
 | ☐ | `lea rsp, [rdi]` | rsp leads to the saved registers | |
 | ☐ | `pop` r15 r14 r13 r12 r11 r10 r9 r8 rdi rsi rbp rbx rdx rcx rax | each takes 8 bytes, rsp goes up by 8 | 2B POP |
 | ☐ | `lea rsp, [rsp+16]` | over the number and the code | |
-| ☐ | `iretq` | takes rip, cs, flags, rsp, ss from the stack; both segments are of ring 3; goes there | 2A IRET; 3A 7.14.3 |
+| proved | `iretq` | takes rip, cs, flags, rsp, ss from the stack; both segments are of ring 3; goes there | in the model sail-x86: `sail/Bridge.lean`, `iretq_agrees` |
 
 **4. Up: what the processor does by itself** at trap n out of ring 3 (`trap` in `Level.lean`)
 

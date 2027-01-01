@@ -68,6 +68,70 @@ begin:
   xor eax, eax
   xor edx, edx
   wrmsr                             /* SYSENTER_CS = 0: `sysenter` in ring 3 is a fault */
+  /* and what no program here needs, where the processor has a switch for it. Writing a switch that is not there is a fault: so `cpuid` is asked first. switches.py tries this part with the answers of several processors.
+     Where the numbers stand: Intel's manual, volume 4, edition 093, table 2-2, pages 2-13 (E1), 2-14 (10A), 2-16 (10F, 122); for `cpuid` as a fault (CE, 140, and AMD's C0010015) Linux, arch/x86/include/asm/msr-index.h: MSR_PLATFORM_INFO_CPUID_FAULT, MSR_MISC_FEATURES_ENABLES_CPUID_FAULT, MSR_K7_HWCR_CPUID_USER_DIS */
+  mov eax, 7
+  xor ecx, ecx
+  cpuid
+  mov esi, ecx
+  mov edi, edx
+  bt edi, 29                        /* there is a list of capabilities, IA32_ARCH_CAPABILITIES */
+  jnc 1f
+  mov ecx, 0x10A
+  rdmsr
+  bt eax, 7                         /* and in it: IA32_TSX_CTRL */
+  jnc 1f
+  mov ecx, 0x122
+  rdmsr
+  or eax, 3                         /* no transactions: each ends at once, and `cpuid` does not offer them. In one, a forbidden read would fail without a trap */
+  wrmsr
+1: bt edi, 13                       /* an older switch for the same, TSX_FORCE_ABORT */
+  jnc 1f
+  mov ecx, 0x10F
+  rdmsr
+  or eax, 1
+  wrmsr
+1: bt esi, 5                        /* `umwait` and `tpause` */
+  jnc 1f
+  mov ecx, 0xE1
+  mov eax, 5                        /* IA32_UMWAIT_CONTROL: wait for 4 ticks of the clock at most, not in the deeper state */
+  xor edx, edx
+  wrmsr
+1: xor eax, eax                     /* `cpuid` in ring 3 is a fault, too. Intel says in MSR_PLATFORM_INFO whether it can do that; no bit of `cpuid` says that this register is there, so only for models of which we know it: 0x8E and 0x9E (Kaby Lake to Comet Lake), and in no virtual machine */
+  cpuid
+  cmp ebx, 0x756E6547               /* "Genu" */
+  jne 2f
+  mov eax, 1
+  cpuid
+  bt ecx, 31
+  jc 3f
+  and eax, 0x0FFF0FF0
+  cmp eax, 0x806E0
+  je 1f
+  cmp eax, 0x906E0
+  jne 3f
+1: mov ecx, 0xCE
+  rdmsr
+  bt eax, 31
+  jnc 3f
+  mov ecx, 0x140                    /* MISC_FEATURE_ENABLES */
+  rdmsr
+  or eax, 1
+  wrmsr
+  jmp 3f
+2: mov eax, 0x80000000              /* AMD has a bit for it: CpuidUserDis */
+  cpuid
+  cmp eax, 0x80000021
+  jb 3f
+  mov eax, 0x80000021
+  cpuid
+  bt eax, 17
+  jnc 3f
+  mov ecx, 0xC0010015               /* HWCR */
+  rdmsr
+  bts edx, 3
+  wrmsr
+3:
   lfence
   rdtsc
   mov r8d, eax
