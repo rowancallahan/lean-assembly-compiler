@@ -9,6 +9,12 @@ Promises, for ever: (1) no piece has two owners; (2) the page tables of a proces
 **Wiped too early** is a matter of correctness, not of secrecy: the program loses its data. With the order above it cannot happen to a program that still runs, because it no longer has the piece. Killing one that lived: allowed, and said so to the one who started it.
 Deadlock: two programs that both wait for more. Simplest: never wait; "no memory" is an answer.
 
+## Memory with several owners (the owner: helpful sometimes, rare, perhaps very hard; for later)
+- **Read only for all** (a font, a library, a file that many read): fairly safe. Nobody can change it, so nothing has to be said about who writes when.
+- **Several may write:** the hard kind. "Exactly one owner" becomes "exactly the programs on the list of this piece"; each of them was given it by one who had it (`share:`). Wiped when the last one has let go. What one writes counts as known to all on the list, also for the rule "private data never reaches a sender".
+- The core promises who can reach the piece, and no more. That two writers do not disturb each other is the programs' matter (locks); the core must never read a decision twice from there (double fetch).
+- Between two programs on one processor core, messages by copying do most of this without it; for large pictures (a window drawn by a program) sharing is worth it: one writer, one reader.
+
 ## Is TLA+ needed?
 Not for this. TLA+ describes systems as states and steps and checks small cases by computer; our proofs are states and steps already, in Lean, for all cases, and go down to the machine code, which TLA+ does not.
 As long as the core runs on one processor core and is not interrupted in its work, only whole steps mix, and there is no finer interleaving to think about. seL4 proves it so.
