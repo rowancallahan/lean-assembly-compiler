@@ -60,7 +60,7 @@ theorem one_round [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
   have pq : p = q := same_regs hp hq (holds_regs hp input) (eP ▸ regs)
   subst pq
   refine after_trap (G := First image v u.blocks _)
-    (fun c _ na ex n => .step c na ex n) (ad := a) (fun r x => by rw [answer]) good rfl fit nano
+    (fun c _ _ na ex n => .step c na ex n) (ad := a) (fun r x => by rw [answer]) good rfl fit nano
     y.s y t g.1 p hp input even w wl win (fun z done => ?_)
   rw [call]
   have eq : (if reg y.s 10 = 8

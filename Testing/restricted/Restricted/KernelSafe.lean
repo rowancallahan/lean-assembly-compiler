@@ -76,11 +76,11 @@ theorem good_for_ever [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
         obtain ⟨_, _, _, run, _⟩ := p.way
         have e := mh.priv.symm.trans run.user
         cases e
-      | step _ safe next => exact ⟨safe, fun y st => (next y st).then_ fun c h => .here _ (user_ c h)⟩
+      | step _ safe _ next => exact ⟨safe, fun y st => (next y st).then_ fun c h => .here _ (user_ c h)⟩
     · refine user_again user_ (fun z c' t dk => ?_) c user
       obtain ⟨p, hp, input, even⟩ := t.input
       refine after_trap (G := Until image v u.blocks (Good image v u.blocks u x.disk) (Safe_ u x.disk))
-        (fun c g _ _ n => .step c g n) (ad := answers) (fun _ _ => rfl) good rfl fit nano z c' t dk
+        (fun c g m _ _ n => .step c g m n) (ad := answers) (fun _ _ => rfl) good rfl fit nano z c' t dk
         p hp input even (windowOf z.mem) (by simp [windowOf]) (windowOf_holds t.ram)
         (fun c'' r => ?_)
       rcases r.phase with ⟨_, top⟩ | ⟨_, e⟩
@@ -95,7 +95,7 @@ theorem good_for_ever [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
     (fun c h => ?_) boot r
   cases h with
   | here _ p => exact ⟨(again c p).1, fun y st => .here _ ((again c p).2 y st)⟩
-  | step _ safe next => exact ⟨safe, fun y st => .here _ (next y st)⟩
+  | step _ safe _ next => exact ⟨safe, fun y st => .here _ (next y st)⟩
 
 /-- SAFETY of the linked system -/
 theorem safety [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] : Safety image where

@@ -127,10 +127,9 @@ theorem at_start_of_box {u : Setup} {d0 : Disk} {c : Mc} (t : Top u d0 c) {s' : 
         rw [mh.htif] at e; cases e⟩ }
 
 /-- the states of box.S, one after the other -/
-theorem via_until {v blocks u d0} {P : Mc → Prop} {n : Nat} {s s'' : St}
+theorem via_gen {v blocks u d0} {G : Mc → Prop} (hG : Closed v blocks u d0 G) {n : Nat} {s s'' : St}
     (way : Via at_decideEnd.toNat n s s'') (x : Mc) (disk : ∀ b, ¬ may u.write b → x.disk b = d0 b)
-    (next_ : Until image v blocks (Good image v blocks u d0) P { x with s := s'' }) :
-    Until image v blocks (Good image v blocks u d0) P { x with s := s } := by
+    (next_ : G { x with s := s'' }) : G { x with s := s } := by
   induction way with
   | nil s => exact next_
   | @cons k s t w here one _ ih =>
@@ -150,11 +149,14 @@ theorem via_until {v blocks u d0} {P : Mc → Prop} {n : Nat} {s s'' : St}
     obtain ⟨n', w', b, e⟩ := one
     have e0 : try_step 0 false s = .ok b t :=
       (try_step_any s priv hart inh icfg n' w').symm.trans e
-    refine .step _ ⟨disk, no _ (by decide +kernel), fun _ => ⟨_, Step.cpu { x with s := s } t
-      ⟨n', w', b, e⟩ nd x.round (fun h => absurd h notrun) (fun _ => rfl)⟩,
+    have more : ∃ y, Step image v blocks { x with s := s } y := ⟨_, Step.cpu { x with s := s } t
+      ⟨n', w', b, e⟩ nd x.round (fun h => absurd h notrun) (fun _ => rfl)⟩
+    refine hG _ ⟨disk, no _ (by decide +kernel), fun _ => more,
       not_back pc (fun e => by
         have b : (ip 27).toNat = 0x8000006c := by decide +kernel
-        rw [e, b] at where_; omega)⟩ fun y h => ?_
+        rw [e, b] at where_; omega)⟩ priv (fun a => by
+        rcases a with a | a | a <;> exact absurd a (no _ (by decide +kernel)))
+      more (fun y h => ?_)
     cases h with
     | cpu s2 h2 _ round _ keeps =>
       obtain ⟨n2, w2, b2, e2⟩ := h2
@@ -167,6 +169,12 @@ theorem via_until {v blocks u d0} {P : Mc → Prop} {n : Nat} {s s'' : St}
     | io _ at_ _ => exact absurd at_ (nd _ (by simp))
     | put _ at_ _ => exact absurd at_ (nd _ (by simp))
     | time user => exact absurd (user.symm.trans priv) (by simp)
+
+theorem via_until {v blocks u d0} {P : Mc → Prop} {n : Nat} {s s'' : St}
+    (way : Via at_decideEnd.toNat n s s'') (x : Mc) (disk : ∀ b, ¬ may u.write b → x.disk b = d0 b)
+    (next_ : Until image v blocks (Good image v blocks u d0) P { x with s := s'' }) :
+    Until image v blocks (Good image v blocks u d0) P { x with s := s } :=
+  via_gen closed_until way x disk next_
 
 /- The 8 bytes at an address, as a word. -/
 def byteAt (m : Bytes) (a : Nat) : BitVec 8 := (m[a]?).getD 0
@@ -280,29 +288,36 @@ structure InUser (u : Setup) (d0 : Disk) (c : Mc) : Prop where
   way : ∃ t lo hi, Ran lo hi t c.s ∧ ∀ x w, Ran lo hi t x → StepTo x w →
     w.regs.get? .cur_privilege ≠ some .User →
     ∃ z, Via at_decideEnd.toNat 58 w z ∧ Trapped u z ∧
-      ∀ r, r ∉ upWrites → z.regs.get? r = w.regs.get? r
+      (∀ r, r ∉ upWrites → z.regs.get? r = w.regs.get? r) ∧
+      /- what the way up leaves: the program's registers saved at `P`, the cause in a0 -/
+      ∀ cause mepc mtval, w.regs.get? .mcause = some cause → w.regs.get? .mepc = some mepc →
+        w.regs.get? .mtval = some mtval →
+        z.mem = saveProg w.mem at_P (xval w.regs) mepc cause mtval ∧ xval z.regs 10 = cause
   disk : ∀ b, ¬ may u.write b → c.disk b = d0 b
 
 /-- where every path leads safely: the top of the loop, or the program running -/
 def Check (u : Setup) (d0 : Disk) (c : Mc) : Prop := Top u d0 c ∨ InUser u d0 c
 
 /-- from the first instruction of box.S: 78 of them, and the program runs -/
-theorem into_box [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {v blocks u d0} {c : Mc}
+theorem into_box_gen [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {v blocks u d0}
+    {G : Mc → Prop} (hG : Closed v blocks u d0 G) {c : Mc}
     (top : Top u d0 c) (fit : Fits image u) {s' : St} (d : AtDown c.s s') (x : Mc)
-    (disk : ∀ b, ¬ may u.write b → x.disk b = d0 b) :
-    Until image v blocks (Good image v blocks u d0)
-      (fun y => InUser u d0 y ∧ ∀ r, Kept r → y.s.regs.get? r = c.s.regs.get? r)
-      { x with s := s' } := by
+    (disk : ∀ b, ¬ may u.write b → x.disk b = d0 b)
+    (done : ∀ y : Mc, InUser u d0 y → (∀ r, Kept r → y.s.regs.get? r = c.s.regs.get? r) →
+      y.disk = x.disk → y.out = x.out → y.round = x.round → G y) :
+    G { x with s := s' } := by
   obtain ⟨a, p, vals, hp, input, start, ax, am, kept, restc⟩ := at_start_of_box top d
   have ra : a.x 1 = ip 27 := by rw [ax]; exact d.ra
   obtain ⟨t, down, box, _, _, entered, ⟨away, noMPRV, region⟩, next⟩ :=
     box_trip_via start (by rw [ra]; decide +kernel)
-  refine via_until down x disk (.here _ ⟨⟨⟨t, _, _, .refl box.user noMPRV region away, ?_⟩, disk⟩,
-    fun r kr => (entered.rest r kr).trans (restc r kr)⟩)
+  refine via_gen hG down x disk (done _ ⟨⟨t, _, _, .refl box.user noMPRV region away, ?_⟩, disk⟩
+    (fun r kr => (entered.rest r kr).trans (restc r kr)) rfl rfl rfl)
   intro y w run one left
-  obtain ⟨z, a', noLoss, up, rz, pc, saved, _, _, msk, priv, closed, mpp, words_, outside, _, stay⟩ :=
+  obtain ⟨z, a', noLoss, up, rz, pc, saved, _, _, msk, priv, closed, mpp, words_, outside, how, stay⟩ :=
     next y w run one left
-  refine ⟨z, up, ?_, stay⟩
+  refine ⟨z, up, ?_, stay, fun cause mepc mtval c1 e1 t1 =>
+    ⟨rz.1.mem.trans (how cause mepc mtval c1 e1 t1).1,
+      (rz.1.x 10).trans (how cause mepc mtval c1 e1 t1).2⟩⟩
   have zm : z.mem = a'.mem := rz.1.mem
   have P : at_P.toNat = 0x80100028 := by decide +kernel
   have lo : (0x80400000#64 : BitVec 64).toNat = 0x80400000 := rfl
@@ -396,5 +411,13 @@ theorem user_again [QuietHooks] [QuietMemory] [QuietDevices] {v blocks u d0} {P 
   | put _ at_ _ => exact absurd at_ (no _)
   | time _ mtime mcycle mip =>
     exact .here _ (keeps_ _ ⟨⟨t, lo, hi, run.time mtime mcycle mip, back⟩, h.disk⟩)
+
+theorem into_box [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {v blocks u d0} {c : Mc}
+    (top : Top u d0 c) (fit : Fits image u) {s' : St} (d : AtDown c.s s') (x : Mc)
+    (disk : ∀ b, ¬ may u.write b → x.disk b = d0 b) :
+    Until image v blocks (Good image v blocks u d0)
+      (fun y => InUser u d0 y ∧ ∀ r, Kept r → y.s.regs.get? r = c.s.regs.get? r)
+      { x with s := s' } :=
+  into_box_gen closed_until top fit d x disk (fun y h r _ _ _ => .here y ⟨h, r⟩)
 
 end Restricted.Kernel

@@ -256,22 +256,22 @@ theorem go {v blocks u d0} {P : Mc → Prop} {c : Mc} {z : St} {k k' x m x' m'}
       Until image v blocks (Good image v blocks u d0) P { c with s := t }) :
     Until image v blocks (Good image v blocks u d0) P c := by
   obtain ⟨t, st, a⟩ := d
-  exact adv h.own h.here st (ours_ne ours) disk (rest t a)
-
-/-- a claim about states that holds of a state if it is good, is not at an arrival, can step, and
-the claim holds of every next state. Both "safe from here" and "the round ends so" are such. -/
-def Closed (v : Driver) (blocks : UInt64) (u : Setup) (d0 : Disk) (G : Mc → Prop) : Prop :=
-  ∀ c, Good image v blocks u d0 c → ¬ Arrived image c.s → (∃ y, Step image v blocks c y) →
-    (∀ y, Step image v blocks c y → G y) → G c
-
-theorem quiet_at {s : St} {a : BitVec 64} (here : s.regs.get? .PC = some a)
-    (ne : a ≠ image.run ∧ a ≠ image.stop ∧ a ≠ image.killed) : ¬ Arrived image s := by
-  have e : ∀ b, a ≠ b → ¬ atM s b := fun b n h => n (Option.some.inj (here.symm.trans h.1))
-  intro h
-  rcases h with h | h | h
-  · exact e _ ne.1 h
-  · exact e _ ne.2.1 h
-  · exact e _ ne.2.2 h
+  have n := ours_ne ours
+  have no : ∀ d, ip k ≠ d → ¬ atM c.s d := fun d ne at_ =>
+    ne (Option.some.inj (h.here.symm.trans at_.1))
+  have nd : ∀ d ∈ [image.blkInit, image.blkIo, image.putn], ¬ atM c.s d := fun d hd => by
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hd
+    rcases hd with rfl | rfl | rfl
+    · exact no _ n.1
+    · exact no _ n.2.1
+    · exact no _ n.2.2.1
+  refine .step c ⟨disk, no _ n.2.2.2.2.1, fun _ => ⟨_, Step.cpu c t ⟨0, false, false, st⟩ nd c.round
+    (fun a => absurd a (no _ n.2.2.2.1)) (fun _ => rfl)⟩, not_back h.here n.2.2.2.2.2⟩
+    (priv_of_own h.own) fun y hy => ?_
+  obtain ⟨round, e, _, keeps⟩ := only_next h.own st nd hy
+  rw [keeps (no _ n.2.2.2.1)] at e
+  subst e
+  exact rest t a
 
 /-- one instruction of ours, then the rest, for any closed claim -/
 theorem go' {v blocks u d0} {G : Mc → Prop} (hG : Closed v blocks u d0 G) {c : Mc} {z : St}
@@ -299,7 +299,7 @@ theorem go' {v blocks u d0} {G : Mc → Prop} (hG : Closed v blocks u d0 G) {c :
   have next : ∃ y, Step image v blocks c y := ⟨_, Step.cpu c t ⟨0, false, false, st⟩ nd c.round
     (fun h => absurd h notrun) (fun _ => rfl)⟩
   refine hG c ⟨disk, no _ ne.2.2.2.2.1, fun _ => next, not_back h.here ne.2.2.2.2.2⟩
-    (quiet_at h.here arrive) next (fun y hy => ?_)
+    (priv_of_own h.own) (quiet_at h.here arrive) next (fun y hy => ?_)
   obtain ⟨round, e, _, keeps⟩ := only_next h.own st nd hy
   rw [keeps notrun] at e
   subst e
@@ -323,7 +323,7 @@ theorem adv' {v blocks u d0} {G : Mc → Prop} (hG : Closed v blocks u d0 G) {c 
   have notrun := no _ ne.2.2.2.1
   have next : ∃ y, Step image v blocks c y := ⟨_, Step.cpu c t ⟨0, false, b, st⟩ nd c.round
     (fun h => absurd h notrun) (fun _ => rfl)⟩
-  refine hG c ⟨disk, no _ ne.2.2.2.2, fun _ => next, mark⟩
+  refine hG c ⟨disk, no _ ne.2.2.2.2, fun _ => next, mark⟩ (priv_of_own own)
     (quiet_at here ⟨ne.2.2.2.1, quiet.1, quiet.2⟩) next (fun y hy => ?_)
   obtain ⟨round, e, _, keeps⟩ := only_next own st nd hy
   rw [keeps notrun] at e

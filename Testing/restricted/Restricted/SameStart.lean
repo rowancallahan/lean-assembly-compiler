@@ -51,7 +51,7 @@ theorem trap_to_start [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
   have t : Trapped u y.s := g.2.2.2 (e27 ▸ at_)
   obtain ⟨p, hp, input, even⟩ := t.input
   refine after_trap (G := Until image v u.blocks (Good image v u.blocks u x.disk) _)
-    (fun c g _ _ n => .step c g n) (ad := answers) (fun _ _ => rfl) good rfl fit nano y.s y t g.1
+    (fun c g m _ _ n => .step c g m n) (ad := answers) (fun _ _ => rfl) good rfl fit nano y.s y t g.1
     p hp input even (windowOf y.s.mem) (by simp [windowOf]) (windowOf_holds t.ram)
     (fun z done => ?_)
   rcases done.phase with ⟨_, top⟩ | ⟨_, e⟩
@@ -105,7 +105,7 @@ theorem round_regs [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
   have t : Trapped u y.s := g.2.2.2 (e27 ▸ at_)
   obtain ⟨p, hp, input, even⟩ := t.input
   refine after_trap (G := First image v u.blocks _)
-    (fun c _ na ex n => .step c na ex n) (ad := answers) (fun _ _ => rfl) good rfl fit nano y.s y t
+    (fun c _ _ na ex n => .step c na ex n) (ad := answers) (fun _ _ => rfl) good rfl fit nano y.s y t
     g.1 p hp input even (windowOf y.s.mem) (by simp [windowOf]) (windowOf_holds t.ram)
     (fun z done => ?_)
   have there : Arrived image z.s := by

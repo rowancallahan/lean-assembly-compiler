@@ -567,7 +567,7 @@ theorem print_ {z c x m n} (h : Mid u d0 z c 71 x m n)
       rfl
     rw [e]
   refine hG _ ⟨h.good, fun at_ => ?_, fun _ => ?_, not_back here.1 (by decide +kernel)⟩
-    (quiet_at here.1 (by decide +kernel)) ?_ fun t st => ?_
+    here.2 (quiet_at here.1 (by decide +kernel)) ?_ fun t st => ?_
   · have : image.panic = image.putn := Option.some.inj (at_.1.symm.trans here.1)
     exact absurd this (by decide +kernel)
   · obtain ⟨t, p⟩ := put
@@ -766,7 +766,7 @@ theorem read_ {z c x m n} (good : v.Good) (bl : blocks = u.blocks)
       show Kernel.reg (retS s4 (ip 83) (some 1#64) s4.mem) 10 ≠ 0
       rw [a0]; decide
   refine hG _ ⟨h.good, fun at_ => ?_, fun _ => ?_, not_back here.1 (by decide +kernel)⟩
-    (quiet_at here.1 (by decide +kernel)) ?_ fun t st => ?_
+    here.2 (quiet_at here.1 (by decide +kernel)) ?_ fun t st => ?_
   · have : image.panic = image.blkIo := Option.some.inj (at_.1.symm.trans here.1)
     exact absurd this (by decide +kernel)
   · obtain ⟨t, p⟩ := gives
@@ -1076,7 +1076,7 @@ theorem write_ {z c x m n} (good : v.Good) (bl : blocks = u.blocks)
     show (if r.2 then 0#64 else 1#64) = 0#64 ↔ r.2 = true
     cases r.2 <;> simp
   refine hG _ ⟨h.good, fun at_ => ?_, fun _ => ?_, not_back here.1 (by decide +kernel)⟩
-    (quiet_at here.1 (by decide +kernel)) ?_ fun t st => ?_
+    here.2 (quiet_at here.1 (by decide +kernel)) ?_ fun t st => ?_
   · have : image.panic = image.blkIo := Option.some.inj (at_.1.symm.trans here.1)
     exact absurd this (by decide +kernel)
   · obtain ⟨t, p⟩ := gives
