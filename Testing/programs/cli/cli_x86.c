@@ -169,7 +169,7 @@ int main(int argc, char **argv) {
     FILE *to = STATUS == 3 && out[rsi - 2] ? stderr : stdout;
     const size_t len = rsi - extra;   // with nothing to write a closed stdout is no error
     if (len && (fwrite(out + FIRST, 1, len, to) != len || fclose(to))) return die("standard output", "write failed");
-    if (code1 && !len && !(code1 == 1 && one_of(tool, " grep cmp diff test expr false "))) {
+    if (code1 && (!len || !strcmp(tool, "tee")) && !(code1 == 1 && one_of(tool, " grep cmp diff test expr false "))) {
         fprintf(stderr, "%s:", tool);
         for (int i = 1; i < argc && i < 8; i++) fprintf(stderr, " %.40s", argv[i]);
         fprintf(stderr, ": wrong or unsupported option, operand or input\n");

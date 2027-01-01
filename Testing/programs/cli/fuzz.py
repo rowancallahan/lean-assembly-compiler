@@ -116,7 +116,7 @@ def _():
     a += sum((val("-e", p) for p in P), []) if many else (["--"] if P[0][:1] == "-" else []) + P
     return a, [gtext(A) if R.random() < .9 else data() for _ in range(R.choice([0, 0, 1, 2]))], gtext(A) if R.random() < .9 else data()
 @tool("uniq")
-def _(): return bad(some("-c", "-d", "-u", "-cd")[:2]), [], data()
+def _(): return bad(some("-c", "-d", "-u", "-cd")[:2] + (val("-f", count()) if R.random() < .4 else []) + (val("-s", count()) if R.random() < .4 else [])), [], data([b"a \t\n", b"ab \n", b"x a\n", bytes(range(256))])
 def sorted_text(): i = data(); return b"\n".join(sorted(i.split(b"\n"))) + b"\n" * R.randint(0, 1)
 def two(f=data):  # two texts, often nearly the same
     a = f(); b = f() if R.random() < .5 else a if R.random() < .3 else a[:R.randint(0, len(a))] if R.random() < .3 else a[:len(a) // 2] + bytes([R.choice(a or b"x")]) + a[len(a) // 2 + 1:]

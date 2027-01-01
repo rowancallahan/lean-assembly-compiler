@@ -5,7 +5,7 @@ Theorem: `basename_correct`. Page read in full; XCU 1.4 only its general rules; 
 - DONE empty string gives an empty line (`.` or nothing is allowed); `//` gives `/` (implementation's choice).
 - DONE suffix removed only if it ends the name and is not the whole of it; not found is no error. `basename_correct`
 - DONE output is the result and a newline; exit 0, >0 for a wrong number of operands. `basename_correct`
-- OPEN 1.4: a first `--` is discarded. `basename -- a/b` prints `--`, status 0. small
-- OPEN 1.4 STDERR: a diagnostic for a wrong number of operands. `basename` is silent. small (needs stderr from the tool)
+- DONE 1.4: a first `--` is discarded (launcher; check.py `basename -- a/b`).
+- DONE 1.4 STDERR: one line for a refusal (launcher; check.py `basename -Z`, `basename`). It does not say why.
 - DONE signals: default.
 - PURPOSE C locale only.
