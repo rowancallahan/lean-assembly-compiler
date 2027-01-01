@@ -6,10 +6,15 @@ open Sail Sail.ArchSem X86S X86S.Functions
 namespace Runs
 set_option maxRecDepth 100000
 variable {U : Type} {t s : St} {ip : BitVec 64} {l l' : Level.State U} {phys tlo thi : Nat} {free : Nat → Nat → Bool}
-/-- `s` is `t` but for what the model keeps for itself -/
+/-- what the model keeps for itself, and the cache -/
+def unseen (r : Register) : Bool := match r with
+  | .ptc | .sw_return_rip => true
+  | r => kept r
+theorem seen {r : Register} (h : unseen r = false) : kept r = false := by cases r <;> first | rfl | (exact absurd h (by decide))
+/-- `s` is `t` but for that -/
 structure Like (t s : St) : Prop where
   mem : s.mem = t.mem
-  rest : ∀ r, kept r = false → s.regs r = t.regs r
+  rest : ∀ r, unseen r = false → s.regs r = t.regs r
 theorem Like.tables (k : Like t s) : s.tables = t.tables := by
   have gt : (fun q => s.get q 8) = fun q => t.get q 8 := by funext q; exact get_same 8 q fun i _ => by rw [k.mem]
   simp only [St.tables, k.rest .CR3 rfl, k.rest .has_page1gb rfl, gt]
@@ -32,9 +37,9 @@ theorem Like.shows (k : Like t s) (m : t.regs .cur_mode = .LongMode) (h : Shows 
           tss := by rw [k.rest _ rfl, k.rest _ rfl]; exact h.tss
           dr7 := by rw [k.rest _ rfl]; exact h.dr7
           ds := sg h.ds, es := sg h.es, fs := sg h.fs, gs := sg h.gs }
-theorem Like.ours (k : Like t s) (o : Ours t l phys tlo thi free) : Ours s l phys tlo thi free := by
+theorem Like.ours (k : Like t s) (o : Ours t l phys tlo thi free) (kn : Known t.tables (s.regs .ptc)) : Ours s l phys tlo thi free := by
   have q := o.plain
-  refine ⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, by rw [k.tables, k.rest _ rfl]; exact o.known, by rw [k.rest _ rfl]; exact o.quiet, by rw [k.rest _ rfl]; exact o.big, o.few, o.closed⟩
+  refine ⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, by rw [k.tables]; exact kn, by rw [k.rest _ rfl]; exact o.quiet, by rw [k.rest _ rfl]; exact o.big, o.few, o.closed⟩
   all_goals rw [k.rest _ rfl]
   all_goals first | exact q.ept | exact q.a20 | exact q.vmx | exact q.paging | exact q.long | exact q.nx | exact q.four | exact q.pcid | exact q.mode | exact q.free
 /-- the flags with RF -/
@@ -80,14 +85,14 @@ theorem ready {n : Nat} {kind : EventKind} (S : Set' t s n kind) (h : Shows t ip
     have L : Like (t.set .RF 1#1) s := ⟨S.mem, fun r hr => by
       by_cases e : Register.RF = r
       · subst e; rw [rf, same]
-      · rw [other _ _ _ e]; exact S.rest r hr (Ne.symm e)⟩
-    exact ⟨L.shows (by rw [other _ _ _ (by decide)]; exact o.plain.mode) (rf_shows o.plain.mode h), L.ours (rf_ours o)⟩
+      · rw [other _ _ _ e]; exact S.rest r (seen hr) (Ne.symm e)⟩
+    exact ⟨L.shows (by rw [other _ _ _ (by decide)]; exact o.plain.mode) (rf_shows o.plain.mode h), L.ours (rf_ours o) (by rw [S.rest .ptc rfl (by decide), ← other .RF .ptc (s := t) 1#1 (by decide)]; exact (rf_ours o).known)⟩
   · rw [ite_eq_right k] at rf ⊢
     have L : Like t s := ⟨S.mem, fun r hr => by
       by_cases e : r = Register.RF
       · subst e; exact rf
-      · exact S.rest r hr e⟩
-    exact ⟨L.shows o.plain.mode h, L.ours o⟩
+      · exact S.rest r (seen hr) e⟩
+    exact ⟨L.shows o.plain.mode h, L.ours o (by rw [S.rest .ptc rfl (by decide)]; exact o.known)⟩
 /-- no delivery is under way -/
 structure Calm (t : St) : Prop where
   deep : t.regs .exception_depth = (0 : Nat)
@@ -102,9 +107,9 @@ theorem trap_delivered (h : Shows t ip l) (o : Ours t l phys tlo thi free) (ca :
   have same' : ((armed l n kind).rights = l.rights) ∧ (Away (armed l n kind) n tlo thi) := by unfold armed; split <;> exact ⟨rfl, aw⟩
   refine mono (trap_agrees h' o' n hn err kind (by rw [same'.1]; exact ai) (by rw [same'.1]; exact ag) (by rw [same'.1]; exact at') same'.2 (by rw [bk]; exact g)) (fun _ u hu => ?_) (fun _ _ f => f.elim)
   obtain ⟨u1, u2, u3⟩ := hu
-  have L : Like u ((u.set .vectoring_info 0#32).set .exception_depth (0 : Nat)) := ⟨rfl, fun r hr => by rw [other _ _ _ (not_kept hr _ rfl), other _ _ _ (not_kept hr _ rfl)]⟩
-  refine ⟨?_, L.ours u2, ⟨by rw [same], by rw [other _ _ _ (by decide), other _ _ _ (by decide), other _ _ _ (by decide), other _ _ _ (by decide), u3 _ rfl, u3 _ rfl]; exact S.calm⟩, fun r h1 h2 => ?_⟩
+  have L : Like u ((u.set .vectoring_info 0#32).set .exception_depth (0 : Nat)) := ⟨rfl, fun r hr => by rw [other _ _ _ (not_kept (seen hr) _ rfl), other _ _ _ (not_kept (seen hr) _ rfl)]⟩
+  refine ⟨?_, L.ours u2 (by rw [other _ _ _ (by decide), other _ _ _ (by decide)]; exact u2.known), ⟨by rw [same], by rw [other _ _ _ (by decide), other _ _ _ (by decide), other _ _ _ (by decide), other _ _ _ (by decide), u3 _ rfl, u3 _ rfl]; exact S.calm⟩, fun r h1 h2 => ?_⟩
   · rw [L.rest _ rfl]; exact L.shows u2.plain.mode u1
-  · rw [L.rest _ h2, u3 _ h1]
+  · rw [other _ _ _ (not_kept h2 _ rfl), other _ _ _ (not_kept h2 _ rfl), u3 _ h1]
     exact S.rest _ h2 (by rintro rfl; cases h1)
 end Runs

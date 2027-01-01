@@ -51,10 +51,12 @@ S is the end of our stack. A stopped program lies in the 176 bytes below it.
 
 | ☐ | step | place |
 |---|---|---|
-| ☐ | takes gate n; for `int n` it must be open to ring 3, else fault 13 with code 8 n + 2 | 3A 7.12.1.2, 7.13 |
-| ☐ | takes rsp from the task state, bytes 4 to 11, rounded down to a multiple of 16; out of ring 0 it stays on the stack that is there, rounded in the same way | 3A 7.14.2, 8.7 |
-| ☐ | puts there ss, rsp, flags, cs, rip, and for 8, 10 to 14, 17, 21, 29, 30 a code | 3A 7.14.2, table 7-1 |
-| ☐ | TF, IF, NT, RF, VM become 0; ss becomes 0; ring 0; goes on at the address in the gate | 3A 7.12.1.3, 7.14 |
+| proved | takes gate n; for `int n` it must be open to ring 3, else fault 13 with code 8 n + 2 | 3A 7.12.1.2, 7.13 |
+| proved | takes rsp from the task state, bytes 4 to 11, rounded down to a multiple of 16; out of ring 0 it stays on the stack that is there, rounded in the same way | 3A 7.14.2, 8.7 |
+| proved | puts there ss, rsp, flags, cs, rip, and for 8, 10 to 14, 17, 21, 29, 30 a code | 3A 7.14.2, table 7-1 |
+| proved | TF, IF, NT, RF, VM become 0; ss becomes 0; ring 0; goes on at the address in the gate | 3A 7.12.1.3, 7.14 |
+
+All four in the model sail-x86: `sail/Whole.lean`, `trap_delivered`; a gate that is not open: `sail/Refuse.lean`, `refused_delivered`. By hand there remains: which numbers have a code. The model has it for 8, 10 to 14 and 17, not for 21, 29 and 30; these three can come only if CET or SEV is on, and both are off.
 
 **5. Our first instructions**
 
