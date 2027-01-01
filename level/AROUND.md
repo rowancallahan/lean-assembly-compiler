@@ -34,3 +34,33 @@ And four more there that are not for the firmware: `xsetbv`, `xsave`, `xrstor`, 
 * That 1 hands over what `start_way` asks for (`Firmware`, `Placed`, `Stopped`, `plain`) is not proved and not tested as a whole.
 * That the two theorems and `Own` together give `Passes`, the assumption under `kraken_never`, is the next proof.
 * An instruction pointer that is no address would make `iretq` a fault in ring 0; then the machine stops. Not tried.
+
+## around.S, to check by hand: 148 instructions in 15 groups
+"Planted": a mistake put there by `sandbox/faults.py` is noticed by the test named. "No": nothing would notice it.
+
+**`enter`, before way.S (71)**
+
+| what it does | what would go wrong | what would notice |
+|---|---|---|
+| has the firmware changed cr4 since the start? Then it gives up | we would put back a wrong cr4 | no |
+| `xsetbv` 7: x87, SSE, AVX and no more | ring 3 has registers that nobody saves, so one program could read another's | no |
+| copies the context (1024 bytes) to BOSS | the program goes on with wrong registers | `keep` |
+| the firmware's page tables on | `once` would see our memory twice; its theorem does not hold then | planted for the way back: `rounds` with 2700 MB |
+| notes cr0 cr3 cr4, tables, gates, cs, ss of the firmware | the firmware fails later | every test: nothing would run on |
+| cr0; `fninit`; `xrstor`: the program's extra registers | wrong numbers; or **those of the program before** | `keep`; the second case: `left`, `clean` |
+| 7 numbers onto the stack: ss, rsp, flags, cs, rip, 0, 0. cs and ss are constants; of the flags only harmless ones | **with another cs or IOPL a program would have rights of ring 0** | hostile programs `iopl`, `irfl`, `ircs`; planted: the direction flag |
+| 15 registers onto the stack | the program goes on with wrong registers | planted: `keep` |
+| tells `once` where things lie: page tables, segments, gates, stack, cr4 | **with the tables of another process it would run in that one's memory** | planted: the clock in cr4; the tables: `around`, `obey.py` |
+| `verw`, and the jump to `once` | data left in buffers of the processor | no: it cannot be seen |
+
+**`leave`, behind `save` (77)**
+
+| what it does | what would go wrong | what would notice |
+|---|---|---|
+| 21 numbers from the stack into the context | wrong registers; a wrong number of the trap: `sys` takes a fault for a request | `keep`, all tests |
+| flags to 2; cr2; the clock | copies go backwards; the time limit does not hold | `keep`; `loop` |
+| `xsave`, `fninit`, `xrstor` of a clean state | wrong numbers for the program; ours depend on what it did | planted: `keep` |
+| takes the 5 marks out of the segments | the memory is not as the proofs say | planted twice: `obey.py` |
+| the firmware's cr4 cr3 cr0, tables, gates, segments; `iretq` into its cs; our tables; the context back into the window | the firmware fails, or its interrupts do | planted: `rounds`; every test |
+
+**How an NMI or a hardware error looks:** the screen stays as it is, and no key answers. Only the power switch helps. `sweep.py` tries both at each of the 233 instructions of the way: the machine halts or resets, and never goes on.
