@@ -14,9 +14,17 @@ one() { set -euo pipefail; t=$(basename "$1" .lean); s=$O/$t.lean
   "$O/nanorun" "$V/B2.bin" "$s" "$O/$t.rv" 1024 2> "$O/$t.log" || true; [ -s "$O/$t.rv" ] || { echo "nano refuses $t: $(tail -1 "$O/$t.log")"; exit 1; }
   "$O/nanorun" "$O/jx86.bin" "$O/$t.rv" "$O/$t.x86" 1024 2> "$O/$t.xlog"; [ -s "$O/$t.x86" ]; echo "$t: $(stat -c %s "$O/$t.x86") bytes of code"; }
 export -f one
-printf '%s\n' "$H"/{sys,show,words}.lean "$N"/Testing/programs/drivers/nano/{fat,boxtables,boxgates}.lean | xargs -P 4 -I{} bash -c 'one {}'
+printf '%s\n' "$H"/{sys,show,words}.lean "$N"/Testing/programs/drivers/nano/{fat,boxtables,boxgates}.lean "$H/../look/paint.lean" | xargs -P 4 -I{} bash -c 'one {}'
 gcc -c "$H/ring.S" -o "$O/ring.o"; ld -Ttext 0 -e 0 --oformat binary "$O/ring.o" -o "$O/ring.bin"
 { sed '/^\/-! ## Where things lie/,$d' "$H/../start/base.lean"; sed '/^-- PREP$/,$d' "$H/base.lean"; sed -n '/^namespace Prep$/,/^end Prep$/p' "$H/../start/base.lean"; sed -n '/^-- PREP$/,$p' "$H/base.lean"; } > "$O/base.lean"
-lean --run "$O/base.lean" "$O" "$O/ring.bin" "$O/prep" > "$O/image"
+# the letters of look/fonts, one after the other as paint wants them: for each font the three sizes, for each size the 95 letters
+python3 -I - "$H/../look/fonts" > "$O/fonts.bin" <<'P'
+import sys
+for f in "jetbrains", "slab", "hack":
+    for s, w, h in ("normal", 10, 22), ("large", 14, 32), ("huge", 20, 44):
+        magic, wh, top, b = open(f"{sys.argv[1]}/{f}-{s}.pgm", "rb").read().split(b"\n", 3); assert (magic, wh, top, len(b)) == (b"P5", b"%d %d" % (95 * w, h), b"255", 95 * w * h)
+        sys.stdout.buffer.write(b"".join(b[y * 95 * w + i * w:y * 95 * w + i * w + w] for i in range(95) for y in range(h)))
+P
+lean --run "$O/base.lean" "$O" "$O/ring.bin" "$O/prep" "$O/fonts.bin" > "$O/image"
 x86_64-w64-mingw32-gcc -nostdlib -shared -Wl,--subsystem,10 -Wl,--no-insert-timestamp -Wl,--disable-auto-image-base -Wl,--disable-nxcompat -Wl,-e,efi_main -Wa,-I,"$O" "$H/../start/entry.S" -o "$O/../sandbox.efi"
 python3 -c 'import sys; e, i = (open(f, "rb").read() for f in sys.argv[1:]); assert e.count(i) == 1; z = bytes.fromhex("4989842000000000" "4d8d842008000000"); assert i.count(z) == 1; a = i.find(z); assert (a - 9) // 4096 == (a + 21) // 4096, "the loop that writes zeros lies in two pages: ten times slower in QEMU"' "$O/../sandbox.efi" "$O/image"; echo "sandbox.efi: $(stat -c %s "$O/../sandbox.efi") bytes"

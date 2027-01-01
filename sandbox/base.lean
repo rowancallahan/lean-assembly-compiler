@@ -7,7 +7,12 @@ def WORD : Nat := START + 0x4120
 def NAMES : Nat := START + 0x4140      -- six more names of protocols, 16 bytes each, see `flush`
 def DEAD : Nat := START + 0x41A0      -- `STOP: the disk does not answer`
 def RING : Nat := START + 0x8000       -- ring.S; from 0x3F00 on what ends a program of nano
-def RINGLEN : Nat := 0x5440
+def RINGLEN : Nat := 0x54C0
+def GOPNAME : Nat := START + 0x4200    -- two names of protocols: the screen that can be drawn on, and the serial line
+def SERNAME : Nat := START + 0x4210
+def CELLS : Nat := 0x1307800           -- for sys, in W: width and height of the screen in pixels, 4 bytes each; 0: there is none
+def FONTS : Nat := 0x1380000           -- for sys, in W: the letters for `paint` (look/), FONTLEN bytes
+def FONTLEN : Nat := 441180
 def PROGRAMS : Nat := START + 0x10000
 def REC : Nat := START + 0x800000        -- the records, 2 MiB
 def BUF : Nat := START + 0xA00000        -- one block
@@ -48,6 +53,7 @@ def ata := 21
 def scsi := 22
 def usb := 23
 def look := 16      -- a key has been read, or not
+def rect := 26
 /-- call the gate; `l`: a new label -/
 def gate (l : Nat) : List Ins := [.adr 15 l, .ld 14 11 32, .jr 14, .lab l] ++ vars
 /-- register `d` gets the real address of `a` -/
@@ -90,6 +96,16 @@ def start : List Ins := List.flatten [
     .ld 0 11 0x2200, .num 1 0x20001, .cmp 0 1, .jcc below 131, .ld 0 11 0x2320, .st 3 32 0, .ld 0 11 0x2328, .st 3 40 0, .lab 131],      -- at 32 its first block that begins a physical sector, at 40 how many blocks such a sector has: known from revision 2.1 of the protocol on (UEFI 2.10, 13.9), else zeros
   [.ld 8 11 152], handle, ask 128 1, [.cmpi 0 0, .jcc unequal 129, .ld 2 11 X], peek 130 (V + X + 64) 8, [.ld 0 11 (X + 64), .num 1 OLD, .cmp 0 1, .jcc unequal 129, .ld 1 11 152, .num 0 48, .mul 1 0, .num 3 (W + 0x1300020), .add 3 1, .num 0 1, .st 3 24 0, .lab 129],      -- at 24: 1 if it is in the old IDE mode
   [.ld 1 11 152, .lea 1 1 1, .st 11 152 1, .jmp 107, .lab 110],
+  -- the screen, if the firmware has one to draw on, of 640 x 400 to 65535 x 32767 pixels: its protocol at V + 224, width and height at V + 232 and 240, its function Blt at 264 (UEFI 2.10, 12.9)
+  [.num 0 0, .st 11 224 0, .st 11 248 0, .st 11 256 0, .st 11 168 0, .st 11 176 0], real 1 GOPNAME, [.num 2 0], real 8 (V + 168), [.ld 0 11 (0x1000 + 320)], gate 360,
+  [.cmpi 0 0, .jcc unequal 365, .ld 2 11 168], peek 361 (V + 0x2400) 32, [.ld 2 11 0x2418], peek 362 (V + 0x2500) 16, [.ld 2 11 0x2508], peek 363 (V + 0x2600) 16,
+  [.ld 0 11 0x2604], low 0, [.cmpi 0 640, .jcc below 365, .cmpi 0 65536, .jcc atLeast 365, .ld 1 11 0x2604, .shr 1 32, .cmpi 1 400, .jcc below 365, .cmpi 1 32768, .jcc atLeast 365,
+    .st 11 232 0, .st 11 240 1, .ld 0 11 0x2604, .num 3 (W + CELLS), .st 3 0 0, .ld 0 11 168, .st 11 224 0, .ld 0 11 0x2410, .st 11 264 0, .lab 365],
+  -- the serial line, for what is printed once the screen is drawn by us: its protocol at V + 248, its function Write at 280 (UEFI 2.10, 12.8)
+  real 1 SERNAME, [.num 2 0], real 8 (V + 176), [.ld 0 11 (0x1000 + 320)], gate 366,
+  [.cmpi 0 0, .jcc unequal 368, .ld 2 11 176], peek 367 (V + 0x2400) 48, [.ld 0 11 176, .st 11 248 0, .ld 0 11 0x2428, .st 11 280 0, .lab 368],
+  -- the letters
+  [.num 3 TABLE, .ld 12 3 56, .num 13 (W + FONTS), .num 14 FONTLEN, .adr 10 369, .jmp move, .lab 369], vars,
   -- the first record: `sys`, on 512 bytes
   [.num 3 REC, .st 11 0 3, .num 0 (512 * 4294967296), .st 3 0 0, .num 0 (3 * 4294967296), .st 3 8 0, .lea 3 3 16, .st 11 216 3, .jmp loop]]
 /-- a and the length c, both below 2^32, lie in W? -/
@@ -138,7 +154,7 @@ def flushes : List Ins := List.flatten [
 /-- zeros, 32 bytes at a time, from rbx up to rdx, and up to 24 bytes behind it; rax is 0 -/
 def fill (l : Nat) : List Ins := [.lab l, .st 3 0 0, .st 3 8 0, .st 3 16 0, .st 3 24 0, .lea 3 3 32, .cmp 3 2, .jcc below l]
 def zeros (l a b : Nat) : List Ins := [.num 3 a, .num 2 b] ++ fill l
-def kinds : List (Nat × Nat) := [(1, copy), (2, poke), (3, run), (4, load), (5, key), (6, store), (8, print), (9, enter), (10, forward), (11, zero), (12, poll), (13, boss), (14, flush), (15, load), (16, wipe)]
+def kinds : List (Nat × Nat) := [(1, copy), (2, poke), (3, run), (4, load), (5, key), (6, store), (8, print), (9, enter), (10, forward), (11, zero), (12, poll), (13, boss), (14, flush), (15, load), (16, wipe), (17, rect)]
 def base : List Ins := List.flatten [
   -- the next record: r8 a, rcx b, rdx c, r9 k, rbx behind it
   [.lab loop], vars, [.ld 3 11 0, .lea 9 3 16, .ld 0 11 216, .cmp 0 9, .jcc below stop, .ld 8 3 0, .mov 1 8], low 8, [.shr 1 32, .ld 2 3 8, .mov 9 2], low 2, [.shr 9 32, .lea 3 3 16, .st 11 0 3],
@@ -149,7 +165,7 @@ def base : List Ins := List.flatten [
   -- 2: write the 8 bytes b c to a
   [.lab poke, .cmpi 8 (SIZE - 8 + 1), .jcc atLeast stop, .ld 0 3 (4294967296 - 12), .num 1 W, .add 1 8, .st 1 0 0, .jmp loop],
   -- 3: run program a on b bytes at 0
-  [.lab run, .cmpi 8 6, .jcc atLeast stop, .cmpi 1 (0x100000 + 1), .jcc atLeast stop, .st 11 8 8, .num 9 TABLE, .mov 0 8, .shl 0 3, .add 9 0, .ld 9 9 0, .num 7 W, .mov 6 1, .num 2 WORK, .num 4 TOP, .mov 0 8, .num 8 (W + 0x200000), .cmpi 0 0, .jcc unequal 203, .num 8 REC, .lab 203, .adr 15 back, .num 0 TOP, .jr 9, .even, .lab back],
+  [.lab run, .cmpi 8 7, .jcc atLeast stop, .cmpi 1 (0x100000 + 1), .jcc atLeast stop, .st 11 8 8, .num 9 TABLE, .mov 0 8, .shl 0 3, .add 9 0, .ld 9 9 0, .num 7 W, .mov 6 1, .num 2 WORK, .num 4 TOP, .mov 0 8, .num 8 (W + 0x200000), .cmpi 0 0, .jcc unequal 203, .num 8 REC, .lab 203, .adr 15 back, .num 0 TOP, .jr 9, .even, .lab back],
   vars, [.ld 8 11 8, .num 3 (W + 0x1200000), .cmpi 8 0, .jcc equal 204, .cmpi 7 0, .jcc unequal stop, .st 3 8 6, .jmp loop],      -- each program must end well
   [.lab 204, .cmpi 7 0, .jcc unequal stop, .cmpi 6 0, .jcc equal stop, .num 3 REC, .st 11 0 3, .add 3 6, .st 11 216 3, .jmp loop],      -- `sys`: its output are the next records
   -- 4, 15 and 6: block b + 2^32 * c of disk a to 0x1320000, or from there. 6 writes nothing on a disk in the old IDE mode: the firmware's driver for it (EDK2, IdeMode.c, AtaUdmStatusWait) may miss an error, and says that all is well. An error of a disk stops the machine at 4, with a word about it; at 6, 14 and 15 it goes to cell 3, and at 15 the block is zeros then: what a driver leaves of a failed read may be anything, also old blocks from its own memory
@@ -162,7 +178,23 @@ def base : List Ins := List.flatten [
   [.lab key], real 2 (V + 64), real 8 (V + 96), [.num 1 1, .ld 0 11 (0x1000 + 96)], gate 210, [.lab poll], real 2 (V + 104), [.ld 1 11 72, .ld 0 11 56], gate 211,
   [.ld 1 11 104, .shl 1 32, .shr 1 48, .cmpi 0 0, .jcc equal look, .num 1 0, .lab look, .num 3 (W + 0x1200010), .st 3 0 1, .jmp loop],
   -- 8: print the text at a, letters of 2 bytes with a 0 at the end, in colour b. An error of the output is ignored: no program may stop the machine by printing
-  [.lab print, .cmpi 8 OWN, .jcc atLeast stop, .st 11 184 8, .mov 2 1, .ld 1 11 88, .ld 0 11 120], gate 212, [.ld 2 11 184, .num 0 W, .add 2 0, .ld 0 11 16, .add 2 0, .ld 1 11 88, .ld 0 11 80], gate 213, [.jmp loop],
+  -- once a rectangle has been drawn (17), the firmware's text output would write over it: then the text goes to the serial line only
+  [.lab print, .cmpi 8 OWN, .jcc atLeast stop, .ld 0 11 256, .cmpi 0 0, .jcc unequal 345, .st 11 184 8, .mov 2 1, .ld 1 11 88, .ld 0 11 120], gate 212, [.ld 2 11 184, .num 0 W, .add 2 0, .ld 0 11 16, .add 2 0, .ld 1 11 88, .ld 0 11 80], gate 213, [.jmp loop],
+  -- the low bytes of the letters go to V + 0x8000 (they are ASCII, and 0 ends the text), then to the serial line
+  [.lab 345, .num 12 W, .add 12 8, .num 13 (V + 0x8000), .num 14 0, .lab 346, .cmpi 14 0x8000, .jcc atLeast stop, .ldb 0 12 0, .cmpi 0 0, .jcc equal 347, .stb 13 0 0, .lea 12 12 2, .lea 13 13 1, .lea 14 14 1, .jmp 346,
+    .lab 347, .ld 0 11 248, .cmpi 0 0, .jcc equal loop, .st 11 272 14, .ld 1 11 248], real 2 (V + 272), real 8 (V + 0x8000), [.ld 0 11 280], gate 349, [.jmp loop],
+  -- 17: a rectangle of c >> 16 lines of c & 0xFFFF pixels to the place b & 0xFFFF, b >> 16 of the screen. a < 2^31: from the memory of sys at a, 4 bytes a pixel, blue first, line after line;
+  -- else from the screen itself, at a & 0xFFFF, (a >> 16) & 0x7FFF, and only upwards: OVMF's Blt loses the first line of a copy that goes down or sideways. Nothing comes from the screen into memory. Out of the screen or of the memory: stop. Blt's arguments 5 to 10 at V + 0x2700 + 8: sy dx dy w h delta
+  [.lab rect, .ld 0 11 224, .cmpi 0 0, .jcc equal stop, .mov 12 2, .shl 12 48, .shr 12 48, .mov 13 2, .shr 13 16, .cmpi 12 0, .jcc equal stop, .cmpi 13 0, .jcc equal stop,
+    .mov 6 1, .shl 6 48, .shr 6 48, .mov 7 1, .shr 7 16, .mov 0 6, .add 0 12, .ld 9 11 232, .cmp 9 0, .jcc below stop, .mov 0 7, .add 0 13, .ld 9 11 240, .cmp 9 0, .jcc below stop,
+    .num 3 (V + 0x2700), .mov 0 8, .shr 0 31, .cmpi 0 0, .jcc unequal 340,
+    .mov 0 12, .mul 0 13, .shl 0 2, .add 0 8, .cmpi 0 (SIZE + 1), .jcc atLeast stop, .num 0 0, .st 3 8 0, .mov 0 12, .shl 0 2, .st 3 48 0,
+    .num 2 W, .add 2 8, .ld 0 11 16, .add 2 0, .num 8 2, .num 9 0, .jmp 341,
+    .lab 340, .mov 9 8, .shl 9 48, .shr 9 48, .mov 10 8, .shr 10 16, .shl 10 49, .shr 10 49,
+    .mov 0 9, .add 0 12, .ld 1 11 232, .cmp 1 0, .jcc below stop, .mov 0 10, .add 0 13, .ld 1 11 240, .cmp 1 0, .jcc below stop,
+    .cmp 7 10, .jcc atLeast stop, .st 3 8 10, .num 0 0, .st 3 48 0, .num 2 0, .num 8 3,
+    .lab 341, .st 3 16 6, .st 3 24 7, .st 3 32 12, .st 3 40 13, .ld 0 11 264, .st 3 0 0, .num 0 1, .st 11 256 0, .ld 1 11 224],
+  real 10 (V + 0x2700), [.ld 0 11 112, .lea 0 0 0x5440], gate 342, good, [.jmp loop],
   -- 9: into ring 3: context at a, page tables at b. The processor marks in the tables what it has used (bit 5) and written (bit 6, Intel SDM 3A, 4.8); then these two bits become 0 again, as `boxtables` has made them: the tables are the same after each run
   [.lab enter, .num 0 OWN, .cmp 8 0, .jcc atLeast stop, .cmp 1 0, .jcc atLeast stop, .num 0 W, .add 8 0, .mov 2 1, .add 2 0, .ld 0 11 16, .add 2 0, .mov 1 8, .st 11 184 2, .ld 14 11 112, .adr 15 224, .jr 14, .lab 224], vars,
   [.ld 3 11 184, .ld 0 11 16, .sub 3 0, .mov 2 3, .num 0 16384, .add 2 0, .num 1 0xFFFFFFFFFFFFFF9F, .lab 225, .ld 0 3 0, .and 0 1, .st 3 0 0, .lea 3 3 8, .cmp 3 2, .jcc below 225, .jmp loop],
@@ -173,7 +205,7 @@ def base : List Ins := List.flatten [
   -- 11: c bytes from a on become 0
   [.lab zero], inside 8 2, [.num 0 W, .add 8 0, .mov 3 8, .add 3 2, .num 0 0, .lab 215, .cmp 8 3, .jcc atLeast loop, .st 8 0 0, .lea 8 8 8, .jmp 215],
   -- 16: what is left here of the command becomes 0: the records behind the last one, the block, the key, the arguments of the last record, what was asked for a flush, the memory of nano's programs. What stays: the records of the prompt itself, and our own places
-  [.lab wipe, .num 0 0, .st 11 8 0, .st 11 96 0, .st 11 104 0, .st 11 184 0, .st 11 192 0, .st 11 200 0, .st 11 208 0], zeros 226 (V + X) (V + X + 1536), zeros 227 BUF (BUF + 512), zeros 228 WORK TOP, [.ld 3 11 216, .num 2 (REC + 0x200000)], fill 229,
+  [.lab wipe, .num 0 0, .st 11 8 0, .st 11 96 0, .st 11 104 0, .st 11 184 0, .st 11 192 0, .st 11 200 0, .st 11 208 0], zeros 226 (V + X) (V + X + 1536), zeros 227 BUF (BUF + 512), zeros 228 WORK TOP, [.st 11 272 0], zeros 348 (V + 0x8000) (V + 0x10000), [.ld 3 11 216, .num 2 (REC + 0x200000)], fill 229,
   [.ld 3 11 112, .lea 3 3 0xA000, .lea 2 3 0x17000], fill 265, [.jmp loop],      -- in BOSS: the registers of the last process, and the stack of ring.S
   -- r14 bytes from r12 to r13, then to r10: eight at a time, the rest one by one
   [.lab move, .cmpi 14 8, .jcc below 220, .ld 0 12 0, .st 13 0 0, .lea 12 12 8, .lea 13 13 8, .num 0 8, .sub 14 0, .jmp move],
@@ -181,25 +213,27 @@ def base : List Ins := List.flatten [
   -- something is not as it must be: a word on the screen, and no more
   [.lab dead], vars, real 2 DEAD, [.jmp 234, .lab stop], vars, real 2 WORD, [.lab 234, .ld 1 11 88, .ld 0 11 80], gate 222, [.lab 223, .jmp 223]]
 /-- the programs, in the order of sys.lean's numbers -/
-def names : List String := ["sys", "show", "words", "fat", "boxtables", "boxgates"]
+def names : List String := ["sys", "show", "words", "fat", "boxtables", "boxgates", "paint"]
 def pad (n : Nat) (l : List UInt8) : List UInt8 := l ++ List.replicate (n - l.length) 0
 def up16 (n : Nat) : Nat := (n + 15) / 16 * 16
 def spots (a : Nat) : List (List UInt8) → List Nat | [] => [] | p :: ps => a :: spots (a + up16 p.length) ps
 /-- UEFI 2.10: the name of the protocol for disks; "STOP"; then the names for `flush`: a disk of virtio (OvmfPkg), DiskInfo (PI 1.8), device path, ATA pass-through, SCSI, USB -/
-def phrases : List UInt8 := pad 64 (pad 32 [0x21, 0x5b, 0x4e, 0x96, 0x59, 0x64, 0xd2, 0x11, 0x8e, 0x39, 0, 0xa0, 0xc9, 0x69, 0x72, 0x3b] ++ [83, 0, 84, 0, 79, 0, 80, 0, 0, 0]) ++
+def oldPhrases : List UInt8 := pad 64 (pad 32 [0x21, 0x5b, 0x4e, 0x96, 0x59, 0x64, 0xd2, 0x11, 0x8e, 0x39, 0, 0xa0, 0xc9, 0x69, 0x72, 0x3b] ++ [83, 0, 84, 0, 79, 0, 80, 0, 0, 0]) ++
   [0x10, 0x0, 0x92, 0xfa, 0x85, 0x67, 0x41, 0x49, 0xb6, 0xec, 0x49, 0x8c, 0x57, 0x9f, 0x16, 0xa] ++ [0x7f, 0xa6, 0x32, 0xd4, 0xdc, 0x14, 0x4b, 0x48, 0xb3, 0xbb, 0x3f, 0x2, 0x91, 0x84, 0x93, 0x27] ++ [0x91, 0x6e, 0x57, 0x9, 0x3f, 0x6d, 0xd2, 0x11, 0x8e, 0x39, 0x0, 0xa0, 0xc9, 0x69, 0x72, 0x3b] ++ [0xf0, 0xe7, 0x3d, 0x1d, 0x7, 0x8, 0x4f, 0x42, 0xaa, 0x69, 0x11, 0xa5, 0x4e, 0x19, 0xa4, 0x6f] ++ [0xe6, 0x47, 0x2f, 0x93, 0x62, 0x23, 0x2, 0x40, 0x80, 0x3e, 0x3c, 0xd5, 0x4b, 0x13, 0x8f, 0x85] ++ [0xd6, 0x68, 0x2f, 0x2b, 0xd2, 0xc, 0xcf, 0x44, 0x8e, 0x8b, 0xbb, 0xa2, 0xb, 0x1b, 0x5b, 0x75] ++ "STOP: the disk does not answer".toList.flatMap (fun c => [c.toNat.toUInt8, 0]) ++ [0, 0]
-def image (ring : List UInt8) (ps : List (List UInt8)) : List UInt8 :=
-  pad (TABLE - START) (assemble (start ++ base)) ++ (pad (BLOCKS - TABLE) ((spots PROGRAMS ps).flatMap le8) ++ (pad (RING - BLOCKS) phrases ++ (pad (PROGRAMS - RING) ring ++ ps.flatMap fun p => pad (up16 p.length) p)))
+/-- at BLOCKS + 0x100: the names of the protocols of the screen (GOP) and of the serial line, UEFI 2.10, 12.9 and 12.8 -/
+def phrases : List UInt8 := pad 0x100 oldPhrases ++ [0xde, 0xa9, 0x42, 0x90, 0xdc, 0x23, 0x38, 0x4a, 0x96, 0xfb, 0x7a, 0xde, 0xd0, 0x80, 0x51, 0x6a] ++ [0x6f, 0xcf, 0x25, 0xbb, 0xd4, 0xf1, 0xd2, 0x11, 0x9a, 0x0c, 0x00, 0x90, 0x27, 0x3f, 0xc1, 0xfd]
+def image (ring fonts : List UInt8) (ps : List (List UInt8)) : List UInt8 :=
+  pad (TABLE - START) (assemble (start ++ base)) ++ (pad (BLOCKS - TABLE) ((spots PROGRAMS (ps ++ [fonts])).flatMap le8) ++ (pad (RING - BLOCKS) phrases ++ (pad (PROGRAMS - RING) ring ++ (ps ++ [fonts]).flatMap fun p => pad (up16 p.length) p)))
 -- PREP
 end Code
-/-- CODEDIR RING PREP > IMAGE; PREP: what runs before the base (`Prep` in start/base.lean) -/
+/-- CODEDIR RING PREP FONTS > IMAGE; PREP: what runs before the base (`Prep` in start/base.lean) -/
 def main (a : List String) : IO Unit := do
-  let [dir, ring, prep] := a | throw (.userError "CODEDIR RING PREP")
+  let [dir, ring, prep, fonts] := a | throw (.userError "CODEDIR RING PREP FONTS")
   let bytes := fun (f : String) => do return (← IO.FS.readBinFile f).toList
-  let ring ← bytes ring; let ps ← Code.names.mapM fun n => bytes s!"{dir}/{n}.x86"; let a := Code.image ring ps
+  let ring ← bytes ring; let ps ← Code.names.mapM fun n => bytes s!"{dir}/{n}.x86"; let fonts ← bytes fonts; let a := Code.image ring fonts ps
   let labs := (Code.start ++ Code.base).filterMap fun i => match i with | .lab n => some n | _ => none
   assert! labs.eraseDups.length == labs.length      -- no label twice
   assert! ((Code.start ++ Code.base).all fun i => match i with | .jmp l | .jcc _ l | .adr _ l => labs.contains l | _ => true)
-  assert! ps.length == 6 && ring.length == Code.RINGLEN && a.length ≤ Code.REC - Code.START && (Code.assemble (Code.start ++ Code.base)).length ≤ Code.TABLE - Code.START
+  assert! ps.length == 7 && fonts.length == Code.FONTLEN && ring.length == Code.RINGLEN && a.length ≤ Code.REC - Code.START && (Code.assemble (Code.start ++ Code.base)).length ≤ Code.TABLE - Code.START
   let a := Code.pad ((a.length + 7) / 8 * 8) a; let p := Code.Prep.prepBytes a.length; assert! p.length == Code.Prep.PREP
   IO.FS.writeBinFile prep ⟨p.toArray⟩; (← IO.getStdout).write ⟨a.toArray⟩

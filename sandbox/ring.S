@@ -6,6 +6,7 @@
      BOSS + 8 note: a function for the gate of entry.S, called once, before all else: the firmware's own page tables are in cr3 then; it writes down where they are.
      BOSS + INTS + 4 * n: a function for the gate of entry.S: `int n; ret`. An interrupt that came in ring 3 is given to the firmware so: its own handler runs, as if it had come there.
      BOSS + SIX: a function for the gate, too: r10: the real address of a function of the firmware with six arguments, the fifth and the sixth; the gate has room for five.
+     BOSS + TEN: the same with ten.
    A context, 1024 bytes: 0 the registers of x87, SSE and AVX (xsave); 832 rax rcx rdx rbx rsp rbp rsi rdi r8 .. r15; 960 rip, flags, number, error code, cr2, code segment, clock.
    After Intel's manual, volume 3: 3.4.5, 4.5, 6.12, 6.14, 7.7, 13; the pattern of nano's Testing/programs/drivers/box.c, see CREDITS.md. UNPROVEN. */
 .intel_syntax noprefix
@@ -13,6 +14,7 @@
 .set STUBS, 0x4000
 .set INTS, 0x5000
 .set SIX, 0x5400
+.set TEN, 0x5440
 .set SEGS, 0x8000                   /* made by boxgates: segments, task state, gates */
 .set TSS, 0x8100
 .set GATES, 0x9000
@@ -362,4 +364,13 @@ stub:
   call [r10]
   add rsp, 56
   ret
-.org 0x5440
+.org TEN                             /* the same with ten arguments, the fifth to the tenth at r10 + 8 .. 48: the screen's Blt */
+  sub rsp, 88
+  .irp i, 1, 2, 3, 4, 5, 6
+  mov rax, [r10 + 8 * \i]
+  mov [rsp + 24 + 8 * \i], rax
+  .endr
+  call [r10]
+  add rsp, 88
+  ret
+.org 0x54C0
