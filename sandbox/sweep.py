@@ -14,15 +14,15 @@ class Gdb:      # as little of its protocol as is needed
         while not (m := re.search(rb"\$([^#]*)#..", self.b)): d = self.s.recv(4096); assert d, "the machine has ended"; self.b += d
         self.b = self.b[m.end():]; self.s.sendall(b"+"); return m[1].decode()
     def ask(self, c): self.put(c); return self.get()
-def places():      # every instruction from `enter` to the jump into way.S; `once`, `load`; the piece of the clock's interrupt (104 with this firmware) and `save`; from `leave` to the last jump
-    r = []
+def places():      # every instruction from `enter` to the jump into way.S; `once`, `load`; the piece of the clock's interrupt (32 with this firmware) and `save`; from `leave` to the last jump
+    r = [(0x4200, "push 0"), (0x4205, "push 32"), (0x420A, "jmp save")]      # by hand: way.S writes them as bytes, and objdump loses its place between two pieces
     for name, add, parts in (("ring", 0, ("enter", "leave")), ("way", 0x4000, ("once", "marks", "load", "save"))):
         l = subprocess.run(["objdump", "-dw", "-M", "intel", f"{O}/s/{name}.o"], check=True, capture_output=True, text=True).stdout.split("\n"); on = False
         for x in l:
             if m := re.match(r"[0-9a-f]+ <(\w+)>:", x): on = m[1] in parts
             elif m := re.match(r"\s*([0-9a-f]+):\s+(?:[0-9a-f]{2} )+\s*(\S.*)", x):
                 at = int(m[1], 16); t = re.sub(r"\s+", " ", m[2])
-                if (on and t != "add BYTE PTR [rax],al") or (name == "way" and 0x680 <= at < 0x68F): r.append((at + add, t))
+                if on and t != "add BYTE PTR [rax],al": r.append((at + add, t))
                 on = on and t != "jmp r15" and not (name == "way" and t.startswith("iretq")) and not (name == "ring" and t.startswith("jmp 508f"))      # behind it only what fills up
     assert sum("iretq" in t for _, t in r) == 2 and sum(t == "jmp r15" for _, t in r) == 1 and len(r) > 200, len(r); return sorted(r)
 def boss(img):      # where it lies: the one page of ring 0 while ring 3 runs
@@ -50,6 +50,7 @@ def one(job):
                 q = m.monitor("info registers") if time.time() - t > 2 else ""; rip = int(q.split("RIP=")[1][:16], 16) - base if q else 0
                 if "HLT=1" in q and "CPL=0" in q and 0x4000 <= rip < 0x5000: end = f"halts in piece {(rip - 0x4000) // 16}"
         return at, text, end or "silence"
+    except TimeoutError: raise AssertionError(f"not reached: {at:#x} {text}")
     finally: m.stop(); os.remove(img); os.path.exists(g) and os.remove(g)
 if __name__ == "__main__":
     disk.make(f"{O}/sweep.img", f"{O}/sandbox.efi", {"LOOP": open(f"{O}/s/p_loop_", "rb").read()}); base = boss(f"{O}/sweep.img"); l = places()[FIRST::EVERY]
