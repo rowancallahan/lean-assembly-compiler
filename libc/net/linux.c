@@ -29,7 +29,10 @@ void _init(void) {} void _fini(void) {}
 __attribute__((used)) static _Noreturn void begin(const long *stack) {
   long argc = stack[0]; char *const *argv = (char *const *)(stack + 1);
   long v[300]; if (argc > 256) lb_host_exit(99);      /* on the stack: musl takes the place of auxv for the stack's top */
-  long n = 0; for (long i = 0; i < argc; i++) v[n++] = (long)argv[i]; v[n++] = 0; v[n++] = 0; v[n++] = 6; v[n++] = 4096; v[n++] = 0; v[n++] = 0;      /* as in the box: no environment, no vDSO */
+  const char *name = argv[0]; for (const char *p = name; *p; p++) if (*p == '/') name = p + 1;
+  int ping = name[0] == 'p' && name[1] == 'i' && name[2] == 'n' && name[3] == 'g' && !name[4];
+  long n = 0; v[n++] = (long)argv[0]; if (ping) { v[n++] = (long)"-s"; v[n++] = (long)"0"; }      /* no data: busybox ping then prints no time=, and the library has no clock to print one with. A later -s wins, and its times are wrong */
+  for (long i = 1; i < argc; i++) v[n++] = (long)argv[i]; argc = n; v[n++] = 0; v[n++] = 0; v[n++] = 6; v[n++] = 4096; v[n++] = 0; v[n++] = 0;      /* as in the box: no environment, no vDSO */
   struct table_setup s = { .stack = (unsigned char *)stack - (8 << 20), .stack_len = (8 << 20) + 65536, .map = map, .map_len = sizeof map, .tty = 1 };
   long size = real(8, 4, 0, 2, 0, 0); if (size > 0) { s.disk_count = size / 512; s.nread = 1; s.read[0] = (struct table_space){ 0, size / 512 }; }
   lb_net_setup(&s, &wire); lb_table_init(&s);

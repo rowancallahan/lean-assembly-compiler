@@ -380,7 +380,7 @@ long lb_answer(long number, long a, long b, long c, long d, long e, long f) {
   switch (S.net ? number : -1) {      /* with a network: sockets, a clock that counts the waits, the alarm */
   case 41: {                                                                                    /* socket */
     long d = free_fd(0); if (d < 0) return d; long h = S.net(41, a, b, c, 0, 0, 0); if (h < 0) return h; struct open *o = fresh(d, SOCKET); o->at = h; o->n.ino = 97; return d; }
-  case 42: case 44: case 45: case 49: case 51: case 54: case 55: {                              /* connect, sendto, recvfrom, bind, getsockname, setsockopt, getsockopt */
+  case 42: case 44: case 45: case 47: case 49: case 51: case 54: case 55: {                              /* connect, sendto, recvfrom, recvmsg, bind, getsockname, setsockopt, getsockopt */
     struct open *o = get(a); if (!o) return -EBADF; if (o->kind != SOCKET) return -88; return S.net(number, o->at, b, c, d, e, f); }
   case 228: case 38: return S.net(number, a, b, c, 0, 0, 0);                                    /* clock_gettime, setitimer */
   case 13: return S.net(13, a, b, c, d, 0, 0);                                                  /* rt_sigaction: the alarm is kept there */
