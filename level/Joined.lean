@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import Ride
 import March
+import Asking
 /-! # way.S and `sys` in one machine
 `ride` speaks of real memory, `sys` of its own 288 MiB (`Sys.Mem`). Here they are put together: what was assumed of record 9 (`Boxed`, proofs/March.lean) follows from `ride`. -/
 set_option autoImplicit false
@@ -9,7 +10,7 @@ open Proven.Top X86K JT
 variable {X : Type _}
 /-- the address of the two numbers that `lgdt` and `lidt` read: a place in BOSS, before way.S -/
 def Pointers (B x : Nat) : Prop := (B ≤ x) ∧ (x + 26 ≤ B + 0x4000)
-/-- **what around.S hands over to way.S** for process `j`, at `s`, where it jumps to `once`. `R`: where the memory of `sys` lies, `B`: BOSS, `phys`: how many bits a real address has on this processor. The registers `f`, `regs` are those that the program goes on with -/
+/-- **what around.S hands over to way.S** for process `j`, at `s`, where it jumps to `once`. `R`: where the memory of `sys` lies, `B`: BOSS, `phys`: how many bits a real address has on this processor. The registers `f`, `regs` are those that the program goes on with. Not said: those of x87, SSE and AVX (tested: `keep`, `left`, `clean`) -/
 structure Handed (phys R B j x : Nat) (m : Sys.Mem) (s : State MachineData) (f : Frame) (regs : Nat → UInt64) : Prop where
   apart : R + 0x12000000 ≤ B ∨ B + 0x200000 ≤ R
   bits' : (phys ≤ 52) ∧ (R + 0x12000000 ≤ 2 ^ phys) ∧ (B + 0x200000 ≤ 2 ^ phys)
@@ -32,16 +33,21 @@ structure Handed (phys R B j x : Nat) (m : Sys.Mem) (s : State MachineData) (f :
   rsp : (B + 0x21000 - 176 ≤ s.at'.rsp) ∧ (s.at'.rsp ≤ B + 0x21000 - 40) ∧ ((B + 0x21000 - 40 - s.at'.rsp) % 8 = 0)
   /-- the program lies on our stack: in ring 3, with harmless flags -/
   stopped : Stopped (B + 0x21000) s.mem f regs 0 none
+  /-- and it is that of the context: its registers, its stack; its flags, but only those that ring 3 may have; it goes on where it was -/
+  context : (∀ (i : Nat), i < 16 → i ≠ 4 → (regs i).toNat = Sys.kept m j i) ∧ (f.rsp = Sys.kept m j 4) ∧ (f.flags = (Sys.kept m j 17 &&& 0x254DD5) ||| 0x202) ∧ (canonical (Sys.kept m j 16) = true → f.rip = Sys.kept m j 16)
   ring3 : (f.cs = 0x23) ∧ (f.ss = 0x1B) ∧ (plain f = true) ∧ (loaded f.flags = f.flags) ∧ (Wide f)
 /-- **what around.S makes of it afterwards**: it changes nothing but the context of the process, and takes the marks of the processor out again, from its page tables and from our segments -/
-structure Taken (R j : Nat) (m m9 : Sys.Mem) (e : State MachineData) : Prop where
+structure Taken (R B j : Nat) (m m9 : Sys.Mem) (e : State MachineData) : Prop where
   memory : ∀ (i : Nat), i < 0x12000000 → (i < Sys.PRC j ∨ Sys.PRC j + 1024 ≤ i) → (i < Sys.TAB j ∨ Sys.TAB j + 16384 ≤ i) → m9 i = e.mem (R + i)
   tables : ∀ (i : Nat), Sys.TAB j ≤ i → i < Sys.TAB j + 16384 → m9 i = m i
   boss : ∀ (i : Nat), 0x12000000 ≤ i → m9 i = m i
+  /-- the context is what `save` has put on the stack: the registers, where the program stands, which trap, which code, and from which ring -/
+  context : ∀ (f : Frame) (regs : Nat → UInt64) (n : Nat) (code : Option Nat), Stopped (B + 0x21000) e.mem f regs n code → (∀ (i : Nat), i < 16 → i ≠ 4 → Sys.kept m9 j i = (regs i).toNat) ∧ (Sys.kept m9 j 4 = f.rsp) ∧
+    (Sys.kept m9 j 16 = f.rip) ∧ (Sys.kept m9 j 17 = f.flags) ∧ (Sys.kept m9 j 18 = n) ∧ (Sys.kept m9 j 19 = code.getD 0) ∧ (Sys.kept m9 j 21 = f.cs)
 /-- **one record 9 for process `j`**: around.S hands over, way.S and the program `P` run, around.S takes back. This is the relation `ring` of the whole machine -/
 def Rides (P : X → State MachineData → State MachineData) (phys : Nat) (a b : Nat) (m m9 : Sys.Mem) : Prop :=
   ∃ (j x : Nat) (s e : State MachineData) (f : Frame) (regs : Nat → UInt64), (j < 4) ∧ (a = Sys.PRC j) ∧ (b = Sys.TAB j) ∧
-    (Handed phys (Sys.real m) (Sys.n8 m (Sys.CEL + 56)) j x m s f regs) ∧ (Star P (Sys.n8 m (Sys.CEL + 56) + 0x4000) s e) ∧ (e.ring = 0) ∧ (e.at'.rip = Sys.n8 m (Sys.CEL + 56) + 0x4000 + 0x1017) ∧ (Taken (Sys.real m) j m m9 e)
+    (Handed phys (Sys.real m) (Sys.n8 m (Sys.CEL + 56)) j x m s f regs) ∧ (Star P (Sys.n8 m (Sys.CEL + 56) + 0x4000) s e) ∧ (e.ring = 0) ∧ (e.at'.rip = Sys.n8 m (Sys.CEL + 56) + 0x4000 + 0x1017) ∧ (Taken (Sys.real m) (Sys.n8 m (Sys.CEL + 56)) j m m9 e)
 section
 variable {phys R B j x : Nat} {m : Sys.Mem} {s : State MachineData} {f : Frame} {regs : Nat → UInt64}
 theorem Handed.fits (H : Handed phys R B j x m s f regs) (hj : j < 4) (sm : (Sys.pl R B j).Small) (g : (Sys.pl R B j).Good) : Fits phys (Sys.pl R B j) (Sys.ways B) := by
