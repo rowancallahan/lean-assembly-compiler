@@ -120,6 +120,7 @@ def withBlock (f : Nat → List UInt64 → UInt64 → Hp → Except Fail (List U
 theorem takeF_err {hb sp : Nat} {H : Hp} {fl : Fail} (h : takeF hb iniSize sp H = .error fl) : fl = .stuck ∨ fl = .room := by
   cases fl with
   | cap => exact absurd h (takeF_cap _ _ _ _)
+  | big => exact absurd h (takeF_big _ _ _ _)
   | room => exact .inr rfl
   | stuck => exact .inl rfl
 

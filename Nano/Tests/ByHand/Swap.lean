@@ -40,9 +40,18 @@ theorem still : Still run := by
       cases h; exact (hput_top h2).trans (hput_top h1)
   · cases h
 
+/-- it never stops for a Nat of 2^64 or more -/
+theorem no_big (hb : Nat) (ws : List UInt64) (sp : Nat) (H : Hp) : (noStack run still).run hb ws sp H ≠ .error .big := by
+  intro h; simp only [noStack] at h
+  split at h
+  · cases h
+  · unfold run at h; split at h
+    · exact ofO_ne_cap (by decide) _ h
+    · cases h
+
 /-! ## 4. the code does that -/
 theorem placed : Placed 1 1 code (noStack run still) := by
-  refine placed_of (fun L i hi => ?_) (fun L => by simp [code]) (fun L => rfl) fun KL C IG hb E0 L hH hC s args H ret h => ?_
+  refine placed_of (fun L i hi => ?_) (fun L => by simp [code]) (fun L => rfl) no_big fun KL C IG hb E0 L hH hC s args H ret h => ?_
   · simp only [code, List.mem_cons, List.not_mem_nil, or_false] at hi
     rcases hi with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [GoodX, GoodW]
   have c := fun i (hi : i < 10) => hC i hi
