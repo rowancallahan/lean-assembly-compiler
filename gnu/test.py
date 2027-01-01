@@ -19,10 +19,10 @@ t0 = time.time(); R = []
 with tempfile.TemporaryDirectory() as t:
     os.chmod(t, 0o755); exe = shutil.copy(f"{D}/linux/busybox", t + "/busybox")
     got = run.box(O, {"BUSYBOX": open(f"{D}/box/busybox", "rb").read()}, C)
-    for c, (g, _) in zip(C, got):
-        c["exe"] = exe; right = cases.WANT[c["label"]] if c["label"] in cases.WANT else run.on_linux(t, c)[0]
+    for c, (g, w) in zip(C, got):
+        c["exe"] = exe; right, lw = (cases.WANT[c["label"]], "") if c["label"] in cases.WANT else run.on_linux(t, c)
         said = run.CLOCK in g and not run.same(c["tool"], g, right); g = g.replace(run.CLOCK, "", 1) if said else g
-        r = {"tool": c["tool"], "line": c["label"], "ok": run.same(c["tool"], g, right), "said": said, "got": g[:3000], "want": right[:3000]}
+        r = {"tool": c["tool"], "line": c["label"], "ok": run.same(c["tool"], g, right) and w == lw, "said": said, "written": [w, lw], "got": g[:20000], "want": right[:20000]}
         if c["tool"] in GNU: gnu = run.on_linux(t, {**c, "words": c["words"][1:]}, shutil.which(c["tool"]), c["tool"])[0]; r["gnu_same"] = run.same(c["tool"], right, gnu); r["gnu"] = gnu[:3000]
         R.append(r)
 json.dump(R, open(D + "/result.json", "w"), indent=1)

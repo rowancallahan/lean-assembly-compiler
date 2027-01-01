@@ -3,7 +3,7 @@
 """One command in two places: in the sandbox in QEMU and on Linux, and what each shows. For test.py and suite.py. Only disk images. UNPROVEN test glue.
 A case: {"tool", "label", "words": the words behind the program's name, "files": {name: bytes} it names, "stdin": bytes, "prog": name in the box, "exe": path of the same program for Linux}.
 {N}: a file that is not there; {X}: a block without a right; /w0: a space that may be written."""
-import errno, fcntl, os, pty, select, shutil, struct, subprocess, sys, tempfile, termios, time, tty
+import errno, fcntl, os, pty, re, select, shutil, struct, subprocess, sys, tempfile, termios, time, tty
 from concurrent.futures import ThreadPoolExecutor
 H = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [H, H + "/../sandbox"]
 import disk
@@ -23,7 +23,8 @@ def on_linux(t, case, exe=None, name=None):
     argv = [name or case["prog"]] + words
     # standard output and error go to a terminal of 25 by 80, as the box says it is one; standard input is a pipe
     main, side = pty.openpty(); tty.setraw(side); fcntl.ioctl(side, termios.TIOCSWINSZ, struct.pack("4H", 25, 80, 0, 0))
-    inp, feed = os.pipe(); assert len(case["stdin"]) < 60000; os.write(feed, case["stdin"]); os.close(feed)
+    keys = case["stdin"].replace(b" /w0", f" {d}/w0".encode())
+    inp, feed = os.pipe(); assert len(keys) < 60000; os.write(feed, keys); os.close(feed)
     p = subprocess.Popen(argv, executable=exe or case["exe"], stdin=inp, stdout=side, stderr=side, cwd=v, env={"PATH": "/nonexistent"}, user="nobody" if "{X}" in " ".join(case["words"]) else None)
     os.close(side); os.close(inp); got = bytearray(); end = time.time() + 10
     while True:
@@ -54,7 +55,7 @@ def in_box(t, O, programs, i, part, files):
     for k, c in enumerate(part):
         s = c["stdin"]; assert 0 not in s, (c["label"], "a text space ends at the first 0")
         if s not in spaces: spaces[s] = (at, len(s) // 512 + 1); at += len(s) // 512 + 1
-        a, n = spaces[s]; head = ["r:2", f"r:{a}-{a + n - 1}"] + (["w:4"] if any("/w0" in w for w in c["words"]) or any(b'"/w0"' in d for d in c["files"].values()) else [])
+        a, n = spaces[s]; head = ["r:2", f"r:{a}-{a + n - 1}"] + (["w:4"] if any("/w0" in w for w in c["words"]) or any(b'"/w0"' in d for d in c["files"].values()) or b" /w0" in s else [])
         words = [w.replace("{N}", "nothere").replace("{X}", "/block/0") for w in c["words"]]
         line = " ".join(head + [c["prog"]] + words)
         if c.get("args_file") or any(" " in w or not w or not w.isascii() or not w.isprintable() for w in words) or len(line) > 200:
@@ -94,6 +95,29 @@ def box(O, programs, cases):
     by = {id(c): r for (part, _), rs in zip(parts, done) for c, r in zip(part, rs)}
     assert len(by) == len(cases); return [by[id(c)] for c in cases]
 
+def unscreen(s):      # the bytes again, as text
+    return re.sub(r"\\x([0-9a-f]{2})|\\\\", lambda m: chr(int(m[1], 16)) if m[1] else "\\", s)
+def last_screen(s):
+    """what a terminal of 25 by 80 shows when vi leaves it, and what comes after; only the sequences that busybox's vi sends, any other fails"""
+    s = unscreen(s.replace("table: unknown call 271\n", "")); rows = [[" "] * 80 for _ in range(25)]; r = c = 0; i = 0; seen = None
+    while i < len(s):
+        if m := re.compile(r"\x1b\[([0-9;?]*)([A-Za-z])").match(s, i):
+            a, k = m[1], m[2]; i = m.end()
+            if k == "H": r, c = [int(x) - 1 for x in a.split(";")] if a else (0, 0); r, c = min(r, 24), min(c, 79)
+            elif k == "J" and not a: rows[r][c:] = " " * (80 - c); rows[r + 1:] = [[" "] * 80 for _ in range(24 - r)]
+            elif k == "K" and not a: rows[r][c:] = " " * (80 - c)
+            elif a == "?1049" and k == "l": seen = ["".join(x).rstrip() for x in rows] + [s[i:]]; break
+            else: assert k in "mhn", ("a sequence that is not known", m[0])
+            continue
+        x = s[i]; i += 1
+        if x == "\r": c = 0
+        elif x == "\n": r = min(r + 1, 24)
+        elif x == "\b": c = max(c - 1, 0)
+        elif x >= " ": rows[r][c] = x; c = min(c + 1, 79)
+        else: assert x == "\x07", repr(x)
+    return seen
 def same(tool, a, b):
+    if tool == "vi" and "\\x1b[?1049l" in b:
+        a, b = last_screen(a), last_screen(b); return a is not None and a[:-1] == b[:-1] and a[-1].rstrip("\n") == b[-1].rstrip("\n")
     a, b = a.rstrip("\n"), b.rstrip("\n")
     return sorted(a.split("\n")) == sorted(b.split("\n")) if tool == "find" else a == b      # the order of a directory is the file system's

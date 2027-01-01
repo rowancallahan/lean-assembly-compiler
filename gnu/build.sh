@@ -29,7 +29,7 @@ for q in box linux; do
   rm -rf "obj-$q"; mkdir "obj-$q"; cp "$A/busyboxconfig" "obj-$q/.config"
   sed -i -E "$(sed 's/.*/s\/^CONFIG_&=.*\/# CONFIG_& is not set\/;/' off)" "obj-$q/.config"
   # switched on although Alpine has them off (Alpine uses GNU tools there, or does not ship them)
-  for o in PATCH ED BASE32 CRC32 TSORT; do sed -i -E "s/^# CONFIG_$o is not set/CONFIG_$o=y/" "obj-$q/.config"; done
+  for o in PATCH ED BASE32 CRC32 TSORT VI; do sed -i -E "s/^# CONFIG_$o is not set/CONFIG_$o=y/" "obj-$q/.config"; done
   for o in STATIC SH_NOFORK FEATURE_SH_STANDALONE; do sed -i -E "s/^# CONFIG_(FEATURE_)?$o is not set/CONFIG_\1$o=y/" "obj-$q/.config"; done
   for o in PIE FEATURE_UTMP FEATURE_WTMP FEATURE_SUID SELINUX; do sed -i "s/^CONFIG_$o=y/# CONFIG_$o is not set/" "obj-$q/.config"; done
   (yes '' || true) | make -C busybox O="$D/src/obj-$q" oldconfig > "obj-$q.log" 2>&1
