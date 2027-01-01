@@ -8,5 +8,5 @@ Theorem: `od_correct`. Page read in full except the table of names for `-t a`.
 - DONE any bytes on stdin; diagnostic for an error and unreadable stdin (launcher, not proved).
 - OPEN `-t f` (4, 8, long double). `od -t fF`. large (exact decimal printing of floats)
 - OPEN XSI offset operand `[+]offset[.][b]`. `od f +8`. small (launcher)
-- OPEN (launcher, SONNET-POSIX) getopt of the file operands needs `j:N:dosx`. `od -j 1 file`. small
+- DONE getopt of the file operands knows `j:N:bcdosxv` (launcher; check.py `od -j 1 a`).
 - PURPOSE input up to 1 MiB. C locale only.

@@ -9,7 +9,7 @@ Theorem: `sort_correct` (stdout and stderr). Page read in full; XBD 7 (collation
 - DONE `-f`, `-d`, `-i`, `-b` for whole lines; equal lines then by all bytes. `sort_correct`, sortmodel.py
 - DONE `-k` KEYDEF, any number, with the letters b d f i n r at either end; a number above 2^40 counts as 2^40. `sort_correct`, sortmodel.py
 - DONE `-t` CHAR: one byte between two fields; without it a field begins with its blanks. `sort_correct`
-- OPEN `-o output`, also an input file. `sort -o o`. SYSTEM part: writing a file; large
+- SYSTEM `-o output`, also an input file: waits for writing files. `sort -o o`
 - DONE file operands (launcher, not proved; check.py `sort a`, fuzz_launcher.py).
 - DONE status 0, 1 for disorder, errors >1. `sort_correct`
 - DONE 1.4 STDERR: one line for a refusal (launcher; check.py `sort -Z`). It does not say why.

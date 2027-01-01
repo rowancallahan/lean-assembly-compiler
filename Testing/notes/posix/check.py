@@ -2,7 +2,7 @@
 """check.py OUT: the tools in OUT (made by Testing/programs/cli/build.sh, branch keep_round1_tools) against the real ones
 of this machine, POSIXLY_CORRECT=1 LC_ALL=C. Compared: exit status, stdout, and whether anything is on stderr.
 Prints every case that differs, as a command. /dev/full and a closed stdout are among the cases."""
-import os, shutil, subprocess, sys, tempfile
+import os, re, shutil, subprocess, sys, tempfile
 
 out = os.path.abspath(sys.argv[1])
 ENV = {"POSIXLY_CORRECT": "1", "LC_ALL": "C", "PATH": "/usr/bin:/bin", "TZ": "UTC0"}
@@ -133,6 +133,12 @@ def show(tool, args, i):
     s = (f"printf {q(i.decode('latin1'))} | " if i else "") + s
     return s.replace("\n", "\\n").replace("\t", "\\t").replace("\0", "\\0")
 
+# Differences that are not open, each a regular expression for the whole command as it is printed. SYSTEM: waits for an
+# operating system (files to write or to look at, time, terminal); the sheets mark such lines with SYSTEM. TEXT: we do what the
+# standard says and the real one does not; the sheet quotes the sentence
+SYSTEM = [r"sort -o .*", r".*\| sort -o .*", r"(.*\| )?tee [^-|>].*", r"dd of=.*", r"test -[efdrs] .*", r"(.*\| )?cal( -Z)?", r"diff -r .*", r"sed 'w out' .*"]
+TEXT = []
+
 assert os.path.isfile(os.path.join(out, "nanobox"))
 total, differ = 0, []
 for tool, args, i in C:
@@ -154,6 +160,9 @@ for tool, args, i in C:
     if be and not ae and b != 0: what.append("real says why on stderr, ours is silent")
     if a != b or ao != bo:
         differ.append((tool, show(tool, args, i), "; ".join(what)))
+count = {"open": 0, "SYSTEM": 0, "TEXT": 0}
 for t, cmd, what in differ:
-    print(f"{t}\t{cmd}\t{what}")
-print(f"{total} cases compared, {len(differ)} differ in status or stdout", file=sys.stderr)
+    mark = next((name for name, pats in (("SYSTEM", SYSTEM), ("TEXT", TEXT)) if any(re.fullmatch(p, cmd) for p in pats)), "open")
+    count[mark] += 1
+    print(f"{t}\t{cmd}\t{what}" + (f"\t{mark}" if mark != "open" else ""))
+print(f"{total} cases compared, {len(differ)} differ in status or stdout: {count['open']} open, {count['SYSTEM']} wait for the OS, {count['TEXT']} by the text of the standard", file=sys.stderr)
