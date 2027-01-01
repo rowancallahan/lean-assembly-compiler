@@ -279,7 +279,7 @@ theorem start_way (F : Fits phys p w) {x : Nat} (P : Placed p w x) {s : State Ma
     (di : (rg s.others 7).toNat = p.tables) (si : (rg s.others 6).toNat = w.gdt) (bx : (rg s.others 3).toNat = x) (r13 : (rg s.others 13).toNat = w.stack - 176) (r14 : (rg s.others 14).toNat ∈ cr4s) (sp : (w.stack - 176 ≤ s.at'.rsp) ∧ (s.at'.rsp ≤ w.stack - 40) ∧ ((w.stack - 40 - s.at'.rsp) % 8 = 0))
     {f : Frame} {regs : Nat → UInt64} {n : Nat} {code : Option Nat} (St : Stopped w.stack s.mem f regs n code) (hc : f.cs = 0x23) (hs : f.ss = 0x1B) (hp : plain f = true) (hf : loaded f.flags = f.flags) :
     Comes (ours' w.stubs) Low s fun u => ∃ (v : State MachineData), (∀ (c : Choice), step (ours' w.stubs) c u = some v) ∧ (v.at' = f) ∧ (v.ring = 3) ∧ (∀ (i : Nat), i < 16 → i ≠ 4 → rg v.others i = regs i) ∧ (v.segs = ⟨data3, data3, data3, data3⟩) ∧ (v.others.zmms = s.others.zmms) ∧
-      (Good (ours phys p w) v) ∧ (Ready (small w) (ours phys p w) v) ∧ (∀ (q : Nat), (q < p.tables ∨ p.tables + 16384 ≤ q) → (q < w.gdt + 8 ∨ w.gdt + 48 ≤ q) → v.mem q = s.mem q) := by
+      (Good (ours phys p w) v) ∧ (Ready (small w) (ours phys p w) v) ∧ (∀ (q : Nat), (q < p.tables ∨ p.tables + 16384 ≤ q) → (q < w.gdt + 8 ∨ w.gdt + 48 ≤ q) → v.mem q = s.mem q) ∧ (Tables p v.mem) ∧ (Gates w v.mem) ∧ (v.rights = once4 p w phys (rg s.others 14).toNat) := by
   obtain ⟨p1, p2, p3, p4⟩ := P.room; have lo := F.places.low; have al := F.places.aligned.1; obtain ⟨i1, i2, i3, i4, i5, i6, i7, i8, i9, i10⟩ := F.inside; have ph := F.phys; have ps := P.segments; have pp := P.pointers; have sk := F.stack; have lt := lo.1; have lb := lo.2.1
   have hsp : s.at'.rsp < 2 ^ 64 := by omega
   refine (first_part F P Fw L ip di si bx r13 hsp).after fun t1 ⟨m1, g1, S1, M1, E1, k1⟩ => (second_part F P L M1 Fw.rights hsp E1 k1 S1).after fun t2 ⟨g2, S2, k2, k4⟩ => (third_part F P L.code L.gates M1 Fw.rights.dr7 Fw.rights.phys hsp S2 (by rw [k4]; exact k1.2.2.2) r14).after fun t ⟨m, g, S3, T, G, same, k3⟩ => ?_
@@ -291,6 +291,6 @@ theorem start_way (F : Fits phys p w) {x : Nat} (P : Placed p w x) {s : State Ma
     fun i hi => by rw [S3.mem]; exact (read_congr fun j hj => ap _ (by omega) (by omega)).trans (St.regs i hi)⟩
   refine (down_way (o := ours phys p w) M S3.rip (by rw [S3.regs 7 (by decide) (by decide), k3, k2]; exact k1.2.2.1) St' hc hs hp hf).wide (fun _ h => h.ring) fun u ⟨_, v, h1, h2, h3, h4, h5, h6, h7⟩ => ?_
   have K := M.keep (t := v) h6 fun q _ => congrFun h7 q
-  exact ⟨v, h1, h2, by show v.at'.cs % 4 = 3; rw [h2, hc], h3, h5, h4.trans S3.zmms, K.1, K.2, fun q g1 g2 => by rw [h7, S3.mem]; exact same q g1 g2⟩
+  exact ⟨v, h1, h2, by show v.at'.cs % 4 = 3; rw [h2, hc], h3, h5, h4.trans S3.zmms, K.1, K.2, fun q g1 g2 => by rw [h7, S3.mem]; exact same q g1 g2, by rw [h7, S3.mem]; exact T, by rw [h7, S3.mem]; exact G, h6.trans S3.rights⟩
 end
 end Level

@@ -179,6 +179,8 @@ enter:
   mov [rip + ss_old], ss
   mov eax, 0x80010033
   mov cr0, rax                      /* no trap at the first x87 or SSE instruction */
+  mov eax, 0x40624
+  mov cr4, rax                      /* SMEP, SMAP and global pages off: if the firmware has them on, `once` could not run on its tables */
   fninit                            /* AMD: xrstor may leave the place of the firmware's last x87 instruction */
   mov eax, 7
   xor edx, edx
@@ -186,6 +188,8 @@ enter:
   /* the program as `load` of way.S wants it: 176 bytes at the end of the stack */
   lea rbx, [rip + boss + CTX + REGS]
   lea rsp, [rip + boss + STACK]
+  push 2
+  popfq                             /* nothing of older flags: NT would make `iretq` a fault */
   push 0x1B                         /* code segment, stack segment and flags are ours, address and stack pointer those of the context */
   push [rbx + 8 * 4]
   mov rax, [rbx + 8 * 17]
@@ -193,7 +197,10 @@ enter:
   or eax, 0x202                     /* interrupts on */
   push rax
   push 0x23
-  push [rbx + 8 * 16]
+  mov rax, [rbx + 8 * 16]
+  shl rax, 16                       /* bits 47 to 63 the same: always an address. `iretq` to a number that is none would be a fault in ring 0 (`plain`, Level.lean) */
+  sar rax, 16
+  push rax
   push 0
   push 0
   .irp r, 0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15

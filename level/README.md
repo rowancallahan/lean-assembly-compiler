@@ -15,7 +15,7 @@ A design with a first version that runs. `way.S` runs in LeanBox, with `sandbox/
 | `way.S`, `Way.lean`, `way.py` | our own code: the pieces, saving, loading, and all that is done once, with the marks; the same bytes in Lean; do they agree? |
 | `Forms.lean`, `Slice.lean`, `Ring0.lean`, `Trip.lean`, `Marks86.lean`, `Ready.lean` | the proofs about it |
 | `Stop.lean` | an NMI stops the machine, whenever it comes |
-| `Once.lean`, `Begin.lean` | the whole start, from the firmware into ring 3; and a machine for which all of it holds |
+| `Launch.lean`, `Begin.lean` | the whole start, from the firmware into ring 3; and a machine for which all of it holds |
 | `runs.sh` | checks the last five lines |
 | `trip.S`, `trip.py`, `values.lean` | the bytes of `way.S` in QEMU, from the firmware on; an NMI; wrong values for the registers of the start; TEST |
 | `BETWEEN.md` | the plan for the code between up and down |
@@ -163,7 +163,9 @@ Kraken's memory is flat; here every address goes through the page tables. How th
 | `stop_inside`, `stop_outside` (`Stop.lean`) | see "An NMI stops the machine" |
 | `marks_flat`, `marks_tables` (`Marks86.lean`) | the loop sets the marks, all of them, and nothing else; after it nano's tables are as `tool_good` asks |
 | `tool_ident`, `tool_ready` (`Ready.lean`) | nano's tables meet what `up_way` and `down_way` ask for |
-| `start_way` (`Once.lean`) | from our first instruction (`cli`) to the first program in ring 3, all of `once`, `load`, `iretq`. Then `Good` and `Ready` hold, and `up_way` can go on |
+| `start_way` (`Launch.lean`) | from our first instruction (`cli`) to the first program in ring 3, all of `once`, `load`, `iretq`. Then `Good` and `Ready` hold, and `up_way` can go on |
+| `ride` (`Ride.lean`) | a whole way into ring 3 and back in one run: our code, any number of the program's own instructions, a trap, our code. No byte differs but what the program may write, the marks in its page tables and our segments, and 176 bytes of our stack |
+| `boxed_ride` (`Joined.lean`) | so record 9 of `sys` changes only its process. Assumed: `Own`; that the five numbers have 64 bits; that around.S hands over and takes back as `Rides` says |
 | `begins`, `round_there` (`Begin.lean`) | there is a machine, with nano's tables and page tables of a firmware, for which all this holds; so none of these theorems is empty |
 
 **To be believed:**

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-2.0-only
-import Once
+import Launch
 /-! # There is such a machine
 Everything that `start_way` assumes holds for one state, `begin'`: real places, our bytes, nano's tables, and page tables of a firmware that lead the first GiB to itself. So `start_way` speaks of something; the state that it ends in meets `Good` and `Ready`; and from there `round_trip` goes there and back. -/
 set_option autoImplicit false

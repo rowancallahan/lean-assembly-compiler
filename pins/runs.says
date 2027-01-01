@@ -224,7 +224,8 @@ Level.start_way
                                                       v.others.zmms = s.others.zmms ∧
                                                         Level.Good (Level.ours phys p w) v ∧
                                                           Level.Ready (Level.small w) (Level.ours phys p w) v ∧
-                                                            ∀ (q : Nat), q < p.tables ∨ p.tables + 16384 ≤ q → q < w.gdt + 8 ∨ w.gdt + 48 ≤ q → v.mem q = s.mem q
+                                                            (∀ (q : Nat), q < p.tables ∨ p.tables + 16384 ≤ q → q < w.gdt + 8 ∨ w.gdt + 48 ≤ q → v.mem q = s.mem q) ∧
+                                                              Level.Tables p v.mem ∧ Level.Gates w v.mem ∧ v.rights = Level.once4 p w phys (X86K.rg s.others 14).toNat
 
 Level.begins
 Level.Comes (Level.ours' Level.wy.stubs) Level.Low Level.begin' fun u =>
@@ -246,4 +247,52 @@ Level.round_there
                       have __src := Level.first;
                       { rip := 2147483650, cs := __src.cs, flags := __src.flags, rsp := __src.rsp, ss := __src.ss }) ∧
                     ∀ (i : Nat), i < 16 → i ≠ 4 → X86K.rg v'.others i = X86K.rg v.others i
+
+Level.tool_writes
+∀ {phys : Nat} {p : Box.Places} {w : Gat.Ways},
+  Level.Fits phys p w →
+    ∀ {m : Level.Mem}, Level.Tables p m → ∀ {a : Nat} {r : Level.Page}, Level.translate m p.tables a = Option.some r → r.user = Bool.true → r.write = Bool.true → Level.Writable p r.place
+
+Level.ride
+∀ {X : Type u_1} {P : X → Level.State MachineData → Level.State MachineData} {phys : Nat} {p : Box.Places} {w : Gat.Ways},
+  Level.Fits phys p w →
+    ∀ {x : Nat},
+      Level.Placed p w x →
+        ∀ {s : Level.State MachineData},
+          Level.Firmware phys (Level.early p w x) s →
+            Level.Laid p w x s.mem →
+              s.at'.rip = w.stubs + 4239 →
+                (X86K.rg s.others 7).toNat = p.tables →
+                  (X86K.rg s.others 6).toNat = w.gdt →
+                    (X86K.rg s.others 3).toNat = x →
+                      (X86K.rg s.others 13).toNat = w.stack - 176 →
+                        (X86K.rg s.others 14).toNat ∈ Level.cr4s →
+                          w.stack - 176 ≤ s.at'.rsp ∧ s.at'.rsp ≤ w.stack - 40 ∧ (w.stack - 40 - s.at'.rsp) % 8 = 0 →
+                            ∀ {f : Level.Frame} {regs : Nat → UInt64} {n : Nat} {code : Option Nat},
+                              Level.Stopped w.stack s.mem f regs n code →
+                                f.cs = 35 →
+                                  f.ss = 27 →
+                                    Level.plain f = Bool.true →
+                                      Level.loaded f.flags = f.flags →
+                                        Level.Wide f →
+                                          Level.Own P →
+                                            (∀ (x : X) (s : Level.State MachineData), s.ring = 3 → Level.Wide s.at' → Level.Wide (P x s).at') →
+                                              ∀ {e : Level.State MachineData},
+                                                Level.Star P w.stubs s e →
+                                                  e.ring = 0 →
+                                                    e.at'.rip = w.stubs + 4119 →
+                                                      ∃ v z n rip code,
+                                                        v.at' = f ∧
+                                                          v.ring = 3 ∧
+                                                            (∀ (i : Nat), i < 16 → i ≠ 4 → X86K.rg v.others i = regs i) ∧
+                                                              v.others.zmms = s.others.zmms ∧
+                                                                v.rights = Level.once4 p w phys (X86K.rg s.others 14).toNat ∧
+                                                                  (∀ (q : Nat), q < p.tables ∨ p.tables + 16384 ≤ q → q < w.gdt + 8 ∨ w.gdt + 48 ≤ q → v.mem q = s.mem q) ∧
+                                                                    Level.Tables p v.mem ∧ Level.Gates w v.mem ∧ Level.Back P phys p w v e z n rip code
+
+Level.boxed_ride
+∀ {X : Type u_1} {phys : Nat} {P : X → Level.State MachineData → Level.State MachineData},
+  Level.Own P →
+    (∀ (x : X) (s : Level.State MachineData), s.ring = 3 → Level.Wide s.at' → Level.Wide (P x s).at') →
+      ∀ {F : Sand.Firm}, (∀ (a b : Nat) (m m9 : Sys.Mem), Sand.Firm.ring a b m m9 → Level.Rides P phys a b m m9) → Sand.Boxed F
 

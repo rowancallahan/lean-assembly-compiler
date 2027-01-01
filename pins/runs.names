@@ -15,6 +15,9 @@ Ready Level.own_pages
 Trip Level.round_trip
 Stop Level.stop_inside
 Stop Level.stop_outside
-Once Level.start_way
+Launch Level.start_way
 Begin Level.begins
 Begin Level.round_there
+Ride Level.tool_writes
+Ride Level.ride
+Joined Level.boxed_ride
