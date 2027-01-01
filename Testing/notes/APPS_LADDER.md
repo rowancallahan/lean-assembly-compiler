@@ -24,12 +24,12 @@ One program for SVG (lean-svg), PNG, JPEG, and PDF with basic fonts.
 | letters | outlines of TrueType and Type 1 | a letter is the path in the font file |
 | DVI | letters | each letter at the place the file gives |
 | JPEG, the common kind | Huffman, cosine transform | within the rounding that the standard allows |
-| PDF, a small part | all above, the file's table of objects, inflate | what is not known is refused with a sentence, never drawn wrong |
+| PDF, a small part | all above, the file's table of objects, inflate | at first none: text about where it belongs, simple pictures. What is skipped is named in one line |
 
 **PDF: what "small" means.** Pages with text in built-in fonts, lines, filled shapes, PNG-like and JPEG pictures. Not: forms, scripts, signatures, encryption, transparency, missing fonts. Test: all pages that our own TeX makes, then a collection of real files, with the share that opens.
 
 **Safety.** A reader runs in the box and gets the one file to read and the picture to draw, nothing else.
 
-**First version (the owner, 2027-01-01):** PNG and JPEG are read by `stb_image` (C, public domain or MIT), in the box. The Lean readers replace it one by one, and it stays as the program to compare with.
+**First version (the owner, 2027-01-01):** PNG and JPEG are read by `stb_image` (C, public domain or MIT), in the box. The Lean readers replace it one by one, and it stays as the program to compare with. PDF likewise in plain C at first, as soon as possible, to look at the pages TeX makes: most other files may look bad (the owner). Branch keep_round1_viewer.
 
 Open: the sentence of the right to draw pixels.
