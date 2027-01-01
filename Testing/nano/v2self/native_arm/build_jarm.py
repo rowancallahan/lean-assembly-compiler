@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
 """Write the nano texts of the J -> ARM translator (Nano/Codegen/JArm.lean), same rules as build_self_A.py:
   jarm_input.txt   the translator alone: m x = e45 x  (input: Gen's RISC-V code bytes; output: A64 code bytes)
-  self_N.lean / self_N_input.txt   C with the translator as its back end: m x = e71 x (o41 (y16 (s10 x)))
+  self_N.lean / self_N_input.txt   C with the translator as its back end, as genNano in Nano/Main/NativeNano.lean
 PROTOTYPE, UNPROVEN."""
 import re, os
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../..")
 d = os.path.dirname(os.path.abspath(__file__))
-P = {"Base": "Main/Chain", "Lex2": "Lexer/Lex2", "Lay": "Lexer/Lay", "Par1": "Parser/Par1", "Own": "Ownership/Own", "Erase": "Ownership/Erase", "Drop": "Ownership/Drop", "Gen": "Codegen/Gen",
-     "JArm": "Codegen/JArm", "JArmTop": "Codegen/JArmTop"}
+P = {"Base": "Main/Chain", "Lex2": "Lexer/Lex2", "Lay": "Lexer/Lay", "NameTab": "Lexer/NameTab", "NameC": "Lexer/NameC", "Dsg": "Lexer/Dsg", "Byt": "Lexer/Byt", "Str": "Lexer/Str", "Typ": "Lexer/Typ", "Par1": "Parser/Par1", "Own": "Ownership/Own", "Erase": "Ownership/Erase", "Drop": "Ownership/Drop", "Gen": "Codegen/Gen", "Num": "Parser/NumC", "JArm": "Codegen/JArm", "JArmTop": "Codegen/JArmTop"}
 def stage(p):
     t = open(f"{R}/Nano/{P[p]}.lean").read()
     t = re.sub(r"/-.*?-/", "", t, flags=re.S)
@@ -23,5 +22,5 @@ def write(name, stages, driver):
     c = "\n".join(l for l in re.sub(r"/-.*?-/", "", a, flags=re.S).split("\n") if not l.startswith("--"))
     return re.sub(r"\n\n+", "\n\n", c)
 open(f"{d}/jarm_input.txt", "w").write(write(None, ["JArm"], "def m (x : List UInt8) : List UInt8 := e45 x"))
-open(f"{d}/self_N_input.txt", "w").write(write("self_N", ["Base", "Lex2", "Lay", "Par1", "Own", "Erase", "Drop", "Gen", "JArm", "JArmTop"],
-     "def m (x : List UInt8) : List UInt8 := e71 x (o41 (y16 (s10 x)))"))
+open(f"{d}/self_N_input.txt", "w").write(write("self_N", list(P),
+     "def m (x : List UInt8) : List UInt8 := if l10 x == 1 then e71 x (o41 (u10 (y16 (t10 (s10 x))))) else []"))
