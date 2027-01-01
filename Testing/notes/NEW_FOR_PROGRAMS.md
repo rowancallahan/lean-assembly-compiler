@@ -80,6 +80,8 @@ If the compiler itself refuses a program, the runner prints `nano: program refus
 * `getD`, `isSome`, `== none`, `if let`, `do`: write a `match`.
 * A type that contains itself (`inductive Tree | node (l r : Tree)`): how such values are kept in memory is not decided.
 * A constructor that leaves out a list which another constructor has, and `none : Option O` if `O` has a list (README, "Structures with buffers").
+* A type with more than 62 constructors, with fields or without.
+* A type with too many fields: those of all its constructors count together. In a small function that does a `match` on it, 12 fit (one field each: 13); next to other variables fewer. Constructors without a field do not count: 62 of them, two with a field, work.
 * An operation of `UInt64` written by its name, to the left of an operand that contains a shift, in the same formula or comparison (accepted before 2027-01-01):
 
   | refused | write |
