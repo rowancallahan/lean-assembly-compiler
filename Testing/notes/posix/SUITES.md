@@ -57,7 +57,7 @@ Tools built from a changed copy of the source, then the runner run as usual:
 | head | busybox | 3 | 2 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 3 | 3 |
 | iconv | toybox | 5 | 0 | 0 | 0 | 0 | 5 | 0 | 0 | 0 | 0 | 5 |
 | more | toybox | 2 | 1 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 2 | 2 |
-| nl | toybox | 15 | 10 | 1 | 1 | 2 | 2 | 0 | 0 | 0 | 14 | 15 |
+| nl | toybox | 15 | 10 | 0 | 0 | 2 | 3 | 0 | 0 | 0 | 14 | 15 |
 | nl | busybox | 3 | 1 | 0 | 0 | 0 | 2 | 0 | 0 | 0 | 3 | 3 |
 | od | busybox | 25 | 7 | 0 | 0 | 18 | 0 | 0 | 0 | 0 | 21 | 22 |
 | paste | toybox | 9 | 7 | 0 | 0 | 1 | 1 | 0 | 0 | 0 | 8 | 9 |
@@ -90,7 +90,7 @@ Tools built from a changed copy of the source, then the runner run as usual:
 | uuencode | busybox | 19 | 18 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 19 | 19 |
 | wc | toybox | 25 | 10 | 0 | 0 | 12 | 3 | 0 | 0 | 0 | 21 | 25 |
 | wc | busybox | 5 | 4 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 5 | 5 |
-| total |  | 1484 | 876 | 101 | 50 | 367 | 42 | 97 | 1 | 6 | 1342 | 1474 |
+| total |  | 1484 | 876 | 100 | 49 | 367 | 43 | 97 | 1 | 6 | 1342 | 1474 |
 
 ## The files counted
 Calls of a testing function in the text, against cases that ran (a loop gives more than one):
@@ -187,7 +187,6 @@ Calls of a testing function in the text, against cases that ran (a loop gives mo
 - awk: no atan2: "Return arctangent of y/x in radians" — toybox/awk.test:465
 - awk: no ARGC and ARGV: "ARGC shall be initialized to the number of elements in the ARGV array." — toybox/awk.test:492, toybox/awk.test:493, toybox/awk.test:494
 - grep: a back-reference is refused: "The back-reference expression '\n' shall match the same (possibly empty) string of characters as was matched by a subexpression" — toybox/grep.test:121
-- nl: no -b pSTRING: "Number only lines that contain the basic regular expression specified in string." — toybox/nl.test:38
 - sed: no n: "replace the pattern space with the next line of input" — toybox/sed.test:143
 - sed: no l (nor N): "Write the pattern space to standard output in a visually unambiguous form." — toybox/sed.test:196, toybox/sed.test:197, toybox/sed.test:203, toybox/sed.test:208
 
@@ -251,7 +250,7 @@ Calls of a testing function in the text, against cases that ran (a loop gives mo
 
 - cal: one layout is wanted: "in an unspecified format" — busybox/cal.tests:10
 - the case counts UTF-8 characters; in the C locale a character is a byte — busybox/expand.tests:18, busybox/fold.tests:35, toybox/awk.test:447, toybox/awk.test:448, toybox/awk.test:468, toybox/awk.test:469, toybox/awk.test:470, toybox/awk.test:472, toybox/awk.test:473, toybox/awk.test:479, toybox/awk.test:482, toybox/awk.test:487, toybox/cut.test:33, toybox/cut.test:81, toybox/fold.test:24, toybox/fold.test:26, toybox/fold.test:28, toybox/fold.test:29, toybox/iconv.test:14, toybox/iconv.test:15, toybox/iconv.test:16, toybox/iconv.test:17, toybox/iconv.test:18, toybox/paste.test:23, toybox/wc.test:32, toybox/wc.test:33, toybox/wc.test:35
-- nl: blanks before a line without number: "<empty> When line numbers are suppressed for a portion of the page; the <separator> is also suppressed." — busybox/nl.tests:19, busybox/nl.tests:29, toybox/nl.test:34, toybox/nl.test:36
+- nl: blanks before a line without number: "<empty> When line numbers are suppressed for a portion of the page; the <separator> is also suppressed." — busybox/nl.tests:19, busybox/nl.tests:29, toybox/nl.test:34, toybox/nl.test:36, toybox/nl.test:38
 - printf '"x' with more characters: they want no message and status 0, but the argument is not completely converted — busybox/printf.tests:32
 - sed 2,1p where line 2 never reaches the command: the range cannot begin — busybox/sed.tests:242, busybox/sed.tests:295
 - unexpand without -a converts blanks that do not lead the line — busybox/unexpand.tests:28, busybox/unexpand.tests:69

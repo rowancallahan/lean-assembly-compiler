@@ -444,7 +444,7 @@ toybox/iconv.test:18 c the case counts UTF-8 characters; in the C locale a chara
 toybox/more.test:15 b more on a directory
 toybox/nl.test:34 c nl: blanks before a line without number: "<empty> When line numbers are suppressed for a portion of the page; the <separator> is also suppressed."
 toybox/nl.test:36 c nl: blanks before a line without number: "<empty> When line numbers are suppressed for a portion of the page; the <separator> is also suppressed."
-toybox/nl.test:38 a nl: no -b pSTRING: "Number only lines that contain the basic regular expression specified in string."
+toybox/nl.test:38 c nl: blanks before a line without number: "<empty> When line numbers are suppressed for a portion of the page; the <separator> is also suppressed."
 toybox/nl.test:49 b nl -E, two file operands
 toybox/nl.test:55 b nl -E, two file operands
 toybox/paste.test:17 b paste: an option after the operands
