@@ -30,7 +30,7 @@ Work is a rough grade of all open lines together. Worst line and work are judgme
 | more | 7 | adds name headings when not writing to a terminal | small |
 | ngettext | 6 | `+1` picks the plural | small |
 | nl | 11 | page delimiter lines numbered as text, status 0 | middle |
-| od | 12 | `-t x2 -t c` shows only the last, status 0 | large |
+| od | 3 | no `-t f`, no offset operand | large |
 | paste | 4 | `- -` gives wrong output, status 0 | middle |
 | patch | 11 | exact place only; no `-c -e -R` | large |
 | pathchk | 2 | no diagnostic for a bad name | small |
@@ -50,4 +50,4 @@ Work is a rough grade of all open lines together. Worst line and work are judgme
 | uuencode | 3 | unreadable stdin: empty encoding, status 0 | small |
 | wc | 5 | `-w` misses words of control or high bytes | middle |
 
-44 tools, 231 open lines. Nearly all miss a diagnostic on standard error, and unreadable standard input is taken as empty (launcher).
+44 tools, 222 open lines. Nearly all miss a diagnostic on standard error, and unreadable standard input is taken as empty (launcher).

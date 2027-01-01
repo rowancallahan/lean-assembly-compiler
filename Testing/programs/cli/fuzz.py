@@ -249,10 +249,16 @@ def _():
         if re.search(rb"invalid conversion|missing hexadecimal|invalid universal|following character", r.stderr): continue
         if r.returncode == 0 and r.stderr and any("\\c" in w for w in a): continue
         return a, [], b""
+def od_type(): return "".join(R.choice(["a", "c"] + [k + R.choice(["", "1", "2", "4", "8", "C", "S", "I", "L"]) for k in "oudx"]) for _ in range(R.choice([1, 1, 1, 2, 3])))
+def od_num(): return R.choice(["0", "1", "3", "15", "16", "17", "40", "010", "0x10", "0X1f", "1b", "1k", "0x1b", "100000", "07"] + ["08", "x", "", "1q", "0x", "-1", "1kk"] * (R.random() < .1))
 @tool("od")
 def _():
-    a = R.choice([[], ["-b"], ["-c"]] + [val("-t", w) for w in ("o1", "o2", "x1", "x2", "u1", "u2", "c", "c", "q", "o3")]) + some("-v") + (val("-A", R.choice("doxndoxnz")) if R.random() < .5 else [])
-    i = data(); return bad(a, ["-Q"]), [], R.choice([i, i, bytes(R.choice([0, 15, 16, 31, 32, 33, 48, 100, 3000, 64 if SMALL else 1000000])), b"ab" * R.choice([8, 16, 20]) + i[:40]])
+    a = []
+    for _ in range(R.choice([0, 1, 1, 1, 2, 3])): a += R.choice([["-t", od_type()], ["-t" + od_type()], ["-b"], ["-c"], ["-d"], ["-o"], ["-s"], ["-x"]] + [["-t", R.choice(["q", "", "x3", "x16", "o 1"])]] * (R.random() < .1))
+    a += some("-v") + (val("-A", R.choice("doxn" + "q" * (R.random() < .05))) if R.random() < .4 else [])
+    if R.random() < .25: a += val("-j", od_num())
+    if R.random() < .25: a += val("-N", od_num())
+    i = data(); return bad(a, ["-Q"]), [], R.choice([i, i, bytes(R.choice([0, 15, 16, 31, 32, 33, 48, 100, 3000, 64 if SMALL else 100000])), b"ab" * R.choice([8, 16, 20]) + i[:40], bytes(R.getrandbits(8) for _ in range(R.choice([1, 7, 17, 40])))])
 def table(c):
     f = lambda: "".join(R.choices("ab" + ("" if R.random() < .8 else "\t :"), k=R.randint(0, 2)))
     L = [(R.choice(["", " ", "  "]) if c == " " else "") + (R.choice([" ", "  ", "\t"]) if c == " " else c).join(f() for _ in range(R.randint(1, 4))) for _ in range(R.choice([0, 1, 3, 10, 40]))]

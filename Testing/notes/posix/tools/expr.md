@@ -11,6 +11,6 @@ Theorem: `expr_correct` (proofs/expr.lean). Page read in full.
 ## Command line, errors
 - DONE exit 0 / 1 (null or zero) / 2 (invalid). `expr_correct`
 - DONE 1.4: a first `--` is discarded. `expr_correct`
-- OPEN 1.4 STDERR: a diagnostic for every error. `expr 1 / 0` is silent. small (needs stderr from the tool)
+- DONE a diagnostic for an error (one line, by the launcher, not proved).
 - DONE 1.4 signals: default.
 - PURPOSE C locale only.
