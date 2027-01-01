@@ -13,9 +13,10 @@ local macro "W" k:num d:ident : term =>
   `((⟨by decide +kernel, $d, rfl, by decide⟩ : Word_ $k _ _))
 
 /-- a run that ends, at `stop` or `killed`, leaves QEMU safely -/
-theorem ending_safe {v blocks u d0 c} (e : Ending u d0 c) :
+theorem ending_safe {v blocks u d0 c k} (e : Ending u d0 c k) :
     Until image v blocks (Good image v blocks u d0) (Safe_ u d0) c := by
-  obtain ⟨z, k, x, m, which, h, code, s0, ram⟩ := e.at_
+  obtain ⟨z, x, m, h, code, s0, ram⟩ := e.at_
+  have which := e.which
   rcases which with rfl | rfl
   · have w : Word m 0x80100078 (wordAt m 0x80100078).toBitVec := fun i hi => by
       rw [wordAt_byte _ _ _ hi]

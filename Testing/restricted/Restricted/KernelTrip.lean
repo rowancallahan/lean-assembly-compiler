@@ -294,7 +294,7 @@ theorem into_box [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {v blo
     box_trip_via start (by rw [ra]; decide +kernel)
   refine via_until down x disk (.here _ ⟨⟨t, _, _, .refl box.user noMPRV region away, ?_⟩, disk⟩)
   intro y w run one left
-  obtain ⟨z, a', noLoss, up, rz, pc, saved, _, _, msk, priv, closed, mpp, words_, outside⟩ :=
+  obtain ⟨z, a', noLoss, up, rz, pc, saved, _, _, msk, priv, closed, mpp, words_, outside, _⟩ :=
     next y w run one left
   refine ⟨z, up, ?_⟩
   have zm : z.mem = a'.mem := rz.1.mem

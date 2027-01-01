@@ -30,6 +30,10 @@ Not proved about the timer:
 Also proved: `theorem one_round` (`Restricted/KernelOneRound.lean`). From the moment the program
 gives the processor back, every run gets to the top of the loop again or to the end, and the disk,
 the output, the window and the saved registers have then changed exactly as `Box.perform` says.
+Also proved: `theorem serves` (`Restricted/KernelServes.lean`): whenever the program comes back,
+an allowed request is carried out and a refused or meaningless one gets an error; the run ends only
+on exit or on a trap that is no system call. Read `Right` there. Takes `NanoDoes` too.
+
 Not proved: `Alike` (the whole run of the program, and that it learns nothing).
 What is printed is not covered yet; `Alike` will.
 

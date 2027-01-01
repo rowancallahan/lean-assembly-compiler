@@ -52,20 +52,24 @@ theorem Mid.good {u d0 z c k x m n} (h : Mid u d0 z c k x m n) :
     ∀ b, ¬ may u.write b → c.disk b = d0 b := fun b w => by rw [h.disk]; exact h.safe b w
 
 /-- a run that ends: at `stop` or at `killed` -/
-structure Ending (u : Setup) (d0 : Disk) (c : Mc) : Prop where
+structure Ending (u : Setup) (d0 : Disk) (c : Mc) (k : Nat) : Prop where
   disk : ∀ b, ¬ may u.write b → c.disk b = d0 b
-  at_ : ∃ z k x m, (k = 117 ∨ k = 119) ∧ At_ z c.s k x m ∧ Code_ m ∧ x 8 = at_P ∧ Ram m
+  /-- 117 is `stop`, 119 is `killed` -/
+  which : k = 117 ∨ k = 119
+  at_ : ∃ z x m, At_ z c.s k x m ∧ Code_ m ∧ x 8 = at_P ∧ Ram m
 
 /-- the kernel has done with a request: the world is `R`, and it is at the top of the loop again,
 or at the end -/
-structure Reached (u : Setup) (d0 : Disk) (c : Mc) (R : World (List UInt64)) : Prop where
+structure Reached (u : Setup) (d0 : Disk) (c : Mc) (R : World (List UInt64)) (N k : Nat) :
+    Prop where
   rlen : R.regs.length = 50
   regs : HoldsM c.s.mem 0x80100000 (encode u R.regs)
   wlen : R.memory.length = 65536
   window : HoldsM c.s.mem 0x80400000 R.memory
   disk : c.disk = R.disk
   out : c.out = R.out
-  phase : (R.stopped = false ∧ Top u d0 c) ∨ (R.stopped = true ∧ Ending u d0 c)
+  round : c.round = N
+  phase : (R.stopped = false ∧ Top u d0 c) ∨ (R.stopped = true ∧ Ending u d0 c k)
 
 theorem rep_of {z s k x m} (b : Base_ z) (h : At_ z s k x m) :
     ∃ a, Rep s a ∧ (∀ i < 64, a.cfg[i]! = 0#8) ∧ a.m = 0x0000000A00000000#64 := by
@@ -133,7 +137,7 @@ include hG
 /-- `answer`: the result goes into the program's a0, its pc passes the ecall; then `run` -/
 theorem answer {z c x m n} (h : Mid u d0 z c 66 x m n) (fit : Fits image u) {r : UInt64}
     (xr : x 19 = r.toBitVec)
-    (next : ∀ c', Reached u d0 c' ⟨answerP n.p r, n.w, n.D, n.O, false⟩ → G c') : G c := by
+    (next : ∀ c', Reached u d0 c' ⟨answerP n.p r, n.w, n.D, n.O, false⟩ n.N 117 → G c') : G c := by
   have hp := h.plen
   have input := h.input
   have P80 : at_P.toNat + 80 = 0x80100078 := by decide +kernel
@@ -229,7 +233,7 @@ theorem answer {z c x m n} (h : Mid u d0 z c 66 x m n) (fit : Fits image u) {r :
         safe := h.safe, out := h.out, round := h.round }
   refine next _
     { rlen := len, regs := fun i hi => ?_, wlen := h.wlen, window := fun i hi => ?_, disk := h.disk,
-      out := h.out, phase := .inl ⟨rfl, top⟩ }
+      out := h.out, round := h.round, phase := .inl ⟨rfl, top⟩ }
   · show s5.mem[0x80100000 + i]? = _
     rw [h5.mem]; exact input2 i hi
   · show s5.mem[0x80400000 + i]? = _
@@ -479,7 +483,7 @@ include hG
 theorem print_ {z c x m n} (h : Mid u d0 z c 71 x m n)
     (fit : Fits image u) {a b : UInt64} (xa : x 19 = a.toBitVec) (xb : x 20 = b.toBitVec)
     (w : Within u a b)
-    (next : ∀ c', Reached u d0 c' ⟨answerP n.p b, n.w, n.D, n.O ++ bytes n.w a b, false⟩ → G c') :
+    (next : ∀ c', Reached u d0 c' ⟨answerP n.p b, n.w, n.D, n.O ++ bytes n.w a b, false⟩ n.N 117 → G c') :
     G c := by
   have ours : ∀ k, 71 ≤ k → k < 79 → Ours k := fun k a b => by unfold Ours; omega
   obtain ⟨len, fits⟩ := within_nat u fit w
@@ -638,7 +642,7 @@ include hG
 
 /-- `eio` -/
 theorem eio {z c x m n} (h : Mid u d0 z c 107 x m n) (fit : Fits image u)
-    (next : ∀ c', Reached u d0 c' ⟨answerP n.p (errno 5), n.w, n.D, n.O, false⟩ → G c') :
+    (next : ∀ c', Reached u d0 c' ⟨answerP n.p (errno 5), n.w, n.D, n.O, false⟩ n.N 117 → G c') :
     G c := by
   have ours : ∀ k, 107 ≤ k → k < 109 → Ours k := fun k a b => by unfold Ours; omega
   refine go' hG h.at_ (ours 107 (by omega) (by omega)) h.good
@@ -666,7 +670,7 @@ theorem read_ {z c x m n} (good : v.Good) (bl : blocks = u.blocks)
     (xb : x 20 = b.toBitVec) (lt : a < u.blocks) (w : Within u b 512)
     (next : ∀ c', Reached u d0 c' (match v.read (n.N - 1) n.D a with
       | some blk => ⟨answerP n.p 0, store n.w b blk.toList, n.D, n.O, false⟩
-      | none => ⟨answerP n.p (errno 5), n.w, n.D, n.O, false⟩) → G c') : G c := by
+      | none => ⟨answerP n.p (errno 5), n.w, n.D, n.O, false⟩) n.N 117 → G c') : G c := by
   have ours : ∀ k, 79 ≤ k → k < 93 → Ours k := fun k a b => by unfold Ours; omega
   obtain ⟨_, fits⟩ := within_nat u fit w
   have fits : b.toBitVec.toNat + 512 ≤ 65536 := by
@@ -916,7 +920,7 @@ theorem write_ {z c x m n} (good : v.Good) (bl : blocks = u.blocks)
     (xb : x 20 = b.toBitVec) (lt : a < u.blocks) (allowed : may u.write a) (w : Within u b 512)
     (next : ∀ c', Reached u d0 c' ⟨answerP n.p
         (if (v.write (n.N - 1) n.D a (blockAt n.w b)).2 then 0 else errno 5), n.w,
-        (v.write (n.N - 1) n.D a (blockAt n.w b)).1, n.O, false⟩ → G c') : G c := by
+        (v.write (n.N - 1) n.D a (blockAt n.w b)).1, n.O, false⟩ n.N 117 → G c') : G c := by
   have ours : ∀ k, 93 ≤ k → k < 107 → Ours k := fun k a b => by unfold Ours; omega
   obtain ⟨_, fits⟩ := within_nat u fit w
   have fits : b.toBitVec.toNat + 512 ≤ 65536 := by
@@ -1165,7 +1169,7 @@ def actOf (k a b : UInt64) : Act :=
 theorem table {S : Type} {ad : Adapter (List UInt64) S} (ha : ∀ r y, ad.answer r y = answerP r y)
     {z c x m n} (good : v.Good) (bl : blocks = u.blocks) (h : Mid u d0 z c 56 x m n) (fit : Fits image u) {k a b : UInt64} (xk : x 6 = k.toBitVec)
     (xa : x 19 = a.toBitVec) (xb : x 20 = b.toBitVec) (fine : Fine u k a b)
-    (next : ∀ c', Reached u d0 c' (perform ad v (n.N - 1) ⟨n.p, n.w, n.D, n.O, false⟩ (actOf k a b)) →
+    (next : ∀ c', Reached u d0 c' (perform ad v (n.N - 1) ⟨n.p, n.w, n.D, n.O, false⟩ (actOf k a b)) n.N 117 →
       G c') : G c := by
   have ours : ∀ k, 56 ≤ k → k < 66 → Ours k := fun k a b => by unfold Ours; omega
   have x0 : x (0#5).toFin = 0#64 := (h.at_.x 0).symm
@@ -1325,9 +1329,8 @@ theorem table {S : Type} {ad : Adapter (List UInt64) S} (ha : ∀ r y, ad.answer
         wlen := mid.wlen, window := fun i hi => by
           show t4.mem[_]? = _
           rw [mid.at_.mem]; exact mid.win i hi
-        disk := mid.disk, out := mid.out
-        phase := .inr ⟨rfl, ⟨mid.good, z, 117, y4, m, .inl rfl, mid.at_, mid.code, mid.s0,
-          mid.ram⟩⟩ }
+        disk := mid.disk, out := mid.out, round := mid.round
+        phase := .inr ⟨rfl, ⟨mid.good, .inl rfl, z, y4, m, mid.at_, mid.code, mid.s0, mid.ram⟩⟩ }
   · exact absurd (by rw [k4]; rfl) n4
 
 set_option maxHeartbeats 2000000 in
@@ -1335,7 +1338,7 @@ set_option maxHeartbeats 2000000 in
 theorem decide_ {S : Type} {ad : Adapter (List UInt64) S} (ha : ∀ r y, ad.answer r y = answerP r y)
     {z c x m n} (good : v.Good) (bl : blocks = u.blocks) (h : Mid u d0 z c 33 x m n) (fit : Fits image u) (nano : NanoDoes image)
     (next : ∀ c', Reached u d0 c' (perform ad v (n.N - 1) ⟨n.p, n.w, n.D, n.O, false⟩
-      (decideCall u (callIn n.p))) → G c') : G c := by
+      (decideCall u (callIn n.p))) n.N 117 → G c') : G c := by
   have ours : ∀ k, 33 ≤ k → k < 56 → Ours k := fun k a b => by unfold Ours; omega
   have x0 : x (0#5).toFin = 0#64 := (h.at_.x 0).symm
   refine go' hG h.at_ (ours 33 (by omega) (by omega)) h.good
@@ -1406,6 +1409,7 @@ theorem decide_ {S : Type} {ad : Adapter (List UInt64) S} (ha : ∀ r y, ad.answ
     (by rw [img.2.1, img.2.2.1]; exact present _ _ (by decide) (by decide))
     (by rw [img.2.2.2.1]; exact present _ _ (by decide) (by decide))
     (by rw [rg, r1, img.1]; decide +kernel)
+    (by rw [rg, r1]; decide +kernel) (by rw [rg, r1, img.2.2.2.2]; decide +kernel)
     ⟨am.cfg, rp.1.cfg, cfg⟩ h14.own.pa
     (fun q hq => by rw [h14.mem]; exact h.code q hq)
     (show s14.regs.get? .PC = _ by rw [h14.here, img.2.2.2.2])
@@ -1500,7 +1504,8 @@ theorem after_trap {S : Type} {ad : Adapter (List UInt64) S} (ha : ∀ r y, ad.a
     (win : Holds z 0x80400000 w)
     (next : ∀ c', Reached u d0 c' (if xval z.regs 10 = 8#64
       then perform ad v (c.round - 1) ⟨p, w, c.disk, c.out, false⟩ (decideCall u (callIn p))
-      else ⟨p, w, c.disk, c.out, true⟩) → G c') : G { c with s := z } := by
+      else ⟨p, w, c.disk, c.out, true⟩) c.round (if xval z.regs 10 = 8#64 then 117 else 119) →
+      G c') : G { c with s := z } := by
   obtain ⟨a, r, cfg, mpp, kept⟩ := t.rep
   have loaded : Code_ z.mem := t.loaded
   have ours : ∀ k, 28 ≤ k → k < 33 → Ours k := fun k a b => by unfold Ours; omega
@@ -1625,7 +1630,7 @@ theorem after_trap {S : Type} {ad : Adapter (List UInt64) S} (ha : ∀ r y, ad.a
           show (_ != _) = false
           rw [show (10#5 : BitVec 5).toFin = (10 : Fin 32) from rfl, cause, call]
           simp [Kernel.set])) (fun s6 h6 => ?_)
-    rw [if_pos call] at next
+    simp only [if_pos call] at next
     exact decide_ hG ha good bl (mid s6 33 _ h6 s8) fit nano next
   · refine go' hG h5 (ours 32 (by omega) (by omega)) dk
       (i_taken h5 loaded 10#5 5#5 348#13 .BNE (W 32 dec_14551e63) 119 (by decide +kernel)
@@ -1635,7 +1640,7 @@ theorem after_trap {S : Type} {ad : Adapter (List UInt64) S} (ha : ∀ r y, ad.a
           intro e; apply call
           rw [← cause]
           simpa [Kernel.set] using e)) (fun s6 h6 => ?_)
-    rw [if_neg call] at next
+    simp only [if_neg call] at next
     have m6 := mid s6 119 _ h6 s8
     exact next _
       { rlen := hp, regs := fun i hi => by
@@ -1644,8 +1649,8 @@ theorem after_trap {S : Type} {ad : Adapter (List UInt64) S} (ha : ∀ r y, ad.a
         wlen := wlen, window := fun i hi => by
           show s6.mem[_]? = _
           rw [h6.mem]; exact win i hi
-        disk := rfl, out := rfl
-        phase := .inr ⟨rfl, ⟨disk, s4, 119, _, z.mem, .inr rfl, h6, loaded, s8, ram⟩⟩ }
+        disk := rfl, out := rfl, round := rfl
+        phase := .inr ⟨rfl, ⟨disk, .inr rfl, s4, _, z.mem, h6, loaded, s8, ram⟩⟩ }
 
 end
 

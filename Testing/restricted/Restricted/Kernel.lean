@@ -131,6 +131,8 @@ def NanoDoes (I : Image) : Prop :=
     u.read.length + u.write.length ≤ 128 → Mach s 0x0000000A00000000#64 →
     Present s I.work.toNat I.workTop.toNat → Present s I.outbuf.toNat (I.outbuf.toNat + 64) →
     (reg s 1).toNat < I.inbuf.toNat →
+    /- where to return: in RAM, below decide's code -/
+    0x80000000 ≤ (reg s 1).toNat → (reg s 1).toNat + 4 ≤ I.decide.toNat →
     (∃ c, s.regs.get? .pmpcfg_n = some c ∧ ∀ i < 64, c[i]! = 0#8) →
     (∃ a, s.regs.get? .pmpaddr_n = some a) → (∀ c ∈ I.code, s.mem[c.1]? = some c.2) →
     pc s = some I.decide → reg s 10 = I.inbuf → (reg s 11).toNat = (encode u p).length →
