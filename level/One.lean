@@ -56,7 +56,7 @@ instance (w : Bool) (a n : Nat) : Decidable (Its w a n) := by unfold Its; exact 
 def Says (j : Nat) (s v : Sys.State) (x : Nat) (but : Nat → Prop) : Prop :=
   (Sys.kept v.mem j 0 = x) ∧ (∀ (i : Nat), Sys.Fixed i → (i < PRC j + 832 ∨ PRC j + 840 ≤ i) → ¬ but i → v.mem i = s.mem i)
 def noByte (_ : Nat) : Prop := False
-/-- **what is right.** `d`: our disk. `fails`: may the firmware report errors of the disk? -/
+/-- **what is right.** `d`: our disk. `fails`: the disk has failed (`Failed`) -/
 structure Right (fails : Prop) (d j : Nat) (s v : Sys.State) : Prop where
   /-- READ a block that it may read, to 512 bytes of its own: there they are, and the answer is 0. Or the disk failed: -5, and 512 bytes 0 -/
   read : Sys.kept s.mem j 0 = 1 → Sandbox.may (table s.mem (ROW j)).read (Sys.kept s.mem j 7) → Its true (Sys.kept s.mem j 6) 512 → (v.disk = s.disk) ∧
@@ -87,31 +87,43 @@ def Fine (j : Nat) (m : Sys.Mem) (code c input n : Nat) (q : Sandbox.Rights) : P
 def Enters (j : Nat) (v : Sys.State) (r : Real) : Prop := (pcOf r.cpu = B.boss) ∧ (Question (PRC j) (TAB j) (cpuOf r.cpu)) ∧ (v.mem = view (memOf r.cpu)) ∧ (v.disk = r.disks)
 /-- more than 200 units of time have gone since the command began -/
 def Late (m : Sys.Mem) (j : Nat) : Prop := let w := fun i => UInt64.ofNat (n8 m (CEL + 8 * i)); (w 15 ≠ 0) ∧ (200 * w 6 < UInt64.ofNat (Sys.kept m j 22) - w 15)
+/-! What may go wrong outside of us, each with the step `i` of the run at which one sees it -/
+/-- at step `i` the base calls the firmware, which is to come back to the label `l` -/
+def Call (p : Nat → Real) (i l : Nat) : Prop := (pcOf (p i).cpu = B.gate) ∧ (rg (p i).cpu.core.data 15 = place l)
+/-- the firmware has answered the order to read or write a block with an error; or the disk is in the old IDE mode, where nothing is written, because the firmware's driver may not see its errors -/
+def Failed (p : Nat → Real) (m e : Nat) : Prop := ∃ (i : Nat), (m ≤ i) ∧ (i < e) ∧ (((pcOf (p i).cpu = B.gate) ∧ (∃ (k : Nat), rg (p i).cpu.core.data 0 = B.firm.read k ∨ rg (p i).cpu.core.data 0 = B.firm.write k) ∧ (rg (p (i + 1)).cpu.core.data 0 ≠ 0)) ∨
+  ((Call p i 236) ∧ (ld8 (memOf (p (i + 1)).cpu) (_root_.Code.V + 12352) = 0x42b526d35e948fe3)))
+/-- the firmware does not find disk `d` any more, or finds another one in its place -/
+def Gone (p : Nat → Real) (d m e : Nat) : Prop := ∃ (i : Nat), (m ≤ i) ∧ (i < e) ∧ (Call p i 267 ∨ Call p i 268) ∧ ¬ ((rg (p (i + 1)).cpu.core.data 0 = 0) ∧ (ld8 (memOf (p (i + 1)).cpu) (_root_.Code.V + 12288) = B.firm.this d))
+/-- a program of nano has begun, and needs more memory for its input than there is -/
+def Full (comp : Nat → CompiledA) (p : Nat → Real) (m e : Nat) : Prop := ∃ (i k : Nat), (m ≤ i) ∧ (i < e) ∧ (k < 6) ∧ (pcOf (p i).cpu = Pr.at' k) ∧ (_root_.Code.TOP - WORK < memoryNeeded (comp k) (Base.slice (memOf (p i).cpu) _root_.Code.W (rg (p i).cpu.core.data 6).toNat))
 /-- a fault: the numbers below 32, but for 15 (no fault) and 2, 8, 18 (no program can cause them) -/
 def Fault (n : Nat) : Prop := (n < 32) ∧ (n ≠ 15) ∧ (n ≠ 2) ∧ (n ≠ 8) ∧ (n ≠ 18)
 /-- **process `j` has come back at `s`; so it goes on**: one of these, at a later step -/
-inductive Served (fails : Prop) (comp : Nat → CompiledA) (b : Sys.State) (d j : Nat) (s : Sys.State) (r : Real) : Prop
+inductive Served (fails gone full : Prop) (b : Sys.State) (d j : Nat) (s : Sys.State) (r : Real) : Prop
   /-- a request: the answer, as `Right` says -/
-  | answered (v : Sys.State) : Sys.kept s.mem j 18 = 128 → Sys.kept s.mem j 0 ≠ 0 → Sys.kept s.mem j 0 ≠ 4 → Enters j v r → Right fails d j s v → Served fails comp b d j s r
+  | answered (v : Sys.State) : Sys.kept s.mem j 18 = 128 → Sys.kept s.mem j 0 ≠ 0 → Sys.kept s.mem j 0 ≠ 4 → Enters j v r → Right fails d j s v → Served fails gone full b d j s r
   /-- an interrupt: it goes on as it was -/
-  | on (v : Sys.State) : Sys.kept s.mem j 18 ≠ 128 → (32 ≤ Sys.kept s.mem j 18 ∨ Sys.kept s.mem j 18 = 15) → Enters j v r → Sys.Quiet s v → Served fails comp b d j s r
+  | on (v : Sys.State) : Sys.kept s.mem j 18 ≠ 128 → (32 ≤ Sys.kept s.mem j 18 ∨ Sys.kept s.mem j 18 = 15) → Enters j v r → Sys.Quiet s v → Served fails gone full b d j s r
   /-- the new program runs, with its bytes, its input and its rights -/
   | started (v : Sys.State) (code c input n : Nat) (q : Sandbox.Rights) : Sys.kept s.mem j 18 = 128 → Sys.kept s.mem j 0 = 4 → Asked j s.mem code c input n q → Fine j s.mem code c input n q → Enters (j + 1) v r → (v.disk = s.disk) → (table v.mem (ROW (j + 1)) = q) →
-      (Sys.slice v.mem (MEM (j + 1)) c = Sys.slice s.mem (lay j code) c) → (Sys.slice v.mem (MEM (j + 1) + 0x200000) n = Sys.slice s.mem (lay j input) n) → (Sys.kept v.mem (j + 1) 16 = 0x80000000) → (Sys.kept v.mem (j + 1) 6 = n) → Served fails comp b d j s r
+      (Sys.slice v.mem (MEM (j + 1)) c = Sys.slice s.mem (lay j code) c) → (Sys.slice v.mem (MEM (j + 1) + 0x200000) n = Sys.slice s.mem (lay j input) n) → (Sys.kept v.mem (j + 1) 16 = 0x80000000) → (Sys.kept v.mem (j + 1) 6 = n) → Served fails gone full b d j s r
   /-- it is not started: an error, and nothing changes -/
-  | not_started (v : Sys.State) (e : Nat) : Sys.kept s.mem j 18 = 128 → Sys.kept s.mem j 0 = 4 → (∀ (code c input n : Nat) (q : Sandbox.Rights), Asked j s.mem code c input n q → ¬ Fine j s.mem code c input n q) → Enters j v r → (v.disk = s.disk) → (0 < e) → (e < 4096) → Says j s v (err e) noByte → Served fails comp b d j s r
+  | not_started (v : Sys.State) (e : Nat) : Sys.kept s.mem j 18 = 128 → Sys.kept s.mem j 0 = 4 → (∀ (code c input n : Nat) (q : Sandbox.Rights), Asked j s.mem code c input n q → ¬ Fine j s.mem code c input n q) → Enters j v r → (v.disk = s.disk) → (0 < e) → (e < 4096) → Says j s v (err e) noByte → Served fails gone full b d j s r
   /-- it has ended, or a fault has ended it, and its parent goes on: 0 in rax, in rdx how it ended -/
-  | ended (v : Sys.State) : 0 < j → ((Sys.kept s.mem j 18 = 128 ∧ Sys.kept s.mem j 0 = 0) ∨ Fault (Sys.kept s.mem j 18)) → Enters (j - 1) v r → (v.disk = s.disk) → (Sys.kept v.mem (j - 1) 0 = 0) → (Sys.kept v.mem (j - 1) 2 = if Sys.kept s.mem j 18 = 128 then Sys.kept s.mem j 7 % 256 else 256) → Served fails comp b d j s r
+  | ended (v : Sys.State) : 0 < j → ((Sys.kept s.mem j 18 = 128 ∧ Sys.kept s.mem j 0 = 0) ∨ Fault (Sys.kept s.mem j 18)) → Enters (j - 1) v r → (v.disk = s.disk) → (Sys.kept v.mem (j - 1) 0 = 0) → (Sys.kept v.mem (j - 1) 2 = if Sys.kept s.mem j 18 = 128 then Sys.kept s.mem j 7 % 256 else 256) → Served fails gone full b d j s r
   /-- the first process has ended, or a fault has ended it: the prompt is back -/
-  | finished : j = 0 → ((Sys.kept s.mem j 18 = 128 ∧ Sys.kept s.mem j 0 = 0) ∨ Fault (Sys.kept s.mem j 18)) → Ended b r → r.disks = s.disk → Served fails comp b d j s r
+  | finished : j = 0 → ((Sys.kept s.mem j 18 = 128 ∧ Sys.kept s.mem j 0 = 0) ∨ Fault (Sys.kept s.mem j 18)) → Ended b r → r.disks = s.disk → Served fails gone full b d j s r
   /-- its time is over, and the prompt is back -/
-  | late : 32 ≤ Sys.kept s.mem j 18 → Late s.mem j → Ended b r → r.disks = s.disk → Served fails comp b d j s r
+  | late : 32 ≤ Sys.kept s.mem j 18 → Late s.mem j → Ended b r → r.disks = s.disk → Served fails gone full b d j s r
   /-- a key has ended the command: Ctrl+C lay there; the prompt is back -/
-  | key (t : Sys.State) : 32 ≤ Sys.kept s.mem j 18 → Sys.Rounds b t → (phase t = 11 ∨ phase t = 12) → n8 t.mem (CEL + 16) = 3 → t.disk = s.disk → Ended b r → r.disks = s.disk → Served fails comp b d j s r
+  | key (t : Sys.State) : 32 ≤ Sys.kept s.mem j 18 → Sys.Rounds b t → (phase t = 11 ∨ phase t = 12) → n8 t.mem (CEL + 16) = 3 → t.disk = s.disk → Ended b r → r.disks = s.disk → Served fails gone full b d j s r
   /-- the machine has stopped itself: the processor reported an error that cannot come from a program -/
-  | broken : Sys.kept s.mem j 21 % 4 ≠ 3 ∨ Sys.kept s.mem j 18 = 2 ∨ Sys.kept s.mem j 18 = 8 ∨ Sys.kept s.mem j 18 = 18 → Bytes.Stopped r → Served fails comp b d j s r
-  /-- the machine has stopped itself: one of nano's programs needs more memory for this input than there is -/
-  | full (k : Nat) (x : List UInt8) : k < 6 → _root_.Code.TOP - WORK < memoryNeeded (comp k) x → Bytes.Stopped r → Served fails comp b d j s r
+  | broken : Sys.kept s.mem j 21 % 4 ≠ 3 ∨ Sys.kept s.mem j 18 = 2 ∨ Sys.kept s.mem j 18 = 8 ∨ Sys.kept s.mem j 18 = 18 → Bytes.Stopped r → Served fails gone full b d j s r
+  /-- the machine has stopped itself: our disk is no longer there -/
+  | gone : gone → Bytes.Stopped r → Served fails gone full b d j s r
+  /-- the machine has stopped itself: one of nano's programs has too little memory -/
+  | full : full → Bytes.Stopped r → Served fails gone full b d j s r
 /-! ## The promises -/
 /-- a command was typed: at step `m` Enter is pressed, and the line means: run the file `name` with the rights `k` -/
 def Typed (p : Nat → Real) (m : Nat) (b s : Sys.State) (k : Sandbox.Rights) (name : List UInt8) (ws : List (List UInt8)) : Prop := (Sys.Entered b s k name ws) ∧ (Stands b s (p m))
@@ -125,9 +137,9 @@ structure Promises (comp : Nat → CompiledA) (N : Nat → Real → Real → Pro
   blind : ∀ (d : Disks) (n : Nat) (p : Nat → Real), Run N s d n p → ∀ (m : Nat) (b t : Sys.State) (k : Sandbox.Rights) (name : List UInt8) (ws : List (List UInt8)), m ≤ n → Typed p m b t k name ws →
     ∀ (q : Nat → Real), Alike (Sys.shared t k) (n8 t.mem (CEL + 72)) (p m) (q m) → (∀ (i : Nat), m ≤ i → i < n → N i (q i) (q (i + 1))) →
     ∃ (e : Nat), (m ≤ e) ∧ ((e = n) ∨ ((e ≤ n) ∧ (Ended b (p e)))) ∧ (∀ (i : Nat), m ≤ i → i ≤ e → Alike (Sys.shared t k) (n8 t.mem (CEL + 72)) (p i) (q i))
-  /-- SERVES: each time a process comes back to `sys`, it gets its answer, if the firmware comes back from its calls; `fails`: with a disk that may report errors, or without -/
-  serves : ∀ (fails : Prop) (d : Disks) (p : Nat → Real), (∀ (n : Nat), Run N s d n p) → (¬ fails → ∀ (k : Nat), pcOf (p k).cpu = B.gate → (∃ (i : Nat), rg (p k).cpu.core.data 0 = B.firm.read i ∨ rg (p k).cpu.core.data 0 = B.firm.write i) → rg (p (k + 1)).cpu.core.data 0 = 0) →
-    ∀ (m j : Nat) (b t : Sys.State), Sys.Start b → Stands b t (p m) → phase t = 8 → n8 t.mem (CEL + 112) = j → ∃ (e : Nat), (m < e) ∧ (Served fails comp b (n8 t.mem (CEL + 72) % 4294967296) j t (p e))
+  /-- SERVES: each time a process comes back to `sys`, it gets its answer, in every run in which the firmware comes back from its calls, and the programs to us (the clock sees to that): a run without an end -/
+  serves : ∀ (d : Disks) (p : Nat → Real), (∀ (n : Nat), Run N s d n p) → ∀ (m j : Nat) (b t : Sys.State), Sys.Start b → Stands b t (p m) → phase t = 8 → n8 t.mem (CEL + 112) = j →
+    ∃ (e : Nat), (m < e) ∧ (let d' := n8 t.mem (CEL + 72) % 4294967296; Served (Failed p m e) (Gone p d' m e) (Full comp p m e) b d' j t (p e))
 /-! ## Three of the four, from what is proved -/
 variable {P : X → State MachineData → State MachineData} {phys : Nat} {src : Nat → List UInt8} {comp : Nat → CompiledA} {N : Nat → Real → Real → Prop} {s : X86KState}
 theorem Believed.next (A : Believed P phys src comp N s) {k : Nat} {r r' : Real} (h : N k r r') : Next r r' := by
@@ -181,7 +193,7 @@ theorem Enters.not_stopped {j : Nat} {v : Sys.State} {r : Real} (h : Enters j v 
 /-- process `j` asks for a block that it may read, and wants it in its own memory -/
 def Allowed (j : Nat) (s : Sys.State) : Prop := (Sys.kept s.mem j 18 = 128) ∧ (Sys.kept s.mem j 0 = 1) ∧ (Sandbox.may (table s.mem (ROW j)).read (Sys.kept s.mem j 7)) ∧ (Its true (Sys.kept s.mem j 6) 512)
 /-- **a system that refuses**: a process goes on, whatever process it is, and has not got 0 and the block -/
-theorem refuses_bad {b : Sys.State} {d j : Nat} {s v : Sys.State} {r : Real} (q : Allowed j s) (A : Away r.cpu.code) (E : Enters j v r) (no : Sys.kept v.mem j 0 ≠ 0) : ¬ Served False comp b d j s r := by
+theorem refuses_bad {gone full : Prop} {b : Sys.State} {d j : Nat} {s v : Sys.State} {r : Real} (q : Allowed j s) (A : Away r.cpu.code) (E : Enters j v r) (no : Sys.kept v.mem j 0 ≠ 0) : ¬ Served False gone full b d j s r := by
   obtain ⟨q1, q2, q3, q4⟩ := q; intro h
   cases h with
   | answered v' _ _ _ e h =>
@@ -196,10 +208,11 @@ theorem refuses_bad {b : Sys.State} {d j : Nat} {s v : Sys.State} {r : Real} (q 
   | late _ _ e => exact E.not_ended A e
   | key _ _ _ _ _ _ e => exact E.not_ended A e
   | broken _ e => exact E.not_stopped A e
-  | full _ _ _ _ e => exact E.not_stopped A e
+  | gone _ e => exact E.not_stopped A e
+  | full _ e => exact E.not_stopped A e
 /-- **a system that ends the program**: the prompt is back, and it was neither the time nor a key -/
-theorem ends_bad {fails : Prop} {b : Sys.State} {d j : Nat} {s : Sys.State} {r : Real} (q : Allowed j s) (A : Away r.cpu.code) (E : Ended b r) (time : ¬ Late s.mem j) (key : ∀ (t : Sys.State), Sys.Rounds b t → n8 t.mem (CEL + 16) ≠ 3) (room : ∀ (k : Nat) (x : List UInt8), k < 6 → memoryNeeded (comp k) x ≤ _root_.Code.TOP - WORK)
-    (ring3 : Sys.kept s.mem j 21 % 4 = 3) : ¬ Served fails comp b d j s r := by
+theorem ends_bad {fails gone full : Prop} {b : Sys.State} {d j : Nat} {s : Sys.State} {r : Real} (q : Allowed j s) (A : Away r.cpu.code) (E : Ended b r) (time : ¬ Late s.mem j) (key : ∀ (t : Sys.State), Sys.Rounds b t → n8 t.mem (CEL + 16) ≠ 3) (there : ¬ gone) (room : ¬ full)
+    (ring3 : Sys.kept s.mem j 21 % 4 = 3) : ¬ Served fails gone full b d j s r := by
   obtain ⟨q1, q2, _, _⟩ := q; intro h
   cases h with
   | answered _ _ _ _ e => exact e.not_ended A E
@@ -211,6 +224,7 @@ theorem ends_bad {fails : Prop} {b : Sys.State} {d j : Nat} {s : Sys.State} {r :
   | late _ n => exact time n
   | key t _ h _ n => exact key t h n
   | broken n => omega
-  | full k x hk n => have := room k x hk; omega
+  | gone n => exact there n
+  | full n => exact room n
 end
 end Sand.Bytes

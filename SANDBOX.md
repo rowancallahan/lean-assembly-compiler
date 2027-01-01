@@ -333,31 +333,28 @@ Lean checks proofs. It does not notice when a main theorem is made to say less a
 `around.S`, `entry.S`, the firmware and its drivers, `PREP`, that the processor walks page tables and uses gates as nano's `walk` and `call` say, and nano's compiler as in `ASSUMPTIONS.md`. Assumed of the firmware: it leaves our page tables, BOSS and the switches of the processor alone, but for cr4 and XCR0, which are looked at. Not looked at: devices that write to memory by themselves; an SMI in the switch; Rowhammer from a process's memory against the page tables; the branch predictor against `sys`. Everything was run in QEMU 8.2 without KVM only, never on a real processor. QEMU reads the frame of an `iretq` in ring 3 as if it were ring 0; so forged frames are tried without SMAP, too.
 
 ### Each assumption: can it be true, and is it true of our machine?
-An assumption that no real machine meets makes a theorem say nothing. So for each one: a witness (some machine in Lean that meets it), and what has been tried on the real image.
+All of them stand in one structure, `Believed` (`level/One.lean`); what follows from them, in `Promises`. `believed_met` (`level/Busy.lean`): one machine that meets them all at once, and whose processes do something: each writes a letter to its memory and asks (`process_writes`). Open there is only what nano's compiler gives.
 
-Up to e6f503d22 three of them (`Passes.beyond`, `Crossed.beyond`, `Boxed`) were false for the memory as it is: at the first program the processor itself set marks in the segments and the task state ("accessed", "busy"). Now the way back takes them out, and `obey.py` compares those bytes as they are; with a line of that missing it stops (two planted mistakes).
-
-| assumption | witness in Lean | on our image |
+| line of `Believed` | what it is | on our image |
 |---|---|---|
-| `Programs.made`: nano's compiler, the Lean function, gives these programs | none | **true**: run on all six texts, the same bytes (`sandbox/made.sh`) |
-| `Programs.low`, `high`, `bytes`, `Loaded.table` | `loaded_met` | true for the programs (`made.sh`) |
-| `Programs.sem`: what they give is what our Lean functions say | none | not proved for any of the six (nano's proof tool, `Testing/trialexport`, has not been run on them); tried on 187 inputs of one run (`again.sh`) |
-| `Loaded`: the other lines (memory, five registers, names) | `loaded_met`, if `made` and `sem` hold | the work of entry.S and `PREP`: not compared one by one |
-| `Away`: no code of ours at the gate and in BOSS | `loaded_met` | by the addresses |
-| `Gate` (`Reply`, `Gives`): the firmware | `gate_met`, and for "it is done" the table above | our memory, the base's own too, and all blocks: `obey.py` |
-| `Begun`: `begin` of around.S | `ring_met` | not tried alone |
-| `Enter`, `Back`: `enter` of around.S | `enter_any` | `obey.py`; of the base's own memory only its numbers changed |
-| `Boxed` | only a machine whose processes do nothing (`small_boxed`); otherwise from `Passes` and `Keeps` (`boxed`) | `obey.py` |
-| `Passes`, `Crossed` for a process that does something | **none** | the program `keep` |
-| `Keeps`: an instruction of ring 3 writes only where the tables allow | `kraken_keeps` | the manual; the attacker's programs |
-| `Twins`, `Pair`: two machines answer the same | **none** | `twin.py` |
-| `Good`, `Firmware` (`level/`) | `good_there`, `round_there` | `trip.py`, `rattle/way.py` |
-| `Own` (`level/`) | `demo_own`; proved for some instructions (`Known.lean`) | the manual |
-| the conditions of `level/sail/First.lean` | one machine for each (`both_first` and the others) | - |
+| `own` | believed of the processor: ring 3 writes only where the tables let it. Proved for the instructions that Kraken knows | the attacker's programs |
+| `wide` | believed of the processor: its numbers have 64 bits | - |
+| `code` | believed of the processor: our code runs as Kraken says | `way.py`, `trip.py`, sail-x86 for most of way.S |
+| `gate` | believed of the firmware: a call does what UEFI says | `obey.py`: our memory and all blocks after each record |
+| `enter` | tested: around.S takes the process out of our memory and puts it back | `obey.py` |
+| `ring` | tested: what around.S hands to way.S, and what it takes back (`Handed`, `Taken`) | each line of its own: **not yet** |
+| `begun` | tested: `begin` leaves our memory alone | with each start, not alone |
+| `same` | believed of both: the same machine does the same again | `twin.py` |
+| `programs` | the image: nano's compiler gives these programs: proved for `words`, run for the other five (`made.sh`). That each text means what our Lean functions say: proved for all six (`texts/`) | `made.sh`: the same bytes |
+| `room`, `first`, `away`, `regs`, `name`, `table` | tested: how entry.S begins | with each start, not one by one |
+
+Not in it, and only tested: what the screen shows (no theorem speaks of `show`'s pixels), the registers of x87, SSE and AVX on the way, a flush that says 0 (that the disk did it), `xsetbv`, `verw`, `xsave`.
+
+Three of the four promises are proved from `Believed`: `never`, `typed`, `blind`. **The fourth, `serves`, is not proved yet.** Two systems that the first three would let through, one that refuses each request and one that ends each program, do not meet it (`refuses_bad`, `ends_bad`).
 
 **An attacker** (another session, with its own programs; branch `keep_round1_attack5`, `sandbox/attack/`) tried the state d1e791329 in QEMU without KVM: about 40 directed probes, all 256 `int n`, 95 loads of segment registers, 3200 random or changed programs, 7 ways to end with full memory before the next program looks at it, a read error, 300 typed lines, 18 broken FAT32 volumes, 20 power cuts read back with mtools and fsck.fat. No way out of ring 3, no block changed that was not allowed, nothing leaked. The machine code is the same since then. QEMU without KVM shows nothing of caches, timing or devices.
 
-Only suspected, not tried: an interrupt may save an instruction pointer that is no good address, and then `iretq` faults in ring 0; that would be a STOP. And as a guest of VMware: its port for guests answers ring 3 also where we forbid ports.
+An instruction pointer that is no address cannot come to `iretq` any more: `enter` makes it one. Only suspected, not tried: as a guest of VMware: its port for guests answers ring 3 also where we forbid ports.
 
 ## Where the machine differs from the spec
 * `start` is also refused if the process would be the fifth, or if its code or input is too long; `read`, `write` also if the address is not in the process's own memory.

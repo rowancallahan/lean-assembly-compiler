@@ -33,12 +33,12 @@ And four more there that are not for the firmware: `xsetbv`, `xsave`, `xrstor`, 
 ## Not done
 * That 1 hands over what `start_way` asks for (`Firmware`, `Placed`, `Stopped`, `plain`) is not proved and not tested as a whole.
 * That the two theorems and `Own` together give `Passes`, the assumption under `kraken_never`, is the next proof.
-* An instruction pointer that is no address would make `iretq` a fault in ring 0; then the machine stops. Not tried.
+* An instruction pointer that is no address would make `iretq` a fault in ring 0. So `enter` copies bit 47 into the bits above it: then it is always an address. Not tried with a program that has one.
 
-## around.S, to check by hand: 148 instructions in 15 groups
+## around.S, to check by hand: 155 instructions in 15 groups
 "Planted": a mistake put there by `sandbox/faults.py` is noticed by the test named. "No": nothing would notice it.
 
-**`enter`, before way.S (71)**
+**`enter`, before way.S (78)**
 
 | what it does | what would go wrong | what would notice |
 |---|---|---|
@@ -47,8 +47,8 @@ And four more there that are not for the firmware: `xsetbv`, `xsave`, `xrstor`, 
 | copies the context (1024 bytes) to BOSS | the program goes on with wrong registers | `keep` |
 | the firmware's page tables on | `once` would see our memory twice; its theorem does not hold then | planted for the way back: `rounds` with 2700 MB |
 | notes cr0 cr3 cr4, tables, gates, cs, ss of the firmware | the firmware fails later | every test: nothing would run on |
-| cr0; `fninit`; `xrstor`: the program's extra registers | wrong numbers; or **those of the program before** | `keep`; the second case: `left`, `clean` |
-| 7 numbers onto the stack: ss, rsp, flags, cs, rip, 0, 0. cs and ss are constants; of the flags only harmless ones | **with another cs or IOPL a program would have rights of ring 0** | hostile programs `iopl`, `irfl`, `ircs`; planted: the direction flag |
+| cr0; cr4 without SMEP, SMAP and global pages; `fninit`; `xrstor`: the program's extra registers | wrong numbers; or **those of the program before** | `keep`; the second case: `left`, `clean` |
+| flags to 2; 7 numbers onto the stack: ss, rsp, flags, cs, rip, 0, 0. cs and ss are constants; of the flags only harmless ones; rip is made an address | **with another cs or IOPL a program would have rights of ring 0** | hostile programs `iopl`, `irfl`, `ircs`; planted: the direction flag |
 | 15 registers onto the stack | the program goes on with wrong registers | planted: `keep` |
 | tells `once` where things lie: page tables, segments, gates, stack, cr4 | **with the tables of another process it would run in that one's memory** | planted: the clock in cr4; the tables: `around`, `obey.py` |
 | `verw`, and the jump to `once` | data left in buffers of the processor | no: it cannot be seen |
