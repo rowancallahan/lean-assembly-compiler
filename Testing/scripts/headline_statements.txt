@@ -564,14 +564,14 @@ CHANGE ONLY WITH THE OWNER'S APPROVAL: what the headline theorems and their comp
               (out.length ≤ call.outputLength →
                 ∃ (finishState : Proven.Top.x86K.State), ExprSpec.Finishes Proven.Top.x86K startState call out finishState)
 
-## MemBound.compileC_correct_serves 2506504080
+## MemBound.compileC_correct_serves 1213333343
 Proven.Top.Alloc.CompileCorrect Proven.Top.riscv NanoMain.compileC ∧ Proven.Top.Alloc.CompileServes NanoMain.compileC NanoMain.SrcC.mk
 
-## MemBound.compileNanoX86_correct_serves 402304939
+## MemBound.compileNanoX86_correct_serves 3035740187
 Proven.Top.Alloc.CompileCorrectLoaded Proven.Top.x86K Proven.Top.X86Executable Proven.Top.X86Writable X86K.compileNanoX86 ∧
   Proven.Top.Alloc.CompileServes X86K.compileNanoX86 NanoMain.SrcC.mk
 
-## MemBound.compileNano_correct_serves 81272534
+## MemBound.compileNano_correct_serves 3904343545
 Proven.Top.Alloc.CompileCorrectLoaded Proven.Top.armDM Proven.Top.ArmDMExecutable Proven.Top.ArmDMWritable NanoMain.compileNano ∧
   Proven.Top.Alloc.CompileServes NanoMain.compileNano NanoMain.SrcC.mk
 
