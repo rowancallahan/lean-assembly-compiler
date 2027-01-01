@@ -347,6 +347,7 @@ static long do_stat(const struct node *n, int tty, struct stat *s) {
 }
 static long stat_fd(long d, struct stat *s) { struct open *o = get(d); if (!o) return -EBADF; long r = do_stat(&o->n, o->kind == OUT || o->kind == ERR || o->kind == SINK || o->kind == RANDOM || o->kind == KEYS, s); if (o->kind == SINK) s->ino = 2; if (o->kind == RANDOM) s->ino = 3; return r; }      /* /dev/null: a device of letters */
 static long do_mmap(long at, long len, long prot, long flags, long d, long off) {
+  if ((flags & 0x10) && !prot && S.brk && (u8 *)at >= S.brk && (u8 *)at + len <= S.brk + S.brk_len) return at;      /* musl's guard page where brk begins: no memory can be taken away here */
   if (flags & 0x10) { say("table: mmap at a chosen address ", at); return -EINVAL; }     /* without MAP_FIXED `at` is a wish */
   if (len <= 0) return -EINVAL;
   if (prot & 4) return -EACCES;                                      /* no memory that can be run */

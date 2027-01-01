@@ -33,6 +33,7 @@ int main(int argc, char **argv) {
   struct iovec v[3] = {{"one ", 4}, {"", 0}, {"two\n", 4}}; fflush(stdout); w = writev(1, v, 3); show(w);
   for (int i = 0; i < 100; i++) { char *p = malloc(1 << 20); if (!p) { printf("no memory at %d\n", i); return 1; } if (p[0] || p[(1 << 20) - 1]) { puts("old bytes"); return 1; } memset(p, 1, 1 << 20); free(p); }
   char *m = mmap(0, 100000, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0); show(m == MAP_FAILED); show(m[99999]); show(munmap(m, 100000));
+  char *big = malloc(40 << 20); show(big != 0); if (!big || big[0] || big[(40 << 20) - 1]) { puts("no 40 MiB, or old bytes"); return 1; } memset(big, 1, 40 << 20); free(big);      /* one piece, all of it there */
   int z = open("/dev/null", O_RDWR); show(z >= 0); show(write(z, "gone", 4)); show(read(z, b, 4)); show(fstat(z, &s)); show(S_ISCHR(s.st_mode)); show(close(z));
   umask(027); show(umask(022)); show(waitpid(-1, 0, 0));
   int e[2]; show(pipe(e)); show(write(e[1], "through", 7)); show(fstat(e[0], &s)); show(S_ISFIFO(s.st_mode)); show(read(e[0], b, 3)); show(read(e[0], b + 3, 100)); show(memcmp(b, "through", 7));

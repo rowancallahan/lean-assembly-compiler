@@ -28,13 +28,13 @@ At `$ ` type `r:2 count main.c`: `main.c: 8 lines`.
 | works with one option | Lua 5.4.6, `-Dluai_makeseed(L)=0`; there is no clock: a program that asks gets "not permitted" and the screen says so once; Lua does at its start, and so does sbase `find`, which then also complains itself |
 | works, with that complaint | sbase `find` |
 | built, not tried | `_Thread_local` of a program's own (`leanbox-cc` makes it an ordinary variable: there is one thread) |
-| does not work | writing files into the volume; time; threads, processes, signals; typing into a running program; quotes, `<` and `\|` on the command line; more than 1 MiB of program, 16 MiB from `malloc`, 200 typed letters, 10 seconds |
+| does not work | writing files into the volume; time; threads, processes, signals; typing into a running program; quotes, `<` and `\|` on the command line; more than 1 MiB of program, about 55 MiB from `malloc` (43 in one piece: what the program's variables leave of the memory at 0x88000000, and 16 at 0x82000000), 200 typed letters, 10 seconds |
 
 ## Files
 musl 1.2.6 with Alpine's patches (aports `ee525bf`), then `musl.patch` (MIT, as musl): a request is a call of `lb_answer` instead of `syscall`; the thread pointer is a variable. `table.c`, `table.h`: the answers to Linux's calls, shared with the adapter for unchanged programs (`keep_round1_linuxmap`), which supplies its own `lb_host_*`; `box.c`: those for the sandbox; `start.c`, `libc.ld`: from the first instruction to musl's start.
 
 ## Interpreters: Lua
-Lua 5.4.6 and 5.5.1, unchanged, with a script compiled in, run in the box (tried by hand, QEMU). What a script finds missing: a file it makes (`io.open` for writing, `io.tmpfile`: "Read-only file system"; only `/wN`, if `w:` is typed), `os.remove`, `os.rename`, `io.popen`, `os.execute`, the time (`os.time` is 0, `os.clock` meaningless), the environment. Memory: 20 MiB in one string fails, the library gives 16 MiB (`box.c`), although the box has 43. Reading files, `require` from the volume, standard input, coroutines and errors work.
+Lua 5.4.6 and 5.5.1, unchanged, with a script compiled in, run in the box (tried by hand, QEMU). What a script finds missing: a file it makes (`io.open` for writing, `io.tmpfile`: "Read-only file system"; only `/wN`, if `w:` is typed), `os.remove`, `os.rename`, `io.popen`, `os.execute`, the time (`os.time` is 0, `os.clock` meaningless), the environment. Memory: the library gives all that the box has (`box.c`). Reading files, `require` from the volume, standard input, coroutines and errors work.
 
 ## `term/`: the terminal in the library (for `vi`; not yet used in the box)
 `term.c` turns what busybox `vi` and `less` write into a grid of letters. `term/build.sh DIR; term/test.py DIR`: under tmux on Linux, the grid is what tmux shows (scripted and random keys, sessions of seed 1).
