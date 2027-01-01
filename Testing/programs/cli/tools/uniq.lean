@@ -11,7 +11,7 @@ def emit (x : List UInt8) (c d u p q k : UInt64) (o : List UInt8) : List UInt8 :
 -- past the blanks (w = 0) or past what is no blank (w = 1)
 def over : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
   | 0, x, i, e, w => i
-  | n + 1, x, i, e, w => if i < e && ((rd x i == 32 || rd x i == 9) != (w == 1)) then over n x (i + 1) e w else i
+  | n + 1, x, i, e, w => if i < e && (if rd x i == 32 || rd x i == 9 then w == 0 else w == 1) then over n x (i + 1) e w else i
 -- past f fields: each is blanks and then what is no blank
 def fields : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
   | 0, x, i, e, f => i

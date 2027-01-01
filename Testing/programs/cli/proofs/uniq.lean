@@ -98,8 +98,9 @@ theorem over_eq (w : Bool) (l : List UInt8) : ∀ (n : Nat) (x : List UInt8) (i 
     | succ n =>
       have e1 : (b.toUInt64 = 32) = (b = 32) := u8c b 32
       have e2 : (b.toUInt64 = 9) = (b = 9) := u8c b 9
-      have c : ((b.toUInt64 == 32 || b.toUInt64 == 9) != ((if w then 1 else 0 : UInt64) == 1)) = (blank b != w) := by
-        rw [bit]; simp only [blank, Bool.beq_eq_decide_eq, e1, e2]
+      have c : (if b.toUInt64 == 32 || b.toUInt64 == 9 then (if w then 1 else 0 : UInt64) == 0 else (if w then 1 else 0 : UInt64) == 1) = (blank b != w) := by
+        have q : (b.toUInt64 == 32 || b.toUInt64 == 9) = blank b := by rw [Bool.eq_iff_iff]; simp [blank, e1, e2]
+        rw [q]; cases blank b <;> cases w <;> rfl
       rw [over, h2, c]
       by_cases q : (blank b != w) = true
       · rw [if_pos (by simp [h1, q]), List.dropWhile_cons_of_pos (p := fun b => blank b != w) q]; exact ih n x _ e h3 (by simpa using hn)
