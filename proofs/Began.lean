@@ -160,7 +160,7 @@ inductive Begins [A : Answers] (T : List Ins → Cpu → Prop) : List Ins → Cp
   | now {l c} : T l c → Begins T l c
   | code {U : List Ins → Cpu → Prop} {l c} : Leads U l c → (∀ (l : List Ins) (c : Cpu), U l c → Begins T l c) → Begins T l c
   | call {l c n} : c.reg 14 = B.gate → c.reg 15 = place n → isPlace n → Wants c → (∀ (c' : Cpu), Gives c c' → A.says n c' → Begins T (behind n) c') → Begins T (.jr 14 :: l) c
-  | clock {l c n} : c.reg 14 = B.boss + 16 → c.reg 15 = place n → isPlace n → (∀ (c' : Cpu), c'.mem = c.mem → Begins T (behind n) c') → Begins T (.jr 14 :: l) c
+  | clock {l c n} : c.reg 14 = B.boss + 16 → c.reg 15 = place n → isPlace n → (∀ (c' : Cpu), c'.mem = c.mem → A.says n c' → Begins T (behind n) c') → Begins T (.jr 14 :: l) c
 /-! ## What is known of the memory on the way -/
 /-- the part that the base fills for `sys`: four numbers, and 48 bytes for each of `n` disks; and the end piece for programs of nano -/
 def Said (n i : Nat) : Prop := (0x1300000 ≤ i ∧ i < 0x1300020 + 48 * n) ∨ (0x1370000 ≤ i ∧ i < 0x1370040)
@@ -339,7 +339,7 @@ theorem b127 {c : Cpu} (h : Old m0 c.mem L5) (next : ∀ (c' : Cpu), Old m0 c'.m
 theorem to_clock {l : List Ins} {c : Cpu} (n : Nat) (hp : isPlace n) (K : List (Nat × UInt64)) (L : Leads (fun l c2 => (l = .jr 14 :: (.lab n :: behind n)) ∧ (c2.reg 14 = B.boss + 16) ∧ (c2.reg 15 = place n) ∧ (Old m0 c2.mem K)) l c)
     (next : ∀ (c' : Cpu), Old m0 c'.mem K → Begins T (behind n) c') : Begins T l c := by
   refine .code L ?_; rintro l c2 ⟨rfl, g, g', o⟩
-  exact .clock g g' hp fun c3 e => next c3 (by rw [e]; exact o)
+  exact .clock g g' hp fun c3 e _ => next c3 (by rw [e]; exact o)
 theorem b122 {c : Cpu} (h : Old m0 c.mem L5) (next : ∀ (c' : Cpu), Old m0 c'.mem L5 → Begins T (behind 122) c') : Begins T (behind 127) c := by
   have bo : ld8 c.mem 2159018096 = B.boss := by known h
   refine to_clock 122 (by decide +kernel) L5 ?_ next

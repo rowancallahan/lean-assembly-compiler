@@ -270,7 +270,7 @@ theorem carry_begins (start : W) (hP : Programs P src comp C) {T : List Ins → 
     rw [← st] at w; exact w
   | clock g14 g15 pl _ ih =>
     intro s d h e k; obtain ⟨s', e1, e2, L, g⟩ := to_far h e g15 pl
-    exact .instr e1 (.begun (e2.trans g14) fun s2 E => by obtain ⟨I, e'⟩ := g s2 E.comes; exact ih _ (E.mem.trans L.mem.symm) s2 d I e' k)
+    exact .instr e1 (.begun (e2.trans g14) fun s2 E => by obtain ⟨I, e'⟩ := g s2 E.comes; exact ih _ (E.mem.trans L.mem.symm) trivial s2 d I e' k)
 /-! ### Every run -/
 /-- where no code is, Kraken stops -/
 theorem no_step {s : X86KState} (h : s.code (pcOf s) = none) : x86K.step s = none := by

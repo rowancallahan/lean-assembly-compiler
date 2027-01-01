@@ -174,19 +174,21 @@ Old: 2c4011dde. New: the commit with which this part came. Listed before the pin
 Changed with them, only because `Scope` has one part more: `Scope.mk`, `everything`, `allowed`.
 
 # After that: what the example must know of the answers (`Answers`, `Puts`)
-Old: 69dc7a393. New: the commit with which this part came. Needed for the example of one whole run. **No recorded statement changed** (`*.says` are the same in `check`, `ring3`, `sand86`, `runs`); definitions below them changed in `check.defs` and `ring3.defs` only.
+Old: 69dc7a393. New: the two commits with which this part came. Needed for the example of one whole run. **No recorded statement changed** (`*.says` are the same in `check`, `ring3`, `sand86`, `runs`); definitions below them changed in `check.defs` and `ring3.defs` only.
 
 **`Sand.Begins.call`** (the start of the base: a call of the firmware). The proof after the call may use one more fact about the answer:
 ```
 old:  (∀ (c' : Cpu), Gives c c' → Begins T (behind n) c')
 new:  (∀ (c' : Cpu), Gives c c' → A.says n c' → Begins T (behind n) c')
 ```
+**`Sand.Begins.clock`** (`begin` of around.S), the same: `c'.mem = c.mem → A.says n c' → ..`.
+
 New: `class Answers where says : Nat → Cpu → Prop`. Where nobody names one, it is `whatever : Answers := ⟨fun _ _ => True⟩`: then the line says what it said before. The theorems about the machine use `whatever`. The other constructors of `Begins` have another hash only because of the parameter.
 
 **`Sand.Flow.call`** (the base later: a call of the firmware) has one condition more, which our base meets at each of its calls: `Puts c`. So this line says more about the base than before.
 ```
 structure Puts [F : Firm] (c : Cpu) : Prop where
-  there : (c.reg 15 = place 267 ∨ c.reg 15 = place 268) → (c.reg 0 = F.handle) ∧ (c.reg 8 = UInt64.ofNat (Code.V + 12288) + F.add)
+  there : (c.reg 15 = place 267 ∨ c.reg 15 = place 268) → (c.reg 0 = F.handle) ∧ (c.reg 8 = UInt64.ofNat (Code.V + 12288) + F.add) ∧ ((ld8 c.mem (Code.V + 184)).toNat < F.disks)
   name : c.reg 15 = place 236 → (c.reg 0 = F.copy) ∧ (c.reg 1 = UInt64.ofNat (Code.V + 12352) + F.add) ∧ (c.reg 8 = UInt64.ofNat 8)
   key : c.reg 15 = place 211 → (c.reg 0 = F.stroke) ∧ (c.reg 1 = F.keys) ∧ (c.reg 2 = UInt64.ofNat (Code.V + 104) + F.add)
 ```
