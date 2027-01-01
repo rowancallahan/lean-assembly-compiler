@@ -34,7 +34,47 @@ static void put_px(uint8_t *rgb, int w, int h, int x, int y, uint8_t r, uint8_t 
     p[0] = r; p[1] = g; p[2] = b;
 }
 
-static void fill_polygon(const FillOp *f, const Xform *t, uint8_t *rgb, int w, int h) {
+/* alpha-blends (r,g,b) over the existing pixel, alpha in [0,1] */
+static void blend_px(uint8_t *rgb, int w, int h, int x, int y, uint8_t r, uint8_t g, uint8_t b, double alpha) {
+    if (x < 0 || x >= w || y < 0 || y >= h) return;
+    if (alpha <= 0) return;
+    if (alpha > 1) alpha = 1;
+    uint8_t *p = rgb + ((size_t)y * w + x) * 3;
+    p[0] = (uint8_t)(r * alpha + p[0] * (1.0 - alpha) + 0.5);
+    p[1] = (uint8_t)(g * alpha + p[1] * (1.0 - alpha) + 0.5);
+    p[2] = (uint8_t)(b * alpha + p[2] * (1.0 - alpha) + 0.5);
+}
+
+/* Vertical supersampling factor: each pixel row is sampled at this many
+ * sub-scanlines, each contributing 1/SS_Y of the row's coverage. Combined
+ * with exact (non-rounded) horizontal span coverage per sub-scanline, this
+ * means a shape of ANY width/orientation that genuinely overlaps a pixel
+ * leaves some fractional mark there -- no span can round away to nothing,
+ * unlike a naive hit-test rasterizer (see git history: a hard-edged scanline
+ * fill lost sub-pixel-wide strokes completely, in whichever axis the stroke
+ * was thin on, e.g. the crossbar of "+" or one line of "="). */
+#define SS_Y 4
+
+/* Adds `weight` coverage to cov[] for the continuous span [s0,s1) (canvas
+ * x-coordinates), splitting it across whatever integer pixel columns it
+ * overlaps, each getting its exact fractional overlap times weight. */
+static void accumulate_span(float *cov, int w, double s0, double s1, double weight) {
+    if (s1 <= s0) return;
+    if (s0 < 0) s0 = 0;
+    if (s1 > w) s1 = w;
+    if (s1 <= s0) return;
+    int ix0 = (int)floor(s0), ix1 = (int)floor(s1);
+    if (ix1 >= w) ix1 = w - 1;
+    if (ix0 == ix1) {
+        cov[ix0] += (float)((s1 - s0) * weight);
+        return;
+    }
+    cov[ix0] += (float)((ix0 + 1 - s0) * weight);
+    for (int x = ix0 + 1; x < ix1; x++) cov[x] += (float)weight;
+    if (ix1 >= 0 && ix1 < w) cov[ix1] += (float)((s1 - ix1) * weight);
+}
+
+static void fill_polygon(const FillOp *f, const Xform *t, uint8_t *rgb, int w, int h, float *cov) {
     /* bounding box in canvas space, clipped to raster */
     double miny = 1e30, maxy = -1e30;
     for (int s = 0; s < f->nsubs; s++) {
@@ -47,48 +87,45 @@ static void fill_polygon(const FillOp *f, const Xform *t, uint8_t *rgb, int w, i
     }
     int y0 = (int)floor(miny); if (y0 < 0) y0 = 0;
     int y1 = (int)ceil(maxy); if (y1 > h) y1 = h;
+    if (y1 <= y0) return;
     static Crossing xs[MAX_CROSSINGS];
     for (int y = y0; y < y1; y++) {
-        double sy = y + 0.5;
-        int nx = 0;
-        for (int s = 0; s < f->nsubs && nx < MAX_CROSSINGS; s++) {
-            SubPath *sp = &f->subs[s];
-            if (sp->npts < 2) continue;
-            for (int i = 0; i < sp->npts && nx < MAX_CROSSINGS; i++) {
-                DPoint p0 = sp->pts[i];
-                DPoint p1 = sp->pts[(i + 1) % sp->npts];
-                double ax, ay, bx, by;
-                xform_pt(t, p0.x, p0.y, &ax, &ay);
-                xform_pt(t, p1.x, p1.y, &bx, &by);
-                if (ay == by) continue;
-                double ylo = ay < by ? ay : by, yhi = ay < by ? by : ay;
-                if (sy < ylo || sy >= yhi) continue;
-                double frac = (sy - ay) / (by - ay);
-                double x = ax + frac * (bx - ax);
-                xs[nx].x = x;
-                xs[nx].dir = (by > ay) ? 1 : -1;
-                nx++;
+        memset(cov, 0, sizeof(float) * (size_t)w);
+        for (int sub = 0; sub < SS_Y; sub++) {
+            double sy = y + (sub + 0.5) / SS_Y;
+            int nx = 0;
+            for (int s = 0; s < f->nsubs && nx < MAX_CROSSINGS; s++) {
+                SubPath *sp = &f->subs[s];
+                if (sp->npts < 2) continue;
+                for (int i = 0; i < sp->npts && nx < MAX_CROSSINGS; i++) {
+                    DPoint p0 = sp->pts[i];
+                    DPoint p1 = sp->pts[(i + 1) % sp->npts];
+                    double ax, ay, bx, by;
+                    xform_pt(t, p0.x, p0.y, &ax, &ay);
+                    xform_pt(t, p1.x, p1.y, &bx, &by);
+                    if (ay == by) continue;
+                    double ylo = ay < by ? ay : by, yhi = ay < by ? by : ay;
+                    if (sy < ylo || sy >= yhi) continue;
+                    double frac = (sy - ay) / (by - ay);
+                    double x = ax + frac * (bx - ax);
+                    xs[nx].x = x;
+                    xs[nx].dir = (by > ay) ? 1 : -1;
+                    nx++;
+                }
+            }
+            if (nx == 0) continue;
+            qsort(xs, (size_t)nx, sizeof(Crossing), cmp_crossing);
+            int wind = 0;
+            for (int i = 0; i < nx - 1; i++) {
+                if (f->evenodd) wind ^= 1; else wind += xs[i].dir;
+                int inside = wind != 0;
+                if (!inside) continue;
+                accumulate_span(cov, w, xs[i].x, xs[i + 1].x, 1.0 / SS_Y);
             }
         }
-        if (nx == 0) continue;
-        qsort(xs, (size_t)nx, sizeof(Crossing), cmp_crossing);
-        int wind = 0;
-        for (int i = 0; i < nx - 1; i++) {
-            if (f->evenodd) wind ^= 1; else wind += xs[i].dir;
-            int inside = f->evenodd ? (wind != 0) : (wind != 0);
-            if (!inside) continue;
-            int xa = (int)floor(xs[i].x + 0.5);
-            int xb = (int)floor(xs[i + 1].x + 0.5);
-            /* A genuinely non-empty span (xs[i+1].x > xs[i].x) must paint at
-             * least one pixel -- without this, a stroke thinner than a pixel
-             * (common: a 0.8px-wide glyph stem at typical screen DPI) rounds
-             * both edges to the same pixel boundary and vanishes everywhere
-             * along its length, not just on an unlucky row, since a straight
-             * vertical edge has the same x on every scanline it touches. */
-            if (xb <= xa) xb = xa + 1;
-            if (xa < 0) xa = 0;
-            if (xb > w) xb = w;
-            for (int x = xa; x < xb; x++) put_px(rgb, w, h, x, y, f->r, f->g, f->b);
+        for (int x = 0; x < w; x++) {
+            if (cov[x] <= 0) continue;
+            blend_px(rgb, w, h, x, y, f->r, f->g, f->b, cov[x]);
         }
     }
 }
@@ -133,9 +170,11 @@ void painter_render(const DrawList *dl, uint8_t *rgb, int w, int h) {
     t.scale = scale;
     t.ox = (w - dl->page_w * scale) / 2.0;
     t.oy = (h - dl->page_h * scale) / 2.0;
+    float *cov = (float *)malloc(sizeof(float) * (size_t)(w > 0 ? w : 1));
     for (int i = 0; i < dl->n; i++) {
         const DrawOp *op = &dl->ops[i];
-        if (op->type == DRAW_FILL) fill_polygon(&op->u.fill, &t, rgb, w, h);
+        if (op->type == DRAW_FILL) { if (cov) fill_polygon(&op->u.fill, &t, rgb, w, h, cov); }
         else blit_image(&op->u.image, &t, rgb, w, h);
     }
+    free(cov);
 }
