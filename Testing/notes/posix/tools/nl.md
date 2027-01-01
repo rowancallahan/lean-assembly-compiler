@@ -6,7 +6,7 @@ Theorem: `nl_correct`. Page read in full; XBD 9 (regular expressions) NOT read.
 - DONE `-n ln|rn|rz`. `nl_correct`
 - DONE `-p`: no restart at a page. `nl_correct`
 - DONE `-d delim`, one or two characters; more or none are refused (unspecified). `nl_correct`
-- OPEN `-b pBRE` (also for `-h -f`). `nl -b pa`. middle (lib/Pat)
+- DONE `-b pBRE` (also for `-h -f`): the lines that contain a piece fitting the basic regular expression are numbered. The empty expression numbers all (undefined in the text). `nl_correct`
 - DONE `-l num`: of that many adjacent empty lines the last is numbered (with type a). `nl_correct`
 - DONE a line without number is written alone. The text: "When line numbers are suppressed for a portion of the page; the <separator> is also suppressed", format "<empty>". GNU writes blanks: differs from the text. `nl_correct`
 - DONE file operands (launcher, not proved; check.py `nl a`, fuzz_launcher.py).

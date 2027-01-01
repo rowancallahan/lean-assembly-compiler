@@ -1,18 +1,24 @@
--- uses: AllOpts Text NumOpt Print
+-- uses: Read AllOpts Text NumOpt Print
 /-- a number as `-n` says it: 0 `rn` (right), 1 `ln` (left), 2 `rz` (right with zeros), `w` wide -/
 def numberText (f w k : Nat) : List UInt8 :=
   if f = 0 then padded w k else if f = 1 then digits k ++ List.replicate (w - (digits k).length) 32
   else List.replicate (w - (digits k).length) 48 ++ digits k
-/-- `th tb tf`: the lines to number in header, body and footer (97 `a`: all, 116 `t`: those with text, 110 `n`: none);
+/-- which lines of a section get a number -/
+inductive Sty where
+  | all
+  | text
+  | none
+  | pat (p : Pat)
+/-- `th tb tf`: which lines of header, body and footer to number;
 `one two`: the delimiter characters -/
 structure Cfg where
   w : Nat
   step : Nat
   start : Nat
   l : Nat
-  th : UInt8
-  tb : UInt8
-  tf : UInt8
+  th : Sty
+  tb : Sty
+  tf : Sty
   f : Nat
   p : Bool
   sep : List UInt8
@@ -22,7 +28,13 @@ structure Cfg where
 def starts (c : Cfg) (a : List UInt8) : Option Nat :=
   if a = [c.one, c.two, c.one, c.two, c.one, c.two] then some 0 else if a = [c.one, c.two, c.one, c.two] then some 1
   else if a = [c.one, c.two] then some 2 else none
-def kindOf (c : Cfg) (s : Nat) : UInt8 := if s = 0 then c.th else if s = 1 then c.tb else c.tf
+def kindOf (c : Cfg) (s : Nat) : Sty := if s = 0 then c.th else if s = 1 then c.tb else c.tf
+/-- has the line `a` a number; `l` is `-l`, `b` the empty lines in a row, this one included -/
+def wants (t : Sty) (l b : Nat) (a : List UInt8) : Bool := match t with
+  | .all => decide (a ≠ [] ∨ l ≤ b)
+  | .text => decide (a ≠ [])
+  | .none => false
+  | .pat p => decide (Contains p a)
 /-- the lines in section `s`, the next number `k`, `b` empty lines in a row without a number. A logical page begins with its
 header, so there the numbers start anew (not with -p). A delimiter line gives an empty line. A line without number is written
 alone: no number, no separator -/
@@ -32,13 +44,20 @@ def numbered (c : Cfg) : Nat → Nat → Nat → List (List UInt8) → List UInt
     | some s' => [10] ++ numbered c s' (if s' = 0 ∧ c.p = false then c.start else k) 0 t
     | none =>
       let b' := if a = [] then b + 1 else 0
-      if kindOf c s = 97 ∧ (a ≠ [] ∨ c.l ≤ b') ∨ kindOf c s = 116 ∧ a ≠ [] then
+      if wants (kindOf c s) c.l b' a then
         numberText c.f c.w k ++ c.sep ++ a ++ [10] ++ numbered c s (k + c.step) 0 t
       else a ++ [10] ++ numbered c s k b' t
-def kind (v : Option (List UInt8)) (d : UInt8) : Option UInt8 :=
+/-- `a`, `t`, `n`, or `p` and a basic regular expression; `d` without the option. No answer: the value is none of these, the
+expression is wrong, or it takes too much room -/
+def styleOf (v : Option (List UInt8)) (d : UInt8) : Option Sty :=
   match v.getD [d] with
-  | [b] => if b ∈ [97, 116, 110] then some b else none
-  | _ => none
+  | [] => Option.none
+  | b :: r =>
+    if b = 112 then match patternOf .basic false r with
+      | some p => if 65536 < 5 + room p then Option.none else some (.pat p)
+      | Option.none => Option.none
+    else if r ≠ [] then Option.none
+    else if b = 97 then some .all else if b = 116 then some .text else if b = 110 then some Sty.none else Option.none
 def format? (v : Option (List UInt8)) : Option Nat :=
   let a := v.getD [114, 110]
   if a = [114, 110] then some 0 else if a = [108, 110] then some 1 else if a = [114, 122] then some 2 else none
@@ -47,11 +66,11 @@ def delim? (v : Option (List UInt8)) : Option (UInt8 × UInt8) :=
   | [a] => some (a, 58)
   | [a, b] => some (a, b)
   | _ => none
-/-- 112 is `p`; 98 `b`, 104 `h`, 102 `f`, 100 `d`, 108 `l`, 110 `n`, 119 `w`, 115 `s`, 118 `v`, 105 `i` -/
+/-- 112 is `p` (the option, and the first byte of a pattern type); 98 `b`, 104 `h`, 102 `f`, 100 `d`, 108 `l`, 110 `n`, 119 `w`, 115 `s`, 118 `v`, 105 `i` -/
 def spec (args _files : List (List UInt8)) (inp : List UInt8) : UInt8 × List UInt8 :=
   match options [112] [98, 104, 102, 100, 108, 110, 119, 115, 118, 105] [] args with
   | some (l, []) =>
-    match kind (valueOf 104 l) 110, kind (valueOf 98 l) 116, kind (valueOf 102 l) 110, format? (valueOf 110 l), delim? (valueOf 100 l) with
+    match styleOf (valueOf 104 l) 110, styleOf (valueOf 98 l) 116, styleOf (valueOf 102 l) 110, format? (valueOf 110 l), delim? (valueOf 100 l) with
     | some th, some tb, some tf, some f, some (one, two) =>
       match numberTo 4096 6 (valueOf 119 l), numberOr 1 (valueOf 118 l), numberOr 1 (valueOf 105 l), numberTo (2 ^ 30) 1 (valueOf 108 l) with
       | some w, some k, some step, some lb =>
@@ -62,7 +81,92 @@ def spec (args _files : List (List UInt8)) (inp : List UInt8) : UInt8 × List UI
     | _, _, _, _, _ => (1, [])
   | _ => (1, [])
 /-- how the program says a type -/
-def code (b : UInt8) : UInt64 := if b = 97 then 2 else if b = 116 then 1 else 0
+def styleCode : Sty → UInt64
+  | .all => 2
+  | .text => 1
+  | .none => 0
+  | .pat _ => 3
+/-- the patterns so far: `P` stands behind `pre`; or the buffer is empty: one is wrong, or it takes too much room -/
+def SoFar (pre : Buf) (M : Nat) (b : Buf) : Option Pat → Prop
+  | none => b = []
+  | some P => b = [] ∧ 65536 < pre.length + room P ∨ b.length ≤ M ∧ ∃ l, Num P l ∧ b = pre ++ l
+theorem readStyle1_eq {x p j a pre b P} (f : Bool) (k : Kind) (M : Nat) (hM : b.length + 32 * a.length + 11 ≤ M ∧ 2 ^ 39 ≤ M ∧ M ≤ 2 ^ 57) (hx : 0 < p.toNat) (h : Seg x p j a) (h0 : 0 ∉ a) (hj : rd x j = 0) (hb : ∃ l, Num P l ∧ b = pre ++ l) :
+    SoFar pre (M + 16) (readStyle1 x k.code (oneIf f) p b) ((patternOf k f a).map (.alt P)) := by
+  obtain ⟨l, h1, h2⟩ := hb
+  have hle := h.le
+  have he : argEnd (len' x) x p = j := argEnd_eq a h0 (len' x) x p j h hj h.fuel
+  have hs : (bsize b).toNat = b.length := size_at b (by omega)
+  have w : Within x p j a [] := ⟨h, ⟨j, Seg.none h.1 (by omega), hj⟩, by simpa using h0, hx⟩
+  have key := reads_eq (M := M) (z := 65536) (by show 65536 + _ ≤ _ ∧ _; omega) false f k (len' x) (a.length + 1) 0 2 p (bsize b + 1) (bsize b + 2) 0 _ _ _ a b [7] [6] [6] (bpush (bpush (bpush b 7) 6) 6) w (by unfold len'; omega) (by omega) rfl (by omega)
+    num_nothing num_empty num_empty (by simp [bpush]) (by rw [add_nat _ _ (by simp; omega), hs]; rfl) (by rw [add_nat _ _ (by simp; omega), hs]; rfl) (by simp [bpush]; omega) (by show 65536 ≤ _; omega)
+  simp only [readStyle1, he, patternOf]
+  rw [show (2 : UInt64).toNat = 2 from rfl, show (65536 : UInt64).toNat = 65536 from rfl, show oneIf false = 0 from rfl] at key
+  cases q : readPat k false f (a.length + 1) 0 2 .nothing .empty .empty a with
+  | none => rw [q] at key; have key : _ = _ := key; simp only [key, beq_self_eq_true, if_true]; exact rfl
+  | some g =>
+    obtain ⟨g, l'⟩ := g
+    rw [q] at key
+    have r1 := h1.2
+    have hbl : b.length = pre.length + l.length := by rw [h2]; simp
+    rcases key with ⟨k1, k2⟩ | ⟨k1, _, _, k2, lg, k3, k4⟩
+    · simp only [k1, beq_self_eq_true, if_true]; exact .inl ⟨rfl, by simp only [room]; omega⟩
+    · simp only [beq_eq_false_iff_ne.2 k1, Bool.false_eq_true, if_false]
+      have k5 := congrArg List.length k4; simp at k5
+      obtain ⟨la, a1, a2⟩ := h1.alt k3 (pre := pre) (i := bsize b) (b := (reads (len' x) x k.code 0 (oneIf f) 65536 0 2 (bsize b + 1) (bsize b + 2) p j (bpush (bpush (bpush b 7) 6) 6)).b) (by rw [k4, h2]) (by omega) (by omega)
+      refine .inr ⟨?_, la, a1, a2⟩
+      have := a1.2; have := k3.2; rw [a2]; simp only [room, List.length_append] at *; omega
+/-- the buffer holds a form of the pattern `P`, with any marks -/
+def Ready (P : Pat) (z : UInt64) (b : Buf) : Prop := ∃ t, Held t [] [] z b ∧ ∀ w, t.on w = P.build.on w
+theorem Ready.size {P z b} (h : Ready P z b) : bsize b = z := by
+  obtain ⟨t, ⟨⟨l, _, h2, h3, _⟩, h5⟩, _⟩ := h
+  simp at h2 h3; subst h2
+  exact UInt64.toNat_inj.1 (by rw [size_at _ h5, h3])
+theorem Ready.line {P z b x i e l} (h : Ready P z b) (hs : Seg x i e l) (hx : l.length < len' x) : Ready P z (search x z i e b).b ∧ (search x z i e b).ok = oneIf (decide (Contains P l)) := by
+  obtain ⟨t, h1, h2⟩ := h
+  obtain ⟨a1, a2⟩ := search_eq h1 hs hx
+  refine ⟨⟨_, a1, fun w => by rw [search_on, h2]⟩, ?_⟩
+  rw [a2]; congr 1; rw [Bool.eq_iff_iff, search_contains P t l (h2 l), decide_eq_true_eq]
+/-- the buffer `b` holds the pattern of the type `t`, if it has one -/
+def Holds (t : Sty) (b : Buf) : Prop := ∀ p, t = .pat p → Ready (.alt .nothing p) (bsize b) b
+theorem nothing_or (p : Pat) (a : List UInt8) : Contains (.alt .nothing p) a ↔ Contains p a :=
+  ⟨fun ⟨u, m, v, e, h⟩ => ⟨u, m, v, e, h.resolve_left (fun q => q)⟩, fun ⟨u, m, v, e, h⟩ => ⟨u, m, v, e, Or.inr h⟩⟩
+/-- the search in the buffer of a pattern type: the buffer still holds the pattern -/
+theorem Holds.search {p b x i e a} (h : Holds (.pat p) b) (hs : Seg x i e a) (hx : a.length < len' x) :
+    Holds (.pat p) (search x (bsize b) i e b).b ∧ (search x (bsize b) i e b).ok = oneIf (decide (Contains p a)) := by
+  obtain ⟨r1, r2⟩ := (h p rfl).line hs hx
+  refine ⟨fun q e => ?_, by rw [r2]; congr 1; exact decide_eq_decide.2 (nothing_or p a)⟩
+  cases e; rw [r1.size]; exact r1
+theorem look_eq {x i j a} (h : Seg x i j a) (hx : a.length < len' x) (st : Nat → Sty) (u v w : Buf) (hu : Holds (st 0) u) (hv : Holds (st 1) v) (hw : Holds (st 2) w)
+    (c : UInt64) (hc : c.toNat < 3) :
+    let r := look x i j (styleCode (st c.toNat)) c u v w
+    Holds (st 0) r.u ∧ Holds (st 1) r.v ∧ Holds (st 2) r.w ∧ r.ok = oneIf (match st c.toNat with | .pat p => decide (Contains p a) | _ => false) := by
+  have c0 : (c == 0) = decide (c.toNat = 0) := by
+    rw [Bool.eq_iff_iff]; simp only [beq_iff_eq, decide_eq_true_eq, ← UInt64.toNat_inj]; rfl
+  have c1 : (c == 1) = decide (c.toNat = 1) := by
+    rw [Bool.eq_iff_iff]; simp only [beq_iff_eq, decide_eq_true_eq, ← UInt64.toNat_inj]; rfl
+  simp only []
+  cases q : st c.toNat with
+  | pat p =>
+    have t3 : (styleCode (.pat p) != 3) = false := rfl
+    rw [look, t3]; simp only [Bool.false_eq_true, if_false, c0, c1, decide_eq_true_eq]
+    by_cases z0 : c.toNat = 0
+    · rw [if_pos z0]; rw [z0] at q; obtain ⟨s1, s2⟩ := (q ▸ hu : Holds (.pat p) u).search h hx
+      exact ⟨q ▸ s1, hv, hw, s2⟩
+    rw [if_neg z0]
+    by_cases z1 : c.toNat = 1
+    · rw [if_pos z1]; rw [z1] at q; obtain ⟨s1, s2⟩ := (q ▸ hv : Holds (.pat p) v).search h hx
+      exact ⟨hu, q ▸ s1, hw, s2⟩
+    rw [if_neg z1]
+    have z2 : c.toNat = 2 := by omega
+    rw [z2] at q; obtain ⟨s1, s2⟩ := (q ▸ hw : Holds (.pat p) w).search h hx
+    exact ⟨hu, hv, q ▸ s1, s2⟩
+  | all => rw [look, if_pos (by rfl)]; exact ⟨hu, hv, hw, rfl⟩
+  | text => rw [look, if_pos (by rfl)]; exact ⟨hu, hv, hw, rfl⟩
+  | none => rw [look, if_pos (by rfl)]; exact ⟨hu, hv, hw, rfl⟩
+/-- the number of a value of `-b`, `-h`, `-f` -/
+def styleNum : List UInt8 → UInt64
+  | [] => 4
+  | b :: r => if b = 112 then 3 else if r ≠ [] then 4 else if b = 97 then 2 else if b = 116 then 1 else if b = 110 then 0 else 4
 /-- what the buffer `g` of the program says -/
 structure Says (x : List UInt8) (g : Buf) (c : Cfg) : Prop where
   w : (bget g 0).toNat = c.w
@@ -72,8 +176,7 @@ structure Says (x : List UInt8) (g : Buf) (c : Cfg) : Prop where
   start : (bget g 2).toNat = c.start
   sle : c.start ≤ 2 ^ 40
   l : (bget g 3).toNat = c.l
-  types : ∀ s : Nat, s < 3 → (bget g 4 >>> (s.toUInt64 + s.toUInt64)) &&& 3 = code (kindOf c s)
-  kinds : ∀ s : Nat, kindOf c s = 97 ∨ kindOf c s = 116 ∨ kindOf c s = 110
+  types : ∀ s : Nat, s < 3 → (bget g 4 >>> (s.toUInt64 + s.toUInt64)) &&& 3 = styleCode (kindOf c s)
   f : (bget g 5).toNat = c.f
   fle : c.f < 3
   p : (bget g 6 = 0) ↔ c.p = false
@@ -168,17 +271,22 @@ theorem sep_eq {x g c} (s : Says x g c) (o : List UInt8) : sep x g o = o ++ c.se
   · rw [if_pos (by simpa using a), b]; rfl
   · rw [if_neg (by simpa using a), copy_all b]
 theorem go_eq {x g c} (s : Says x g c) (e : UInt64) (l : List UInt8) :
-    ∀ (n : Nat) (i m k b : UInt64) (o : List UInt8), Seg x i e l → l.length ≤ n → m.toNat < 3 → k.toNat + l.length * 2 ^ 30 < 2 ^ 63 → b.toNat + l.length < 2 ^ 63 →
-    go n x i e m k b g o = o ++ numbered c m.toNat k.toNat b.toNat (lines l) := by
+    ∀ (n : Nat) (i m k b : UInt64) (u v w : Buf) (o : List UInt8), Seg x i e l → l.length ≤ n → l.length < len' x → m.toNat < 3 → k.toNat + l.length * 2 ^ 30 < 2 ^ 63 → b.toNat + l.length < 2 ^ 63 →
+    Holds (kindOf c 0) u → Holds (kindOf c 1) v → Holds (kindOf c 2) w →
+    go n x i e m k b g u v w o = o ++ numbered c m.toNat k.toNat b.toNat (lines l) := by
   induction l using byLines with
-  | nil => intro n i m k b o h _ _ _ _; cases n <;> simp [go, h.nil, lines_nil, numbered]
+  | nil => intro n i m k b u v w o h _ _ _ _ _ _ _ _; cases n <;> simp [go, h.nil, lines_nil, numbered]
   | more l hl ih =>
-    intro n i m k b o h hn hm hk hb
+    intro n i m k b u v w o h hn hx hm hk hb hu hv hw
     have small := h.le
     cases n with
     | zero => exact absurd (List.eq_nil_of_length_eq_zero (by omega)) hl
     | succ n =>
-      obtain ⟨a, r, h1, _, h3, h4, h5, _⟩ := line_step h hl
+      obtain ⟨a, r, h1, _, h3, h4, h5, h6⟩ := line_step h hl
+      have part : a.length ≤ l.length := by
+        rcases h6 with ⟨rfl, _⟩ | q
+        · exact Nat.le_refl _
+        · rw [q]; simp
       have lp : 0 < l.length := List.length_pos_iff.2 hl
       have rl : r.length + 1 ≤ l.length := h3
       have km : r.length * 2 ^ 30 + 2 ^ 30 ≤ l.length * 2 ^ 30 := by omega
@@ -217,7 +325,7 @@ theorem go_eq {x g c} (s : Says x g c) (e : UInt64) (l : List UInt8) :
           · rw [if_pos q]; exact Nat.lt_of_le_of_lt (Nat.add_le_add s.sle r30) (by decide)
           · rw [if_neg q]; exact Nat.lt_of_le_of_lt (Nat.add_le_add_left (Nat.mul_le_mul_right _ (by omega)) _) hk
         simp only [m4, if_true]
-        rw [ih r h3 n _ _ _ 0 _ h5 (by omega) (by rw [mn]; exact m3) kb (by simp; omega), mn, kk]
+        rw [ih r h3 n _ _ _ 0 u v w _ h5 (by omega) (by omega) (by rw [mn]; exact m3) kb (by simp; omega) hu hv hw, mn, kk]
         simp [put]
       | none =>
         have t := s.types m.toNat hm
@@ -229,26 +337,34 @@ theorem go_eq {x g c} (s : Says x g c) (e : UInt64) (l : List UInt8) :
           by_cases q : a = []
           · rw [if_neg (fun w => hne.1 w q), if_pos q, b1]
           · rw [if_pos (hne.2 q), if_neg q]; rfl
-        have cond : ((code (kindOf c m.toNat) == 2 && (decide (i < lineEnd (len' x) x i e) || decide (bget g 3 ≤ (if i < lineEnd (len' x) x i e then (0 : UInt64) else b + 1))))
-              || code (kindOf c m.toNat) == 1 && decide (i < lineEnd (len' x) x i e)) = true ↔
-            kindOf c m.toNat = 97 ∧ (a ≠ [] ∨ c.l ≤ if a = [] then b.toNat + 1 else 0) ∨ kindOf c m.toNat = 116 ∧ a ≠ [] := by
+        have al : a.length < len' x := by omega
+        have lk := look_eq h4 al (kindOf c) u v w hu hv hw m hm
+        simp only [] at lk
+        obtain ⟨lu, lv, lw, lok⟩ := lk
+        generalize look x i (lineEnd (len' x) x i e) (styleCode (kindOf c m.toNat)) m u v w = sn at lu lv lw lok ⊢
+        have cond : ((styleCode (kindOf c m.toNat) == 2 && (decide (i < lineEnd (len' x) x i e) || decide (bget g 3 ≤ (if i < lineEnd (len' x) x i e then (0 : UInt64) else b + 1))))
+              || styleCode (kindOf c m.toNat) == 1 && decide (i < lineEnd (len' x) x i e) || sn.ok == 1) = true ↔
+            wants (kindOf c m.toNat) c.l (if a = [] then b.toNat + 1 else 0) a = true := by
           have le : (bget g 3 ≤ (if a ≠ [] then (0 : UInt64) else b + 1)) ↔ c.l ≤ if a = [] then b.toNat + 1 else 0 := by
             rw [UInt64.le_iff_toNat_le, s.l]
             by_cases q : a = []
             · rw [if_neg (fun w => w q), if_pos q, b1]
             · rw [if_pos q, if_neg q]; rfl
-          have c2 : (code (kindOf c m.toNat) == 2) = decide (kindOf c m.toNat = 97) := by
-            rcases s.kinds m.toNat with q | q | q <;> rw [q] <;> decide
-          have c1 : (code (kindOf c m.toNat) == 1) = decide (kindOf c m.toNat = 116) := by
-            rcases s.kinds m.toNat with q | q | q <;> rw [q] <;> decide
-          simp only [c1, c2, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq, hne, le]
+          rw [lok]
+          cases kindOf c m.toNat with
+          | all => simp only [styleCode, wants, oneIf, hne, le, show ((2 : UInt64) == 2) = true from rfl, show ((2 : UInt64) == 1) = false from rfl,
+              Bool.true_and, Bool.false_and, Bool.or_false, Bool.or_eq_true, decide_eq_true_eq, show ((0 : UInt64) == 1) = false from rfl, Bool.false_eq_true, if_false]
+          | text => simp only [styleCode, wants, oneIf, hne, show ((1 : UInt64) == 2) = false from rfl, show ((1 : UInt64) == 1) = true from rfl,
+              Bool.true_and, Bool.false_and, Bool.or_false, Bool.false_or, decide_eq_true_eq, show ((0 : UInt64) == 1) = false from rfl, Bool.false_eq_true, if_false]
+          | none => simp [styleCode, wants, oneIf]
+          | pat p => cases q : decide (Contains p a) <;> simp [styleCode, wants, oneIf, q]
         have next : k.toNat + r.length * 2 ^ 30 < 2 ^ 63 := Nat.lt_of_le_of_lt (Nat.add_le_add_left (Nat.mul_le_mul_right _ (by omega)) _) hk
         have kd : (k + bget g 1).toNat = k.toNat + c.step := by
           have := s.stle; rw [UInt64.toNat_add, s.step]; omega
-        by_cases q : kindOf c m.toNat = 97 ∧ (a ≠ [] ∨ c.l ≤ if a = [] then b.toNat + 1 else 0) ∨ kindOf c m.toNat = 116 ∧ a ≠ []
-        · rw [if_pos (cond.2 q), if_pos q, ih r h3 n _ m _ 0 _ h5 (by omega) hm (by rw [kd]; have := s.stle; omega) (by simp; omega), kd]
+        by_cases q : wants (kindOf c m.toNat) c.l (if a = [] then b.toNat + 1 else 0) a = true
+        · rw [if_pos (cond.2 q), if_pos q, ih r h3 n _ m _ 0 sn.u sn.v sn.w _ h5 (by omega) (by omega) hm (by rw [kd]; have := s.stle; omega) (by simp; omega) lu lv lw, kd]
           simp [copy_all h4, sep_eq s, numOut_eq s, put]
-        · rw [if_neg (fun w => q (cond.1 w)), if_neg q, ih r h3 n _ m k _ _ h5 (by omega) hm next (by rw [av]; split <;> omega), av]
+        · rw [if_neg (fun w => q (cond.1 w)), if_neg q, ih r h3 n _ m k _ sn.u sn.v sn.w _ h5 (by omega) (by omega) hm next (by rw [av]; split <;> omega) lu lv lw, av]
           simp [copy_all h4, put]
 /-- the last value of the letter `q` -/
 theorem placeOf_eq {x F} (q : UInt8) (hq : q ∉ F) (l : List (UInt8 × List UInt8)) : ∀ (n : Nat) (k r : UInt64) (s t : Buf), Listed x F l t → k.toNat = s.length → (s ++ t).length < 2 ^ 60 → l.length < n →
@@ -289,6 +405,7 @@ theorem placeOf_eq {x F} (q : UInt8) (hq : q ∉ F) (l : List (UInt8 × List UIn
         rw [if_pos rfl, if_pos (by simp)]
         exact ⟨fun w => by rw [w] at p0; simp at p0, a0, j, sj, z⟩
       · rw [if_neg c, if_neg (by simpa using c)]
+set_option maxHeartbeats 1000000 in
 theorem nl_correct : Correct m spec 0 := by
   intro args fs inp hf h
   have hg := all_eq (f := 0x1000000000000) (w := 0xc8535400000000) (F := [112]) (W := [98, 104, 102, 100, 108, 110, 119, 115, 118, 105]) h (masked _ _ (by decide)) (masked _ _ (by decide))
@@ -334,38 +451,135 @@ theorem nl_correct : Correct m spec 0 := by
       | some a =>
         rw [v] at p; obtain ⟨p0, a0, j, sj, z⟩ := p
         rw [if_neg (by simpa using p0), num_eq a0 sj z]; rfl
-    have kindv : ∀ (q : UInt8) (d : UInt8) (dd : UInt64), q ∉ ([112] : List UInt8) → d ∈ ([97, 116, 110] : List UInt8) → dd = code d →
-        style x q.toUInt64 dd g.b = match kind (valueOf q l) d with | some b => code b | none => 3 := by
+    have kindv : ∀ (q : UInt8) (d : UInt8) (dd : UInt64), q ∉ ([112] : List UInt8) → d ∈ ([97, 116, 110] : List UInt8) → (∀ t, styleOf (some [d]) 0 = some t → dd = styleCode t) →
+        match styleOf (valueOf q l) d with
+        | some t => style x q.toUInt64 dd g.b = styleCode t ∧ wrong (styleCode t) (pattern x q.toUInt64 g.b) = 0 ∧ Holds t (pattern x q.toUInt64 g.b)
+        | Option.none => style x q.toUInt64 dd g.b = 4 ∨ wrong (style x q.toUInt64 dd g.b) (pattern x q.toUInt64 g.b) = 1 := by
       intro q d dd hq hd hdd
       have p := pl q hq
-      rw [style, kind]
+      have dv : styleOf (some [d]) 0 = styleOf Option.none d := rfl
       cases v : valueOf q l with
       | none =>
         rw [v] at p; simp only [] at p
-        rw [p]; simp only [beq_self_eq_true, if_true, Option.getD_none, if_pos hd, hdd]
+        have st : style x q.toUInt64 dd g.b = dd := by rw [style, p]; rfl
+        have pt : pattern x q.toUInt64 g.b = bnew := by rw [pattern, p]; rfl
+        obtain ⟨t, t1, t2⟩ : ∃ t, styleOf Option.none d = some t ∧ ∀ p, t ≠ .pat p := by
+          simp at hd; rcases hd with rfl | rfl | rfl
+          · exact ⟨.all, rfl, fun _ => by simp⟩
+          · exact ⟨.text, rfl, fun _ => by simp⟩
+          · exact ⟨Sty.none, rfl, fun _ => by simp⟩
+        rw [t1]; simp only []
+        have e := hdd t (dv.trans t1)
+        refine ⟨by rw [st, e], ?_, fun p w => absurd w (t2 p)⟩
+        have : (styleCode t == 3) = false := by cases t <;> first | rfl | exact absurd rfl (t2 _)
+        rw [wrong, this]; rfl
       | some a =>
         rw [v] at p; obtain ⟨p0, a0, j, sj, z⟩ := p
-        simp only [beq_iff_eq, p0, if_false, Option.getD_some]
-        generalize placeOf (len' x) q.toUInt64 0 0 g.b = pp at sj ⊢
-        match a, sj, a0 with
-        | [], sj, _ => cases sj.nil_eq; simp [z]
-        | [b], sj, a0 =>
+        have st : style x q.toUInt64 dd g.b = styleNum a := by
+          rw [style]; simp only [beq_iff_eq, p0, if_false]
+          generalize placeOf (len' x) q.toUInt64 0 0 g.b = pp at sj ⊢
+          match a, sj, a0 with
+          | [], sj, _ => cases sj.nil_eq; simp [z, styleNum]
+          | b :: r, sj, a0 =>
+            obtain ⟨_, g2', g3, _⟩ := sj.cons
+            have hb0 : b ≠ 0 := by simp at a0; exact Ne.symm a0.1
+            have nz : ¬ b.toUInt64 = 0 := by simp [zero8, hb0]
+            have e112 : (b.toUInt64 = 112) = (b = 112) := propext ⟨fun h => UInt8.toNat_inj.1 (by simpa using congrArg UInt64.toNat h), fun h => by rw [h]; rfl⟩
+            simp only [g2', nz, e112, styleNum]
+            by_cases c : b = 112
+            · simp [c]
+            rw [if_neg c, if_neg c]
+            cases r with
+            | nil =>
+              rw [show pp + 1 = j from g3.nil_eq, z]
+              simp only [bne_self_eq_false, Bool.or_false, decide_false, Bool.false_eq_true, if_false, ne_eq, not_true_eq_false]
+              by_cases b1 : b = 97
+              · subst b1; rfl
+              by_cases b2 : b = 116
+              · subst b2; rfl
+              by_cases b3 : b = 110
+              · subst b3; rfl
+              simp [eqn, b1, b2, b3]
+            | cons c2 r =>
+              obtain ⟨_, k1, _, _⟩ := g3.cons
+              have hc0 : c2 ≠ 0 := by simp at a0; exact Ne.symm a0.2.1
+              have : ¬ c2.toUInt64 = 0 := by simp [zero8, hc0]
+              simp [k1, this]
+        cases a with
+        | nil => simp only [styleNum] at st; simp only [styleOf, Option.getD_some]; exact .inl st
+        | cons b r =>
+          simp only [styleNum] at st
+          simp only [styleOf, Option.getD_some]
+          by_cases c : b = 112
+          case neg =>
+            rw [if_neg c] at st ⊢
+            have pt : pattern x q.toUInt64 g.b = bnew := by
+              rw [pattern]; simp only [beq_iff_eq, p0, if_false]
+              obtain ⟨_, g2', _, _⟩ := sj.cons
+              rw [if_pos (by rw [g2', bne_iff_ne]; exact fun w => c (UInt8.toNat_inj.1 (by simpa using congrArg UInt64.toNat w)))]
+            by_cases r0 : r = []
+            case neg => rw [if_pos r0] at st ⊢; exact .inl st
+            rw [if_neg (by simpa using r0)] at st ⊢
+            have plain : ∀ (t : Sty), (∀ p, t ≠ .pat p) → style x q.toUInt64 dd g.b = styleCode t →
+                style x q.toUInt64 dd g.b = styleCode t ∧ wrong (styleCode t) (pattern x q.toUInt64 g.b) = 0 ∧ Holds t (pattern x q.toUInt64 g.b) := by
+              intro t t2 e
+              have : (styleCode t == 3) = false := by cases t <;> first | rfl | exact absurd rfl (t2 _)
+              exact ⟨e, by rw [wrong, this]; rfl, fun p w => absurd w (t2 p)⟩
+            by_cases b1 : b = 97
+            · rw [if_pos b1] at st ⊢; exact plain .all (fun _ => by simp) st
+            rw [if_neg b1] at st ⊢
+            by_cases b2 : b = 116
+            · rw [if_pos b2] at st ⊢; exact plain .text (fun _ => by simp) st
+            rw [if_neg b2] at st ⊢
+            by_cases b3 : b = 110
+            · rw [if_pos b3] at st ⊢; exact plain Sty.none (fun _ => by simp) st
+            rw [if_neg b3] at st ⊢; exact .inl st
+          rw [if_pos c] at st ⊢
+          -- the pattern behind the p
           obtain ⟨_, g2', g3, _⟩ := sj.cons
-          have hb0 : b ≠ 0 := by simp at a0; exact Ne.symm a0
-          have nz : ¬ b.toUInt64 = 0 := by simp [zero8, hb0]
-          rw [g2', show pp + 1 = j from g3.nil_eq, z]
-          simp only [nz, bne_self_eq_false, Bool.or_false, decide_false, if_false]
-          by_cases b1 : b = 97
-          · subst b1; rfl
-          by_cases b2 : b = 116
-          · subst b2; rfl
-          by_cases b3 : b = 110
-          · subst b3; rfl
-          simp [eqn, b1, b2, b3]
-        | b :: c :: rest, sj, a0 =>
-          obtain ⟨_, _, g3, _⟩ := sj.cons
-          have hc0 : c ≠ 0 := by simp at a0; exact Ne.symm a0.2.1
-          rw [if_pos (by rw [g3.cons.2.1]; simp [zero8, hc0])]
+          have r0 : 0 ∉ r := fun w => a0 (List.mem_cons_of_mem _ w)
+          have short : r.length ≤ x.length := by have := g3.size; have := g3.le; omega
+          have xs : x.length < 2 ^ 32 := by have := hx.2.2; have := hx.2.1; omega
+          have pat : pattern x q.toUInt64 g.b = readStyle1 x 0 0 (placeOf (len' x) q.toUInt64 0 0 g.b + 1) [7] := by
+            rw [pattern]; simp only [beq_iff_eq, p0, if_false]
+            rw [if_neg (by rw [g2', c]; decide)]; rfl
+          have pos : 0 < (placeOf (len' x) q.toUInt64 0 0 g.b + 1).toNat := by
+            have := g3.2.1; have := g3.le
+            have e : (placeOf (len' x) q.toUInt64 0 0 g.b + 1).toNat = (placeOf (len' x) q.toUInt64 0 0 g.b).toNat + 1 := by
+              have := sj.size; have := sj.le; simp at this; rw [add_nat _ _ (by simp; omega)]; rfl
+            omega
+          have rd := readStyle1_eq (x := x) (p := placeOf (len' x) q.toUInt64 0 0 g.b + 1) (j := j) (a := r) (pre := []) (b := [7]) (P := Pat.nothing) false .basic (2 ^ 57) ⟨by simp; omega, by omega, by omega⟩ pos g3 r0 z ⟨[7], num_nothing, rfl⟩
+          rw [show Kind.code .basic = 0 from rfl, show oneIf false = 0 from rfl] at rd
+          rw [← pat] at rd
+          cases pr : patternOf .basic false r with
+          | none =>
+            rw [pr] at rd; have rd : _ = _ := rd
+            simp only []; refine .inr ?_
+            rw [st, rd]; rfl
+          | some P =>
+            rw [pr] at rd; simp only [Option.map_some] at rd; simp only []
+            rcases rd with ⟨e, big⟩ | ⟨ml, lp, num, e⟩
+            · simp only [room, List.length_nil] at big
+              rw [if_pos (by omega)]; refine .inr ?_
+              rw [st, e]; rfl
+            have len := num.2; simp only [room] at len
+            rw [List.nil_append] at e
+            have sz : (bsize (pattern x q.toUInt64 g.b)).toNat = lp.length := by
+              rw [e, size_at]
+              rw [e] at ml; omega
+            have sp : (bsize (pattern x q.toUInt64 g.b) == 0) = false := by
+              rw [beq_eq_false_iff_ne, ne_eq, ← UInt64.toNat_inj, sz]; show ¬ _ = 0; have := num.2; simp only [room] at this; omega
+            by_cases big : 65536 < 5 + room P
+            · rw [if_pos big]; refine .inr ?_
+              have : 65536 < bsize (pattern x q.toUInt64 g.b) + 4 := by
+                rw [lt64, add_nat _ _ (by rw [sz]; have := congrArg List.length e; simp; omega), sz]; simp; omega
+              rw [st, wrong, sp]; simp [this]
+            rw [if_neg big]; simp only []
+            have fit : ¬ 65536 < bsize (pattern x q.toUInt64 g.b) + 4 := by
+              rw [lt64, add_nat _ _ (by rw [sz]; simp; omega), sz]; simp; omega
+            refine ⟨st, by rw [wrong, sp]; simp [fit], fun P' w => ?_⟩
+            cases w
+            refine ⟨(Pat.alt .nothing P).build, ⟨⟨lp, num.1, by rw [e]; simp, by rw [sz]; simp, by omega⟩, by rw [e]; omega⟩, fun _ => rfl⟩
     have fmtv : format x g.b = match format? (valueOf 110 l) with | some f => f.toUInt64 | none => 3 := by
       have p := pl 110 (by decide)
       simp only [show UInt8.toUInt64 110 = 110 from rfl] at p
@@ -437,9 +651,9 @@ theorem nl_correct : Correct m spec 0 := by
           have hc0 : ¬ c.toUInt64 = 0 := by simp [zero8]; simp at a0; exact Ne.symm a0.2.1
           have hd0 : ¬ d.toUInt64 = 0 := by simp [zero8]; simp at a0; exact Ne.symm a0.2.2.1
           rw [k1, k3, k4.cons.2.1]; simp only [hb0, hc0, hd0, if_false]
-    have kth := kindv 104 110 0 (by decide) (by decide) rfl
-    have ktb := kindv 98 116 1 (by decide) (by decide) rfl
-    have ktf := kindv 102 110 0 (by decide) (by decide) rfl
+    have kth := kindv 104 110 0 (by decide) (by decide) (fun t h => by cases h; rfl)
+    have ktb := kindv 98 116 1 (by decide) (by decide) (fun t h => by cases h; rfl)
+    have ktf := kindv 102 110 0 (by decide) (by decide) (fun t h => by cases h; rfl)
     have hw : (value x 119 6 g.b).toNat = _ := numv 119 6 (by decide)
     have hv : (value x 118 1 g.b).toNat = _ := numv 118 1 (by decide)
     have hd : (value x 105 1 g.b).toNat = _ := numv 105 1 (by decide)
@@ -450,22 +664,50 @@ theorem nl_correct : Correct m spec 0 := by
     simp only [show UInt8.toUInt64 115 = 115 from rfl] at sp
     have fp := flagIn_eq 112 l (len' x) 0 [] t t2 rfl (by simpa using tlen) ln
     simp only [List.nil_append, ← tb, show UInt8.toUInt64 112 = 112 from rfl] at fp
-    rw [if_neg (by simp [ge]), kth, ktb, ktf, fmtv, delv, fp]
+    rw [if_neg (by simp [ge]), fmtv, delv, fp]
     generalize value x 119 6 g.b = w at *; generalize value x 118 1 g.b = v at *; generalize value x 105 1 g.b = d at *; generalize value x 108 1 g.b = lb at *
     -- a type, the format and the delimiter that are wrong
     simp only [only]
-    have code3 : ∀ b, (code b == 3) = false := fun b => by unfold code; split <;> (try split) <;> rfl
-    cases h1 : kind (valueOf 104 l) 110 with
-    | none => simp only [beq_self_eq_true, Bool.true_or, if_true]; rfl
+    have no : ∀ (t : UInt64) (p : Buf), (t = 4 ∨ wrong t p = 1) → t == 4 ∨ wrong t p == 1 := fun t p h =>
+      h.imp (fun q => by simp [q]) (fun q => by simp [q])
+    have code4 : ∀ t, (styleCode t == 4) = false := fun t => by cases t <;> rfl
+    cases h1 : styleOf (valueOf 104 l) 110 with
+    | none =>
+      rw [h1] at kth; simp only [] at kth
+      refine Eq.trans (b := put [] 1) ?_ (by cases styleOf (valueOf 98 l) 116 <;> cases styleOf (valueOf 102 l) 110 <;> cases format? (valueOf 110 l) <;> cases delim? (valueOf 100 l) <;> rfl)
+      rcases kth with q | q
+      · rw [if_pos (by simp [q])]
+      · have both : ∀ (c d : Bool) (a b : List UInt8), d = true → (if c = true then a else if d = true then a else b) = a := by
+          intro c d a b h; subst h; cases c <;> rfl
+        exact both _ _ _ _ (by simp [q])
     | some th => ?_
-    cases h2 : kind (valueOf 98 l) 116 with
-    | none => simp only [beq_self_eq_true, Bool.true_or, Bool.or_true, if_true]; rfl
+    rw [h1] at kth; obtain ⟨k1, w1, o1⟩ := kth
+    cases h2 : styleOf (valueOf 98 l) 116 with
+    | none =>
+      rw [h2] at ktb; simp only [] at ktb
+      refine Eq.trans (b := put [] 1) ?_ (by cases styleOf (valueOf 98 l) 116 <;> cases styleOf (valueOf 102 l) 110 <;> cases format? (valueOf 110 l) <;> cases delim? (valueOf 100 l) <;> rfl)
+      rcases ktb with q | q
+      · rw [if_pos (by simp [q])]
+      · have both : ∀ (c d : Bool) (a b : List UInt8), d = true → (if c = true then a else if d = true then a else b) = a := by
+          intro c d a b h; subst h; cases c <;> rfl
+        exact both _ _ _ _ (by simp [q])
     | some tyb => ?_
-    cases h3 : kind (valueOf 102 l) 110 with
-    | none => simp only [beq_self_eq_true, Bool.true_or, Bool.or_true, if_true]; rfl
+    rw [h2] at ktb; obtain ⟨k2, w2', o2⟩ := ktb
+    cases h3 : styleOf (valueOf 102 l) 110 with
+    | none =>
+      rw [h3] at ktf; simp only [] at ktf
+      refine Eq.trans (b := put [] 1) ?_ (by cases styleOf (valueOf 98 l) 116 <;> cases styleOf (valueOf 102 l) 110 <;> cases format? (valueOf 110 l) <;> cases delim? (valueOf 100 l) <;> rfl)
+      rcases ktf with q | q
+      · rw [if_pos (by simp [q])]
+      · have both : ∀ (c d : Bool) (a b : List UInt8), d = true → (if c = true then a else if d = true then a else b) = a := by
+          intro c d a b h; subst h; cases c <;> rfl
+        exact both _ _ _ _ (by simp [q])
     | some tyf => ?_
+    rw [h3] at ktf; obtain ⟨k3, w3, o3⟩ := ktf
+    rw [k1, k2, k3]
+    simp only [w1, w2', w3, show ((0 : UInt64) == 1) = false from rfl, Bool.or_false, Bool.false_eq_true, if_false]
     cases h4 : format? (valueOf 110 l) with
-    | none => simp only [beq_self_eq_true, Bool.true_or, Bool.or_true, if_true]; rfl
+    | none => simp only [code4, beq_self_eq_true, Bool.true_or, Bool.or_true, if_true]; rfl
     | some f => ?_
     have f3 : f < 3 := by
       unfold format? at h4; simp only [] at h4; split at h4
@@ -506,7 +748,7 @@ theorem nl_correct : Correct m spec 0 := by
     have q2 : (one.toUInt64 + 256 * two.toUInt64) >>> 8 = two.toUInt64 := by
       apply UInt64.toNat_inj.1
       rw [UInt64.toNat_shiftRight, qn, show UInt64.toNat 8 % 64 = 8 from rfl, Nat.shiftRight_eq_div_pow, UInt8.toNat_toUInt64]; omega
-    simp only [code3, fne, qne, Bool.false_or, Bool.or_false]
+    simp only [code4, fne, qne, Bool.false_or, Bool.or_false]
     have w0 : (w = 0) ↔ w.toNat = 0 := by rw [← UInt64.toNat_inj]; rfl
     have l0 : (lb = 0) ↔ lb.toNat = 0 := by rw [← UInt64.toNat_inj]; rfl
     have nw := numberTo_eq (t := w) (M := 4096) (d := 6) (a := valueOf 119 l) (by decide) hw
@@ -542,14 +784,6 @@ theorem nl_correct : Correct m spec 0 := by
       rw [if_pos (by simp only [Bool.or_eq_true, decide_eq_true_eq, lt64, hv, hd, UInt64.reduceToNat]; omega), if_neg range]; rfl
     simp only []
     rw [if_neg (by simp only [Bool.or_eq_true, decide_eq_true_eq, lt64, hv, hd, UInt64.reduceToNat]; omega), if_pos range]
-    have kindIn : ∀ v d b, kind v d = some b → b = 97 ∨ b = 116 ∨ b = 110 := by
-      intro v d b h
-      unfold kind at h
-      split at h
-      · split at h
-        · rename_i m; injection h with h; subst h; simpa using m
-        · simp at h
-      · simp at h
     have argp : (bget (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush bnew w) v) d) lb) 0) 0) 0) 0) 0) 0) 0) 0) = w := rfl
     have e115 : (placeOf (len' x) 115 0 0 g.b = 0 ∧ (valueOf 115 l).getD [9] = [9]) ∨
         (placeOf (len' x) 115 0 0 g.b ≠ 0 ∧ Seg x (placeOf (len' x) 115 0 0 g.b) (argEnd (len' x) x (placeOf (len' x) 115 0 0 g.b)) ((valueOf 115 l).getD [9])) := by
@@ -559,31 +793,26 @@ theorem nl_correct : Correct m spec 0 := by
         rw [vs] at sp; obtain ⟨p0, a0, j, sj, z⟩ := sp
         exact .inr ⟨p0, by rw [argEnd_eq a a0 (len' x) x _ j sj z sj.fuel]; exact sj⟩
     generalize placeOf (len' x) 115 0 0 g.b = spos at *
-    have says : Says x (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush bnew w) d) v) lb) (code th + 4 * code tyb + 16 * code tyf)) f.toUInt64)
+    have says : Says x (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush bnew w) d) v) lb) (styleCode th + 4 * styleCode tyb + 16 * styleCode tyf)) f.toUInt64)
         (if has 112 l then 1 else 0)) spos) (argEnd (len' x) x spos)) one.toUInt64) two.toUInt64)
         ⟨w.toNat, step, k, lb.toNat, th, tyb, tyf, f, has 112 l, (valueOf 115 l).getD [9], one, two⟩ := by
-      refine ⟨rfl, w2, hd, range.2, hv, range.1, rfl, ?_, ?_, fn, f3, ?_, e115, rfl, rfl⟩
+      refine ⟨rfl, w2, hd, range.2, hv, range.1, rfl, ?_, fn, f3, ?_, e115, rfl, rfl⟩
       · intro s hs
-        show ((code th + 4 * code tyb + 16 * code tyf) >>> (s.toUInt64 + s.toUInt64)) &&& 3 = code (kindOf _ s)
-        have cc : ∀ a b c : UInt8, ((code a + 4 * code b + 16 * code c) >>> ((0 : Nat).toUInt64 + (0 : Nat).toUInt64)) &&& 3 = code a ∧
-            ((code a + 4 * code b + 16 * code c) >>> ((1 : Nat).toUInt64 + (1 : Nat).toUInt64)) &&& 3 = code b ∧
-            ((code a + 4 * code b + 16 * code c) >>> ((2 : Nat).toUInt64 + (2 : Nat).toUInt64)) &&& 3 = code c := by
+        show ((styleCode th + 4 * styleCode tyb + 16 * styleCode tyf) >>> (s.toUInt64 + s.toUInt64)) &&& 3 = styleCode (kindOf _ s)
+        have cc : ∀ a b c : Sty, ((styleCode a + 4 * styleCode b + 16 * styleCode c) >>> ((0 : Nat).toUInt64 + (0 : Nat).toUInt64)) &&& 3 = styleCode a ∧
+            ((styleCode a + 4 * styleCode b + 16 * styleCode c) >>> ((1 : Nat).toUInt64 + (1 : Nat).toUInt64)) &&& 3 = styleCode b ∧
+            ((styleCode a + 4 * styleCode b + 16 * styleCode c) >>> ((2 : Nat).toUInt64 + (2 : Nat).toUInt64)) &&& 3 = styleCode c := by
           intro a b c
-          have r : ∀ a : UInt8, code a = 0 ∨ code a = 1 ∨ code a = 2 := fun a => by unfold code; split <;> (try split) <;> simp
-          rcases r a with h1 | h1 | h1 <;> rcases r b with h2 | h2 | h2 <;> rcases r c with h3 | h3 | h3 <;> rw [h1, h2, h3] <;> decide
+          have r : ∀ a : Sty, styleCode a = 0 ∨ styleCode a = 1 ∨ styleCode a = 2 ∨ styleCode a = 3 := fun a => by cases a <;> simp [styleCode]
+          rcases r a with h1 | h1 | h1 | h1 <;> rcases r b with h2 | h2 | h2 | h2 <;> rcases r c with h3 | h3 | h3 | h3 <;> rw [h1, h2, h3] <;> decide
         obtain ⟨c0, c1, c2⟩ := cc th tyb tyf
         match s, hs with
         | 0, _ => exact c0
         | 1, _ => exact c1
         | 2, _ => exact c2
-      · intro s
-        unfold kindOf; split
-        · exact kindIn _ _ _ h1
-        split
-        · exact kindIn _ _ _ h2
-        · exact kindIn _ _ _ h3
       · show ((if has 112 l then (1 : UInt64) else 0) = 0) ↔ has 112 l = false
         cases has 112 l <;> simp
     simp only [q1, q2]
-    have := go_eq says (len x) inp (len' x) (argsEnd x) 1 v 0 (put [] 0) hi hi.fuel (by decide) (by rw [hv]; have := hi.le; have := range.1; omega) (by have := hi.le; simp; omega)
+    generalize pattern x 104 g.b = pu at o1 ⊢; generalize pattern x 98 g.b = pv at o2 ⊢; generalize pattern x 102 g.b = pw at o3 ⊢
+    have := go_eq says (len x) inp (len' x) (argsEnd x) 1 v 0 pu pv pw (put [] 0) hi hi.fuel (by have := hi.le; have := hi.2.1; unfold len'; omega) (by decide) (by rw [hv]; have := hi.le; have := range.1; omega) (by have := hi.le; simp; omega) o1 o2 o3
     rw [this, hv]; rfl

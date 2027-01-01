@@ -87,7 +87,7 @@ def addrAt (k : Kind) : List UInt8 → Option (Option Addr × List UInt8)
   | [] => some (none, [])
   | c :: l =>
     if c = 36 then some (some .last, l) else
-    if digitC c then (if (number 0 (c :: l)).1 = 0 then none else some (some (.num (number 0 (c :: l)).1), (number 0 (c :: l)).2)) else
+    if digitC c then (if (leading 0 (c :: l)).1 = 0 then none else some (some (.num (leading 0 (c :: l)).1), (leading 0 (c :: l)).2)) else
     if c = 47 then (patAt k 47 l).map (fun r => (some (.fits r.1), r.2)) else
     if c = 92 then (match l with
       | [] => none
@@ -123,7 +123,7 @@ def flagsAt : Nat → Nat → Bool → Bool → List UInt8 → Option ((Nat × B
   | n + 1, k, g, p, c :: l =>
     if c = 103 then (if g then none else flagsAt n k true p l) else
     if c = 112 then (if p then none else flagsAt n k g true l) else
-    if digitC c then (if k ≠ 0 ∨ (number 0 (c :: l)).1 = 0 then none else flagsAt n (number 0 (c :: l)).1 g p (number 0 (c :: l)).2) else some ((k, g, p), c :: l)
+    if digitC c then (if k ≠ 0 ∨ (leading 0 (c :: l)).1 = 0 then none else flagsAt n (leading 0 (c :: l)).1 g p (leading 0 (c :: l)).2) else some ((k, g, p), c :: l)
 /-- the pattern has all groups that the new text speaks of -/
 def New.known (p : Pat) : New → Bool
   | .group k => p.markOf k ≠ 0

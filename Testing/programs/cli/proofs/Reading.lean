@@ -69,14 +69,14 @@ inductive Sign' where
   | one (p : Pat)
   | hat
 /-- the digits at the front as a number, 2^40 if it is larger, and what is behind them -/
-def number (a : Nat) : List UInt8 → Nat × List UInt8
-  | c :: l => if digitC c then number (min (a * 10 + (c.toNat - 48)) (2 ^ 40)) l else (a, c :: l)
+def leading (a : Nat) : List UInt8 → Nat × List UInt8
+  | c :: l => if digitC c then leading (min (a * 10 + (c.toNat - 48)) (2 ^ 40)) l else (a, c :: l)
   | [] => (a, [])
 /-- `N`, `N,` or `N,M`; a missing N is 0. The text `l` stands behind the `{`; the last part of the result is true if there was nothing at all -/
 def bounds (l : List UInt8) : Nat × Option Nat × List UInt8 × Bool :=
-  let (lo, r) := number 0 l
+  let (lo, r) := leading 0 l
   match r with
-  | 44 :: r => let (hi, s) := number 0 r; (lo, if s.length = r.length then none else some hi, s, false)
+  | 44 :: r => let (hi, s) := leading 0 r; (lo, if s.length = r.length then none else some hi, s, false)
   | _ => (lo, some lo, r, r.length = l.length)
 def ordered (lo : Nat) (hi : Option Nat) : Bool := hi.all (lo ≤ ·)
 def one' (fold : Bool) (c : UInt8) (l : List UInt8) : Option (Sign' × List UInt8) := some (.one (.set (cased fold (· == c))), l)

@@ -133,7 +133,8 @@ def _():
 @tool("nl", lambda a, f: ["python3", os.path.join(H, "nlmodel.py")] + a)
 def _():
     a = []
-    for c, values in (("b", "atnx"), ("h", "atn"), ("f", "atn")): a += val("-" + c, R.choice(values)) if R.random() < .35 else []
+    pats = ["pa", "p^a", "pb$", "p.", "pa*b", "p^*", "p[ab]c", "p", "p x", "p+", "pa|b"]
+    for c, values in (("b", "atnx"), ("h", "atn"), ("f", "atn")): a += val("-" + c, R.choice(values if R.random() < .6 else pats)) if R.random() < .45 else []
     for o, values in (("-d", ["ab", "a", "\\:", "", "abc", "::"]), ("-l", ["1", "2", "3", "0", "x"]), ("-n", ["ln", "rn", "rz", "rz", "xx", "r"]), ("-w", ["1", "2", "6", "11", "0"]),
                       ("-s", [":", "", " ab "]), ("-v", ["0", "5", "98", "99999"]), ("-i", ["1", "0", "7"])):
         if R.random() < .25: a += val(o, R.choice(values))
