@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-only
+/* SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only
    Linked to each program: from the first instruction to `main`, and the helpers of guest.h. */
 #include "guest.h"
 /* The system gives: rdi the typed words, a 0 behind each; rsi their length; rsp the end of the work memory. All memory but code and input is zero, so .bss needs nothing; .data is copied from the file */

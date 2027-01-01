@@ -80,13 +80,14 @@ def on_stdin(t, dir):
     finally: b.m.stop()
     return b.bad, len(ON_STDIN)
 def on_rights(t, dir):      # what no right is given for, what is not there, and writing
-    b = Box(t, "w", ["CAT", "TEE", "EDGE", "HEAD", "LS"]); n = 0
+    b = Box(t, "w", ["CAT", "TEE", "EDGE", "HEAD", "LS", "MAY"]); n = 0
     def do(line, want): nonlocal n; n += 1; b.do(line, want)
     try:
         do(f"r:2 cat /block/{T[0]}", f"cat: open /block/{T[0]}: Permission denied\nstatus 1\n"); do("cat /block/0", "cat: open /block/0: Permission denied\nstatus 1\n"); do("cat a.txt", "cat: open a.txt: Permission denied\nstatus 1\n")
         do("r:2 cat NOTES-of-2026.TEXT", "a long name\n")      # FAT does not tell capitals from small letters; Linux does
         do("r:2 r:3 cat a.txt -", shown(FILES["a.txt"] + STDIN) + "\n"); do("r:2 r:3 head -n 1", "line 0: the quick brown fox\n")      # files and standard input
         do("ls /block/0", "/block/0\n")      # stat works without the right to read
+        do("r:2 may /block/0 /block/%d /r0 /r1 a.txt" % V[0], "/block/0 -\n/block/%d r\n/r0 r\n/r1 -\na.txt r\n" % V[0])      # access(): what is typed is what may be read
         do("r:3 cat /etc/passwd", "cat: open /etc/passwd: No such file or directory\nstatus 1\n")
         out = STDIN + b"\0"; out = out.ljust(-(-len(out) // 512) * 512, b"\0"); assert len(out) <= W[1] * 512
         b.want[W[0] * 512:W[0] * 512 + len(out)] = out; do("r:3 w:4 tee /w0", shown(STDIN))
@@ -109,6 +110,27 @@ def refused(t):      # leanbox-cc must refuse a program that keeps the instructi
     open(t + "/s.c", "w").write('int main(void) { __asm__ volatile("syscall"); return 0; }\n')
     p = subprocess.run([H + "/leanbox-cc", "-o", t + "/S", t + "/s.c"], env={**os.environ, "MUSL": D + "/src/musl", "GUEST": H + "/../guest"}, capture_output=True, text=True)
     ok = p.returncode != 0 and "syscall instruction" in p.stderr and not os.path.exists(t + "/S"); print("ok  " if ok else "BAD ", "a program with `syscall` is refused |", repr(p.stderr)); return 1 - ok, 1
+def randoms(t):      # the numbers of random.c: all lengths; different each time; and with a bad generator, or none, an error and no numbers
+    env = {**os.environ, "MUSL": D + "/src/musl", "GUEST": H + "/../guest"}; asm = '__asm__ volatile("rdrand %0; setc %1" : "=r"(*r), "=qm"(ok) : : "cc");'
+    plants = {"RND": None, "NOCARRY": "ok = 0; *r = 7 * i + 1;", "STUCK": "ok = 1; *r = 0x1234567812345678;", "ONES": "ok = 1; *r = ~0ull;", "DRIES": "static uint64_t k; ok = k < 30; *r = ++k * 0x9E3779B97F4A7C15ull;"}
+    for name, fake in plants.items():
+        p = f"{t}/{name}"; shutil.copytree(H, p); c = open(p + "/random.c").read(); assert c.count(asm) == 1
+        if fake: open(p + "/random.c", "w").write(c.replace(asm, fake))
+        subprocess.run([p + "/leanbox-cc", "-o", f"{t}/{name}.box", H + "/rnd.c"], check=True, env=env, capture_output=True)
+    img = t + "/rnd.img"; disk.make(img, O + "/sandbox.efi", {n: open(f"{t}/{n}.box", "rb").read() for n in plants}); bad = 0; n = 0
+    def check(name, ok, got):
+        nonlocal bad, n; n += 1; bad += not ok; print("ok  " if ok else "BAD ", name, "|", repr(got[-200:]))
+    m = Machine(img)
+    try:
+        m.until("\n$ ", 120); a = m.do("rnd", 240); b = m.do("rnd", 240); w = "MUST FIX BEFORE SHIPPING: random numbers from one source only, not for real keys\n"
+        check("rnd: every length, said once that it is one source", a.startswith(w) and a.count(w) == 1 and a.count(": all") == 6 and "now:" in a and "status" not in a, a); check("rnd: two programs, other bytes", a.split("now:")[1] != b.split("now:")[1], b)
+        for name in ("NOCARRY", "STUCK", "ONES", "DRIES"):
+            g = m.do(name.lower(), 240); check(name + ": an error, no numbers", "generator is broken" in g and "error 5" in g and "now:" not in g, g)
+    finally: m.stop()
+    m = Machine(img, cpu="max,-rdrand")
+    try: m.until("\n$ ", 120); g = m.do("rnd", 240); check("no rdrand: the program is stopped", g == "stopped: no such instruction\n", g)
+    finally: m.stop()
+    return bad, n
 def planted(t, dir):      # a table with one wrong answer: the comparison must see it
     seen = 0
     for name, old, new in (("read", "data_block + here % 512, k)", "data_block + (here + 1) % 512, k)"), ("lseek", "c == 2 ? o->n.size + b", "c == 2 ? o->n.size + b + 1")):
@@ -123,6 +145,6 @@ with tempfile.TemporaryDirectory() as t:
     dir = t + "/linux"; os.mkdir(dir)
     tree(dir)      # read only, as in the box
     with ThreadPoolExecutor(os.cpu_count()) as pool:
-        jobs = [pool.submit(on_files, t, dir, k, 3) for k in range(3)] + [pool.submit(on_stdin, t, dir), pool.submit(on_rights, t, dir), pool.submit(planted, t, dir), pool.submit(folder, t, dir), pool.submit(refused, t)]
+        jobs = [pool.submit(on_files, t, dir, k, 3) for k in range(3)] + [pool.submit(on_stdin, t, dir), pool.submit(on_rights, t, dir), pool.submit(planted, t, dir), pool.submit(folder, t, dir), pool.submit(refused, t), pool.submit(randoms, t)]
         bad, n = map(sum, zip(*(j.result() for j in jobs)))
 print(n - bad, "of", n); sys.exit(bad != 0)

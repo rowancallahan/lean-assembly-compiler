@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-only
+/* SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only
    Code and constants stay where the system puts the file: at 0x80000000, read only. Variables go to the work memory at 0x88000000; their first values stand in the file behind the constants, and guest.c copies them. */
 ENTRY(_start)
 SECTIONS {

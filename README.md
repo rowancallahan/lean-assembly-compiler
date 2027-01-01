@@ -6,7 +6,7 @@ A read-only BusyBox-like command line, later with drivers of its own for disk, k
 It is kept apart so that code may be ported from Linux and seL4, which are GPL-2.0-only.
 
 ## Rules
-1. Every file starts with an SPDX line. New and ported kernel-level code: `GPL-2.0-only`. Two files that all machines share are `Apache-2.0 OR GPL-2.0-only` (CREDITS.md).
+1. Every file starts with an SPDX line. New and ported kernel-level code: `GPL-2.0-only`. Two files that all machines share, and the files that go into every C program, are `Apache-2.0 OR GPL-2.0-only` (CREDITS.md).
 2. A ported file names, at its top: the project, the file it comes from, the commit, the copyright lines of the original, and what was changed. The table in `CREDITS.md` gets a line in the same commit.
 3. Before porting, look at the SPDX line of the original. Only GPL-2.0-only, GPL-2.0-or-later and licences compatible with them (MIT, BSD-2-Clause, BSD-3-Clause, ..) may come in. Apache-2.0 code of others may not: it is widely read as incompatible with GPL-2.0-only.
 4. Nano itself (Apache-2.0) is not in this branch. It is a tool, used from a fixed commit of `keep_round1_final-green`.

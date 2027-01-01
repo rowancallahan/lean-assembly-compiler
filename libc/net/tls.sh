@@ -12,6 +12,6 @@ OPTS="no-shared no-threads no-asm no-sock no-dso no-engine no-module no-posix-io
 (cd ossl-box; CC=$D/src/big/leanbox-cc ./Configure linux-x86_64 $OPTS -Os > conf.log 2>&1; make -j"$(nproc)" build_libs > make.log 2>&1)
 (cd ossl-linux; ./Configure linux-x86_64 no-shared no-docs no-apps no-tests > conf.log 2>&1; make -j"$(nproc)" build_libs > make.log 2>&1)
 python3 "$H/cert.py" "$D/net"
-big/leanbox-cc -o "$D/net/tls.box" -DTEST_RANDOM -I ossl-box/include -I "$D/net" "$H/tls.c" ossl-box/libssl.a ossl-box/libcrypto.a
+big/leanbox-cc -o "$D/net/tls.box" -I ossl-box/include -I "$D/net" "$H/tls.c" ossl-box/libssl.a ossl-box/libcrypto.a
 gcc -O2 -I ossl-linux/include -I "$D/net" "$H/tls.c" ossl-linux/libssl.a ossl-linux/libcrypto.a -o "$D/net/tls.linux"
 "$D/net/tls.linux"

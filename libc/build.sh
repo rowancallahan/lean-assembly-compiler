@@ -37,7 +37,7 @@ fi
 export MUSL=$D/src/musl; CC=$H/leanbox-cc
 both() {      # both NAME-IN-THE-BOX OPTIONS-AND-FILES..
   local n=$1; shift; "$CC" -o "$D/box/$n" "$@"; gcc -w -O2 -o "$D/linux/$n" "$@" -lm; }
-both HELLO "$H/hello.c"; both EDGE "$H/edge.c"
+both HELLO "$H/hello.c"; both EDGE "$H/edge.c"; both MAY "$H/may.c"
 (cd sbase; U=(libutil/*.c libutf/*.c -I.); mkdir -p ../obj; for f in libutil/*.c libutf/*.c; do "$CC" -c -I. "$f" -o "../obj/$(basename "$f" .c).o"; done; ar rcs ../libutil.a ../obj/*.o
  for p in basename cat cksum cmp comm cut dirname echo expand expr false find fold grep head join md5sum nl ls od paste printf rev sed seq sha1sum sha256sum sort strings tail tee tr true tsort unexpand uniq uuencode wc; do
    n=${p^^}; [ $p = sha256sum ] && n=SHA256

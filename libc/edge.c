@@ -2,6 +2,7 @@
    edge FILE: what a program can see of the table's answers. It prints them; the test compares with Linux. FILE: at least 10000 bytes. */
 #include <errno.h>
 #include <fcntl.h>
+#include <poll.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -37,5 +38,7 @@ int main(int argc, char **argv) {
   int e[2]; show(pipe(e)); show(write(e[1], "through", 7)); show(fstat(e[0], &s)); show(S_ISFIFO(s.st_mode)); show(read(e[0], b, 3)); show(read(e[0], b + 3, 100)); show(memcmp(b, "through", 7));
   show(write(e[0], "x", 1)); show(close(e[1])); show(read(e[0], b, 1)); show(close(e[0])); show(pipe(e)); show(close(e[0])); signal(SIGPIPE, SIG_IGN); show(write(e[1], "x", 1)); show(close(e[1]));
   show(fcntl(1, F_SETFL, O_APPEND));
+  show(pipe(e)); struct pollfd pf[2] = { { e[0], POLLIN, 0 }, { e[1], POLLOUT, 0 } }; show(poll(pf, 2, 0)); show(pf[0].revents); show(pf[1].revents); show(write(e[1], "x", 1)); show(poll(pf, 2, -1)); show(pf[0].revents);
+  show(close(e[1])); show(read(e[0], b, 9)); show(poll(pf, 1, -1)); show(pf[0].revents); struct pollfd n = { 77, POLLIN, 0 }; show(poll(&n, 1, 0)); show(n.revents); show(close(e[0]));
   fputs("to stderr\n", stderr); return 3;
 }

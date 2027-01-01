@@ -1,10 +1,10 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only
 /* See table.h. The FAT32 reader knows long and short names, and does not tell capitals from small letters (ASCII). A damaged volume stops the program. */
 #include "table.h"
 typedef unsigned char u8; typedef unsigned int u32; typedef unsigned long long u64;
 enum { EPERM = 1, ENOENT = 2, EIO = 5, EBADF = 9, ECHILD = 10, EAGAIN = 11, EPIPE = 32, ENOMEM = 12, EACCES = 13, ENOSPC = 28, ERANGE = 34, ENAMETOOLONG = 36, ENOTDIR = 20, EISDIR = 21, EINVAL = 22, EMFILE = 24, ENOTTY = 25, ESPIPE = 29, EROFS = 30, ENOSYS = 38 };
 #define NFD 32
-enum { FREE, IN, OUT, ERR, FIL, TEXT, WRITE, DIR, SINK, PIPE_OUT, PIPE_IN };
+enum { FREE, IN, OUT, ERR, FIL, TEXT, WRITE, DIR, SINK, PIPE_OUT, PIPE_IN, RANDOM };
 #define NPIPE 4
 #define PIPE_SIZE 65536      /* TEXT: blocks read in order; WRITE: blocks written in order */
 unsigned long lb_tp;                              /* the thread pointer of a rebuilt C library: ring 3 cannot set FS */
@@ -19,7 +19,7 @@ static struct table_setup S;
 static struct open opens[NFD]; static struct open *fds[NFD];
 static u8 pipe_bytes[NPIPE][PIPE_SIZE]; static struct { u64 put, taken; } pipes[NPIPE];      /* one program: what is written waits here for its own read */
 #define PAGES (1L << 16)                          /* of at most 256 MiB for mmap */
-static int told_no_clock, told_no_random; static u32 mask = 022; static long brk_used; static u8 page_used[PAGES];
+static int told_no_clock; static u32 mask = 022; static long brk_used; static u8 page_used[PAGES];
 static struct { u32 spc, reserved, data, clusters, root; int ready; } V;
 static u8 fat_block[512], data_block[512], copy_buf[4096]; static u64 fat_tag, data_tag;
 
@@ -236,6 +236,15 @@ static long tidy(const char *p, char *to) {
   }
   to[n] = 0; return 0;
 }
+/* is path a name of blocks, or of a text in them? then what access() says: it is there, and the right to it is the typed one. 1: not such a name */
+static long block_access(const char *path, long mode) {
+  u64 first, count; int text, r = blocks_named(path, 0, &first, &count, &text), w = blocks_named(path, 1, &first, &count, &text);
+  if (!r && !w) return 1;
+  int may_read = r, may_write = w;
+  if (r && !text) { long i = 0; while (i < S.nread && !(first >= S.read[i].first && first - S.read[i].first < S.read[i].count)) i++; may_read = i < S.nread; }
+  if (w && !text) { long i = 0; while (i < S.nwrite && !(first >= S.write[i].first && first - S.write[i].first < S.write[i].count)) i++; may_write = i < S.nwrite; }
+  return ((mode & 4) && !may_read) || ((mode & 2) && !may_write) || (mode & 1) ? -EACCES : 0;
+}
 static long find(int dirfd, const char *path, struct node *out) { const char *p; long r = from_dir(dirfd, path, &p); return r ? r : lookup(p, out); }
 /* nobody else runs: a read or a write that would wait would wait for ever. It is said, and refused */
 static long pipe_read(struct open *o, u8 *to, long n) {
@@ -277,6 +286,7 @@ static long do_chdir(const char *path) {
 static long do_open(int dirfd, const char *path, long flags) {
   int writing = !!(flags & 3), text; u64 first, count;
   if (after(path, "/dev/null") && !path[9]) { long d = free_fd(0); if (d < 0) return d; fresh(d, SINK)->n.ino = 2; return d; }      /* nothing to read, all that is written is gone */
+  if ((after(path, "/dev/urandom") && !path[12]) || (after(path, "/dev/random") && !path[11])) { long d = free_fd(0); if (d < 0) return d; fresh(d, RANDOM)->n.ino = 3; return d; }      /* no file behind them; what is written is dropped */
   if ((flags & 3) == 2 || (!writing && (flags & 01100))) return -EROFS;          /* both ways; O_CREAT, O_TRUNC without writing */
   long d = free_fd(0); if (d < 0) return d;
   if (blocks_named(path, writing, &first, &count, &text)) {
@@ -303,6 +313,7 @@ static long do_read(long d, u8 *to, long n, long at) {               /* at -1: a
   if (n < 0) return -EINVAL;
   if (o->kind == DIR) return -EISDIR;
   if (o->kind == SINK) return 0;
+  if (o->kind == RANDOM) return lb_host_random(to, n);
   if (o->kind == PIPE_IN) return -EBADF;
   if (o->kind == PIPE_OUT) return at >= 0 ? -ESPIPE : pipe_read(o, to, n);
   if (o->kind == IN && !S.in && S.nread) { long r = stdin_r0(o); if (r) return r; }
@@ -310,9 +321,9 @@ static long do_read(long d, u8 *to, long n, long at) {               /* at -1: a
   long r = file_read(o, to, n, at < 0 ? o->pos : at); if (at < 0 && r > 0) o->pos += r; return r;
 }
 static long do_write(long d, const u8 *from, long n) {
-  struct open *o = get(d); if (!o || (o->kind != OUT && o->kind != ERR && o->kind != WRITE && o->kind != SINK && o->kind != PIPE_IN)) return -EBADF;
+  struct open *o = get(d); if (!o || (o->kind != OUT && o->kind != ERR && o->kind != WRITE && o->kind != SINK && o->kind != PIPE_IN && o->kind != RANDOM)) return -EBADF;
   if (n < 0) return -EINVAL;
-  if (o->kind == SINK) return n;
+  if (o->kind == SINK || o->kind == RANDOM) return n;
   if (o->kind == PIPE_IN) return pipe_write(o, from, n);
   if (o->kind == WRITE) return text_write(o, from, n);
   return n ? lb_host_write(o->kind == OUT ? 1 : 2, from, n) : 0;
@@ -324,7 +335,7 @@ static long do_stat(const struct node *n, int tty, struct stat *s) {
   if (!tty && !stream) { s->size = n->size; s->blocks = (n->size + 511) / 512; }
   return 0;
 }
-static long stat_fd(long d, struct stat *s) { struct open *o = get(d); if (!o) return -EBADF; long r = do_stat(&o->n, o->kind == OUT || o->kind == ERR || o->kind == SINK, s); if (o->kind == SINK) s->ino = 2; return r; }      /* /dev/null: a device of letters */
+static long stat_fd(long d, struct stat *s) { struct open *o = get(d); if (!o) return -EBADF; long r = do_stat(&o->n, o->kind == OUT || o->kind == ERR || o->kind == SINK || o->kind == RANDOM, s); if (o->kind == SINK) s->ino = 2; if (o->kind == RANDOM) s->ino = 3; return r; }      /* /dev/null: a device of letters */
 static long do_mmap(long at, long len, long prot, long flags, long d, long off) {
   if (flags & 0x10) { say("table: mmap at a chosen address ", at); return -EINVAL; }     /* without MAP_FIXED `at` is a wish */
   if (len <= 0) return -EINVAL;
@@ -348,7 +359,7 @@ static long do_munmap(long at, long len) {                           /* the page
 }
 
 void lb_table_init(const struct table_setup *s) {
-  S = *s; brk_used = 0; cwd[0] = 0; told_no_clock = 0; told_no_random = 0; lb_tp = 0; zero(page_used, sizeof page_used); V.ready = 0; fat_tag = data_tag = 0;
+  S = *s; brk_used = 0; cwd[0] = 0; told_no_clock = 0; lb_tp = 0; zero(page_used, sizeof page_used); V.ready = 0; fat_tag = data_tag = 0;
   for (int d = 0; d < NFD; d++) { fds[d] = 0; opens[d].refs = 0; }
   for (int d = 0; d < 3; d++) { zero(&opens[d], sizeof opens[d]); opens[d].refs = 1; opens[d].kind = d + IN; opens[d].n.ino = 1; fds[d] = &opens[d]; }
   opens[0].n = (struct node){ S.in, 0, S.in_size, 0, 98 }; if (!S.in) { must(!S.in_size); if (S.nread) opens[0].n.ino = 97; }      /* the text of /r0: its length is not known */
@@ -433,12 +444,24 @@ long lb_answer(long number, long a, long b, long c, long d, long e, long f) {
   case 204: if (b < 8) return -EINVAL; zero((void *)c, 8); *(u8 *)c = 1; return 8;              /* sched_getaffinity: one processor */
   case 82: case 83: case 84: case 87: case 263: return -EROFS;                                  /* rename, mkdir, rmdir, unlink, unlinkat */
   case 22: case 293: return do_pipe((int *)a);                                                   /* pipe, pipe2 */
+  case 7: case 271: {                                                                          /* poll, ppoll: files never keep anybody waiting; a pipe may */
+    struct { int fd; short events, revents; } *f = (void *)a; long ready = 0;
+    for (long i = 0; i < b; i++) {
+      struct open *o = f[i].fd < 0 ? 0 : get(f[i].fd); f[i].revents = 0; if (f[i].fd < 0) continue;
+      if (!o) f[i].revents = 0x20;                                                                /* POLLNVAL */
+      else { f[i].revents = f[i].events & 5;                                                       /* POLLIN, POLLOUT */
+        if (o->kind == PIPE_OUT && pipes[o->at].taken == pipes[o->at].put) { f[i].revents &= ~1; if (!ends(o->at, PIPE_IN)) f[i].revents |= 0x10; }      /* POLLHUP */ }
+      if (f[i].revents) ready++;
+    }
+    long forever = number == 7 ? (int)c < 0 : !c;
+    if (!ready && b && forever) { say("table: waiting for what only this program could bring, call ", number); return -EAGAIN; }
+    return ready; }
   case 25: return -ENOMEM;                                                                      /* mremap: a C library then copies */
   case 13: case 14: return 0;                                                                   /* rt_sigaction, rt_sigprocmask: no signal ever comes */
   case 205: lb_tp = a; return 0;                                                                /* set_thread_area, only from a rebuilt C library */
-  case 269: case 439: { struct node n; long r = find(a, (char *)b, &n); return r ? r : c & 2 ? -EROFS : 0; }   /* faccessat */
+  case 269: case 439: { long k = block_access((char *)b, c); if (k <= 0) return k; struct node n; long r = find(a, (char *)b, &n); return r ? r : c & 2 ? -EROFS : 0; }   /* faccessat */
   case 89: { struct node n; long r = lookup((char *)a, &n); return r ? r : -EINVAL; }             /* readlink: there are no links */
-  case 21: { struct node n; long r = find(-100, (char *)a, &n); return r ? r : b & 2 ? -EROFS : 0; }   /* access */
+  case 21: { long k = block_access((char *)a, b); if (k <= 0) return k; struct node n; long r = find(-100, (char *)a, &n); return r ? r : b & 2 ? -EROFS : 0; }   /* access */
   case 10: return c & 4 ? -EACCES : 0;                                                          /* mprotect: a pretence, nothing becomes read only */
   case 158: return a == 0x1002 ? lb_host_set_fs(b) : -EINVAL;                                      /* arch_prctl: ARCH_SET_FS */
   case 218: case 39: case 186: return 1;                                                        /* set_tid_address, getpid, gettid */
@@ -446,8 +469,7 @@ long lb_answer(long number, long a, long b, long c, long d, long e, long f) {
   case 102: case 104: case 107: case 108: return 0;                                             /* getuid .. getegid */
   case 302: if (a || c || b != 3) return -EPERM; if (d) ((long *)d)[0] = ((long *)d)[1] = 1 << 20; return 0;   /* prlimit64: the stack's size */
   case 267: { struct node n; long r = find(a, (char *)b, &n); return r ? r : -EINVAL; }          /* readlinkat */
-  case 318: {                                                                                   /* getrandom: where the host has none, said once and refused */
-    long r = lb_host_random((void *)a, b); if (r == -ENOSYS && !told_no_random) { say("table: there are no random numbers, call ", 318); told_no_random = 1; } return r; }
+  case 318: return b < 0 ? -EINVAL : lb_host_random((void *)a, b);                                /* getrandom */
   case 157: return -EINVAL;                                                                     /* prctl */
   case 334: return -ENOSYS;                                                                     /* rseq: refused, libc goes on */
   case 60: case 231:                                                                          /* exit, exit_group: what was written gets its end */

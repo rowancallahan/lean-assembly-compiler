@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only
 /* ONE TABLE of answers to Linux's x86-64 system calls, for rebuilt programs (a C library calls `answer`) and for unchanged ones (a trap calls it). Untrusted code in the box; nothing is proved.
    From SONNET-LINUX-ADAPTER's table (keep_round1_linuxmap aba48b02d) and libc/table.c's names; one file for both ways.
    Names: first a list in memory; /rN the text in the Nth space of r: up to the first byte 0; /block/N one block; /wN text written into the Nth space of w: ;
