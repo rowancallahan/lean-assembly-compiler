@@ -125,7 +125,7 @@ theorem Believed.starts (A : Believed P phys src comp N s) (full : Full512 d) (R
         · cases file
       subst ef
       have tot : Fat.total (Sys.part1 t) < 2 ^ 32 := Fat.le_lt _ 4 _
-      obtain ⟨_, o5, out, aft⟩ := bg f' px h1
+      obtain ⟨_, o5, out, aft, um⟩ := bg f' px h1
       have sz := Sys.known_sure G5 D512 (Sys.entry_len name) (fun q m => by have := hr q m; omega) (by omega) (Sys.ready_given Rd) H h1 h2
       have out' : Sys.m x.next = Sys.go x.next 0 o5 := out
       obtain ⟨_, e6, l6, h6⟩ := A.lap_on R S T5 (.inr (by rw [px]; unfold Sys.starting; decide)) sz (.inr ⟨0, o5, out'⟩)
@@ -142,7 +142,7 @@ theorem Believed.starts (A : Believed P phys src comp N s) (full : Full512 d) (R
         obtain ⟨M, _, dz, _⟩ := aft z (Sys.log_exec h7.log)
         have row : ∀ (i : Nat), i < 272 → z.mem (ROW 0 + i) = v.mem (Sys.NEW + i) := fun i hi => M.rights i hi
         have pg : ∀ (i : Nat), i < 64 → z.mem (0x1370000 + i) = v.mem (0x1370000 + i) := fun i hi => M.page i hi
-        refine ⟨e6, ?_, .begins z E1 (dz.trans dx) ⟨fun i hi => (M.mem i hi).trans (Sys.image_congr (fun j hj => (pg j hj).symm) (fun j hj => (row j hj).symm) i), M.regs, ⟨M.mx, M.low⟩, ?_⟩, h8⟩
+        refine ⟨e6, ?_, .begins z E1 (dz.trans dx) ⟨fun i hi => (M.mem i hi).trans (Sys.image_congr (fun j hj => (pg j hj).symm) (fun j hj => (row j hj).symm) i), M.regs, ⟨M.mx, M.low⟩, ?_⟩ (um z (Sys.log_exec h7.log)), h8⟩
         · omega
         · obtain ⟨e, _⟩ := Sys.table_congr (m := v.mem) (m' := z.mem) (a := Sys.NEW) (a' := ROW 0) (fun i hi => (row i hi).symm) (Sys.few_table tab (Sys.few_typed En.means)); exact e.symm.trans tab
       · exact absurd k1 (heeds_none h7 _ _ cutx ev)

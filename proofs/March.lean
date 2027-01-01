@@ -105,6 +105,11 @@ theorem ring_cell {m m9 : Sys.Mem} {j n : Nat} {d : Disks} {x : List UInt8} (hj 
   rcases g with ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨_, _, _, g⟩ | ⟨e, _⟩
   all_goals first | (exfalso; revert e; decide) | skip
   exact Sys.n8_same fun i a b => g j hj rfl R _ (by unfold Sys.CEL Sys.PRC at *; omega) (by unfold Sys.CEL Sys.MEM at *; omega)
+/-- nor do the two notes about the clock -/
+theorem ring_marks {m m9 : Sys.Mem} {j n : Nat} {d : Disks} {x : List UInt8} (hj : j < 4) (R : Sys.Right m j) (g : Sys.Obey 9 (Sys.PRC j) (Sys.TAB j) n ⟨m, d, x⟩ ⟨m9, d, x⟩) (i : Nat) (hi : Sys.Mark i) : m9 i = m i := by
+  rcases g with ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨_, _, _, g⟩ | ⟨e, _⟩
+  all_goals first | (exfalso; revert e; decide) | skip
+  exact g j hj rfl R _ (by unfold Sys.Mark Sys.CEL at hi; unfold Sys.PRC; omega) (by unfold Sys.Mark Sys.CEL at hi; unfold Sys.MEM; omega)
 theorem ring_step [S : Scope] [Z : Hist] {s t : Sys.State} {o r : List UInt8} {p j : Nat} (box : Boxed F) (h : Head s d c t o r p) (l16 : 16 ≤ r.length) (k : nat4 r 12 = 9) (hj : j < 4) (ea : nat4 r 0 = Sys.PRC j) (eb : nat4 r 4 = Sys.TAB j) (R : Sys.Right (view c.mem) j) (fit : S.ring (Sys.PRC j) (Sys.TAB j) (view c.mem)) :
     Flow (Tread s t o r p c.mem d) d (behind Code.loop) c := by
   have ow : Code.OWN = 33554432 := rfl

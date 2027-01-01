@@ -123,6 +123,16 @@ theorem nxt_far {f a n : UInt64} (hn : n.toNat ≤ 4096) (h : Log N d (nxt x f a
   simp [Obey] at o1 o2 o3
   refine ⟨u4, h4, F.trans ⟨fun i a b => ?_, by rw [d1, d2, d3]⟩⟩
   rw [o1.2.1, o2.2.2.1 i (by omega), o3.2.2.1 i (by omega)]
+/-- the two cells in which `sys` notes the clock: 15, when the command began, and 16, when it last looked for a key -/
+def Mark (i : Nat) : Prop := CEL + 120 ≤ i ∧ i < CEL + 136
+/-- what brings the next round leaves them alone -/
+theorem nxt_marks {f a n : UInt64} (hn : n.toNat ≤ 4096) (h : Log N d (nxt x f a n []) s t l) (i : Nat) (hi : Mark i) : t.mem i = s.mem i := by
+  unfold Mark CEL at hi; unfold nxt run cp at h
+  obtain ⟨u1, h1, o1, d1⟩ := log_plain h (by decide) (by decide); obtain ⟨u2, h2, o2, d2⟩ := log_plain h1 (by decide) (by decide); obtain ⟨u3, h3, o3, d3⟩ := log_plain h2 (by decide) (by decide)
+  unfold ce pk at h3; obtain ⟨u4, h4, o4, _⟩ := log_plain h3 (by decide) (by decide); obtain ⟨rfl, _⟩ := log_nil h4
+  have e : (cEL x + 8 * 4).toNat = CEL + 32 := by simp only [cEL]; decide
+  rw [e] at o4; simp [Obey] at o1 o2 o3 o4
+  rw [o1.2.1, o2.2.2.1 i (by omega), o3.2.2.1 i (by omega)]; exact o4.2.2.1 i (by unfold CEL; omega)
 /-- process 0 goes on -/
 theorem go_log (h : Log N d (go x 0 o) s t l) : ∃ r v u, go x 0 o = o ++ enc (9, UInt64.ofNat (PRC 0), UInt64.ofNat (TAB 0), 0) ++ r ∧ Log N d o s v l ∧ Rest N 0 v u t := by
   have p8 : phase t = 8 := nxt_f (by decide) t (log_exec h)

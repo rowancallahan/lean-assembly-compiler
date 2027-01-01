@@ -93,8 +93,8 @@ omit [P : Progs] [F : Firm] in
 theorem nxt_len (x : List UInt8) (f a n : UInt64) : (Sys.nxt x f a n []).length = 64 := by
   unfold Sys.nxt Sys.run Sys.cp Sys.ce Sys.pk; rw [Sys.rcd_eq, List.length_append, Sys.rcd_eq, List.length_append, Sys.rcd_eq, List.length_append, Sys.rcd_eq, List.length_append, Sys.enc_length, Sys.enc_length, Sys.enc_length, Sys.enc_length, List.length_nil]
 /-! ## Back to `sys` -/
-/-- process `j` has come back to `sys`: a round begins in phase 8; the memory of all processes, their contexts and rights are as `ring` has left them, which began with the memory `m`; no disk has changed -/
-def Home9 (j : Nat) (m : Sys.Mem) (d : Disks) (t' : Sys.State) : Prop := (Sys.phase t' = 8) ∧ (Sys.n8 t'.mem (Sys.CEL + 112) = j) ∧ (t'.disk = d) ∧ (∃ (m9 : Sys.Mem), (F.ring (Sys.PRC j) (Sys.TAB j) m m9) ∧ (∀ (i : Nat), Sys.Fixed i → t'.mem i = m9 i))
+/-- process `j` has come back to `sys`: a round begins in phase 8; the memory of all processes, their contexts and rights are as `ring` has left them, which began with the memory `m`; no disk has changed; and when the command began, and when `sys` last looked for a key, it still knows (`Mark`) -/
+def Home9 (j : Nat) (m : Sys.Mem) (d : Disks) (t' : Sys.State) : Prop := (Sys.phase t' = 8) ∧ (Sys.n8 t'.mem (Sys.CEL + 112) = j) ∧ (t'.disk = d) ∧ (∃ (m9 : Sys.Mem), (F.ring (Sys.PRC j) (Sys.TAB j) m m9) ∧ (∀ (i : Nat), Sys.Fixed i → t'.mem i = m9 i)) ∧ (∀ (i : Nat), Sys.Mark i → t'.mem i = m i)
 /-- .. or the machine has stopped -/
 def Returned [Z : Hist] (L : Prop) (D : Nat) (s : Sys.State) (j : Nat) (m : Sys.Mem) (d d' : Disks) (l' : List Ins) (c' : Cpu) : Prop :=
   ((l' = behind Code.loop) ∧ (∃ (t' : Sys.State), (Turn s t' d' c') ∧ (Home9 j m d t'))) ∨ ((Over l' c') ∧ (Why L D c'.mem))
@@ -163,9 +163,9 @@ theorem returns {L : Prop} {s t : Sys.State} {D j : Nat} {d : Disks} {c0 c : Cpu
     have := congrArg List.length this; rw [List.length_append, List.length_append, List.length_take] at this; omega
   · have eo : o1 = Sys.nxt t.next 8 (Sys.pRC t.next x + 832) 464 [] := by
       rw [← rest]; refine List.append_cancel_left (as := o ++ r.take 16) ?_; rw [← h5, whole, List.append_assoc, List.take_append_drop]
-    rw [eo] at h6; obtain ⟨u, g1, F1⟩ := Sys.nxt_far (by decide) h6.log; obtain ⟨rfl, _⟩ := Sys.log_nil g1
+    rw [eo] at h6; have mk := Sys.nxt_marks (by decide) h6.log; obtain ⟨u, g1, F1⟩ := Sys.nxt_far (by decide) h6.log; obtain ⟨rfl, _⟩ := Sys.log_nil g1
     have Q := F1.quiet
-    refine .now (.inl ⟨rfl, _, h7, ?_, ?_, Q.disk, view c1.mem, q9', Q.mem⟩)
+    refine .now (.inl ⟨rfl, _, h7, ?_, ?_, Q.disk, ⟨view c1.mem, q9', Q.mem⟩, fun i hi => (mk i hi).trans (ring_marks hj R (box j 0 hj _ _ q9' d' []) i hi)⟩)
     · have h := h4; unfold Sys.Round at h; rw [e2] at h; unfold Sys.go at h; exact Sys.nxt_f (by decide) _ h
     · exact (Sys.n8_same fun i a b => Q.mem i (.inr (.inl ⟨a, b⟩))).trans (cell.trans c14)
   · exact .now (.inr ⟨h4, h5⟩)

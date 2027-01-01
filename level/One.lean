@@ -82,15 +82,15 @@ inductive Served (fails gone full : Prop) (b : Sys.State) (d j : Nat) (s : Sys.S
   | gone : gone → Bytes.Stopped r → Served fails gone full b d j s r
   /-- the machine has stopped itself: one of nano's programs has too little memory -/
   | full : full → Bytes.Stopped r → Served fails gone full b d j s r
-/-- **what comes of a process that goes on at step `e`**: `sys` gets to it again. At a later step a round begins with this process, which has come back: the memory of all processes, their contexts and rights are as `ring` has left them, which began with what was there at step `e`, and no disk has changed (`Home9`, proofs/Returns.lean). Or the machine has stopped itself, as above -/
+/-- **what comes of a process that goes on at step `e`**: `sys` gets to it again. At a later step a round begins with this process, which has come back: the memory of all processes, their contexts and rights are as `ring` has left them, which began with what was there at step `e`; no disk has changed; and what `sys` has noted of the clock stays (`Home9`, proofs/Returns.lean). Or the machine has stopped itself, as above -/
 def Later (src : Nat → List UInt8) (comp : Nat → CompiledA) (p : Nat → Real) (d : Nat) (b : Sys.State) (e : Nat) : Prop := ∀ (j : Nat) (v : Sys.State), Enters j v (p e) →
   ∃ (e' : Nat), (e < e') ∧ ((∃ (t : Sys.State), (Stands b t (p e')) ∧ (Home9 j v.mem v.disk t)) ∨ ((Bytes.Stopped (p e')) ∧ (Gone p d e e' ∨ Full src comp (p e'))))
 /-! ## The promises -/
 /-- a command was typed: at step `m` Enter is pressed, and the line means: run the file `name` with the rights `k` -/
 def Typed (p : Nat → Real) (m : Nat) (b s : Sys.State) (k : Sandbox.Rights) (name : List UInt8) (ws : List (List UInt8)) : Prop := (Sys.Entered b s k name ws) ∧ (Stands b s (p m))
-/-- what comes of a typed line, at a later step: the program `f` begins, with the words of the line and the rights `k`; or it could not be read, and why -/
+/-- what comes of a typed line, at a later step: the program `f` begins, with the words of the line and the rights `k`, and its time has not begun yet (`Unmarked`: `sys` notes it at the first request or interrupt); or it could not be read, and why -/
 inductive Started (fails gone full long : Prop) (b : Sys.State) (f : List UInt8) (k : Sandbox.Rights) (ws : List (List UInt8)) (t : Sys.State) (r : Real) : Prop
-  | begins (v : Sys.State) : Enters 0 v r → (v.disk = t.disk) → Fresh 0 f (Sandbox.input ws) k v → Started fails gone full long b f k ws t r
+  | begins (v : Sys.State) : Enters 0 v r → (v.disk = t.disk) → Fresh 0 f (Sandbox.input ws) k v → (Sys.Unmarked v.mem) → Started fails gone full long b f k ws t r
   | long : long → Ended b r → r.disks = t.disk → Started fails gone full long b f k ws t r
   | stopped : (fails ∨ gone ∨ full) → Bytes.Stopped r → r.disks = t.disk → Started fails gone full long b f k ws t r
 /-- why the machine has stopped in the round `t`, which began at step `m`: the disk has failed or is gone; a program of nano has given up; one of the two that check the page tables and the gates at the start says no to them (it gives nothing); or `sys` itself gave up or asked for what there is not (`Refuses`, proofs/Rounded.lean) -/
