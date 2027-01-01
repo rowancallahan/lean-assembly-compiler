@@ -391,10 +391,10 @@ def _():
         a = [n + "=" + dd_size() for n, q in (("bs", .15), ("ibs", .3), ("obs", .3), ("cbs", .25)) if R.random() < q]
         a += [n + "=" + R.choice(["0", "1", "2", "3", "5", "100", "1k", "2x3", "", "q"][:R.choice([8, 8, 8, 10])]) for n in ("skip", "count") if R.random() < .2]
         if R.random() < .6:
-            c = R.sample(["lcase", "ucase", "swab", "sync", "noerror", "notrunc", "block", "unblock"], R.choice([1, 1, 1, 2, 3])) + ([R.choice(["", "q", "lcas"])] if R.random() < .05 else [])
+            c = R.sample(["lcase", "ucase", "swab", "sync", "noerror", "notrunc", "block", "unblock", "ascii", "ebcdic", "ibm"], R.choice([1, 1, 1, 2, 3])) + ([R.choice(["", "q", "lcas"])] if R.random() < .05 else [])
             a.append("conv=" + ",".join(c))
-            if ("block" in c or "unblock" in c) and not any(x.startswith("cbs=") for x in a): a.append("cbs=" + R.choice(["1", "3", "8", "20"]))
-        if any(x.startswith("cbs=") for x in a) and not any("block" in x for x in a): continue  # GNU warns
+            if {"block", "unblock", "ascii", "ebcdic", "ibm"} & set(c) and not any(x.startswith("cbs=") for x in a): a.append("cbs=" + R.choice(["1", "3", "8", "20"]))
+        if any(x.startswith("cbs=") for x in a) and not any(w in x for x in a for w in ("block", "ascii", "ebcdic", "ibm")): continue  # GNU warns
         if R.random() < .05: a.append(R.choice(["zz=1", "if", "seek=0"]))
         R.shuffle(a)
         if R.random() < .05: a = ["--"] + a

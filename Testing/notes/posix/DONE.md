@@ -32,7 +32,7 @@ third column: the theorem allows nothing but the one answer its `spec` gives, re
 | cmp | complete | - | only tested |
 | comm | complete | - | after rewriting |
 | cut † | complete | - | after rewriting |
-| dd † | open: `conv=ascii ebcdic ibm` | - | only tested |
+| dd † | system: writing a file (`of=`), input errors, SIGINT | - | only tested |
 | diff | system: directories, file times | any shortest way from the first file to the second | only tested |
 | dirname | complete | - | by rfl |
 | echo | complete | `echo_join`: output only, no status | by rfl |
@@ -68,5 +68,5 @@ third column: the theorem allows nothing but the one answer its `spec` gives, re
 | uuencode † | system: the mode bits of the input file (always 644) | - | only tested |
 | wc | complete | - | only tested |
 
-Complete: 22. Complete but for the system: 14. Open: 8. Not POSIX utilities and without a sheet: bytesrev, glob, rot13, tr1,
+Complete: 22. Complete but for the system: 15. Open: 7. Not POSIX utilities and without a sheet: bytesrev, glob, rot13, tr1,
 upper.

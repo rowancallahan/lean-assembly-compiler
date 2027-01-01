@@ -26,11 +26,35 @@ def numberIn (name : List UInt8) (d : Nat) (args : List (List UInt8)) : Option N
 def names : List (List UInt8) := ["bs=", "ibs=", "obs=", "cbs=", "skip=", "seek=", "count=", "conv="].map text
 def known (a : List UInt8) : Bool := names.any (·.isPrefixOf a) || a = text "iflags=fullblock"
 /-- the words of conv=, with their numbers in the program -/
-def words' : List (List UInt8 × UInt64) := [(text "lcase", 1), (text "ucase", 2), (text "swab", 4), (text "sync", 8), (text "noerror", 16), (text "notrunc", 32), (text "block", 64), (text "unblock", 128)]
+def words' : List (List UInt8 × UInt64) := [(text "lcase", 1), (text "ucase", 2), (text "swab", 4), (text "sync", 8), (text "noerror", 16), (text "notrunc", 32), (text "block", 64), (text "unblock", 128), (text "ascii", 256), (text "ebcdic", 512), (text "ibm", 1024)]
 /-- the words between the commas -/
 def wordsOf : Option (List UInt8) → List (List UInt8)
   | none => []
   | some a => cells (· == 44) [] a
+/-- XCU dd, conv=ebcdic: what stands for the ASCII byte at that place -/
+def ebcdicTable : List UInt8 := [
+  0, 1, 2, 3, 55, 45, 46, 47, 22, 5, 37, 11, 12, 13, 14, 15,
+  16, 17, 18, 19, 60, 61, 50, 38, 24, 25, 63, 39, 28, 29, 30, 31,
+  64, 90, 127, 123, 91, 108, 80, 125, 77, 93, 92, 78, 107, 96, 75, 97,
+  240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 122, 94, 76, 126, 110, 111,
+  124, 193, 194, 195, 196, 197, 198, 199, 200, 201, 209, 210, 211, 212, 213, 214,
+  215, 216, 217, 226, 227, 228, 229, 230, 231, 232, 233, 173, 224, 189, 154, 109,
+  121, 129, 130, 131, 132, 133, 134, 135, 136, 137, 145, 146, 147, 148, 149, 150,
+  151, 152, 153, 162, 163, 164, 165, 166, 167, 168, 169, 192, 79, 208, 95, 7,
+  32, 33, 34, 35, 36, 21, 6, 23, 40, 41, 42, 43, 44, 9, 10, 27,
+  48, 49, 26, 51, 52, 53, 54, 8, 56, 57, 58, 59, 4, 20, 62, 225,
+  65, 66, 67, 68, 69, 70, 71, 72, 73, 81, 82, 83, 84, 85, 86, 87,
+  88, 89, 98, 99, 100, 101, 102, 103, 104, 105, 112, 113, 114, 115, 116, 117,
+  118, 119, 120, 128, 138, 139, 140, 141, 142, 143, 144, 106, 155, 156, 157, 158,
+  159, 160, 170, 171, 172, 74, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183,
+  184, 185, 186, 187, 188, 161, 190, 191, 202, 203, 204, 205, 206, 207, 218, 219,
+  220, 221, 222, 223, 234, 235, 236, 237, 238, 239, 250, 251, 252, 253, 254, 255]
+def toEbcdic (b : UInt8) : UInt8 := ebcdicTable.getD b.toNat 0
+/-- conv=ascii: the way back -/
+def fromEbcdic (b : UInt8) : UInt8 := (ebcdicTable.idxOf b).toUInt8
+/-- conv=ibm differs in five places -/
+def toIbm (b : UInt8) : UInt8 := (([(94, 95), (126, 161), (203, 154), (213, 173), (229, 189)] : List (UInt8 × UInt8)).lookup b).getD (toEbcdic b)
+theorem from_to : ∀ b : UInt8, fromEbcdic (toEbcdic b) = b := allBytes (by decide +kernel)
 def small (b : UInt8) : UInt8 := if 65 ≤ b ∧ b ≤ 90 then b + 32 else b
 def large (b : UInt8) : UInt8 := if 97 ≤ b ∧ b ≤ 122 then b - 32 else b
 /-- what conv= asks for -/
@@ -41,8 +65,17 @@ structure Conv where
   sync : Bool
   block : Bool
   unblock : Bool
-def Conv.byte (c : Conv) (b : UInt8) : UInt8 := if c.lcase ∧ 65 ≤ b ∧ b ≤ 90 then b + 32 else if c.ucase ∧ 97 ≤ b ∧ b ≤ 122 then b - 32 else b
-def convOf (w : List (List UInt8)) : Conv := ⟨w.contains (text "lcase"), w.contains (text "ucase"), w.contains (text "swab"), w.contains (text "sync"), w.contains (text "block"), w.contains (text "unblock")⟩
+  ascii : Bool
+  ebcdic : Bool
+  ibm : Bool
+def Conv.byte (c : Conv) (a : UInt8) : UInt8 :=
+  let b := if c.ascii then fromEbcdic a else a
+  if c.lcase ∧ 65 ≤ b ∧ b ≤ 90 then b + 32 else if c.ucase ∧ 97 ≤ b ∧ b ≤ 122 then b - 32 else b
+/-- `ascii` asks for `unblock`, `ebcdic` and `ibm` for `block` -/
+def convOf (w : List (List UInt8)) : Conv := ⟨w.contains (text "lcase"), w.contains (text "ucase"), w.contains (text "swab"), w.contains (text "sync"),
+  w.contains (text "block") || (w.contains (text "ebcdic") || w.contains (text "ibm")), w.contains (text "unblock") || w.contains (text "ascii"), w.contains (text "ascii"), w.contains (text "ebcdic"), w.contains (text "ibm")⟩
+/-- what is written for a byte of a block -/
+def Conv.out (c : Conv) (b : UInt8) : UInt8 := if c.ibm then toIbm b else if c.ebcdic then toEbcdic b else b
 /-- every two bytes change places; an odd one stays -/
 def swapPairs : List UInt8 → List UInt8
   | a :: b :: l => b :: a :: swapPairs l
@@ -84,10 +117,10 @@ def spec (args _files : List (List UInt8)) (inp : List UInt8) : UInt8 × List UI
     match numberIn (text "bs=") ib a, numberIn (text "bs=") ob a with
     | some ibs, some obs =>
       if a.all known ∧ 1 ≤ ib ∧ ib ≤ limit ∧ 1 ≤ ob ∧ ob ≤ limit ∧ 1 ≤ ibs ∧ ibs ≤ limit ∧ 1 ≤ obs ∧ obs ≤ limit ∧ cbs ≤ limit ∧ seek * obs ≤ limit ∧
-          w.all (fun v => (words'.lookup v).isSome) ∧ ¬ (c.lcase ∧ c.ucase) ∧ ¬ (c.block ∧ c.unblock) ∧ ((c.block ∨ c.unblock) → cbs ≠ 0) then
+          w.all (fun v => (words'.lookup v).isSome) ∧ ¬ (c.lcase ∧ c.ucase) ∧ ¬ (c.block ∧ c.unblock) ∧ ¬ (c.ebcdic ∧ c.ibm) ∧ ((c.block ∨ c.unblock) → cbs ≠ 0) then
         let data := inp.drop (skip * ibs)
         let y := ((chunks ibs data).take count).flatMap (oneBlock c ibs)
-        let converted := if c.block then blocked cbs y else if c.unblock then unblocked cbs y else y
+        let converted := if c.block then (blocked cbs y).map c.out else if c.unblock then unblocked cbs y else y
         (0, List.replicate (seek * obs) 0 ++ converted,
           reportText (data.take (count * ibs)).length ibs converted.length obs (if c.block then longLines cbs 0 y else 0))
       else (1, [], [])
@@ -384,8 +417,8 @@ theorem numberAt_eq {x r o} (d : UInt64) (hd : d.toNat ≤ cap) (h : Found x r o
     | none => rw [hp] at this; exact this
     | some n => rw [hp] at this; simpa [Means, Is] using this
 /-! ## conv= -/
-/-- the bit of a word, 256 if it is none -/
-def bitOf' (w : List UInt8) : UInt64 := (words'.lookup w).getD 256
+/-- the bit of a word, 2048 if it is none -/
+def bitOf' (w : List UInt8) : UInt64 := (words'.lookup w).getD 2048
 theorem word_eq' {x k i w} (h : Seg x k i w) : word x k (i - k) = bitOf' w := by
   have wl : (i - k).toNat = w.length := h.size
   have one : ∀ (n : UInt64) (s : UInt64) (name : List UInt8), 0 ∉ unpack 8 s → unpack 8 s = name → n.toNat = name.length → ((i - k == n && lit 8 x k s == 1) = decide (w = name)) := by
@@ -410,7 +443,10 @@ theorem word_eq' {x k i w} (h : Seg x k i w) : word x k (i - k) = bitOf' w := by
     one 7 0x726f7272656f6e (text "noerror") (by decide) (by decide) (by decide),
     one 7 0x636e7572746f6e (text "notrunc") (by decide) (by decide) (by decide),
     one 5 0x6b636f6c62 (text "block") (by decide) (by decide) (by decide),
-    one 7 0x6b636f6c626e75 (text "unblock") (by decide) (by decide) (by decide)]
+    one 7 0x6b636f6c626e75 (text "unblock") (by decide) (by decide) (by decide),
+    one 5 0x6969637361 (text "ascii") (by decide) (by decide) (by decide),
+    one 6 0x636964636265 (text "ebcdic") (by decide) (by decide) (by decide),
+    one 3 0x6d6269 (text "ibm") (by decide) (by decide) (by decide)]
   by_cases a : w = text "lcase"; · subst a; decide
   by_cases b : w = text "ucase"; · subst b; decide
   by_cases c : w = text "swab"; · subst c; decide
@@ -419,7 +455,10 @@ theorem word_eq' {x k i w} (h : Seg x k i w) : word x k (i - k) = bitOf' w := by
   by_cases f : w = text "notrunc"; · subst f; decide
   by_cases g : w = text "block"; · subst g; decide
   by_cases u : w = text "unblock"; · subst u; decide
-  simp [words', List.lookup, beq_eq_false_iff_ne.2 a, beq_eq_false_iff_ne.2 b, beq_eq_false_iff_ne.2 c, beq_eq_false_iff_ne.2 d, beq_eq_false_iff_ne.2 e, beq_eq_false_iff_ne.2 f, beq_eq_false_iff_ne.2 g, beq_eq_false_iff_ne.2 u, a, b, c, d, e, f, g, u]
+  by_cases v : w = text "ascii"; · subst v; decide
+  by_cases y : w = text "ebcdic"; · subst y; decide
+  by_cases z : w = text "ibm"; · subst z; decide
+  simp [words', List.lookup, beq_eq_false_iff_ne.2 v, beq_eq_false_iff_ne.2 y, beq_eq_false_iff_ne.2 z, v, y, z, beq_eq_false_iff_ne.2 a, beq_eq_false_iff_ne.2 b, beq_eq_false_iff_ne.2 c, beq_eq_false_iff_ne.2 d, beq_eq_false_iff_ne.2 e, beq_eq_false_iff_ne.2 f, beq_eq_false_iff_ne.2 g, beq_eq_false_iff_ne.2 u, a, b, c, d, e, f, g, u]
 theorem flags_eq (l : List UInt8) : ∀ (n : Nat) (x : List UInt8) (i j k f : UInt64) (cur : List UInt8), 0 ∉ l → Seg x k i cur → Seg x i j l → rd x j = 0 → l.length < n →
     flags n x i k f = (cells (· == 44) cur l).foldl (fun f w => f ||| bitOf' w) f := by
   induction l with
@@ -464,12 +503,21 @@ theorem byteOf_eq {x i j l} (h : Seg x i j l) (k : UInt64) (p : UInt8) (n : Nat)
       rw [← this]; simp [ik]
     rw [this, List.getD_eq_getElem?_getD, List.getElem?_append_left q, List.getElem?_eq_getElem q]; rfl
   · rw [if_neg (by rw [lt64, s]; exact q), List.getD_eq_getElem?_getD, List.getElem?_append_right (by omega), List.getElem?_replicate, if_pos (by omega)]; rfl
-theorem conv_eq (c : Conv) (f : UInt64) (h1 : (f &&& 1 != 0) = c.lcase) (h2 : (f &&& 2 != 0) = c.ucase) (b : UInt8) : conv f b.toUInt64 = (c.byte b).toUInt64 := by
+theorem ebc_byte : ∀ b : UInt8, ebcOf b.toUInt64 = (toEbcdic b).toUInt64 := allBytes (by decide +kernel)
+theorem asc_byte : ∀ b : UInt8, ascOf b.toUInt64 = (fromEbcdic b).toUInt64 := allBytes (by decide +kernel)
+theorem ibm_byte : ∀ b : UInt8, ibmOf b.toUInt64 = (toIbm b).toUInt64 := allBytes (by decide +kernel)
+theorem out_eq (c : Conv) (f : UInt64) (h1 : (f &&& 1024 != 0) = c.ibm) (h2 : (f &&& 512 != 0) = c.ebcdic) (b : UInt8) : outOf f b.toUInt64 = (c.out b).toUInt64 := by
+  rw [outOf, h1, h2, Conv.out, ibm_byte, ebc_byte]; cases c.ibm <;> cases c.ebcdic <;> rfl
+theorem conv_eq (c : Conv) (f : UInt64) (h1 : (f &&& 1 != 0) = c.lcase) (h2 : (f &&& 2 != 0) = c.ucase) (ha : (f &&& 256 != 0) = c.ascii) (b : UInt8) : conv f b.toUInt64 = (c.byte b).toUInt64 := by
   have k : ∀ (l u : Bool) (b : UInt8), (if l && decide ((65 : UInt64) ≤ b.toUInt64) && decide (b.toUInt64 ≤ 90) then b.toUInt64 + 32 else if u && decide ((97 : UInt64) ≤ b.toUInt64) && decide (b.toUInt64 ≤ 122) then b.toUInt64 - 32 else b.toUInt64)
       = (if l = true ∧ 65 ≤ b ∧ b ≤ 90 then b + 32 else if u = true ∧ 97 ≤ b ∧ b ≤ 122 then b - 32 else b).toUInt64 := by
     intro l u; cases l <;> cases u <;> exact allBytes (by decide)
-  rw [conv, h1, h2, Conv.byte]; exact k _ _ b
-theorem piece_eq (c : Conv) (f : UInt64) (h1 : (f &&& 1 != 0) = c.lcase) (h2 : (f &&& 2 != 0) = c.ucase) (h4 : (f &&& 4 != 0) = c.swab)
+  have e : (if (f &&& 256 != 0) = true then ascOf b.toUInt64 else b.toUInt64) = (if c.ascii then fromEbcdic b else b).toUInt64 := by
+    rw [ha]; cases c.ascii
+    · rfl
+    · exact asc_byte b
+  simp only [conv, e, h1, h2, Conv.byte]; exact k _ _ _
+theorem piece_eq (c : Conv) (f : UInt64) (h1 : (f &&& 1 != 0) = c.lcase) (h2 : (f &&& 2 != 0) = c.ucase) (h4 : (f &&& 4 != 0) = c.swab) (ha : (f &&& 256 != 0) = c.ascii)
     {x i j blk} (h : Seg x i j blk) (p : UInt8) (r : Nat) (l : UInt64) (hl : l.toNat = blk.length + r) (hb : l.toNat ≤ 16777216) :
     ∀ (n : Nat) (k : UInt64) (o t : List UInt8), t = (blk ++ List.replicate r p).drop k.toNat → t.length ≤ n → k.toNat ≤ l.toNat →
       piece n x i j k l p.toUInt64 f o = o ++ (if c.swab then swapPairs t else t).map c.byte := by
@@ -477,7 +525,7 @@ theorem piece_eq (c : Conv) (f : UInt64) (h1 : (f &&& 1 != 0) = c.lcase) (h2 : (
   have nil : (if c.swab then swapPairs [] else []).map c.byte = [] := by cases c.swab <;> rfl
   have byt : ∀ k : UInt64, ∀ hk : k.toNat < l.toNat, conv f (byteOf x i j k p.toUInt64) = (c.byte ((blk ++ List.replicate r p)[k.toNat]'(by omega))).toUInt64 := by
     intro k hk
-    rw [byteOf_eq h k p r (by omega), conv_eq c f h1 h2, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega)]; rfl
+    rw [byteOf_eq h k p r (by omega), conv_eq c f h1 h2 ha, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega)]; rfl
   intro n; induction n with
   | zero =>
     intro k o t _ hn _
@@ -527,7 +575,7 @@ theorem chunks_more (n : Nat) (l : List UInt8) (h : l ≠ []) (hn : 0 < n) : chu
   rw [chunks, dif_neg]; rintro (e | e)
   · exact h e
   · omega
-theorem blocks_eq (c : Conv) (f : UInt64) (h1 : (f &&& 1 != 0) = c.lcase) (h2 : (f &&& 2 != 0) = c.ucase) (h4 : (f &&& 4 != 0) = c.swab) (h8 : (f &&& 8 != 0) = c.sync)
+theorem blocks_eq (c : Conv) (f : UInt64) (h1 : (f &&& 1 != 0) = c.lcase) (h2 : (f &&& 2 != 0) = c.ucase) (h4 : (f &&& 4 != 0) = c.swab) (h8 : (f &&& 8 != 0) = c.sync) (ha : (f &&& 256 != 0) = c.ascii)
     (h192 : (f &&& 192 != 0) = (c.block || c.unblock)) (b : UInt64) (hb : 1 ≤ b.toNat ∧ b.toNat ≤ 16777216) : ∀ (n : Nat) (x : List UInt8) (i e k : UInt64) (l o : List UInt8), Seg x i e l → l.length ≤ n →
     blocks n x i e b k f o = o ++ ((chunks b.toNat l).take k.toNat).flatMap (oneBlock c b.toNat) := by
   intro n; induction n with
@@ -562,7 +610,7 @@ theorem blocks_eq (c : Conv) (f : UInt64) (h1 : (f &&& 1 != 0) = c.lcase) (h2 : 
       rw [h192]; cases c.block <;> cases c.unblock <;> rfl
     have ll : (if f &&& 8 != 0 then b else j - i).toNat = (l.take b.toNat).length + (if c.sync then b.toNat - (l.take b.toNat).length else 0) := by
       rw [sy]; cases c.sync <;> simp only [Bool.false_eq_true, if_false, if_true] <;> omega
-    rw [pad, piece_eq c f h1 h2 h4 j1 _ (if c.sync then b.toNat - (l.take b.toNat).length else 0) _ ll (by rw [ll]; split <;> omega) 16777216 0 o _ rfl (by simp; split <;> omega) (by simp)]
+    rw [pad, piece_eq c f h1 h2 h4 ha j1 _ (if c.sync then b.toNat - (l.take b.toNat).length else 0) _ ll (by rw [ll]; split <;> omega) 16777216 0 o _ rfl (by simp; split <;> omega) (by simp)]
     have k1 : (k - 1).toNat = k.toNat - 1 := (pred_nat k z).1
     rw [ih x j e (k - 1) (l.drop b.toNat) _ j2 (by simp; omega), k1, chunks_more b.toNat l l0 (by omega)]
     conv => rhs; rw [show k.toNat = (k.toNat - 1) + 1 by omega, List.take_succ_cons, List.flatMap_cons]
@@ -573,16 +621,17 @@ theorem blocks_eq (c : Conv) (f : UInt64) (h1 : (f &&& 1 != 0) = c.lcase) (h2 : 
     rw [one, List.append_assoc]
 theorem fill_zeros (x : List UInt8) (k b : UInt64) (o : List UInt8) (h : k.toNat ≤ 16777216) : fill 16777216 x k b o = o ++ List.replicate k.toNat b.toUInt8 := fill_eq 16777216 x b k o h
 /-! ## block and unblock -/
-theorem block_eq (x y : List UInt8) (hy : y.length < 2 ^ 39) (w : UInt64) (hw : w.toNat ≤ 16777216) : ∀ (t : List UInt8) (n : Nat) (i k : UInt64) (cur o : List UInt8), y.drop i.toNat = t → i.toNat ≤ y.length → t.length < n → k.toNat = cur.length → cur.length ≤ i.toNat →
-    toBlocks n x y i w k (o ++ cur.take w.toNat) = o ++ (linesOf cur t).flatMap fun l => l.take w.toNat ++ List.replicate (w.toNat - l.length) 32 := by
+theorem block_eq (x y : List UInt8) (hy : y.length < 2 ^ 39) (w : UInt64) (hw : w.toNat ≤ 16777216) (f : UInt64) (g : UInt8 → UInt8) (hg : ∀ b : UInt8, outOf f b.toUInt64 = (g b).toUInt64) : ∀ (t : List UInt8) (n : Nat) (i k : UInt64) (cur o : List UInt8), y.drop i.toNat = t → i.toNat ≤ y.length → t.length < n → k.toNat = cur.length → cur.length ≤ i.toNat →
+    toBlocks n x y i w k f (o ++ (cur.take w.toNat).map g) = o ++ ((linesOf cur t).flatMap fun l => l.take w.toNat ++ List.replicate (w.toNat - l.length) 32).map g := by
   have ly : (len y).toNat = y.length := len_nat y (by omega)
-  have padding : ∀ (k : UInt64) (cur : List UInt8), k.toNat = cur.length → ∀ o, fill 16777216 x (if k < w then w - k else 0) 32 (o ++ cur.take w.toNat) = o ++ (cur.take w.toNat ++ List.replicate (w.toNat - cur.length) 32) := by
+  have blank : outOf f 32 = (g 32).toUInt64 := hg 32
+  have padding : ∀ (k : UInt64) (cur : List UInt8), k.toNat = cur.length → ∀ o, fill 16777216 x (if k < w then w - k else 0) (outOf f 32) (o ++ (cur.take w.toNat).map g) = o ++ (cur.take w.toNat ++ List.replicate (w.toNat - cur.length) 32).map g := by
     intro k cur hk o
     have e : (if k < w then w - k else 0 : UInt64).toNat = w.toNat - cur.length := by
       split <;> rename_i z <;> rw [lt64] at z
       · rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.2 (by omega)), hk]
       · simp; omega
-    rw [fill_zeros _ _ _ _ (by omega), e, List.append_assoc]; rfl
+    rw [fill_zeros _ _ _ _ (by omega), e, blank, List.append_assoc, List.map_append, List.map_replicate]; simp
   intro t
   induction t with
   | nil =>
@@ -611,14 +660,14 @@ theorem block_eq (x y : List UInt8) (hy : y.length < 2 ^ 39) (w : UInt64) (hw : 
     simp only [decide_eq_true_eq]
     by_cases q : b = 10
     · rw [if_pos q, if_pos q, padding k cur hk, List.flatMap_cons]
-      have := ih n (i + 1) 0 [] (o ++ (cur.take w.toNat ++ List.replicate (w.toNat - cur.length) 32)) d.2 (by omega) (by omega) rfl (by simp)
-      simp only [List.take_nil, List.append_nil] at this
-      rw [this, List.append_assoc]
+      have := ih n (i + 1) 0 [] (o ++ (cur.take w.toNat ++ List.replicate (w.toNat - cur.length) 32).map g) d.2 (by omega) (by omega) rfl (by simp)
+      simp only [List.take_nil, List.map_nil, List.append_nil] at this
+      rw [this]; simp only [List.map_append, List.append_assoc]
     · rw [if_neg q, if_neg q]
       have k1 : (k + 1).toNat = (cur ++ [b]).length := by rw [num_succ k (by omega), hk]; simp
-      have step : (if k < w then put (o ++ cur.take w.toNat) (rd y i) else o ++ cur.take w.toNat) = o ++ (cur ++ [b]).take w.toNat := by
+      have step : (if k < w then put (o ++ (cur.take w.toNat).map g) (outOf f (rd y i)) else o ++ (cur.take w.toNat).map g) = o ++ ((cur ++ [b]).take w.toNat).map g := by
         by_cases z : k < w
-        · rw [if_pos z, r]; rw [lt64, hk] at z
+        · rw [if_pos z, r, hg b]; rw [lt64, hk] at z
           rw [List.take_of_length_le (Nat.le_of_lt z), List.take_of_length_le (show (cur ++ [b]).length ≤ w.toNat by simp; omega)]; simp [put]
         · rw [if_neg z]; rw [lt64, hk] at z
           rw [List.take_append_of_le_length (by omega)]
@@ -703,7 +752,8 @@ theorem any_one (W : List (List UInt8)) (n : List UInt8) (p : List UInt8 → Boo
 /-- the facts about the bit of one word -/
 theorem bit_of (w : List UInt8) : (bitOf' w &&& 1 != 0) = decide (w = text "lcase") ∧ (bitOf' w &&& 2 != 0) = decide (w = text "ucase") ∧ (bitOf' w &&& 4 != 0) = decide (w = text "swab") ∧
     (bitOf' w &&& 8 != 0) = decide (w = text "sync") ∧ (bitOf' w &&& 64 != 0) = decide (w = text "block") ∧ (bitOf' w &&& 128 != 0) = decide (w = text "unblock") ∧
-    (bitOf' w &&& 256 != 0) = !(words'.lookup w).isSome ∧ (bitOf' w).toNat < 512 := by
+    (bitOf' w &&& 2048 != 0) = !(words'.lookup w).isSome ∧ (bitOf' w).toNat < 4096 ∧
+    (bitOf' w &&& 256 != 0) = decide (w = text "ascii") ∧ (bitOf' w &&& 512 != 0) = decide (w = text "ebcdic") ∧ (bitOf' w &&& 1024 != 0) = decide (w = text "ibm") := by
   unfold bitOf'
   by_cases a : w = text "lcase"; · subst a; decide
   by_cases b : w = text "ucase"; · subst b; decide
@@ -713,9 +763,12 @@ theorem bit_of (w : List UInt8) : (bitOf' w &&& 1 != 0) = decide (w = text "lcas
   by_cases f : w = text "notrunc"; · subst f; decide
   by_cases g : w = text "block"; · subst g; decide
   by_cases u : w = text "unblock"; · subst u; decide
+  by_cases v : w = text "ascii"; · subst v; decide
+  by_cases y : w = text "ebcdic"; · subst y; decide
+  by_cases z : w = text "ibm"; · subst z; decide
   have none_ : words'.lookup w = none := by
-    simp [words', List.lookup, beq_eq_false_iff_ne.2 a, beq_eq_false_iff_ne.2 b, beq_eq_false_iff_ne.2 c, beq_eq_false_iff_ne.2 d, beq_eq_false_iff_ne.2 e, beq_eq_false_iff_ne.2 f, beq_eq_false_iff_ne.2 g, beq_eq_false_iff_ne.2 u]
-  simp only [none_, Option.getD_none, a, b, c, d, g, u, decide_false]
+    simp [words', List.lookup, beq_eq_false_iff_ne.2 v, beq_eq_false_iff_ne.2 y, beq_eq_false_iff_ne.2 z, beq_eq_false_iff_ne.2 a, beq_eq_false_iff_ne.2 b, beq_eq_false_iff_ne.2 c, beq_eq_false_iff_ne.2 d, beq_eq_false_iff_ne.2 e, beq_eq_false_iff_ne.2 f, beq_eq_false_iff_ne.2 g, beq_eq_false_iff_ne.2 u]
+  simp only [none_, Option.getD_none, a, b, c, d, g, u, v, y, z, decide_false]
   decide
 theorem and_bit (n k : Nat) : n &&& 2 ^ k = if n.testBit k then 2 ^ k else 0 := by
   refine Nat.eq_of_testBit_eq fun i => ?_
@@ -745,45 +798,74 @@ theorem two_bits (f : UInt64) (i j : Nat) (hi : i < 64) (hj : j < 64) (m a b : U
     by_cases q : j = k
     · subst q; simp [y]
     simp [p, q]
-theorem words_bits (W : List (List UInt8)) : let f := W.foldl (fun f w => f ||| bitOf' w) 0
+/-- the bits that `implied` sets -/
+theorem implied_bit (f m : UInt64) : (implied f &&& m != 0) = (f &&& m != 0 || (f &&& 256 != 0 && (128 : UInt64) &&& m != 0) || (f &&& 1536 != 0 && (64 : UInt64) &&& m != 0)) := by
+  rw [implied, or_bit, or_bit]
+  cases (f &&& 256 != 0) <;> cases (f &&& 1536 != 0) <;> simp
+theorem words_bits (W : List (List UInt8)) : let f := implied (W.foldl (fun f w => f ||| bitOf' w) 0)
     (f &&& 1 != 0) = (convOf W).lcase ∧ (f &&& 2 != 0) = (convOf W).ucase ∧ (f &&& 4 != 0) = (convOf W).swab ∧ (f &&& 8 != 0) = (convOf W).sync ∧
     (f &&& 64 != 0) = (convOf W).block ∧ (f &&& 128 != 0) = (convOf W).unblock ∧ (f &&& 192 != 0) = ((convOf W).block || (convOf W).unblock) ∧
-    decide (255 < f) = !W.all (fun v => (words'.lookup v).isSome) ∧ (f &&& 3 == 3) = ((convOf W).lcase && (convOf W).ucase) ∧ (f &&& 192 == 192) = ((convOf W).block && (convOf W).unblock) := by
+    decide (2047 < f) = !W.all (fun v => (words'.lookup v).isSome) ∧ (f &&& 3 == 3) = ((convOf W).lcase && (convOf W).ucase) ∧ (f &&& 192 == 192) = ((convOf W).block && (convOf W).unblock) ∧
+    (f &&& 1536 == 1536) = ((convOf W).ebcdic && (convOf W).ibm) ∧ (f &&& 256 != 0) = (convOf W).ascii ∧ (f &&& 512 != 0) = (convOf W).ebcdic ∧ (f &&& 1024 != 0) = (convOf W).ibm := by
   intro f
-  have one : ∀ (m : UInt64) (n : List UInt8), (∀ w, (bitOf' w &&& m != 0) = decide (w = n)) → (f &&& m != 0) = W.contains n := by
+  obtain ⟨g, hg⟩ : ∃ g, g = W.foldl (fun f w => f ||| bitOf' w) 0 := ⟨_, rfl⟩
+  have fg : f = implied g := by rw [hg]
+  have one : ∀ (m : UInt64) (n : List UInt8), (∀ w, (bitOf' w &&& m != 0) = decide (w = n)) → (g &&& m != 0) = W.contains n := by
     intro m n h
-    show ((W.foldl (fun f w => f ||| bitOf' w) 0) &&& m != 0) = _
-    rw [fold_bit, UInt64.zero_and, any_one W n _ h]; rfl
-  have f1 : (f &&& 1 != 0) = (convOf W).lcase := one 1 _ fun w => (bit_of w).1
-  have f2 : (f &&& 2 != 0) = (convOf W).ucase := one 2 _ fun w => (bit_of w).2.1
-  have f4 : (f &&& 4 != 0) = (convOf W).swab := one 4 _ fun w => (bit_of w).2.2.1
-  have f8 : (f &&& 8 != 0) = (convOf W).sync := one 8 _ fun w => (bit_of w).2.2.2.1
-  have f64 : (f &&& 64 != 0) = (convOf W).block := one 64 _ fun w => (bit_of w).2.2.2.2.1
-  have f128 : (f &&& 128 != 0) = (convOf W).unblock := one 128 _ fun w => (bit_of w).2.2.2.2.2.1
-  have small : f.toNat < 2 ^ 9 := by
-    have : ∀ (l : List (List UInt8)) (g : UInt64), g.toNat < 2 ^ 9 → (l.foldl (fun f w => f ||| bitOf' w) g).toNat < 2 ^ 9 := by
+    rw [hg, fold_bit, UInt64.zero_and, any_one W n _ h]; rfl
+  have g1 := one 1 _ fun w => (bit_of w).1
+  have g2 := one 2 _ fun w => (bit_of w).2.1
+  have g4 := one 4 _ fun w => (bit_of w).2.2.1
+  have g8 := one 8 _ fun w => (bit_of w).2.2.2.1
+  have g64 := one 64 _ fun w => (bit_of w).2.2.2.2.1
+  have g128 := one 128 _ fun w => (bit_of w).2.2.2.2.2.1
+  have g256 := one 256 _ fun w => (bit_of w).2.2.2.2.2.2.2.2.1
+  have g512 := one 512 _ fun w => (bit_of w).2.2.2.2.2.2.2.2.2.1
+  have g1024 := one 1024 _ fun w => (bit_of w).2.2.2.2.2.2.2.2.2.2
+  have g1536 : (g &&& 1536 != 0) = (W.contains (text "ebcdic") || W.contains (text "ibm")) := by
+    rw [show (1536 : UInt64) = 512 ||| 1024 from rfl, ← g512, ← g1024, UInt64.and_comm, or_bit, UInt64.and_comm, UInt64.and_comm 1024]
+  have bit : ∀ m : UInt64, (f &&& m != 0) = (g &&& m != 0 || (W.contains (text "ascii") && (128 : UInt64) &&& m != 0) || ((W.contains (text "ebcdic") || W.contains (text "ibm")) && (64 : UInt64) &&& m != 0)) := fun m => by
+    rw [fg, implied_bit, g256, g1536]
+  have keep : ∀ (m : UInt64), ((128 : UInt64) &&& m != 0) = false → ((64 : UInt64) &&& m != 0) = false → (f &&& m != 0) = (g &&& m != 0) := fun m a b => by
+    rw [bit, a, b]; simp
+  have f1 : (f &&& 1 != 0) = (convOf W).lcase := by rw [keep 1 (by decide) (by decide), g1]; rfl
+  have f2 : (f &&& 2 != 0) = (convOf W).ucase := by rw [keep 2 (by decide) (by decide), g2]; rfl
+  have f4 : (f &&& 4 != 0) = (convOf W).swab := by rw [keep 4 (by decide) (by decide), g4]; rfl
+  have f8 : (f &&& 8 != 0) = (convOf W).sync := by rw [keep 8 (by decide) (by decide), g8]; rfl
+  have fa : (f &&& 256 != 0) = (convOf W).ascii := by rw [keep 256 (by decide) (by decide), g256]; rfl
+  have fe : (f &&& 512 != 0) = (convOf W).ebcdic := by rw [keep 512 (by decide) (by decide), g512]; rfl
+  have fi : (f &&& 1024 != 0) = (convOf W).ibm := by rw [keep 1024 (by decide) (by decide), g1024]; rfl
+  have f64 : (f &&& 64 != 0) = (convOf W).block := by
+    rw [bit, g64, show ((128 : UInt64) &&& 64 != 0) = false by decide, show ((64 : UInt64) &&& 64 != 0) = true by decide]; simp [convOf]
+  have f128 : (f &&& 128 != 0) = (convOf W).unblock := by
+    rw [bit, g128, show ((128 : UInt64) &&& 128 != 0) = true by decide, show ((64 : UInt64) &&& 128 != 0) = false by decide]; simp [convOf]
+  have small : g.toNat < 2 ^ 12 := by
+    have : ∀ (l : List (List UInt8)) (g : UInt64), g.toNat < 2 ^ 12 → (l.foldl (fun f w => f ||| bitOf' w) g).toNat < 2 ^ 12 := by
       intro l; induction l with
       | nil => intro g h; exact h
-      | cons w l ih => intro g h; exact ih _ (by rw [UInt64.toNat_or]; exact Nat.or_lt_two_pow h (bit_of w).2.2.2.2.2.2.2)
-    exact this W 0 (by decide)
-  have f256 : decide (255 < f) = !W.all (fun v => (words'.lookup v).isSome) := by
-    have a : (f &&& 256 != 0) = W.any (fun w => bitOf' w &&& 256 != 0) := by
-      show ((W.foldl (fun f w => f ||| bitOf' w) 0) &&& 256 != 0) = _
-      rw [fold_bit, UInt64.zero_and]; rfl
-    have b : W.any (fun w => bitOf' w &&& 256 != 0) = !W.all (fun v => (words'.lookup v).isSome) := by
+      | cons w l ih => intro g h; exact ih _ (by rw [UInt64.toNat_or]; exact Nat.or_lt_two_pow h (bit_of w).2.2.2.2.2.2.2.1)
+    rw [hg]; exact this W 0 (by decide)
+  have smallf : f.toNat < 2 ^ 12 := by
+    rw [fg, implied, UInt64.toNat_or, UInt64.toNat_or]
+    refine Nat.or_lt_two_pow (Nat.or_lt_two_pow small ?_) ?_ <;> split <;> decide
+  have f2048 : decide (2047 < f) = !W.all (fun v => (words'.lookup v).isSome) := by
+    have a : (g &&& 2048 != 0) = W.any (fun w => bitOf' w &&& 2048 != 0) := by rw [hg, fold_bit, UInt64.zero_and]; rfl
+    have b : W.any (fun w => bitOf' w &&& 2048 != 0) = !W.all (fun v => (words'.lookup v).isSome) := by
       rw [List.not_all_eq_any_not]; congr 1; funext w; exact (bit_of w).2.2.2.2.2.2.1
-    rw [← b, ← a, Bool.eq_iff_iff, decide_eq_true_eq, lt64, bne_iff_ne, ne_eq, ← UInt64.toNat_inj, UInt64.toNat_and,
-      show (255 : UInt64).toNat = 255 from rfl, show (256 : UInt64).toNat = 2 ^ 8 from rfl, show (0 : UInt64).toNat = 0 from rfl, and_bit]
-    have t : f.toNat.testBit 8 = decide (255 < f.toNat) := by
+    rw [← b, ← a, ← keep 2048 (by decide) (by decide), Bool.eq_iff_iff, decide_eq_true_eq, lt64, bne_iff_ne, ne_eq, ← UInt64.toNat_inj, UInt64.toNat_and,
+      show (2047 : UInt64).toNat = 2047 from rfl, show (2048 : UInt64).toNat = 2 ^ 11 from rfl, show (0 : UInt64).toNat = 0 from rfl, and_bit]
+    have t : f.toNat.testBit 11 = decide (2047 < f.toNat) := by
       rw [Nat.testBit_eq_decide_div_mod_eq, decide_eq_decide]; omega
-    rw [t]; by_cases q : 255 < f.toNat <;> simp [q]
+    rw [t]; by_cases q : 2047 < f.toNat <;> simp [q]
   have f192 : (f &&& 192 != 0) = ((convOf W).block || (convOf W).unblock) := by
     rw [show (192 : UInt64) = 64 ||| 128 from rfl, ← f64, ← f128, UInt64.and_comm, or_bit, UInt64.and_comm, UInt64.and_comm 128]
   have f3 : (f &&& 3 == 3) = ((convOf W).lcase && (convOf W).ucase) := by
     rw [← f1, ← f2]; exact two_bits f 0 1 (by decide) (by decide) 3 1 2 (by decide) rfl rfl (by decide)
   have f192b : (f &&& 192 == 192) = ((convOf W).block && (convOf W).unblock) := by
     rw [← f64, ← f128]; exact two_bits f 6 7 (by decide) (by decide) 192 64 128 (by decide) rfl rfl (by decide)
-  exact ⟨f1, f2, f4, f8, f64, f128, f192, f256, f3, f192b⟩
+  have f1536 : (f &&& 1536 == 1536) = ((convOf W).ebcdic && (convOf W).ibm) := by
+    rw [← fe, ← fi]; exact two_bits f 9 10 (by decide) (by decide) 1536 512 1024 (by decide) rfl rfl (by decide)
+  exact ⟨f1, f2, f4, f8, f64, f128, f192, f2048, f3, f192b, f1536, fa, fe, fi⟩
 theorem swap_len : ∀ l : List UInt8, (swapPairs l).length = l.length
   | [] => rfl
   | [_] => rfl
@@ -1148,19 +1230,21 @@ theorem dd_correct : ∀ args fs inp, Fine args fs inp → fs.length = 0 →
                         unfold len'; omega)
                   simp only [hf]
                   have bits := words_bits W
-                  generalize W.foldl (fun f w => f ||| bitOf' w) 0 = f at bits ⊢
-                  obtain ⟨f1, f2, f4, f8, f64, f128, f192, f256, f3, f192b⟩ := bits
-                  have cond3 : (decide (255 < f) || f &&& 3 == 3 || f &&& 192 == 192 || f &&& 192 != 0 && cb == 0) = true ↔
-                      ¬ (W.all (fun v => (words'.lookup v).isSome) = true ∧ ¬ ((convOf W).lcase ∧ (convOf W).ucase) ∧ ¬ ((convOf W).block ∧ (convOf W).unblock) ∧ (((convOf W).block ∨ (convOf W).unblock) → cbn ≠ 0)) := by
+                  generalize implied (W.foldl (fun f w => f ||| bitOf' w) 0) = f at bits ⊢
+                  obtain ⟨f1, f2, f4, f8, f64, f128, f192, f256, f3, f192b, f1536, fa, fe, fi⟩ := bits
+                  have cond3 : (decide (2047 < f) || f &&& 3 == 3 || f &&& 192 == 192 || f &&& 1536 == 1536 || f &&& 192 != 0 && cb == 0) = true ↔
+                      ¬ (W.all (fun v => (words'.lookup v).isSome) = true ∧ ¬ ((convOf W).lcase ∧ (convOf W).ucase) ∧ ¬ ((convOf W).block ∧ (convOf W).unblock) ∧ ¬ ((convOf W).ebcdic ∧ (convOf W).ibm) ∧ (((convOf W).block ∨ (convOf W).unblock) → cbn ≠ 0)) := by
                     have z : (cb == 0) = decide (cbn = 0) := by rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq, zz, cbe]
-                    rw [f256, f3, f192b, f192, z]
+                    rw [f256, f3, f192b, f1536, f192, z]
                     simp only [Bool.or_eq_true, Bool.and_eq_true, Bool.not_eq_true', decide_eq_true_eq]
                     generalize (convOf W).lcase = l
                     generalize (convOf W).ucase = u
                     generalize (convOf W).block = bl
                     generalize (convOf W).unblock = ub
+                    generalize (convOf W).ebcdic = eb
+                    generalize (convOf W).ibm = ib'
                     generalize W.all (fun v => (words'.lookup v).isSome) = al
-                    cases al <;> cases l <;> cases u <;> cases bl <;> cases ub <;> simp
+                    cases al <;> cases l <;> cases u <;> cases bl <;> cases ub <;> cases eb <;> cases ib' <;> simp
                   have c1 : (!as.all known || ib == 0 || decide (16777216 < ib) || ob == 0 || decide (16777216 < ob) || b == 0 || decide (16777216 < b) || w == 0 || decide (16777216 < w)) = !as.all known := by
                     have n : ∀ r : UInt64, 1 ≤ r.toNat → r.toNat ≤ 16777216 → (r == 0) = false ∧ decide (16777216 < r) = false := by
                       intro r a b
@@ -1178,13 +1262,13 @@ theorem dd_correct : ∀ args fs inp, Fine args fs inp → fs.length = 0 →
                   case neg =>
                     rw [if_pos (by simpa using kn), if_neg (fun q => kn q.1)]; exact wrong
                   rw [if_neg (by simpa using kn)]
-                  by_cases good : W.all (fun v => (words'.lookup v).isSome) = true ∧ ¬ ((convOf W).lcase ∧ (convOf W).ucase) ∧ ¬ ((convOf W).block ∧ (convOf W).unblock) ∧ (((convOf W).block ∨ (convOf W).unblock) → cbn ≠ 0)
+                  by_cases good : W.all (fun v => (words'.lookup v).isSome) = true ∧ ¬ ((convOf W).lcase ∧ (convOf W).ucase) ∧ ¬ ((convOf W).block ∧ (convOf W).unblock) ∧ ¬ ((convOf W).ebcdic ∧ (convOf W).ibm) ∧ (((convOf W).block ∨ (convOf W).unblock) → cbn ≠ 0)
                   case neg =>
                     rw [if_pos good, if_neg (fun q => good q.2.2.2.2.2.2.2.2.2.2.2)]; exact wrong
                   rw [if_neg (fun q => q good)]
                   have sc : as.all known = true ∧ 1 ≤ ibn ∧ ibn ≤ limit ∧ 1 ≤ obn ∧ obn ≤ limit ∧ 1 ≤ ibs ∧ ibs ≤ limit ∧ 1 ≤ obs ∧ obs ≤ limit ∧ cbn ≤ limit ∧ sen * obs ≤ limit ∧
-                      W.all (fun v => (words'.lookup v).isSome) = true ∧ ¬ ((convOf W).lcase = true ∧ (convOf W).ucase = true) ∧ ¬ ((convOf W).block = true ∧ (convOf W).unblock = true) ∧ (((convOf W).block = true ∨ (convOf W).unblock = true) → cbn ≠ 0) :=
-                    ⟨kn, ibr.1, ibr.2, obr.1, obr.2, ir.1, ir.2, orr.1, orr.2, cbr, sr, good.1, good.2.1, good.2.2.1, good.2.2.2⟩
+                      W.all (fun v => (words'.lookup v).isSome) = true ∧ ¬ ((convOf W).lcase = true ∧ (convOf W).ucase = true) ∧ ¬ ((convOf W).block = true ∧ (convOf W).unblock = true) ∧ ¬ ((convOf W).ebcdic = true ∧ (convOf W).ibm = true) ∧ (((convOf W).block = true ∨ (convOf W).unblock = true) → cbn ≠ 0) :=
+                    ⟨kn, ibr.1, ibr.2, obr.1, obr.2, ir.1, ir.2, orr.1, orr.2, cbr, sr, good.1, good.2.1, good.2.2.1, good.2.2.2.1, good.2.2.2.2⟩
                   simp only [if_pos sc]
                   -- what is skipped
                   have hx := hi.1
@@ -1243,7 +1327,7 @@ theorem dd_correct : ∀ args fs inp, Fine args fs inp → fs.length = 0 →
                     · rw [List.take_of_length_le (by omega), List.take_of_length_le (by omega)]
                   have eq1 : ∀ o, blocks (len' x) x i0 (len x) b co f o = o ++ ((chunks ibs data).take con).flatMap (oneBlock (convOf W) ibs) := by
                     intro o
-                    have := blocks_eq (convOf W) f f1 f2 f4 f8 f192 b (by omega) (len' x) x i0 (len x) co data o skipped skipped.fuel
+                    have := blocks_eq (convOf W) f f1 f2 f4 f8 fa f192 b (by omega) (len' x) x i0 (len x) co data o skipped skipped.fuel
                     rw [be, take_all] at this; exact this
                   have ys : (((chunks ibs data).take con).flatMap (oneBlock (convOf W) ibs)).length < 2 ^ 33 := by
                     have := (chunks_len ibs ir.1 data).2 (convOf W) con; omega
@@ -1267,8 +1351,8 @@ theorem dd_correct : ∀ args fs inp, Fine args fs inp → fs.length = 0 →
                   cases bl : (convOf W).block with
                   | true =>
                     simp only [reduceCtorEq, false_and, if_false, if_true]
-                    have e1 := block_eq x y yl cb (by omega) y 1099511627776 0 0 [] (List.replicate (sen * obs) 0) (by simp) (by simp) (by omega) rfl (by simp)
-                    simp only [List.take_nil, List.append_nil] at e1
+                    have e1 := block_eq x y yl cb (by omega) f (convOf W).out (out_eq (convOf W) f fi fe) y 1099511627776 0 0 [] (List.replicate (sen * obs) 0) (by simp) (by simp) (by omega) rfl (by simp)
+                    simp only [List.take_nil, List.map_nil, List.append_nil] at e1
                     have e2 := cut_eq x y yl cb y 1099511627776 0 0 0 (by simp) (by simp) (by omega) (by simp) (by simp)
                     simp only [UInt64.toNat_zero, Nat.zero_add] at e2
                     have bl' : (blocked cb.toNat y).length < 2 ^ 62 := by
@@ -1279,8 +1363,8 @@ theorem dd_correct : ∀ args fs inp, Fine args fs inp → fs.length = 0 →
                       · rw [List.length_map]
                         have := Nat.mul_le_mul (show (linesOf [] y).length ≤ 2 ^ 34 from Nat.le_trans (lines_count y []) (by simp; omega)) (show cb.toNat ≤ 2 ^ 24 by omega)
                         omega
-                    have e1' : toBlocks 1099511627776 x y 0 cb 0 (List.replicate (sen * obs) 0) = List.replicate (sen * obs) 0 ++ blocked cb.toNat y := e1
-                    rw [e1', finish _ _ bl', e2, cbe]
+                    have e1' : toBlocks 1099511627776 x y 0 cb 0 f (List.replicate (sen * obs) 0) = List.replicate (sen * obs) 0 ++ (blocked cb.toNat y).map (convOf W).out := e1
+                    rw [e1', finish _ _ (by rw [List.length_map]; exact bl'), e2, cbe, List.length_map]
                   | false =>
                     cases ub : (convOf W).unblock with
                     | false =>
@@ -1289,7 +1373,7 @@ theorem dd_correct : ∀ args fs inp, Fine args fs inp → fs.length = 0 →
                       rfl
                     | true =>
                       simp only [reduceCtorEq, and_false, Bool.false_eq_true, if_false, if_true]
-                      have c1' : 1 ≤ cbn := Nat.pos_of_ne_zero (good.2.2.2 (.inr ub))
+                      have c1' : 1 ≤ cbn := Nat.pos_of_ne_zero (good.2.2.2.2 (.inr ub))
                       have c1'' : 1 ≤ cb.toNat := by omega
                       have e1 := unblock_eq x y yl cb (by omega) y 1099511627776 0 0 0 [] (List.replicate (sen * obs) 0) (by simp) (by simp) (by omega) rfl (by simp; omega) rfl
                       simp only [trim, List.reverse_nil, List.dropWhile_nil, List.append_nil, List.nil_append] at e1

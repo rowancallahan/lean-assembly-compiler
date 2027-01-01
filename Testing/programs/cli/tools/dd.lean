@@ -1,8 +1,8 @@
 -- dd [bs=N|ibs=N|obs=N] [cbs=N] [skip=N] [seek=N] [count=N] [conv=WORD,..] < FILE: stdin in input blocks of ibs (512) bytes, without
--- the first skip and at most count of them; conv: lcase ucase swab sync block unblock noerror notrunc; seek: obs * seek zero
+-- the first skip and at most count of them; conv: lcase ucase swab sync block unblock ascii ebcdic ibm noerror notrunc; seek: obs * seek zero
 -- bytes first. N: numbers with k or b behind, and products with x. iflags=fullblock is taken. No files. At the end stderr
 -- has the whole and partial blocks read and written, and with conv=block the number of lines that were cut.
--- lib: Text Args Lit Skip Print
+-- lib: Text Args Lit Skip Print Codes
 -- stdin: yes
 -- args: count
 -- status: both
@@ -19,7 +19,7 @@ def strange : Nat → List UInt8 → UInt64 → UInt64 → UInt64
     if lit 8 x i 0x3d7362 == 1 || lit 8 x i 0x3d736269 == 1 || lit 8 x i 0x3d73626f == 1 || lit 8 x i 0x3d736263 == 1 || lit 8 x i 0x3d70696b73 == 1 || lit 8 x i 0x3d6b656573 == 1 || lit 8 x i 0x3d746e756f63 == 1 || lit 8 x i 0x3d766e6f63 == 1 || full == 1 then strange n x (argEnd (len' x) x i + 1) e else 1
 -- the bit of the conversion of w characters at i
 def word (x : List UInt8) (i w : UInt64) : UInt64 :=
-  if w == 5 && lit 8 x i 0x657361636c == 1 then 1 else if w == 5 && lit 8 x i 0x6573616375 == 1 then 2 else if w == 4 && lit 8 x i 0x62617773 == 1 then 4 else if w == 4 && lit 8 x i 0x636e7973 == 1 then 8 else if w == 7 && lit 8 x i 0x726f7272656f6e == 1 then 16 else if w == 7 && lit 8 x i 0x636e7572746f6e == 1 then 32 else if w == 5 && lit 8 x i 0x6b636f6c62 == 1 then 64 else if w == 7 && lit 8 x i 0x6b636f6c626e75 == 1 then 128 else 256
+  if w == 5 && lit 8 x i 0x657361636c == 1 then 1 else if w == 5 && lit 8 x i 0x6573616375 == 1 then 2 else if w == 4 && lit 8 x i 0x62617773 == 1 then 4 else if w == 4 && lit 8 x i 0x636e7973 == 1 then 8 else if w == 7 && lit 8 x i 0x726f7272656f6e == 1 then 16 else if w == 7 && lit 8 x i 0x636e7572746f6e == 1 then 32 else if w == 5 && lit 8 x i 0x6b636f6c62 == 1 then 64 else if w == 7 && lit 8 x i 0x6b636f6c626e75 == 1 then 128 else if w == 5 && lit 8 x i 0x6969637361 == 1 then 256 else if w == 6 && lit 8 x i 0x636964636265 == 1 then 512 else if w == 3 && lit 8 x i 0x6d6269 == 1 then 1024 else 2048
 -- the words of conv= at i, up to the end of the argument; k: where the word under work starts
 def flags : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
   | 0, x, i, k, f => f
@@ -51,7 +51,14 @@ def product : Nat → List UInt8 → UInt64 → UInt64 → UInt64
     if rd x j == 0 then b else if rd x j == 120 then product n x (j + 1) b else 9223372036854775808
 -- the number of the operand at p, or d
 def numberAt (x : List UInt8) (p d : UInt64) : UInt64 := if p == 0 then d else product (len' x) x p 1
-def conv (f b : UInt64) : UInt64 := if f &&& 1 != 0 && 65 ≤ b && b ≤ 90 then b + 32 else if f &&& 2 != 0 && 97 ≤ b && b ≤ 122 then b - 32 else b
+-- a byte that is read: conv=ascii, then the case
+def conv (f a : UInt64) : UInt64 :=
+  let b : UInt64 := if f &&& 256 != 0 then ascOf a else a
+  if f &&& 1 != 0 && 65 ≤ b && b ≤ 90 then b + 32 else if f &&& 2 != 0 && 97 ≤ b && b ≤ 122 then b - 32 else b
+-- a byte that is written by conv=block: conv=ebcdic or ibm
+def outOf (f b : UInt64) : UInt64 := if f &&& 1024 != 0 then ibmOf b else if f &&& 512 != 0 then ebcOf b else b
+-- ascii asks for unblock, ebcdic and ibm for block
+def implied (f : UInt64) : UInt64 := f ||| (if f &&& 256 != 0 then 128 else 0) ||| (if f &&& 1536 != 0 then 64 else 0)
 -- the byte k of the block i .. j - 1, filled up with p
 def byteOf (x : List UInt8) (i j k p : UInt64) : UInt64 := if k < j - i then rd x (i + k) else p
 -- append the bytes k .. l - 1 of the block, converted; with swab in pairs, the second first
@@ -72,13 +79,13 @@ def blocks : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → 
     let p : UInt64 := if f &&& 192 != 0 then 32 else 0
     blocks n x j e b (c - 1) f (piece 16777216 x i j 0 l p f o)
 -- conv=block: the lines of y, each w bytes long; k bytes of the line are there
-def toBlocks : Nat → List UInt8 → Bytes → UInt64 → UInt64 → UInt64 → List UInt8 → List UInt8
-  | 0, x, y, i, w, k, o => o
-  | n + 1, x, y, i, w, k, o =>
+def toBlocks : Nat → List UInt8 → Bytes → UInt64 → UInt64 → UInt64 → UInt64 → List UInt8 → List UInt8
+  | 0, x, y, i, w, k, f, o => o
+  | n + 1, x, y, i, w, k, f, o =>
     if i < len y then
-      (if rd y i == 10 then toBlocks n x y (i + 1) w 0 (fill 16777216 x (if k < w then w - k else 0) 32 o)
-       else toBlocks n x y (i + 1) w (k + 1) (if k < w then put o (rd y i) else o))
-    else if 0 < k then fill 16777216 x (if k < w then w - k else 0) 32 o else o
+      (if rd y i == 10 then toBlocks n x y (i + 1) w 0 f (fill 16777216 x (if k < w then w - k else 0) (outOf f 32) o)
+       else toBlocks n x y (i + 1) w (k + 1) f (if k < w then put o (outOf f (rd y i)) else o))
+    else if 0 < k then fill 16777216 x (if k < w then w - k else 0) (outOf f 32) o else o
 -- conv=unblock: y in records of w bytes; k bytes of the record are read, s blanks are held back
 def toLines : Nat → List UInt8 → Bytes → UInt64 → UInt64 → UInt64 → UInt64 → List UInt8 → List UInt8
   | 0, x, y, i, w, k, s, o => o
@@ -124,12 +131,12 @@ def m (x : List UInt8) : List UInt8 :=
   let k : UInt64 := numberAt x (valueAt (len' x) x a e 0x3d6b656573 5 0) 0
   let c : UInt64 := numberAt x (valueAt (len' x) x a e 0x3d746e756f63 6 0) 1099511627776
   let v : UInt64 := valueAt (len' x) x a e 0x3d766e6f63 5 0
-  let f : UInt64 := if v == 0 then 0 else flags (len' x) x v v 0
+  let f : UInt64 := implied (if v == 0 then 0 else flags (len' x) x v v 0)
   let b : UInt64 := numberAt x bs ib
   let w : UInt64 := numberAt x bs ob
   if strange (len' x) x a e == 1 || ib == 0 || 16777216 < ib || ob == 0 || 16777216 < ob || b == 0 || 16777216 < b || w == 0 || 16777216 < w then put (put [] 0) 1 else
   if 16777216 < cb || 1099511627776 < s || 1099511627776 < k || 1099511627776 < c || 16777216 < times k w then put (put [] 0) 1 else
-  if 255 < f || f &&& 3 == 3 || f &&& 192 == 192 || f &&& 192 != 0 && cb == 0 then put (put [] 0) 1 else
+  if 2047 < f || f &&& 3 == 3 || f &&& 192 == 192 || f &&& 1536 == 1536 || f &&& 192 != 0 && cb == 0 then put (put [] 0) 1 else
   let i : UInt64 := if len x - e < s then len x else skipBytes e (len x) (s * b)
   let j : UInt64 := if (len x - i) / b < c then len x - i else c * b
   let z : UInt64 := times k w
@@ -141,6 +148,6 @@ def m (x : List UInt8) : List UInt8 :=
   else
   let y := blocks (len' x) x i (len x) b c f []
   let t : UInt64 := if f &&& 64 != 0 then cut 1099511627776 x y 0 cb 0 0 else 0
-  let o := if f &&& 64 != 0 then toBlocks 1099511627776 x y 0 cb 0 o else toLines 1099511627776 x y 0 cb 0 0 o
+  let o := if f &&& 64 != 0 then toBlocks 1099511627776 x y 0 cb 0 f o else toLines 1099511627776 x y 0 cb 0 0 o
   let h : UInt64 := len o - z
   report x j b h w t o
