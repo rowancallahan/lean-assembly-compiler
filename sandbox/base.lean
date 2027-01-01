@@ -40,7 +40,7 @@ def poll := 14
 def boss := 15
 def wipe := 25
 def flush := 17
-def glad := 18      -- cell 3 of sys: 0, the disk did it; 2, it did not
+def glad := 18      -- cell 3 of sys: 0, the disk did it; -5, it did not
 def sad := 19
 def dead := 24
 def block := 20
@@ -102,7 +102,7 @@ def again : List Ins := [.ld 8 11 184, .ld 1 11 192, .ld 2 11 200]
 def there (l : Nat) : List Ins := [.ld 8 11 184] ++ handle ++ [.ld 1 11 (X + 8)] ++ real 2 BLOCKS ++ real 8 (V + X) ++ [.ld 0 11 (0x1000 + 152)] ++ gate l
 /-- it knows the handle no more, or names another place, or it is no whole disk but a partition (byte 6 of what the firmware says about it, UEFI 2.10, 13.9): stop -/
 def itself : List Ins := good ++ [.ld 8 11 184, .shl 8 6, .num 3 DEV, .add 3 8, .ld 0 3 40, .shl 0 8, .shr 0 56, .cmpi 0 0, .jcc unequal stop, .ld 0 3 0, .ld 1 11 X, .cmp 0 1, .jcc unequal stop]
-/-- go on only if the firmware said 0; else the answer is 2 -/
+/-- go on only if the firmware said 0; else the answer is -5 -/
 def sure : List Ins := [.cmpi 0 0, .jcc unequal sad]
 /-! ### 14: all that was written to disk a is to be on it
 The function `FlushBlocks` of a disk sends nothing in EDK2's drivers for SATA, USB and SCSI, and says that all is well (AtaBus.c, UsbMassImpl.c, ScsiDisk.c, tag edk2-stable202402); those for NVMe and virtio send it. So the order goes past these drivers, to the one below: FLUSH CACHE or FLUSH CACHE EXT for ATA (ACS-3, 7.10, 7.11), SYNCHRONIZE CACHE(10) for SCSI and USB (SBC-3, 5.18; USB Mass Storage Bulk-Only 1.0). A disk of another kind, and one that reports an error: 2. -/
@@ -156,7 +156,7 @@ def base : List Ins := List.flatten [
   [.lab load, .st 11 184 8, .st 11 192 1, .st 11 200 2, .st 11 208 9, .num 0 0, .num 3 BUF, .num 9 (BUF + 512), .lab 230, .st 3 0 0, .lea 3 3 8, .cmp 3 9, .jcc below 230], there 267, itself, again, device, [.ld 0 3 16], gate 207,
   [.st 11 192 0, .cmpi 0 0, .jcc equal 231, .ld 9 11 208, .cmpi 9 4, .jcc equal dead, .num 0 0], zeros 266 BUF (BUF + 512), [.lab 231, .num 12 BUF, .num 13 (W + 0x1320000), .num 14 512, .adr 10 232, .jmp move, .lab 232], vars, [.ld 9 11 208, .cmpi 9 4, .jcc equal loop, .ld 0 11 192], sure, [.jmp glad],
   [.lab store, .st 11 184 8, .st 11 192 1, .st 11 200 2, .num 12 (W + 0x1320000), .num 13 BUF, .num 14 512, .adr 10 208, .jmp move, .lab 208], vars, [.ld 8 11 184], handle, ask 235 1, [.cmpi 0 0, .jcc unequal 237, .ld 2 11 X], peek 236 (V + X + 64) 8, [.ld 0 11 (X + 64)], kindOf OLD sad, [.lab 237], there 268, itself, again, device, [.ld 0 3 24], gate 209, sure, [.jmp glad],
-  [.lab sad, .num 0 2, .jmp 233, .lab glad, .num 0 0, .lab 233, .num 3 (W + 0x1200018), .st 3 0 0, .jmp loop],
+  [.lab sad, .num 0 0xFFFFFFFFFFFFFFFB, .jmp 233, .lab glad, .num 0 0, .lab 233, .num 3 (W + 0x1200018), .st 3 0 0, .jmp loop],
   flushes,
   -- 5: wait for a key; 12: look for one. 0 if there is none
   [.lab key], real 2 (V + 64), real 8 (V + 96), [.num 1 1, .ld 0 11 (0x1000 + 96)], gate 210, [.lab poll], real 2 (V + 104), [.ld 1 11 72, .ld 0 11 56], gate 211,

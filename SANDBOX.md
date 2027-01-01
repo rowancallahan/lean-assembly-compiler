@@ -65,7 +65,7 @@ Block 1 of the disk has a table: what may be read and written at most, by anythi
 **What may be written must be whole physical sectors.** Many disks have blocks of 512 bytes, but write 8 of them at once: they read 8, change one and write 8. If the power is cut then, all 8 may be damaged, also one that nobody may write. So each `w:`, in the table and typed, must begin and end where such a sector does; else a sentence and the number of blocks. The firmware says how large the sectors are; we take 8 blocks at least, because some firmware says less than is true (seen: 1 for an NVMe disk with sectors of 4096 bytes in QEMU). If a disk writes more than 8 blocks at once and the firmware does not say so, a power cut may damage neighbours. The rights that a program gives to a program that it starts are not checked for this: they lie within its own.
 Rights are given at the start only; `grant` in `sys.lean` is the place where a change would go.
 
-## Requests: `int 0x80`, number in rax; answer in rax: 0 yes, 1 refused, 2 the disk (only for 1, 2 and 5); all other registers stay
+## Requests: `int 0x80`, number in rax; answer in rax: 0 yes, or a negative number; all other registers stay
 | rax | |
 |---|---|
 | 0 | finish, status rdi (its low byte) |
@@ -74,8 +74,22 @@ Rights are given at the start only; `grant` in `sys.lean` is the place where a c
 | 4 | start another process: rdi points to 304 bytes: address and length of its code, of its input, how many spaces it may read, may write (at most 8), then 8 and 8 spaces, first block and count; numbers of 8 bytes. The starter waits; then rdx is the status, 256 if it was stopped. Four deep at most |
 | 5 | flush: 0: the disk was told to put all blocks written before on its medium, and said that it did. Refused without any `w:`. The system does the same at the end of each command, also of one that was stopped |
 
-2: the disk reports an error, or the block did not get there; for 5 also: nobody can tell this disk to flush. After a read that failed the 512 bytes are zeros. The machine goes on. An error while the system itself reads (the start, a program's file) stops it, with `STOP: the disk does not answer`. On USB one error of a write is enough for that: the firmware's driver does not get to the disk again afterwards (tried).
-**Flush does not rely on the firmware's function for it.** In EDK2 the drivers for SATA, USB and SCSI answer "done" there and send nothing (found by the session for files). So `base.lean` sends the order itself, through the driver below: FLUSH CACHE EXT for ATA, SYNCHRONIZE CACHE for SCSI and USB; for NVMe and virtio the firmware's function sends it. Seen in QEMU for all five, from what the emulated disk got; on a disk of another kind: 2. Whether a real disk tells the truth is not known to us. **On a disk in the old IDE mode (not AHCI) nothing is written, and 2 is the answer to 2 and 5:** the firmware's driver there looks at the error too early, and a write that failed was answered 0 (seen once on QEMU's `pc`). By its source the same can happen to a read: then the 512 bytes may be zeros, with answer 0. The system says so once, at the start from such a disk. Zeros in place of block 0 or 1 are no mark and no table: then it does not start.
+**The negative numbers are those of Linux (errno):**
+
+| answer | name | when |
+|---|---|---|
+| -13 | EACCES | no right: to this block; to flush without any `w:`; to give another process more than one has |
+| -14 | EFAULT | an address that is not the process's own, or that it may not write |
+| -22 | EINVAL | more than 4096 bytes to print |
+| -7 | E2BIG | a program: more than 0x1FF000 bytes of code, 1 MiB of input, or 8 spaces of a kind |
+| -11 | EAGAIN | a fifth process |
+| -38 | ENOSYS | no such request |
+| -5 | EIO | the disk, below |
+
+If two are true: the sizes of a program come first, then addresses, then rights. Proved (`proofs/Guarded.lean`): if the address is its own, a read or a write is refused exactly if `serve` refuses it, and then with -13; for a program likewise. Proved for process 0 (`proofs/Asking.lean`): an answer of 0 means that `serve` says yes. Each number for its reason: only tested.
+
+-5: the disk reports an error, or the block did not get there; for 5 also: nobody can tell this disk to flush. After a read that failed the 512 bytes are zeros. The machine goes on. An error while the system itself reads (the start, a program's file) stops it, with `STOP: the disk does not answer`. On USB one error of a write is enough for that: the firmware's driver does not get to the disk again afterwards (tried).
+**Flush does not rely on the firmware's function for it.** In EDK2 the drivers for SATA, USB and SCSI answer "done" there and send nothing (found by the session for files). So `base.lean` sends the order itself, through the driver below: FLUSH CACHE EXT for ATA, SYNCHRONIZE CACHE for SCSI and USB; for NVMe and virtio the firmware's function sends it. Seen in QEMU for all five, from what the emulated disk got; on a disk of another kind: -5. Whether a real disk tells the truth is not known to us. **On a disk in the old IDE mode (not AHCI) nothing is written, and 2 is the answer to 2 and 5:** the firmware's driver there looks at the error too early, and a write that failed was answered 0 (seen once on QEMU's `pc`). By its source the same can happen to a read: then the 512 bytes may be zeros, with answer 0. The system says so once, at the start from such a disk. Zeros in place of block 0 or 1 are no mark and no table: then it does not start.
 
 At the start: code at 0x80000000 (read only), input, rsi bytes, at rdi = 0x81000000 (read only), output 16 MiB at r8 = 0x82000000, work 44 MiB at rdx = 0x88000000, rsp its end. rax has that end, too, for no reason; all other registers are 0. All these addresses are the same for every program and no secret. A jump to r15 prints the first rsi bytes at r8 and finishes with status rdi: so code made by nano runs as it is. At 0x801FF100 stand its own rights: two counts, 8 spaces to read, 8 to write.
 Files are a matter of the program: the system knows only blocks. The list of all requests of a program is what `play` in the spec goes through; an audit trail would be this list. Nothing prints it yet.

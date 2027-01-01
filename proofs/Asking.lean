@@ -198,20 +198,21 @@ theorem two_words (a : UInt64) : a.toNat % 4294967296 + 4294967296 * ((a >>> 32)
   rw [UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow]; simp only [UInt64.reduceToNat, Nat.reduceMod, Nat.reducePow]; have := a.toNat_lt; omega
 theorem two_words' (a : UInt64) : a.toNat % 4294967296 + 4294967296 * (a.toNat >>> 32 % 4294967296) = a.toNat := by
   rw [Nat.shiftRight_eq_div_pow]; have := a.toNat_lt; omega
-/-- refused: rax is 1 and nothing else has changed -/
-theorem answer_log {x : List UInt8} (h14 : g x 14 = 0) (pre : ∀ v l', Log N d o s v l' → Far s v ∧ l' = []) (h : Log N d (answer x 1 o) s t l) :
-    ∃ r v u, answer x 1 o = go x 0 (reg x 0 0 1 o) ∧ go x 0 (reg x 0 0 1 o) = reg x 0 0 1 o ++ enc (9, UInt64.ofNat (PRC 0), UInt64.ofNat (TAB 0), 0) ++ r ∧ Log N d (reg x 0 0 1 o) s v l ∧ Rest N 0 v u t ∧ Answered d 0 w q s v l := by
-  have e : answer x 1 o = go x 0 (reg x 0 0 1 o) := by unfold answer; rw [h14]
+theorem no_0 {p e : UInt64} (h : 0 - e ≠ 0) : no p e ≠ 0 := by unfold no; split <;> first | exact h | decide
+/-- refused: rax is the reason and nothing else has changed -/
+theorem answer_log {x : List UInt8} {a : UInt64} (no0 : a ≠ 0) (h14 : g x 14 = 0) (pre : ∀ v l', Log N d o s v l' → Far s v ∧ l' = []) (h : Log N d (answer x a o) s t l) :
+    ∃ r v u, answer x a o = go x 0 (reg x 0 0 a o) ∧ go x 0 (reg x 0 0 a o) = reg x 0 0 a o ++ enc (9, UInt64.ofNat (PRC 0), UInt64.ofNat (TAB 0), 0) ++ r ∧ Log N d (reg x 0 0 a o) s v l ∧ Rest N 0 v u t ∧ Answered d 0 w q s v l := by
+  have e : answer x a o = go x 0 (reg x 0 0 a o) := by unfold answer; rw [h14]
   rw [e] at h; obtain ⟨r, v, u9, e1, h1, R9⟩ := go_log h
   refine ⟨r, v, u9, e, e1, h1, R9, ?_⟩
   unfold reg pk at h1; obtain ⟨u, h2, g1, g2⟩ := log_plain h1 (by decide) (by decide); obtain ⟨F, rfl⟩ := pre _ _ h2
   have pl : (pRC x 0 + 832 + 8 * 0).toNat = PRC 0 + 832 := rfl
   rw [pl] at g1; simp [Obey] at g1; obtain ⟨_, _, g3, g4⟩ := g1
-  have z : kept v.mem 0 0 = 1 := n8_poke (fun i hi => by have := g4 i hi; rw [show PRC 0 + 832 = (PRC 0 + 832) % 4294967296 by decide]; simpa using this) (by decide)
+  have z : kept v.mem 0 0 = a.toNat := n8_poke (fun i hi => by have := g4 i hi; rw [show PRC 0 + 832 = (PRC 0 + 832) % 4294967296 by decide]; simp only [UInt64.reduceToNat, UInt64.toNat_shiftRight, two_words, two_words'] at this; simpa [two_words'] using this) a.toNat_lt
   have k : (PRC 0 + 832) % 4294967296 = PRC 0 + 832 := by decide
   refine ⟨fun i a c _ => ?_, fun y => ?_, fun _ => .inl rfl⟩
   · rw [g3 i (by unfold PRC at *; omega)]; exact F.quiet.mem i a
-  · rw [z] at y; cases y
+  · rw [z] at y; exact absurd (UInt64.toNat_inj.1 y) no0
 /-- **a request of process 0**: what `asks` does with it -/
 theorem asks_log (R : Runs E L K D d s) (hd : d < 4294967296) (f : phase s = 8 ∨ phase s = 12) (h0 : n8 s.mem (CEL + 112) = 0) (full : ∀ (b : Nat), (s.disk d b).length = 512) (wd : w.disk = s.disk d) (wp : w.procs[0]? = some (table s.mem (ROW 0)))
     (pre : ∀ v l', Log N d o s v l' → Far s v ∧ l' = []) (h : Log N d (asks s.next o) s t l) :
@@ -263,7 +264,7 @@ theorem asks_log (R : Runs E L K D d s) (hd : d < 4294967296) (f : phase s = 8 �
           rw [full] at b; simp only [slice, List.getElem_map, List.getElem_range]
           rw [bl i b, g8 i b, F.2, two_words', k7, List.getElem?_eq_getElem (by rw [full]; exact b)]; rfl
         · rw [sy] at g8; cases g8
-    · rename_i c; rw [if_neg c]; obtain ⟨r, v, u9, e1, e2, h1, R9, A⟩ := answer_log h14 pre h; exact ⟨_, r, v, u9, e1.trans e2, h1, R9, A⟩
+    · rename_i c; rw [if_neg c]; obtain ⟨r, v, u9, e1, e2, h1, R9, A⟩ := answer_log (no_0 (by decide)) h14 pre h; exact ⟨_, r, v, u9, e1.trans e2, h1, R9, A⟩
   by_cases c2 : kept s.mem 0 0 = 2
   · -- a block to write
     left; refine ⟨.write (kept s.mem 0 7) (slice s.mem (lay 0 (kept s.mem 0 6)) 512), by unfold request; rw [if_neg c1, if_pos c2], ?_⟩
@@ -291,15 +292,15 @@ theorem asks_log (R : Runs E L K D d s) (hd : d < 4294967296) (f : phase s = 8 �
         by_cases eb : b = kept s.mem 0 7
         · rw [if_pos eb, eb, g2.1 (by decide) e, data]
         · rw [if_neg eb, g9 d b (.inr (by rw [two_words', k7]; exact eb)), g5, F.2, wd]
-    · rename_i c; rw [if_neg c]; obtain ⟨r, v, u9, e1, e2, h1, R9, A⟩ := answer_log h14 pre h; exact ⟨_, r, v, u9, e1.trans e2, h1, R9, A⟩
+    · rename_i c; rw [if_neg c]; obtain ⟨r, v, u9, e1, e2, h1, R9, A⟩ := answer_log (no_0 (by decide)) h14 pre h; exact ⟨_, r, v, u9, e1.trans e2, h1, R9, A⟩
   by_cases c5 : kept s.mem 0 0 = 5
   · -- a flush
     left; refine ⟨.flush, by unfold request; rw [if_neg c1, if_neg c2, if_pos c5], ?_⟩
-    have a1 : asks x o = if (l8 x 712 == 0) = true then answer x 1 o else told x (rcd x 14 (g x 9) 0 0 o) := by
+    have a1 : asks x o = if (l8 x 712 == 0) = true then answer x (0 - 13) o else told x (rcd x 14 (g x 9) 0 0 o) := by
       delta asks; extract_lets i k a b; have e : k = 5 := (num 5).2 c5
       rw [if_neg (by rw [e]; decide), if_neg (by rw [e]; decide), if_neg (by rw [e]; decide), if_neg (by rw [e]; decide), if_neg (by rw [e]; decide), if_pos (by rw [e]; decide)]
     rw [a1] at h ⊢; split at h
-    · rename_i c; rw [if_pos c]; obtain ⟨r, v, u9, e1, e2, h1, R9, A⟩ := answer_log h14 pre h; exact ⟨_, r, v, u9, e1.trans e2, h1, R9, A⟩
+    · rename_i c; rw [if_pos c]; obtain ⟨r, v, u9, e1, e2, h1, R9, A⟩ := answer_log (by decide) h14 pre h; exact ⟨_, r, v, u9, e1.trans e2, h1, R9, A⟩
     · rename_i c; rw [if_neg c]
       obtain ⟨r, v, u, u9, e1, h1, R9, h2, u1, u2, u3⟩ := tolds h
       refine ⟨_, r, v, u9, e1, h1, R9, ?_⟩
@@ -486,7 +487,7 @@ theorem begun {N : Nat → State → State → Prop} {E : Mem → Prop} {L K : S
     have k0 := rg_kept G f' h0 0 (by decide); have k6 := rg_kept G f' h0 6 (by decide); have k7 := rg_kept G f' h0 7 (by decide)
     simp only [UInt64.reduceToNat] at k0 k6 k7
     have num : ∀ k : UInt64, rg s.next 0 = k ↔ kept s.mem 0 0 = k.toNat := fun k => by rw [← k0, UInt64.toNat_inj]
-    have no : May N d s (answer s.next 1 o) P := (D.pk.go).may p0
+    have no : ∀ {a : UInt64}, May N d s (answer s.next a o) P := (D.pk.go).may p0
     by_cases c1 : kept s.mem 0 0 = 1
     · rw [asks_1 _ o ((num 1).2 c1)]; split
       · exact (((D.rcd (by decide) (by decide)).cp).may p0).told
@@ -504,7 +505,7 @@ theorem begun {N : Nat → State → State → Prop} {E : Mem → Prop} {L K : S
         exact ⟨.inr (.inl ⟨.write (kept s.mem 0 7) (slice s.mem (lay 0 (kept s.mem 0 6)) 512), by unfold request; rw [if_neg c1, if_pos c2], rfl⟩), .inr (.inr hk)⟩
       · exact no
     by_cases c5 : kept s.mem 0 0 = 5
-    · have a1 : asks s.next o = if (l8 s.next 712 == 0) = true then answer s.next 1 o else told s.next (rcd s.next 14 (g s.next 9) 0 0 o) := by
+    · have a1 : asks s.next o = if (l8 s.next 712 == 0) = true then answer s.next (0 - 13) o else told s.next (rcd s.next 14 (g s.next 9) 0 0 o) := by
         delta asks; extract_lets i k a b; have e : k = 5 := (num 5).2 c5
         rw [if_neg (by rw [e]; decide), if_neg (by rw [e]; decide), if_neg (by rw [e]; decide), if_neg (by rw [e]; decide), if_neg (by rw [e]; decide), if_pos (by rw [e]; decide)]
       rw [a1]; split

@@ -190,10 +190,12 @@ def spot (x : List UInt8) (i a n w : UInt64) : UInt64 :=
   if w == 1 then 0 else
   if lies x a n 0x80000000 0x200000 == 1 then mEM x i + (a - 0x80000000) else
   if lies x a n 0x81000000 0x200000 == 1 then mEM x i + 0x200000 + (a - 0x81000000) else 0
--- the answer: 0 yes, 1 refused
+-- the answer r: 0 yes, or a negative number, the same as Linux gives: -13 no right, -14 memory that is not its own, -22 a bad length, -38 no such request, -7 a program too big, -11 no place for one more
 def answer (x : List UInt8) (r : UInt64) (o : List UInt8) : List UInt8 := go x (g x 14) (reg x (g x 14) 0 r o)
--- the answer is what the disk said: 0 yes, 2 it reported an error, or nobody can tell whether it did it
+-- the answer is what the disk said: 0 yes, -5 it reported an error, or nobody can tell whether it did it
 def told (x : List UInt8) (o : List UInt8) : List UInt8 := go x (g x 14) (cp x (cEL x + 24) (pRC x (g x 14) + 832) 8 o)
+-- why not: p is what `spot` says; if the memory is its own, the reason is e
+def no (p e : UInt64) : UInt64 := if p == 0 then 0 - 14 else 0 - e
 -- the process that runs has ended with status s: 0 to 255, or 256 if it was stopped
 def over (x : List UInt8) (s : UInt64) (o : List UInt8) : List UInt8 :=
   let i := g x 14;
@@ -206,18 +208,18 @@ def asks (x : List UInt8) (o : List UInt8) : List UInt8 :=
   if k == 0 then over x (a % 256) o else
   if k == 1 then
     (let p := spot x i b 512 1;
-     if p != 0 && may 9 x 720 (l8 x 704) a == 1 then told x (cp x (bLK x) p 512 (fetch x a o)) else answer x 1 o) else
+     if p != 0 && may 9 x 720 (l8 x 704) a == 1 then told x (cp x (bLK x) p 512 (fetch x a o)) else answer x (no p 13) o) else
   if k == 2 then
     (let p := spot x i b 512 0;
-     if p != 0 && may 9 x 848 (l8 x 712) a == 1 then told x (store x a (cp x p (bLK x) 512 o)) else answer x 1 o) else
+     if p != 0 && may 9 x 848 (l8 x 712) a == 1 then told x (store x a (cp x p (bLK x) 512 o)) else answer x (no p 13) o) else
   if k == 3 then
     (let p := spot x i a b 0;
-     if p != 0 && b ≤ 4096 then answer x 0 (raw x p b 7 o) else answer x 1 o) else
+     if p != 0 && b ≤ 4096 then answer x 0 (raw x p b 7 o) else answer x (no p 22) o) else
   if k == 4 then
     (let p := spot x i a 304 0;
-     if p != 0 && i < 3 then nxt x 10 (pRC x i + 832) 768 (cp x p (pRC x i + 1296) 304 o) else answer x 1 o) else
-  if k == 5 then (if l8 x 712 == 0 then answer x 1 o else told x (rcd x 14 (g x 9) 0 0 o))
-  else answer x 1 o
+     if p != 0 && i < 3 then nxt x 10 (pRC x i + 832) 768 (cp x p (pRC x i + 1296) 304 o) else answer x (no p 11) o) else
+  if k == 5 then (if l8 x 712 == 0 then answer x (0 - 13) o else told x (rcd x 14 (g x 9) 0 0 o))
+  else answer x (0 - 38) o
 -- another process. At 976: where its code is and how long, where its input is and how long, its rights as in our own table
 def child (x : List UInt8) (o : List UInt8) : List UInt8 :=
   let i := g x 14;
@@ -227,7 +229,7 @@ def child (x : List UInt8) (o : List UInt8) : List UInt8 :=
   let q := spot x i (l8 x 992) n 0;
   if i < 3 && p != 0 && q != 0 && c ≤ 0x1FF000 && n ≤ 0x100000 && l8 x 1008 ≤ 8 && l8 x 1016 ≤ 8 && part 9 x 720 (l8 x 704) 1024 (l8 x 1008) == 1 && part 9 x 848 (l8 x 712) 1152 (l8 x 1016) == 1 then
     begin' x (i + 1) n (cp x (pRC x i + 1328) (pRC x (i + 1) + 1024) 272 (cp x q (mEM x (i + 1) + 0x200000) n (cp x p (mEM x (i + 1)) c (zer x (mEM x (i + 1)) 0x4000000 o))))
-  else answer x 1 o
+  else answer x (if c ≤ 0x1FF000 && n ≤ 0x100000 && l8 x 1008 ≤ 8 && l8 x 1016 ≤ 8 then (if p == 0 then 0 - 14 else no q 13) else 0 - 7) o
 def why (x : List UInt8) : UInt64 :=
   let n := rg x 18;
   let e := rg x 19;

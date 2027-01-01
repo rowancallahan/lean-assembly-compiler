@@ -41,26 +41,28 @@ def play(p, image, say):      # a list of requests -> its status; `say` collects
             if not own(a, 8, False): say.append(stop_text(a, False)); return 256
             dx = int.from_bytes(p.get(a, 8), "little")
         elif k == 7: say.append("stopped: it jumped where there is no code"); return 256
-        elif k == 10: ax, dx = 1, 0x244ed7
+        elif k == 10: ax, dx = -38, 0x244ed7
         elif k == 1:
-            if own(b, 512, True) and may(p.read, a): p.put(b, image[a * 512:a * 512 + 512]); dx = int.from_bytes(p.get(b, 8), "little")
-            else: ax = 1
+            if not own(b, 512, True): ax = -14
+            elif may(p.read, a): p.put(b, image[a * 512:a * 512 + 512]); dx = int.from_bytes(p.get(b, 8), "little")
+            else: ax = -13
         elif k == 2:
-            if own(b, 512, False) and may(p.write, a): image[a * 512:a * 512 + 512] = p.get(b, 512)
-            else: ax = 1
+            if not own(b, 512, False): ax = -14
+            elif may(p.write, a): image[a * 512:a * 512 + 512] = p.get(b, 512)
+            else: ax = -13
         elif k == 3:
-            if own(a, b, False) and b <= 4096: say.append(("raw", "".join("\n" if c == 10 else "\\\\" if c == 92 else chr(c) if 32 <= c < 127 else f"\\x{c:02x}" for c in p.get(a, b))))
-            else: ax = 1
+            if not own(a, b, False): ax = -14
+            elif b <= 4096: say.append(("raw", "".join("\n" if c == 10 else "\\\\" if c == 92 else chr(c) if 32 <= c < 127 else f"\\x{c:02x}" for c in p.get(a, b))))
+            else: ax = -22
         elif k == 4:
-            ok = own(a, 304, False) and p.depth < 3
-            if ok:
-                w = [int.from_bytes(p.get(a + 8 * j, 8), "little") for j in range(38)]; ca, cn, ia, n, nr, nw = w[:6]; ok = own(ca, cn, False) and own(ia, n, False) and cn <= 0x1FF000 and n <= 0x100000 and nr <= 8 and nw <= 8
-            if ok: r = [(w[6 + 2 * j], w[7 + 2 * j]) for j in range(nr)]; s = [(w[22 + 2 * j], w[23 + 2 * j]) for j in range(nw)]; ok = part(r, p.read) and part(s, p.write)
-            if ok: dx = play(Proc(p.get(ca, cn), p.get(ia, n), r, s, p.depth + 1, p.get(a + 32, 272)), image, say)
-            else: ax = 1
-        elif k == 8 and a == 5: ax = 0 if p.write else 1      # flush
-        else: ax = 1      # 8: no such request; only those are in the lists
-        say.append(f"{k:016x} {ax:016x} {dx:016x}")
+            ax = -14 if not own(a, 304, False) else -11 if p.depth >= 3 else 0
+            if ax == 0:
+                w = [int.from_bytes(p.get(a + 8 * j, 8), "little") for j in range(38)]; ca, cn, ia, n, nr, nw = w[:6]; ax = -7 if cn > 0x1FF000 or n > 0x100000 or nr > 8 or nw > 8 else 0 if own(ca, cn, False) and own(ia, n, False) else -14
+            if ax == 0: r = [(w[6 + 2 * j], w[7 + 2 * j]) for j in range(nr)]; s = [(w[22 + 2 * j], w[23 + 2 * j]) for j in range(nw)]; ax = 0 if part(r, p.read) and part(s, p.write) else -13
+            if ax == 0: dx = play(Proc(p.get(ca, cn), p.get(ia, n), r, s, p.depth + 1, p.get(a + 32, 272)), image, say)
+        elif k == 8 and a == 5: ax = 0 if p.write else -13      # flush
+        else: ax = -38      # 8: no such request; only those are in the lists
+        say.append(f"{k:016x} {ax & 2 ** 64 - 1:016x} {dx:016x}")
     raise AssertionError("a list without an end")
 def stop_text(a, w): return "stopped: it wrote what it may not write" if w else "stopped: it read what it may not read"
 def shown(say): return "".join(s[1] if isinstance(s, tuple) else s + "\n" for s in say)
@@ -146,10 +148,10 @@ def randomly(part_, n, some=slice(None)):
             if got != want: a, b = got.split("\n"), want.split("\n"); j = next((j for j in range(min(len(a), len(b))) if a[j] != b[j]), min(len(a), len(b))); return f"BAD  random {part_}, T{i}, {g}: line {j}: {a[j:j + 2]} in place of {b[j:j + 2]}"
             if d := differ(img, image): return f"BAD  random {part_}, T{i}, {g}: blocks {d[:9]} of the disk"
             for x in say:
-                if isinstance(x, str): y = x[15] + " " + x[32] if x[0] == "0" else x; count[y] = count.get(y, 0) + 1
+                if isinstance(x, str): y = f"{int(x[:16], 16)}: {int(x[17:33], 16) - (2 ** 64 if x[17] == "f" else 0)}" if x[0] == "0" else x; count[y] = count.get(y, 0) + 1
     except AssertionError as e: return f"BAD  random {part_}, T{i}: {str(e)[:900]}"
     finally: m.stop()
-    return f"ok   random {part_}: {n} programs, the disk compared after each [{time.time() - t:.0f} s]; request and answer (0 yes, 1 no): {dict(sorted(count.items()))}"
+    return f"ok   random {part_}: {n} programs, the disk compared after each [{time.time() - t:.0f} s]; request and answer (0 yes, else why not): {dict(sorted(count.items()))}"
 # ---- by hand
 F, U = "stopped: a forbidden instruction or address\n", "stopped: no such instruction\n"; X = "stopped: another trap\n"; RD, WR = stop_text(0, False) + "\n", stop_text(0, True) + "\n"
 HOSTILE = {**{n: F for n in "in_ out_ cli_ hlt_ iopl cr3_ rcr0 wrmsr_ rdmsr_ lidt_ lgdt_ ltr_ sidt_ sgdt_ xsetbv_ invlpg_ clock pmc int32_ int104 int2_ int14_ int3_ ldss".split()}, "int1_": (X, U), "trace": X, "syscall_": U, "sysent": (U, F), "fsbase": U, "farret": (F, RD), "iret0": (F, RD), **{n: (F, RD) for n in "ircs ircs3 irss irtss irrip irnt iredge retcs retss jm08 jm10 jm28 jm2b ca08 ca2b ldtss ldldt".split()}, "dr_": F, "irfl": ("status 5\n", RD), "mvss": ("", X), "x87": "", "div0": "stopped: a division\n", "deep": WR, "nostk": "ok\n", "badstk": "status 5\n", "selfmod": WR, "rounds": "", "mark": "", "clean": "status 7\n", "keep": "status 7\n"}
@@ -248,7 +250,7 @@ def unread():      # a program prints without end, and nobody reads the serial p
 WAYS = {"ahci": ["-device", "ahci,id=a", "-device", "ide-hd,drive=l,bus=a.0"], "ide": ["-device", "ide-hd,drive=l"], "usb": ["-device", "qemu-xhci", "-device", "usb-storage,drive=l"], "nvme": ["-device", "nvme,serial=a,drive=l"], "virtio": ["-device", "virtio-blk-pci,drive=l"], "scsi": ["-device", "virtio-scsi-pci", "-device", "scsi-hd,drive=l"]}
 def disks(way):      # what a disk of this kind gets, as QEMU writes it down (blklogwrites): each flush at its place; and what a program is told if the disk reports an error
     bad = []
-    for bug, want in {"": "00000d", "flush": "22220d" if way == "scsi" else "02020d", "read": "00002z", "write": "22222z" if way == "usb" else "20000d"}.items() if way != "ide" else [("", "22220d")]:      # usb: after an error the firmware's driver does not get to the disk again. scsi: the firmware asks for a flush with each block. ide, the old mode: nothing is written
+    for bug, want in {"": "00000d", "flush": "++++0d" if way == "scsi" else "0+0+0d", "read": "0000+z", "write": "+++++z" if way == "usb" else "+0000d"}.items() if way != "ide" else [("", "++++0d")]:      # `+`: the program prints 48 more than the answer, here -5. usb: after an error the firmware's driver does not get to the disk again. scsi: the firmware asks for a flush with each block. ide, the old mode: nothing is written
         img = f"{O}/{way}{bug}.img"; log = img + ".log"; disk.make(img, f"{O}/sandbox.efi", {"FLUSHES": open(f"{O}/s/p_flushes", "rb").read(), "ONCE": open(f"{O}/s/p_script", "rb").read() + q(2, 84106, OUT[0] + 512, 9, 0, 0)}); open(log, "wb").truncate(1 << 28)
         d = ["-blockdev", f"driver=file,node-name=f,filename={img}", "-blockdev", f"driver=file,node-name=g,filename={log}"]
         if bug:

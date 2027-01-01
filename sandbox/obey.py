@@ -69,7 +69,7 @@ def main():
                 e = INF + 32 + 48 * a; assert a < u8(CEL + 40) or u8(CEL + 40) == 0, bad("no such disk"); assert w[e + 6] == 0, bad("a partition, not a whole disk"); f = {92159: 0, 2047: 1}[u8(e + 16)]; q = (b + (c << 32)) * 512; said = u8(CEL + 24)
                 if k in (4, 15): may = [(BLK, 512)] + [(CEL + 24, 8)] * (k == 15); assert (not w[BLK:BLK + 512].any() if fails else np.array_equal(w[BLK:BLK + 512], d0[f][q:q + 512])), bad("not the block")
                 else: may = [(CEL + 24, 8)]
-                assert k == 4 or said == 2 * fails, bad("the disk says something else")
+                assert k == 4 or said == (2 ** 64 - 5) * fails, bad("the disk says something else")
                 if k == 6: assert np.array_equal(D[f][q:q + 512], s[BLK:BLK + 512]), bad("not written"); d0[f][q:q + 512] = s[BLK:BLK + 512]
             elif k in (5, 12): may = [(CEL + 16, 8)]
             elif k in (8, 10, 16): pass

@@ -3,7 +3,7 @@
 // Lines on stdin as for files_host: `OP IMAGE PATH ARGUMENT OUT`, OP write append delete rename mkdir rmdir: the writes and flushes go to OUT, the answer is ok or the reason. `cat IMAGE PATH - OUT`, `ls ..`: what is printed goes to OUT. `cp IMAGE FROM TO OUT` and `touch IMAGE PATH - OUT` are writes.
 // PATH `!`: no word at all; for rename and cp ARGUMENT `!`: only one word; for delete mkdir rmdir touch cat ls each ARGUMENT but `-` is one word too many
 // A flush before any write only asks whether there is one: it must come, and is not in OUT. With NOFLUSH in the environment it is refused: then the answer must be noflush, or a refusal that comes earlier, and nothing is written.
-// With a sixth word K on the line, the K-th request for the disk (block or flush) is answered with 2, an error, and so is every later one. Then no write may follow, and the answer is noflush (it was the first flush), error (nothing was written before) or unsure; a write that failed is not in OUT. With -K only writes and flushes are counted, and a read fails if one of these did before. With fewer requests nothing is different.
+// With a sixth word K on the line, the K-th request for the disk (block or flush) is answered with -5, an error, and so is every later one. Then no write may follow, and the answer is noflush (it was the first flush), error (nothing was written before) or unsure; a write that failed is not in OUT. With -K only writes and flushes are counted, and a read fails if one of these did before. With fewer requests nothing is different.
 // Any request that the program should not make is an error here: another number, an address that is not its own, a block outside of its workspace, more than 2 seconds or 100000 requests. UNPROVEN test glue.
 #define _GNU_SOURCE
 #include <assert.h>
@@ -52,7 +52,7 @@ int main(int argc, char **argv) {
             if (k == 0) { end = a & 255; break; }
             if (broken && (k == 1 || k == 2 || k == 5) && (disk += broken > 0 || k != 1) >= abs(broken)) {
                 assert(k != 2 || !want); if (!want) want = k == 5 && !wrote ? "noflush" : wrote || k == 2 ? "unsure" : "error"; assert(k == 5 ? op < 8 : a >= AT && a - AT < blocks);
-                r.rax = 2; assert(ptrace(PTRACE_SETREGS, pid, 0, &r) == 0); continue;
+                r.rax = -5ull; assert(ptrace(PTRACE_SETREGS, pid, 0, &r) == 0); continue;
             }
             if (k == 1 || k == 2) {
                 assert(a >= AT && a - AT < blocks && own(b, 512, k == 1)); a -= AT;
@@ -60,7 +60,7 @@ int main(int argc, char **argv) {
                 else { assert(op < 8 && !first && !no); W[a] = ++nw; wrote = 1; u8 h[5] = {1, a, a >> 8, a >> 16, a >> 24}; assert(fwrite(h, 1, 5, o) == 5 && fwrite((void *)b, 1, 512, o) == 512); }
             } else if (k == 3) { assert(b <= 4096 && own(a, b, 0) && said + b < sizeof text); memcpy(text + said, (void *)a, b); said += b; }
             else if (k == 5) {
-                assert(op < 8); if (no) { assert(first); r.rax = 1; assert(ptrace(PTRACE_SETREGS, pid, 0, &r) == 0); first = 0; continue; }
+                assert(op < 8); if (no) { assert(first); r.rax = -13ull; assert(ptrace(PTRACE_SETREGS, pid, 0, &r) == 0); first = 0; continue; }
                 first = 0; if (wrote) putc(0, o); memset(W, 0, blocks * sizeof *W); } else { fprintf(stderr, "request %lu\n", k); abort(); }
             r.rax = 0; assert(ptrace(PTRACE_SETREGS, pid, 0, &r) == 0);
         }

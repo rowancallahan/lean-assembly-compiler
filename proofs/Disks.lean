@@ -142,7 +142,7 @@ theorem at_207 : behind 207 = code207 ++ behind 266 := by decide +kernel
 theorem at_266 : behind 266 = code266 ++ (.lab 231 :: behind 231) := by decide +kernel
 theorem at_231 : behind 231 = code231 ++ (behind 231).drop code231.length := by decide +kernel
 theorem at_232 : behind 232 = code232 ++ (behind 232).drop code232.length := by decide +kernel
-theorem at_sad : behind Code.sad = [.num 0 2, .jmp 233] ++ (behind Code.sad).drop 2 := by decide +kernel
+theorem at_sad : behind Code.sad = [.num 0 0xFFFFFFFFFFFFFFFB, .jmp 233] ++ (behind Code.sad).drop 2 := by decide +kernel
 theorem at_glad : behind Code.glad = [.num 0 0, .lab 233] ++ behind 233 := by decide +kernel
 theorem at_233 : behind 233 = code233 ++ (behind 233).drop code233.length := by decide +kernel
 variable {T : List Ins → Cpu → Prop}
@@ -203,7 +203,7 @@ theorem tell_ok {c : Cpu} (q : ∀ (c' : Cpu), c'.mem = write c.mem (Code.W + 0x
 theorem after_read {c : Cpu} (dead : ∀ (c' : Cpu), c'.mem = write c.mem 2159018176 (word (c.reg 0)) → Leads T (behind Code.dead) c') (h : ld8 c.mem (Code.V + 208) = 4 ∨ ld8 c.mem (Code.V + 208) = 15)
     (q : ∀ (c' : Cpu), (ld8 c.mem (Code.V + 208) = 4 → c.reg 0 = 0) → (∀ (a : Nat), (a < Code.BUF ∨ (Code.BUF + 512 ≤ a ∧ a < Code.V + 192) ∨ (Code.V + 200 ≤ a ∧ a < Code.W + 0x1200018) ∨ (Code.W + 0x1200020 ≤ a ∧ a < Code.W + 0x1320000) ∨ Code.W + 0x1320200 ≤ a) → c'.mem a = c.mem a) →
       (∀ (j : Nat), j < 512 → c'.mem (Code.W + 0x1320000 + j) = if c.reg 0 = 0 then c.mem (Code.BUF + j) else 0) →
-      (∀ (j : Nat), j < 8 → c'.mem (Code.W + 0x1200018 + j) = if ld8 c.mem (Code.V + 208) = 4 then c.mem (Code.W + 0x1200018 + j) else (word (if c.reg 0 = 0 then 0 else 2)).getD j 0) → Leads T (behind Code.loop) c') : Leads T (behind 207) c := by
+      (∀ (j : Nat), j < 8 → c'.mem (Code.W + 0x1200018 + j) = if ld8 c.mem (Code.V + 208) = 4 then c.mem (Code.W + 0x1200018 + j) else (word (if c.reg 0 = 0 then 0 else 0xFFFFFFFFFFFFFFFB)).getD j 0) → Leads T (behind Code.loop) c') : Leads T (behind 207) c := by
   -- the block goes to the memory of `sys`, then the answer to its cell
   have go : ∀ (c1 : Cpu), (ld8 c.mem (Code.V + 208) = 4 → c.reg 0 = 0) → (∀ (a : Nat), (a < Code.BUF ∨ (Code.BUF + 512 ≤ a ∧ a < Code.V + 192) ∨ Code.V + 200 ≤ a) → c1.mem a = c.mem a) → ld8 c1.mem (Code.V + 192) = c.reg 0 →
       (∀ (j : Nat), j < 512 → c1.mem (Code.BUF + j) = if c.reg 0 = 0 then c.mem (Code.BUF + j) else 0) → Leads T (behind 231) c1 := by
@@ -216,9 +216,9 @@ theorem after_read {c : Cpu} (dead : ∀ (c' : Cpu), c'.mem = write c.mem 215901
     have k2 : ld8 c2.mem 2159018192 = ld8 c.mem (Code.V + 208) := ld_congr fun a h1 h2 => (o2 a (by nums; omega)).trans (m1 a (by nums at h1 h2 ⊢; omega))
     have r2 : ld8 c2.mem 2159018176 = c.reg 0 := by rw [← a1]; exact ld_congr fun a h1 h2 => o2 a (by nums at h1 h2 ⊢; omega)
     rw [at_232]; apply does; unfold code232
-    have fin : ∀ (c3 : Cpu) (v : UInt64), ld8 c.mem (Code.V + 208) ≠ 4 → c3.mem = c2.mem → c3.reg 0 = v → v = (if c.reg 0 = 0 then 0 else 2) → Leads T (behind 233) c3 := by
+    have fin : ∀ (c3 : Cpu) (v : UInt64), ld8 c.mem (Code.V + 208) ≠ 4 → c3.mem = c2.mem → c3.reg 0 = v → v = (if c.reg 0 = 0 then 0 else 0xFFFFFFFFFFFFFFFB) → Leads T (behind 233) c3 := by
       intro c3 v n4 m3 r0 hv; refine tell_ok fun c4 m4 => ?_
-      rw [m3, r0, hv] at m4; have wl := word_len (if c.reg 0 = 0 then 0 else 2)
+      rw [m3, r0, hv] at m4; have wl := word_len (if c.reg 0 = 0 then 0 else 0xFFFFFFFFFFFFFFFB)
       refine q c4 k4 (fun a ha => ?_) (fun j hj => ?_) (fun j hj => ?_)
       · nums at ha; rw [m4, write_off _ _ _ _ (by rw [wl]; nums; omega), o2 a (by nums; omega)]; exact m1 a (by nums; omega)
       · rw [m4, write_off _ _ _ _ (by rw [wl]; omega)]; exact i2 j hj
@@ -234,7 +234,7 @@ theorem after_read {c : Cpu} (dead : ∀ (c' : Cpu), c'.mem = write c.mem 215901
       · walk [k2, h9, r2, z]; refine ⟨by decide +kernel, ?_⟩
         rw [at_glad]; apply does; walk []; exact fin _ 0 n4 rfl rfl (by rw [if_pos z])
       · walk [k2, h9, r2, z]; refine ⟨by decide +kernel, ?_⟩
-        rw [at_sad]; apply does; walk []; exact ⟨by decide +kernel, fin _ 2 n4 rfl rfl (by rw [if_neg z])⟩
+        rw [at_sad]; apply does; walk []; exact ⟨by decide +kernel, fin _ 0xFFFFFFFFFFFFFFFB n4 rfl rfl (by rw [if_neg z])⟩
   have h' : ld8 (write c.mem 2159018176 (word (c.reg 0))) 2159018192 = ld8 c.mem (Code.V + 208) := ld_other' _ _ _ _ (by omega)
   rw [at_207]; apply does; unfold code207
   by_cases z : c.reg 0 = 0
@@ -366,13 +366,13 @@ theorem load_ok {r p m d c} (h : Got r p m c) (H : Home c.mem) (k : nat4 r 12 = 
       · have w := w3 (i - 0x1200018) (by omega); rw [if_pos k, show Code.W + 0x1200018 + (i - 0x1200018) = Code.W + i by omega] at w; rw [w, m2 _ (by nums; omega), m1 _ (by nums; omega)]; rfl
       · exact fr _ (by nums; omega)
     · have n4 : ¬ nat4 r 12 = 4 := by omega
-      have cell : ∀ (v : Nat), v < 18446744073709551616 → (if c2.reg 0 = 0 then (0 : UInt64) else 2) = UInt64.ofNat v → Sys.n8 (view c3.mem) (Sys.CEL + 24) = v := fun v hv e => Sys.n8_poke (fun j hj => by
+      have cell : ∀ (v : Nat), v < 18446744073709551616 → (if c2.reg 0 = 0 then (0 : UInt64) else 0xFFFFFFFFFFFFFFFB) = UInt64.ofNat v → Sys.n8 (view c3.mem) (Sys.CEL + 24) = v := fun v hv e => Sys.n8_poke (fun j hj => by
         show c3.mem (Code.W + (0x1200018 + j)) = _; rw [← Nat.add_assoc, w3 j hj, if_neg n4, e]; exact word_byte _ _ hv hj) hv
       refine .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨k, rfl, rfl, fun i h1 h2 => ?_, ?_⟩))))))))))
       · show c3.mem (Code.W + i) = view m i; rw [← M]; unfold Sys.BLK at h1; unfold Sys.CEL at h2; exact fr _ (by nums; omega)
       · by_cases z : c2.reg 0 = 0
         · exact .inl ⟨cell 0 (by decide) (by rw [if_pos z]; rfl), good z⟩
-        · refine .inr ⟨cell 2 (by decide) (by rw [if_neg z]; rfl), fun j hj => ?_⟩
+        · refine .inr ⟨cell (2 ^ 64 - 5) (by decide) (by rw [if_neg z]; rfl), fun j hj => ?_⟩
           show c3.mem (Code.W + (0x1320000 + j)) = _; rw [← Nat.add_assoc, b3 j hj, if_neg z]
 /-! ## 6: a block is written -/
 def storeCode : List Ins := [.st 11 184 8, .st 11 192 1, .st 11 200 2, .num 12 (Code.W + 0x1320000), .num 13 Code.BUF, .num 14 512, .adr 10 208, .jmp Code.move]
@@ -412,7 +412,7 @@ theorem end_ok {c1 : Cpu} (A : At (r.drop 16) (p + 16) c) (H : Home c.mem) (M : 
   · rw [m2, ld_same] at z; rw [y z]; exact slice_congr fun a h1 h2 => congrFun M (a - Code.W) |> fun e => by simpa only [view, show Code.W + (a - Code.W) = a by omega] using e
 theorem sad_ok {c1 : Cpu} (A : At (r.drop 16) (p + 16) c) (H : Home c.mem) (M : view c.mem = view m) (k : nat4 r 12 = 6) (h : Mid c.mem (c.reg 8) (c.reg 1) (c.reg 2) c1.mem)
     (w : ∀ (e b : Nat), (e ≠ nat4 r 0 ∨ b ≠ nat4 r 4 + 4294967296 * nat4 r 8) → d' e b = d e b) (v : ∀ (e b : Nat), (d e b).length = 512 → (d' e b).length = 512) : Leads (Asked r p m d d') (behind Code.sad) c1 := by
-  rw [at_sad]; apply does; walk []; exact ⟨by decide +kernel, end_ok A H M k (by exact h) w (fun e => absurd (show (2 : UInt64) = 0 from e) (by decide)) v⟩
+  rw [at_sad]; apply does; walk []; exact ⟨by decide +kernel, end_ok A H M k (by exact h) w (fun e => absurd (show (0xFFFFFFFFFFFFFFFB : UInt64) = 0 from e) (by decide)) v⟩
 theorem glad_ok {c1 : Cpu} (A : At (r.drop 16) (p + 16) c) (H : Home c.mem) (M : view c.mem = view m) (k : nat4 r 12 = 6) (h : Mid c.mem (c.reg 8) (c.reg 1) (c.reg 2) c1.mem)
     (w : ∀ (e b : Nat), (e ≠ nat4 r 0 ∨ b ≠ nat4 r 4 + 4294967296 * nat4 r 8) → d' e b = d e b) (y : d' (nat4 r 0) (nat4 r 4 + 4294967296 * nat4 r 8) = slice c.mem (Code.W + 0x1320000) 512) (v : ∀ (e b : Nat), (d e b).length = 512 → (d' e b).length = 512) : Leads (Asked r p m d d') (behind Code.glad) c1 := by
   rw [at_glad]; apply does; walk []; exact end_ok A H M k (by exact h) w (fun _ => y) v

@@ -17,7 +17,7 @@ Any raw machine code of 1 byte to 1 MiB runs in the sandbox; what it can do is l
 | 0x82000000 | 16 MiB, free (`OUTPUT`) |
 | 0x88000000 | 44 MiB: `.data` (copied there from the file by `guest.c`), `.bss`, heap if you make one; the stack comes down from 0x8AC00000. `guest.ld` keeps 1 MiB for it. Code does not run here |
 
-**Requests** (`guest.h`): `int 0x80`, number in rax, values in rdi and rsi, answer in rax: 0 yes, 1 refused, 2 the disk. 0 finish, 1 read a block, 2 write a block, 3 print (4096 bytes at most), 4 start another program with rights within one's own, 5 flush. SSE and AVX work.
+**Requests** (`guest.h`): `int 0x80`, number in rax, values in rdi and rsi, answer in rax: 0 yes, or a negative number as on Linux (`guest.h`). 0 finish, 1 read a block, 2 write a block, 3 print (4096 bytes at most), 4 start another program with rights within one's own, 5 flush. SSE and AVX work.
 
 **What does not work:** ELF files; a libc, files by name, `malloc`; more than 1 MiB of code and constants; threads, signals, `fork`; C++ constructors and thread variables (`guest.ld` refuses them); code made at run time (a JIT); reading the keyboard; a clock by request; the network; more than 10 seconds for one command. The typed line has at most 200 letters: a longer input must lie in blocks that the program may read, as for `r:2 TINY`.
 

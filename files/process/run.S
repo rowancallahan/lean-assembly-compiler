@@ -115,13 +115,13 @@ failed:                             /* r8: see rounds.lean */
 unable:                             /* the system answered rax to request r2: nothing more was written */
   cmp qword ptr [rbx + vWrote], 0
   jne unsure
-  cmp rax, 1
-  je refused
+  cmp rax, -5
+  jne refused
   cmp rdx, 1
   je diskbad
   jmp unsure                        /* nobody knows whether this block is there */
 /* ---- the system: block rdi of the workspace to or from rsi */
-/* Every answer but 0 means: not done. 1: no right to it, 2: the disk reports an error. Then nothing more is written, so the disk is as after a power cut at this place */
+/* Every answer but 0 means: not done. -13: no right to it, -5: the disk reports an error, the numbers of Linux. Then nothing more is written, so the disk is as after a power cut at this place */
 #if defined(IS_cat) || defined(IS_ls)
 get:                                /* only before anything is written */
   cmp rdi, [rbx + vCount]
@@ -132,8 +132,8 @@ get:                                /* only before anything is written */
   test rax, rax
   jnz 1f
   ret
-1: cmp rax, 1
-  je refused
+1: cmp rax, -5
+  jne refused
   jmp diskbad
 #endif
 print:                              /* rsi bytes at rdi */

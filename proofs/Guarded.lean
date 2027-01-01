@@ -311,34 +311,39 @@ theorem pick {yes no : List UInt8} {c d : Prop} [Decidable c] [Decidable d] (h :
   by_cases q : c
   · rw [if_pos q, if_pos (h.2 q)]; exact ha.symm
   · rw [if_neg q, if_neg (mt h.1 q)]; rfl
-theorem asks_1 (x o : List UInt8) (k : rg x 0 = 1) : asks x o = if (spot x (g x 14) (rg x 6) 512 1 != 0 && may 9 x 720 (l8 x 704) (rg x 7) == 1) = true then told x (cp x (bLK x) (spot x (g x 14) (rg x 6) 512 1) 512 (fetch x (rg x 7) o)) else answer x 1 o := by
+/-- the memory is its own: then the reason is the other one -/
+theorem no_own {p e : UInt64} (h : p ≠ 0) : no p e = 0 - e := by unfold no; rw [if_neg (by simpa using h)]
+theorem asks_1 (x o : List UInt8) (k : rg x 0 = 1) : asks x o = if (spot x (g x 14) (rg x 6) 512 1 != 0 && may 9 x 720 (l8 x 704) (rg x 7) == 1) = true then told x (cp x (bLK x) (spot x (g x 14) (rg x 6) 512 1) 512 (fetch x (rg x 7) o)) else answer x (no (spot x (g x 14) (rg x 6) 512 1) 13) o := by
   delta asks; extract_lets i r a b; rw [show (r == 0) = false from by rw [show r = 1 from k]; decide, if_neg Bool.false_ne_true, if_pos (by rw [show r = 1 from k]; decide)]
-theorem asks_2 (x o : List UInt8) (k : rg x 0 = 2) : asks x o = if (spot x (g x 14) (rg x 6) 512 0 != 0 && may 9 x 848 (l8 x 712) (rg x 7) == 1) = true then told x (store x (rg x 7) (cp x (spot x (g x 14) (rg x 6) 512 0) (bLK x) 512 o)) else answer x 1 o := by
+theorem asks_2 (x o : List UInt8) (k : rg x 0 = 2) : asks x o = if (spot x (g x 14) (rg x 6) 512 0 != 0 && may 9 x 848 (l8 x 712) (rg x 7) == 1) = true then told x (store x (rg x 7) (cp x (spot x (g x 14) (rg x 6) 512 0) (bLK x) 512 o)) else answer x (no (spot x (g x 14) (rg x 6) 512 0) 13) o := by
   delta asks; extract_lets i r a b; rw [show (r == 0) = false from by rw [show r = 2 from k]; decide, if_neg Bool.false_ne_true, if_neg (by rw [show r = 2 from k]; decide), if_pos (by rw [show r = 2 from k]; decide)]
-/-- request 1, and the address is in its own memory: the block goes there exactly if `serve` gives the data -/
+/-- request 1, and the address is in its own memory: the block goes there exactly if `serve` gives the data; else the answer is -13, as Linux has it for a missing right (EACCES) -/
 theorem reads (x o : List UInt8) (w : Sandbox.World) (who : Nat) (h : At x w who) (k : rg x 0 = 1) (p : spot x (g x 14) (rg x 6) 512 1 ≠ 0) :
-    asks x o = answered (Sandbox.serve w who (.read (rg x 7).toNat)).2 (told x (cp x (bLK x) (spot x (g x 14) (rg x 6) 512 1) 512 (fetch x (rg x 7) o))) (answer x 1 o) := by
+    asks x o = answered (Sandbox.serve w who (.read (rg x 7).toNat)).2 (told x (cp x (bLK x) (spot x (g x 14) (rg x 6) 512 1) 512 (fetch x (rg x 7) o))) (answer x (0 - 13) o) := by
   have e := may_iff x 720 (l8 x 704) (rg x 7) (by have := h.2.1; omega)
-  rw [asks_1 x o k, show Sandbox.serve w who (.read (rg x 7).toNat) = if Sandbox.may (rights' x).read (rg x 7).toNat then (w, .data (w.disk (rg x 7).toNat)) else (w, .refused) by unfold Sandbox.serve; rw [h.1]]
+  rw [asks_1 x o k, no_own p, show Sandbox.serve w who (.read (rg x 7).toNat) = if Sandbox.may (rights' x).read (rg x 7).toNat then (w, .data (w.disk (rg x 7).toNat)) else (w, .refused) by unfold Sandbox.serve; rw [h.1]]
   exact pick ⟨fun q => e.1 (and_r q), fun q => both p (e.2 q)⟩ rfl
-/-- request 2: the block is written exactly if `serve` says yes -/
+/-- request 2: the block is written exactly if `serve` says yes; else -13 -/
 theorem writes (x o : List UInt8) (w : Sandbox.World) (who : Nat) (d : Sandbox.Block) (h : At x w who) (k : rg x 0 = 2) (p : spot x (g x 14) (rg x 6) 512 0 ≠ 0) :
-    asks x o = answered (Sandbox.serve w who (.write (rg x 7).toNat d)).2 (told x (store x (rg x 7) (cp x (spot x (g x 14) (rg x 6) 512 0) (bLK x) 512 o))) (answer x 1 o) := by
+    asks x o = answered (Sandbox.serve w who (.write (rg x 7).toNat d)).2 (told x (store x (rg x 7) (cp x (spot x (g x 14) (rg x 6) 512 0) (bLK x) 512 o))) (answer x (0 - 13) o) := by
   have e := may_iff x 848 (l8 x 712) (rg x 7) (by have := h.2.2; omega)
-  rw [asks_2 x o k, show Sandbox.serve w who (.write (rg x 7).toNat d) = if Sandbox.may (rights' x).write (rg x 7).toNat then ({ w with disk := fun c => if c = (rg x 7).toNat then d else w.disk c }, .ok) else (w, .refused) by unfold Sandbox.serve; rw [h.1]]
+  rw [asks_2 x o k, no_own p, show Sandbox.serve w who (.write (rg x 7).toNat d) = if Sandbox.may (rights' x).write (rg x 7).toNat then ({ w with disk := fun c => if c = (rg x 7).toNat then d else w.disk c }, .ok) else (w, .refused) by unfold Sandbox.serve; rw [h.1]]
   exact pick ⟨fun q => e.1 (and_r q), fun q => both p (e.2 q)⟩ rfl
 /-- the rights that the starter wants to give -/
 def wanted (x : List UInt8) : Rights := ⟨spaces (l8 x 1008).toNat x 1024, spaces (l8 x 1016).toNat x 1152⟩
 /-- the rest of what `child` looks at: addresses, lengths, at most 8 rights of each kind -/
 def Sound (x : List UInt8) : Prop := (g x 14 < 3) ∧ (spot x (g x 14) (l8 x 976) (l8 x 984) 0 ≠ 0) ∧ (spot x (g x 14) (l8 x 992) (l8 x 1000) 0 ≠ 0) ∧ (l8 x 984 ≤ 0x1FF000) ∧ (l8 x 1000 ≤ 0x100000) ∧ (l8 x 1008 ≤ 8) ∧ (l8 x 1016 ≤ 8)
-/-- request 4: another process begins exactly if `serve` says yes -/
+/-- request 4: another process begins exactly if `serve` says yes; else -13 -/
 theorem starts (x o : List UInt8) (w : Sandbox.World) (who : Nat) (h : At x w who) (s : Sound x) :
     child x o = answered (Sandbox.serve w who (.start (wanted x))).2 (begin' x (g x 14 + 1) (l8 x 1000) (cp x (pRC x (g x 14) + 1328) (pRC x (g x 14 + 1) + 1024) 272 (cp x (spot x (g x 14) (l8 x 992) (l8 x 1000) 0) (mEM x (g x 14 + 1) + 0x200000) (l8 x 1000)
-          (cp x (spot x (g x 14) (l8 x 976) (l8 x 984) 0) (mEM x (g x 14 + 1)) (l8 x 984) (zer x (mEM x (g x 14 + 1)) 0x4000000 o))))) (answer x 1 o) := by
+          (cp x (spot x (g x 14) (l8 x 976) (l8 x 984) 0) (mEM x (g x 14 + 1)) (l8 x 984) (zer x (mEM x (g x 14 + 1)) 0x4000000 o))))) (answer x (0 - 13) o) := by
   obtain ⟨s0, s1, s2, s3, s4, s5, s6⟩ := s; have n5 := UInt64.le_iff_toNat_le.1 s5; have n6 := UInt64.le_iff_toNat_le.1 s6; simp only [UInt64.reduceToNat] at n5 n6
   have e := part_iff 9 x 720 (l8 x 704) 1024 (l8 x 1008) (by have := h.2.1; omega) (by omega); have f := part_iff 9 x 848 (l8 x 712) 1152 (l8 x 1016) (by have := h.2.2; omega) (by omega)
   rw [show Sandbox.serve w who (.start (wanted x)) = if (wanted x).within (rights' x) then ({ w with procs := w.procs ++ [wanted x] }, .ok) else (w, .refused) by unfold Sandbox.serve; rw [h.1]]
   delta child; extract_lets i c n p q
+  have why : (if c ≤ 0x1FF000 && n ≤ 0x100000 && l8 x 1008 ≤ 8 && l8 x 1016 ≤ 8 then (if p == 0 then 0 - 14 else no q 13) else 0 - 7) = (0 - 13 : UInt64) := by
+    rw [if_pos (by simp only [Bool.and_eq_true, decide_eq_true_eq]; exact ⟨⟨⟨s3, s4⟩, s5⟩, s6⟩), if_neg (by simpa using s1)]; exact no_own s2
+  rw [why]
   refine pick ⟨fun q => ?_, fun q => ?_⟩ rfl
   · simp only [Bool.and_eq_true, beq_iff_eq] at q; exact ⟨e.1 q.1.2, f.1 q.2⟩
   · simp only [Bool.and_eq_true, bne_iff_ne, beq_iff_eq, decide_eq_true_eq]; exact ⟨⟨⟨⟨⟨⟨⟨⟨s0, s1⟩, s2⟩, s3⟩, s4⟩, s5⟩, s6⟩, e.2 q.1⟩, f.2 q.2⟩

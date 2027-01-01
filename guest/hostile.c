@@ -3,29 +3,29 @@
 #include "guest.h"
 static unsigned char page[8192] __attribute__((aligned(4096)));
 static int bad;
-static void refused(const char *what, uint64_t answer) { if (answer != REFUSED) { bad = 1; say("NOT REFUSED: "); say(what); say("\n"); } }
-#define TWO(name, k, a, b) refused(name, request(k, (uint64_t)(a), (uint64_t)(b), 0))
+static void refused(const char *what, int64_t why, int64_t answer) { if (answer != why) { bad = 1; say("NOT REFUSED, OR NOT FOR THIS REASON: "); say(what); say(": "); say_number(answer); say("\n"); } }
+#define TWO(why, name, k, a, b) refused(name, why, request(k, (uint64_t)(a), (uint64_t)(b), 0))
 static void asks(void) {
   must(RIGHTS->reads == 1 && RIGHTS->writes == 1); Space r = RIGHTS->read[0], w = RIGHTS->write[0]; must(r.first + r.count == w.first);
   uint64_t far[] = {0, 1, 2048, r.first - 1, w.first + w.count, 1ull << 32, (1ull << 32) + r.first, (1ull << 55) + r.first, 1ull << 63, ~0ull, ~0ull - 511};
-  for (size_t i = 0; i < sizeof far / sizeof *far; i++) { TWO("read a block without a right", 1, far[i], page); TWO("write a block without a right", 2, far[i], page); }
-  TWO("read what it may only write", 1, w.first, page); TWO("write what it may only read", 2, r.first, page);
+  for (size_t i = 0; i < sizeof far / sizeof *far; i++) { TWO(E_ACCES, "read a block without a right", 1, far[i], page); TWO(E_ACCES, "write a block without a right", 2, far[i], page); }
+  TWO(E_ACCES, "read what it may only write", 1, w.first, page); TWO(E_ACCES, "write what it may only read", 2, r.first, page);
   /* memory that is not its own, or not to be written; or the end lies behind it. A hole first would be a mistake of the system */
   uint64_t place[] = {0, 0x1000, 0x100000, 0x7FFFFE00, 0x7FFFFFFF, 0x8ABFFE01, 0x8AC00000, 0xFEE00000, 1ull << 32, (1ull << 32) + (uint64_t)page, 1ull << 47, 0xFFFF800000000000, ~0ull - 511, ~0ull};
   for (size_t i = 0; i < sizeof place / sizeof *place; i++) {
-    TWO("read a block to a bad place", 1, r.first, place[i]); TWO("write a block from a bad place", 2, w.first, place[i]); TWO("print from a bad place", 3, place[i], 512); TWO("start a program from a bad place", 4, place[i], 0);
+    TWO(E_FAULT, "read a block to a bad place", 1, r.first, place[i]); TWO(E_FAULT, "write a block from a bad place", 2, w.first, place[i]); TWO(E_FAULT, "print from a bad place", 3, place[i], 512); TWO(E_FAULT, "start a program from a bad place", 4, place[i], 0);
   }
-  TWO("a block over the code", 1, r.first, 0x80000000); TWO("a block over its rights", 1, r.first, 0x801FF000); TWO("a block over its input", 1, r.first, 0x81000000);
-  TWO("print too much", 3, page, 4097); TWO("print very much", 3, page, ~0ull); TWO("print, and the sum gets small", 3, page, -(uint64_t)page);
-  uint64_t k[] = {6, 7, 80, 128, 255, 256 + 2, (1ull << 32) + 2, 1ull << 63, ~0ull}; for (size_t i = 0; i < sizeof k / sizeof *k; i++) TWO("a request that does not exist", k[i], w.first, page);
+  TWO(E_FAULT, "a block over the code", 1, r.first, 0x80000000); TWO(E_FAULT, "a block over its rights", 1, r.first, 0x801FF000); TWO(E_FAULT, "a block over its input", 1, r.first, 0x81000000);
+  TWO(E_INVAL, "print too much", 3, page, 4097); TWO(E_FAULT, "print very much", 3, page, ~0ull); TWO(E_FAULT, "print, and the sum gets small", 3, page, -(uint64_t)page);
+  uint64_t k[] = {6, 7, 80, 128, 255, 256 + 2, (1ull << 32) + 2, 1ull << 63, ~0ull}; for (size_t i = 0; i < sizeof k / sizeof *k; i++) TWO(E_NOSYS, "a request that does not exist", k[i], w.first, page);
   /* another program with more rights than its own */
   static const unsigned char end[] = {0x31, 0xC0, 0x31, 0xFF, 0xCD, 0x80};      /* finish(0) */
   Program p = {.code = end, .code_size = sizeof end, .input = page, .input_size = 0}; uint64_t s = 7; must(start_program(&p, &s) == YES && s == 0);
-#define MORE(name, ...) do { Program q = p; __VA_ARGS__; refused(name, start_program(&q, 0)); } while (0)
-  MORE("a program that reads more", q.reads = 1; q.read[0] = (Space){0, 1}); MORE("a program that writes more", q.writes = 1; q.write[0] = (Space){w.first, w.count + 1});
-  MORE("a program that writes what we read", q.writes = 1; q.write[0] = r); MORE("a space whose end gets small", q.writes = 1; q.write[0] = (Space){w.first, -w.first});
-  MORE("the second space is bad", q.writes = 2; q.write[0] = w; q.write[1] = (Space){1, 1}); MORE("9 spaces", q.reads = 9); MORE("very many spaces", q.reads = 1ull << 60);
-  MORE("code that is not ours", q.code = (void *)0x100000); MORE("too much code", q.code = (void *)0x88000000; q.code_size = 0x1FF001); MORE("the sum gets small", q.code_size = ~0ull);
+#define MORE(why, name, ...) do { Program q = p; __VA_ARGS__; refused(name, why, start_program(&q, 0)); } while (0)
+  MORE(E_ACCES, "a program that reads more", q.reads = 1; q.read[0] = (Space){0, 1}); MORE(E_ACCES, "a program that writes more", q.writes = 1; q.write[0] = (Space){w.first, w.count + 1});
+  MORE(E_ACCES, "a program that writes what we read", q.writes = 1; q.write[0] = r); MORE(E_ACCES, "a space whose end gets small", q.writes = 1; q.write[0] = (Space){w.first, -w.first});
+  MORE(E_ACCES, "the second space is bad", q.writes = 2; q.write[0] = w; q.write[1] = (Space){1, 1}); MORE(E_BIG, "9 spaces", q.reads = 9); MORE(E_BIG, "very many spaces", q.reads = 1ull << 60);
+  MORE(E_FAULT, "code that is not ours", q.code = (void *)0x100000); MORE(E_BIG, "too much code", q.code = (void *)0x88000000; q.code_size = 0x1FF001); MORE(E_BIG, "the sum gets small", q.code_size = ~0ull);
   say(bad ? "BAD\n" : "all refused\n"); finish(bad);
 }
 /* 16 MiB with `rep`, again and again, so that many interrupts come in the middle: then the counters, the other registers and each byte must be right */
