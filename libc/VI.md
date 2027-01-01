@@ -18,10 +18,9 @@ The owner said yes to the plan (keys, a screen almost as large as the screen, wa
 - Not promised: that the saved content is what you typed. Only the program knows that.
 
 ## The sentences: `VI.spec.diff`, for `spec/Sandbox.lean`
-It compiles (with `check.sh` up to `Sandbox`). `proofs/Confined.lean` will not compile after it: nothing of the new claim is proved.
+It compiles (with `check.sh` up to `Sandbox`); `spec/Sandbox.lean` goes from 64 lines to 122. `proofs/Confined.lean` does not compile after it (seen): nothing of the new claim is proved.
 
-Where the claim is weaker than today's, and what is to be decided:
-1. **`edit:` with `w:` on the volume lets a program read every file:** it rewrites the table so that its file points elsewhere, and asks for the content. The claim on what it learns leaves out `edit:` together with `r:` or `w:`. Proposed: refuse `edit:` with `w:` on the volume.
-2. Whether a save succeeds depends on the rest of the disk (full, damaged). The claim says "and the saves answered alike", so a program learns one bit per save.
-3. `edit:` with `r:`: where a save puts the new blocks depends on blocks that the program may not read; so no claim there either.
-4. What may the limit on the disk say about `edit:`? As written it is a list of paths, like the command's. A limit written before the files exist cannot name them.
+- `edit:` comes alone: a command with `edit:` and any `r:` or `w:` is refused, also through `start`. With `w:` a program could rewrite the table and read every file.
+- Whether a save succeeds depends on the rest of the disk (full, damaged): the program learns one bit per save.
+- Proposed: the limit on the disk is not asked about `edit:`; a path typed at the keyboard is the permission.
+- Proposed: a byte that the font has no letter for is drawn as `?`.
