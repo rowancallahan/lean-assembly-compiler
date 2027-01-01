@@ -88,7 +88,7 @@ theorem boot_rep (program : List UInt8) : Rep (bootState program) (bootA program
     ok (by decide) h.mepc, ok (by decide) h.mcause, ok (by decide) h.mtval,
     ok (by decide) h.mtime, ok (by decide) h.mtimecmp, ok (by decide) h.cfg, ok (by decide) h.pa,
     ok (by decide) h.menvcfg, ok (by decide) h.tlb, ok (by decide) h.mip, ok (by decide) h.mie,
-    still (g _ (by decide)) h.mcounteren, still (g _ (by decide)) h.nextPC, fun _ _ => rfl⟩,
+    ok (by decide) h.mcounteren, ok (by decide) h.minstret, still (g _ (by decide)) h.nextPC, fun _ _ => rfl⟩,
     ok (by decide) start_rep.2⟩
   intro i
   exact (Proven.xval_insert_other (m := startRegs) (v := (0#64 : BitVec 64)) (r := .mhartid)

@@ -81,10 +81,40 @@ theorem exec_csrw_satp {u : St} {m} (h : Mach u m) (r : BitVec 5) (hz : xval u.r
   csr_eval
   all_goals rfl
 
+/-- Writing one field of a 64-bit word, seen at bit `i`. -/
+theorem upd_bit (v : BitVec 64) (lo w : Nat) (y : BitVec w) (i : Nat) (h : i < 64) :
+    (Sail.BitVec.updateSubrange' v lo w y).getLsbD i =
+      if lo ≤ i ∧ i < lo + w then y.getLsbD (i - lo) else v.getLsbD i := by
+  simp only [Sail.BitVec.updateSubrange', BitVec.getLsbD_or, BitVec.getLsbD_and,
+    BitVec.getLsbD_not, BitVec.getLsbD_shiftLeft, BitVec.getLsbD_setWidth,
+    BitVec.getLsbD_allOnes, BitVec.truncate_eq_setWidth, h, decide_true, Bool.true_and]
+  by_cases a : i < lo
+  · have c : ¬ (lo ≤ i ∧ i < lo + w) := by omega
+    simp [a, c]
+  by_cases b : i < lo + w
+  · have c : lo ≤ i ∧ i < lo + w := by omega
+    have d : i - lo < w := by omega
+    have e : i - lo < 64 := by omega
+    simp [a, c, d, e]
+  · have c : ¬ (lo ≤ i ∧ i < lo + w) := by omega
+    have d : ¬ i - lo < w := by omega
+    simp [a, c, d, BitVec.getLsbD_of_ge y (i - lo) (by omega)]
+
+theorem upd_elem (v : BitVec 64) (lo w : Nat) (y : BitVec w) (i : Nat) (h : i < 64) :
+    (Sail.BitVec.updateSubrange' v lo w y)[i] =
+      if lo ≤ i ∧ i < lo + w then y.getLsbD (i - lo) else v.getLsbD i := by
+  rw [← BitVec.getLsbD_eq_getElem h]; exact upd_bit v lo w y i h
+
+/-- what `csrw senvcfg, zero` keeps of the old value -/
+def senvKeep : BitVec 64 := ~~~0x3000000FD#64
+/-- what `csrw mie, r` with `r = 128` keeps of the old value, before it sets MTI -/
+def mieKeep : BitVec 64 := ~~~0x2AAA#64
+
 theorem exec_csrw_senvcfg {u : St} {m} (h : Mach u m) (r : BitVec 5) (hz : xval u.regs r.toFin = 0#64)
     (old : ∃ v, u.regs.get? .senvcfg = some v)
     (menv : ∃ v, u.regs.get? .menvcfg = some v) :
-    ∃ x, (_get_SEnvcfg_SSE x = 0#1 ∧ _get_SEnvcfg_LPE x = 0#1) ∧ execute (csrw 0x10a#12 r) u = .ok (.Retire_Success ())
+    ∃ x, (_get_SEnvcfg_SSE x = 0#1 ∧ _get_SEnvcfg_LPE x = 0#1 ∧
+        ∀ o, u.regs.get? .senvcfg = some o → x = o &&& senvKeep) ∧ execute (csrw 0x10a#12 r) u = .ok (.Retire_Success ())
       { u with regs := u.regs.insert .senvcfg x } := by
   have := h.priv; have := h.misa; have := h.mstatus
   have hx := h.xs
@@ -93,7 +123,16 @@ theorem exec_csrw_senvcfg {u : St} {m} (h : Mach u m) (r : BitVec 5) (hz : xval 
   refine ⟨?x, ?sse, ?run⟩
   case run => csr_run
   case sse =>
-    refine ⟨?_, ?_⟩
+    refine ⟨?_, ?_, fun o ho => ?_⟩
+    case refine_3 =>
+      cases hv.symm.trans ho
+      simp only [_update_SEnvcfg_PMM, _update_SEnvcfg_CBIE, _update_SEnvcfg_CBCFE,
+        _update_SEnvcfg_CBZE, _update_SEnvcfg_SSE, _update_SEnvcfg_LPE, _update_SEnvcfg_FIOM,
+        senvKeep, Sail.BitVec.updateSubrange]
+      apply BitVec.eq_of_getLsbD_eq; intro i hi
+      have : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7 ∨ i = 8 ∨ i = 9 ∨ i = 10 ∨ i = 11 ∨ i = 12 ∨ i = 13 ∨ i = 14 ∨ i = 15 ∨ i = 16 ∨ i = 17 ∨ i = 18 ∨ i = 19 ∨ i = 20 ∨ i = 21 ∨ i = 22 ∨ i = 23 ∨ i = 24 ∨ i = 25 ∨ i = 26 ∨ i = 27 ∨ i = 28 ∨ i = 29 ∨ i = 30 ∨ i = 31 ∨ i = 32 ∨ i = 33 ∨ i = 34 ∨ i = 35 ∨ i = 36 ∨ i = 37 ∨ i = 38 ∨ i = 39 ∨ i = 40 ∨ i = 41 ∨ i = 42 ∨ i = 43 ∨ i = 44 ∨ i = 45 ∨ i = 46 ∨ i = 47 ∨ i = 48 ∨ i = 49 ∨ i = 50 ∨ i = 51 ∨ i = 52 ∨ i = 53 ∨ i = 54 ∨ i = 55 ∨ i = 56 ∨ i = 57 ∨ i = 58 ∨ i = 59 ∨ i = 60 ∨ i = 61 ∨ i = 62 ∨ i = 63 := by omega
+      rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+        (simp (discharger := decide) [Sail.BitVec.extractLsb, upd_elem, upd_bit]) <;> (try rfl)
     all_goals
       simp only [_get_SEnvcfg_SSE, _get_SEnvcfg_LPE, _update_SEnvcfg_PMM, _update_SEnvcfg_CBIE,
         _update_SEnvcfg_CBCFE, _update_SEnvcfg_CBZE, _update_SEnvcfg_SSE, _update_SEnvcfg_LPE,
@@ -119,23 +158,37 @@ theorem exec_csrw_mepc {u : St} {m} (h : Mach u m) (r : BitVec 5) (hz : (xval u.
 
 theorem exec_csrw_mcounteren {u : St} {m} (h : Mach u m) (r : BitVec 5) (hz : xval u.regs r.toFin = 0#64)
     (old : ∃ v, u.regs.get? .mcounteren = some v) :
-    ∃ x, execute (csrw 0x306#12 r) u = .ok (.Retire_Success ())
-      { u with regs := u.regs.insert .mcounteren x } := by
+    execute (csrw 0x306#12 r) u = .ok (.Retire_Success ())
+      { u with regs := u.regs.insert .mcounteren 0#32 } := by
   have := h.priv; have := h.misa; have := h.mstatus
   have hx := h.xs
   obtain ⟨v, hv⟩ := old
-  refine ⟨?x, ?run⟩
-  case run => csr_run
+  csr_eval
+  all_goals rfl
 
 theorem exec_csrw_mie {u : St} {m} (h : Mach u m) (r : BitVec 5) (hz : xval u.regs r.toFin = 128#64)
     (old : ∃ v, u.regs.get? .mie = some v) :
     ∃ x, execute (csrw 0x304#12 r) u = .ok (.Retire_Success ())
-      { u with regs := u.regs.insert .mie x } ∧ _get_Minterrupts_MTI x = 1#1 ∧ (u.regs.get? .mie = some 0#64 → x = 128#64) := by
+      { u with regs := u.regs.insert .mie x } ∧ _get_Minterrupts_MTI x = 1#1 ∧
+        (u.regs.get? .mie = some 0#64 → x = 128#64) ∧
+        ∀ o, u.regs.get? .mie = some o → x = (o &&& mieKeep) ||| 128#64 := by
   have := h.priv; have := h.misa; have := h.mstatus
   have hx := h.xs
   obtain ⟨v, hv⟩ := old
-  refine ⟨?x, ?run, ?mti, ?exact⟩
+  refine ⟨?x, ?run, ?mti, ?exact, fun o ho => ?val⟩
   case run => csr_run
+  case val =>
+    cases hv.symm.trans ho
+    simp only [_update_Minterrupts_SSI, _update_Minterrupts_STI, _update_Minterrupts_SEI,
+      _update_Minterrupts_MSI, _update_Minterrupts_MTI, _update_Minterrupts_MEI,
+      _update_Minterrupts_LCOFI, mieKeep, Sail.BitVec.updateSubrange]
+    apply BitVec.eq_of_getLsbD_eq; intro i hi
+    have : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7 ∨ i = 8 ∨ i = 9 ∨ i = 10 ∨ i = 11 ∨ i = 12 ∨ i = 13 ∨ i = 14 ∨ i = 15 ∨ i = 16 ∨ i = 17 ∨ i = 18 ∨ i = 19 ∨ i = 20 ∨ i = 21 ∨ i = 22 ∨ i = 23 ∨ i = 24 ∨ i = 25 ∨ i = 26 ∨ i = 27 ∨ i = 28 ∨ i = 29 ∨ i = 30 ∨ i = 31 ∨ i = 32 ∨ i = 33 ∨ i = 34 ∨ i = 35 ∨ i = 36 ∨ i = 37 ∨ i = 38 ∨ i = 39 ∨ i = 40 ∨ i = 41 ∨ i = 42 ∨ i = 43 ∨ i = 44 ∨ i = 45 ∨ i = 46 ∨ i = 47 ∨ i = 48 ∨ i = 49 ∨ i = 50 ∨ i = 51 ∨ i = 52 ∨ i = 53 ∨ i = 54 ∨ i = 55 ∨ i = 56 ∨ i = 57 ∨ i = 58 ∨ i = 59 ∨ i = 60 ∨ i = 61 ∨ i = 62 ∨ i = 63 := by omega
+    rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+      (simp (discharger := decide) [Sail.BitVec.extractLsb, _get_Minterrupts_SSI,
+        _get_Minterrupts_STI, _get_Minterrupts_SEI, _get_Minterrupts_MSI, _get_Minterrupts_MTI,
+        _get_Minterrupts_MEI, _get_Minterrupts_LCOFI, Mk_Minterrupts, upd_elem, upd_bit]) <;>
+      (try rfl)
   case mti =>
     simp only [_get_Minterrupts_MTI, _update_Minterrupts_SSI, _update_Minterrupts_STI,
       _update_Minterrupts_SEI, _update_Minterrupts_MSI, _update_Minterrupts_MTI,
@@ -165,30 +218,6 @@ structure Zeroed (old x : BitVec 64) : Prop where
   fs : _get_Mstatus_FS x = 0#2
   vs : _get_Mstatus_VS x = 0#2
   sxl : _get_Mstatus_SXL x = _get_Mstatus_SXL old
-
-/-- Writing one field of a 64-bit word, seen at bit `i`. -/
-theorem upd_bit (v : BitVec 64) (lo w : Nat) (y : BitVec w) (i : Nat) (h : i < 64) :
-    (Sail.BitVec.updateSubrange' v lo w y).getLsbD i =
-      if lo ≤ i ∧ i < lo + w then y.getLsbD (i - lo) else v.getLsbD i := by
-  simp only [Sail.BitVec.updateSubrange', BitVec.getLsbD_or, BitVec.getLsbD_and,
-    BitVec.getLsbD_not, BitVec.getLsbD_shiftLeft, BitVec.getLsbD_setWidth,
-    BitVec.getLsbD_allOnes, BitVec.truncate_eq_setWidth, h, decide_true, Bool.true_and]
-  by_cases a : i < lo
-  · have c : ¬ (lo ≤ i ∧ i < lo + w) := by omega
-    simp [a, c]
-  by_cases b : i < lo + w
-  · have c : lo ≤ i ∧ i < lo + w := by omega
-    have d : i - lo < w := by omega
-    have e : i - lo < 64 := by omega
-    simp [a, c, d, e]
-  · have c : ¬ (lo ≤ i ∧ i < lo + w) := by omega
-    have d : ¬ i - lo < w := by omega
-    simp [a, c, d, BitVec.getLsbD_of_ge y (i - lo) (by omega)]
-
-theorem upd_elem (v : BitVec 64) (lo w : Nat) (y : BitVec w) (i : Nat) (h : i < 64) :
-    (Sail.BitVec.updateSubrange' v lo w y)[i] =
-      if lo ≤ i ∧ i < lo + w then y.getLsbD (i - lo) else v.getLsbD i := by
-  rw [← BitVec.getLsbD_eq_getElem h]; exact upd_bit v lo w y i h
 
 theorem field_set (v : BitVec 64) (lo w : Nat) (y : BitVec w) (h : lo + w ≤ 64) :
     (Sail.BitVec.updateSubrange' v lo w y).extractLsb' lo w = y := by

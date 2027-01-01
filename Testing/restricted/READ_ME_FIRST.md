@@ -1,8 +1,9 @@
 # Read me first
 
-**REST ON `NanoDoes`, WHICH IS NOT YET PROVED.** Until it is, treat both promises as unshown.
+`NanoDoes` is proved (`Link.nanoDoes`, `Link/NanoDoes.lean`). Both promises without it:
+`Link/Proved.lean` (`lake -f lakefile-link.toml build`). Still assumed: the list below.
 
-Two main promises, stated together in `Restricted/Headline.lean`:
+Three main promises. The first two are stated together in `Restricted/Headline.lean`:
 
 **Safety** (`theorem safety`). Whatever the program does, at every moment: no block outside its
 write rights changes, and the kernel never gives up.
@@ -24,41 +25,62 @@ Not promised: that the disk ever succeeds, or how long anything takes.
 Also proved: `theorem one_round` (`Restricted/KernelOneRound.lean`). From the moment the program
 gives the processor back, every run gets to the top of the loop again or to the end, and the disk,
 the output, the window and the saved registers have then changed exactly as `Box.perform` says.
-Not proved: `Alike` (the whole run of the program, and that it learns nothing).
-What is printed is not covered yet; `Alike` will.
+**Learns nothing** (`Link.learns_nothing`; the words are in `Restricted/AlikeStatement.lean`).
+Take two runs of the system that differ only in what the program may not read (hidden disk blocks,
+the system's own memory), with time passing at the same instructions of the program. Then both show
+the same bytes, and end each round alike: same saved registers, same program memory, same readable
+blocks. NOT covered: how long anything takes; caches.
+
+TO DO BEFORE A SECOND PROGRAM IS EVER STARTED: a load reservation (`lr`) may survive a trap and
+`mret` on real hardware; the model has none. With one program per boot it can show the program only
+something of its own; with two it is a channel. The usual cure is one `sc` to an address of ours
+before `mret`.
 
 ## Read, in this order
 | file | lines | what |
 |---|---|---|
 | `Box/Interface.lean` | 124 | rights, requests, what the box should do (`Promise`, `Serves`) |
-| `Restricted/Headline.lean` | 122 | the main statements |
+| `Restricted/Headline.lean` | 123 | the main statements |
+| `Link/Proved.lean` | 42 | the same, without `NanoDoes` |
 | `Restricted/Kernel.lean` | 184 | driver contracts, `Step`, `NanoDoes`, `Boot`, `Fits` |
 | `Restricted/KernelOneRound.lean` | to the end of `one_round`'s statement | `one_round` |
+| `Restricted/AlikeStatement.lean` | 113 | what "learns nothing" says |
 
 ## Assumed
-1. The Sail model is the processor: QEMU and any chip behave as it does, with one hart.
-2. `blk_init` returns the number of blocks and touches only its queue (`InitDoes`).
-3. `blk_io` reads or writes the one block asked for, and touches only its queue and buffer (`IoGives`).
-4. `putn` shows the bytes asked for and changes no memory (`PutDoes`).
-5. The disk reads what it holds and writes no block but the one named (`Driver.Good`).
-6. nano's compiled `decide` returns what the Lean function `m` returns, stays in its code and in Machine mode, and can always step (`NanoDoes`).
-7. The model's four unknown hooks change no rights register and lose no register or byte (`QuietHooks`).
-8. They write no memory (`QuietMemory`).
-9. They write no device register (`QuietDevices`).
-10. `cancel_reservation` changes nothing (`SilentCancel`).
-11. The machine starts in Machine mode with the system loaded, PMP closed, and the unwritable bits of mstatus as after a reset (`Boot`).
-12. The program's memory is the window, and the number of ranges is the one the system was built with (`Fits`). This system is built for one range to read and one to write; more needs larger buffers in kernel.S and the number 2 in `NanoDoes`.
-13. `Restricted/KernelImage.lean` is the linked system: a script checks this, not Lean (`python3 gen_kernel.py --check`).
+Each line: the claim | how you would notice if it were false.
+
+1. The disk behaves: a read gives what it holds, a write changes only that block, "ok" means
+   written, failing does not depend on the contents (`Driver.Good`) | write, read back, compare the
+   other blocks. A lying disk is invisible to the kernel.
+2. `blk_init`, `blk_io`, `putn` do their one job and touch only their own queue and buffer
+   (`InitDoes`, `IoDoes`, `PutDoes`) | read their code; fill memory with a pattern, call, compare.
+3. The model's 4 unspecified hooks change no permission register and lose nothing (`QuietHooks`),
+   write no memory (`QuietMemory`) or device (`QuietDevices`), and `cancel_reservation` does nothing
+   (`SilentCancel`) | cannot be tested in the model; it is a claim about the chip's manual.
+4. ("learns nothing" only) The hooks answer alike in runs that look alike (`LocalHooks`) | a hook that
+   depends on hidden memory.
+5. After reset the machine is as listed and the system is loaded (`Boot`) | dump registers and
+   memory in QEMU at the first instruction; other firmware may differ.
+6. The program's memory is the window; one range to read, one to write (`Fits`). More needs larger
+   buffers in kernel.S and the number 2 in `NanoDoes` | build with other numbers.
+7. The Sail model is the processor, one hart. The model's other unspecified functions (floating
+   point) may be anything | compare runs with QEMU or a chip (`leanbox/`).
+8. Not covered: how long anything takes, caches.
+9. THE CLOCK STANDS STILL while our own code runs (`Step.time` moves it only while the program
+   runs). No real machine does that. We believe it does no harm: box.S reads `mtime` once, to set
+   `mtimecmp`; interrupts are off in Machine mode; nothing else of ours reads a clock. NOT PROVED
+   (`CLOCK_PLAN.md`) | a run in QEMU in which `mtime` is moved at each step of the kernel, compared
+   with the normal one.
+
+Also: `Restricted/KernelImage.lean` is the linked system; a script checks this, not Lean
+(`python3 gen_kernel.py --check`).
 
 ## Can the assumptions be met?
 An assumption that nothing meets makes a theorem empty.
-- 2, 3, 4 (driver contracts): `not_stuck` builds a return of each call the kernel makes. That proof
-  itself takes `NanoDoes`.
-- 5 (`Driver.Good`): `driver_meetable`, and `spray_refused` refuses a bad one (`KernelWitness.lean`).
-- 6 (`NanoDoes`): NOT shown. Being proved on `keep_round1_boxlink`.
-- 7 to 10 (the four hooks): `hooks_meetable`: they all hold if the model's four unknown functions
-  do nothing and give fixed bits. That the real ones behave is assumed.
-- 11, 12 (`Boot`, `Fits`): `boot_meetable`.
+- 1: `driver_meetable`; `spray_refused` refuses a bad one (`KernelWitness.lean`).
+- 2: `not_stuck` builds a return of each call the kernel makes.
+- 3: `hooks_meetable`: they hold if the four functions do nothing and give fixed bits.
+- 5, 6: `boot_meetable`.
 
 ## Nobody has to read
 Every other file in `Restricted/`, the proofs in `KernelOneRound.lean`, `Box/Decide.lean`,

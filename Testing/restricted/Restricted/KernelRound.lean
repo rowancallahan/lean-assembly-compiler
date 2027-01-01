@@ -156,7 +156,9 @@ theorem top_of_start {u program} {x c : Mc} (b : Boot image u program x) (fit : 
     rw [mh.mstatus] at e
     exact Option.some.inj e
   subst me
-  let a' : A := { a with pc := at_run, x := xval c.s.regs, mem := c.s.mem, mtvec := at_panic }
+  obtain ⟨count, hcount⟩ := mh.minstret
+  let a' : A := { a with pc := at_run, x := xval c.s.regs, mem := c.s.mem, mtvec := at_panic,
+                         minstret := count }
   have k := fun q (c1 : q ∉ Proven.xregs ∧ q ≠ .PC ∧ q ≠ .nextPC ∧ q ≠ .minstret ∧
       q ≠ .minstret_increment ∧ q ≠ .mtvec) =>
     keep q c1.1 c1.2.1 c1.2.2.1 c1.2.2.2.1 c1.2.2.2.2.1 c1.2.2.2.2.2
@@ -180,9 +182,8 @@ theorem top_of_start {u program} {x c : Mc} (b : Boot image u program x) (fit : 
        tlb := k _ (by decide) _ r.1.tlb
        mip := k _ (by decide) _ r.1.mip
        mie := k _ (by decide) _ r.1.mie
-       mcounteren := by
-         obtain ⟨v, e⟩ := r.1.mcounteren
-         exact ⟨v, k _ (by decide) _ e⟩
+       mcounteren := k _ (by decide) _ r.1.mcounteren
+       minstret := hcount
        nextPC := h.own.npc }, h.here.1⟩
   have queue : 0x80100200 ≤ at_queue.toNat := by decide +kernel
   have loaded : Loaded c.s := fun p hp => by
@@ -204,9 +205,12 @@ structure AtDown (s s' : St) : Prop where
   a0 : xval s'.regs 10 = at_P
   a1 : xval s'.regs 11 = 0x80400000#64
   a2 : xval s'.regs 12 = 0x80410000#64
+  /-- the slice -/
+  a3 : xval s'.regs 13 = 10000000#64
   s0 : xval s'.regs 8 = at_P
   mem : s'.mem = s.mem
-  /-- the history that `predown` takes away (the third, minstret, the next instructions count up) -/
+  /-- the history that `predown` takes away; the counter is zeroed, then three instructions -/
+  minstret : s'.regs.get? .minstret = some 3#64
   mcause : s'.regs.get? .mcause = some 0#64
   mtval : s'.regs.get? .mtval = some 0#64
   frame : ∀ r, r ∉ Proven.xregs → r ≠ .PC → r ≠ .nextPC → r ≠ .minstret → r ≠ .minstret_increment →
@@ -406,24 +410,24 @@ theorem to_down_gen {v blocks u d0} {G : Mc → Prop} (hG : Closed v blocks u d0
   have h11 : s11.regs.get? .PC = some (ip 1643) := a11.pc
   have l11 : Loaded s11 := fun p hp => by rw [a11.mem]; exact l10 p hp
   have k11 : ∀ b, ¬ may u.write b → c.disk b = d0 b := k10
-  obtain ⟨s12, st12, a12⟩ := step_minstret a11.own
+  obtain ⟨s12, st12, a12, m12⟩ := step_minstret a11.own
     (atk a11.own l11 1643 h11 0xb0201073#32 (by decide +kernel) _ dec_b0201073 rfl (by decide))
   refine adv hG a11.own h11 st12 (by decide +kernel) k11 ?_
   have h12 : s12.regs.get? .PC = some (ip 1644) := a12.pc.trans (by rw [pc_plus 1643 (by decide)])
   have l12 : Loaded s12 := fun p hp => by rw [a12.mem]; exact l11 p hp
-  obtain ⟨s13, st13, a13, cause⟩ := step_csr a12.own
+  obtain ⟨s13, st13, a13, cause, m13⟩ := step_csr a12.own
     (atk a12.own l12 1644 h12 0x34201073#32 (by decide +kernel) _ dec_34201073 rfl (by decide))
     .mcause 0#64 (.inl rfl) (fun _ _ h => exec_csrw_mcause h)
   refine adv hG a12.own h12 st13 (by decide +kernel) k11 ?_
   have h13 : s13.regs.get? .PC = some (ip 1645) := a13.pc.trans (by rw [pc_plus 1644 (by decide)])
   have l13 : Loaded s13 := fun p hp => by rw [a13.mem]; exact l12 p hp
-  obtain ⟨s14, st14, a14, val⟩ := step_csr a13.own
+  obtain ⟨s14, st14, a14, val, m14⟩ := step_csr a13.own
     (atk a13.own l13 1645 h13 0x34301073#32 (by decide +kernel) _ dec_34301073 rfl (by decide))
     .mtval 0#64 (.inr rfl) (fun _ _ h => exec_csrw_mtval h)
   refine adv hG a13.own h13 st14 (by decide +kernel) k11 ?_
   have h14 : s14.regs.get? .PC = some (ip 1646) := a14.pc.trans (by rw [pc_plus 1645 (by decide)])
   have l14 : Loaded s14 := fun p hp => by rw [a14.mem]; exact l13 p hp
-  obtain ⟨s15, st15, a15⟩ := step_jump a14.own
+  obtain ⟨s15, st15, a15, m15⟩ := step_jump_count a14.own
     (atk a14.own l14 1646 h14 0xbc9ff06f#32 (by decide +kernel) _ dec_bc9ff06f rfl (by decide))
     at_decideEnd 0 (ip 1647) (fun uu m h e => by
       have hpc : uu.regs.get? .PC = some (ip 1646) := by rw [e, next_pc]; exact h14
@@ -451,13 +455,15 @@ theorem to_down_gen {v blocks u d0} {G : Mc → Prop} (hG : Closed v blocks u d0
     (a15.frame .mtval (by decide) (by decide) (by decide) (by decide) (by decide)
       (by decide)).trans val
   have mem15 : s15.mem = c.s.mem := by rw [a15.mem, a14.mem, a13.mem, a12.mem]; exact mem
-  refine next_ s15 { own := a15.own, here := ?_, ra := ?_, a0 := ?_, a1 := ?_, a2 := ?_, s0 := ?_,
+  refine next_ s15 { own := a15.own, here := ?_, ra := ?_, a0 := ?_, a1 := ?_, a2 := ?_, a3 := ?_, s0 := ?_,
+                     minstret := m15 _ (m14 _ (m13 _ m12)),
                      mem := mem15, mcause := cause15, mtval := val15, frame := frame15 }
   · obtain ⟨m, h⟩ := a15.own.mach; exact ⟨a15.pc, h.priv⟩
   · exact (x15 1).trans ((a11.x 1).trans (set_same _ _ _ (by decide)))
   · exact (x15 10).trans ((a11.x 10).trans ((set_other _ _ _ _ (by decide)).trans x10_10))
   · exact (x15 11).trans ((a11.x 11).trans ((set_other _ _ _ _ (by decide)).trans x10_11))
   · exact (x15 12).trans ((a11.x 12).trans ((set_other _ _ _ _ (by decide)).trans x10_12))
+  · exact (x15 13).trans ((a11.x 13).trans ((set_other _ _ _ _ (by decide)).trans x10_13))
   · refine (x15 8).trans ((a11.x 8).trans ((set_other _ _ _ _ (by decide)).trans ?_))
     rw [a10.x 8, set_other _ _ _ _ (by decide), a9.x 8, set_other _ _ _ _ (by decide),
       a8.x 8, set_other _ _ _ _ (by decide), a7.x 8, set_other _ _ _ _ (by decide),

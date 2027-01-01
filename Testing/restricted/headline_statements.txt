@@ -4,6 +4,62 @@
 @Restricted.Kernel.serves : ∀ [inst : Restricted.QuietHooks] [inst_1 : Restricted.QuietMemory]
   [inst_2 : Restricted.QuietDevices] [inst_3 : Restricted.SilentCancel],
   Restricted.Kernel.Serves Restricted.Kernel.image
+Link.nanoDoes : Restricted.Kernel.NanoDoes Restricted.Kernel.image
+@Link.changes_nothing : ∀ [Restricted.QuietHooks] [Restricted.QuietMemory] [Restricted.QuietDevices]
+  [Restricted.SilentCancel] (v : Box.Driver),
+  v.Good →
+    ∀ (u : Box.Setup) (program : List UInt8) (x y : Restricted.Kernel.Mc),
+      Restricted.Kernel.Fits Restricted.Kernel.image u →
+        Restricted.Kernel.Boot Restricted.Kernel.image u program x →
+          Restricted.Kernel.Reach Restricted.Kernel.image v u.blocks x y →
+            ∀ (b : UInt64), ¬Box.may u.write b → y.disk b = x.disk b
+@Link.no_panic : ∀ [Restricted.QuietHooks] [Restricted.QuietMemory] [Restricted.QuietDevices] [Restricted.SilentCancel]
+  (v : Box.Driver),
+  v.Good →
+    ∀ (u : Box.Setup) (program : List UInt8) (x y : Restricted.Kernel.Mc),
+      Restricted.Kernel.Fits Restricted.Kernel.image u →
+        Restricted.Kernel.Boot Restricted.Kernel.image u program x →
+          Restricted.Kernel.Reach Restricted.Kernel.image v u.blocks x y →
+            ¬Restricted.Kernel.atM y.s Restricted.Kernel.image.panic
+@Link.not_stuck : ∀ [Restricted.QuietHooks] [Restricted.QuietMemory] [Restricted.QuietDevices] [Restricted.SilentCancel]
+  (v : Box.Driver),
+  v.Good →
+    ∀ (u : Box.Setup) (program : List UInt8) (x y : Restricted.Kernel.Mc),
+      Restricted.Kernel.Fits Restricted.Kernel.image u →
+        Restricted.Kernel.Boot Restricted.Kernel.image u program x →
+          Restricted.Kernel.Reach Restricted.Kernel.image v u.blocks x y →
+            y.s.regs.get? LeanRV64D.Register.cur_privilege = Option.some LeanRV64D.Privilege.Machine →
+              ∃ (z : Restricted.Kernel.Mc), Restricted.Kernel.Step Restricted.Kernel.image v u.blocks y z
+@Link.serves_all : ∀ [Restricted.QuietHooks] [Restricted.QuietMemory] [Restricted.QuietDevices]
+  [Restricted.SilentCancel] (v : Box.Driver),
+  v.Good →
+    ∀ (u : Box.Setup) (program : List UInt8) (x y : Restricted.Kernel.Mc),
+      Restricted.Kernel.Fits Restricted.Kernel.image u →
+        Restricted.Kernel.Boot Restricted.Kernel.image u program x →
+          Restricted.Kernel.Reach Restricted.Kernel.image v u.blocks x y →
+            Restricted.Kernel.atM y.s 2147483756 →
+              ∀ (q : List UInt64),
+                q.length = 50 →
+                  Restricted.Kernel.Holds y.s Restricted.Kernel.image.P.toNat (Box.words q) →
+                    ∀ (w : List UInt8),
+                      w.length = Restricted.Kernel.winSize →
+                        Restricted.Kernel.Holds y.s Restricted.Kernel.window w →
+                          Restricted.Kernel.First Restricted.Kernel.image v u.blocks
+                            (fun (z : Restricted.Kernel.Mc) =>
+                              ∃ (b : Box.World (List UInt64)),
+                                Restricted.Kernel.Shows Restricted.Kernel.image
+                                    (if Restricted.Kernel.reg y.s 10 = 8 then Restricted.Kernel.image.stop
+                                    else Restricted.Kernel.image.killed)
+                                    y.round b z ∧
+                                  Restricted.Kernel.Right v u (y.round - 1)
+                                    (Decidable.decide (Restricted.Kernel.reg y.s 10 = 8)) (Box.callIn q)
+                                    { regs := q, memory := w, disk := y.disk, out := y.out, stopped := Bool.false } b)
+                            y
+@Link.learns : Restricted.Kernel.Goal
+@Link.learns_nothing : ∀ [Restricted.QuietHooks] [Restricted.QuietMemory] [Restricted.QuietDevices]
+  [Restricted.SilentCancel]
+  [Restricted.LocalHooks Restricted.Kernel.window (Restricted.Kernel.window + Restricted.Kernel.winSize)],
+  Restricted.Kernel.LearnsNothing Restricted.Kernel.image (Restricted.Kernel.Step Restricted.Kernel.image)
 structure Restricted.Kernel.Safety [Restricted.QuietHooks] [Restricted.QuietMemory] [Restricted.QuietDevices]
   [Restricted.SilentCancel] (I : Restricted.Kernel.Image) : Prop
 number of parameters: 5

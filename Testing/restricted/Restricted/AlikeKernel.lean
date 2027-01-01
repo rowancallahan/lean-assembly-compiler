@@ -1,6 +1,6 @@
 /- SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only -/
-/- THE KERNEL HAS `Turns`, so the program learns nothing (`learns`). Taken as hypotheses, NOT shown
-here: `FirstStart`, `NextStart` (AlikeLemmas.lean) and `ReadyStart` below. -/
+/- THE KERNEL HAS `Turns`, so the program learns nothing (`learns`). It takes `NextStart`, which is
+`next_start` (AlikeNext.lean); `Link/Learns.lean` puts the two together. -/
 import Restricted.AlikeHalt
 import Restricted.AlikeLemmas
 import Restricted.AlikeLog
@@ -13,11 +13,13 @@ namespace Restricted.Kernel
 open Box
 open Proven (xval)
 
-/-- NOT SHOWN: at a first instruction of the program, what `userSame` needs of the state -/
-def ReadyStart : Prop :=
-  ∀ (v : Driver), v.Good → ∀ u program x z t, Fits image u → Boot image u program x →
-    Reach image v u.blocks x z → Sys image v u.blocks z t → User t.s →
-    Ready Kernel.window (Kernel.window + winSize) t.s
+/-- what the run of the program needs is all in the registers -/
+theorem ready_regs {lo hi : Nat} {s t : St} (h : Ready lo hi s) (e : s.regs = t.regs) :
+    Ready lo hi t := by
+  refine ⟨?_, fun v hv => h.mprv v (by rw [e]; exact hv), h.region.move (by rw [e]) (by rw [e]),
+    fun v hv => h.sse v (by rw [e]; exact hv)⟩
+  show t.regs.get? .cur_privilege = some .User
+  rw [← e]; exact h.user
 
 /- Paths. -/
 
@@ -354,14 +356,12 @@ theorem trap_k (good : v.Good) (fit : Fits image u) (nano : NanoDoes image)
 
 /-- from the top of the loop to the program -/
 theorem again_k (good : v.Good) (fit : Fits image u) (nano : NanoDoes image)
-    (starts : TwoStarts image u program x x') (first : FirstStart) (next : NextStart)
-    (ready : ReadyStart) {c c' : Mc} (E : EndK u v x x' .run c c') :
+    (starts : TwoStarts image u program x x') (next : NextStart) {c c' : Mc} (E : EndK u v x x' .run c c') :
     ¬ User c.s ∧ ¬ User c'.s ∧ (∃ s, Step image v u.blocks c s) ∧
       (∃ s, Step image v u.blocks c' s) ∧
       ∃ Q Q', (∀ s, Step image v u.blocks c s → Path image (Step image v u.blocks) Q s) ∧
         (∀ s, Step image v u.blocks c' s → Path image (Step image v u.blocks) Q' s) ∧
         ∀ y y', Q y → Q' y' → AtK u v x x' y y' := by
-  have _ := first
   obtain ⟨ready2, top, top'⟩ := E.run rfl
   have nu : ∀ c : Mc, atM c.s image.run → ¬ User c.s := fun c h => not_user_of_priv h.2
   /- one side: from every next state, every run gets to the program -/
@@ -393,10 +393,10 @@ theorem again_k (good : v.Good) (fit : Fits image u) (nano : NanoDoes image)
   have user : ∀ (d : Disk) (y : Mc), InUser u d y → User y.s := fun d y h => by
     obtain ⟨_, _, _, ran, _⟩ := h.way
     exact ran.user
-  exact ⟨⟨ry, iu, ready v good u program x c y fit starts.boot E.reach sy (user _ _ iu)⟩,
-    ⟨ry', iu', ready v good u program x' c' y' fit starts.boot' E.reach' sy' (user _ _ iu')⟩,
-    next v good u program x x' c c' y y' fit starts E.reach E.reach' ready2 sy (user _ _ iu) sy'
-      (user _ _ iu')⟩
+  have started := next v good u program x x' c c' y y' fit starts E.reach E.reach' ready2 top top'
+    sy (user _ _ iu) sy' (user _ _ iu')
+  exact ⟨⟨ry, iu, started.ready⟩,
+    ⟨ry', iu', ready_regs started.ready started.agree.regs⟩, started⟩
 
 /-- the first round end: the top of the loop, before the program has run -/
 theorem start_k (fit : Fits image u) (starts : TwoStarts image u program x x') :
@@ -460,9 +460,8 @@ theorem start_k (fit : Fits image u) (starts : TwoStarts image u program x x') :
 
 end
 
-/-- THE PROGRAM LEARNS NOTHING, given the three facts about the starts of the program that are not
-shown here. -/
-theorem learns (first : FirstStart) (next : NextStart) (ready : ReadyStart) : Goal := by
+/-- THE PROGRAM LEARNS NOTHING, from what the next start of the program looks like -/
+theorem learns (next : NextStart) : Goal := by
   intro _ _ _ _ _ nano
   refine learns_of_turns Kernel.window (Kernel.window + winSize)
     (fun v good u program x x' fit starts => ?_)
@@ -482,7 +481,7 @@ theorem learns (first : FirstStart) (next : NextStart) (ready : ReadyStart) : Go
         .inl h.1.reach, .inr h.2.1.reach⟩
       trap := fun y y' a ws ws' h sc sc' agw => trap_k good fit nano starts h sc sc' agw
       ends := fun p c c' E => ⟨E.there, E.there', E.out, E.same, .inl E.reach, .inr E.reach'⟩
-      again := fun c c' E => again_k good fit nano starts first next ready E
+      again := fun c c' E => again_k good fit nano starts next E
       halted := fun p c c' E run w which l z r => ?_
       apart := fun s p p' h h' => ?_ }
   · have leads : Leads u x.disk v u.blocks w ∨ Leads u x'.disk v u.blocks w := by

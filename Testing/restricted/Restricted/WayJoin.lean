@@ -114,6 +114,8 @@ theorem prog_word (m : Bytes) (P : BitVec 64) (x : Fin 32 → BitVec 64) (mepc m
 
 /-- What the state holds that `down` leaves, for whoever wants to run the program from it. -/
 structure Entered (t : St) (a : A) (B : Nat) (P lo hi pc0 : BitVec 64) : Prop where
+  /-- the registers that the way down writes, each a formula of what was there -/
+  written : Written t a pc0
   /-- the registers that the system never writes are as they were before the way down -/
   rest : ∀ r, Kept r → t.regs.get? r = a.rest r
   priv : t.regs.get? .cur_privilege = some .User
@@ -135,6 +137,7 @@ structure Entered (t : St) (a : A) (B : Nat) (P lo hi pc0 : BitVec 64) : Prop wh
   mcause : ∃ c, t.regs.get? .mcause = some c
   pc : t.regs.get? .PC = some pc0
   mtvec : t.regs.get? .mtvec = some (BitVec.ofNat 64 (B + 4 * 78))
+  mscratch : t.regs.get? .mscratch = some P
   satp : t.regs.get? .satp = some 0#64
   senvcfg : ∃ v, t.regs.get? .senvcfg = some v
   menvcfg : t.regs.get? .menvcfg = some 0#64
@@ -234,14 +237,14 @@ theorem box_trip_via [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s
             a'.mem = saveProg w.mem P (xval w.regs) mepc cause mtval ∧ a'.x 10 = cause) ∧
           (∀ r, r ∉ upWrites → z.regs.get? r = w.regs.get? r) := by
   obtain ⟨t, sv, down, box, pc, regs, tvec, medeleg, mideleg, scratch, satp, senv, cmp, mem,
-    ⟨mt, mstat, sxlt, fs, vs, mtk⟩, here, ⟨mci, mic, pmar⟩, cfg, pa, menv, msec, misa, htif, ⟨ip, hip, mtip⟩, ⟨mi, hmi, mtie⟩, hart, elpt, hcau, hkept⟩ :=
+    ⟨mt, mstat, sxlt, fs, vs, mtk⟩, here, ⟨mci, mic, pmar⟩, cfg, pa, menv, msec, misa, htif, ⟨ip, hip, mtip⟩, ⟨mi, hmi, mtie⟩, hart, elpt, hcau, hkept, hwritten⟩ :=
     down_via m
   have entered : Entered t a B P lo hi pc0 :=
-    { rest := hkept, priv := box.user, hart := hart, misa := misa,
+    { written := hwritten, rest := hkept, priv := box.user, hart := hart, misa := misa,
       mstatus := ⟨mt, mstat, box.noMPRV mt mstat, sxlt, fs, vs⟩, mideleg := mideleg,
       medeleg := medeleg, mip := ⟨ip, hip, mtip⟩, mie := ⟨mi, hmi, mtie⟩, here := here,
       mcountinhibit := mci, minstretcfg := mic, elp := elpt,
-      mcause := Option.ne_none_iff_exists'.1 hcau, pc := pc, mtvec := tvec, satp := satp,
+      mcause := Option.ne_none_iff_exists'.1 hcau, pc := pc, mtvec := tvec, mscratch := scratch, satp := satp,
       senvcfg := ⟨sv, senv⟩, menvcfg := menv, mseccfg := msec, htif := htif, pma := pmar,
       cfg := cfg, pa := pa, mem := mem, timecmp := cmp }
   refine ⟨t, down, box, pc, regs, entered, ⟨box.away, box.noMPRV, box.region⟩,
@@ -302,6 +305,8 @@ theorem box_trip_via [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s
   obtain ⟨tlb, htlb⟩ := held .tlb (by simp)
   obtain ⟨mip, hmip⟩ := held .mip (by simp)
   obtain ⟨mie, hmie⟩ := held .mie (by simp)
+  obtain ⟨count, hcount⟩ := held .minstret (by simp)
+  obtain ⟨cnten, hcnten⟩ := held .mcounteren (by simp)
   have xs : Proven.xpresent w.regs := fun r h => by
     obtain ⟨x, e⟩ := held r (List.mem_append_right _ h)
     rw [Std.ExtDHashMap.contains_eq_isSome_get?, e]; rfl
@@ -311,7 +316,7 @@ theorem box_trip_via [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s
       satp := 0#64, senvcfg := sv, mepc := mepc, mcause := cause, mtval := mtval,
       mtime := mtime, mtimecmp := a.mtime + a.x 13, cfg := openCfg8 a.cfg,
       pa := openPa a.pa lo hi, tlb := tlb, mip := mip, mie := mie,
-      rest := fun r => w.regs.get? r }
+      minstret := count, mcounteren := cnten, rest := fun r => w.regs.get? r }
   have rep : Rep w a' := by
     refine ⟨⟨⟨off.1.1, off.2, get _ (by simp [rightsRegs]) _ misa, hms, mie0, mprv0, sxl,
       get _ (by simp [rightsRegs]) _ mci, get _ (by simp [rightsRegs]) _ mic,
@@ -324,7 +329,7 @@ theorem box_trip_via [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s
       get _ (by simp [rightsRegs]) _ satp, get _ (by simp [rightsRegs]) _ senv, hmepc, hcause,
       hmtval, hmtime, cmpw, get _ (by simp [rightsRegs]) _ cfg,
       get _ (by simp [rightsRegs]) _ pa, get _ (by simp [rightsRegs]) _ menv, htlb, hmip, hmie,
-      held .mcounteren (by simp), held .nextPC (by simp), fun _ _ => rfl⟩, hpc⟩
+      hcnten, hcount, held .nextPC (by simp), fun _ _ => rfl⟩, hpc⟩
   have off16 : ∀ i < 16, a.cfg[i]! = 0#8 := fun i h => m.off i (by omega)
   have lo4 := four m.lo4
   have hi4 := four m.hi4
