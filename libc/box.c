@@ -10,6 +10,9 @@ void lb_box_init(void) {
   for (uint64_t i = 0; i < RIGHTS->reads; i++) s.read[i] = (struct table_space){ RIGHTS->read[i].first, RIGHTS->read[i].count };
   for (uint64_t i = 0; i < RIGHTS->writes; i++) s.write[i] = (struct table_space){ RIGHTS->write[i].first, RIGHTS->write[i].count };
   if (s.nread) { s.disk_first = s.read[0].first; s.disk_count = s.read[0].count; }
+#ifdef LB_MEMFILES      /* leanbox-cc --memfiles: files in memory (memfiles.c), 15 MiB of the 16 at OUTPUT */
+  s.brk_len = 1 << 20; s.mem = OUTPUT + (1 << 20); s.mem_len = 15 << 20;
+#endif
   lb_program_setup(&s);
   lb_table_init(&s);
 }

@@ -2,16 +2,16 @@
 /* See table.h. The FAT32 reader knows long and short names, and does not tell capitals from small letters (ASCII). A damaged volume stops the program. */
 #include "table.h"
 typedef unsigned char u8; typedef unsigned int u32; typedef unsigned long long u64;
-enum { EPERM = 1, ENOENT = 2, EIO = 5, EBADF = 9, ECHILD = 10, EAGAIN = 11, EPIPE = 32, ENOMEM = 12, EACCES = 13, ENOSPC = 28, ERANGE = 34, ENAMETOOLONG = 36, ENOTDIR = 20, EISDIR = 21, EINVAL = 22, EMFILE = 24, ENOTTY = 25, ESPIPE = 29, EROFS = 30, ENOSYS = 38 };
+enum { EEXIST = 17, ENOTEMPTY = 39, EPERM = 1, ENOENT = 2, EIO = 5, EBADF = 9, ECHILD = 10, EAGAIN = 11, EPIPE = 32, ENOMEM = 12, EACCES = 13, ENOSPC = 28, ERANGE = 34, ENAMETOOLONG = 36, ENOTDIR = 20, EISDIR = 21, EINVAL = 22, EMFILE = 24, ENOTTY = 25, ESPIPE = 29, EROFS = 30, ENOSYS = 38 };
 #define NFD 32
-enum { FREE, IN, OUT, ERR, FIL, TEXT, WRITE, DIR, SINK, PIPE_OUT, PIPE_IN, RANDOM, KEYS, SOCKET };
+enum { FREE, IN, OUT, ERR, FIL, TEXT, WRITE, DIR, SINK, PIPE_OUT, PIPE_IN, RANDOM, KEYS, SOCKET, MEM };
 #define NPIPE 4
 #define PIPE_SIZE 65536      /* TEXT: blocks read in order; WRITE: blocks written in order */
 unsigned long lb_tp;                              /* the thread pointer of a rebuilt C library: ring 3 cannot set FS */
-struct node { const u8 *mem; u32 cluster; long size; int dir, ino; };
+struct node { const u8 *mem; u32 cluster; long size; int dir, ino, mf; };      /* mf: a file in memory, its number + 1 */
 struct open { int refs, kind; struct node n; long pos; u32 at, at_index;      /* at: the cluster number at_index of the file, as last found */
   u64 next, end; int zero, ended; long have, from; u8 b[512];               /* TEXT and WRITE: the blocks next .. end; zero: a byte 0 ends the text */
-  char path[256]; };                                                            /* DIR: its name from the root, for openat and fchdir; at and pos: the next entry */
+  long extra, flags; char path[256]; };                                                            /* DIR: its name from the root, for openat and fchdir; at and pos: the next entry */
 struct iovec { u8 *base; long len; };
 struct stat { u64 dev, ino, nlink; u32 mode, uid, gid, pad; u64 rdev; long size, blksize, blocks, times[6], unused[3]; };
 _Static_assert(sizeof(struct stat) == 144, "as Linux on x86-64");
@@ -110,7 +110,7 @@ static long next_entry(u32 *cluster, long *slot, struct node *out) {
       short_name(e, (char *)entry_short, 1);
       if (have && !expect && s == sum) { int n = 0; while (n < have && units[n]) n++; must(n >= 1 && n <= 255); utf8(units, n, entry_name); }
       else short_name(e, entry_name, 0);
-      out->mem = 0; out->dir = !!(e[11] & 0x10); out->size = out->dir ? 0 : le4(e + 28); out->cluster = le2(e + 26) | le2(e + 20) << 16;
+      out->mem = 0; out->mf = 0; out->dir = !!(e[11] & 0x10); out->size = out->dir ? 0 : le4(e + 28); out->cluster = le2(e + 26) | le2(e + 20) << 16;
       if (out->dir && !out->cluster) out->cluster = V.root;
       out->ino = out->dir ? DIR_INO + out->cluster : b * 16 + here % 16 + 100; return 1;
     }
@@ -130,7 +130,31 @@ static long in_dir(u32 cluster, const char *p, long n, struct node *out) {
     if (same_name(entry_name, p, n) || same_name((char *)entry_short, p, n)) return 0;
   }
 }
+#include "memfiles.c"
+static long tidy(const char *p, char *to);
+static long lookup_ro(const char *path, struct node *out);
+/* is it a folder of the list, by the names below it? */
+static int in_list(const char *full) { for (long i = 0; i < S.nfiles; i++) if (*full && mf_below(S.files[i].name, full)) return 1; return 0; }
+/* does the name go through a file? then Linux says so, not "not there" */
+static long through(const char *full) {
+  char up[256];
+  for (long i = 0; full[i]; i++) {
+    if (full[i] != '/') continue;
+    copy(up, full, i); up[i] = 0; struct mfile *f = mf_find(up); struct node n;
+    if (f ? !f->dir : !lookup_ro(up, &n) && !n.dir) return -ENOTDIR;
+  }
+  return 0;
+}
 static long lookup(const char *path, struct node *out) {
+  if (!S.mem || !path[0]) return lookup_ro(path, out);
+  char full[256]; long r = tidy(path, full); if (r) return r; r = through(full); if (r) return r;
+  struct mfile *f = mf_find(full);
+  if (f) { *out = (struct node){ 0, 0, f->size, f->dir, 1000 + (int)(f - mf), (int)(f - mf) + 1 }; return 0; }
+  r = lookup_ro(path, out); if (!r) return 0;
+  if (!*full || in_list(full)) { *out = (struct node){ 0, 0, 0, 1, 999 }; return 0; }      /* the root without a volume, and the folders of the list */
+  return r == -EACCES ? -ENOENT : r;
+}
+static long lookup_ro(const char *path, struct node *out) {
   if (!path[0]) return -ENOENT;
   const char *p = path; while (*p == '/' || (p[0] == '.' && p[1] == '/')) p += *p == '/' ? 1 : 2;
   for (long i = 0; i < S.nfiles; i++) {
@@ -203,7 +227,7 @@ static long text_end(struct open *o) {            /* the rest, a byte 0 behind a
 static int ends(u32 p, int kind) { for (int i = 0; i < NFD; i++) if (opens[i].refs && opens[i].kind == kind && opens[i].at == p) return 1; return 0; }
 static struct open *get(long d) { return d >= 0 && d < NFD ? fds[d] : 0; }
 static long free_fd(long from) { for (long d = from; d < NFD; d++) if (!fds[d]) return d; return -EMFILE; }
-static long shut(long d) { struct open *o = fds[d]; fds[d] = 0; if (--o->refs) return 0; if (o->kind == SOCKET) return S.net(3, o->at, 0, 0, 0, 0, 0); return o->kind != WRITE ? 0 : text_end(o); }
+static long shut(long d) { struct open *o = fds[d]; fds[d] = 0; if (--o->refs) return 0; if (o->kind == MEM) { struct mfile *f = &mf[o->n.mf - 1]; if (!--f->opens && f->gone) mf_drop(f); return 0; } if (o->kind == SOCKET) return S.net(3, o->at, 0, 0, 0, 0, 0); return o->kind != WRITE ? 0 : text_end(o); }
 static int number_in(const char *s, u64 *n) { if (!*s) return 0; for (*n = 0; *s; s++) { if (*s < '0' || *s > '9' || *n >> 59) return 0; *n = *n * 10 + (u64)(*s - '0'); } return 1; }
 static const char *after(const char *s, const char *head) { while (*head) if (*s++ != *head++) return 0; return s; }
 /* is path a name of blocks? then its first block, count, and whether a byte 0 ends it */
@@ -279,6 +303,18 @@ static long do_getdents(long d, u8 *to, long room) {
     zero(to + done, size); *(u64 *)(to + done) = n.ino; *(u64 *)(to + done + 8) = done + size; *(unsigned short *)(to + done + 16) = size; to[done + 18] = n.dir ? 4 : 8; copy(to + done + 19, name, len);
     done += size; if (dots) o->at_index++; else { o->at = cluster; o->pos = slot; }
   }
+  if (S.mem && !o->at) {      /* behind the volume's: "." and ".." if there is none, the files in memory, the built-in ones of this folder */
+    for (; o->extra < 2 + MF_NODES + S.nfiles; o->extra++) {
+      const char *name = 0; int dir = 0; long ino = o->n.ino, i = o->extra - 2;
+      if (o->extra < 2) { if (!o->n.cluster) name = o->extra ? ".." : ".", dir = 1; }
+      else if (i < MF_NODES) { const char *rest = mf[i].used && !mf[i].gone ? mf_below(mf[i].name, o->path) : 0; if (rest) { long k = 0; while (rest[k] && rest[k] != '/') k++; if (!rest[k]) name = rest, dir = mf[i].dir, ino = 1000 + i; } }
+      else { const char *rest = mf_below(S.files[i - MF_NODES].name, o->path); if (rest) { long k = 0; while (rest[k] && rest[k] != '/') k++; if (!rest[k]) name = rest, ino = i - MF_NODES + 2; } }
+      if (!name) continue;
+      long len = length(name), size = (19 + len + 1 + 7) & ~7L;
+      if (done + size > room) return done ? done : -EINVAL;
+      zero(to + done, size); *(u64 *)(to + done) = ino; *(u64 *)(to + done + 8) = done + size; *(unsigned short *)(to + done + 16) = size; to[done + 18] = dir ? 4 : 8; copy(to + done + 19, name, len); done += size;
+    }
+  }
   return done;
 }
 static long do_chdir(const char *path) {
@@ -286,10 +322,72 @@ static long do_chdir(const char *path) {
   const char *p; r = from_dir(-100, path, &p); if (r) return r;
   char to[256]; r = tidy(p, to); if (r) return r; copy(cwd, to, 256); return 0;
 }
+/* a name for writing or making, as it stands in the tree; 0 and what is there */
+static long mf_full(int dirfd, const char *path, char *full) { const char *p; long r = from_dir(dirfd, path, &p); if (r) return r; if (!*p) return -ENOENT; r = tidy(p, full); return r ? r : through(full); }
+static int ro_there(const char *full) { struct node n; return !*full || in_list(full) || !lookup_ro(full, &n); }
+static long mf_parent(const char *full) {      /* the folder that is to hold it must be there */
+  char up[256]; long n = length(full); while (n && full[n - 1] != '/') n--; copy(up, full, n); up[n ? n - 1 : 0] = 0;
+  struct node d; long r = *up ? lookup(up, &d) : 0; return r ? r : *up && !d.dir ? -ENOTDIR : 0;
+}
+/* -1000: not for the files in memory */
+static long mf_open(int dirfd, const char *path, long flags) {
+  u64 first, count; int text, writing = !!(flags & 3);
+  if (blocks_named(path, writing, &first, &count, &text) || blocks_named(path, 0, &first, &count, &text)) return -1000;
+  char full[256]; long r = mf_full(dirfd, path, full); if (r) return r;
+  struct mfile *f = mf_find(full);
+  if (!f) {
+    if (ro_there(full)) return -1000;      /* it stands among what can only be read */
+    if (!(flags & 0100)) return -ENOENT;
+    r = mf_parent(full); if (r) return r;
+    r = mf_make(full, 0, &f); if (r) return r;
+  } else if ((flags & 0300) == 0300) return -EEXIST;
+  if (f->dir) return writing ? -EISDIR : -1000;
+  if (flags & 0200000) return -ENOTDIR;
+  long d = free_fd(0); if (d < 0) return d;
+  if ((flags & 01000) && writing) mf_cut(f, 0);
+  struct open *o = fresh(d, MEM); o->n = (struct node){ 0, 0, 0, 0, 1000 + (int)(f - mf), (int)(f - mf) + 1 }; o->flags = flags; f->opens++; return d;
+}
+static long mf_unlink(int dirfd, const char *path, int folder) {
+  char full[256]; long r = mf_full(dirfd, path, full); if (r) return r;
+  struct mfile *f = mf_find(full); if (!f) return ro_there(full) ? -EROFS : -ENOENT;
+  if (folder) { if (!f->dir) return -ENOTDIR; for (int i = 0; i < MF_NODES; i++) if (mf[i].used && !mf[i].gone && mf_below(mf[i].name, full)) return -ENOTEMPTY; }
+  else if (f->dir) return -EISDIR;
+  mf_drop(f); return 0;
+}
+static long mf_mkdir(int dirfd, const char *path) {
+  char full[256]; long r = mf_full(dirfd, path, full); if (r) return r;
+  if (mf_find(full) || ro_there(full)) return -EEXIST;
+  r = mf_parent(full); if (r) return r;
+  struct mfile *f; return mf_make(full, 1, &f);
+}
+static long mf_rename(int from_fd, const char *from, int to_fd, const char *to, long no_replace) {
+  char a[256], b[256]; long r = mf_full(from_fd, from, a); if (r) return r; r = mf_parent(a); if (r) return r;      /* the two folders first, as Linux */
+  r = mf_full(to_fd, to, b); if (r) return r; r = mf_parent(b); if (r) return r;
+  struct mfile *f = mf_find(a), *g = mf_find(b); if (!f) return ro_there(a) ? -EROFS : -ENOENT;
+  if (!g && ro_there(b)) return -EROFS;
+  if (f == g) return 0;
+  if (f->dir && mf_below(b, a)) return -EINVAL;
+  if (*b && mf_below(a, b)) return -ENOTEMPTY;      /* onto a folder that holds it */
+  r = mf_parent(b); if (r) return r;
+  if (g) {
+    if (no_replace) return -EEXIST;
+    if (g->dir != f->dir) return g->dir ? -EISDIR : -ENOTDIR;
+    if (g->dir) for (int i = 0; i < MF_NODES; i++) if (mf[i].used && !mf[i].gone && mf_below(mf[i].name, b)) return -ENOTEMPTY;
+  }
+  long la = length(a), lb = length(b); if (lb >= MF_NAME) return -ENAMETOOLONG;
+  for (int i = 0; i < MF_NODES; i++) { const char *rest; if (mf[i].used && !mf[i].gone && (rest = mf_below(mf[i].name, a)) && lb + 1 + length(rest) >= MF_NAME) return -ENAMETOOLONG; }
+  if (g) mf_drop(g);
+  for (int i = 0; i < MF_NODES; i++) {      /* what is in a folder goes with it */
+    const char *rest; if (!mf[i].used || mf[i].gone || !(rest = mf_below(mf[i].name, a))) continue;
+    char moved[256]; copy(moved, b, lb); moved[lb] = '/'; copy(moved + lb + 1, mf[i].name + la + 1, length(mf[i].name + la + 1) + 1); copy(mf[i].name, moved, length(moved) + 1);
+  }
+  copy(f->name, b, lb + 1); return 0;
+}
 static long do_open(int dirfd, const char *path, long flags) {
   int writing = !!(flags & 3), text; u64 first, count;
   if (after(path, "/dev/null") && !path[9]) { long d = free_fd(0); if (d < 0) return d; fresh(d, SINK)->n.ino = 2; return d; }      /* nothing to read, all that is written is gone */
   if ((after(path, "/dev/urandom") && !path[12]) || (after(path, "/dev/random") && !path[11])) { long d = free_fd(0); if (d < 0) return d; fresh(d, RANDOM)->n.ino = 3; return d; }      /* no file behind them; what is written is dropped */
+  if (S.mem) { long r = mf_open(dirfd, path, flags); if (r != -1000) return r; }
   if ((flags & 3) == 2 || (!writing && (flags & 01100))) return -EROFS;          /* both ways; O_CREAT, O_TRUNC without writing */
   long d = free_fd(0); if (d < 0) return d;
   if (blocks_named(path, writing, &first, &count, &text)) {
@@ -318,6 +416,7 @@ static long do_read(long d, u8 *to, long n, long at) {               /* at -1: a
   if (o->kind == SINK) return 0;
   if (o->kind == RANDOM) return lb_host_random(to, n);
   if (o->kind == PIPE_IN) return -EBADF;
+  if (o->kind == MEM) { if ((o->flags & 3) == 1) return -EBADF; long r = mf_read(&mf[o->n.mf - 1], to, n, at < 0 ? o->pos : at); if (at < 0 && r > 0) o->pos += r; return r; }
   if (o->kind == SOCKET) return at >= 0 ? -ESPIPE : S.net(0, o->at, (long)to, n, 0, 0, 0);
   if (o->kind == KEYS) {
     if (at >= 0) return -ESPIPE;
@@ -330,6 +429,7 @@ static long do_read(long d, u8 *to, long n, long at) {               /* at -1: a
   long r = file_read(o, to, n, at < 0 ? o->pos : at); if (at < 0 && r > 0) o->pos += r; return r;
 }
 static long do_write(long d, const u8 *from, long n) {
+  struct open *m = get(d); if (m && m->kind == MEM) { if (!(m->flags & 3)) return -EBADF; struct mfile *f = &mf[m->n.mf - 1]; if (m->flags & 02000) m->pos = f->size; long r = mf_write(f, from, n, m->pos); if (r > 0) m->pos += r; return r; }
   struct open *s = get(d); if (s && s->kind == SOCKET) return S.net(1, s->at, (long)from, n, 0, 0, 0);
   struct open *o = get(d); if (!o || (o->kind != OUT && o->kind != ERR && o->kind != WRITE && o->kind != SINK && o->kind != PIPE_IN && o->kind != RANDOM)) return -EBADF;
   if (n < 0) return -EINVAL;
@@ -342,6 +442,7 @@ static long do_stat(const struct node *n, int tty, struct stat *s) {
   zero(s, sizeof *s); s->dev = 1; s->nlink = 1; s->blksize = 4096;
   int stream = !n->mem && !n->cluster && !n->dir && n->ino == 97;      /* blocks in order: a pipe, its length is not known */
   s->mode = tty ? 020620 : stream ? 010600 : n->dir ? 040555 : 0100444; s->ino = tty ? 1 : n->ino;
+  if (n->mf) { s->size = mf[n->mf - 1].size; s->blocks = (s->size + 511) / 512; s->mode = n->dir ? 040755 : 0100644; return 0; }
   if (!tty && !stream) { s->size = n->size; s->blocks = (n->size + 511) / 512; }
   return 0;
 }
@@ -371,6 +472,7 @@ static long do_munmap(long at, long len) {                           /* the page
 
 void lb_table_init(const struct table_setup *s) {
   S = *s; brk_used = 0; cwd[0] = 0; told_no_clock = 0; lb_tp = 0; pending = -1; zero(&tio, sizeof tio); tio.mode[0] = 0x500; tio.mode[1] = 5; tio.mode[2] = 0xbf; tio.mode[3] = 0x8a3b; tio.cc[0] = 3; tio.cc[2] = 127; tio.cc[6] = 1; zero(page_used, sizeof page_used); V.ready = 0; fat_tag = data_tag = 0;
+  mf_init();
   for (int d = 0; d < NFD; d++) { fds[d] = 0; opens[d].refs = 0; }
   for (int d = 0; d < 3; d++) { zero(&opens[d], sizeof opens[d]); opens[d].refs = 1; opens[d].kind = d + IN; opens[d].n.ino = 1; fds[d] = &opens[d]; }
   if (S.key) opens[0].kind = KEYS;
@@ -417,9 +519,9 @@ long lb_answer(long number, long a, long b, long c, long d, long e, long f) {
     struct open *o = get(a); o->refs++; if (fds[to]) { long r = shut(to); if (r) { o->refs--; return r; } } fds[to] = o; return to; }
   case 8: {                                                                                     /* lseek */
     struct open *o = get(a); if (!o) return -EBADF;
-    if (o->kind == DIR) { if (b || c) return -EINVAL; o->at = o->n.cluster; o->at_index = 0; o->pos = 0; return 0; }      /* only back to the start */
-    if (o->kind != FIL) return -ESPIPE;
-    long p = c == 0 ? b : c == 1 ? o->pos + b : c == 2 ? o->n.size + b : -1;
+    if (o->kind == DIR) { if (b || c) return -EINVAL; o->extra = 0; o->at = o->n.cluster; o->at_index = 0; o->pos = 0; return 0; }      /* only back to the start */
+    if (o->kind != FIL && o->kind != MEM) return -ESPIPE;
+    long p = c == 0 ? b : c == 1 ? o->pos + b : c == 2 ? (o->kind == MEM ? mf[o->n.mf - 1].size : o->n.size) + b : -1;
     return p < 0 ? -EINVAL : (o->pos = p); }
   case 5: return stat_fd(a, (void *)b);                                                         /* fstat */
   case 4: case 6: case 262: {                                                                   /* stat, lstat, newfstatat */
@@ -440,6 +542,7 @@ long lb_answer(long number, long a, long b, long c, long d, long e, long f) {
     if (o->kind == SOCKET && (b == 3 || b == 4)) return S.net(72, o->at, b, c, 0, 0, 0);      /* not waiting */
     if (b == 0 || b == 1030) { long to = free_fd(c); if (to < 0) return to; o->refs++; fds[to] = o; return to; }     /* F_DUPFD */
     if (b == 1 || b == 2) return 0;
+    if (b == 3 && o->kind == MEM) return o->flags;
     if (b == 3) return o->kind == SINK ? 2 : o->kind == OUT || o->kind == ERR || o->kind == WRITE || o->kind == PIPE_IN;
     if (b == 4 && !(c & ~(long)(3 | 02000 | 04000 | 0100000))) return 0;      /* F_SETFL: appending and not waiting are all the same here */
     say("table: unknown fcntl ", b); return -EINVAL; }
@@ -468,7 +571,19 @@ long lb_answer(long number, long a, long b, long c, long d, long e, long f) {
   case 61: return -ECHILD;                                                                      /* wait4: there are no children */
   case 115: return 0;                                                                           /* getgroups: none */
   case 204: if (b < 8) return -EINVAL; zero((void *)c, 8); *(u8 *)c = 1; return 8;              /* sched_getaffinity: one processor */
-  case 82: case 83: case 84: case 87: case 263: return -EROFS;                                  /* rename, mkdir, rmdir, unlink, unlinkat */
+  case 82: return S.mem ? mf_rename(-100, (char *)a, -100, (char *)b, 0) : -EROFS;
+  case 264: return S.mem ? mf_rename(a, (char *)b, c, (char *)d, 0) : -EROFS;
+  case 316: return S.mem && !(e & ~1L) ? mf_rename(a, (char *)b, c, (char *)d, e & 1) : -EROFS;
+  case 83: return S.mem ? mf_mkdir(-100, (char *)a) : -EROFS;
+  case 258: return S.mem ? mf_mkdir(a, (char *)b) : -EROFS;
+  case 84: return S.mem ? mf_unlink(-100, (char *)a, 1) : -EROFS;
+  case 87: return S.mem ? mf_unlink(-100, (char *)a, 0) : -EROFS;
+  case 263: return S.mem ? mf_unlink(a, (char *)b, !!(c & 0x200)) : -EROFS;
+  case 18: { struct open *o = get(a); if (!o || o->kind != MEM || !(o->flags & 3)) return -EBADF; return mf_write(&mf[o->n.mf - 1], (u8 *)b, c, d); }      /* pwrite64 */
+  case 77: { struct open *o = get(a); if (!o || o->kind != MEM || !(o->flags & 3)) return -EINVAL; return mf_resize(&mf[o->n.mf - 1], b); }                   /* ftruncate */
+  case 76: { struct node n; long r = find(-100, (char *)a, &n); return r ? r : !n.mf || n.dir ? -EROFS : mf_resize(&mf[n.mf - 1], b); }                       /* truncate */
+  case 74: case 75: case 90: case 91: case 280: if (!S.mem) { say("table: unknown call ", number); return -ENOSYS; } return 0;      /* fsync, chmod, times: nothing to keep */
+                                  /* rename, mkdir, rmdir, unlink, unlinkat */
   case 22: case 293: return do_pipe((int *)a);                                                   /* pipe, pipe2 */
   case 7: case 271: {                                                                          /* poll, ppoll: files never keep anybody waiting; a pipe may */
     struct { int fd; short events, revents; } *f = (void *)a; long ready = 0;
@@ -499,7 +614,7 @@ long lb_answer(long number, long a, long b, long c, long d, long e, long f) {
     return -ENOMEM;
   case 13: case 14: return 0;                                                                   /* rt_sigaction, rt_sigprocmask: no signal ever comes */
   case 205: lb_tp = a; return 0;                                                                /* set_thread_area, only from a rebuilt C library */
-  case 269: case 439: { long k = block_access((char *)b, c); if (k <= 0) return k; struct node n; long r = find(a, (char *)b, &n); return r ? r : c & 2 ? -EROFS : 0; }   /* faccessat */
+  case 269: case 439: { long k = block_access((char *)b, c); if (k <= 0) return k; struct node n; long r = find(a, (char *)b, &n); return r ? r : (c & 2) && !n.mf ? -EROFS : 0; }   /* faccessat */
   case 89: { struct node n; long r = lookup((char *)a, &n); return r ? r : -EINVAL; }             /* readlink: there are no links */
   case 21: { long k = block_access((char *)a, b); if (k <= 0) return k; struct node n; long r = find(-100, (char *)a, &n); return r ? r : b & 2 ? -EROFS : 0; }   /* access */
   case 10: return c & 4 ? -EACCES : 0;                                                          /* mprotect: a pretence, nothing becomes read only */
