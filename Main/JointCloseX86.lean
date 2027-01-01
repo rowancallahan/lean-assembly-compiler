@@ -106,6 +106,7 @@ theorem nano_outcome_full_x86 (V : Type w) [SetTheory V]
   nano_outcome_full_nf V Proven.Top.x86K (fun s call code _ => LoaderMaps Proven.Top.X86Executable Proven.Top.X86Writable s call code) X86K.compileNanoX86 X86K.C_outcome_release_x86K X86K.never_full_x86K src o pre envPre h
 
 #print axioms nano_stop_memory_x86
+#print axioms nano_stop_big_x86
 #print axioms nano_outcome_x86
 #print axioms nano_outcome_full_x86
 
