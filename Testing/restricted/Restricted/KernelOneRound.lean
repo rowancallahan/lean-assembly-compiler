@@ -10,13 +10,6 @@ set_option maxRecDepth 1000000
 namespace Restricted.Kernel
 open Box
 
-/-- every run from `x` gets to where a round ends (`Arrived`), never stuck on the way, and at the
-first such state `post` holds -/
-inductive First (v : Driver) (blocks : UInt64) (post : Mc → Prop) : Mc → Prop where
-  | here (x : Mc) : Arrived image x.s → post x → First v blocks post x
-  | step (x : Mc) : ¬ Arrived image x.s → (∃ y, Step image v blocks x y) →
-      (∀ y, Step image v blocks x y → First v blocks post y) → First v blocks post x
-
 /-- the instruction after `call down`: the program has just given the processor back -/
 def afterDown : BitVec 64 := 0x8000006c
 
@@ -51,7 +44,7 @@ theorem one_round [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
     {S : Type} (a : Adapter (List UInt64) S) (call : a.call = callIn) (answer : a.answer = answerP)
     (q : List UInt64) (hq : q.length = 50) (regs : Holds y.s image.P.toNat (words q))
     (w : List UInt8) (wl : w.length = winSize) (win : Holds y.s window w) :
-    First v u.blocks (fun z => ∃ q' w' ended, q'.length = 50 ∧ Holds z.s image.P.toNat (words q') ∧
+    First image v u.blocks (fun z => ∃ q' w' ended, q'.length = 50 ∧ Holds z.s image.P.toNat (words q') ∧
       w'.length = winSize ∧ Holds z.s window w' ∧
       (ended = false ∧ atM z.s image.run ∨
         ended = true ∧ atM z.s (if reg y.s 10 = 8 then image.stop else image.killed)) ∧
@@ -66,7 +59,7 @@ theorem one_round [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
   have eP : image.P.toNat = 0x80100028 := by decide +kernel
   have pq : p = q := same_regs hp hq (holds_regs hp input) (eP ▸ regs)
   subst pq
-  refine after_trap (G := First v u.blocks _)
+  refine after_trap (G := First image v u.blocks _)
     (fun c _ na ex n => .step c na ex n) (ad := a) (fun r x => by rw [answer]) good rfl fit nano
     y.s y t g.1 p hp input even w wl win (fun z done => ?_)
   rw [call]

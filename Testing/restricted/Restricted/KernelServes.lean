@@ -1,6 +1,6 @@
 /- SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only -/
 /- SERVES: whenever the program comes back, the system does what it was asked, or says why not.
-Read `Right` (the cases) and `theorem serves`. The rest is proof. -/
+The statement (`Serves`, `Right`) is in Headline.lean; here is the proof. -/
 import Restricted.KernelTwo
 import Restricted.KernelWitness
 open LeanRV64D LeanRV64D.Functions Sail
@@ -9,59 +9,6 @@ set_option maxRecDepth 100000
 
 namespace Restricted.Kernel
 open Box
-
-/-- the answer `x` is in `a0` and the program goes on after the call; no other register changed -/
-def Says (a b : World (List UInt64)) (x : UInt64) : Prop :=
-  b.stopped = false ∧ b.regs = answerP a.regs x
-
-/-- disk, program memory and screen are as before -/
-def Untouched (a b : World (List UInt64)) : Prop :=
-  b.disk = a.disk ∧ b.memory = a.memory ∧ b.out = a.out
-
-/-- WHAT IS RIGHT. `a` is the world when the program comes back, `b` when the system is done.
-`call`: it came back by a system call. `c`: the call's number and arguments. `t`: the round (the disk
-may fail in one round and not in another). -/
-structure Right (v : Driver) (u : Setup) (t : Nat) (call : Bool) (c : Call)
-    (a b : World (List UInt64)) : Prop where
-  /-- No system call (a fault, a breakpoint, an illegal instruction, the time limit: any other
-  trap): the run ends, and nothing is changed. -/
-  trap : call = false → b.stopped = true ∧ Untouched a b
-  /-- EXIT. The run ends, and nothing is changed. -/
-  exit : call = true → c.number = 93 → b.stopped = true ∧ Untouched a b
-  /-- ALLOWED READ of a block on the disk into 512 bytes of the program's memory: the bytes are the
-  block and the answer is 0. If the disk fails: the answer is EIO and nothing is changed. -/
-  read : call = true → c.number = 0x10000 → c.a0 < u.blocks → may u.read c.a0 →
-    Box.Inside u c.a1 512 → b.disk = a.disk ∧ b.out = a.out ∧
-    match v.read t a.disk c.a0 with
-    | some _ => Says a b 0 ∧ b.memory = store a.memory (c.a1 - u.start) (a.disk c.a0).toList
-    | none => Says a b (errno 5) ∧ b.memory = a.memory
-  /-- ALLOWED WRITE from 512 bytes of the program's memory: the block holds them, no other block is
-  changed, the answer is 0. If the disk fails: the answer is EIO, and that one block may then hold
-  anything. -/
-  write : call = true → c.number = 0x10001 → c.a0 < u.blocks → may u.write c.a0 →
-    Box.Inside u c.a1 512 → b.memory = a.memory ∧ b.out = a.out ∧
-    (∀ n, n ≠ c.a0 → b.disk n = a.disk n) ∧
-    if (v.write t a.disk c.a0 (blockAt a.memory (c.a1 - u.start))).2 = true
-    then Says a b 0 ∧ b.disk c.a0 = blockAt a.memory (c.a1 - u.start)
-    else Says a b (errno 5)
-  /-- REFUSED: a block on the disk that the rights do not give. The answer is EACCES, and nothing
-  is changed. -/
-  refused : call = true → c.a0 < u.blocks →
-    (c.number = 0x10000 ∧ ¬ may u.read c.a0) ∨ (c.number = 0x10001 ∧ ¬ may u.write c.a0) →
-    Says a b (errno 13) ∧ Untouched a b
-  /-- PRINT of at most 512 bytes of the program's memory: exactly those bytes are added to the
-  screen, and the answer is how many. -/
-  print : call = true → c.number = 64 → c.a0 = 1 → c.a2 ≤ 512 → Box.Inside u c.a1 c.a2 →
-    Says a b c.a2 ∧ b.disk = a.disk ∧ b.memory = a.memory ∧
-    b.out = a.out ++ bytes a.memory (c.a1 - u.start) c.a2
-  /-- ANYTHING ELSE (an unknown number, a block that is not on the disk, bytes outside the
-  program's memory, more than 512 to print): an error number, and nothing is changed. -/
-  other : call = true → c.number ≠ 93 →
-    ¬ ((c.number = 0x10000 ∨ c.number = 0x10001) ∧ c.a0 < u.blocks ∧
-      (Box.Inside u c.a1 512 ∨ (c.number = 0x10000 ∧ ¬ may u.read c.a0) ∨
-        (c.number = 0x10001 ∧ ¬ may u.write c.a0))) →
-    ¬ (c.number = 64 ∧ c.a0 = 1 ∧ c.a2 ≤ 512 ∧ Box.Inside u c.a1 c.a2) →
-    (∃ e, 0 < e ∧ e < 4096 ∧ Says a b (errno e)) ∧ Untouched a b
 
 /-- the kernel's function of a world is right -/
 theorem perform_right (v : Driver) (good : v.Good) (u : Setup) (t : Nat) (call : Bool) (c : Call)
@@ -154,22 +101,8 @@ theorem perform_right (v : Driver) (good : v.Good) (u : Setup) (t : Nat) (call :
     simp only [h, if_true, d, perform]
     refine ⟨⟨e, lo, hi, going, rfl⟩, ?_, ?_, ?_⟩ <;> first | trivial | rfl
 
-/-- SERVES. From any moment at which the program has just given the processor back (`y`), with its
-registers `q` and memory `w`: every run gets to a state that shows a world `b` that is right; if the
-run goes on it is back at the top of the loop, if not it is at `stop` after a call and at `killed`
-after anything else.
-
-NOT promised: that the disk ever succeeds. It all rests on `NanoDoes`, which is not yet shown. -/
-theorem serves [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
-    (v : Driver) (good : v.Good) (u : Setup) (program : List UInt8) (x y : Mc)
-    (fit : Fits image u) (nano : NanoDoes image) (start : Boot image u program x)
-    (reach : Reach image v u.blocks x y) (back : atM y.s afterDown)
-    (q : List UInt64) (hq : q.length = 50) (regs : Holds y.s image.P.toNat (words q))
-    (w : List UInt8) (wl : w.length = winSize) (win : Holds y.s window w) :
-    First v u.blocks (fun z => ∃ b,
-      Shows (if reg y.s 10 = 8 then image.stop else image.killed) y.round b z ∧
-      Right v u (y.round - 1) (decide (reg y.s 10 = 8)) (callIn q)
-        ⟨q, w, y.disk, y.out, false⟩ b) y := by
+theorem serves [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] : Serves image := by
+  refine ⟨fun v good u program x y fit nano start reach back q hq regs w wl win => ?_⟩
   refine (one_round v good u program x y fit nano start reach back answers rfl rfl q hq regs w wl
     win).mono (fun z h => ?_)
   obtain ⟨q', w', ended, l1, h1, l2, h2, phase, n, e⟩ := h

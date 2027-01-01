@@ -1,5 +1,6 @@
 /- SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only -/
 /- THE KERNEL IS SAFE: every state that can be reached from a start is good. -/
+import Restricted.Headline
 import Restricted.KernelDispatch
 open LeanRV64D LeanRV64D.Functions Sail
 
