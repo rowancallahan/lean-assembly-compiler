@@ -128,7 +128,7 @@ def lastSign : List UInt8 → Bool
   | _ => false
 /-- The next sign of a pattern and the text behind it. `d`: so many `(` are open. `s`: 2 at the start of a pattern, behind `(` and behind `|`; 1 behind a `^` there; in a basic pattern `^` means the start only for 2, and `*` is a plain star unless `s` is 0.
 A newline outside of `( )` is `|`: one pattern on each line. -/
-def sign' (k : Kind) (esc fold : Bool) (d s : Nat) : List UInt8 → Option (Sign' × List UInt8)
+def oneSign' (k : Kind) (esc fold : Bool) (d s : Nat) : List UInt8 → Option (Sign' × List UInt8)
   | [] => if d = 0 then some (.stop, []) else none
   | c :: l =>
     if c = 10 then (if d = 0 then some (.bar, l) else none) else
@@ -149,6 +149,12 @@ def sign' (k : Kind) (esc fold : Bool) (d s : Nat) : List UInt8 → Option (Sign
     if c = 123 then times' k fold l else
     if c = 43 then some (.times 1 none, l) else
     if c = 63 then some (.times 0 (some 1), l) else one' fold c l
+/-- in an extended pattern a `?` behind `*`, `+`, `?` or `{ }` asks for the shortest match (POSIX.1-2024) -/
+def shortest (k : Kind) : Sign' × List UInt8 → Bool
+  | (.times _ _, l) => k = .extended ∧ l.head? = some 63
+  | _ => false
+/-- as `oneSign'`; a sign that asks for the shortest match is refused, not read as something else -/
+def sign' (k : Kind) (esc fold : Bool) (d s : Nat) (l : List UInt8) : Option (Sign' × List UInt8) := (oneSign' k esc fold d s l).filter fun o => !shortest k o
 /-- The pattern up to the end, or up to the `)` that closes it, and the text behind it. `a`: what stands before the last `|`; `p`: what stands behind that, without the last character or group `c`. `n` is larger than the length of the text -/
 def readPat (k : Kind) (esc fold : Bool) : Nat → Nat → Nat → Pat → Pat → Pat → List UInt8 → Option (Pat × List UInt8)
   | 0, _, _, _, _, _, _ => none

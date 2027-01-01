@@ -1,6 +1,6 @@
 -- uses: Longest Split
 /-! ## Where the groups of a pattern matched
-The rule of POSIX: a pattern is a row of parts, one after the other. Of all ways to match the text i .. j - 1, take the one where the first part is as long as possible; then, of these, the one where the second part is, and so on. Of `p|q`, `p` counts if it can match. A repetition is a row of rounds; a round that is not needed is not empty. A group in a repetition: the last round that it took part in counts. -/
+The rule of POSIX: a pattern is a row of parts, one after the other. Of all ways to match the text i .. j - 1, take the one where the first part is as long as possible; then, of these, the one where the second part is, and so on. Of `p|q`, `p` counts if it can match. A repetition is a row of rounds; a round that is not needed is not empty. A group in a repetition: the last round counts; each round forgets the groups inside it. -/
 /-- where a group matched -/
 abbrev Where := Nat × Nat
 /-- the largest k so that `a` fits from i to k and `b` from k to j; `ne`: `a` must not be empty there. `longest_right` says that it is that -/
@@ -19,9 +19,16 @@ def inRow (w : List UInt8) : List (St × (Nat → Nat → Where → Where)) → 
 def roundsIn (w : List UInt8) (p t : St) (f : Nat → Nat → Where → Where) : Nat → Nat → Nat → Where → Where
   | 0, _, _, s => s
   | n + 1, i, j, s => if i < j then let k := longest w true p t i j; roundsIn w p t f n k j (f i k s) else s
-/-- the parts of a pattern, and what each of them finds of the group with the mark `v` -/
+/-- is the group with the mark `v` in here? -/
+def St.has (v : Nat) : St → Bool
+  | .mark n => n == v
+  | .seq _ _ p q => p.has v || q.has v
+  | .alt p q => p.has v || q.has v
+  | .star _ p => p.has v
+  | _ => false
+/-- the parts of a pattern, and what each of them finds of the group with the mark `v`; a group that is entered forgets where the groups inside it were before -/
 def St.parts (w : List UInt8) (v : Nat) : St → List (St × (Nat → Nat → Where → Where))
-  | .seq u f (.mark n) g => [(.seq u f (.mark n) g, fun i j s => inRow w (g.parts w v) i j (if n = v then (i, j) else s))]
+  | .seq u f (.mark n) g => [(.seq u f (.mark n) g, fun i j s => inRow w (g.parts w v) i j (if n = v then (i, j) else if g.has v then (0, 0) else s))]
   | .seq _ _ p q => p.parts w v ++ [(q, inRow w (q.parts w v))]
   | .alt p q => [(.alt p q, fun i j s => if fits w p i j then inRow w (p.parts w v) i j s else inRow w (q.parts w v) i j s)]
   | .star f p => [(.star f p, fun i j s => roundsIn w p (.star f p) (inRow w (p.parts w v)) (j - i) i j s)]
@@ -39,7 +46,7 @@ def St.nth (t : St) : Nat → Nat → Nat
   | k + 1, v => t.nth k (t.under v)
 def Pat.markOf (p : Pat) (k : Nat) : Nat := p.build.nth k (2 ^ 40)
 /-- where group number k matched, if the pattern matched the text i .. j - 1 of the line w; (0, 0) if it had no part in the match -/
-def Pat.group (p : Pat) (w : List UInt8) (k i j : Nat) : Where := inRow w (p.build.parts w (p.markOf k)) i j (0, 0)
+def Pat.group (p : Pat) (w : List UInt8) (k i j : Nat) : Where := if p.markOf k = 0 then (0, 0) else inRow w (p.build.parts w (p.markOf k)) i j (0, 0)
 
 /-! ### The largest place -/
 def Largest (P : Nat → Prop) (k : Nat) : Prop := P k ∧ ∀ l, P l → l ≤ k

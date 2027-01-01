@@ -233,11 +233,11 @@ theorem fine_place : IsPlace (fun a b => !inWord a && inWord b) [0, 0, 0, 4, 5] 
    place_is 1 (fun a _ _ _ => a) (by decide) (by decide), place_is 2 (fun _ b _ _ => b) (by decide) (by decide), place_is 64 (fun _ _ p _ => !p) (by decide) (by decide), place_is 128 (fun _ _ _ q => !q) (by decide) (by decide)⟩
 /-- behind the backslash at i; the text `c :: l` starts at i + 1 -/
 theorem escape_eq {x i e r n l} (ec f : Bool) (k : Kind) (hk : k ≠ .plain) (d s : UInt64) (D : Nat) (hD : d = 0 ↔ D = 0) (w : Within x i e (92 :: l) r) (hn : (92 :: l).length ≤ n) :
-    SignIs x ec f e r n (sign x k.code (oneIf ec) d s i e) (escape k ec f D s.toNat l) := by
+    SignIs x ec f e r n (oneSign x k.code (oneIf ec) d s i e) (escape k ec f D s.toNat l) := by
   obtain ⟨g1, g2, g3, g4⟩ := w.seg.cons
   have hp := w.pos
   have e2 : i + 1 + 1 = i + 2 := step2 i
-  simp only [sign, g1, g2, code2, decide_true, Bool.not_true, Bool.false_eq_true, if_false, hk, decide_false]
+  simp only [oneSign, g1, g2, code2, decide_true, Bool.not_true, Bool.false_eq_true, if_false, hk, decide_false]
   rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos (by decide)]
   cases l with
   | nil => rw [if_pos (by simp [g3.nil])]; exact .inl rfl
@@ -335,20 +335,20 @@ theorem not_turned (ec f : Bool) (l : List UInt8) (z : ¬ ∃ l', l = 94 :: l') 
   · next l' => exact absurd ⟨_, rfl⟩ z
   · rfl
 /-- **the next sign** -/
-theorem sign_eq {x i e l r n} (ec f : Bool) (k : Kind) (d s : UInt64) (D : Nat) (hD : d = 0 ↔ D = 0) (w : Within x i e l r) (hn : l.length ≤ n) : SignIs x ec f e r n (sign x k.code (oneIf ec) d s i e) (sign' k ec f D s.toNat l) := by
+theorem oneSign_eq {x i e l r n} (ec f : Bool) (k : Kind) (d s : UInt64) (D : Nat) (hD : d = 0 ↔ D = 0) (w : Within x i e l r) (hn : l.length ≤ n) : SignIs x ec f e r n (oneSign x k.code (oneIf ec) d s i e) (oneSign' k ec f D s.toNat l) := by
   have hi : i ≠ 0 := fun q => by have := w.pos; rw [q] at this; simp at this
   have d0 : (d == 0) = decide (D = 0) := by rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq]; exact hD
   cases l with
   | nil =>
-    simp only [sign, w.seg.nil, decide_false, Bool.not_false, if_true, d0, decide_eq_true_eq, sign']
+    simp only [oneSign, w.seg.nil, decide_false, Bool.not_false, if_true, d0, decide_eq_true_eq, oneSign']
     by_cases z : D = 0
     · rw [if_pos z, if_pos z]; exact ⟨w, rfl, hi, Nat.zero_le _⟩
     · rw [if_neg z, if_neg z]; exact .inl rfl
   | cons c l =>
     by_cases h92 : c = 92 ∧ k ≠ .plain
     · obtain ⟨rfl, hk⟩ := h92
-      have : sign' k ec f D s.toNat (92 :: l) = escape k ec f D s.toNat l := by
-        simp only [sign']; rw [if_neg (by decide), if_neg hk, if_neg (by decide), if_neg (by decide), if_pos trivial]
+      have : oneSign' k ec f D s.toNat (92 :: l) = escape k ec f D s.toNat l := by
+        simp only [oneSign']; rw [if_neg (by decide), if_neg hk, if_neg (by decide), if_neg (by decide), if_pos trivial]
       rw [this]; exact escape_eq ec f k hk d s D hD w hn
     · obtain ⟨g1, g2, g3, g4⟩ := w.seg.cons
       have w1 := w.next
@@ -356,9 +356,9 @@ theorem sign_eq {x i e l r n} (ec f : Bool) (k : Kind) (d s : UInt64) (D : Nat) 
       have hl : l.length < n := by simp at hn; omega
       have hs : (s == 0) = decide (s.toNat = 0) := by rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq, ← UInt64.toNat_inj]; rfl
       have hs2 : (s == 2) = decide (s.toNat = 2) := by rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq, ← UInt64.toNat_inj]; rfl
-      simp only [sign, g1, g2, decide_true, Bool.not_true, Bool.false_eq_true, if_false, code2, code0, d0, lastSign_eq w1, bne, hs, hs2,
+      simp only [oneSign, g1, g2, decide_true, Bool.not_true, Bool.false_eq_true, if_false, code2, code0, d0, lastSign_eq w1, bne, hs, hs2,
         is8 10 10 rfl, is8 46 46 rfl, is8 91 91 rfl, is8 92 92 rfl, is8 42 42 rfl, is8 94 94 rfl, is8 36 36 rfl, is8 40 40 rfl, is8 41 41 rfl, is8 124 124 rfl, is8 123 123 rfl, is8 43 43 rfl, is8 63 63 rfl,
-        decide_eq_true_eq, Bool.and_eq_true, sign']
+        decide_eq_true_eq, Bool.and_eq_true, oneSign']
       by_cases q : c = 10
       · rw [if_pos q, if_pos q]
         by_cases z : D = 0
@@ -437,3 +437,51 @@ theorem sign_eq {x i e l r n} (ec f : Bool) (k : Kind) (d s : UInt64) (D : Nat) 
       by_cases q : c = 63
       · rw [if_pos q, if_pos q]; exact ⟨w1, .inr ⟨rfl, rfl, by decide, rfl, by decide, by decide⟩, hl⟩
       rw [if_neg q, if_neg q]; exact char_is ec f c _ 0 hj w1 hl
+/-- **the next sign**, with the shortest-match signs refused -/
+theorem sign_eq {x i e l r n} (ec f : Bool) (k : Kind) (d s : UInt64) (D : Nat) (hD : d = 0 ↔ D = 0) (w : Within x i e l r) (hn : l.length ≤ n) : SignIs x ec f e r n (sign x k.code (oneIf ec) d s i e) (sign' k ec f D s.toNat l) := by
+  have h := oneSign_eq ec f k d s D hD w hn
+  have kc : (k.code == 1) = decide (k = .extended) := by cases k <;> rfl
+  unfold sign sign'
+  dsimp only
+  generalize oneSign x k.code (oneIf ec) d s i e = g at h ⊢
+  generalize oneSign' k ec f D s.toNat l = o at h ⊢
+  have keep : ∀ g : Sign, ¬ (g.t = 5 ∨ g.t = 6) → (if (k.code == 1 && (g.t == 5 || g.t == 6) && decide (g.to < e) && rd x g.to == 63) = true then ({ t := 0, a := 0, c := 0, to := 0 } : Sign) else g) = g := by
+    intro g q
+    rw [if_neg]
+    simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq]
+    exact fun z => q z.1.1.2
+  cases o with
+  | none =>
+    refine show Fine1 x ec f e r n _ none from ?_
+    split
+    · exact .inl rfl
+    · exact h
+  | some o =>
+    obtain ⟨q, l'⟩ := o
+    have big : ∀ t : UInt64, 6 < t.toNat → ¬ (t = 5 ∨ t = 6) := fun t ht z => by rcases z with rfl | rfl <;> exact absurd ht (by decide)
+    have small : ∀ t : UInt64, t = 1 ∨ t = 3 ∨ t = 4 ∨ t = 2 ∨ t = 10 → ¬ (t = 5 ∨ t = 6) := fun t ht => by
+      rcases ht with rfl | rfl | rfl | rfl | rfl <;> decide
+    cases q with
+    | one p =>
+      rw [keep g (big _ h.1)]; exact h
+    | times lo hi =>
+      obtain ⟨w1, h1, h2⟩ := h
+      have t56 : g.t = 5 ∨ g.t = 6 := h1.imp (·.1) (·.1)
+      have t56' : (g.t == 5 || g.t == 6) = true := by rcases t56 with r | r <;> simp [r]
+      have next : (decide (g.to < e) && rd x g.to == 63) = decide (l'.head? = some 63) := by
+        cases l' with
+        | nil => simp [w1.seg.nil]
+        | cons c l' =>
+          obtain ⟨g1, g2, _, _⟩ := w1.seg.cons
+          simp only [g1, decide_true, Bool.true_and, g2, is8 63 63 rfl, List.head?_cons, Option.some.injEq]
+      have cond : (k.code == 1 && (g.t == 5 || g.t == 6) && decide (g.to < e) && rd x g.to == 63) = shortest k (.times lo hi, l') := by
+        rw [kc, t56', Bool.and_true, Bool.and_assoc, next]; simp [shortest, Bool.decide_and]
+      rw [cond]
+      cases c : shortest k (.times lo hi, l')
+      · simp only [Bool.false_eq_true, if_false, Option.filter, c, Bool.not_false, if_true]; exact ⟨w1, h1, h2⟩
+      · simp only [if_true, Option.filter, c, Bool.not_true, Bool.false_eq_true, if_false]; exact .inl rfl
+    | stop => rw [keep g (small _ (.inl h.2.1))]; exact h
+    | closes => rw [keep g (small _ (.inr (.inl h.2.1)))]; exact h
+    | bar => rw [keep g (small _ (.inr (.inr (.inl h.2.1))))]; exact h
+    | opens => rw [keep g (small _ (.inr (.inr (.inr (.inl h.2.1)))))]; exact h
+    | hat => rw [keep g (small _ (.inr (.inr (.inr (.inr h.2.1)))))]; exact h

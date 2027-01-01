@@ -52,7 +52,7 @@ def timesIn (h : Buf) (k i e : UInt64) : Sign :=
     let q := digitsIn 2000000 h (p.to + 1) e 0
     timesEndIn h k i e p.c (if q.to == p.to + 1 then 2199023255552 else q.c) q.to 0
   else timesEndIn h k i e p.c p.c p.to (if p.to == i then 1 else 0)
-def signIn (h : Buf) (k w d s i e : UInt64) : Sign :=
+def oneSignIn (h : Buf) (k w d s i e : UInt64) : Sign :=
   if !(i < e) then { t := if d == 0 then 1 else 0, a := 0, c := 0, to := i } else
   let c : UInt64 := low8 h i
   let j : UInt64 := i + 1
@@ -95,6 +95,9 @@ def signIn (h : Buf) (k w d s i e : UInt64) : Sign :=
   if c == 43 then { t := 6, a := 1, c := 2199023255552, to := j } else
   if c == 63 then { t := 6, a := 0, c := 1, to := j } else
   { t := 7, a := c, c := 0, to := j }
+def signIn (h : Buf) (k w d s i e : UInt64) : Sign :=
+  let g := oneSignIn h k w d s i e
+  if k == 1 && (g.t == 5 || g.t == 6) && g.to < e && low8 h g.to == 63 then { t := 0, a := 0, c := 0, to := 0 } else g
 def atomIn (h : Buf) (w f t a c to e : UInt64) (b : Buf) : Cur :=
   if t == 7 then (if f == 1 && otherCase a != a then { b := endSet 0 (addOne 1 a (newSet b)), i := to } else { b := small a 0 b, i := to }) else
   if t == 8 then
