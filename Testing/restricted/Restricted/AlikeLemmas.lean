@@ -3,6 +3,7 @@
 STATEMENTS ONLY: A (`FirstStart`) and C (`NextStart`). -/
 import Restricted.AlikeStatement
 import Restricted.SameStart
+import Restricted.AlikeRounds
 open LeanRV64D LeanRV64D.Functions Sail
 
 namespace Restricted.Kernel
@@ -19,6 +20,7 @@ def scratch : List Register :=
 
 /-- both at the program's first instruction: all that the program can observe is equal -/
 structure Started (u : Setup) (t t' : Mc) : Prop where
+  ready : Ready Kernel.window (Kernel.window + winSize) t.s
   agree : Agree Kernel.window (Kernel.window + winSize) t.s t'.s
   out : t.out = t'.out
   round : t.round = t'.round
