@@ -30,4 +30,6 @@ One program for SVG (lean-svg), PNG, JPEG, and PDF with basic fonts.
 
 **Safety.** A reader runs in the box and gets the one file to read and the picture to draw, nothing else.
 
-Open: pixels right; whether the first version uses a C reader (`stb_image`, public domain or MIT) until the Lean one is there.
+**First version (the owner, 2027-01-01):** PNG and JPEG are read by `stb_image` (C, public domain or MIT), in the box. The Lean readers replace it one by one, and it stays as the program to compare with.
+
+Open: the sentence of the right to draw pixels.
