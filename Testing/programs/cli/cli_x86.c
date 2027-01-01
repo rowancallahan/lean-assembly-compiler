@@ -79,7 +79,7 @@ int main(int argc, char **argv) {
     for (int i = 0; i < argc; i++) av[ac++] = argv[i];
     if (one_of(tool, " true false ")) ac = 1;   // POSIX: whatever the arguments
     while (!strcmp(tool, "cat") && ac > 1 && av[1][0] == '-' && av[1][1] == 'u' && strspn(av[1] + 1, "u") == strlen(av[1] + 1)) memmove(av + 1, av + 2, (--ac - 1) * sizeof *av);   // -u: everything is written at once anyway
-    if (one_of(tool, " basename dirname cat more ") && ac > 1 && !strcmp(av[1], "--")) memmove(av + 1, av + 2, (--ac - 1) * sizeof *av);
+    if (one_of(tool, " basename dirname cat ") && ac > 1 && !strcmp(av[1], "--")) memmove(av + 1, av + 2, (--ac - 1) * sizeof *av);
     int joined = 0; const struct take *t = 0;
     for (int i = 0; i < (int)(sizeof takes / sizeof *takes); i++) if (!strcmp(tool, takes[i].name)) t = takes + i;
     if (t) {

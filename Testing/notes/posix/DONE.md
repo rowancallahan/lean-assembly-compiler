@@ -45,7 +45,7 @@ third column: the theorem allows nothing but the one answer its `spec` gives, re
 | head | system: a seekable stdin left behind the last byte used | - | only tested |
 | iconv † | open: default codeset (`-f` or `-t` left out) | - | after rewriting |
 | join | complete | - | only tested |
-| more | open: not to a terminal: heading added, `-s` and other options, `MORE`, `--`, unreadable files, over 255 files | - | only tested |
+| more † | open: `MORE` variable, over 255 files; to a terminal: nothing | - | only tested |
 | ngettext | open: `-e`, `-E`, `-d`, `--`, how `n` is read, diagnostics | - | by rfl |
 | nl † | complete | a `pBRE` that takes too much room is refused (in `spec`) | only tested |
 | od † | open: `-t f`, the `+offset` operand | - | only tested |

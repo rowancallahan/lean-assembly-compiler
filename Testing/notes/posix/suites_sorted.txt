@@ -607,3 +607,4 @@ toybox/wc.test:47 b wc -L, -c together with -m ("[-c|-m]")
 toybox/wc.test:48 b wc -L, -c together with -m ("[-c|-m]")
 toybox/wc.test:49 b wc -L, -c together with -m ("[-c|-m]")
 toybox/wc.test:52 b wc -L, -c together with -m ("[-c|-m]")
+toybox/more.test:13 c more: headings when stdout is no terminal: "all input files shall be copied to standard output in their entirety, without modification, except as specified for the -s option"

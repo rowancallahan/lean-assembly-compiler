@@ -178,6 +178,10 @@ SYSTEM = [r"sort -o .*", r".*\| sort -o .*", r"(.*\| )?tee [^-|>].*", r"dd of=.*
 MODEL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../programs/cli/nlmodel.py")
 # test: "s1 > s2: True if s1 collates after s2". GNU's /usr/bin/test has neither < nor >; ours must answer as bash's test
 def by_the_text(tool, args, i, ours):
+    # more, not to a terminal: "all input files shall be copied to standard output in their entirety, without modification";
+    # util-linux writes a heading for each file
+    if tool == "more" and args in (["a"], ["a", "b"]):
+        return ours == (0, b"".join(FILES[a] for a in args))
     # iconv -l: "shall be written to standard output in an unspecified format"; we have two codesets
     if tool == "iconv" and args == ["-l"]:
         return ours == (0, b"LATIN1\nUTF-8\n")

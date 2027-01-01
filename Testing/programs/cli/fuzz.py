@@ -362,8 +362,11 @@ def msg(): return R.choice(["one", "two words", "", "%d", "x"])
 def _(): return [msg() for _ in range(R.choice([1, 1, 2, 3] if R.random() < .3 else [1, 2]))], [], b""
 @tool("ngettext")
 def _(): return ["dom"] * (R.random() < .3) + [msg(), msg(), R.choice(["1", "2", "0", "01", "x", "", "99999999999"])], [], b""
-@tool("more")
-def _(): return ([], [], data()) if R.random() < .3 else ([], [data([b"ab\n", b"a b c\n"]) for _ in range(R.choice([1, 1, 2, 3]))], b"")
+@tool("more", lambda a, f: ["cat"] + ["-s"] * any(w[:1] == "-" and "s" in w.split("n")[0] for w in a) + f)  # not to a terminal
+def _():
+    o = some("-s", "-c", "-e", "-i", "-u", "-ceiu", "-n5")
+    d = lambda: data([b"ab\n", b"a b c\n", b"\n\na", b"\n"])
+    return (o, [], d()) if R.random() < .3 else (o, [d() for _ in range(R.choice([1, 1, 2, 3]))], b"")
 def part(a, f, i): o, st = sh(["dd"] + a, i); return (b"" if st else o), st
 def dd_size(): return R.choice(["1", "2", "3", "4", "5", "7", "8", "16", "100", "512", "1k", "1b", "2x3", "1kx2", "2x2x2"]) if R.random() < .93 else R.choice(["0", "x", "", "1q", "2x", "x2", "-1", "1kk", "0x5"])
 def dd_ibs(d):
