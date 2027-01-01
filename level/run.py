@@ -11,7 +11,29 @@ push 0x202; popfq; ud2|push 0x3202; popfq; ud2|push 0; popfq; ud2|push 0x4002; p
 wrfsbase rax|rdfsbase rax|xgetbv|fld1|movaps xmm0, xmm1|vaddps ymm0, ymm1, ymm2|paddb mm0, mm1|fxsave [rsp-1024]|xsave [rsp-1024]|vmcall|vmrun|getsec|enclu|xbegin 1f; 1: ud2|.byte 0xF0, 0x89, 0xC0|nop""".replace("\n", "|").split("|")
 far = [f"{r} 0x{s | l:x}; lea rax, [rip + 1f]; push rax; {q}; 1: ud2" for r, q in (("push", "retfq"),) for s in range(0, 0xA8, 8) for l in (0, 3)]
 ret = [f"mov rcx, rsp; push 0x{s}; push rcx; push 0x{f:x}; push 0x{c:x}; lea rax, [rip + 1f]; push rax; iretq; 1: ud2" for c, s, f in [(0x23, "1b", 0x202), (0x23, "1b", 0x3202), (8, "10", 2), (0xB, "13", 2), (0x20, "18", 2), (0x23, "18", 2), (0x53, "1b", 2), (0x5B, "1b", 2), (0x78, "70", 2), (0x23, "1b", 0x23202)]]
-codes = asm + far + ret
+# far call / far jmp, indirect (FF /3, FF /5), and iretq run BY ring 3 itself: asked by the coordinator after A's SMAP finding.
+# The selectors are the same 92 as A's step 3 (level/x86list/step3/gen_selectors.py): every GDT line (here 0 to 0x98, step 8) x TI 0/1 x RPL 0-3, two past the end, 20 random far beyond.
+import random as _random
+_gsel = [8 * i + (4 * ti) + rpl for i in range(0, 0x98 // 8 + 1, 1) for ti in (0, 1) for rpl in range(4)]
+_gsel += [8 * i + (4 * ti) + rpl for i in (0x98 // 8 + 1, 0x98 // 8 + 2) for ti in (0, 1) for rpl in range(4)]
+_rng = _random.Random("step3-selectors-level")
+_gsel += [(_rng.randrange(0x98 // 8 + 3, 8192) << 3) | (_rng.randrange(2) << 2) | _rng.randrange(4) for _ in range(20)]
+_SCRATCH = U + 0x78000          # unused, flat-mapped, writable; reused by each case in turn (they run one at a time)
+_LAND = U + 0x1000              # codes[0] is "ud2": a valid, mapped landing pad
+_FAROFF = 0x800000000000        # an address no table here maps: matches the "no addresses" convention already used above
+def _farptr(sel, off, call):
+    lo, hi = off & 0xFFFFFFFF, (off >> 32) & 0xFFFFFFFF
+    byte3 = 0x18 if call else 0x28      # ModRM for [rax]: reg=3 (call far) or reg=5 (jmp far), rm=0 (rax)
+    return (f"mov rax, 0x{_SCRATCH:x}; mov dword ptr [rax], 0x{lo:x}; mov dword ptr [rax + 4], 0x{hi:x}; "
+            f"mov word ptr [rax + 8], 0x{sel:x}; .byte 0x48, 0xFF, 0x{byte3:x}; ud2")
+farjc = [_farptr(s, off, True) for s in _gsel for off in (_LAND, _FAROFF)]
+farjj = [_farptr(s, off, False) for s in _gsel for off in (_LAND, _FAROFF)]
+# iretq, run directly by ring 3 (not by min.S's own trap path): a handful of crafted frames, RPL and DPL chosen to
+# probe the "return may not raise privilege" rule by hand, rather than all 92 selectors (iretq's own legality turns
+# on RPL/DPL of cs and ss alone, not on limits or tables, so the interesting cases are few)
+_iretq3 = [f"mov rax, 0x{TOP:x}; push 0x{ss:x}; push rax; push 0x{fl:x}; push 0x{cs:x}; lea rax, [rip + 1f]; push rax; iretq; 1: ud2"
+           for cs, ss, fl in [(0x08, 0x10, 2), (0x0B, 0x10, 2), (0x0B, 0x13, 2), (0x23, 0x1B, 2), (0x28, 0x1B, 2), (0x00, 0x00, 2)]]
+codes = asm + far + ret + farjc + farjj + _iretq3
 def write(name, b): open(O + "/" + name, "wb").write(b)
 write("u.s", (".intel_syntax noprefix\n.code64\n" + "".join(f".org {0x1000 + 64 * i}\n{c}\n" for i, c in enumerate(codes))).encode()); sh("as", "u.s", "-o", "u.o"); sh("ld", "-Ttext", hex(U), "-e", "0", "--oformat", "binary", "u.o", "-o", "u.bin")
 u = bytearray(open(O + "/u.bin", "rb").read()); u[:0x1000] = b"".join(bytes([0xCD, n]) + b"\x0F\x0B" + bytes(12) for n in range(256)); 
