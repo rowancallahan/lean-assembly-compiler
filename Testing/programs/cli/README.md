@@ -26,7 +26,7 @@ Each of them equals the real program in the fuzzing (`tsort` and `diff`: as righ
 | `asa` | | full | no real one here: fuzzed against a few lines of Python from the text of the standard |
 | `awk` | `[-F SEP] [-v NAME=TEXT ..] PROGRAM [FILE ..]` | the output is what `spec` says, **or** a plain "no room" with status 2 | whole numbers up to 2^53 only; see below |
 | `basename` | `NAME [SUFFIX]` | full | |
-| `cal` | `MONTH YEAR` | full: the days are counted from the year 1 on | needs both; no whole year, no month names |
+| `cal` | `[month] year` | full | not the month of today |
 | `cat` | `FILE ..`, `-` | full, for files | no options; the launcher reads the files |
 | `cksum` | `FILE ..` | full: the CRC bit by bit | |
 | `cmp` | `-s` | full | two files, no `-l` |

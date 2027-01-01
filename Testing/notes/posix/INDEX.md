@@ -8,7 +8,7 @@ Work is a rough grade of all open lines together. Worst line and work are judgme
 | asa | 4 | unreadable stdin gives status 0 | small |
 | awk | 13 | no own functions, getline, `-f` | large |
 | basename | 2 | `--` printed as the name | small |
-| cal | 3 | year alone missing | middle |
+| cal | 0 | - | - |
 | cat | 4 | one bad file stops all output | small |
 | cksum | 5 | unreadable stdin: checksum of nothing, status 0 | middle |
 | cmp | 4 | required `EOF on NAME` message missing | small |
@@ -50,4 +50,4 @@ Work is a rough grade of all open lines together. Worst line and work are judgme
 | uuencode | 3 | unreadable stdin: empty encoding, status 0 | small |
 | wc | 5 | `-w` misses words of control or high bytes | middle |
 
-44 tools, 217 open lines. Nearly all miss a diagnostic on standard error, and unreadable standard input is taken as empty (launcher).
+44 tools, 214 open lines. Nearly all miss a diagnostic on standard error, and unreadable standard input is taken as empty (launcher).
