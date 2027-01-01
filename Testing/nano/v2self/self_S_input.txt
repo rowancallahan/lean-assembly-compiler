@@ -881,7 +881,7 @@ def l40 : Nat → List UInt8 → UInt64 → UInt64
     else 1
 
 def l10 (x : List UInt8) : UInt64 :=
-  if l40 (len' x) x 0 == 1 then
+  if (if len x < 1048577 then l40 (len' x) x 0 else 0) == 1 then
     let o := l28 x;
     bget o (bsize o - 1)
   else 0
