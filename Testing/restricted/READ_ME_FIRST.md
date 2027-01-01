@@ -47,7 +47,7 @@ What is printed is not covered yet; `Alike` will.
 9. They write no device register (`QuietDevices`).
 10. `cancel_reservation` changes nothing (`SilentCancel`).
 11. The machine starts in Machine mode with the system loaded, PMP closed, and the unwritable bits of mstatus as after a reset (`Boot`).
-12. The program's memory is the window, and the number of ranges is the one the system was built with (`Fits`).
+12. The program's memory is the window, and the number of ranges is the one the system was built with (`Fits`). This system is built for one range to read and one to write; more needs larger buffers in kernel.S and the number 2 in `NanoDoes`.
 13. `Restricted/KernelImage.lean` is the linked system: a script checks this, not Lean (`python3 gen_kernel.py --check`).
 
 ## Can the assumptions be met?

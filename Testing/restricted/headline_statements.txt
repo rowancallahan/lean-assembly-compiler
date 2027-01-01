@@ -383,7 +383,7 @@ def Restricted.Kernel.NanoDoes : Restricted.Kernel.Image → Prop :=
 fun (I : Restricted.Kernel.Image) =>
   ∀ (s : Restricted.St) (u : Box.Setup) (p : List UInt64),
     p.length = 50 →
-      u.read.length + u.write.length ≤ 128 →
+      u.read.length + u.write.length ≤ 2 →
         Restricted.Mach s 42949672960#64 →
           Restricted.Kernel.Present s I.work.toNat I.workTop.toNat →
             Restricted.Kernel.Present s I.outbuf.toNat (I.outbuf.toNat + 64) →
