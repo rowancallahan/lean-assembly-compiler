@@ -208,4 +208,51 @@ theorem rides_there (own : Own P) (wide : ∀ (x : X) (s : State MachineData), s
   rw [T.memory _ (by omega) (by omega) (by omega), ← Nat.add_assoc]
   exact k5 _ (by show _ < Sys.n8 m (Sys.CEL + 56) + 0x21000 - 176 ∨ Sys.n8 m (Sys.CEL + 56) + 0x21000 ≤ _; omega)
 end
+/-! ## A program that does something -/
+theorem last_step {m : Mem} {t E A : Nat} {q : Page} (h : word m (t + 128) = E) (e : E = A + 9223372036854776039) (a : A % 2097152 = 0) (l : A < 2 ^ 52) : walk m 2 t 0x82000000 q = some ⟨A, q.user, q.write, false⟩ := by
+  have b0 : bit 0 E = true := by unfold bit; rw [decide_eq_true_eq]; omega
+  have b1 : bit 1 E = true := by unfold bit; rw [decide_eq_true_eq]; omega
+  have b2 : bit 2 E = true := by unfold bit; rw [decide_eq_true_eq]; omega
+  have b7 : bit 7 E = true := by unfold bit; rw [decide_eq_true_eq]; omega
+  have b63 : bit 63 E = true := by unfold bit; rw [decide_eq_true_eq]; omega
+  have pl : bits 0 52 E / 2097152 * 2097152 + 0 = A := by unfold bits; omega
+  clear e a l
+  rw [walk]; dsimp only; rw [show bits (12 + 9 * 1) 9 0x82000000 * 8 = 128 by decide, h, b0, b1, b2, b7, b63, show 0x82000000 % 2 ^ (12 + 9 * 1) = 0 by decide, show 2 ^ (12 + 9 * 1) = 2097152 by decide, pl]; simp
+/-- its first byte to write, 0x82000000, lies where the output begins -/
+theorem output_page {phys : Nat} {p : Box.Places} {w : Gat.Ways} (F : Fits phys p w) {m : Mem} (T : Tables p m) : translate m p.tables 0x82000000 = some ⟨p.output, true, true, false⟩ := by
+  obtain ⟨a0, a1, a2, a3, a4, a5⟩ := F.places.aligned; obtain ⟨l0, l1, l2, l3, l4, l5, l6⟩ := F.places.low; simp only [Nat.reduceMul] at a1 a2 a3 a4 a5
+  have W := fun i hi => word_marks F T (i := i) hi
+  have w4 := W 0 (by decide); have w3 := W 514 (by decide); have w2 := W 1040 (by decide)
+  unfold Box.ent at w4 w3 w2
+  rw [if_pos (by decide), if_pos rfl, marks_add (by omega) (by decide) (by decide), show 7 ||| 0x60 = 103 by decide] at w4
+  rw [if_neg (by decide), if_pos (by decide), if_pos (by decide), marks_add (by omega) (by decide) (by decide), show 7 ||| 0x60 = 103 by decide] at w3
+  rw [if_neg (by decide), if_neg (by decide), if_pos (by decide), if_neg (by decide), if_neg (by decide), if_pos (by decide)] at w2
+  unfold translate; rw [ite_eq_left (by decide), show bits 12 40 p.tables * 4096 = p.tables by unfold bits; omega]
+  rw [step_table (l := 3) (t := p.tables) (A := p.tables + 4096) (by rw [show bits (12 + 9 * 3) 9 0x82000000 = 0 by decide]; exact w4) (.inl rfl) (by omega) (by omega) (by decide)]
+  rw [step_table (l := 2) (t := p.tables + 4096) (A := p.tables + 8192) (by rw [show bits (12 + 9 * 2) 9 0x82000000 = 2 by decide, show p.tables + 4096 + 2 * 8 = p.tables + 514 * 8 by omega]; exact w3) (.inl rfl) (by omega) (by omega) (by decide)]
+  have u2 : ∀ {A : Nat}, A % 4096 = 0 → (bit 2 (A + 103) = true) ∧ (bit 1 (A + 103) = true) := fun h => by unfold bit; rw [decide_eq_true_eq, decide_eq_true_eq]; omega
+  have g1 := u2 (show (p.tables + 4096) % 4096 = 0 by omega); have g2 := u2 (show (p.tables + 8192) % 4096 = 0 by omega)
+  refine (last_step (A := p.output) ((congrArg (word m) (show p.tables + 8192 + 128 = p.tables + 1040 * 8 by omega)).trans w2) ?_ a4 (by omega)).trans ?_
+  · generalize hz : p.output + (1040 - 1024 - 16) * 2097152 + 9223372036854775943 = z
+    have : z = (p.output + 9223372036854775808) + 135 := by omega
+    rw [this, marks_add (by omega) (by decide) (by decide), show 135 ||| 0x60 = 231 by decide]
+  · dsimp only; rw [g1.1, g1.2, g2.1, g2.2]; rfl
+/-- a processor with one instruction: it writes the letter A to 0x82000000, if the page tables let it, and goes two bytes on -/
+def letterA (_ : Unit) (s : State MachineData) : State MachineData :=
+  { s with at' := { s.at' with rip := (s.at'.rip + 2) % 2 ^ 64 }, mem := fun q => match translate s.mem s.rights.cr3 0x82000000 with | some p => if p.user && p.write && p.place == q then 65 else s.mem q | none => s.mem q }
+theorem letterA_own : Own letterA where
+  ring := fun _ _ h => h
+  segments := fun _ _ _ _ => ⟨rfl, rfl⟩
+  flags := fun _ _ _ => rfl
+  rights := fun _ _ _ => rfl
+  writes := fun _ s r q no => by
+    show (match translate s.mem s.rights.cr3 0x82000000 with | some p => if p.user && p.write && p.place == q then 65 else s.mem q | none => s.mem q) = _
+    split
+    · rename_i p e; rw [if_neg]; intro h; simp only [Bool.and_eq_true, beq_iff_eq] at h; exact no ⟨0x82000000, ⟨p, e, h.1.1, h.1.2⟩, p, e, h.2⟩
+    · rfl
+  reads := fun _ s t r ⟨e1, e2, e3, e4, e5, e6⟩ => by
+    refine ⟨by show ({ t.at' with rip := (t.at'.rip + 2) % 2 ^ 64 } : Frame) = { s.at' with rip := (s.at'.rip + 2) % 2 ^ 64 }; rw [e1], e2, fun a p h u => ?_, e6⟩
+    show (match translate t.mem t.rights.cr3 0x82000000 with | some g => if g.user && g.write && g.place == p.place then 65 else t.mem p.place | none => t.mem p.place) = (match translate s.mem s.rights.cr3 0x82000000 with | some g => if g.user && g.write && g.place == p.place then 65 else s.mem p.place | none => s.mem p.place)
+    rw [e4, e5 a p h u]
+theorem letterA_wide (x : Unit) (s : State MachineData) (_ : s.ring = 3) (h : Wide s.at') : Wide (letterA x s).at' := ⟨Nat.mod_lt _ (by decide), h.2⟩
 end Level
