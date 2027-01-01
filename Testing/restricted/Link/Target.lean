@@ -17,13 +17,13 @@ noncomputable def kTarget : JTarget where
   enc j := [BitVec.ofNat 32 (encJX j)]
   reg := id
   scratch := []
-  lay K C := (rvLay K C).Ok ∧ ∀ j ∈ C, word j ∈ words
+  lay K C := (rvLay K C).Ok ∧ ∀ j ∈ C, word j ∈ decWords
   m0 (q : Q) a := if a = q.ra then none else q.s.mem[a]?
   inv K C (q : Q) := (∀ a, 2 ^ 64 ≤ a → q.s.mem[a]? = K.m0 a) ∧ q.s.mem[q.ra]? = q.v ∧
     K.m0 q.ra = none ∧ ¬ wok K (q.ra - q.ra % 8) ∧ ¬ outB K q.ra ∧ ¬ io K q.ra ∧
     (q.ra + 4 ≤ K.base ∨ K.base + 4 * C.length ≤ q.ra) ∧ q.lo = K.base ∧
     q.hi = K.base + 4 * C.length ∧ q.ra < 2 ^ 64
-  valid C := ∀ j ∈ C, word j ∈ words
+  valid C := ∀ j ∈ C, word j ∈ decWords
   loader (q : Q) call code _ := q.lo = (riscvObserve q.s).programCounter.toNat ∧
     q.hi = q.lo + code.length ∧ q.ra = call.returnAddress.toNat ∧ q.s.mem[q.ra]? = q.v
 
@@ -162,7 +162,7 @@ theorem kstep {K : SimW.LayW} {C : List J} {s0 q : Q} {pc : Nat} {st : CallProbe
   have rel := relW_k hl hR
   have hpc : pc < C.length := (List.getElem?_eq_some_iff.1 hj).1
   have eC : C[pc] = j := (List.getElem?_eq_some_iff.1 hj).2
-  have mem_ : word j ∈ words := hl.2 j (eC ▸ List.getElem_mem hpc)
+  have mem_ : word j ∈ decWords := hl.2 j (eC ▸ List.getElem_mem hpc)
   have hb : K.base + 4 * C.length ≤ 0x100000000 := by simpa using hK.bhi
   have b4 : K.base % 4 = 0 := hK.b4
   have blo : 0x80000000 ≤ K.base := hK.blo
@@ -377,7 +377,7 @@ theorem kLaws : kTarget.Laws where
     obtain ⟨t', v, hN⟩ := sim_ret hK rel (a := 1) (by omega) hWc (by omega)
     have hpc : pc < C.length := (List.getElem?_eq_some_iff.1 hC).1
     have eC : C[pc] = .jalr 0 1 := (List.getElem?_eq_some_iff.1 hC).2
-    have mem_ : word (.jalr 0 1) ∈ words := hl.2 _ (eC ▸ List.getElem_mem hpc)
+    have mem_ : word (.jalr 0 1) ∈ decWords := hl.2 _ (eC ▸ List.getElem_mem hpc)
     have hb : K.base + 4 * C.length ≤ 0x100000000 := by
       have h := hl.1.bhi
       simpa using h

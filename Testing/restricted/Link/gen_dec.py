@@ -31,7 +31,7 @@ for w in words:
             '    ext_decode 0x%s#32 u = .ok (%s) u := by' % (h, term(w)),
             '  have := h.priv; have := h.misa; have := h.mstatus; have := h.mseccfg',
             '  sail_eval [*, hartSupports, Functions.not]', '  all_goals rfl', '']
-out += ['/-- the words of `decide`, each once -/', 'def words : List (BitVec 32) := [',
+out += ['/-- the words of `decide`, each once -/', 'def decWords : List (BitVec 32) := [',
         ',\n'.join('  0x%08x#32' % w for w in words) + ']', '']
 def name(w):
     h = '%08x' % w
@@ -43,8 +43,8 @@ for i in range(0, len(words), CH):
             '  simp only [List.forall_mem_cons, List.not_mem_nil, false_implies, implies_true, and_true]',
             '  exact ⟨' + ',\n    '.join('fun u h => %s u _ h' % name(w) for w in part) + '⟩', '']
 n = (len(words) + CH - 1) // CH
-out += ['theorem decodes : ∀ w ∈ words, Decodes w := by', '  intro w hw',
-        '  have split : words = %s := rfl' % ' ++ '.join('[%s]' % ', '.join('0x%08x#32' % w for w in words[i:i + CH]) for i in range(0, len(words), CH)),
+out += ['theorem decodes : ∀ w ∈ decWords, Decodes w := by', '  intro w hw',
+        '  have split : decWords = %s := rfl' % ' ++ '.join('[%s]' % ', '.join('0x%08x#32' % w for w in words[i:i + CH]) for i in range(0, len(words), CH)),
         '  rw [split] at hw', '  simp only [List.mem_append] at hw']
 out += ['  rcases hw with ' + '(' * (n - 1) + 'h | ' + ' | '.join(['h)'] * (n - 1)) if n > 1 else '  have h := hw']
 out += ['  ' + '\n  '.join('· exact all_%d w h' % k for k in range(n)), '', 'end Link', '']
@@ -61,7 +61,7 @@ for i in range(0, len(words), CH):
     sh += ['theorem shape_%d : ∀ w ∈ [%s], shape w = true := by' % (i // CH, ', '.join('0x%08x#32' % w for w in part)),
            '  simp only [List.forall_mem_cons, List.not_mem_nil, false_implies, implies_true, and_true]',
            '  exact ⟨' + ', '.join('sh_%08x' % w for w in part) + '⟩', '']
-sh += ['theorem shapes : ∀ w ∈ words, shape w = true := by', '  intro w hw']
-sh += out[out.index('theorem decodes : ∀ w ∈ words, Decodes w := by') + 2:-4]
+sh += ['theorem shapes : ∀ w ∈ decWords, shape w = true := by', '  intro w hw']
+sh += out[out.index('theorem decodes : ∀ w ∈ decWords, Decodes w := by') + 2:-4]
 sh += ['  ' + '\n  '.join('· exact shape_%d w h' % k for k in range(n)), '', 'end Link', '']
 open('Link/Shapes.lean', 'w').write('\n'.join(sh))

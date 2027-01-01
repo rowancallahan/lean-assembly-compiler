@@ -78,7 +78,7 @@ theorem next_data {s : St} {c : Conf s} (pc a : BitVec 64) (n : Nat)
     (show ((s.regs.insert .minstret_increment true).insert .nextPC _).get? _ = _
      rw [get_put _ _ _ _ (by decide), get_put _ _ _ _ (by decide)])
 
-theorem pick (s : St) (w : BitVec 32) (pc : BitVec 64) (c : Conf s) (hw : w ∈ words)
+theorem pick (s : St) (w : BitVec 32) (pc : BitVec 64) (c : Conf s) (hw : w ∈ decWords)
     (here : s.regs.get? .PC = some pc) (al : pc.toNat % 4 = 0) (lo : 0x80000000 ≤ pc.toNat)
     (hi : pc.toNat + 4 ≤ 0x100000000) (bytes : Proven.instrAt s pc w) (acc : Acc s w) :
     ∃ t u npc rd v mem, Did s t npc rd v mem ∧ Next (low s) u npc rd v mem := by
