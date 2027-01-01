@@ -1,6 +1,6 @@
 /- SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only -/
-/- The lemmas that the induction over the rounds takes from SAMESTART. PROVED: B (`top_regs`).
-STATEMENTS ONLY: A (`FirstStart`) and C (`NextStart`). -/
+/- The lemmas that the induction over the rounds takes from SAMESTART. B is here (`top_regs`).
+A (`FirstStart`) is proved in AlikeFirst.lean, C (`NextStart`) in AlikeNext.lean. -/
 import Restricted.AlikeStatement
 import Restricted.SameStart
 import Restricted.AlikeRounds
@@ -40,7 +40,7 @@ structure Ready2 (u : Setup) (z z' : Mc) : Prop where
   round : z.round = z'.round
   disk : ∀ n, may u.read n → z.disk n = z'.disk n
 
-/-- A. From two starts, both first starts of the program agree. -/
+/-- A (proved in AlikeFirst.lean). From two starts, both first starts of the program agree. -/
 def FirstStart : Prop :=
   ∀ (v : Driver), v.Good → ∀ u program x x' t t', Fits image u → TwoStarts image u program x x' →
     Sys image v u.blocks x t → User t.s → Sys image v u.blocks x' t' → User t'.s →
