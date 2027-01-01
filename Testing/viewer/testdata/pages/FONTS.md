@@ -101,3 +101,10 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM OTHER
 DEALINGS IN THE FONT SOFTWARE.
 
 
+
+# xelatex.pdf
+
+Subsets of Latin Modern (OpenType CFF), Copyright 2003-2021 B. Jackowski and
+J. M. Nowacki on behalf of TeX users groups, GUST Font License (the LaTeX
+Project Public License 1.3c or later, http://www.gust.org.pl/fonts/licenses),
+and of Computer Modern (AMS, OFL 1.1, above).

@@ -8,3 +8,4 @@ pdflatex -interaction=batchmode latex10two.tex
 pdflatex -interaction=batchmode latex11one.tex
 soffice --headless --convert-to pdf office12one.fodt office10two.fodt
 python3 "$here/rl.py"
+xelatex -interaction=batchmode "$here/xelatex.tex"

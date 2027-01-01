@@ -38,3 +38,14 @@ JetBrains Mono 2.304, unchanged, copied from Ubuntu's fonts-jetbrains-mono
 2.304+ds-4. SIL Open Font License 1.1 (the font's own licence field), see
 jetbrains-mono/OFL.txt. Debian's copyright file for that package says
 Apache-2.0; the font files say OFL.
+
+## Taken into ../src/cff.c from stb_truetype.h
+
+stb_truetype 1.28, the commit above, public domain or MIT (stb_LICENSE): the
+`stbtt__buf` helpers, the CFF DICT/INDEX readers and the Type 2 charstring
+interpreter. Changes are listed at the head of cff.c.
+
+## In ../src/cff.c: the 391 CFF standard strings
+
+From `fontTools/cffLib` of fontTools 4.55.3 (MIT); the list itself is part of
+Adobe's CFF specification (Technical Note 5176).

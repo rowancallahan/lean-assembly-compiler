@@ -2,17 +2,19 @@
 #ifndef VIEWER_FONT_H
 #define VIEWER_FONT_H
 
+#include "cff.h"
 #include "raster.h"
 #include "ttf.h"
 #include "type1.h"
 
-typedef enum { FACE_TTF, FACE_TYPE1 } FaceKind;
+typedef enum { FACE_TTF, FACE_TYPE1, FACE_CFF } FaceKind;
 
 typedef struct Face {
     FaceKind kind;
     uint8_t *data;       /* owned copy of the font program */
     Ttf ttf;
     Type1Font *t1;
+    Cff cff;
     float m[4];          /* glyph units -> em (y up): x' = m0 x + m2 y, y' = m1 x + m3 y */
     float xheight, capheight;  /* em, 0 = unknown */
     struct Face *next;
@@ -21,6 +23,7 @@ typedef struct Face {
 /* NULL if the font program cannot be read.  Copies the bytes. */
 Face *face_new_ttf(const uint8_t *data, size_t len);
 Face *face_new_type1(const uint8_t *data, size_t len, int length1, int length2);
+Face *face_new_cff(const uint8_t *data, size_t len);
 void face_free_all(Face *first);
 /* Path's matrix must map em units (y up) to pixels. */
 /* fit != 0: put x-height and cap height on whole pixel rows (upright text). */

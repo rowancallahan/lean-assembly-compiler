@@ -274,6 +274,7 @@ static PdfObj *parse_array(Arena *a, const Buf *b, size_t *pp, int depth) {
         p = skip_ws(b, p);
         if (p >= b->len || b->buf[p] == ']') { if (p < b->len) p++; break; }
         PdfObj *v = parse_value(a, b, &p, depth + 1);
+        if (!v) { p++; continue; }          /* a stray byte */
         if (o->n >= cap) {
             int ncap = cap ? cap * 2 : 8;
             PdfObj **ni = (PdfObj **)arena_alloc(a, (size_t)ncap * sizeof(PdfObj *));
@@ -303,6 +304,7 @@ static PdfObj *parse_dict_or_hex(Arena *a, const Buf *b, size_t *pp, int depth) 
         PdfObj *key = parse_name(a, b, &p);
         p = skip_ws(b, p);
         PdfObj *val = parse_value(a, b, &p, depth + 1);
+        if (!val) val = &g_null_obj;
         if (o->n >= cap) {
             int ncap = cap ? cap * 2 : 8;
             char **nk = (char **)arena_alloc(a, (size_t)ncap * sizeof(char *));
@@ -923,7 +925,7 @@ static PdfObj *find_page_rec(PdfCtx *ctx, PdfObj *node, int *remaining, int dept
     }
     PdfObj *type = dict_get(node, "Type");
     PdfObj *kids = resolve(ctx, dict_get(node, "Kids"), depth);
-    if (kids && kids->type == PO_ARR && (!type || strcmp((char *)type->sbuf, "Pages") == 0 || !dict_get(node, "Contents"))) {
+    if (kids && kids->type == PO_ARR && (!type || (type->type == PO_NAME && strcmp((char *)type->sbuf, "Pages") == 0) || !dict_get(node, "Contents"))) {
         for (int i = 0; i < kids->n; i++) {
             PdfObj *kid = resolve(ctx, kids->items[i], depth + 1);
             if (!kid) continue;
@@ -1010,9 +1012,10 @@ static Face *load_face(PdfCtx *ctx, DrawList *dl, PdfObj *fdesc, int depth) {
     if (!fdesc) return NULL;
     PdfObj *ff1 = resolve(ctx, dict_get(fdesc, "FontFile"), depth);
     PdfObj *ff2 = resolve(ctx, dict_get(fdesc, "FontFile2"), depth);
-    PdfObj *ff = ff1 ? ff1 : ff2;
+    PdfObj *ff3 = resolve(ctx, dict_get(fdesc, "FontFile3"), depth);
+    PdfObj *ff = ff1 ? ff1 : ff2 ? ff2 : ff3;
     if (!ff) {
-        skip_note(dict_get(fdesc, "FontFile3") ? "cff-font" : "font-not-embedded");
+        skip_note("font-not-embedded");
         return NULL;
     }
     size_t len = 0;
@@ -1020,9 +1023,9 @@ static Face *load_face(PdfCtx *ctx, DrawList *dl, PdfObj *fdesc, int depth) {
     if (!dec) return NULL;
     Face *f = ff1 ? face_new_type1(dec, len, (int)num_or(ctx, ff1, "Length1", -1, depth),
                                    (int)num_or(ctx, ff1, "Length2", -1, depth))
-                  : face_new_ttf(dec, len);
+                  : ff2 ? face_new_ttf(dec, len) : face_new_cff(dec, len);
     free(dec);
-    if (!f) { skip_note(ff1 ? "type1-parse-failed" : "truetype-parse-failed"); return NULL; }
+    if (!f) { skip_note(ff1 ? "type1-parse-failed" : ff2 ? "truetype-parse-failed" : "cff-parse-failed"); return NULL; }
     f->next = dl->faces;
     dl->faces = f;
     return f;
@@ -1093,6 +1096,15 @@ static void load_simple_font(PdfCtx *ctx, DrawList *dl, PdfObj *font, FontInfo *
             if (!n) n = f->t1->encoding[c];
             if (!n && enc_standard[c]) n = unicode_to_name(enc_standard[c]);
             if (n) g = type1_glyph_index(f->t1, n);
+        } else if (f->kind == FACE_CFF) {
+            const char *n = dname[c];
+            if (!n && table && table[c]) n = unicode_to_name(table[c]);
+            if (n) g = cff_gid_for_name(&f->cff, n);
+            else {
+                g = cff_gid_for_code(&f->cff, c);
+                if (g < 0 && enc_standard[c] && (n = unicode_to_name(enc_standard[c])))
+                    g = cff_gid_for_name(&f->cff, n);
+            }
         } else {
             const Ttf *t = &f->ttf;
             int u = dname[c] ? name_to_unicode(dname[c]) : table ? table[c] : 0;
@@ -1124,8 +1136,9 @@ static void load_cid_font(PdfCtx *ctx, DrawList *dl, PdfObj *font, FontInfo *fi,
     PdfObj *fdesc = resolve(ctx, dict_get(d, "FontDescriptor"), depth);
     if (sub && sub->type == PO_NAME && sub->sbuf && !strcmp((char *)sub->sbuf, "CIDFontType2"))
         fi->face = load_face(ctx, dl, fdesc, depth);
-    else skip_note("cff-font");
-    if (fi->face && fi->face->kind != FACE_TTF) fi->face = NULL;
+    else if (sub && sub->type == PO_NAME && sub->sbuf && !strcmp((char *)sub->sbuf, "CIDFontType0"))
+        fi->face = load_face(ctx, dl, fdesc, depth);
+    if (fi->face && fi->face->kind == FACE_TYPE1) fi->face = NULL;
 
     PdfObj *map = resolve(ctx, dict_get(d, "CIDToGIDMap"), depth);
     if (map && map->type == PO_STREAM) {
@@ -1525,6 +1538,7 @@ static void show_text(ExecCtx *ec, GState *gs, Mat *Tm, const uint8_t *s, int sl
             Mat trm = mat_mul(scale, mat_mul(*Tm, gs->ctm));
             if (fi->face) {
                 int gid = !fi->two_byte ? fi->gid[code]
+                          : fi->face->kind == FACE_CFF ? cff_gid_for_cid(&fi->face->cff, code)
                           : fi->cid_gid ? (code < fi->ncid_gid ? fi->cid_gid[code] : 0) : code;
                 if (gid >= 0) {
                     DrawOp op = new_op(DRAW_GLYPH, gs->fill_r, gs->fill_g, gs->fill_b, gs);
@@ -1648,7 +1662,18 @@ static void exec_content(ExecCtx *ec, const uint8_t *data, size_t len, GState gs
             path_free(&pb); path_reset(&pb);
         }
         else if (!strcmp(kw, "W") || !strcmp(kw, "W*")) { pending_clip = 1; }
-        else if (!strcmp(kw, "gs")) { skip_note("ext-gstate"); }
+        else if (!strcmp(kw, "gs")) {
+            PdfObj *name = ops.n >= 1 ? ops.vals[ops.n-1] : NULL;
+            PdfObj *all = resolve(ec->ctx, dict_get(ec->resources, "ExtGState"), ec->depth);
+            PdfObj *g = name && name->type == PO_NAME ? resolve(ec->ctx, dict_get(all, (char *)name->sbuf), ec->depth) : NULL;
+            PdfObj *bm = resolve(ec->ctx, dict_get(g, "BM"), ec->depth);
+            PdfObj *sm = resolve(ec->ctx, dict_get(g, "SMask"), ec->depth);
+            if (!g) skip_note("ext-gstate-missing");
+            if (num_or(ec->ctx, g, "ca", 1, ec->depth) < 1 || num_or(ec->ctx, g, "CA", 1, ec->depth) < 1 ||
+                (bm && bm->type == PO_NAME && strcmp((char *)bm->sbuf, "Normal") && strcmp((char *)bm->sbuf, "Compatible")) ||
+                (sm && !(sm->type == PO_NAME && !strcmp((char *)sm->sbuf, "None"))))
+                skip_note("transparency");
+        }
         else if (!strcmp(kw, "sh")) { skip_note("shading"); }
         else if (!strcmp(kw, "BT")) { Tm = mat_identity(); Tlm = mat_identity(); }
         else if (!strcmp(kw, "ET")) { }

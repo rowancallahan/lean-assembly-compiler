@@ -9,7 +9,7 @@ JPEG and writes raw pixels and a PNG beside the file. `make` builds it,
 | file | what |
 |---|---|
 | `src/raster.c` | outlines to coverage: exact area per pixel for straight edges, curves cut to within 0.04 px |
-| `src/ttf.c`, `src/type1.c`, `src/font.c` | TrueType and Type 1 outlines, every read checked |
+| `src/ttf.c`, `src/type1.c`, `src/cff.c`, `src/font.c` | TrueType, Type 1 and CFF outlines, every read checked |
 | `src/painter.c` | letter cache (4 positions per pixel across, whole baselines), x-heights and thin rules on whole rows, pictures area-averaged, a damage rectangle |
 | `src/pdf_reader.c` | the PDF subset |
 | `src/text.c`, `text.h` | text for windows and the terminal: needs only `raster.c`, `ttf.c`, libm; no system calls, no allocation |
@@ -20,11 +20,11 @@ off (rows: x-height up from .4 px, cap height to the nearest), `VIEW_GAMMA=g` bl
 made small dark text thin).
 
 PDF: xref tables and streams, object streams, Flate, ASCII85, ASCIIHex, JPEG,
-pages, text with embedded Type 1 and TrueType fonts (simple, and Type0 with
+pages, text with embedded Type 1, TrueType and CFF fonts (simple, and Type0 with
 Identity encoding), fills, strokes, images, forms.
 
-Not drawn, and named in the "not drawn:" line: CFF fonts, Type 3 fonts, fonts
-that are not embedded (a box per letter), transparency and other ExtGState,
+Not drawn, and named in the "not drawn:" line: Type 3 fonts, fonts
+that are not embedded (a box per letter), transparency,
 shadings, patterns, inline images, dashes, outline text. Clipping paths that
 are not rectangles are cut to their box (named). Strokes have no round or
 pointed joins (not named).
@@ -49,7 +49,7 @@ JetBrains Mono).
 - `make check`: painting again, and repainting 200 random rectangles, gives the
   same bytes as the full painting; a text draw stays inside its rectangle.
 
-- `testdata/pages/`: five Letter pages made here (LaTeX, LibreOffice,
+- `testdata/pages/`: six Letter pages made here (pdfLaTeX, XeLaTeX, LibreOffice,
   reportlab), `make.sh` remakes them, `FONTS.md` has the font licences.
 - `pictures/`: three of them at 150 dpi as this viewer draws them.
 - `compare.py OURS REF`: against `pdftoppm` renders.
@@ -57,3 +57,5 @@ JetBrains Mono).
 
 Third-party code and data: `third_party/ORIGIN.md`. What else could be taken
 over: `BORROW.md`.
+- `make font_fuzz && ./font_fuzz ROUNDS FONT...`: damaged TrueType and CFF
+  fonts, every glyph drawn, under sanitizers.

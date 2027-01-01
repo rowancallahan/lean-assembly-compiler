@@ -11,6 +11,7 @@ void face_outline(const Face *f, int gid, float a, float b, float c, float d, fl
                      a * m[2] + c * m[3], b * m[2] + d * m[3], e, f_);
     if (fit) path_fit(p, f->xheight * fabsf(d), f->capheight * fabsf(d));
     if (f->kind == FACE_TTF) ttf_outline(&f->ttf, gid, p);
+    else if (f->kind == FACE_CFF) cff_outline(&f->cff, gid, p);
     else type1_outline(f->t1, gid, p);
     path_close(p);
 }
@@ -53,6 +54,16 @@ Face *face_new_type1(const uint8_t *data, size_t len, int length1, int length2) 
     if (x >= 0) f->xheight = top_of(f, x);
     int cap = type1_glyph_index(f->t1, "H");
     if (cap >= 0) f->capheight = top_of(f, cap);
+    return f;
+}
+
+Face *face_new_cff(const uint8_t *data, size_t len) {
+    Face *f = face_alloc(FACE_CFF, data, len);
+    if (cff_open(&f->cff, f->data, len) != 0) { face_free_all(f); return NULL; }
+    for (int i = 0; i < 4; i++) f->m[i] = f->cff.matrix[i];
+    int x = cff_gid_for_name(&f->cff, "x"), cap = cff_gid_for_name(&f->cff, "H");
+    if (x > 0) f->xheight = top_of(f, x);
+    if (cap > 0) f->capheight = top_of(f, cap);
     return f;
 }
 
