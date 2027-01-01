@@ -1,7 +1,8 @@
 # What nano promises to accept (for the owner's rewrite of the spec)
 The owner, 2027-01-01: safety first, "would rather it wrongly refuse a few"; but "for certain non pathological classes of programs [say] that we will accept correct ones always and make some carveouts"; proving it for everything is too hard.
 
-**Today.** Proved: what nano accepts, its rules accept (`emitXs_of_accept`, ACCEPT.md), and then the answer is right. Not proved: that it accepts anything; a compiler that refuses every text meets `nano_theorem`. Tests show that it accepts.
+**Today.** Proved: what nano accepts, its rules accept (`emitXs_of_accept`, ACCEPT.md), and then the answer is right. `nano_theorem` alone is met by a compiler that refuses every text.
+**In the next version** (branch keep_round1_optionbuild, approved by the owner; proofs on keep_round1_membound, `CLAUSE.md`): `CompileServes`. Four small named programs in the spec: each is accepted, runs in 65536 + 64 n bytes for every input of n bytes up to 2^20, and gives the answer written beside it. Proved for all three compilers, without a hypothesis, the parser's run included.
 
 **The goal, instead of "accepts everything":** a class of simple programs, `Simple src`, a check that can be computed and read on one page, and
 
@@ -10,7 +11,7 @@ The owner, 2027-01-01: safety first, "would rather it wrongly refuse a few"; but
 Proposal for the class: numbers, `if`, `let`, calls of earlier functions, loops that count down, lists that are read, and lists that are built with one owner.
 Carve-outs, each listed with its reason: a list that is changed while something else still uses it; names of nano's own helpers (`bgetN`, `bsetN`); sizes above nano's fixed limits; anything new until it is added here.
 
-**Why not now:** the proof goes through the parser in the direction that is not there yet (its rules accept → the program does), and large numbers, arrays and loops will change it. After these three. **First step, in work:** ONE program of about 25 lines that nano must accept, as a theorem or, if the parser's run cannot be proved, as a test.
+**Why not now:** the proof goes through the parser in the direction that is not there yet (its rules accept → the program does), and large numbers, arrays and loops will change it. After these three. **Next small step:** a fifth named program of about 25 lines with several features.
 
 **Then, too:** each refusal of a program that Lean accepts should name its carve-out. A refusal without one is a mistake of nano's.
 
