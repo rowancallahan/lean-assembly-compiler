@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
-/* EXPERIMENT, not a sandbox and nothing of it is proved. adapter [-x] [-f FILE]... PROGRAM ARGS...
-   Loads a static ELF program of Linux into this process and answers its system calls from the table in `answer`; files are the ones given with -f, held in memory and read only.
+/* EXPERIMENT, not a sandbox and nothing of it is proved.
+   adapter [-x] [-f FILE].. [-d IMAGE FIRST COUNT] PROGRAM ARGS..
+   Loads a static ELF program of Linux into this process and answers its system calls from table.c. -f: a file held in memory. -d: a disk image, of which COUNT blocks from FIRST on may be read, a FAT32 volume.
    A seccomp filter turns every `syscall` of an instruction below 4 GiB (the program; this loader and its libc lie far above) into SIGSYS.
    Of Linux it uses only: write to 1 and 2, exit, the FS base, and memory that was mapped before the program starts.
    -x: as in LeanBox, `cpuid` and `rdtsc` are faults. Anything not foreseen stops with a message and status 125. */
@@ -25,143 +26,37 @@
 #include <linux/filter.h>
 #include <linux/seccomp.h>
 #include <asm/prctl.h>
+#include "table.h"
 
 #define NFILE 16
-#define NFD 32
 #define BRK_AT 0x40000000ul
 #define BRK_LEN 0x04000000ul
 #define MAP_AT 0x200000000ul
 #define MAP_LEN 0x1000000000ul
 #define PIE_AT 0x10000000ul
 
-static struct { const char *name; const unsigned char *data; long size; } files[NFILE];
-static int nfiles;
-static struct { int used, file; long pos; } fds[NFD];   /* file -1, -2, -3: standard input, output, messages of the process */
-static unsigned long brk_now = BRK_AT, map_next = MAP_AT;
+static struct table_file files[NFILE];
+static unsigned char *disk; static long disk_blocks; static unsigned long long may_first, may_count;
 
 /* Linux directly: no libc here, since FS belongs to the program while `answer` runs */
 static long sys(long n, long a, long b, long c) {
   long r; __asm__ volatile("syscall" : "=a"(r) : "a"(n), "D"(a), "S"(b), "d"(c) : "rcx", "r11", "memory"); return r;
 }
-static void put(const char *s) { sys(SYS_write, 2, (long)s, strlen(s)); }
-static _Noreturn void stop(const char *what, long n) {
-  char b[24]; int i = 23; unsigned long u = n < 0 ? -n : n; b[i] = 0;
-  do b[--i] = '0' + u % 10; while (u /= 10);
-  put("adapter: "); put(what); put(" "); if (n < 0) put("-"); put(b + i); put("\n");
-  for (;;) sys(SYS_exit_group, 125, 0, 0);
-}
-
-static int find(const char *name) {
-  if (name[0] == '.' && name[1] == '/') name += 2;
-  for (int i = 0; i < nfiles; i++) if (!strcmp(files[i].name, name)) return i;
-  return -1;
-}
-static long do_open(const char *name, long flags) {
-  if ((flags & O_ACCMODE) != O_RDONLY || (flags & (O_CREAT | O_TRUNC))) return -EROFS;
-  int f = find(name); if (f < 0) return -ENOENT;
-  for (int d = 0; d < NFD; d++) if (!fds[d].used) { fds[d].used = 1; fds[d].file = f; fds[d].pos = 0; return d; }
-  return -EMFILE;
-}
-static int good(long d) { return d >= 0 && d < NFD && fds[d].used; }
-static long do_pread(long d, void *to, long n, long at) {
-  if (!good(d)) return -EBADF;
-  if (fds[d].file < 0) { if (fds[d].file == -1) return 0; return -EBADF; }   /* standard input is empty */
-  long size = files[fds[d].file].size; if (at < 0 || n < 0) return -EINVAL;
-  if (at > size) return 0; if (n > size - at) n = size - at;
-  memcpy(to, files[fds[d].file].data + at, n); return n;
-}
-static long do_read(long d, void *to, long n) { long r = do_pread(d, to, n, good(d) ? fds[d].pos : 0); if (r > 0) fds[d].pos += r; return r; }
-static long do_write(long d, const void *from, long n) {
-  if (!good(d)) return -EBADF;
-  if (fds[d].file >= -1) return -EBADF;
-  long r = sys(SYS_write, -1 - fds[d].file, (long)from, n); if (r < 0) stop("the real write failed", r); return r;
-}
-static long do_stat(int f, int tty, struct stat *s) {
-  memset(s, 0, sizeof *s);
-  s->st_mode = tty ? S_IFCHR | 0620 : S_IFREG | 0444; s->st_nlink = 1; s->st_blksize = 4096; s->st_ino = tty ? 1 : f + 2; s->st_dev = 1;
-  if (!tty) { s->st_size = files[f].size; s->st_blocks = (files[f].size + 511) / 512; }
-  return 0;
-}
-static long do_mmap(unsigned long at, unsigned long len, long prot, long flags, long d, long off) {
-  if (at || (flags & MAP_FIXED)) stop("mmap at a chosen address", at);
-  if (!len || len > MAP_LEN) return -ENOMEM;
-  unsigned long n = (len + 4095) & ~4095ul, r = map_next;
-  if (n > MAP_AT + MAP_LEN - r) return -ENOMEM;
-  if (prot & PROT_EXEC) stop("mmap of executable memory", prot);
-  if (!(flags & MAP_ANONYMOUS)) {                    /* a file: a private copy */
-    if ((flags & MAP_SHARED) && (prot & PROT_WRITE)) return -EACCES;
-    long got = do_pread(d, (void *)r, len, off); if (got < 0) return got;
-  }
-  map_next += n; return r;                           /* never given out twice, so always zero */
-}
-
-static long answer(long n, const long *a) {
-  switch (n) {
-  case SYS_read: return do_read(a[0], (void *)a[1], a[2]);
-  case SYS_pread64: return do_pread(a[0], (void *)a[1], a[2], a[3]);
-  case SYS_write: return do_write(a[0], (void *)a[1], a[2]);
-  case SYS_readv: case SYS_writev: {
-    const struct iovec *v = (void *)a[1]; long all = 0;
-    for (long i = 0; i < a[2]; i++) {
-      long r = n == SYS_readv ? do_read(a[0], v[i].iov_base, v[i].iov_len) : do_write(a[0], v[i].iov_base, v[i].iov_len);
-      if (r < 0) return all ? all : r;
-      all += r; if (r < (long)v[i].iov_len) break;
-    }
-    return all; }
-  case SYS_sendfile: {
-    if (a[2]) stop("sendfile with an offset", a[2]);
-    if (!good(a[1]) || fds[a[1]].file < 0) return -EINVAL;
-    long f = fds[a[1]].file, left = files[f].size - fds[a[1]].pos; if (left < 0) left = 0; if (left > a[3]) left = a[3];
-    long r = do_write(a[0], files[f].data + fds[a[1]].pos, left); if (r > 0) fds[a[1]].pos += r; return r; }
-  case SYS_open: return do_open((char *)a[0], a[1]);
-  case SYS_openat: if ((int)a[0] != AT_FDCWD && ((char *)a[1])[0] != '/') return -ENOTDIR; return do_open((char *)a[1], a[2]);
-  case SYS_close: if (!good(a[0])) return -EBADF; fds[a[0]].used = 0; return 0;
-  case SYS_dup:                                           /* the copy has its own position, unlike Linux: only for 0, 1, 2 */
-    if (!good(a[0])) return -EBADF; if (fds[a[0]].file >= 0) stop("dup of a file", a[0]);
-    for (int d = 0; d < NFD; d++) if (!fds[d].used) { fds[d] = fds[a[0]]; return d; }
-    return -EMFILE;
-  case SYS_lseek: {
-    if (!good(a[0])) return -EBADF; if (fds[a[0]].file < 0) return -ESPIPE;
-    long p = a[2] == SEEK_SET ? a[1] : a[2] == SEEK_CUR ? fds[a[0]].pos + a[1] : a[2] == SEEK_END ? files[fds[a[0]].file].size + a[1] : -1;
-    if (p < 0) return -EINVAL; return fds[a[0]].pos = p; }
-  case SYS_fstat: if (!good(a[0])) return -EBADF; return do_stat(fds[a[0]].file, fds[a[0]].file < 0, (void *)a[1]);
-  case SYS_newfstatat: {
-    const char *p = (char *)a[1];
-    if (!p[0] && (a[3] & AT_EMPTY_PATH)) { if (!good(a[0])) return -EBADF; return do_stat(fds[a[0]].file, fds[a[0]].file < 0, (void *)a[2]); }
-    int f = find(p); if (f < 0) return -ENOENT; return do_stat(f, 0, (void *)a[2]); }
-  case SYS_fcntl: if (!good(a[0])) return -EBADF; if (a[1] == F_GETFL) return O_RDONLY; if (a[1] == F_SETFD || a[1] == F_GETFD) return 0; return -EINVAL;
-  case SYS_ioctl: return -ENOTTY;
-  case SYS_brk: {
-    unsigned long to = a[0];
-    if (to >= BRK_AT && to <= BRK_AT + BRK_LEN) { if (to < brk_now) memset((void *)to, 0, brk_now - to); brk_now = to; }
-    return brk_now; }
-  case SYS_mmap: return do_mmap(a[0], a[1], a[2], a[3], a[4], a[5]);
-  case SYS_munmap: case SYS_madvise: return 0;        /* memory is not given back */
-  case SYS_mprotect: if (a[2] & PROT_EXEC) stop("mprotect to executable", a[2]); return 0;   /* a pretence: nothing becomes read only */
-  case SYS_arch_prctl: if (a[0] != ARCH_SET_FS) return -EINVAL; return sys(SYS_arch_prctl, ARCH_SET_FS, a[1], 0);
-  case SYS_set_tid_address: case SYS_getpid: return 1;
-  case SYS_set_robust_list: return 0;                  /* there is one thread */
-  case SYS_rseq: return -ENOSYS;
-  case SYS_prlimit64:
-    if (a[0] || a[2] || a[1] != 3 /* RLIMIT_STACK */) return -EPERM;
-    if (a[3]) { uint64_t *l = (void *)a[3]; l[0] = l[1] = 8 << 20; } return 0;
-  case SYS_readlinkat: return -ENOENT;
-  case SYS_getrandom: {                                 /* NOT random; LeanBox would use rdrand */
-    for (long i = 0; i < a[1]; i++) ((unsigned char *)a[0])[i] = 0x5a + 37 * i; return a[1]; }
-  case SYS_getuid: case SYS_getgid: case SYS_geteuid: case SYS_getegid: return 0;
-  case SYS_prctl: return -EINVAL;
-  case SYS_uname: {
-    char *u = (void *)a[0]; memset(u, 0, 6 * 65); strcpy(u, "Linux"); strcpy(u + 65, "box"); strcpy(u + 130, "6.0.0"); strcpy(u + 260, "x86_64"); return 0; }
-  case SYS_exit: case SYS_exit_group: for (;;) sys(SYS_exit_group, a[0], 0, 0);
-  }
-  stop("unknown call", n);
+long host_write(int fd, const void *p, long n) { return sys(SYS_write, fd, (long)p, n); }
+_Noreturn void host_exit(int status) { for (;;) sys(SYS_exit_group, status, 0, 0); }
+long host_set_fs(unsigned long base) { return sys(SYS_arch_prctl, ARCH_SET_FS, base, 0); }
+long host_random(void *to, long n) { for (long i = 0; i < n; i++) ((unsigned char *)to)[i] = 0x5a + 37 * i; return n; }   /* NOT random */
+long host_read_block(unsigned long long b, void *to) {
+  if (b < may_first || b - may_first >= may_count) return -EACCES;
+  if (b >= (unsigned long long)disk_blocks) return -EIO;
+  memcpy(to, disk + 512 * b, 512); return 0;
 }
 
 static void on_sigsys(int sig, siginfo_t *si, void *ctx) {
   (void)sig; greg_t *r = ((ucontext_t *)ctx)->uc_mcontext.gregs;
   long a[6] = { r[REG_RDI], r[REG_RSI], r[REG_RDX], r[REG_R10], r[REG_R8], r[REG_R9] };
-  if (si->si_arch != AUDIT_ARCH_X86_64) stop("a call of another kind (int 0x80)", si->si_syscall);
-  r[REG_RAX] = answer(si->si_syscall, a);
+  assert(si->si_arch == AUDIT_ARCH_X86_64);                        /* not `int 0x80` */
+  r[REG_RAX] = answer(si->si_syscall, a[0], a[1], a[2], a[3], a[4], a[5]);
 }
 
 static unsigned char *read_file(const char *name, long *size) {
@@ -177,10 +72,11 @@ static void *fixed(unsigned long at, unsigned long len) {
 }
 
 int main(int argc, char **argv) {
-  int i = 1, trap = 0;
+  int i = 1, trap = 0, nfiles = 0;
   for (; i < argc && argv[i][0] == '-'; i++) {
     if (!strcmp(argv[i], "-x")) trap = 1;
-    else { assert(!strcmp(argv[i], "-f") && i + 1 < argc && nfiles < NFILE); files[nfiles].name = argv[++i]; files[nfiles].data = read_file(argv[i], &files[nfiles].size); nfiles++; }
+    else if (!strcmp(argv[i], "-f")) { assert(i + 1 < argc && nfiles < NFILE); files[nfiles].name = argv[++i]; files[nfiles].data = read_file(argv[i], &files[nfiles].size); nfiles++; }
+    else { assert(!strcmp(argv[i], "-d") && i + 3 < argc); long n; disk = read_file(argv[i + 1], &n); disk_blocks = n / 512; may_first = strtoull(argv[i + 2], 0, 10); may_count = strtoull(argv[i + 3], 0, 10); i += 3; }
   }
   assert(i < argc);
   long size; unsigned char *elf = read_file(argv[i], &size);
@@ -207,7 +103,8 @@ int main(int argc, char **argv) {
   for (int k = n - 1; k >= 0; k--) { p -= strlen(argv[i + k]) + 1; strcpy(p, argv[i + k]); words[k] = p; }
   unsigned long cells = 1 + n + 1 + 1 + sizeof aux / 8, *sp = (void *)(((unsigned long)p - cells * 8) & ~15ul), *s = sp;
   *s++ = n; for (int k = 0; k < n; k++) *s++ = (unsigned long)words[k]; *s++ = 0; *s++ = 0; memcpy(s, aux, sizeof aux);
-  for (int d = 0; d < 3; d++) { fds[d].used = 1; fds[d].file = -1 - d; }
+  struct table_setup setup = { files, nfiles, may_first, may_count, 0, 0, (void *)BRK_AT, BRK_LEN, (void *)MAP_AT, MAP_LEN };
+  table_init(&setup);
   /* the traps */
   stack_t alt = { .ss_sp = malloc(1 << 16), .ss_size = 1 << 16 }; assert(alt.ss_sp && !sigaltstack(&alt, 0));
   struct sigaction sa = { .sa_sigaction = on_sigsys, .sa_flags = SA_SIGINFO | SA_ONSTACK }; assert(!sigaction(SIGSYS, &sa, 0));
