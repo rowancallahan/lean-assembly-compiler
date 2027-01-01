@@ -19,7 +19,7 @@ Work is a rough grade of all open lines together. Worst line and work are judgme
 | dirname | 2 | `--` refused | small |
 | echo | 1 | XSI escapes not interpreted | small |
 | expand | 5 | unreadable stdin status 0; no tab list | middle |
-| expr | 1 | no `:` | large |
+| expr | 2 | no `:` | large |
 | false | 0 | - | - |
 | fold | 4 | unreadable stdin status 0 | small |
 | gettext | 8 | `-e` escapes printed as they are, status 0 | middle |
@@ -50,4 +50,4 @@ Work is a rough grade of all open lines together. Worst line and work are judgme
 | uuencode | 3 | unreadable stdin: empty encoding, status 0 | small |
 | wc | 5 | `-w` misses words of control or high bytes | middle |
 
-44 tools, 200 open lines. Nearly all miss a diagnostic on standard error, and unreadable standard input is taken as empty (launcher).
+44 tools, 201 open lines. Nearly all miss a diagnostic on standard error, and unreadable standard input is taken as empty (launcher).
