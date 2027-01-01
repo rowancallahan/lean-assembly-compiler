@@ -427,6 +427,34 @@ theorem simulation {x0 : Mc} (init : Inv x0 m0) {l : List (Option Tick)} {y : Mc
       program m y k _ _ _ _ i user e' inc⟩
     rw [← eq] at e ⊢
     exact Ran.wait (y := { m with s := tick m.s k }) (.time k ran um) u' e
+  | @skip l y k _ user alarm there ih =>
+    obtain ⟨m, ran, i⟩ := ih
+    obtain ⟨um, eq, -⟩ := program_state i user k alarm
+    have a : Agree loose m.s y.s := by
+      rcases i.alike with a | ⟨⟨q, -⟩, -, -⟩
+      · exact a
+      rw [show _ = _ from um] at q; cases q
+    refine ⟨{ m with s := tick m.s k }, .time k ran um,
+      .inl ⟨⟨fun r h => ?_, fun r c => ?_⟩, a.mem, a.rest⟩, i.disk, i.out, i.round,
+      fun r h => ?_, ?_⟩
+    · have ne : ∀ q ∈ loose, r ≠ q := fun q m e => h (e ▸ m)
+      show y.s.regs.get? r = (tick m.s k).regs.get? r
+      rw [tick_get _ k r (ne _ (by decide)) (ne _ (by decide)) (ne _ (by decide))
+        (ne _ (by decide))]
+      exact a.regs.same r h
+    · change (tick m.s k).regs.contains r = true at c
+      rw [eq] at c
+      simp only [ticked, Std.ExtDHashMap.contains_insert, Bool.or_eq_true, beq_iff_eq] at c
+      rcases c with rfl | rfl | rfl | c
+      · exact there _ (by simp)
+      · exact there _ (by simp)
+      · exact there _ (by simp)
+      exact c
+    · show (tick m.s k).regs.contains r = true
+      simp [tick, Restricted.Kernel.clocked, Std.ExtDHashMap.contains_insert, i.has r h]
+    · rcases i.counts with c | ⟨q, -⟩
+      · exact .inl (by simp [tick, Restricted.Kernel.clocked, Std.ExtDHashMap.contains_insert, c])
+      rw [show _ = _ from um] at q; cases q
   | @system l y z _ nu st ih =>
     obtain ⟨m, ran, i⟩ := ih
     have reach : Reach image v u.blocks m0 m := (reach_iff_ran _ _ _ _ _).2 ⟨_, ran⟩
