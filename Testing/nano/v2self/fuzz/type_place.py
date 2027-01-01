@@ -141,6 +141,7 @@ m("unary -", "%let v := -@; put [] a"); m("unary ~~~", "%let v := ~~~@; put [] a
 PR = [("bpush 1", "bpush @ a"), ("bpush 2", "bpush bnew @"), ("bget 1", "bget @ 0"), ("bget 2", "bget (bpush bnew a) @"), ("bset 1", "bset @ 0 a"), ("bset 2", "bset (bpush bnew a) @ b"), ("bset 3", "bset (bpush bnew a) 0 @"),
       ("bsize", "bsize @"), ("rd 1", "rd @ 0"), ("rd 2", "rd x @"), ("len", "len @"), ("len'", "len' @"), ("put 1", "put @ a"), ("put 2", "put [] @"), ("max 1", "max @ a"), ("max 2", "max a @"), ("min 1", "min @ a"), ("min 2", "min a @"),
       ("list literal", "[@]"), (".1", "@.1"), (".2", "@.2"), (".toNat", "@.toNat"), (".toUInt64", "@.toUInt64"), ("applied", "@ a"), ("shift amount +", "a <<< (@ + 1)")]
+for o in "add sub mul div mod land lor xor shiftLeft shiftRight".split(): PR += [(f"UInt64.{o} 1", f"UInt64.{o} @ a"), (f"UInt64.{o} 2", f"UInt64.{o} a @"), (f"UInt64.{o} both", f"UInt64.{o} @ @")]
 for nm, e in PR:
     m(f"{nm}, unused", f"%let v := {e}; put [] a")
     m(f"{nm}, used", f"%let v := {e}; {USE['L' if nm in ('put 1', 'put 2', 'list literal') else 'Bpush' if nm in ('bpush 1', 'bpush 2', 'bset 1', 'bset 2', 'bset 3') else 'U']}")

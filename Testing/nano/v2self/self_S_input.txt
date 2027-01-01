@@ -1668,7 +1668,7 @@ def t94 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 × Buf
   | 0, s, d, h, o => (d, o)
   | n + 1, s, d, h, o =>
     if bget s d == 0 then (d, o)
-    else if bget s d == 1 then if h == 3 then (d, o) else t94 n s (d - 1) h (t103 o 12)
+    else if bget s d == 1 then if h == 3 then (d, o) else t94 n s (d - 1) h (t103 (t90 (t26 o 11)) 22)
     else if bget s d == 2 then t94 n s (d - 1) h (t103 o 22)
     else (d, o)
 
@@ -1725,7 +1725,7 @@ def t95 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 → Buf → Buf
   | n + 1, t, i, d, s, q, o =>
     if q == 6 then
       let c := bget s d;
-      if c == 3 then t95 n t i (d - 1) s 1 (t26 o 7)
+      if c == 3 then t95 n t i (d - 1) s 1 (t103 o 26)
       else t95 n t i d (bset s d 3) 5 (t26 o (c - 3))
     else if i < bsize t then
       let e := t0 t i;
