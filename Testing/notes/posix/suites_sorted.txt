@@ -47,7 +47,6 @@ busybox/cat.tests:26 b cat -e -v -n -b (POSIX has -u only)
 busybox/cat.tests:38 b cat -e -v -n -b (POSIX has -u only)
 busybox/cut.tests:66 b cut -n with -f (POSIX has -n with -b only)
 busybox/cut.tests:70 b cut -D -F
-busybox/dd/dd-accepts-if a-old dd: no if=: "Specify the input pathname; the default is standard input."
 busybox/dd/dd-accepts-of d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
 busybox/dd/dd-count-bytes b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
 busybox/dd/dd-prints-count-to-standard-error d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
@@ -314,7 +313,6 @@ toybox/cut.test:48 b cut -O, -C, -D, -F
 toybox/cut.test:78 b cut -n with -f (POSIX has -n with -b only)
 toybox/cut.test:81 c the case counts UTF-8 characters; in the C locale a character is a byte
 toybox/cut.test:84 c cut -d newline: fields are parts of a line: "Lines with no field delimiters shall be passed through intact"
-toybox/dd.test:100 a-old dd: no if=: "Specify the input pathname; the default is standard input."
 toybox/dd.test:105 b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
 toybox/dd.test:106 b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
 toybox/dd.test:109 b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
@@ -332,19 +330,16 @@ toybox/dd.test:154 b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, cou
 toybox/dd.test:159 b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
 toybox/dd.test:163 b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
 toybox/dd.test:168 b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
-toybox/dd.test:17 a-old dd: no if=: "Specify the input pathname; the default is standard input."
 toybox/dd.test:174 b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
 toybox/dd.test:18 b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
 toybox/dd.test:180 b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
 toybox/dd.test:19 b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
-toybox/dd.test:20 a-old dd: no if=: "Specify the input pathname; the default is standard input."
 toybox/dd.test:206 b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
 toybox/dd.test:213 b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
 toybox/dd.test:220 b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
 toybox/dd.test:225 b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
 toybox/dd.test:230 b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
 toybox/dd.test:234 b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
-toybox/dd.test:24 a-old dd: no if=: "Specify the input pathname; the default is standard input."
 toybox/dd.test:25 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
 toybox/dd.test:26 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
 toybox/dd.test:28 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
@@ -353,19 +348,11 @@ toybox/dd.test:34 d writes or looks at files (of=, -o, tee FILE, w, patch in pla
 toybox/dd.test:36 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
 toybox/dd.test:39 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
 toybox/dd.test:43 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
-toybox/dd.test:48 a-old dd: no if=: "Specify the input pathname; the default is standard input."
 toybox/dd.test:52 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
 toybox/dd.test:56 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
 toybox/dd.test:58 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
 toybox/dd.test:60 b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
 toybox/dd.test:63 b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
-toybox/dd.test:69 a-old dd: no if=: "Specify the input pathname; the default is standard input."
-toybox/dd.test:73 a-old dd: no if=: "Specify the input pathname; the default is standard input."
-toybox/dd.test:77 a-old dd: no if=: "Specify the input pathname; the default is standard input."
-toybox/dd.test:80 a-old dd: no if=: "Specify the input pathname; the default is standard input."
-toybox/dd.test:83 a-old dd: no if=: "Specify the input pathname; the default is standard input."
-toybox/dd.test:88 a-old dd: no if=: "Specify the input pathname; the default is standard input."
-toybox/dd.test:92 a-old dd: no if=: "Specify the input pathname; the default is standard input."
 toybox/dd.test:95 b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
 toybox/dd.test:96 b dd: iflag=, oflag=, status=, conv=fsync/sparse/nocreat, count with a blank or 0x
 toybox/diff.test:11 b diff - -: "If both file1 and file2 refer to standard input ... the results are undefined."
@@ -401,14 +388,6 @@ toybox/echo.test:44 b echo: options and backslashes: "If the first operand consi
 toybox/echo.test:45 b echo: options and backslashes: "If the first operand consists of a '-' followed by one or more characters from the set {'e', 'E', 'n'} ... the results are implementation-defined."
 toybox/echo.test:48 b echo: options and backslashes: "If the first operand consists of a '-' followed by one or more characters from the set {'e', 'E', 'n'} ... the results are implementation-defined."
 toybox/echo.test:51 b echo: options and backslashes: "If the first operand consists of a '-' followed by one or more characters from the set {'e', 'E', 'n'} ... the results are implementation-defined."
-toybox/expand.test:25 a-old expand: -t above 4096 is refused: "argument tablist consists of either a single positive decimal integer or a list" (no bound)
-toybox/expand.test:26 a-old expand: -t above 4096 is refused: "argument tablist consists of either a single positive decimal integer or a list" (no bound)
-toybox/expr.test:29 a-old expr: no ":": "The ':' matching operator shall compare the string resulting from the evaluation of expr1 with the regular expression pattern"
-toybox/expr.test:30 a-old expr: no ":": "The ':' matching operator shall compare the string resulting from the evaluation of expr1 with the regular expression pattern"
-toybox/expr.test:31 a-old expr: no ":": "The ':' matching operator shall compare the string resulting from the evaluation of expr1 with the regular expression pattern"
-toybox/expr.test:32 a-old expr: no ":": "The ':' matching operator shall compare the string resulting from the evaluation of expr1 with the regular expression pattern"
-toybox/expr.test:35 a-old expr: no ":": "The ':' matching operator shall compare the string resulting from the evaluation of expr1 with the regular expression pattern"
-toybox/expr.test:51 a-old expr: no ":": "The ':' matching operator shall compare the string resulting from the evaluation of expr1 with the regular expression pattern"
 toybox/fold.test:24 c the case counts UTF-8 characters; in the C locale a character is a byte
 toybox/fold.test:26 c the case counts UTF-8 characters; in the C locale a character is a byte
 toybox/fold.test:28 c the case counts UTF-8 characters; in the C locale a character is a byte
@@ -466,7 +445,6 @@ toybox/more.test:15 b more on a directory
 toybox/nl.test:34 c nl: blanks before a line without number: "<empty> When line numbers are suppressed for a portion of the page; the <separator> is also suppressed."
 toybox/nl.test:36 c nl: blanks before a line without number: "<empty> When line numbers are suppressed for a portion of the page; the <separator> is also suppressed."
 toybox/nl.test:38 a nl: no -b pSTRING: "Number only lines that contain the basic regular expression specified in string."
-toybox/nl.test:44 a nl: a negative -v is refused: "Specify the initial value used to number logical page lines." (no bound given)
 toybox/nl.test:49 b nl -E, two file operands
 toybox/nl.test:55 b nl -E, two file operands
 toybox/paste.test:17 b paste: an option after the operands
@@ -605,15 +583,7 @@ toybox/test.test:87.8 d test about files and the terminal (-e -f -d -r -w -x -t 
 toybox/test.test:87.9 d test about files and the terminal (-e -f -d -r -w -x -t -nt -ef ...)
 toybox/tr.test:10 b tr -t
 toybox/tr.test:11 b tr -t
-toybox/uudecode.test:11 a uudecode: no -o: "Specifying an outfile option-argument of - or /dev/stdout shall indicate standard output."
-toybox/uudecode.test:13 a uudecode: no -o: "Specifying an outfile option-argument of - or /dev/stdout shall indicate standard output."
-toybox/uudecode.test:16 a uudecode: no -o: "Specifying an outfile option-argument of - or /dev/stdout shall indicate standard output."
-toybox/uudecode.test:18 a uudecode: no -o: "Specifying an outfile option-argument of - or /dev/stdout shall indicate standard output."
-toybox/uudecode.test:20 a uudecode: no -o: "Specifying an outfile option-argument of - or /dev/stdout shall indicate standard output."
-toybox/uudecode.test:22 a uudecode: no -o: "Specifying an outfile option-argument of - or /dev/stdout shall indicate standard output."
 toybox/uudecode.test:25 d writes or looks at files (of=, -o, tee FILE, w, patch in place, > in awk)
-toybox/uudecode.test:7 a uudecode: no -o: "Specifying an outfile option-argument of - or /dev/stdout shall indicate standard output."
-toybox/uudecode.test:9 a uudecode: no -o: "Specifying an outfile option-argument of - or /dev/stdout shall indicate standard output."
 toybox/uuencode.test:11 c uuencode: no line with ` before "end": "shall be followed by a line containing only a <space> or '`' character"
 toybox/uuencode.test:13 c uuencode: no line with ` before "end": "shall be followed by a line containing only a <space> or '`' character"
 toybox/uuencode.test:15 c uuencode: no line with ` before "end": "shall be followed by a line containing only a <space> or '`' character"
