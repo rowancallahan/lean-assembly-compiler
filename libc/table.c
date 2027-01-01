@@ -32,7 +32,8 @@ static void say(const char *what, long n) {
   char b[24]; int i = 23; unsigned long u = n < 0 ? -(unsigned long)n : (unsigned long)n; b[i] = '\n';
   do b[--i] = '0' + u % 10; while (u /= 10);
   if (n < 0) b[--i] = '-';
-  lb_host_write(2, what, length(what)); lb_host_write(2, b + i, 24 - i);
+  if (S.out) { S.out(what, length(what)); S.out(b + i, 24 - i); }      /* a program with a screen of its own: the system refuses to print */
+  else { lb_host_write(2, what, length(what)); lb_host_write(2, b + i, 24 - i); }
 }
 #define must(c) ((c) ? (void)0 : (say("table: not true, line ", __LINE__), lb_host_exit(125)))
 

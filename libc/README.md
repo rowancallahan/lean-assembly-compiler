@@ -40,7 +40,7 @@ Not compared yet: the saved file (keys and saving do not go through the library 
 `table.c` keeps `termios` for the screen (1 and 2); it changes nothing yet. Standard input is not a terminal.
 
 ### `vi` in the box
-busybox's `vi` (the objects of `gnu/build.sh`, unchanged) linked with `term/vi_host.c`: `term/vi.sh DIR GNUDIR`, then `r:2 r:KEYS vi example.txt`. It opens a built-in text; `:w` says "is read only", `:w!` says "no right to save".
-**The system has no request for keys or the screen:** the keys are a script and the screen is printed at its end. A person cannot use it yet.
-`term/box_test.py OUT DIR GNUDIR DUMPDIR`: in QEMU, 16 key scripts; the screen is the one of the same busybox on Linux.
-What the library has: `termios` kept (only ICANON is looked at: reading by lines is refused), one key at a time, `poll` with a time, the size of the screen (24 by 80).
+busybox's `vi` (the objects of `gnu/build.sh`, unchanged) linked with `term/vi_host.c`: `term/vi.sh DIR GNUDIR`, then `r:2 vi example.txt` with `keys: screen:` once the system has them. It opens a built-in text; `:w` says "is read only", `:w!` says "no right to save", both in reverse.
+`DIR/vi` uses requests 6 (wait) and 7 (draw) of `level/KEYS.md`. **The system does not have them yet**, so today it ends with status 1. `DIR/script/vi` answers them itself: keys from a script, the picture printed at its end.
+`term/box_test.py OUT DIR GNUDIR DUMPDIR`: in QEMU, 16 key scripts; letters, reverse and cursor are those of the same busybox on Linux.
+What the library has: `termios` kept (only ICANON is looked at: reading by lines is refused), one key at a time, `poll` with a time, the size of the screen.
