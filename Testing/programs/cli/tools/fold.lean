@@ -6,14 +6,15 @@
 -- the column after the byte b
 def next (y c b : UInt64) : UInt64 :=
   if y == 1 then c + 1 else if b == 8 then (if c == 0 then 0 else c - 1) else if b == 13 then 0 else if b == 9 then c + (8 - c % 8) else c + 1
--- where the line from s on ends: y: -b, z: -s, w: the width, i: here, c: the column, k: the place after the last blank, or s
+-- where the line from s on ends: y: -b, z: -s, w: the width, i: here, c: the column, k: the place after the last blank
+-- where a newline may be put, or s (without -b not before a backspace or a carriage return)
 def cutAt : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
   | 0, x, y, z, w, s, i, e, c, k => i
   | n + 1, x, y, z, w, s, i, e, c, k =>
     if i < e && rd x i != 10 then
       let d : UInt64 := next y c (rd x i)
       if w < d && s < i then (if z == 1 && s < k then k else i)
-      else cutAt n x y z w s (i + 1) e d (if rd x i == 32 || rd x i == 9 then i + 1 else k)
+      else cutAt n x y z w s (i + 1) e d (if (rd x i == 32 || rd x i == 9) && (y == 1 || rd x (i + 1) != 8 && rd x (i + 1) != 13) then i + 1 else k)
     else i
 def go : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → List UInt8 → List UInt8
   | 0, x, y, z, w, s, e, o => o
