@@ -49,7 +49,7 @@ static int die(const char *what, const char *why) { say(what, why); return faile
 // tools that read stdin only, and get file operands here: the files are their stdin, one after the other. opts: getopt's letters; how: 0 the files are one stream, 1 each ends with a newline, 2 one run of the tool for each file; most: how many files
 static const struct take { const char *name, *opts; int how, most; } takes[] = {
     {"asa", "", 1, 255}, {"cut", "b:c:d:f:s", 1, 255}, {"expand", "t:", 0, 255}, {"fold", "bsw:", 2, 255}, {"iconv", "f:t:", 0, 255},
-    {"nl", "b:w:s:v:i:", 1, 255}, {"od", "A:t:bcv", 0, 255}, {"sort", "rubdfinmcC", 1, 255}, {"strings", "an:t:", 1, 255}, {"tail", "n:c:rf", 0, 1}, {"tsort", "", 0, 1},
+    {"nl", "pb:h:f:d:l:n:w:s:v:i:", 1, 255}, {"od", "A:t:j:N:bcdosxv", 0, 255}, {"sort", "rubdfinmcCk:t:", 1, 255}, {"strings", "an:t:", 1, 255}, {"tail", "n:c:rf", 0, 1}, {"tsort", "", 0, 1},
     {"unexpand", "at:", 0, 255}, {"uniq", "cdu", 0, 1}, {"uudecode", "", 0, 1}, {"uuencode", "m", 0, 1}};
 // how many of the last arguments are files; -1 for a wrong option: the program sees it too
 static int after(int argc, char **argv, const char *rest, char *seen) {
@@ -74,7 +74,7 @@ int main(int argc, char **argv) {
     for (int i = 0; i < argc; i++) av[ac++] = argv[i];
     if (one_of(tool, " true false ")) ac = 1;   // POSIX: whatever the arguments
     while (!strcmp(tool, "cat") && ac > 1 && av[1][0] == '-' && av[1][1] == 'u' && strspn(av[1] + 1, "u") == strlen(av[1] + 1)) memmove(av + 1, av + 2, (--ac - 1) * sizeof *av);   // -u: everything is written at once anyway
-    if (one_of(tool, " basename dirname expr cat more ") && ac > 1 && !strcmp(av[1], "--")) memmove(av + 1, av + 2, (--ac - 1) * sizeof *av);
+    if (one_of(tool, " basename dirname cat more ") && ac > 1 && !strcmp(av[1], "--")) memmove(av + 1, av + 2, (--ac - 1) * sizeof *av);
     int joined = 0; const struct take *t = 0;
     for (int i = 0; i < (int)(sizeof takes / sizeof *takes); i++) if (!strcmp(tool, takes[i].name)) t = takes + i;
     if (t) {
@@ -112,6 +112,7 @@ int main(int argc, char **argv) {
         if (!f || ferror(f)) {
             if (!(!strcmp(tool, "grep") && seen['s'])) say(av[i], strerror(errno));
             if (FILES >= 0) return failed();   // a tool that needs these files
+            if (!strcmp(tool, "paste") && !seen['s']) return failed();   // without -s nothing is written; with -s the other files are
             err = 1;
             // wc and head count their operands: one that cannot be read stays with no bytes, under an empty name if it cannot
             // even be opened (the GNU ones give a directory its heading or line)

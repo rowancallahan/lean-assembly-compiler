@@ -8,6 +8,7 @@ structure Opts where
   n : Bool
   b : Bool
   r : Bool
+deriving DecidableEq
 def code (o : Opts) : UInt64 := (if o.d then 1 else 0) + (if o.f then 2 else 0) + (if o.i then 4 else 0) + (if o.n then 8 else 0) + (if o.b then 16 else 0) + (if o.r then 32 else 0)
 def isBlankByte (c : UInt8) : Bool := c == 32 || c == 9
 def isDigitByte (c : UInt8) : Bool := 48 ≤ c && c ≤ 57
@@ -36,46 +37,206 @@ def numberKey : Nat × List UInt8 × List UInt8 → List Nat
 /-- what of a line is compared first: its number with `-n`, else its text as `-b -d -f -i` leave it -/
 def keyOf (o : Opts) (l : List UInt8) : List Nat :=
   if o.n then numberKey (numberOf l) else (textKey o (if o.b then l.dropWhile isBlankByte else l)).map (·.toNat)
-/-- by the key, then by all bytes -/
-def upTo (o : Opts) (a b : List UInt8) : Prop := keyOf o a < keyOf o b ∨ keyOf o a = keyOf o b ∧ a ≤ b
-instance (o : Opts) (a b : List UInt8) : Decidable (upTo o a b) := by unfold upTo; infer_instance
-def lineOrder (o : Opts) (a b : List UInt8) : Bool := if o.r then upTo o b a else upTo o a b
+/-- 0 before, 1 equal, 2 after -/
+def cmp (a b : List Nat) : UInt64 := if a = b then 1 else if a < b then 0 else 2
+/-- a comparison with the three answers 0, 1 and 2 that is a total preorder -/
+structure Cmp3 (f : List UInt8 → List UInt8 → UInt64) : Prop where
+  val : ∀ a b, f a b = 0 ∨ f a b = 1 ∨ f a b = 2
+  flip : ∀ a b, f b a = 2 - f a b
+  trans : ∀ a b c, f a b ≠ 2 → f b c ≠ 2 → f a c ≠ 2 ∧ (f a b = 0 ∨ f b c = 0 → f a c = 0)
+def turn (r : Bool) (c : UInt64) : UInt64 := if r then 2 - c else c
+theorem Cmp3.turned {f} (h : Cmp3 f) (r : Bool) : Cmp3 fun a b => turn r (f a b) := by
+  cases r
+  · exact h
+  have t : ∀ a b, turn true (f a b) = f b a := fun a b => (h.flip a b).symm
+  simp only [t]
+  refine ⟨fun a b => h.val b a, fun a b => h.flip b a, fun a b c h1 h2 => ?_⟩
+  obtain ⟨k1, k2⟩ := h.trans c b a h2 h1
+  exact ⟨k1, fun q => k2 q.symm⟩
+/-- by the first; by the second among equals -/
+def andThen (f g : List UInt8 → List UInt8 → UInt64) (a b : List UInt8) : UInt64 := if f a b = 1 then g a b else f a b
+theorem Cmp3.andThen {f g} (h : Cmp3 f) (k : Cmp3 g) : Cmp3 (andThen f g) := by
+  have one : ∀ a b, f a b = 1 → f b a = 1 := fun a b q => by rw [h.flip a b, q]; rfl
+  refine ⟨fun a b => ?_, fun a b => ?_, fun a b c h1 h2 => ?_⟩
+  · unfold _root_.andThen; split
+    · exact k.val a b
+    · exact h.val a b
+  · unfold _root_.andThen
+    by_cases q : f a b = 1
+    · rw [if_pos q, if_pos (one a b q)]; exact k.flip a b
+    · have q' : ¬ f b a = 1 := fun r => q (one b a r)
+      rw [if_neg q, if_neg q']; exact h.flip a b
+  · unfold _root_.andThen at h1 h2 ⊢
+    have fab : f a b ≠ 2 := by
+      intro q; rw [q] at h1; exact h1 (by simp)
+    have fbc : f b c ≠ 2 := by
+      intro q; rw [q] at h2; exact h2 (by simp)
+    obtain ⟨t1, t2⟩ := h.trans a b c fab fbc
+    by_cases z : f a b = 0 ∨ f b c = 0
+    · have ac := t2 z
+      rw [ac]; exact ⟨by simp, fun _ => rfl⟩
+    have p : f a b = 1 := by
+      rcases h.val a b with q | q | q
+      · exact absurd (.inl q) z
+      · exact q
+      · exact absurd q fab
+    have q : f b c = 1 := by
+      rcases h.val b c with r | r | r
+      · exact absurd (.inr r) z
+      · exact r
+      · exact absurd r fbc
+    have ac : f a c = 1 := by
+      obtain ⟨u1, _⟩ := h.trans c b a (by rw [one _ _ q]; simp) (by rw [one _ _ p]; simp)
+      rcases h.val a c with r | r | r
+      · exact absurd (by rw [h.flip a c, r]; rfl) u1
+      · exact r
+      · exact absurd r t1
+    rw [if_pos p] at h1 ⊢
+    rw [if_pos q] at h2 ⊢
+    simp only [if_pos ac, if_pos p, if_pos q]
+    exact k.trans a b c h1 h2
+/-- by a list of numbers that is made from each -/
+theorem Cmp3.by (k : List UInt8 → List Nat) : Cmp3 fun a b => cmp (k a) (k b) := by
+  have eq : ∀ x y : List Nat, cmp x y = 2 ↔ y < x := by
+    intro x y; unfold cmp
+    by_cases q : x = y
+    · subst q; simp [List.lt_irrefl]
+    rw [if_neg q]
+    by_cases r : x < y
+    · rw [if_pos r]; simp; exact List.le_of_lt r
+    · rw [if_neg r]; simp
+      exact Classical.byContradiction fun c => q (List.le_antisymm c (List.not_lt.1 r))
+  have lt : ∀ x y : List Nat, cmp x y = 0 ↔ x < y := by
+    intro x y; unfold cmp
+    by_cases q : x = y
+    · subst q; simp [List.lt_irrefl]
+    rw [if_neg q]
+    by_cases r : x < y
+    · simp [r]
+    · simp [r]
+  have val : ∀ x y : List Nat, cmp x y = 0 ∨ cmp x y = 1 ∨ cmp x y = 2 := by
+    intro x y; unfold cmp; split
+    · exact .inr (.inl rfl)
+    · split
+      · exact .inl rfl
+      · exact .inr (.inr rfl)
+  refine ⟨fun a b => val _ _, fun a b => ?_, fun a b c h1 h2 => ?_⟩
+  · by_cases q : k a = k b
+    · simp [cmp, q]
+    by_cases r : k a < k b
+    · have : cmp (k a) (k b) = 0 := (lt _ _).2 r
+      rw [this]; exact (eq _ _).2 r
+    · have s : k b < k a := Classical.byContradiction fun c => q (List.le_antisymm (List.not_lt.1 c) (List.not_lt.1 r))
+      have : cmp (k a) (k b) = 2 := (eq _ _).2 s
+      rw [this]; exact (lt _ _).2 s
+  · rw [Ne, eq] at h1 h2
+    have ab : k a ≤ k b := List.not_lt.1 h1
+    have bc : k b ≤ k c := List.not_lt.1 h2
+    refine ⟨by rw [Ne, eq]; exact List.not_lt.2 (List.le_trans ab bc), fun z => ?_⟩
+    rw [lt] at *
+    rcases z with z | z
+    · exact Classical.byContradiction fun c' => List.not_lt.2 (List.le_trans bc (List.not_lt.1 c')) z
+    · exact Classical.byContradiction fun c' => List.not_lt.2 (List.le_trans (List.not_lt.1 c') ab) ((lt _ _).1 z)
+/-- a keydef as it is used: the fields and bytes where the key starts and ends (`f2` = 0: the end of the line), whether
+blanks are passed over at each end, and how the part is compared -/
+structure KeyDef where
+  f1 : Nat
+  c1 : Nat
+  f2 : Nat
+  c2 : Nat
+  b1 : Bool
+  b2 : Bool
+  o : Opts
+/-- past the field that starts `l`; `t`: the byte between fields -/
+def pastFieldL (t : Option UInt8) (l : List UInt8) : List UInt8 := match t with
+  | none => (l.dropWhile isBlankByte).dropWhile fun c => !isBlankByte c
+  | some t => l.dropWhile (· != t)
+/-- past `k` fields -/
+def pastFieldsL (t : Option UInt8) : Nat → List UInt8 → List UInt8
+  | 0, l => l
+  | k + 1, l => pastFieldsL t k (if t.isSome then (pastFieldL t l).tail else pastFieldL t l)
+def startOf (t : Option UInt8) (k : KeyDef) (l : List UInt8) : List UInt8 :=
+  let a := pastFieldsL t (k.f1 - 1) l
+  (if k.b1 then a.dropWhile isBlankByte else a).drop (k.c1 - 1)
+/-- what stands behind the key -/
+def behind (t : Option UInt8) (k : KeyDef) (l : List UInt8) : List UInt8 :=
+  if k.f2 = 0 then [] else
+  let a := pastFieldsL t (k.f2 - 1) l
+  if k.c2 = 0 then pastFieldL t a else (if k.b2 then a.dropWhile isBlankByte else a).drop k.c2
+/-- the part of the line that is the key -/
+def keyPart (t : Option UInt8) (k : KeyDef) (l : List UInt8) : List UInt8 :=
+  let s := startOf t k l
+  s.take (s.length - (behind t k l).length)
+def byKey (t : Option UInt8) (k : KeyDef) (a b : List UInt8) : UInt64 := turn k.o.r (cmp (keyOf k.o (keyPart t k a)) (keyOf k.o (keyPart t k b)))
+def byKeys (t : Option UInt8) : List KeyDef → List UInt8 → List UInt8 → UInt64
+  | [] => fun _ _ => 1
+  | k :: ks => andThen (byKey t k) (byKeys t ks)
+/-- what the options say about the order: the global ones, the `-k` in their order and the byte of `-t` -/
+structure Conf where
+  o : Opts
+  keys : List KeyDef
+  t : Option UInt8
+/-- by the keys, or without `-k` by the whole line -/
+def byAll (c : Conf) : List UInt8 → List UInt8 → UInt64 :=
+  if c.keys = [] then fun a b => turn c.o.r (cmp (keyOf c.o a) (keyOf c.o b)) else byKeys c.t c.keys
+theorem byKey_good (t k) : Cmp3 (byKey t k) := (Cmp3.by fun l => keyOf k.o (keyPart t k l)).turned _
+theorem byKeys_good (t) (ks : List KeyDef) : Cmp3 (byKeys t ks) := by
+  induction ks with
+  | nil => exact ⟨fun _ _ => .inr (.inl rfl), fun _ _ => (by decide : (1 : UInt64) = 2 - 1), fun _ _ _ _ _ => ⟨by simp [byKeys], fun h => by rcases h with h | h <;> simp [byKeys] at h⟩⟩
+  | cons k ks ih => exact (byKey_good t k).andThen ih
+theorem byAll_good (c : Conf) : Cmp3 (byAll c) := by
+  unfold byAll; split
+  · exact (Cmp3.by _).turned _
+  · exact byKeys_good _ _
+/-- the bytes themselves -/
+def bytes (a b : List UInt8) : UInt64 := cmp (a.map (·.toNat)) (b.map (·.toNat))
+/-- by the keys, then by all bytes -/
+def total (c : Conf) : List UInt8 → List UInt8 → UInt64 := andThen (byAll c) fun a b => turn c.o.r (bytes a b)
+theorem total_good (c : Conf) : Cmp3 (total c) := (byAll_good c).andThen ((Cmp3.by _).turned _)
+def lineOrder (c : Conf) (a b : List UInt8) : Bool := total c a b != 2
+theorem order_trans (c : Conf) (a b d : List UInt8) : lineOrder c a b → lineOrder c b d → lineOrder c a d := by
+  simp only [lineOrder, bne_iff_ne]; exact fun h1 h2 => ((total_good c).trans a b d h1 h2).1
+theorem order_total (c : Conf) (a b : List UInt8) : (lineOrder c a b || lineOrder c b a) = true := by
+  have g := total_good c
+  simp only [lineOrder, Bool.or_eq_true, bne_iff_ne]
+  rcases g.val a b with q | q | q
+  · exact .inl (by rw [q]; simp)
+  · exact .inl (by rw [q]; simp)
+  · exact .inr (by rw [g.flip a b, q]; decide)
+theorem order_anti (c : Conf) (a b : List UInt8) : lineOrder c a b → lineOrder c b a → a = b := by
+  have g := total_good c
+  simp only [lineOrder, bne_iff_ne]
+  intro h1 h2
+  have e : total c a b = 1 := by
+    rcases g.val a b with q | q | q
+    · exact absurd (by rw [g.flip a b, q]; rfl) h2
+    · exact q
+    · exact absurd q h1
+  unfold total andThen at e
+  split at e
+  · have : bytes a b = 1 := by
+      have v : bytes a b = 0 ∨ bytes a b = 1 ∨ bytes a b = 2 := (Cmp3.by fun l : List UInt8 => l.map UInt8.toNat).val a b
+      change turn c.o.r (bytes a b) = 1 at e
+      rcases v with q | q | q <;> rw [q] at e ⊢ <;> cases h : c.o.r <;> simp [h, turn] at e ⊢
+    unfold bytes cmp at this
+    split at this
+    · rename_i q
+      have inj : ∀ a b : List UInt8, a.map (·.toNat) = b.map (·.toNat) → a = b := by
+        intro a
+        induction a with
+        | nil => intro b h; cases b <;> simp at h ⊢
+        | cons x a ih =>
+          intro b h; cases b with
+          | nil => simp at h
+          | cons y b =>
+            simp only [List.map_cons, List.cons.injEq] at h
+            rw [UInt8.toNat_inj.1 h.1, ih b h.2]
+      exact inj _ _ q
+    · split at this <;> simp at this
+  · rename_i q; exact absurd e q
 def lineAt (x : List UInt8) (i : UInt64) : List UInt8 := (x.drop i.toNat).takeWhile (· != 10)
 /-- i is a place in the text -/
 def Within (x : List UInt8) (i : UInt64) : Prop := x.length < 2 ^ 32 ∧ i.toNat < x.length ∧ 0 < i.toNat
-theorem upTo_trans (o : Opts) (a b c : List UInt8) : upTo o a b → upTo o b c → upTo o a c := by
-  rintro (h1 | ⟨h1, h2⟩) (h3 | ⟨h3, h4⟩)
-  · exact .inl (List.lt_trans h1 h3)
-  · exact .inl (h3 ▸ h1)
-  · exact .inl (h1 ▸ h3)
-  · exact .inr ⟨h1.trans h3, List.le_trans h2 h4⟩
-theorem upTo_total (o : Opts) (a b : List UInt8) : upTo o a b ∨ upTo o b a := by
-  by_cases h1 : keyOf o a < keyOf o b
-  · exact .inl (.inl h1)
-  by_cases h2 : keyOf o b < keyOf o a
-  · exact .inr (.inl h2)
-  have e : keyOf o a = keyOf o b := List.le_antisymm (List.not_lt.1 h2) (List.not_lt.1 h1)
-  rcases List.le_total a b with h | h
-  · exact .inl (.inr ⟨e, h⟩)
-  · exact .inr (.inr ⟨e.symm, h⟩)
-theorem upTo_anti (o : Opts) (a b : List UInt8) : upTo o a b → upTo o b a → a = b := by
-  rintro (h1 | ⟨h1, h2⟩) (h3 | ⟨h3, h4⟩)
-  · exact absurd (List.lt_trans h1 h3) (List.lt_irrefl _)
-  · rw [h3] at h1; exact absurd h1 (List.lt_irrefl _)
-  · rw [h1] at h3; exact absurd h3 (List.lt_irrefl _)
-  · exact List.le_antisymm h2 h4
-theorem order_trans (o : Opts) (a b c : List UInt8) : lineOrder o a b → lineOrder o b c → lineOrder o a c := by
-  unfold lineOrder; split
-  · simp only [decide_eq_true_eq]; exact fun h1 h2 => upTo_trans o _ _ _ h2 h1
-  · simp only [decide_eq_true_eq]; exact upTo_trans o _ _ _
-theorem order_total (o : Opts) (a b : List UInt8) : (lineOrder o a b || lineOrder o b a) = true := by
-  unfold lineOrder; split <;> simp only [Bool.or_eq_true, decide_eq_true_eq]
-  · exact upTo_total o b a
-  · exact upTo_total o a b
-theorem order_anti (o : Opts) (a b : List UInt8) : lineOrder o a b → lineOrder o b a → a = b := by
-  unfold lineOrder; split <;> simp only [decide_eq_true_eq] <;> intro h1 h2
-  · exact upTo_anti o _ _ h2 h1
-  · exact upTo_anti o _ _ h1 h2
 theorem line_first (l a b : List UInt8) (ha : 10 ∉ a) (h : (l = a ∧ b = []) ∨ l = a ++ 10 :: b) : l.takeWhile (· != 10) = a := by
   have : ∀ c, (a ++ c).takeWhile (· != 10) = a ++ c.takeWhile (· != 10) := fun c => List.takeWhile_append_of_pos (by intro d hd; simp; intro q; subst q; exact ha hd)
   rcases h with ⟨rfl, _⟩ | rfl
@@ -88,8 +249,6 @@ theorem lineAt_seg {x i} (h : Within x i) : Seg x i (lineEnd (len' x) x i (len x
   have h1 := toEnd h
   obtain ⟨a, b, _, h2, _, h4, _, h6⟩ := line_step h1 (by have := h.2.1; intro q; have := List.drop_eq_nil_iff.1 q; omega)
   rw [lineAt, line_first _ a b h2 h6]; exact h4
-/-- 0 before, 1 equal, 2 after -/
-def cmp (a b : List Nat) : UInt64 := if a = b then 1 else if a < b then 0 else 2
 theorem cmp_cons (a b : Nat) (s t : List Nat) : cmp (a :: s) (b :: t) = if a < b then 0 else if b < a then 2 else cmp s t := by
   simp only [cmp, List.cons.injEq, List.cons_lt_cons_iff]
   by_cases h1 : a < b
@@ -437,41 +596,12 @@ theorem keyOrder_eq (o : Opts) {x i e j d a b} (h : Seg x i e a) (h' : Seg x j d
       have p := pastBlanks_eq h; have q := pastBlanks_eq h'
       have := (List.dropWhile_suffix (p := isBlankByte) (l := a)).length_le
       exact textOrder_eq o x e d _ _ _ _ _ p q (by have := h.le; unfold len'; omega)
-theorem lineLe_eq (o : Opts) {x i j} (h : Within x i) (h' : Within x j) : (lineLe x (code o) (len x) i j == 1) = lineOrder o (lineAt x i) (lineAt x j) := by
-  have bit32 : (code o &&& 32 != 0) = o.r := by rcases o with ⟨d, f, i, n, b, r⟩; cases d <;> cases f <;> cases i <;> cases n <;> cases b <;> cases r <;> decide
-  have s := lineAt_seg h; have s' := lineAt_seg h'
-  simp only [lineLe, bit32, keyOrder_eq o s s' h.2.2, order_seg s s']
-  generalize lineAt x i = a; generalize lineAt x j = b
-  unfold lineOrder upTo cmp
-  have flip : ∀ a b : List UInt8, a ≠ b → ¬ a < b → b ≤ a ∧ ¬ a ≤ b := by
-    intro a b q1 q2
-    have h1 : b ≤ a := List.not_lt.1 q2
-    exact ⟨h1, fun q => q1 (List.le_antisymm q h1)⟩
-  have key : ∀ k m : List Nat, k ≠ m → ¬ k < m → m < k := by
-    intro k m q1 q2
-    rcases List.le_total m k with h | h
-    · exact Classical.byContradiction fun c => q1 (List.le_antisymm (List.not_lt.1 c) h)
-    · exact absurd (List.le_antisymm h (List.not_lt.1 q2)) q1
-  by_cases k1 : keyOf o a = keyOf o b
-  · simp only [if_pos k1, beq_self_eq_true, if_true, k1, List.lt_irrefl, false_or, true_and]
-    by_cases q1 : a = b
-    · subst q1; cases o.r <;> simp [List.le_refl]
-    · by_cases q2 : a < b
-      · have : ¬ b ≤ a := fun q => absurd q2 (List.not_lt.2 q)
-        cases o.r <;> simp [q1, q2, List.le_of_lt q2, this]
-      · obtain ⟨f1, f2⟩ := flip a b q1 q2
-        cases o.r <;> simp [q1, q2, f1, f2]
-  · have k1' : keyOf o b ≠ keyOf o a := Ne.symm k1
-    by_cases k2 : keyOf o a < keyOf o b
-    · have : ¬ keyOf o b < keyOf o a := fun q => List.lt_irrefl _ (List.lt_trans k2 q)
-      simp only [if_neg k1, if_pos k2, show ((0 : UInt64) == 1) = false from rfl, Bool.false_eq_true, if_false]
-      cases o.r <;> simp [k1, k1', k2, this]
-    · have k3 := key _ _ k1 k2
-      simp only [if_neg k1, if_neg k2, show ((2 : UInt64) == 1) = false from rfl, Bool.false_eq_true, if_false]
-      cases o.r <;> simp [k1, k1', k2, k3]
-theorem merge_eq (o : Opts) (x : List UInt8) (n : Nat) : ∀ (p pe q qe : UInt64) (b : Buf) (P Q : List UInt64), Slice b p pe P → Slice b q qe Q → (∀ i ∈ P, Within x i) → (∀ i ∈ Q, Within x i) →
+/-- `o`, `t` and `g` of the program say `c` -/
+def Follows (x : List UInt8) (o t : UInt64) (g : Buf) (c : Conf) : Prop :=
+  ∀ i j, Within x i → Within x j → (lineLe x o t (len x) i j g == 1) = lineOrder c (lineAt x i) (lineAt x j)
+theorem merge_eq {o t g c} (x : List UInt8) (follows : Follows x o t g c) (n : Nat) : ∀ (p pe q qe : UInt64) (b : Buf) (P Q : List UInt64), Slice b p pe P → Slice b q qe Q → (∀ i ∈ P, Within x i) → (∀ i ∈ Q, Within x i) →
     P.length + Q.length ≤ n → b.length + P.length + Q.length < 2 ^ 60 →
-    ∃ M, merge n x (code o) (len x) p pe q qe b = b ++ M ∧ (∀ i ∈ M, Within x i) ∧ M.map (lineAt x) = (P.map (lineAt x)).merge (Q.map (lineAt x)) (lineOrder o) := by
+    ∃ M, merge n x o t (len x) p pe q qe g b = b ++ M ∧ (∀ i ∈ M, Within x i) ∧ M.map (lineAt x) = (P.map (lineAt x)).merge (Q.map (lineAt x)) (lineOrder c) := by
   induction n with
   | zero =>
     intro p pe q qe b P Q _ _ _ _ hn _
@@ -511,8 +641,8 @@ theorem merge_eq (o : Opts) (x : List UInt8) (n : Nat) : ∀ (p pe q qe : UInt64
       | cons j Q =>
         obtain ⟨g1, g2, g3⟩ := hQ.cons
         simp only [List.length_cons] at hn hb
-        have hle := lineLe_eq o (wP i (by simp)) (wQ j (by simp))
-        by_cases h : lineOrder o (lineAt x i) (lineAt x j)
+        have hle := follows i j (wP i (by simp)) (wQ j (by simp))
+        by_cases h : lineOrder c (lineAt x i) (lineAt x j)
         · obtain ⟨M, m1, m2, m3⟩ := ih (p + 1) pe q qe (b ++ [i]) P (j :: Q) (f3.push _ (grow i (by omega))) (hQ.push _ (grow i (by omega))) (fun k hk => wP k (by simp [hk])) wQ (by simp; omega) (by simp; omega)
           refine ⟨i :: M, ?_, ?_, ?_⟩
           · rw [if_pos (by rw [f2, g2, hle, h]; simp [f1]), bpush, f2, m1]; simp
@@ -528,11 +658,11 @@ theorem merge_eq (o : Opts) (x : List UInt8) (n : Nat) : ∀ (p pe q qe : UInt64
             · exact m2 k hk
           · simp only [List.map_cons, m3]; rw [List.merge, if_neg h]
 /-- the lines `S` are sorted, and they are the lines `l` -/
-def SortedAs (o : Opts) (S l : List (List UInt8)) : Prop := S.Perm l ∧ S.Pairwise fun a b => lineOrder o a b
-theorem SortedAs.eq {o S l} (h : SortedAs o S l) : S = l.mergeSort (lineOrder o) :=
-  List.Perm.eq_of_pairwise (le := fun a b => lineOrder o a b = true) (fun a b _ _ => order_anti o a b) h.2 (List.pairwise_mergeSort (order_trans o) (order_total o) l) (h.1.trans (List.mergeSort_perm l _).symm)
-theorem sorted_eq (o : Opts) (x : List UInt8) (n : Nat) : ∀ (i k e : UInt64) (b : Buf) (L : List UInt64), Slice b i e L → k.toNat = L.length → (∀ i ∈ L, Within x i) → L.length * 2 ≤ 2 ^ n → L.length ≤ len' x → b.length + L.length * n < 2 ^ 60 →
-    ∃ C S, sorted n x (code o) (len x) i k b = b ++ C ++ S ∧ S.length = L.length ∧ C.length + S.length ≤ L.length * n ∧ (∀ i ∈ S, Within x i) ∧ SortedAs o (S.map (lineAt x)) (L.map (lineAt x)) := by
+def SortedAs (c : Conf) (S l : List (List UInt8)) : Prop := S.Perm l ∧ S.Pairwise fun a b => lineOrder c a b
+theorem SortedAs.eq {c S l} (h : SortedAs c S l) : S = l.mergeSort (lineOrder c) :=
+  List.Perm.eq_of_pairwise (le := fun a b => lineOrder c a b = true) (fun a b _ _ => order_anti c a b) h.2 (List.pairwise_mergeSort (order_trans c) (order_total c) l) (h.1.trans (List.mergeSort_perm l _).symm)
+theorem sorted_eq {o t g c} (x : List UInt8) (follows : Follows x o t g c) (n : Nat) : ∀ (i k e : UInt64) (b : Buf) (L : List UInt64), Slice b i e L → k.toNat = L.length → (∀ i ∈ L, Within x i) → L.length * 2 ≤ 2 ^ n → L.length ≤ len' x → b.length + L.length * n < 2 ^ 60 →
+    ∃ C S, sorted n x o t (len x) i k g b = b ++ C ++ S ∧ S.length = L.length ∧ C.length + S.length ≤ L.length * n ∧ (∀ i ∈ S, Within x i) ∧ SortedAs c (S.map (lineAt x)) (L.map (lineAt x)) := by
   induction n with
   | zero => intro i k e b L _ _ _ hn _ _; have : L = [] := List.eq_nil_of_length_eq_zero (by rw [Nat.pow_zero] at hn; omega); subst this; exact ⟨[], [], by simp [sorted], rfl, by simp, by simp, .refl _, by simp⟩
   | succ n ih =>
@@ -575,7 +705,7 @@ theorem sorted_eq (o : Opts) (x : List UInt8) (n : Nat) : ∀ (i k e : UInt64) (
         have := s1.push (C2 ++ S2) (by simpa [List.append_assoc] using hb2); simpa [List.append_assoc] using this
       have e1 : bsize (b ++ C1 ++ S1) - k / 2 + k / 2 = bsize (b ++ C1 ++ S1) := by simp
       have s2 := Slice.last (b := b ++ C1 ++ S1 ++ C2) (l := S2) (k := k - k / 2) hb2 (by omega)
-      obtain ⟨M, m1, m2, m3⟩ := merge_eq o x (len' x) _ _ _ _ _ S1 S2 s1' s2 a4 c4 (by omega) (by simp; omega)
+      obtain ⟨M, m1, m2, m3⟩ := merge_eq x follows (len' x) _ _ _ _ _ S1 S2 s1' s2 a4 c4 (by omega) (by simp; omega)
       refine ⟨C1 ++ S1 ++ C2 ++ S2, M, ?_, ?_, ?_, m2, ?_, ?_⟩
       · rw [e1, m1]; simp [List.append_assoc]
       · have := congrArg List.length m3; rw [List.length_merge] at this; simp at this; omega
@@ -584,7 +714,7 @@ theorem sorted_eq (o : Opts) (x : List UInt8) (n : Nat) : ∀ (i k e : UInt64) (
         refine (List.merge_perm_append _).trans ?_
         conv => rhs; rw [← List.take_append_drop (L.length / 2) L, List.map_append]
         exact a5.1.append c5.1
-      · rw [m3]; exact List.pairwise_merge (order_trans o) (order_total o) _ _ a5.2 c5.2
+      · rw [m3]; exact List.pairwise_merge (order_trans c) (order_total c) _ _ a5.2 c5.2
 theorem starts_eq (l : List UInt8) : ∀ (n : Nat) (x : List UInt8) (i : UInt64) (b : Buf), 0 < i.toNat → Seg x i (len x) l → l.length ≤ n → ∃ L, starts n x i (len x) b = b ++ L ∧ (∀ i ∈ L, Within x i) ∧ L.map (lineAt x) = lines l := by
   induction l using byLines with
   | nil => intro n x i b _ h _; exact ⟨[], by cases n <;> simp [starts, h.nil], by simp, by simp [lines_nil]⟩

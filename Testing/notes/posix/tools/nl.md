@@ -1,15 +1,14 @@
 # nl (XCU nl (XSI); XCU 1.4; XBD 12)
 Theorem: `nl_correct`. Page read in full; XBD 9 (regular expressions) NOT read.
 
-- DONE `-b a|t|n`, default `t`; `-w -s -v -i` with defaults 6, tab, 1, 1; number right aligned. `nl_correct`
-- OPEN logical pages: lines `\:\:\:`, `\:\:`, `\:` start header, body, footer and are not copied; numbering starts again. `printf '\\:\\:\n' | nl` (the line is numbered as text, status 0). middle
-- OPEN `-h type`, `-f type` (default `n`). `nl -h a`. small, with the line above
-- OPEN `-p`: no restart at a page. `nl -p`. small, with the line above
-- OPEN `-d delim`, one or two characters. `nl -d ab`. small, with the line above
+- DONE `-b -h -f a|t|n` (defaults t, n, n); `-w -s -v -i` with defaults 6, tab, 1, 1. `nl_correct`
+- DONE logical pages: lines `\\:\\:\\:`, `\\:\\:`, `\\:` start header, body, footer and give an empty line. "Line numbering shall be reset at the start of each logical page": the page starts at its header. GNU also restarts at body and footer: differs from the text. `nl_correct`
+- DONE `-n ln|rn|rz`. `nl_correct`
+- DONE `-p`: no restart at a page. `nl_correct`
+- DONE `-d delim`, one or two characters; more or none are refused (unspecified). `nl_correct`
 - OPEN `-b pBRE` (also for `-h -f`). `nl -b pa`. middle (lib/Pat)
-- OPEN `-l num`: that many empty lines count as one. `nl -l 2`. small
-- OPEN `-n ln|rn|rz`. `nl -n rz`. small
-- OPEN a line without number: no number and no separator; we write blanks of their width (GNU does too). `printf '\n' | nl`. small
+- DONE `-l num`: of that many adjacent empty lines the last is numbered (with type a). `nl_correct`
+- DONE a line without number is written alone. The text: "When line numbers are suppressed for a portion of the page; the <separator> is also suppressed", format "<empty>". GNU writes blanks: differs from the text. `nl_correct`
 - DONE file operands (launcher, not proved; check.py `nl a`, fuzz_launcher.py).
 - DONE 1.4 STDERR: one line for a refusal (launcher; check.py `nl -Z`). It does not say why.
 - DONE unreadable stdin: message, >0 (launcher; check.py `nl <&-`).

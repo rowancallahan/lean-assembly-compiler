@@ -2,7 +2,7 @@
 """check.py OUT: the tools in OUT (made by Testing/programs/cli/build.sh, branch keep_round1_tools) against the real ones
 of this machine, POSIXLY_CORRECT=1 LC_ALL=C. Compared: exit status, stdout, and whether anything is on stderr.
 Prints every case that differs, as a command. /dev/full and a closed stdout are among the cases."""
-import os, shutil, subprocess, sys, tempfile
+import os, re, shutil, subprocess, sys, tempfile
 
 out = os.path.abspath(sys.argv[1])
 ENV = {"POSIXLY_CORRECT": "1", "LC_ALL": "C", "PATH": "/usr/bin:/bin", "TZ": "UTC0"}
@@ -51,7 +51,7 @@ c("cmp", "a", "b"); c("cmp", "a", "a"); c("cmp", "a", "nofile"); c("cmp", "-s", 
 c("comm", "a", "nofile"); c("comm", "a"); c("comm", "a", "b", "b"); c("comm", "a", "b"); c("comm", "-", "-", i=b"a\n"); c("comm", "-4", "a", "b"); c("comm", "-123", "a", "b"); c("comm", "a", "d")
 c("diff", "a", "a"); c("diff", "a", "b"); c("diff", "a", "nofile"); c("diff", "-q", "a", "b"); c("diff", "a", "d"); c("diff", "-c", "a", "b"); c("diff", "-e", "a", "b"); c("diff", "-b", "a", "b"); c("diff", "-r", "d", "d"); c("diff", "z", "a"); c("diff", "n", "a"); c("diff", "-C", "1", "a", "b"); c("diff", "a"); c("diff", "-", "a", i=b"b\na\nc\n")
 c("join", "j1", "j2"); c("join", "j1", "nofile"); c("join", "-a", "2", "j1", "j2"); c("join", "-o", "1.1", "j1", "j2"); c("join", "-e", "-", "j1", "j2"); c("join", "-1", "1", "j1", "j2"); c("join", "-a", "3", "j1", "j2"); c("join", "-v", "1", "-v", "2", "j1", "j2"); c("join", "-t", "", "j1", "j2"); c("join", "-t", "ab", "j1", "j2"); c("join", "j1")
-c("paste", "a", "b", "a"); c("paste", "a"); c("paste", "a", "nofile"); c("paste", "-s", "a"); c("paste", "-d", "", "a", "b"); c("paste", "-d", "\\", "a", "b"); c("paste", "-", "-", i=b"1\n2\n")
+c("paste", "a", "b", "a"); c("paste", "a"); c("paste", "a", "nofile"); c("paste", "-s", "a"); c("paste", "-d", "", "a", "b"); c("paste", "-d", "\\", "a", "b"); c("paste", "-", "-", i=b"1\n2\n"); c("paste", "a", "b", "n"); c("paste", "-d", ":;", "a", "-", "b", "-", i=b"1\n2\n3\n"); c("paste", "-s", "nofile", "a")
 c("cut", "-b", "0", "a"); c("cut", "-b", "2-1", "a"); c("cut", "-b", "", "a"); c("cut", "-b", "1", "-c", "1", "a"); c("cut", "-b", "1", "a", "b"); c("cut", "-b", "1", "nofile"); c("cut", "-b", "1", "-n", "a"); c("cut", "-d", "ab", "-f", "1", "a"); c("cut", "-s", "-b", "1", "a"); c("cut", "-b", "1-", "n"); c("cut", "-f", "1,,2", "a"); c("cut", "-b", "-", "a")
 c("tr", "a", i=b"a\n"); c("tr", "a", "", i=b"a\n"); c("tr", "z-a", "b", i=b"a"); c("tr", "[:nope:]", "b", i=b"a"); c("tr", "-d", "a", "b", i=b"ab"); c("tr", "a", "b", "c", i=b"a"); c("tr", "[a*]", "b", i=b"a"); c("tr", "ab", "[c*]", i=b"ab"); c("tr", "[=a=]", "b", i=b"a"); c("tr", "-C", "a", "b", i=b"ac"); c("tr", "-d", "[:upper:]", i=b"aB"); c("tr", "-ds", "a", "b", i=b"aabb"); c("tr", "-s", "a", i=b"aa")
 c("basename"); c("basename", "a", "b", "c"); c("basename", ""); c("basename", "//"); c("basename", "--", "-x"); c("basename", "-x"); c("dirname"); c("dirname", "a", "b"); c("dirname", ""); c("dirname", "--", "-x/y"); c("dirname", "//a//")
@@ -95,6 +95,8 @@ for t in "fold expand unexpand nl uniq strings sort".split(): c(t, "a")
 c("expand", "-t", "5000", "t"); c("expand", "-t", "2,4", "t"); c("unexpand", "-t", "2 4", "t")
 for o in ("-c", "-C", "-n", "-f", "-d", "-i", "-b", "-m", "-cu"): c("sort", o, "a"); c("sort", o, "n")
 c("sort", "-c", "a", "b")
+for k in (["-k", "2"], ["-k2,2n"], ["-t", ":", "-k2"], ["-k", "1.2,1.3"], ["-k0"], ["-t", "ab"]): c("sort", *k, "n")
+c("nl", "-h", "a", "-b", "a", i=b"\\\\:\\\\:\\\\:\nh\n\\\\:\\\\:\nb\n"); c("nl", "-n", "rz", "-w", "3", "a"); c("nl", "-l", "2", "-b", "a", i=b"\n\n\n\n"); c("nl", "-d", "ab", i=b"x\nabab\ny\n")
 c("basename", "--", "a/b"); c("dirname", "--", "a/b"); c("echo", "--", "a")
 
 # Most tools here read stdin only. The cases above that give such a tool one file are run a second way, with the file's
@@ -132,6 +134,20 @@ def show(tool, args, i):
     s = (f"printf {q(i.decode('latin1'))} | " if i else "") + s
     return s.replace("\n", "\\n").replace("\t", "\\t").replace("\0", "\\0")
 
+# Differences that are not open, each a regular expression for the whole command as it is printed. SYSTEM: waits for an
+# operating system (files to write or to look at, time, terminal); the sheets mark such lines with SYSTEM. TEXT: we do what the
+# standard says and the real one does not; the sheet quotes the sentence
+SYSTEM = [r"sort -o .*", r".*\| sort -o .*", r"(.*\| )?tee [^-|>].*", r"dd of=.*", r"test -[efdrs] .*", r"(.*\| )?cal( -Z)?", r"diff -r .*", r"sed 'w out' .*"]
+# nl: "<empty> When line numbers are suppressed for a portion of the page; the <separator> is also suppressed" (GNU writes
+# blanks), and "Line numbering shall be reset at the start of each logical page" (GNU also resets at body and footer). A case
+# counts here if ours writes what nlmodel.py, the model of the text, writes
+MODEL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../programs/cli/nlmodel.py")
+def by_the_text(tool, args, i, ours):
+    if tool != "nl" or not i or "|>" in args:      # the model reads stdin: only cases that give it
+        return False
+    m = subprocess.run([sys.executable, MODEL, *args], input=i, capture_output=True, env=ENV, timeout=20)
+    return (m.returncode, m.stdout) == ours
+
 assert os.path.isfile(os.path.join(out, "nanobox"))
 total, differ = 0, []
 for tool, args, i in C:
@@ -152,7 +168,10 @@ for tool, args, i in C:
     if ao != bo: what.append(f"stdout ours {ao[:40]!r}{'..' if len(ao) > 40 else ''}, real {bo[:40]!r}{'..' if len(bo) > 40 else ''}")
     if be and not ae and b != 0: what.append("real says why on stderr, ours is silent")
     if a != b or ao != bo:
-        differ.append((tool, show(tool, args, i), "; ".join(what)))
-for t, cmd, what in differ:
-    print(f"{t}\t{cmd}\t{what}")
-print(f"{total} cases compared, {len(differ)} differ in status or stdout", file=sys.stderr)
+        differ.append((tool, show(tool, args, i), "; ".join(what), by_the_text(tool, args, i, (a, ao))))
+count = {"open": 0, "SYSTEM": 0, "TEXT": 0}
+for t, cmd, what, text in differ:
+    mark = "TEXT" if text else "SYSTEM" if any(re.fullmatch(p, cmd) for p in SYSTEM) else "open"
+    count[mark] += 1
+    print(f"{t}\t{cmd}\t{what}" + (f"\t{mark}" if mark != "open" else ""))
+print(f"{total} cases compared, {len(differ)} differ in status or stdout: {count['open']} open, {count['SYSTEM']} wait for the OS, {count['TEXT']} by the text of the standard", file=sys.stderr)

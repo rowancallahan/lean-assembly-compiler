@@ -38,4 +38,6 @@ P
 other() { n=$1; shift; "$@" joint.ndjson > other.log 2>&1 || { tail -3 other.log; echo "BAD  $n refuses the proof"; exit 1; }; if "$@" bad.ndjson > other.log 2>&1; then echo "BAD  $n accepts a damaged proof"; exit 1; fi; grep -q 'type mismatch in theorem' other.log; echo "ok   $n: the proof accepted, a damaged one refused"; }
 [ -z "${NEW:-}" ] || { other "con-leche ($NEW)" "$NEW/con-leche" --verified; other "con-ron ($NEW)" "$NEW/con-ron" --verified; }
 [ -z "${AGUA:-}" ] || other con-agua "$AGUA" --jobs=2
+# DOPPIO: the program of leanprover/doppio (checker/bin/doppio), proved down to its own bytes: what it accepts, con-leche accepts. It gives no reason: 0 yes, 1 no
+[ -z "${DOPPIO:-}" ] || { "$DOPPIO" joint.ndjson > other.log 2>&1 || { tail -3 other.log; echo "BAD  doppio does not accept the proof"; exit 1; }; r=0; "$DOPPIO" bad.ndjson > other.log 2>&1 || r=$?; [ $r = 1 ] || { echo "BAD  doppio on a damaged proof: status $r, not 1"; exit 1; }; echo "ok   doppio: the proof accepted, a damaged one refused"; }
 rm joint.ndjson bad.ndjson
