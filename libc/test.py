@@ -133,7 +133,7 @@ def randoms(t):      # the numbers of random.c: all lengths; different each time
     return bad, n
 def planted(t, dir):      # a table with one wrong answer: the comparison must see it
     seen = 0
-    for name, old, new in (("read", "data_block + here % 512, k)", "data_block + (here + 1) % 512, k)"), ("lseek", "c == 2 ? o->n.size + b", "c == 2 ? o->n.size + b + 1")):
+    for name, old, new in (("read", "data_block + here % 512, k)", "data_block + (here + 1) % 512, k)"), ("lseek", "o->n.size) + b :", "o->n.size) + b + 1 :")):
         p = f"{t}/{name}"; shutil.copytree(H, p + "/libc"); s = open(p + "/libc/table.c").read(); assert s.count(old) == 1, old; open(p + "/libc/table.c", "w").write(s.replace(old, new))
         prog = "CAT" if name == "read" else "EDGE"; src = [f"{D}/src/sbase/cat.c", f"{D}/src/libutil.a", f"-I{D}/src/sbase"] if prog == "CAT" else [H + "/edge.c"]
         os.mkdir(p + "/box"); subprocess.run([p + "/libc/leanbox-cc", "-o", f"{p}/box/{prog}", *src], check=True, env={**os.environ, "MUSL": D + "/src/musl", "GUEST": H + "/../guest"}, stderr=subprocess.DEVNULL)

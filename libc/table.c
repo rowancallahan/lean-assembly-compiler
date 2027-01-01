@@ -436,6 +436,9 @@ static long do_write(long d, const u8 *from, long n) {
   if (o->kind == SINK || o->kind == RANDOM) return n;
   if (o->kind == PIPE_IN) return pipe_write(o, from, n);
   if (o->kind == WRITE) return text_write(o, from, n);
+  if (S.out && (tio.mode[1] & 5) == 5) {      /* OPOST, ONLCR: a terminal of Linux makes of a line feed a return and a line feed */
+    long a = 0; for (long i = 0; i < n; i++) if (from[i] == '\n') { if (i > a) S.out(from + a, i - a); S.out("\r\n", 2); a = i + 1; }
+    if (n > a) S.out(from + a, n - a); return n; }
   return !n ? 0 : S.out ? S.out(from, n) : lb_host_write(o->kind == OUT ? 1 : 2, from, n);
 }
 static long do_stat(const struct node *n, int tty, struct stat *s) {

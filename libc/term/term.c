@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only
-   See term.h. The sequences: ESC [ r;c H, ESC [ H, ESC [ J, ESC [ K, ESC [ m, ESC [ 7 m, ESC [ ? 1049 h and l, ESC [ 6 n (counted in `asked`); carriage return, line feed, backspace, tab, bell. */
+   See term.h. The sequences: ESC [ r;c H, ESC [ H, ESC [ J, ESC [ K, ESC [ m, ESC [ 7 m, ESC [ ? 1049 h and l, ESC [ 6 n (counted in `asked`), ESC [ n C and D; carriage return, line feed, backspace, tab, bell. */
 #include <assert.h>
 #include <string.h>
 #include "term.h"
@@ -30,6 +30,8 @@ static void sequence(struct term *t, unsigned char c) {
   else if (c == 'J' && !a) { blank(t, t->row, t->col < t->cols ? t->col : t->cols - 1); for (int r = t->row + 1; r < t->rows; r++) blank(t, r, 0); }
   else if (c == 'm' && (a == 0 || a == 7)) t->reverse = a == 7;
   else if (c == 'n' && a == 6) t->asked++;
+  else if (c == 'C') { t->col += a ? a : 1; if (t->col >= t->cols) t->col = t->cols - 1; }      /* right, left: MicroPython's line editor */
+  else if (c == 'D') { if (t->col == t->cols) t->col--; t->col -= a ? a : 1; if (t->col < 0) t->col = 0; }
   else t->unknown++;
 }
 void term_write(struct term *t, const void *bytes, size_t n) {

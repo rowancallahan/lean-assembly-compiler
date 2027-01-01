@@ -15,7 +15,7 @@ static int by_name(const void *a, const void *b) { return strcmp(a, b); }
 static void tree(const char *at) {
   DIR *d = opendir(*at ? at : "."); if (!d) { printf("opendir %s: %d\n", at, errno); return; }
   static char stack[8][64][80]; static int depth; char (*n)[80] = stack[depth]; int k = 0;
-  for (struct dirent *e; (e = readdir(d));) if (strcmp(e->d_name, ".") && strcmp(e->d_name, "..")) snprintf(n[k++], 80, "%s", e->d_name);
+  for (struct dirent *e; (e = readdir(d));) if (strcmp(e->d_name, ".") && strcmp(e->d_name, "..") && !(!*at && !strcmp(e->d_name, "tmp")))      /* the box has a /tmp from the start */ snprintf(n[k++], 80, "%s", e->d_name);
   closedir(d); qsort(n, k, 80, by_name);
   for (int i = 0; i < k; i++) {
     char p[200]; snprintf(p, sizeof p, "%s%s%s", at, *at ? "/" : "", n[i]); struct stat s; if (stat(p, &s)) { printf("stat %s: %d\n", p, errno); continue; }

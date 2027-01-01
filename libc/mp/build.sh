@@ -11,4 +11,7 @@ make -C "$D/src/mpy-cross" -j"$(nproc)" > "$D/mpy-cross.log" 2>&1
 S=(VARIANT=standard MICROPY_PY_THREAD=0 MICROPY_PY_FFI=0 MICROPY_PY_SSL=0 MICROPY_PY_BTREE=0 MICROPY_PY_SOCKET=0)
 make -C "$D/src/ports/unix" -j"$(nproc)" "${S[@]}" BUILD="$D/obj-box" CC="$H/../leanbox-cc --memfiles" STRIP=true SIZE=true > "$D/box.log" 2>&1; cp "$D/obj-box/micropython" "$D/micropython"
 make -C "$D/src/ports/unix" -j"$(nproc)" "${S[@]}" BUILD="$D/obj-linux" CC=musl-gcc LDFLAGS_EXTRA=-static CFLAGS_EXTRA=-U_FORTIFY_SOURCE > "$D/linux.log" 2>&1; cp "$D/obj-linux/micropython" "$D/linux/micropython"
+# the prompt, with keys and an own screen (term/host.c): DIR/repl/micropython by the requests that the system does not have yet, DIR/repl-script/micropython with keys from a script
+T=$H/../term
+for v in repl repl-script; do mkdir -p "$D/$v"; "$H/../leanbox-cc" --memfiles -I"$T" -I"$H/.." -I"$GUEST" $([ $v = repl-script ] && echo -DKEY_SCRIPT) $(find "$D/obj-box" -name '*.o') "$T/host.c" "$T/term.c" -o "$D/$v/micropython"; done
 echo "micropython for the box: $(stat -c %s "$D/micropython") bytes"

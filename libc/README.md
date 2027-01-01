@@ -33,6 +33,16 @@ At `$ ` type `r:2 count main.c`: `main.c: 8 lines`.
 ## Files
 musl 1.2.6 with Alpine's patches (aports `ee525bf`), then `musl.patch` (MIT, as musl): a request is a call of `lb_answer` instead of `syscall`; the thread pointer is a variable. `table.c`, `table.h`: the answers to Linux's calls, shared with the adapter for unchanged programs (`keep_round1_linuxmap`), which supplies its own `lb_host_*`; `box.c`: those for the sandbox; `start.c`, `libc.ld`: from the first instruction to musl's start.
 
+## Files in the program's own memory
+`leanbox-cc --memfiles` (`memfiles.c`): the program may make, write, read, cut, rename and remove files and folders. They are in its memory and **gone when it ends**; 15 MiB, 256 names, names of at most 199 bytes; full is `ENOSPC`. The volume and the built-in files stand in the same tree, read-only. Without `--memfiles` nothing changes: a program that did not ask for it does not lose its output without a word. No new request to the system.
+**A result leaves** as it did before: printed, or written by the program into a space of `w:` (`/w0`). A program cannot do that for a file that it does not copy itself: TeX's `p.dvi` is lost when TeX ends.
+Tests: `mem/test.py OUT SOCKDIR LUASRC [TEXDIR]` (`mem/tex.sh` builds TeX): 400 random runs of 300 operations as on Linux; full memory; Lua; plain TeX's `p.dvi` is this Linux's byte for byte but for the date.
+
+## MicroPython
+MicroPython 1.30.0 (MIT), standard variant, its C unchanged: `mp/build.sh DIR MUSLDIR`, 479 KB. At the prompt: `r:2 micropython script.py`, or the script as input, or `-c`. `mp/test.py OUT DIR`: in QEMU, 30 of its own test scripts print what they print on Linux; files in memory; a script that never ends is stopped after 10 s; too much memory is `MemoryError`; `print(1)` takes 0.8 s from Enter to the next prompt (QEMU). The heap is 2 MiB unless `-X heapsize=32m`.
+**The prompt** needs keys, which the system does not have yet. Built (`DIR/repl`), and tried with keys from a script (`term/host.c`): the screen is Linux's.
+![screen](mp/screen.png)
+
 ## Interpreters: Lua
 Lua 5.4.6 and 5.5.1, unchanged, with a script compiled in, run in the box (tried by hand, QEMU). What a script finds missing: a file it makes (`io.open` for writing, `io.tmpfile`: "Read-only file system"; only `/wN`, if `w:` is typed), `os.remove`, `os.rename`, `io.popen`, `os.execute`, the time (`os.time` is 0, `os.clock` meaningless), the environment. Memory: the library gives all that the box has (`box.c`). Reading files, `require` from the volume, standard input, coroutines and errors work.
 

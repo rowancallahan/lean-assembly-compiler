@@ -8,6 +8,7 @@ static unsigned short mf_next[MF_END]; static long mf_blocks;      /* 0: free; M
 static void mf_init(void) {
   zero(mf, sizeof mf); zero(mf_next, sizeof mf_next); mf_blocks = 0; if (!S.mem) return;
   mf_blocks = S.mem_len / MF_BLOCK; if (mf_blocks > MF_END) mf_blocks = MF_END;
+  mf[0].used = mf[0].dir = 1; copy(mf[0].name, "tmp", 4);      /* a C library's tmpfile() makes its files there */
 }
 static int mf_same(const char *a, const char *b) { while (*a && *a == *b) a++, b++; return *a == *b; }
 static struct mfile *mf_find(const char *full) { for (int i = 0; i < MF_NODES; i++) if (mf[i].used && !mf[i].gone && mf_same(mf[i].name, full)) return &mf[i]; return 0; }
