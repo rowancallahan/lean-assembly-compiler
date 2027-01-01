@@ -58,7 +58,7 @@ Each of them equals the real program in the fuzzing (`tsort` and `diff`: as righ
 | `tail` | `-n -c`, also `+N` | full | no `-f` |
 | `tee` | `-a -i` | full | can't write files: an operand gives status 1 |
 | `test` | strings, numbers, `!`, `( )` | full | up to 4 arguments, no questions about files, numbers below 2^40 |
-| `tr` | `-c -d -s`, ranges, classes, escapes | full | no `[=c=]` and `[c*n]`; a set up to 65536 long; GNU's extra checks of classes in SET2 are missing |
+| `tr` | `-c -C -d -s`, ranges, classes, escapes, `[=c=]`, `[c*n]`, `[c*]` | full | no diagnostics; a set up to 65536 long; GNU's extra checks of classes in SET2 are missing |
 | `tsort` | | full: with status 0 the output has each word once and respects every pair; status 1 only if there is no such order, or for an odd number of words or an argument | stdin only; often another right order than GNU's, so the fuzzer checks this property and not equal bytes; no output for a loop, GNU prints a broken one; the time grows with the square of the number of words |
 | `unexpand` | `-a -t` | full | as `expand` |
 | `uniq` | `-c -d -u` | full | stdin only, no `-f -s` |

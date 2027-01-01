@@ -175,15 +175,20 @@ def _():
 @tool("sort")
 def _(): return bad(some("-r", "-u", "-ur"), ["-Q"]), [], data() if R.random() < .7 else data([b"ab\n\n", bytes(range(256)) + b"\n" * 60])
 CL = ["alpha", "digit", "alnum", "upper", "lower", "space", "blank", "punct", "print", "graph", "cntrl", "xdigit"]
-def trset(two=False):
+def trset(two=False, eq=True, rep=False):
     w = "[:"  # GNU refuses `[:` without a class name; this one takes it as two characters
     while re.search(r"\[:(?!(%s):\])" % "|".join(CL), w): w = "".join(R.choice([R.choice("abcxyz012 A-Z:]"), "a-c", "x-z", "0-9", "A-Z", "\\n", "\\t", "\\\\", "\\-", "\\141", "\\60", "\\7", "\\0", "\\141-\\143", "\\q"] + ["b-a", "["] * (R.random() < .1) + ["[:%s:]" % R.choice(CL)] * (0 if two else 5)) for _ in range(R.randint(1, 3)))
+    if R.random() < .25:  # [=c=] and [c*n], whole ones only: GNU refuses the broken ones; [c*] is in trfill
+        k = R.choice([0, len(w)]); c = R.choice(["a", "b", "x", "=", "*", "]", "\\n", "\\141"])
+        w = w[:k] + R.choice([""] + ["[%s*%s]" % (c, R.choice(["1", "2", "5", "010"]))] * 3 * rep + ["[=%s=]" % c] * 3 * eq) + w[k:]
     return w
+def trfill(w): return w + "[%s*%s]" % (R.choice("xy:"), R.choice(["", "0"])) + R.choice(["", "", "z", "0-3"]) if R.random() < .15 else w
 @tool("tr")
 def _():
     f = R.choice([[], [], [], ["-c"], ["-d"], ["-s"], ["-ds"], ["-cd"], ["-cs"], ["-cds"], ["-C", "-d"]]); g = "".join(f); n = 1 if "d" in g and "s" not in g else 2 if "d" in g or "s" not in g else R.choice([1, 2])
     a = [trset(R.random() < .5) for _ in range(n)]
-    if n == 2: a[1] = trset(True)
+    if n == 2: a[1] = trset(True, "d" in g, True)
+    if n == 2 and "d" not in g: a[1] = trfill(a[1])
     if "c" in g and n == 2: a[0] = trset(True)  # GNU has a rule of its own for -c with a class and a second set
     a = [w if w[:1] != "-" else "_" + w for w in a]
     return f + (a if R.random() < .95 else R.choice([a[:-1], a + ["a", "b"], a[:1] + [""], ["-Q"]])), [], data([b"abcxyz012 AZ-:\n\t\\", bytes(range(256)), b"aab\n", b"a  \n"])
