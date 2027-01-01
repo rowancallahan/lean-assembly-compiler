@@ -6,12 +6,17 @@
    files=-2: the files are the operands, without the first one if none of the option letters in the first word of `rest` was given; the second word is getopt's list of the options.
    Exit status: status=1: the first output byte, which is not printed; 2: the last one; 3: the last one, and if the byte before it is 1, the output is the reason why the program stopped
    and goes to stderr (0: to stdout); else 0, or `empty` if the output is empty.
-   2: this file cannot start the code (too much input, no such file), 3: the code stopped (memory, capacity).
+   What POSIX wants and no tool does itself is done here: a read that fails is an error; a file that cannot be read is named, the others go on, the status says it
+   (1; 2 for grep, cmp, diff, sort, awk, patch); a first `--` of a tool without options is dropped; `takes` below gives stdin-only tools file operands; a status other than
+   0 with nothing written gets a line on stderr. 2 (or the above): this file cannot start the code, 3: the code stopped (memory, capacity).
    cc -O2 -DTABLE_FILE='"x.inc"' cli_x86.c -o tool */
 #define _GNU_SOURCE
+#include <errno.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <sys/wait.h>
 #include <unistd.h>
 #define T(name, file, a, b, c, d, e, f, g) __asm__(".section .rodata\n.globl code_" #name ", end_" #name "\ncode_" #name ": .incbin \"" file "\"\nend_" #name ": .byte 0\n.text\n"); extern const unsigned char code_##name[], end_##name[];
 #include TABLE_FILE
@@ -32,13 +37,24 @@ static unsigned char *at(unsigned long a, unsigned long n, int prot) {
     void *p = mmap((void *)a, n, prot, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE | MAP_NORESERVE, -1, 0);
     return p == (void *)a ? p : 0;
 }
-static int die(const char *s) { fprintf(stderr, "%s\n", s); return 2; }
+static int one_of(const char *name, const char *list) {   // is `name` a word of `list`, which has a blank around each
+    char w[32]; snprintf(w, sizeof w, " %s ", name); return !!strstr(list, w);
+}
+static const char *tool;
+static int failed(void) { return one_of(tool, " grep cmp diff sort awk patch ") ? 2 : 1; }   // the status of an error
+static void say(const char *what, const char *why) { fprintf(stderr, "%s: %s: %s\n", tool, what, why); }
+static int die(const char *what, const char *why) { say(what, why); return failed(); }
+// tools that read stdin only, and get file operands here: the files are their stdin, one after the other. opts: getopt's letters; how: 0 the files are one stream, 1 each ends with a newline, 2 one run of the tool for each file; most: how many files
+static const struct take { const char *name, *opts; int how, most; } takes[] = {
+    {"asa", "", 1, 255}, {"cut", "b:c:d:f:s", 1, 255}, {"expand", "t:", 0, 255}, {"fold", "bsw:", 2, 255}, {"head", "n:c:", 0, 1}, {"iconv", "f:t:", 0, 255},
+    {"nl", "b:w:s:v:i:", 1, 255}, {"od", "A:t:bcv", 0, 255}, {"sort", "ru", 1, 255}, {"strings", "an:", 1, 255}, {"tail", "n:c:", 0, 1}, {"tsort", "", 0, 1},
+    {"unexpand", "at:", 0, 255}, {"uniq", "cdu", 0, 1}, {"uudecode", "", 0, 1}, {"uuencode", "m", 0, 1}};
 // how many of the last arguments are files; -1 for a wrong option: the program sees it too
-static int after(int argc, char **argv, const char *rest) {
+static int after(int argc, char **argv, const char *rest, char *seen) {
     const char *list = strchr(rest, ' ') + 1; char order[80] = "+"; int c, skip = 1;
     if (strlen(list) > 70) return -1;
     strcat(order, list), opterr = 0, optind = 1;
-    while ((c = getopt(argc, argv, order)) != -1) { if (c == '?') return -1; if (memchr(rest, c, list - 1 - rest)) skip = 0; }
+    while ((c = getopt(argc, argv, order)) != -1) { if (c == '?') return -1; seen[c & 127] = 1; if (memchr(rest, c, list - 1 - rest)) skip = 0; }
     return argc - optind - skip;
 }
 int main(int argc, char **argv) {
@@ -46,29 +62,88 @@ int main(int argc, char **argv) {
     if (k < 0 && argc > 1) argv++, argc--, k = find(argv[0]);
     if (k < 0) { fprintf(stderr, "usage: nanobox TOOL [ARGUMENT ..]; the tools:"); for (k = 0; k < TOOLS; k++) fprintf(stderr, " %s", tools[k].name); fprintf(stderr, "\n"); return 2; }
     const int STDIN = tools[k].in, EMPTY = tools[k].empty, FILES = tools[k].files, STATUS = tools[k].status, COUNT = tools[k].count, NAMES = tools[k].names;
+    tool = tools[k].name;
+    const int noin = fcntl(0, F_GETFD) < 0;   // asked before a file is opened: it would get the number of stdin
     unsigned char *code = at(0x80000000UL, CODE + 4096, PROT_READ | PROT_WRITE | PROT_EXEC), *in = at(0x81000000UL, IN + 4096, PROT_READ | PROT_WRITE);
     unsigned char *out = at(0x82000000UL, OUT, PROT_READ | PROT_WRITE), *work = at(0x8A000000UL, WORK, PROT_READ | PROT_WRITE);
-    if (!code || !in || !out || !work) return die("cannot map the blocks");
+    if (!code || !in || !out || !work) return die("memory", "cannot map the blocks");
+    static char *av[1 << 16]; static char *names[256]; int ac = 0;   // av: the arguments the tool sees; names: files that become its stdin
+    if (argc > (1 << 16) - 4) return die("arguments", "too many");
+    for (int i = 0; i < argc; i++) av[ac++] = argv[i];
+    if (one_of(tool, " basename dirname expr cat more cksum ") && ac > 1 && !strcmp(av[1], "--")) memmove(av + 1, av + 2, (--ac - 1) * sizeof *av);
+    int joined = 0; const struct take *t = 0;
+    for (int i = 0; i < (int)(sizeof takes / sizeof *takes); i++) if (!strcmp(tool, takes[i].name)) t = takes + i;
+    if (t) {
+        char order[40] = "+"; int c, bad = 0; strcat(order, t->opts), opterr = 0, optind = 1;
+        while ((c = getopt(ac, av, order)) != -1) bad |= c == '?';
+        int ops = ac - optind, keep = !strcmp(tool, "uuencode");   // uuencode [FILE] NAME: the last one is no file
+        joined = bad ? 0 : ops - keep;
+        if (joined > t->most) return die(av[optind + t->most], "one file operand too many");
+        if (joined < 0) joined = 0;
+        for (int i = 0; i < joined; i++) names[i] = av[optind + i];
+        if (joined) memmove(av + optind, av + optind + joined, (ac - optind - joined) * sizeof *av), ac -= joined;
+        if (!t->opts[0] && ac > 1 && !strcmp(av[ac - 1], "--")) ac--;
+    }
     long n = 0;
-    char *only[] = {argv[0], "-"};
-    if (FILES == -1 && argc == 1) argc = 2, argv = only;
-    int files = FILES == -2 ? after(argc, argv, tools[k].rest) : FILES < 0 ? argc - 1 : FILES;
-    const int none = FILES == -2 && files < 0, words = argc - 1 - (NAMES || none ? 0 : files);  // none: not even the first operand, or a wrong option
-    if (FILES == -2 && files == 0) files = 1, argv[argc++] = "-";  // no file: stdin; it is not among the words
+    char *only[] = {av[0], "-"};
+    if (FILES == -1 && ac == 1) av[1] = only[1], ac = 2;
+    char seen[128] = {0};
+    int files = FILES == -2 ? after(ac, av, tools[k].rest, seen) : FILES < 0 ? ac - 1 : FILES;
+    const int none = FILES == -2 && files < 0;   // not even the first operand, or a wrong option
+    if (FILES == -2 && files == 0) files = 1, av[ac++] = "-";  // no file: stdin
+    const int added = FILES == -2 && files == 1 && !strcmp(av[ac - 1], "-") && ac > argc;   // that `-` is not among the words
     if (none) files = 0;  // the program sees that
-    if (argc - 1 < files) return die("missing file name");
-    if (words > 255) return die("more than 255 arguments");
+    if (ac - 1 < files) return die("operands", "a file name is missing");
+    static unsigned char *data[256]; static long size[256]; static unsigned char room[IN + 2]; long used = 0; int err = 0, had = files;
+    if (files > 255) return die("operands", "more than 255");
+    // the files are read first: one that cannot be read leaves the words
+    for (int i = ac - files, j = 0; i < ac; ) {
+        FILE *f = strcmp(av[i], "-") ? fopen(av[i], "rb") : noin ? (errno = EBADF, (FILE *)0) : stdin;
+        long z = f ? (long)fread(room + used, 1, IN + 1 - used, f) : 0;
+        if (!f || ferror(f)) {
+            if (!(!strcmp(tool, "grep") && seen['s'])) say(av[i], strerror(errno));
+            if (FILES >= 0) return failed();   // a tool that needs these files
+            err = 1; memmove(av + i, av + i + 1, (ac - i - 1) * sizeof *av), ac--, files--;
+            continue;
+        }
+        if (used + z > IN) return die(av[i], "input over 1 MiB");
+        data[j] = room + used, size[j] = z, used += z, i++, j++;
+    }
+    if (err && !files) return failed();
+    if (!strcmp(tool, "grep") && had > 1 && files == 1 && !seen['h']) memmove(av + 2, av + 1, (ac - 1) * sizeof *av), av[1] = "-H", ac++;   // there were several: still say which
+    const int words = ac - 1 - (NAMES || none ? 0 : files) - (added && NAMES);
+    if (words > 255) return die("arguments", "more than 255");
     if (COUNT) in[n++] = words;
-    for (int i = 1; i <= words; i++) { long z = strlen(argv[i]) + 1; if (n + z > IN) return die("input over 1 MiB"); memcpy(in + n, argv[i], z); n += z; }
-    for (int i = argc - files; i < argc; i++) {
-        FILE *f = strcmp(argv[i], "-") ? fopen(argv[i], "rb") : stdin;
-        if (!f || n + 4 > IN) return die("cannot read a file, or input over 1 MiB");
-        long z = fread(in + n + 4, 1, IN - n - 3, f);
-        if (ferror(f) || n + 4 + z > IN) return die("cannot read a file, or input over 1 MiB");
+    for (int i = 1; i <= words; i++) { long z = strlen(av[i]) + 1; if (n + z > IN) return die("input", "over 1 MiB"); memcpy(in + n, av[i], z); n += z; }
+    for (int j = 0; j < files; j++) {
+        long z = size[j];
+        if (n + 4 + z > IN) return die("input", "over 1 MiB");
+        memcpy(in + n + 4, data[j], z);
         in[n] = z >> 24, in[n + 1] = z >> 16, in[n + 2] = z >> 8, in[n + 3] = z; n += 4 + z;
     }
-    if (STDIN) n += fread(in + n, 1, IN + 1 - n, stdin);
-    if (n > IN) return die("input over 1 MiB");
+    if (joined > 1 && t->how == 2) {   // every file its own run: a column counter begins anew
+        int worst = 0, j = 0;
+        for (; j < joined; j++) {
+            int st; const pid_t p = fork();
+            if (!p) break;
+            if (p < 0 || waitpid(p, &st, 0) != p || !WIFEXITED(st)) return die(names[j], "the run for this file failed");
+            if (WEXITSTATUS(st) > worst) worst = WEXITSTATUS(st);
+        }
+        if (j == joined) return worst;
+        names[0] = names[j], joined = 1;
+    }
+    int read_ = 0;
+    if (STDIN) for (int j = 0, many = joined ? joined : 1; j < many; j++) {
+        const char *name = joined ? names[j] : "-";
+        FILE *f = strcmp(name, "-") ? fopen(name, "rb") : noin ? (errno = EBADF, (FILE *)0) : stdin;
+        long z = f ? (long)fread(in + n, 1, IN + 1 - n, f) : 0;
+        if (!f || ferror(f)) { say(strcmp(name, "-") ? name : "standard input", strerror(errno)); if (!joined) return failed(); err = 1; if (!strcmp(tool, "sort")) return failed(); continue; }   // POSIX lets sort stop here, GNU does
+        n += z, read_++;
+        if (n > IN) break;
+        if (joined && t->how == 1 && z && in[n - 1] != '\n') in[n++] = '\n';
+    }
+    if (joined && !read_) return failed();
+    if (n > IN) return die("input", "over 1 MiB");
     memcpy(code, tools[k].blob, tools[k].end - tools[k].blob);
     register long rdi __asm__("rdi") = (long)in, rsi __asm__("rsi") = n, rdx __asm__("rdx") = (long)work, r8 __asm__("r8") = (long)out, r9 __asm__("r9") = OUT;
     long top = (long)work + WORK, entry = (long)code;
@@ -76,12 +151,19 @@ int main(int argc, char **argv) {
         "lea 1f(%%rip), %%r15\n jmp *%%rcx\n"
         "1: mov %%rbx, %%rsp\n pop %%r15\n pop %%r14\n pop %%r13\n pop %%r12\n pop %%rbp\n pop %%rbx\n add $128, %%rsp\n"
         : "+r"(rdi), "+r"(rsi), "+r"(rdx), "+r"(r8), "+r"(r9), "+a"(top), "+c"(entry) : : "r10", "r11", "cc", "memory");
-    if ((rdi != 0 && rdi != 1) || rsi < 0 || rsi > OUT) { fprintf(stderr, "stopped, status %ld\n", (long)rdi); return 3; }
+    if ((rdi != 0 && rdi != 1) || rsi < 0 || rsi > OUT) { fprintf(stderr, "%s: stopped: out of memory or at a limit (status %ld)\n", tool, (long)rdi); return 3; }
     const int FIRST = STATUS == 1, code1 = !STATUS ? rsi ? 0 : EMPTY : rsi < 1 ? 0 : out[FIRST ? 0 : rsi - 1];
     const long extra = STATUS == 3 ? 2 : !!STATUS;
-    if (rsi < extra) return die("no status byte");
-    if (STATUS == 3 && out[rsi - 2] > 1) return die("neither a result nor a reason");
+    if (rsi < extra) return die("output", "no status byte");
+    if (STATUS == 3 && out[rsi - 2] > 1) return die("output", "neither a result nor a reason");
     FILE *to = STATUS == 3 && out[rsi - 2] ? stderr : stdout;
-    if (fwrite(out + FIRST, 1, rsi - extra, to) != (size_t)(rsi - extra) || fclose(to)) return die("write failed");
-    return code1;
+    const size_t len = rsi - extra;   // with nothing to write a closed stdout is no error
+    if (len && (fwrite(out + FIRST, 1, len, to) != len || fclose(to))) return die("standard output", "write failed");
+    if (code1 && !len && !(code1 == 1 && one_of(tool, " grep cmp diff test expr false "))) {
+        fprintf(stderr, "%s:", tool);
+        for (int i = 1; i < argc && i < 8; i++) fprintf(stderr, " %.40s", argv[i]);
+        fprintf(stderr, ": wrong or unsupported option, operand or input\n");
+    }
+    if (!strcmp(tool, "grep") && seen['q'] && !code1) return 0;
+    return err ? failed() : code1;
 }
