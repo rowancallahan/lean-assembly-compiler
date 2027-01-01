@@ -40,7 +40,8 @@ theorem at_start_of_box {u : Setup} {d0 : Disk} {c : Mc} (t : Top u d0 c) {s' : 
       Holds c.s 0x80100000 (encode u p) ∧
       MStart s' a at_decideEnd.toNat at_P 0x80400000#64 0x80410000#64
         (p.getD 0 0).toBitVec v ∧ a.x = xval s'.regs ∧ a.mem = c.s.mem ∧
-      a.m &&& keptMask = 0x0000000A00000000#64 := by
+      a.m &&& keptMask = 0x0000000A00000000#64 ∧
+      ∀ r, Kept r → a.rest r = c.s.regs.get? r := by
   obtain ⟨a, r, cfg, mpp, kept⟩ := t.rep
   obtain ⟨p, hp, input, even⟩ := t.input
   obtain ⟨m, mh⟩ := d.own.mach
@@ -93,7 +94,7 @@ theorem at_start_of_box {u : Setup} {d0 : Disk} {c : Mc} (t : Top u d0 c) {s' : 
     have e : (at_P + BitVec.ofNat 64 (8 * i.val)).toNat = 0x80100028 + 8 * i.val := by
       rw [BitVec.toNat_add, P, BitVec.toNat_ofNat]; omega
     rw [e]; exact reg_word hp input i.val (by omega)
-  refine ⟨a', p, fun i => if i = 0 then 0#64 else (p.getD i.val 0).toBitVec, hp, input, ?_, rfl, rfl, kept⟩
+  refine ⟨a', p, fun i => if i = 0 then 0#64 else (p.getD i.val 0).toBitVec, hp, input, ?_, rfl, rfl, kept, fun q kq => (r.1.rest q kq).symm⟩
   exact
     { rep := rep
       base := ⟨by rw [B], by rw [B]; decide, by rw [B, length_box]; decide⟩
@@ -278,7 +279,8 @@ theorem _root_.Restricted.Ran.time {lo hi : Nat} {t u : St} (r : Ran lo hi t u)
 structure InUser (u : Setup) (d0 : Disk) (c : Mc) : Prop where
   way : ∃ t lo hi, Ran lo hi t c.s ∧ ∀ x w, Ran lo hi t x → StepTo x w →
     w.regs.get? .cur_privilege ≠ some .User →
-    ∃ z, Via at_decideEnd.toNat 58 w z ∧ Trapped u z
+    ∃ z, Via at_decideEnd.toNat 58 w z ∧ Trapped u z ∧
+      ∀ r, Kept r → z.regs.get? r = w.regs.get? r
   disk : ∀ b, ¬ may u.write b → c.disk b = d0 b
 
 /-- where every path leads safely: the top of the loop, or the program running -/
@@ -288,16 +290,19 @@ def Check (u : Setup) (d0 : Disk) (c : Mc) : Prop := Top u d0 c ∨ InUser u d0 
 theorem into_box [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {v blocks u d0} {c : Mc}
     (top : Top u d0 c) (fit : Fits image u) {s' : St} (d : AtDown c.s s') (x : Mc)
     (disk : ∀ b, ¬ may u.write b → x.disk b = d0 b) :
-    Until image v blocks (Good image v blocks u d0) (InUser u d0) { x with s := s' } := by
-  obtain ⟨a, p, vals, hp, input, start, ax, am, kept⟩ := at_start_of_box top d
+    Until image v blocks (Good image v blocks u d0)
+      (fun y => InUser u d0 y ∧ ∀ r, Kept r → y.s.regs.get? r = c.s.regs.get? r)
+      { x with s := s' } := by
+  obtain ⟨a, p, vals, hp, input, start, ax, am, kept, restc⟩ := at_start_of_box top d
   have ra : a.x 1 = ip 27 := by rw [ax]; exact d.ra
   obtain ⟨t, down, box, _, _, entered, ⟨away, noMPRV, region⟩, next⟩ :=
     box_trip_via start (by rw [ra]; decide +kernel)
-  refine via_until down x disk (.here _ ⟨⟨t, _, _, .refl box.user noMPRV region away, ?_⟩, disk⟩)
+  refine via_until down x disk (.here _ ⟨⟨⟨t, _, _, .refl box.user noMPRV region away, ?_⟩, disk⟩,
+    fun r kr => (entered.rest r kr).trans (restc r kr)⟩)
   intro y w run one left
-  obtain ⟨z, a', noLoss, up, rz, pc, saved, _, _, msk, priv, closed, mpp, words_, outside, _⟩ :=
+  obtain ⟨z, a', noLoss, up, rz, pc, saved, _, _, msk, priv, closed, mpp, words_, outside, _, stay⟩ :=
     next y w run one left
-  refine ⟨z, up, ?_⟩
+  refine ⟨z, up, ?_, stay⟩
   have zm : z.mem = a'.mem := rz.1.mem
   have P : at_P.toNat = 0x80100028 := by decide +kernel
   have lo : (0x80400000#64 : BitVec 64).toNat = 0x80400000 := rfl
@@ -384,7 +389,7 @@ theorem user_again [QuietHooks] [QuietMemory] [QuietDevices] {v blocks u d0} {P 
     rw [keeps (no _)]
     by_cases still : s2.regs.get? .cur_privilege = some .User
     · exact .here _ (keeps_ _ ⟨⟨t, lo, hi, run.step one still, back⟩, h.disk⟩)
-    · obtain ⟨z, up, tr⟩ := back c.s s2 run one still
+    · obtain ⟨z, up, tr, _⟩ := back c.s s2 run one still
       exact via_until up c h.disk (after z c tr h.disk)
   | init _ at_ _ => exact absurd at_ (no _)
   | io _ at_ _ => exact absurd at_ (no _)

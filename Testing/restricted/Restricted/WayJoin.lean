@@ -114,6 +114,8 @@ theorem prog_word (m : Bytes) (P : BitVec 64) (x : Fin 32 → BitVec 64) (mepc m
 
 /-- What the state holds that `down` leaves, for whoever wants to run the program from it. -/
 structure Entered (t : St) (a : A) (B : Nat) (P lo hi pc0 : BitVec 64) : Prop where
+  /-- the registers that the system never writes are as they were before the way down -/
+  rest : ∀ r, Kept r → t.regs.get? r = a.rest r
   priv : t.regs.get? .cur_privilege = some .User
   hart : t.regs.get? .hart_state = some (.HART_ACTIVE ())
   misa : t.regs.get? .misa = some 0x800000000014112F#64
@@ -229,12 +231,13 @@ theorem box_trip_via [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s
           /- exactly what the way back left: memory is the program's but for `P`, `a0` the cause -/
           (∀ cause mepc mtval, w.regs.get? .mcause = some cause → w.regs.get? .mepc = some mepc →
             w.regs.get? .mtval = some mtval →
-            a'.mem = saveProg w.mem P (xval w.regs) mepc cause mtval ∧ a'.x 10 = cause) := by
+            a'.mem = saveProg w.mem P (xval w.regs) mepc cause mtval ∧ a'.x 10 = cause) ∧
+          (∀ r, Kept r → z.regs.get? r = w.regs.get? r) := by
   obtain ⟨t, sv, down, box, pc, regs, tvec, medeleg, mideleg, scratch, satp, senv, cmp, mem,
-    ⟨mt, mstat, sxlt, fs, vs, mtk⟩, here, ⟨mci, mic, pmar⟩, cfg, pa, menv, msec, misa, htif, ⟨ip, hip, mtip⟩, ⟨mi, hmi, mtie⟩, hart, elpt, hcau⟩ :=
+    ⟨mt, mstat, sxlt, fs, vs, mtk⟩, here, ⟨mci, mic, pmar⟩, cfg, pa, menv, msec, misa, htif, ⟨ip, hip, mtip⟩, ⟨mi, hmi, mtie⟩, hart, elpt, hcau, hkept⟩ :=
     down_via m
   have entered : Entered t a B P lo hi pc0 :=
-    { priv := box.user, hart := hart, misa := misa,
+    { rest := hkept, priv := box.user, hart := hart, misa := misa,
       mstatus := ⟨mt, mstat, box.noMPRV mt mstat, sxlt, fs, vs⟩, mideleg := mideleg,
       medeleg := medeleg, mip := ⟨ip, hip, mtip⟩, mie := ⟨mi, hmi, mtie⟩, here := here,
       mcountinhibit := mci, minstretcfg := mic, elp := elpt,
@@ -384,7 +387,7 @@ theorem box_trip_via [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s
   refine ⟨z, _, noLoss, up, rz, rfl, ?_, rfl, mie0, msk, rz.1.mach.priv,
     closed, mpp,
     ⟨cause, mepc, mtval, hcause, hmepc, hmtval, words⟩, fun x h1 h2 => ?_,
-    fun c e t c1 e1 t1 => ?_⟩
+    fun c e t c1 e1 t1 => ?_, fun r kr => rz.1.rest r kr⟩
   · intro reg off h
     simp only [List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at h
     rcases h with ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ |

@@ -13,7 +13,7 @@ local macro "W" k:num d:ident : term =>
   `((⟨by decide +kernel, $d, rfl, by decide⟩ : Word_ $k _ _))
 
 /-- a run that ends, at `stop` or `killed`, leaves QEMU safely -/
-theorem ending_safe {v blocks u d0 c k} (e : Ending u d0 c k) :
+theorem ending_safe {v blocks u d0 z0 c k} (e : Ending u d0 z0 c k) :
     Until image v blocks (Good image v blocks u d0) (Safe_ u d0) c := by
   obtain ⟨z, x, m, h, code, s0, ram⟩ := e.at_
   have which := e.which
@@ -68,7 +68,8 @@ theorem good_for_ever [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
     rcases h with (top | user) | spin
     · obtain ⟨m, mh⟩ := top.own.mach
       have start : Until image v u.blocks (Good image v u.blocks u x.disk) (InUser u x.disk) c :=
-        to_down top fun s' d => into_box top fit d { c with round := c.round + 1 } top.disk
+        to_down top fun s' d => (into_box top fit d { c with round := c.round + 1 } top.disk).then_
+          fun c h => .here _ h.1
       cases start with
       | here _ p =>
         obtain ⟨_, _, _, run, _⟩ := p.way

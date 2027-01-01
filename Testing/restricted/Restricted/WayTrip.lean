@@ -224,7 +224,8 @@ theorem down_via [SilentCancel] {s : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec
         (∃ mi, t.regs.get? .mie = some mi ∧ _get_Minterrupts_MTI mi = 1#1 ∧
           (a.mie = 0#64 → mi = 128#64)) ∧
         t.regs.get? .hart_state = some (.HART_ACTIVE ()) ∧
-        t.regs.get? .elp = some 0#1 ∧ t.regs.get? .mcause ≠ none) := by
+        t.regs.get? .elp = some 0#1 ∧ t.regs.get? .mcause ≠ none ∧
+        (∀ r, Kept r → t.regs.get? r = a.rest r)) := by
   have off16 : ∀ i < 16, a.cfg[i]! = 0#8 := fun i h => m.off i (by omega)
   have len := length_box
   have lo4 := four m.lo4
@@ -355,7 +356,10 @@ theorem down_via [SilentCancel] {s : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec
         fun z => qi.2 (by rw [n4]; exact z)⟩,
       get _ _ (by simp) body.mach.hart, elp4,
       had _ _ body.mcause (by decide) (by decide) (by decide) (by decide) (by decide)
-        (by decide) (by decide)⟩⟩
+        (by decide) (by decide), fun r kr => (keep r (kr.ne .mstatus (by decide))
+        (kr.ne .cur_privilege (by decide)) (kr.ne .elp (by decide)) (kr.ne .nextPC (by decide))
+        (kr.ne .PC (by decide)) (kr.ne .minstret (by decide))
+        (kr.ne .minstret_increment (by decide))).trans ((body.rest r kr).trans (by rw [n8]))⟩⟩
   · exact run1'.append (run2.append (run3.append (run4.append (run5.append (run6.append
       (run7.append (run8.append
         (.cons (inBox_of r8 (by rw [n8]) (k := 77) (by decide)) one (.nil _)))))))))
@@ -445,7 +449,8 @@ theorem down_ok [SilentCancel] {s : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec 
         (∃ mi, t.regs.get? .mie = some mi ∧ _get_Minterrupts_MTI mi = 1#1 ∧
           (a.mie = 0#64 → mi = 128#64)) ∧
         t.regs.get? .hart_state = some (.HART_ACTIVE ()) ∧
-        t.regs.get? .elp = some 0#1 ∧ t.regs.get? .mcause ≠ none)  := by
+        t.regs.get? .elp = some 0#1 ∧ t.regs.get? .mcause ≠ none ∧
+        (∀ r, Kept r → t.regs.get? r = a.rest r)) := by
   obtain ⟨t, sv, v, rest⟩ := down_via m
   exact ⟨t, sv, v.steps, rest⟩
 

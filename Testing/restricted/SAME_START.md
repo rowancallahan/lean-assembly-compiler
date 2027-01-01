@@ -56,3 +56,9 @@ No QEMU test program, since there is no leak to show.
 Only `Restricted.Agree` asks for them to be equal. Tested: with the fields `cycles` and `output`
 taken out of `Agree` (Keeps.lean, and the constructors in Writes.lean and ReadStatement.lean) the
 proofs build. Applied.
+
+## Proved (`Restricted/SameStart.lean`)
+`trap_to_start` and `boot_to_start`: from the program's trap, and from reset, every run gets to the
+program again (or the end), and every register outside the list `written` (WayRun.lean) is there
+as it was. That list is sections A, B and D. Open: the values of A, B and D at that instruction,
+in two executions.
