@@ -13,7 +13,7 @@ index 02909e5e2..5dc82c588 100644
    obtain ⟨F, means, one, whole⟩ := means_some fetch 1
    let f := file cmd comp.code; let D := disk f
 diff --git a/code/Example86.lean b/code/Example86.lean
-index 4c460af72..a9254339a 100644
+index 4c460af72..4567f6a35 100644
 --- a/code/Example86.lean
 +++ b/code/Example86.lean
 @@ -53,7 +53,7 @@ theorem low (i : Nat) (h : (0x1330000 ≤ i ∧ i < 0x1330340) ∨ (0x1330510 
@@ -25,7 +25,7 @@ index 4c460af72..a9254339a 100644
    have w : ∀ k, k < 34 → Sys.n8 m (a + 8 * k) = rights p k := fun k hk => n8_words (fun i hi => by rw [Nat.add_assoc]; exact h _ (by omega)) (rights_lt f c k)
    have w0 : Sys.n8 m a = 1 := w 0 (by decide)
    have w1 : Sys.n8 m (a + 8) = 1 := w 1 (by decide)
-@@ -64,11 +64,11 @@ theorem table_at {m : Sys.Mem} {a : Nat} (f : p.first < 18446744073709551616) (c
+@@ -64,11 +64,13 @@ theorem table_at {m : Sys.Mem} {a : Nat} (f : p.first < 18446744073709551616) (c
    constructor
    · unfold Sys.table; rw [w0, w1]; unfold Sys.sp Sys.sp; rw [w2, w3, w18, w19]
    · unfold Sys.Few; rw [w0, w1]; decide
@@ -33,6 +33,8 @@ index 4c460af72..a9254339a 100644
 +theorem row0 (f : p.first < 18446744073709551616) (c : p.count < 18446744073709551616) : Sys.table (mem p K) (Sys.ROW 0) = ⟨[p], [p], false, false, false⟩ ∧ Sys.Few (mem p K) (Sys.ROW 0) :=
    table_at f c fun i hi => by unfold mem; rw [if_neg (by unfold Sys.ROW Sys.PRC; omega), if_neg (by unfold Sys.ROW Sys.PRC; omega), if_pos (by unfold Sys.ROW Sys.PRC; omega)]; exact congrArg (byteOf (rights p)) (by unfold Sys.ROW Sys.PRC; omega)
 -theorem limit (f : p.first < 18446744073709551616) (c : p.count < 18446744073709551616) : Sys.table (mem p K) Sys.LIM = ⟨[p], [p], false, false⟩ ∧ Sys.Few (mem p K) Sys.LIM :=
++/-- no `keys:` and no `share:` -/
++theorem word0 : Sys.n8 (mem p K) (Sys.WORD 0) = 0 := n8_none fun i hi => low _ (by unfold Sys.WORD Sys.PRC; omega)
 +theorem limit (f : p.first < 18446744073709551616) (c : p.count < 18446744073709551616) : Sys.table (mem p K) Sys.LIM = ⟨[p], [p], false, false, false⟩ ∧ Sys.Few (mem p K) Sys.LIM :=
    table_at f c fun i hi => by unfold mem; rw [if_neg (by unfold Sys.LIM; omega), if_neg (by unfold Sys.LIM; omega), if_neg (by unfold Sys.LIM; omega), if_pos (by unfold Sys.LIM; omega)]; exact congrArg (byteOf (rights p)) (by unfold Sys.LIM; omega)
 -theorem row_none (j : Nat) (h0 : 0 < j) (h4 : j < 4) : Sys.table (mem p K) (Sys.ROW j) = ⟨[], [], false, false⟩ ∧ Sys.Few (mem p K) (Sys.ROW j) := by
@@ -40,7 +42,7 @@ index 4c460af72..a9254339a 100644
    have z : ∀ k, k ≤ 8 → Sys.n8 (mem p K) (Sys.ROW j + k) = 0 := fun k hk => n8_none fun i hi => low _ (by unfold Sys.ROW Sys.PRC; omega)
    have z0 : Sys.n8 (mem p K) (Sys.ROW j) = 0 := z 0 (by decide)
    unfold Sys.table Sys.Few; rw [z0, z 8 (by decide)]; exact ⟨rfl, by decide⟩
-@@ -97,11 +97,11 @@ theorem look_next (m : Sys.Mem) (i : Nat) (h : i < 1024) : Sys.look (next m) i =
+@@ -97,20 +99,20 @@ theorem look_next (m : Sys.Mem) (i : Nat) (h : i < 1024) : Sys.look (next m) i =
  noncomputable def state (p : Sandbox.Space) (K : X86KState) (D : Nat → Nat → List UInt8) : Sys.State := ⟨mem p K, D, next (mem p K)⟩
  /-- what `sys` knows: page tables, gates and what the base has said are as they were -/
  def known (m0 : Sys.Mem) : Sys.Mem → Prop := fun m => ∀ (i : Nat), Sys.Extra i → m i = m0 i
@@ -50,12 +52,24 @@ index 4c460af72..a9254339a 100644
    have c14 : Sys.n8 (mem p K) (Sys.CEL + 112) = 0 := cell 14 (by decide)
 -  have self : (⟨[p], [p], false, false⟩ : Sandbox.Rights).within ⟨[p], [p], false, false⟩ := by constructor <;> intro s hs <;> exact ⟨s, hs, Nat.le_refl _, Nat.le_refl _⟩
 -  have none' : (⟨[], [], false, false⟩ : Sandbox.Rights).within ⟨[p], [p], false, false⟩ := by constructor <;> intro s hs <;> cases hs
+-  have sh : Sys.shows 8 0 = (Sys.PRC 0 + 832, 464) := rfl
+-  refine ⟨⟨⟨⟨limit f c, fun j hj => ?_, by show Sys.n8 (mem p K) _ ≤ _; rw [c14]; decide, by show Sys.n8 (mem p K) (Sys.CEL + 8 * 1) ≤ _; rw [cell 1 (by decide)]; decide, cell 9 (by decide), fun _ _ => rfl, fun m m' h e i x => (h i (.inl x)).trans (e i x), fun _ _ _ => rfl⟩, fun i hi => ?_, fun i hi => ?_, fun h => ?_⟩, .inr ⟨?_, 0, by decide, c14, fun j hj _ => ?_⟩⟩, c14, .inl c4, fun h => ?_, fun h => ?_, full, (row0 f c).1⟩
 +  have self : (⟨[p], [p], false, false, false⟩ : Sandbox.Rights).within ⟨[p], [p], false, false, false⟩ := by constructor <;> intro s hs <;> exact ⟨s, hs, Nat.le_refl _, Nat.le_refl _⟩
 +  have none' : (⟨[], [], false, false, false⟩ : Sandbox.Rights).within ⟨[p], [p], false, false, false⟩ := by constructor <;> intro s hs <;> cases hs
-   have sh : Sys.shows 8 0 = (Sys.PRC 0 + 832, 464) := rfl
-   refine ⟨⟨⟨⟨limit f c, fun j hj => ?_, by show Sys.n8 (mem p K) _ ≤ _; rw [c14]; decide, by show Sys.n8 (mem p K) (Sys.CEL + 8 * 1) ≤ _; rw [cell 1 (by decide)]; decide, cell 9 (by decide), fun _ _ => rfl, fun m m' h e i x => (h i (.inl x)).trans (e i x), fun _ _ _ => rfl⟩, fun i hi => ?_, fun i hi => ?_, fun h => ?_⟩, .inr ⟨?_, 0, by decide, c14, fun j hj _ => ?_⟩⟩, c14, .inl c4, fun h => ?_, fun h => ?_, full, (row0 f c).1⟩
++  have sh : Sys.shows 8 0 = (Sys.PRC 0 + 832, 472) := rfl
++  refine ⟨⟨⟨⟨limit f c, fun j hj => ?_, by show Sys.n8 (mem p K) _ ≤ _; rw [c14]; decide, by show Sys.n8 (mem p K) (Sys.CEL + 8 * 1) ≤ _; rw [cell 1 (by decide)]; decide, cell 9 (by decide), fun _ _ => rfl, fun m m' h e i x => (h i (.inl x)).trans (e i x), fun _ _ _ => rfl⟩, fun i hi => ?_, fun i hi => ?_, fun h => ?_⟩, .inr ⟨?_, 0, by decide, c14, fun j hj _ => ?_⟩⟩, c14, .inl c4, fun h => ?_, fun h => ?_, full, by show Sys.rightsIn (mem p K) _ _ = _; unfold Sys.rightsIn; rw [(row0 f c).1, word0]; rfl⟩
    · by_cases z : j = 0
-@@ -199,7 +199,7 @@ theorem machine_some (some_state : X86KState) (D : Nat → Nat → List UInt8) (
+     · subst z; exact ⟨(row0 f c).2, by show (Sys.table (mem p K) _).within _; rw [(row0 f c).1]; exact self⟩
+     · obtain ⟨a, b⟩ := row_none (p := p) (K := K) j (by omega) hj; exact ⟨b, by show (Sys.table (mem p K) _).within _; rw [a]; exact none'⟩
+   · show Sys.look (next _) i = _; rw [look_next _ _ (by omega), if_pos hi]; rfl
+   · have hi : i < (Sys.shows (Sys.n8 (mem p K) (Sys.CEL + 32)) (Sys.n8 (mem p K) (Sys.CEL + 112))).2 := hi
+     show Sys.look (next _) _ = mem p K ((Sys.shows (Sys.n8 (mem p K) (Sys.CEL + 32)) (Sys.n8 (mem p K) (Sys.CEL + 112))).1 + i)
+-    rw [c4, c14, sh] at hi ⊢; have hi : i < 464 := hi
++    rw [c4, c14, sh] at hi ⊢; have hi : i < 472 := hi
+     rw [look_next _ _ (by omega), if_neg (by omega), Nat.add_sub_cancel_left]
+   · have h : Sys.starting (Sys.n8 (mem p K) (Sys.CEL + 32)) := h; rw [c4] at h; exact absurd h (by unfold Sys.starting; omega)
+   · show Sys.running (Sys.n8 (mem p K) _); rw [c4]; exact .inl rfl
+@@ -199,7 +201,7 @@ theorem machine_some (some_state : X86KState) (D : Nat → Nat → List UInt8) (
      ⟨fun _ _ α _ => (NondetSupportingType.from_hash 0 : α), 0, boxed (mem p (plain K)), boxed (mem p (plain K)), (fun (e : at_ _ = E.stop) => off (e.trans st)), hz, ⟨0, rfl⟩, rfl, (if_neg na).symm, fun i _ => boxed_real (mem p (plain K)) (Sys.MEM 0 + i), fun h => absurd h na⟩
    have hd : Carry.Handed E comp (D 0) p cmd words (plain K) := ⟨⟨H.room.base, H.room.own, H.room.work, H.room.bare⟩, H.loaded, H.pc, H.begins, H.given, H.first, H.disk⟩
    have ns := next_short (K := plain K) (D := D) first (by omega) full
@@ -84,7 +98,7 @@ index 43d323ba4..efe7b76c6 100644
    rw [List.append_assoc] at st
    have k := (S w m _ _ rights disk asked st).2 b out
 diff --git a/code/Joined86.lean b/code/Joined86.lean
-index bbff5545b..2ca709b7a 100644
+index bbff5545b..ac4026e22 100644
 --- a/code/Joined86.lean
 +++ b/code/Joined86.lean
 @@ -401,7 +401,7 @@ structure Now (X : Sys.Mem → Prop) (L Kr : Sandbox.Rights) (D : Nat → Nat 
@@ -92,11 +106,22 @@ index bbff5545b..2ca709b7a 100644
    p12 : Sys.phase s = 12 → Asking s
    full : ∀ (b : Nat), (s.disk d b).length = 512
 -  rights : Sys.table s.mem (Sys.ROW 0) = ⟨[p], [p], false, false⟩
-+  rights : Sys.table s.mem (Sys.ROW 0) = ⟨[p], [p], false, false, false⟩
++  rights : Sys.rightsOf s.mem 0 = ⟨[p], [p], false, false, false⟩
  variable {X : Sys.Mem → Prop} {L Kr : Sandbox.Rights} {D : Nat → Nat → List UInt8} {d : Nat} {p : Sandbox.Space} {comp : Proven.Top.Alloc.CompiledA} {fetch : Fetch}
  /-- and the process, with the orders `l` until now -/
  structure With' (E : Carry.Env) (Good : List Order → Prop) (Q : X86KState → List Order → Bool → Prop) (comp : Proven.Top.Alloc.CompiledA) (fetch : Fetch) (d : Nat) (p : Sandbox.Space) (s : Sys.State) (l : List Order) (K : X86KState) : Prop where
-@@ -451,7 +451,7 @@ theorem ready {N : Nat → Sys.State → Sys.State → Prop} (hQ : ∀ (s : X86K
+@@ -418,7 +418,9 @@ theorem now_next {N : Nat → Sys.State → Sys.State → Prop} {s t : Sys.State
+   have few := (W.runs.1.inv.rows 0 (by decide)).1
+   refine ⟨Sys.runs_on hX W.runs run t (Sys.log_exec g), ?_, f, h11, h12, Sys.log_full g W.full, ?_⟩
+   · rw [← W.first]; exact Sys.n8_congr fun i hi => e _ (by unfold Sys.Fixed; omega) (by unfold Sys.CEL; omega) (by unfold Sys.CEL Sys.PRC; omega)
+-  · rw [← W.rights]; exact ((Sys.table_congr (fun i hi => (e _ (by unfold Sys.Fixed Sys.ROW Sys.PRC; omega) (by unfold Sys.ROW Sys.PRC; omega) (by unfold Sys.ROW; omega)).symm) few).1).symm
++  · rw [← W.rights]; unfold Sys.rightsOf Sys.rightsIn
++    rw [((Sys.table_congr (fun i hi => (e _ (by unfold Sys.Fixed Sys.ROW Sys.PRC; omega) (by unfold Sys.ROW Sys.PRC; omega) (by unfold Sys.ROW; omega)).symm) few).1).symm,
++      Sys.n8_congr (m := t.mem) (m' := s.mem) (a := Sys.WORD 0) (a' := Sys.WORD 0) fun i hi => e _ (by unfold Sys.Fixed Sys.WORD Sys.PRC; omega) (by unfold Sys.WORD Sys.PRC; omega) (by unfold Sys.WORD; omega)]
+ /-- after an answer `typed86` goes on, and the orders fit again -/
+ theorem served_goes {w : Sandbox.World} (al : Carry.Alone w p) (first : E.first = p.first) (count : E.count = p.count) (fits : p.first + p.count ≤ 2 ^ 64) {K K1 : X86KState} {q : Sandbox.Ask} {o1 : List Order} {a : Carry.Ask} {k : Nat} (A : Carry.Asks E (Carry.cpuOf K) a)
+     (G' : ∀ s', Carry.After E o1 K a s' → Carry.Goes E Good Q s' (if (Carry.cpuOf s').reg 0 = 0 then o1 ++ a.orders else o1) ((Carry.cpuOf s').reg 0 ≠ 0) k) (hq : Carry.request K = some q) (V : Carry.Served w K q K1) (hd : Carry.view w.disk p = done E.disk o1) :
+@@ -451,7 +453,7 @@ theorem ready {N : Nat → Sys.State → Sys.State → Prop} (hQ : ∀ (s : X86K
      (W : Now X L Kr D d p s) (V : With' E Good Q comp fetch d p s l K) (g : Sys.Log N d (Sys.m s.next) s t l') :
      (∃ (v u : Sys.State) (K1 : X86KState) (w' : Nat) (h' : Nat → UInt64), (∀ (i : Nat), Sys.Fixed i → i < 0x2000000 → (i < Sys.PRC 0 ∨ Sys.PRC 0 + 1024 ≤ i) → v.mem i = s.mem i) ∧ (At K1 v.mem False) ∧ (Keeps K K1) ∧ (Here E Good Q (Fit E Good p (v.disk d) (l ++ l')) K1 w' h') ∧ (Sys.Rest N 0 v u t)) ∨
        (Sys.phase t = 19 ∧ l' = [.flush] ∧ t.disk = s.disk) ∨ ((Sys.phase t = 11 ∨ Sys.phase t = 12) ∧ (Sys.phase t = 12 → Asking s) ∧ (Sys.phase t = 11 → ¬ Asking s) ∧ (Sys.Quiet s t) ∧ (l' = [])) := by
@@ -105,7 +130,7 @@ index bbff5545b..2ca709b7a 100644
    have al : Carry.Alone w p := rfl
    have ask : ∀ (_ : Sys.phase s = 12 ∨ Sys.kept s.mem 0 18 = 128), Asking s := fun h => h.elim W.p12 id
    rcases Sys.answers N X L Kr D d s t l' w W.runs hd W.first W.phase W.full rfl (by rw [W.rights]; rfl) g with ⟨q, v, u, hq, h, ⟨o, r, _, _, R9⟩, A⟩ | ⟨v, u, h, ⟨o, r, _, _, R9⟩, qu, rfl⟩ | ⟨h, h12, h11, qu, rfl⟩ | ⟨h, rfl, dk⟩ | ⟨h, no⟩
-@@ -649,7 +649,7 @@ theorem joined_orders {X : Sys.Mem → Prop} {L Kr : Sandbox.Rights} {D : Nat 
+@@ -649,7 +651,7 @@ theorem joined_orders {X : Sys.Mem → Prop} {L Kr : Sandbox.Rights} {D : Nat 
        · obtain ⟨_, _, o1, a', F, As, gd, _⟩ := M u h H 0 h (fun j _ => by rw [Nat.zero_add])
          obtain ⟨sr, no⟩ := same_request V.at' V.room As
          rcases c with ⟨q, hq, rfl⟩ | c
@@ -115,7 +140,7 @@ index bbff5545b..2ca709b7a 100644
            have oq : Sys.ordered q = a'.orders.map (Carry.out p) := by rw [← e2]; cases q <;> rfl
            exact ⟨_, .inl (by rw [(F.clean rfl).1, oq, ← List.map_append]), gd⟩
 diff --git a/code/Placed86.lean b/code/Placed86.lean
-index 873abbabf..8d0c0c467 100644
+index 873abbabf..5bbbf5535 100644
 --- a/code/Placed86.lean
 +++ b/code/Placed86.lean
 @@ -43,7 +43,7 @@ theorem table_one {m : Sys.Mem} {a : Nat} {p : Sandbox.Space} (h : (Sys.table m
@@ -127,25 +152,30 @@ index 873abbabf..8d0c0c467 100644
      ∃ (E : Carry.Env) (K : X86KState), (Carry.Handed E comp d p cmd words K) ∧ (At K m False) ∧ (K.code = codeOf cmd comp) := by
    obtain ⟨dm, hd⟩ := Carry.mem_some fun x => if Carry.sees x.toNat 1 ∨ (Rounds.WORK ≤ x.toNat ∧ x.toNat < Rounds.TOP) then some (m (Sys.lay 0 x.toNat)) else none
    let E : Carry.Env := ⟨Files.coded, UInt64.ofNat Rounds.GATE, UInt64.ofNat Rounds.NANO, UInt64.ofNat Rounds.STOP, p.first, p.count, Carry.view d p, Carry.spoken words⟩
-@@ -118,7 +118,7 @@ theorem placed (some_state : X86KState) (d : Nat → List UInt8) {m : Sys.Mem} {
+@@ -118,8 +118,8 @@ theorem placed (some_state : X86KState) (d : Nat → List UInt8) {m : Sys.Mem} {
  /-- **the round in which the program begins**: `s` is in state 9, and in this round come the records `o`, record 9 for process 0, and what brings the next round (`go`); behind it all is as `machine_files` wants it -/
  theorem started (some_state : X86KState) {X : Sys.Mem → Prop} {L Kr : Sandbox.Rights} {D : Nat → Nat → List UInt8} {d : Nat} {fetch : Fetch} {s u : Sys.State} {o f : List UInt8} {l : List Order} {cmd : Cmd} {comp : Proven.Top.Alloc.CompiledA} {words : List _root_.Text} {e k : Nat → UInt8} {p : Sandbox.Space}
      (hX : ∀ (m : Sys.Mem), X m → ∀ (j : Nat), j < 4 → Sys.Right m j) (G : Sys.Good X False L D d s) (p9 : Sys.phase s = 9) (Ld : Sys.Loads Kr s) (full : ∀ (b : Nat), (s.disk d b).length = 512) (B : Built f cmd comp) (few : (Carry.spoken words).length ≤ 256) (sf : f.length ≤ 0x100000) (ends : ∀ w ∈ words, 0 ∉ w) (range : p.count < 2 ^ 32)
 -    (row : ∀ (m : Sys.Mem), (∀ (i : Nat), i < 272 → m (0x1330400 + i) = k i) → Sys.table m (Sys.ROW 0) = ⟨[p], [p], false, false⟩) (eo : Sys.m s.next = Sys.go s.next 0 o)
+-    (H : Sys.After o s (fun q => (Sys.Made' f (Carry.spoken words) e k (Sys.first (Carry.spoken words).length) q.mem) ∧ (Sys.n8 q.mem 0x1200070 = 0) ∧ (q.disk = s.disk) ∧ (X q.mem))) (g : Sys.Log (Nine fetch) d (Sys.m s.next) s u l) :
 +    (row : ∀ (m : Sys.Mem), (∀ (i : Nat), i < 272 → m (0x1330400 + i) = k i) → Sys.table m (Sys.ROW 0) = ⟨[p], [p], false, false, false⟩) (eo : Sys.m s.next = Sys.go s.next 0 o)
-     (H : Sys.After o s (fun q => (Sys.Made' f (Carry.spoken words) e k (Sys.first (Carry.spoken words).length) q.mem) ∧ (Sys.n8 q.mem 0x1200070 = 0) ∧ (q.disk = s.disk) ∧ (X q.mem))) (g : Sys.Log (Nine fetch) d (Sys.m s.next) s u l) :
++    (H : Sys.After o s (fun q => (Sys.Made' f (Carry.spoken words) e k (Sys.first (Carry.spoken words).length) q.mem) ∧ (Sys.n8 q.mem 0x1200070 = 0) ∧ (q.disk = s.disk) ∧ (X q.mem))) (Hw : Sys.After o s fun q => Sys.n8 q.mem (Sys.WORD 0) = 0) (g : Sys.Log (Nine fetch) d (Sys.m s.next) s u l) :
      (Now X L Kr D d p u) ∧ (u.disk = s.disk) ∧ (∃ (E : Carry.Env) (K : X86KState), (Carry.Handed E comp (u.disk d) p cmd words K) ∧ ((Begins fetch E.stop K u) ∨ (EndsAtOnce fetch E.stop K u)) ∧ (K.code = codeOf cmd comp)) := by
    have R := Sys.run_begins hX G p9 Ld u (Sys.log_exec g)
-@@ -132,7 +132,7 @@ theorem started (some_state : X86KState) {X : Sys.Mem → Prop} {L Kr : Sandbox.
+   have fu := Sys.log_full g full
+@@ -132,8 +132,9 @@ theorem started (some_state : X86KState) {X : Sys.Mem → Prop} {L Kr : Sandbox.
    have sm : ∀ (i : Nat), Sys.Fixed i → i < 0x2000000 → (i < Sys.PRC 0 ∨ Sys.PRC 0 + 1024 ≤ i) → u.mem i = q.mem i := fun i f hi o => (qu.mem i f).trans (n1 i hi o)
    have du : u.disk = s.disk := (qu.disk.trans n2).trans dk
    have rq := row _ M.rights
 -  have ru : Sys.table u.mem (Sys.ROW 0) = ⟨[p], [p], false, false⟩ := row _ fun i hi => (sm _ (by unfold Sys.Fixed; omega) (by omega) (by unfold Sys.PRC; omega)).trans (M.rights i hi)
+-  refine ⟨⟨R, (Sys.n8_congr fun i hi => sm _ (by unfold Sys.Fixed Sys.CEL; omega) (by unfold Sys.CEL; omega) (by unfold Sys.CEL Sys.PRC; omega)).trans c14, .inl p8, (fun z => by rw [p8] at z; cases z), (fun z => by rw [p8] at z; cases z), fu, ru⟩, du, ?_⟩
 +  have ru : Sys.table u.mem (Sys.ROW 0) = ⟨[p], [p], false, false, false⟩ := row _ fun i hi => (sm _ (by unfold Sys.Fixed; omega) (by omega) (by unfold Sys.PRC; omega)).trans (M.rights i hi)
-   refine ⟨⟨R, (Sys.n8_congr fun i hi => sm _ (by unfold Sys.Fixed Sys.CEL; omega) (by unfold Sys.CEL; omega) (by unfold Sys.CEL Sys.PRC; omega)).trans c14, .inl p8, (fun z => by rw [p8] at z; cases z), (fun z => by rw [p8] at z; cases z), fu, ru⟩, du, ?_⟩
++  have rw0 : Sys.n8 u.mem (Sys.WORD 0) = 0 := (Sys.n8_congr fun i hi => sm _ (by unfold Sys.Fixed Sys.WORD Sys.PRC; omega) (by unfold Sys.WORD Sys.PRC; omega) (by unfold Sys.WORD; omega)).trans (Hw q (Sys.log_exec lg))
++  refine ⟨⟨R, (Sys.n8_congr fun i hi => sm _ (by unfold Sys.Fixed Sys.CEL; omega) (by unfold Sys.CEL; omega) (by unfold Sys.CEL Sys.PRC; omega)).trans c14, .inl p8, (fun z => by rw [p8] at z; cases z), (fun z => by rw [p8] at z; cases z), fu, by unfold Sys.rightsOf Sys.rightsIn; rw [ru, rw0]; rfl⟩, du, ?_⟩
    obtain ⟨E, K, Hd, A, kc⟩ := placed some_state (u.disk d) B M few sf ends rq range
    refine ⟨E, K, Hd, ?_, kc⟩
-@@ -155,9 +155,9 @@ theorem started (some_state : X86KState) {X : Sys.Mem → Prop} {L Kr : Sandbox.
+   obtain ⟨c, n, z, q', C⟩ := N rfl
+@@ -155,9 +156,9 @@ theorem started (some_state : X86KState) {X : Sys.Mem → Prop} {L Kr : Sandbox.
  /-- **From Enter to the running command.** `s`: `sys` waits for a key, and it is Enter; the line gives the program `w` the partition `p` to read and to write (`r:3 w:3`), and nothing else, and the words `words`. On partition 1 there is a file with this name, and it is the one that was built for `cmd`. Then, three rounds later (`v`), the file is looked for, and when it is known (`t9`, state 9), the round that follows leads to a state `z` as `machine_files` wants it: `Now`, `Handed` and `Begins`; or the process has come to its end in its first run (`EndsAtOnce`). The disk is as it was at Enter -/
  theorem typed_files (some_state : X86KState) {fetch : Fetch} {b s t u v t9 z : Sys.State} {l : List Order} {f w : List UInt8} {cmd : Cmd} {comp : Proven.Top.Alloc.CompiledA} {words : List _root_.Text} {p : Sandbox.Space} (B : Sys.Start b) (r : Sys.Rounds b s) (ph : Sys.phase s = 3) (key : Sys.n8 s.mem (Sys.CEL + 16) = 13) (n0 : 0 < Sys.n8 s.mem (Sys.CEL + 96)) (n2 : Sys.n8 s.mem (Sys.CEL + 96) ≤ 200) (no0 : 0 ∉ Sys.lineOf s) (big : Sys.n8 s.mem (Sys.CEL + 80) + 1 < 18446744073709551616)
      (hd : Sys.n8 s.mem (Sys.CEL + 72) < 4294967296) (full : ∀ (e : Nat), (s.disk (Sys.n8 s.mem (Sys.CEL + 72)) e).length = 512) (range : p.count < 2 ^ 32)
@@ -157,16 +187,24 @@ index 873abbabf..8d0c0c467 100644
        (Carry.Handed E comp (z.disk (Sys.n8 s.mem (Sys.CEL + 72))) p cmd words K) ∧ ((Begins fetch E.stop K z) ∨ (EndsAtOnce fetch E.stop K z)) ∧ (K.code = codeOf cmd comp) := by
    obtain ⟨⟨L, G⟩, _, tm, ez, few, dk, Ld, _, _, S⟩ := Sys.typed_starts B r ph key n0 n2 no0 big (fun e => by rw [Nat.mod_eq_of_lt hd]; exact full e) r1 r2 r3 e h
    obtain ⟨sf, o, eo, H⟩ := S f p9 file
-@@ -168,7 +168,7 @@ theorem typed_files (some_state : X86KState) {fetch : Fetch} {b s t u v t9 z : S
+@@ -168,9 +169,14 @@ theorem typed_files (some_state : X86KState) {fetch : Fetch} {b s t u v t9 z : S
      have b : (Sys.sp (Sys.n8 v.mem (Sys.NEW + 8)) v.mem (Sys.NEW + 144)).length = 1 := by have := congrArg (fun k => k.write.length) tm; exact this
      have sl : ∀ (n : Nat) (m : Sys.Mem) (a : Nat), (Sys.sp n m a).length = n := fun n => by induction n with | zero => intro m a; rfl | succ n ih => intro m a; unfold Sys.sp; rw [List.length_cons, ih]
      rw [sl] at a b; unfold Sys.Few; omega
 -  have row : ∀ (m : Sys.Mem), (∀ (i : Nat), i < 272 → m (0x1330400 + i) = v.mem (Sys.NEW + i)) → Sys.table m (Sys.ROW 0) = ⟨[p], [p], false, false⟩ := fun m h => by
 +  have row : ∀ (m : Sys.Mem), (∀ (i : Nat), i < 272 → m (0x1330400 + i) = v.mem (Sys.NEW + i)) → Sys.table m (Sys.ROW 0) = ⟨[p], [p], false, false, false⟩ := fun m h => by
      obtain ⟨t1, _⟩ := Sys.table_congr (m := v.mem) (m' := m) (a := Sys.NEW) (a' := Sys.ROW 0) (fun i hi => (h i hi).symm) fw; exact t1.symm.trans tm
-   obtain ⟨N, dz, E, K, a1, a2, a3⟩ := started some_state hX G p9 Ld (fun q => by rw [st]; exact full q) built few sf ez range row eo H.1 g
+-  obtain ⟨N, dz, E, K, a1, a2, a3⟩ := started some_state hX G p9 Ld (fun q => by rw [st]; exact full q) built few sf ez range row eo H.1 g
++  obtain ⟨N, dz, E, K, a1, a2, a3⟩ := started some_state hX G p9 Ld (fun q => by rw [st]; exact full q) built few sf ez range row eo H.1 (fun q hq => by
++    have C : Sys.CEL = 0x1200000 := rfl
++    obtain ⟨_, _, _, _, _, _, k, _⟩ := Sys.typed_all B r ph key n0 n2 no0 big r1 r2 r3 e
++    refine (Sys.n8_congr fun i hi => ?_).trans k
++    rw [(H.2 q hq).2 _ (by unfold Sys.Held Sys.WORD Sys.PRC; omega)]; unfold Sys.given Sys.WORD Sys.PRC
++    rw [if_neg (by omega), if_pos (by omega)]; exact congrArg v.mem (by omega)) g
    exact ⟨_, L, E, K, hX, N, dz.trans st, a1, a2, a3⟩
-@@ -261,7 +261,7 @@ theorem stop_bare (cmd : Cmd) (comp : Proven.Top.Alloc.CompiledA) : codeOf cmd c
+ /-! ## The same with the machine code of the base -/
+ section
+@@ -261,7 +267,7 @@ theorem stop_bare (cmd : Cmd) (comp : Proven.Top.Alloc.CompiledA) : codeOf cmd c
  Nothing is assumed any more of what `sys` has loaded, given and started; `Now`, `Handed` and `Begins` are proved (`typed_files`). Still to believe: the firmware (`Sand.Reply`), around.S and the processor (`Means`, `Reads`, `Ints`), the disk (`Stop`), nano's compiler for the programs of the base (`Progs`), and that the file on partition 1 is the one that was built (`Built`) -/
  theorem typed_machine (some_state : X86KState) {fetch : Fetch} {b s t u v t9 : Sys.State} {f w : List UInt8} {cmd : Cmd} {comp : Proven.Top.Alloc.CompiledA} {words : List _root_.Text} {p : Sandbox.Space} (B : Sys.Start b) (r : Sys.Rounds b s) (ph : Sys.phase s = 3) (key : Sys.n8 s.mem (Sys.CEL + 16) = 13) (n0 : 0 < Sys.n8 s.mem (Sys.CEL + 96)) (n2 : Sys.n8 s.mem (Sys.CEL + 96) ≤ 200) (no0 : 0 ∉ Sys.lineOf s) (big : Sys.n8 s.mem (Sys.CEL + 80) + 1 < 18446744073709551616)
      (hd : Sys.n8 s.mem (Sys.CEL + 72) < 4294967296) (full : ∀ (e : Nat), (s.disk (Sys.n8 s.mem (Sys.CEL + 72)) e).length = 512) (range : p.count < 2 ^ 32)
@@ -175,7 +213,7 @@ index 873abbabf..8d0c0c467 100644
      {n0' : Nat} (h : Sys.Seeks n0' v t9) (p9 : Sys.phase t9 = 9) (small : p.first + p.count ≤ 2 ^ 64) (means : Box.X64.Means F fetch) (reads : Flat.Reads fetch (codeOf cmd comp)) (ints : Ints fetch) {c : Asm.Cpu} (fits : Fits t9 t9.disk c) :
      Sand.Flows (S := calm) (fun d' l' c' => ((Sand.Over l' c') ∧ (d' = s.disk)) ∨ ((l' = Sand.behind Sand.Code.loop) ∧ (d' = s.disk) ∧ (∃ (z : Sys.State) (E : Carry.Env) (K : X86KState), (Fits z d' c') ∧ (Running z) ∧ (Carry.Handed E comp (s.disk (Sys.n8 s.mem (Sys.CEL + 72))) p cmd words K) ∧ (K.code = codeOf cmd comp) ∧ (((EndsAtOnce fetch E.stop K z) ∧ (∀ (x : UInt64), FirstEnd fetch E.stop K z x → Finished (s.disk (Sys.n8 s.mem (Sys.CEL + 72))) (d' (Sys.n8 s.mem (Sys.CEL + 72))) [] p cmd words x)) ∨ (∀ (n : Nat), Cuts (Harmless (s.disk (Sys.n8 s.mem (Sys.CEL + 72))) p cmd words) (Sys.n8 s.mem (Sys.CEL + 72)) (Must fetch E.stop (Settled fetch E.stop (Sys.n8 s.mem (Sys.CEL + 72)) (s.disk (Sys.n8 s.mem (Sys.CEL + 72))) p cmd words)) (Ended' fetch E.stop) n [] d' (Sand.behind Sand.Code.loop) c'))))) t9.disk (Sand.behind Sand.Code.loop) c := by
    obtain ⟨⟨L, G⟩, _, _, _, _, dk9, _⟩ := Sys.typed_starts B r ph key n0 n2 no0 big (fun e => by rw [Nat.mod_eq_of_lt hd]; exact full e) r1 r2 r3 e h
-@@ -300,7 +300,7 @@ theorem enter_not_yet {fetch : Fetch} {s : Sys.State} {e : Nat} {comp : Proven.T
+@@ -300,7 +306,7 @@ theorem enter_not_yet {fetch : Fetch} {s : Sys.State} {e : Nat} {comp : Proven.T
  /-- **From Enter on, all by the machine code of the base** (`Head`, `proofs/March.lean`, is what the machine keeps from its first instruction on). The machine stands at the head of the loop, `sys` waits for a key, and it is Enter; the line is as in `typed_files`, and the file is one that may be started (`Sandbox.program`, spec/Program.lean). Until the program runs the firmware is told to write no block (`calm`). Then the machine has stopped before the program ran, and nothing was written; or the prompt is back, nothing was written, and it came back in the first round of the search, where the rights are compared with the limits, or more than 3877 rounds were needed to find the file; or the program runs, and all that `typed_machine` says holds -/
  theorem enter_machine (some_state : X86KState) {fetch : Fetch} {b s : Sys.State} {d : Sand.Disks} {c : Asm.Cpu} {f w : List UInt8} {cmd : Cmd} {comp : Proven.Top.Alloc.CompiledA} {words : List _root_.Text} {p : Sandbox.Space} (B : Sys.Start b) (at_ : Sand.Head b d c s [] (Sys.m s.next) Sand.Code.REC) (ph : Sys.phase s = 3) (key : Sys.n8 s.mem (Sys.CEL + 16) = 13) (n0 : 0 < Sys.n8 s.mem (Sys.CEL + 96)) (n2 : Sys.n8 s.mem (Sys.CEL + 96) ≤ 200) (no0 : 0 ∉ Sys.lineOf s) (big : Sys.n8 s.mem (Sys.CEL + 80) + 1 < 18446744073709551616)
      (hd : Sys.n8 s.mem (Sys.CEL + 72) < 4294967296) (full : ∀ (e : Nat), (s.disk (Sys.n8 s.mem (Sys.CEL + 72)) e).length = 512) (range : p.count < 2 ^ 32) (small : p.first + p.count ≤ 2 ^ 64)
@@ -336,7 +374,7 @@ index c85c6795c..254dcc0fb 100644
    | stopped : (fails ∨ gone ∨ full) → Bytes.Stopped r → r.disks = t.disk → Started fails gone full long b f k ws t r
  /-- why the machine has stopped in the round `t`, which began at step `m`: the disk has failed or is gone; a program of nano has given up; one of the two that check the page tables and the gates at the start says no to them (it gives nothing); or `sys` itself gave up or asked for what there is not (`Refuses`, proofs/Rounded.lean) -/
 diff --git a/level/Serves.lean b/level/Serves.lean
-index 20afd6262..39534b49c 100644
+index 20afd6262..c32efd6ae 100644
 --- a/level/Serves.lean
 +++ b/level/Serves.lean
 @@ -20,10 +20,10 @@ theorem rg_any (B : Sys.Start b) (r : Sys.Rounds b t) (f : phase t = 8 ∨ phase
@@ -524,7 +562,7 @@ index 20afd6262..39534b49c 100644
  /-- **one that says "the time has passed" at once**, to a process that wants to wait -/
  theorem hasty_bad {fails gone full : Prop} {found : Nat → Prop} {p : Nat → Real} {m e : Nat} {d j : Nat} {b t v : Sys.State} {r : Real} (A : Away r.cpu.code) (q : Sys.kept t.mem j 18 = 128) (k6 : Sys.kept t.mem j 0 = 6) (may : Deal.MayWait t.mem j) (w0 : Sys.kept t.mem j 7 ≠ 0) (E : Enters j v r) (zero : Sys.kept v.mem j 0 = 0)
      (none : ¬ Rested p m e) : ¬ Served fails found (Silent p b m e (Sys.kept t.mem j 7)) gone full b d j t r := fun w => by
-@@ -702,6 +705,30 @@ theorem blindly_bad {fails silent gone full : Prop} {p : Nat → Real} {m e : Na
+@@ -702,6 +705,51 @@ theorem blindly_bad {fails silent gone full : Prop} {p : Nat → Real} {m e : Na
  /-- **one that waits for ever**: no process goes on, the prompt does not come back, and the machine does not stop -/
  theorem forever_bad {fails silent gone full : Prop} {found : Nat → Prop} {d j : Nat} {b t : Sys.State} {r : Real} (e : ∀ (i : Nat) (v : Sys.State), ¬ Enters i v r) (p : ¬ Ended b r) (s : ¬ Bytes.Stopped r) : ¬ Served fails found silent gone full b d j t r := fun w => by
    cases w <;> first | exact e _ _ (by assumption) | exact p (by assumption) | exact s (by assumption)
@@ -552,6 +590,27 @@ index 20afd6262..39534b49c 100644
 +  | key _ _ _ _ _ _ e => exact absurd e (E.not_ended A)
 +  | gone _ n => exact absurd n (E.not_stopped A)
 +  | full _ n => exact absurd n (E.not_stopped A)
++section
++variable [Firm] {fails silent gone full : Prop} {found : Nat → Prop} {d j : Nat} {b t v : Sys.State} {r : Real} (A : Away r.cpu.code) (j3 : j ≤ 3) (k4 : Sys.kept t.mem j 0 = 4) (k18 : Sys.kept t.mem j 18 = 128) (E : Enters (j + 1) v r)
++include A j3 k4 k18 E
++/-- **one that starts a program with a right, here `keys:`, and the parent has no `share:`**; also where the parent is a child itself, which got rights, but no `share:`, and passes them on -/
++theorem unshared_bad (no : (Sys.rightsOf t.mem j).share = false) (some : ¬ (Sys.rightsOf v.mem (j + 1)).nothing) : ¬ Served fails found silent gone full b d j t r := fun w => by
++  rcases (start_gives A j3 k4 k18 E rfl w).1 with ⟨s, _⟩ | n
++  · rw [no] at s; cases s
++  · exact some n
++/-- **one that gives more than its own** -/
++theorem more_bad (more : ¬ (Sys.rightsOf v.mem (j + 1)).partOf (Sys.rightsOf t.mem j)) : ¬ Served fails found silent gone full b d j t r := fun w =>
++  more ((start_gives A j3 k4 k18 E rfl w).1.elim (fun h => h.2) Sandbox.nothing_part)
++/-- **one that passes on `keys:`, and has none** -/
++theorem keyless_bad (no : (Sys.rightsOf t.mem j).keys = false) (yes : (Sys.rightsOf v.mem (j + 1)).keys = true) : ¬ Served fails found silent gone full b d j t r :=
++  more_bad A j3 k4 k18 E fun p => by have := p.2.1 yes; rw [no] at this; cases this
++/-- **one that changes the parent's word at a START** -/
++theorem parent_bad (c : n8 v.mem (Sys.WORD j) ≠ n8 t.mem (Sys.WORD j)) : ¬ Served fails found silent gone full b d j t r := fun w => c (start_gives A j3 k4 k18 E rfl w).2.2
++/-- **one that starts a program though the word in the request is above 3**: a bit that means nothing yet -/
++theorem word_bad (big : 3 < n8 t.mem (lay j (Sys.kept t.mem j 7) + 304)) : ¬ Served fails found silent gone full b d j t r := fun w => absurd (start_gives A j3 k4 k18 E rfl w).2.1 (by omega)
++end
++/-- **one that leaves a child waiting for ever**: a wait of process `j + 1` must end as one of the first process does. Ctrl+C ends it, too (`Served.key`), and it gets no key before the firmware was asked (`blindly_bad`, for each `j`) -/
++theorem child_forever_bad {fails silent gone full : Prop} {found : Nat → Prop} {d j : Nat} {b t : Sys.State} {r : Real} (_ : Sys.kept t.mem (j + 1) 0 = 6) (e : ∀ (i : Nat) (v : Sys.State), ¬ Enters i v r) (p : ¬ Ended b r) (s : ¬ Bytes.Stopped r) : ¬ Served fails found silent gone full b d (j + 1) t r := forever_bad e p s
  /-- the same where a program should start -/
  theorem stops_bad_start {fails gone long : Prop} {b t : Sys.State} {f : List UInt8} {k : Sandbox.Rights} {ws : List (List UInt8)} {r : Real} (A : Away r.cpu.code) (h : Bytes.Stopped r) (disk : ¬ fails) (there : ¬ gone)
      (well : ∀ (k n : Nat), Order (memOf r.cpu) k n → semOf (src k) (comp k) (Base.slice (view (memOf r.cpu)) 0 n) ≠ none) : ¬ Started fails gone (Full src comp r) long b f k ws t r := fun w => by
