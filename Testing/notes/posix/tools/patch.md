@@ -14,6 +14,6 @@ Theorem: `patch_correct`, `patch_undoes_diff`. Page read up to APPLICATION USAGE
 - OPEN all lines of a patch indented by the same blanks. `sed 's/^/  /' p | patch -o - a` (ours 2). small
 - DONE (launcher, not proved) `-i patchfile`: the file becomes stdin.
 - SYSTEM changing the file itself; `-o outfile`; `-b`, `-r` and reject files; `-d`; `-p`, `Index:`, names from the patch; asking on the terminal; SCCS.
-- OPEN 1.4 STDERR: a diagnostic for every error and failed hunk. A misplaced hunk is silent. small
+- DONE (launcher) STDERR: one line for a failed hunk and for a wrong option or patch. Which hunk is not said.
 - DONE status 0 / 1 (hunk does not fit) / >1.
 - PURPOSE input up to 1 MiB; C locale.

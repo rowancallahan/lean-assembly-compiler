@@ -264,7 +264,7 @@ int main(int argc, char **argv) {
     if (code1 && STATUS != 3 && ((!len && !said) || !strcmp(tool, "tee")) && !(code1 == 1 && one_of(tool, " grep cmp diff test expr false "))) {
         fprintf(stderr, "%s:", tool);
         for (int i = 1; i < argc && i < 8; i++) fprintf(stderr, " %.40s", argv[i]);
-        fprintf(stderr, ": wrong or unsupported option, operand or input\n");
+        fprintf(stderr, code1 == 1 && !strcmp(tool, "patch") ? ": a hunk does not fit, nothing is written\n" : ": wrong or unsupported option, operand or input\n");
     }
     if (!strcmp(tool, "grep") && seen['q'] && !code1) return 0;
     return err ? failed() : code1;
