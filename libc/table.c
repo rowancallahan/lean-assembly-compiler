@@ -385,6 +385,7 @@ static long mf_rename(int from_fd, const char *from, int to_fd, const char *to, 
 }
 static long do_open(int dirfd, const char *path, long flags) {
   int writing = !!(flags & 3), text; u64 first, count;
+  if (!path) return -14;      /* EFAULT, as Linux: busybox vi with no file name opens it */
   if (after(path, "/dev/null") && !path[9]) { long d = free_fd(0); if (d < 0) return d; fresh(d, SINK)->n.ino = 2; return d; }      /* nothing to read, all that is written is gone */
   if ((after(path, "/dev/urandom") && !path[12]) || (after(path, "/dev/random") && !path[11])) { long d = free_fd(0); if (d < 0) return d; fresh(d, RANDOM)->n.ino = 3; return d; }      /* no file behind them; what is written is dropped */
   if (S.mem) { long r = mf_open(dirfd, path, flags); if (r != -1000) return r; }
@@ -505,6 +506,7 @@ static long do_poll(struct waited *f, long n, long ms, long number) {      /* ms
     for (long i = 0; i < n; i++) { struct open *o = f[i].fd < 0 ? 0 : get(f[i].fd); if (!o) continue;
       if (o->kind == SOCKET) { if (!nsock++) { first = &f[i]; sock = o; } }
       if (o->kind == KEYS && (f[i].events & 1)) keys = 1; }
+    if (!nsock && !keys && !n && ms > 0 && !S.net) { say("table: no clock to wait with, call ", number); return -ENOSYS; }      /* a sleep must not end at once without a word */
     if (!nsock && !keys) { if (ms < 0 && n) { say("table: waiting for what only this program could bring, call ", number); return -EAGAIN; } return 0; }
     long slice = (nsock > 1 || (nsock && keys)) && (ms < 0 || ms > 50) ? 50 : ms;      /* more than one thing: in turns of 50 ms */
     if (nsock) { S.net(7, sock->at, first->events, slice, 0, 0, 0); if (keys && pending < 0) pending = S.key(0); }
