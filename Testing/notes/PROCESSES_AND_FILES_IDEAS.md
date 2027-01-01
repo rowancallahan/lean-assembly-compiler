@@ -9,6 +9,14 @@ Promises, for ever: (1) no piece has two owners; (2) the page tables of a proces
 **Wiped too early** is a matter of correctness, not of secrecy: the program loses its data. With the order above it cannot happen to a program that still runs, because it no longer has the piece. Killing one that lived: allowed, and said so to the one who started it.
 Deadlock: two programs that both wait for more. Simplest: never wait; "no memory" is an answer.
 
+**Fragmentation, and is a manager of virtual memory needed?** (the owner's question; they want to think about it more)
+- If all pieces have one size (say 2 MiB, which the processor can map with one entry), scattered pieces do no harm: the page tables show them to the program as one block. So a list of free pieces is enough, and giving one is a few steps: take it from the list, write one entry.
+- "Yes" to a small manager: it keeps the list and the three states, and adds entries. "No" to the large things that Linux's has: no swapping to the disk, no memory promised that is not there, no copy on write.
+- Waste: at most one piece for each program and kind of memory. Many tiny programs would want smaller pieces; two sizes then, later.
+- Wiping costs most: about 0.1 to 0.5 ms for 2 MiB (a guess, to be measured); done while the machine is idle, so that clean pieces lie ready.
+- Devices see real addresses, not the program's: a driver needs pieces side by side or the IOMMU, which maps them, too.
+- Which piece: caches and hammered memory make the place matter (DEFENSE_AND_SAFETY_DESIGN_NOTES.md, 5b), so the list knows where each piece lies.
+
 ## Memory with several owners (LONG TERM; the owner: helpful sometimes, rare, perhaps very hard. Until then one owner for each piece; read only comes first)
 - **Read only for all** (a font, a library, a file that many read): fairly safe. Nobody can change it, so nothing has to be said about who writes when.
 - **Several may write:** the hard kind. "Exactly one owner" becomes "exactly the programs on the list of this piece"; each of them was given it by one who had it (`share:`). Wiped when the last one has let go. What one writes counts as known to all on the list, also for the rule "private data never reaches a sender".
