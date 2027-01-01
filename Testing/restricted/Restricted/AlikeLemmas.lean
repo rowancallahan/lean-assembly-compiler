@@ -1,6 +1,6 @@
 /- SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only -/
-/- The lemmas that the induction over the rounds takes from SAMESTART. STATEMENTS ONLY: none of
-the three is proved. Each takes the hook classes and `NanoDoes`, as `safety` does. -/
+/- The lemmas that the induction over the rounds takes from SAMESTART. PROVED: B (`top_regs`).
+STATEMENTS ONLY: A (`FirstStart`) and C (`NextStart`). -/
 import Restricted.AlikeStatement
 import Restricted.SameStart
 open LeanRV64D LeanRV64D.Functions Sail
@@ -15,8 +15,7 @@ inductive Sys (I : Image) (v : Driver) (blocks : UInt64) (x : Mc) : Mc → Prop 
 
 /-- registers that may differ at the top of the loop: the way down sets them before they count -/
 def scratch : List Register :=
-  Proven.xregs ++ [.nextPC, .minstret, .minstret_increment, .mcause, .mtval, .mepc, .mscratch,
-    .mtvec]
+  Proven.xregs ++ [.PC, .nextPC, .minstret, .minstret_increment, .mcounteren, .mscratch, .mtvec]
 
 /-- both at the program's first instruction: all that the program can observe is equal -/
 structure Started (u : Setup) (t t' : Mc) : Prop where
@@ -42,18 +41,52 @@ def FirstStart : Prop :=
     Sys image v u.blocks x t → User t.s → Sys image v u.blocks x' t' → User t'.s →
     Started u t t'
 
-/-- B. Two programs that stopped in states that agree (`w`, `w'`, right after the trap): at the
-next top of the loop the registers agree but for `scratch`. Memory, output and disk there are
-`up_alike` and `round_alike`. -/
-def ExitRegs : Prop :=
-  ∀ (v : Driver), v.Good → ∀ u program x x' y y' (w w' : St) z z', Fits image u →
-    TwoStarts image u program x x' →
-    Reach image v u.blocks x y → User y.s → StepTo y.s w → ¬ User w →
-    Reach image v u.blocks x' y' → User y'.s → StepTo y'.s w' → ¬ User w' →
-    Agree Kernel.window (Kernel.window + winSize) w w' →
-    Sys image v u.blocks { y with s := w } z → atM z.s image.run →
-    Sys image v u.blocks { y' with s := w' } z' → atM z'.s image.run →
-    ∀ r, r ∉ scratch → z.s.regs.get? r = z'.s.regs.get? r
+/-- B, PROVED. `w`, `w'`: the two programs right after their traps, in states that agree.
+`y`, `y'`: after the way up (`InUser.way` gives `Trapped` and `up`). `z`, `z'`: at the top of the
+loop (`round_regs` gives `kept` and `status`). Then the two agree there but for `scratch`.
+Memory, output and disk there are `up_alike` and `round_alike`. -/
+theorem top_regs {u : Setup} {w w' y y' z z' : St}
+    (seen : Agree Kernel.window (Kernel.window + winSize) w w')
+    (up : ∀ r, r ∉ upWrites → y.regs.get? r = w.regs.get? r)
+    (up' : ∀ r, r ∉ upWrites → y'.regs.get? r = w'.regs.get? r)
+    (t : Trapped u y) (t' : Trapped u y')
+    (kept : ∀ r, r ∉ roundWrites → z.regs.get? r = y.regs.get? r)
+    (kept' : ∀ r, r ∉ roundWrites → z'.regs.get? r = y'.regs.get? r)
+    (status : z.regs.get? .mstatus = some 0x0000000A00000000#64)
+    (status' : z'.regs.get? .mstatus = some 0x0000000A00000000#64) :
+    ∀ r, r ∉ scratch → z.regs.get? r = z'.regs.get? r := by
+  intro r h
+  by_cases m : r = .mstatus
+  · subst m; rw [status, status']
+  have nr : r ∉ roundWrites := fun x => by
+    rcases List.mem_append.1 x with x | x
+    · exact h (List.mem_append_left _ x)
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at x
+      rcases x with c | c | c | c | c | c
+      all_goals first
+        | exact m c
+        | exact h (List.mem_append_right _ (by rw [c]; decide))
+  rw [kept r nr, kept' r nr]
+  by_cases p : r = .pmpcfg_n
+  · subst p
+    have off : ∀ y : St, Trapped u y →
+        y.regs.get? .pmpcfg_n = some (Vector.replicate 64 0#8) := fun y t => by
+      obtain ⟨a, r, zero, _⟩ := t.rep
+      rw [r.1.cfg]
+      congr 1
+      refine Vector.ext fun i hi => ?_
+      rw [Vector.getElem_replicate, ← getElem!_pos a.cfg i hi]
+      exact zero i hi
+    rw [off y t, off y' t']
+  have nu : r ∉ upWrites := fun x => by
+    rcases List.mem_append.1 x with x | x
+    · exact h (List.mem_append_left _ x)
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at x
+      rcases x with c | c | c | c | c | c | c
+      all_goals first
+        | exact p c
+        | exact h (List.mem_append_right _ (by rw [c]; decide))
+  rw [up r nu, up' r nu, seen.regs]
 
 /-- C. From the top of the loop, ready, both next starts agree. -/
 def NextStart : Prop :=

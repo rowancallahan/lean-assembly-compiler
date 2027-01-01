@@ -26,6 +26,15 @@ theorem Kept.not_x {r : Register} (k : Kept r) : r ∉ Proven.xregs :=
 theorem Kept.ne {r : Register} (k : Kept r) (q : Register) (h : q ∈ written) : r ≠ q :=
   fun e => k (e ▸ h)
 
+/-- what the way up (`up` in box.S) writes, and `mcounteren`, which the proofs do not follow -/
+def upWrites : List Register :=
+  Proven.xregs ++ [.PC, .nextPC, .minstret, .minstret_increment, .mcounteren, .mscratch,
+    .pmpcfg_n]
+
+/-- what the kernel writes between the way up and the top of the loop -/
+def roundWrites : List Register :=
+  Proven.xregs ++ [.PC, .nextPC, .minstret, .minstret_increment, .mtvec, .mstatus]
+
 @[ext] structure A where
   m : BitVec 64
   pc : BitVec 64
@@ -77,6 +86,43 @@ structure Body (u : St) (a : A) : Prop where
   rest : ∀ r, Kept r → u.regs.get? r = a.rest r
 
 def Rep (s : St) (a : A) : Prop := Body s a ∧ s.regs.get? .PC = some a.pc
+
+/-- two states described by records that differ only in what `up` changes have the same
+registers, but for those it writes -/
+theorem Rep.same_but {w z : St} {a b : A} (r : Rep w a) (q : Rep z b)
+    (e : b = { a with pc := b.pc, x := b.x, mem := b.mem, mscratch := b.mscratch, cfg := b.cfg })
+    (reg : Register) (h : reg ∉ upWrites) : z.regs.get? reg = w.regs.get? reg := by
+  by_cases k : Kept reg
+  · rw [q.1.rest reg k, r.1.rest reg k, e]
+  have m : reg ∈ written := Classical.not_not.1 k
+  have nx : reg ∉ Proven.xregs := fun x => h (List.mem_append_left _ x)
+  have nu : reg ∉ [Register.PC, .nextPC, .minstret, .minstret_increment, .mcounteren, .mscratch,
+      .pmpcfg_n] := fun x => h (List.mem_append_right _ x)
+  rcases List.mem_append.1 m with x | m
+  · exact absurd x nx
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at m nu
+  have hm : b.m = a.m := by rw [e]
+  rcases m with c | c | c | c | c | c | c | c | c | c | c | c | c | c | c | c | c | c | c | c | c |
+    c | c | c | c <;> subst c <;> first
+    | (simp at nu; done)
+    | (rw [q.1.mach.mstatus, r.1.mach.mstatus, hm])
+    | (rw [q.1.mtvec, r.1.mtvec, e])
+    | (rw [q.1.medeleg, r.1.medeleg, e])
+    | (rw [q.1.mideleg, r.1.mideleg, e])
+    | (rw [q.1.satp, r.1.satp, e])
+    | (rw [q.1.senvcfg, r.1.senvcfg, e])
+    | (rw [q.1.mepc, r.1.mepc, e])
+    | (rw [q.1.mcause, r.1.mcause, e])
+    | (rw [q.1.mtval, r.1.mtval, e])
+    | (rw [q.1.mtime, r.1.mtime, e])
+    | (rw [q.1.mtimecmp, r.1.mtimecmp, e])
+    | (rw [q.1.mip, r.1.mip, e])
+    | (rw [q.1.mie, r.1.mie, e])
+    | (rw [q.1.pa, r.1.pa, e])
+    | (rw [q.1.tlb, r.1.tlb, e])
+    | (rw [q.1.mach.priv, r.1.mach.priv])
+    | (rw [q.1.mach.hart, r.1.mach.hart])
+    | (rw [q.1.mach.elp, r.1.mach.elp])
 
 def upd (x : Fin 32 → BitVec 64) (i : Fin 32) (v : BitVec 64) : Fin 32 → BitVec 64 :=
   fun j => if j = i ∧ j ≠ 0 then v else x j
