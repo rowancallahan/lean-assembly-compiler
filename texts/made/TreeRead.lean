@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import P
 import Nano.Expr.Chk
+import TextReads
 /-! The tree of the text in `$TEXT`, as a constant, `Made.bodies`, and that it is the one nano's reference reader gives: `Made.tree : pOf Made.src = some Made.bodies`. The reader's stages are run by the kernel, by the proof tool's own `TextCheck`. -/
 set_option autoImplicit false
 open Lean Meta Elab Command in
@@ -9,7 +10,19 @@ run_cmd liftTermElabM do
   let bytes := (← IO.FS.readBinFile f).toList
   let thm (n : Name) (t p : Expr) : MetaM Unit := addDecl (.thmDecl { name := n, levelParams := [], type := t, value := p })
   TextCheck.addSrc `Made bytes
-  let r ← TextCheck.check `Made bytes (mkConst `Txt.nano.table) thm
+  -- the stage `desugars` is one theorem for 18 passes, too much for a long text (15 GB): pass by pass, as `text_is_read` (code/TextReads.lean) does
+  let r ← TextCheck.check `Made bytes (mkConst `Txt.nano.table) fun name t p => do
+    if name != `Made.desugars then thm name t p else
+    let some (_, l, r) := t.eq? | throwError "desugars: {t}"
+    let some w := ExprSpec.lexN bytes | throwError "lex"
+    let mut x := w; let mut xE := l.appArg!; let mut hs : Array Expr := #[]; let mut xs := #[xE]
+    thm `Made.begins (← mkEq (mkApp (mkConst ``DsSpec.first) xE) (mkConst ``Bool.true)) (← mkEqRefl (mkConst ``Bool.true)); hs := hs.push (mkConst `Made.begins)
+    for (s, fE, f) in TextReads.passes do
+      let some y := f x | throwError "{s} refuses the text"
+      let yE ← if s == "byts" then pure r.appArg! else do TextCheck.addD (`Made ++ .mkSimple s!"after_{s}") (toTypeExpr (List UInt64)) (toExpr y); pure (mkConst (`Made ++ .mkSimple s!"after_{s}"))
+      let e ← mkEq (fE.beta #[xE]) (← mkAppM ``some #[yE])
+      thm (`Made ++ .mkSimple s!"pass_{s}") e (← mkEqRefl e.appArg!); hs := hs.push (mkConst (`Made ++ .mkSimple s!"pass_{s}")); x := y; xE := yE; xs := xs.push yE
+    thm name t (mkAppN (mkConst ``TextReads.ds_of) (xs ++ hs))
   -- the arguments of `reads_of`: .. 7 the lexer's words, 13 the emitter
   let a := r.getAppArgs
   thm `Made.lexed (← inferType a[7]!) a[7]!

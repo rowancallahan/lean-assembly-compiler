@@ -73,7 +73,12 @@ The loops of the width pass (`g52`), the generator (`g39`) and the translator (`
 
 (3 side by side, `show` 2, on 4 cores; `show` with the default `STEP=25` has a piece of 8 GB.)
 
-`sys` (26727 bytes, 90091 of code) is not done and was not tried this way. By its size, the states of the generator and of the translator would not fit: the generator would need a tree form, and `e122` a lemma that it uses only the length of its output, so that the output need not be in its state. Also `TreeRead.lean` would need the passes of `code/TextReads.lean`.
+`sys` (26727 bytes, 90091 of code) is **not done**. Measured on it:
+
+* the reading of the text passes (`TreeRead`, pass by pass: 307 s, 6.6 GB);
+* the generator takes 4825 steps and its output has 11856 entries; 10 steps on nano's lists need 6.9 GB, so the pieces of section 4 do not work;
+* it needs the generator over trees. `gen_sparse_gen.py NANO OUT` writes that copy (39 functions), with a proof for each that it is the same function; **the proofs do not all check yet**: `g28`, `g35`, `g36` fail (kernel out of memory, or the tactic does not finish the goal), and functions that call them. `sys_wip.patch` is the wiring into `tree.sh` that goes with it; untested.
+* the translator's pieces were not tried on `sys`.
 
 Sections 2 and 3 are from before the cut.
 
