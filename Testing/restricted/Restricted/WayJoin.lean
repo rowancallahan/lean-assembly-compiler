@@ -114,6 +114,8 @@ theorem prog_word (m : Bytes) (P : BitVec 64) (x : Fin 32 → BitVec 64) (mepc m
 
 /-- What the state holds that `down` leaves, for whoever wants to run the program from it. -/
 structure Entered (t : St) (a : A) (B : Nat) (P lo hi pc0 : BitVec 64) : Prop where
+  /-- the registers that the way down writes, each a formula of what was there -/
+  written : Written t a pc0
   /-- the registers that the system never writes are as they were before the way down -/
   rest : ∀ r, Kept r → t.regs.get? r = a.rest r
   priv : t.regs.get? .cur_privilege = some .User
@@ -234,10 +236,10 @@ theorem box_trip_via [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s
             a'.mem = saveProg w.mem P (xval w.regs) mepc cause mtval ∧ a'.x 10 = cause) ∧
           (∀ r, r ∉ upWrites → z.regs.get? r = w.regs.get? r) := by
   obtain ⟨t, sv, down, box, pc, regs, tvec, medeleg, mideleg, scratch, satp, senv, cmp, mem,
-    ⟨mt, mstat, sxlt, fs, vs, mtk⟩, here, ⟨mci, mic, pmar⟩, cfg, pa, menv, msec, misa, htif, ⟨ip, hip, mtip⟩, ⟨mi, hmi, mtie⟩, hart, elpt, hcau, hkept⟩ :=
+    ⟨mt, mstat, sxlt, fs, vs, mtk⟩, here, ⟨mci, mic, pmar⟩, cfg, pa, menv, msec, misa, htif, ⟨ip, hip, mtip⟩, ⟨mi, hmi, mtie⟩, hart, elpt, hcau, hkept, hwritten⟩ :=
     down_via m
   have entered : Entered t a B P lo hi pc0 :=
-    { rest := hkept, priv := box.user, hart := hart, misa := misa,
+    { written := hwritten, rest := hkept, priv := box.user, hart := hart, misa := misa,
       mstatus := ⟨mt, mstat, box.noMPRV mt mstat, sxlt, fs, vs⟩, mideleg := mideleg,
       medeleg := medeleg, mip := ⟨ip, hip, mtip⟩, mie := ⟨mi, hmi, mtie⟩, here := here,
       mcountinhibit := mci, minstretcfg := mic, elp := elpt,

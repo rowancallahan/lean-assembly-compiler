@@ -586,8 +586,10 @@ theorem down_switch {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) 
     (code : CodeAt a.mem B) (hp0 : a.pc = BitVec.ofNat 64 (B + 4 * 33))
     (g : Gate b e a.cfg a.pa)
     (apart : B + 4 * boxCode.length ≤ 4 * b.toNat ∨ 4 * e.toNat ≤ B) :
-    ∃ s' sv ms mi, (_get_SEnvcfg_SSE sv = 0#1 ∧ _get_SEnvcfg_LPE sv = 0#1) ∧ Zeroed a.m ms ∧
-    (_get_Minterrupts_MTI mi = 1#1 ∧ (a.mie = 0#64 → mi = 128#64)) ∧ Via B 6 s s' ∧ Rep s' { a with pc := BitVec.ofNat 64 (B + 4 * 39), x := upd (a.x) (5#5).toFin (128#64), satp := 0#64, senvcfg := sv, m := ms, mie := mi } := by
+    ∃ s' sv ms mi, (_get_SEnvcfg_SSE sv = 0#1 ∧ _get_SEnvcfg_LPE sv = 0#1 ∧
+      sv = a.senvcfg &&& senvKeep) ∧ Zeroed a.m ms ∧
+    (_get_Minterrupts_MTI mi = 1#1 ∧ (a.mie = 0#64 → mi = 128#64) ∧
+      mi = (a.mie &&& mieKeep) ||| 128#64) ∧ Via B 6 s s' ∧ Rep s' { a with pc := BitVec.ofNat 64 (B + 4 * 39), x := upd (a.x) (5#5).toFin (128#64), satp := 0#64, senvcfg := sv, m := ms, mie := mi } := by
   obtain ⟨A0, e0, r0⟩ := name r0
   have n0 : A0 = { a with pc := BitVec.ofNat 64 (B + 4 * 33) } := by
     rw [e0, ← hp0]
@@ -654,6 +656,7 @@ theorem down_switch {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) 
     try rfl
   rw [n2] at qm
   rw [n5] at qi
+  rw [n0] at qs
   exact ⟨s6, sv, ms, mi, qs, qm, qi, (.cons (inBox_of r0 (by first | exact hp0 | (rw [e0]; exact hp0)) (k := 33) (by decide)) t1 (.cons (inBox_of r1 (by rw [n1]) (k := 34) (by decide)) t2 (.cons (inBox_of r2 (by rw [n2]) (k := 35) (by decide)) t3 (.cons (inBox_of r3 (by rw [n3]) (k := 36) (by decide)) t4 (.cons (inBox_of r4 (by rw [n4]) (k := 37) (by decide)) t5 (.cons (inBox_of r5 (by rw [n5]) (k := 38) (by decide)) t6 (.nil _))))))), rep_congr r6 n6⟩
 
 theorem down_timer {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (base : Base B)
@@ -661,7 +664,9 @@ theorem down_timer {s : St} {a : A} {B : Nat} {b e : BitVec 64} (r0 : Rep s a) (
     (g : Gate b e a.cfg a.pa)
     (apart : B + 4 * boxCode.length ≤ 4 * b.toNat ∨ 4 * e.toNat ≤ B)
     (away : (4 * e.toNat ≤ 0x2000000 ∨ 0x200C000 ≤ 4 * b.toNat)) :
-    ∃ s' ip, _get_Minterrupts_MTI ip = bool_to_bit (zopz0zIzJ_u (a.mtime + a.x 13) a.mtime) ∧
+    ∃ s' ip, (_get_Minterrupts_MTI ip = bool_to_bit (zopz0zIzJ_u (a.mtime + a.x 13) a.mtime) ∧
+      ip = Sail.BitVec.updateSubrange a.mip 7 7
+        (bool_to_bit (zopz0zIzJ_u (a.mtime + a.x 13) a.mtime))) ∧
     Via B 5 s s' ∧ Rep s' { a with pc := BitVec.ofNat 64 (B + 4 * 44), x := upd (upd (upd (upd (a.x) (5#5).toFin (0x200C000#64)) (6#5).toFin (a.mtime)) (6#5).toFin (a.mtime + a.x 13)) (5#5).toFin (0x2004000#64), mtimecmp := a.mtime + a.x 13, mip := ip } := by
   obtain ⟨A0, e0, r0⟩ := name r0
   have n0 : A0 = { a with pc := BitVec.ofNat 64 (B + 4 * 39) } := by
