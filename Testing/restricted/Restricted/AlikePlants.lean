@@ -80,4 +80,81 @@ theorem savesHidden_refused : ¬ LearnsNothing image savesHidden := by
   have b := e.2.saved 80 (by omega)
   simp [start, zeros, other, Std.ExtHashMap.getElem?_insert] at b
 
+/- `ends` and `both` are each needed. The two systems below take one step from reset and then
+stop. They print nothing, so `printed` holds of them. -/
+
+theorem out_same (sys : Mc → Mc → Prop) (keeps : ∀ y z, sys y z → z.out = y.out) {x y : Mc}
+    {l : List (Option Tick)} (r : Ran sys x l y) : y.out = x.out := by
+  induction r with
+  | here => rfl
+  | instr _ _ _ _ ih => exact ih
+  | wait _ _ _ ih => exact ih
+  | time _ _ _ ih => exact ih
+  | system _ _ st ih => exact (keeps _ _ st).trans ih
+
+def goTo (y : Mc) (a : BitVec 64) : Mc := { y with s := { y.s with regs := y.s.regs.insert .PC a } }
+
+/-- ends the run a round earlier if the hidden byte is not 0 -/
+def endsEarlier (_ : Driver) (_ : UInt64) (y z : Mc) : Prop :=
+  pc y.s = some image.start ∧ z = goTo y (if (y.disk 100)[0] = 0 then image.run else image.stop)
+
+/-- gets to the loop only if the hidden byte is 0, and else does nothing -/
+def onlyOne (_ : Driver) (_ : UInt64) (y z : Mc) : Prop :=
+  pc y.s = some image.start ∧ (y.disk 100)[0] = 0 ∧ z = goTo y image.run
+
+theorem at_goTo (d : Disk) (a : BitVec 64) : atM (goTo (start d) a).s a := by
+  have m := (boot_rep (List.replicate winSize 0)).1.mach.priv
+  constructor
+  · simp [goTo, pc, Std.ExtDHashMap.get?_insert]
+  · simp [goTo, Std.ExtDHashMap.get?_insert]
+    exact m
+
+theorem at_reset (d : Disk) : pc (start d).s = some image.start :=
+  (boot_witness (List.replicate winSize 0) List.length_replicate).2.at_start
+
+theorem endsEarlier_prints_nothing (v : Driver) (b : UInt64) (x y : Mc) (l : List (Option Tick))
+    (r : Ran (endsEarlier v b) x l y) : y.out = x.out :=
+  out_same _ (fun _ _ h => by rw [h.2]; rfl) r
+
+theorem endsEarlier_refused : ¬ LearnsNothing image endsEarlier := by
+  intro h
+  obtain ⟨v, good⟩ := driver_meetable
+  obtain ⟨fit, two, _⟩ := two_starts
+  have run : ∀ d, Ran (endsEarlier v kernelSetup.blocks) (start d) [] _ :=
+    fun d => .system .here (start_machine d) ⟨at_reset d, rfl⟩
+  have a : atM (goTo (start zeros) (if (zeros 100)[0] = 0 then image.run else image.stop)).s
+      (Place.run.addr image) := by
+    rw [if_pos (by simp [zeros])]; exact at_goTo _ _
+  have b : atM (goTo (start other) (if (other 100)[0] = 0 then image.run else image.stop)).s
+      (Place.stop.addr image) := by
+    rw [if_neg (by simp [other])]; exact at_goTo _ _
+  have e := h.ends v good _ _ _ _ _ _ _ .run .stop fit two (run zeros) (run other) a b
+  cases e.1
+
+theorem onlyOne_prints_nothing (v : Driver) (b : UInt64) (x y : Mc) (l : List (Option Tick))
+    (r : Ran (onlyOne v b) x l y) : y.out = x.out :=
+  out_same _ (fun _ _ h => by rw [h.2.2]; rfl) r
+
+theorem onlyOne_refused : ¬ LearnsNothing image onlyOne := by
+  intro h
+  obtain ⟨v, good⟩ := driver_meetable
+  obtain ⟨fit, two, _⟩ := two_starts
+  have run : Ran (onlyOne v kernelSetup.blocks) (start zeros) [] (goTo (start zeros) image.run) :=
+    .system .here (start_machine zeros) ⟨at_reset zeros, by simp [start, zeros], rfl⟩
+  obtain ⟨y, r, at_⟩ := h.both v good _ _ _ _ _ _ .run fit two run (at_goTo _ _)
+  have stuck : ∀ l y, Ran (onlyOne v kernelSetup.blocks) (start other) l y → y = start other := by
+    intro l y r
+    induction r with
+    | here => rfl
+    | instr _ u _ _ ih => rw [ih] at u; exact absurd u (start_machine other)
+    | wait _ u _ ih => rw [ih] at u; exact absurd u (start_machine other)
+    | time _ _ u ih => rw [ih] at u; exact absurd u (start_machine other)
+    | system _ _ st ih =>
+      rw [ih] at st
+      have n := st.2.1
+      simp [start, other] at n
+  rw [stuck _ _ r] at at_
+  have e := Option.some.inj ((at_reset other).symm.trans at_.1)
+  exact absurd e (by decide +kernel)
+
 end Restricted.Kernel

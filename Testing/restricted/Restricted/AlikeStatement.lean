@@ -21,7 +21,8 @@ Then:
 
 NOT COVERED: how long anything takes. The log counts the program's instructions, not ours; in the
 model the clock stands still while our code runs. A system whose number of own instructions
-depends on a hidden block passes. Also not covered: what a real hart keeps outside the model
+depends on a hidden block passes. What the program can measure of time goes into the log, so a
+system that is slower for some secrets is NOT caught. Also not covered: what a real hart keeps outside the model
 (caches, the LR/SC reservation). -/
 import Restricted.AlikeTime
 import Restricted.KernelSafe
