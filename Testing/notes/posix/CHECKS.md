@@ -8,16 +8,16 @@ status or stdout; all are below, sorted by cause. The sorting is by hand-written
 other group borders line by line. The real tool is not the standard: where they differ, POSIX decides.
 
 Not compared: asa (no real one here); long inputs; locales; signals; stderr wording. `ours is silent` is not in every line:
-**almost every refusal of ours writes nothing to stderr**, which is counted once here and not per case.
+**almost every refusal of ours writes nothing to stderr** (XCU 1.4 requires a message, **R**), which is counted once here and not per case.
 
-## What the differences show (R = read in POSIX.1-2017, M = memory)
+## What the differences show (R = read in POSIX.1-2024, M = memory)
 1. **Unreadable stdin gives status 0 and an empty result** (`wc < dir`, `sort <&-`). `cli_x86.c`: `if (STDIN) n += fread(..)` never
    looks at `ferror(stdin)`; files are checked. The worst find: a wrong answer that says "success".
-2. **One bad file ends everything** (launcher `die`): POSIX tools report it and go on with the rest (**M**, XCU 1.4 defaults).
+2. **One bad file ends everything** (launcher `die`): POSIX tools report it and go on with the rest (**R**, XCU 1.4).
    `grep -q` must exit 0 once a line is selected, whatever else fails (**R**, grep page).
-3. **Silently wrong output:** `paste - -` (**R**: lines are taken in turn), `join -v 1 -v 2` (**M**), `tr ab '[c*]'` (**R**),
+3. **Silently wrong output:** `paste - -` (**R**: lines are taken in turn), `join -v 1 -v 2` (**M**: the page has `[-a n|-v n]` once; for `-a` both are allowed, **R**), `tr ab '[c*]'` (**R**),
    `od -t x2 -t c` (**R**: `-t` may be repeated).
-4. **`--`** is not taken by `basename`, `dirname`, `expr`, `cksum`, `asa` (**M**, XBD 12.2 guideline 10). `echo` must NOT take it (**R**).
+4. **`--`** is not taken by `basename`, `dirname`, `expr`, `cksum`, `asa` (**R**, XCU 1.4 and XBD 12.2 guideline 10). `echo` must NOT take it (**R**).
 5. `printf '%d' x`: we print nothing. POSIX: message, go on, write what there is, exit >0 (**R**).
 6. `pathchk a` exits 1 (without `-p` we cannot look at the file system).
 7. `true >&-` exits 2 (the launcher's `fclose` fails although nothing was to be written).
