@@ -99,7 +99,8 @@ def Rep (s : St) (a : A) : Prop := Body s a ∧ s.regs.get? .PC = some a.pc
 /-- two states described by records that differ only in what `up` changes have the same
 registers, but for those it writes -/
 theorem Rep.same_but {w z : St} {a b : A} (r : Rep w a) (q : Rep z b)
-    (e : b = { a with pc := b.pc, x := b.x, mem := b.mem, mscratch := b.mscratch, cfg := b.cfg })
+    (e : b = { a with
+      pc := b.pc, x := b.x, mem := b.mem, mscratch := b.mscratch, cfg := b.cfg, minstret := b.minstret })
     (reg : Register) (h : reg ∉ upWrites) : z.regs.get? reg = w.regs.get? reg := by
   by_cases k : Kept reg
   · rw [q.1.rest reg k, r.1.rest reg k, e]
