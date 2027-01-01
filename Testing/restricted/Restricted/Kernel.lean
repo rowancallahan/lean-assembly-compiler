@@ -23,6 +23,8 @@ def window : Nat := 0x80400000
 def winSize : Nat := 0x10000
 def pc (s : St) : Option (BitVec 64) := s.regs.get? .PC
 def reg (s : St) (j : Fin 32) : BitVec 64 := Proven.xval s.regs j
+/-- OUR code is at `a`: in Machine mode. The program may jump to any address; then it is not. -/
+def atM (s : St) (a : BitVec 64) : Prop := pc s = some a ∧ s.regs.get? .cur_privilege = some .Machine
 def Holds (s : St) (a : Nat) (l : List UInt8) : Prop :=
   ∀ (i : Nat) (h : i < l.length), s.mem[a + i]? = some (l[i]).toBitVec
 def SameOutside (s s' : St) (areas : List (Nat × Nat)) : Prop :=
@@ -87,12 +89,13 @@ structure PutDoes (x y : Mc) : Prop where
 /-- one step of the whole machine -/
 inductive Step (I : Image) (v : Driver) (blocks : UInt64) : Mc → Mc → Prop where
   | cpu (x : Mc) (s' : St) (h : StepTo x.s s')
-      (not_driver : ∀ d ∈ [I.blkInit, I.blkIo, I.putn], pc x.s ≠ some d) :
-      Step I v blocks x { x with s := s', round := if pc x.s = some I.run then x.round + 1
-                                          else x.round }
-  | init (x y : Mc) (at_ : pc x.s = some I.blkInit) (h : InitDoes I blocks x y) : Step I v blocks x y
-  | io (x y : Mc) (at_ : pc x.s = some I.blkIo) (h : IoDoes I v blocks x y) : Step I v blocks x y
-  | put (x y : Mc) (at_ : pc x.s = some I.putn) (h : PutDoes x y) : Step I v blocks x y
+      (not_driver : ∀ d ∈ [I.blkInit, I.blkIo, I.putn], ¬ atM x.s d)
+      (round : Nat) (counts : atM x.s I.run → round = x.round + 1)
+      (keeps : ¬ atM x.s I.run → round = x.round) :
+      Step I v blocks x { x with s := s', round := round }
+  | init (x y : Mc) (at_ : atM x.s I.blkInit) (h : InitDoes I blocks x y) : Step I v blocks x y
+  | io (x y : Mc) (at_ : atM x.s I.blkIo) (h : IoDoes I v blocks x y) : Step I v blocks x y
+  | put (x y : Mc) (at_ : atM x.s I.putn) (h : PutDoes x y) : Step I v blocks x y
 
 inductive Reach (I : Image) (v : Driver) (blocks : UInt64) (x : Mc) : Mc → Prop where
   | here : Reach I v blocks x x
@@ -145,7 +148,7 @@ structure Claim [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] (I : Im
     Boot I u program x → Reach I v u.blocks x y → ∀ b, ¬ may u.write b → y.disk b = x.disk b
   /-- our own code never gives up -/
   no_panic : ∀ (v : Driver), v.Good → ∀ u program x y, Fits u → NanoDoes I →
-    Boot I u program x → Reach I v u.blocks x y → pc y.s ≠ some I.panic
+    Boot I u program x → Reach I v u.blocks x y → ¬ atM y.s I.panic
   /-- the claims above are not about nothing: there is a start -/
   boot_meetable : ∃ u program x, Fits u ∧ Boot I u program x
   /-- it is the abstract box: every arrival at the top of the loop (`run`), and the arrival at
@@ -156,8 +159,8 @@ structure Claim [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] (I : Im
     (∀ g, (a g).Good) ∧
     ∀ (v : Driver), v.Good → ∀ u program x y (ended : Bool), Fits u → NanoDoes I →
     Boot I u program x → Reach I v u.blocks x y →
-    (ended = false ∧ pc y.s = some I.run) ∨
-      (ended = true ∧ (pc y.s = some I.stop ∨ pc y.s = some I.killed)) →
+    (ended = false ∧ atM y.s I.run) ∨
+      (ended = true ∧ (atM y.s I.stop ∨ atM y.s I.killed)) →
     ∃ sys : Nat → St, ∀ regs : List UInt64, regs.length = 50 →
       Holds y.s I.P.toNat (words regs) →
       ∃ memory, memory.length = winSize ∧ Holds y.s window memory ∧

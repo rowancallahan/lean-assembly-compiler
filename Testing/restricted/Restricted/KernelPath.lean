@@ -39,16 +39,17 @@ theorem try_step_any (s : St) (m : BitVec 64) (h : Mach s m) (n : Nat) (w : Bool
 /-- so from such a state, not at a driver, there is only one next state -/
 theorem only_next {I v blocks} {x y : Mc} {t : St} {b : Bool} (own : Own x.s)
     (st : try_step 0 false x.s = .ok b t)
-    (not_driver : ∀ d ∈ [I.blkInit, I.blkIo, I.putn], pc x.s ≠ some d)
+    (not_driver : ∀ d ∈ [I.blkInit, I.blkIo, I.putn], ¬ atM x.s d)
     (h : Step I v blocks x y) :
-    y = { x with s := t, round := if pc x.s = some I.run then x.round + 1 else x.round } := by
+    ∃ round, y = { x with s := t, round := round } ∧ (atM x.s I.run → round = x.round + 1) ∧
+      (¬ atM x.s I.run → round = x.round) := by
   cases h with
-  | cpu s' h' _ =>
+  | cpu s' h' _ round counts keeps =>
     obtain ⟨m, mh⟩ := own.mach
     obtain ⟨n, w, b', e⟩ := h'
     rw [try_step_any x.s m mh n w, st] at e
     cases e
-    rfl
+    exact ⟨round, rfl, counts, keeps⟩
   | init _ at_ _ => exact absurd at_ (not_driver _ (by simp))
   | io _ at_ _ => exact absurd at_ (not_driver _ (by simp))
   | put _ at_ _ => exact absurd at_ (not_driver _ (by simp))
