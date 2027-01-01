@@ -5,9 +5,9 @@ Theorem: `sed_correct`. Page read up to APPLICATION USAGE; XBD 9 NOT read. `unpr
 - DONE `d p q =`; `s` with any delimiter, `&`, `\1`..`\9`, newline in the new text, flags `g p n`.
 - OPEN `{ }`. `sed '/a/{p;p}'`. middle
 - OPEN `a i c`. `sed 'a\<newline>x'`. middle
-- OPEN `h H g G x`. `sed 'h;G'`. small
+- DONE `h H g G x`; `#` comments; `#n` on the first line of the first script. `sed_correct`
 - OPEN `n N P D`. `sed 'N;P;D'`. middle
-- OPEN `: b t`, `#` comments and `#n`. `sed ':a;b'`. middle
+- OPEN `: b t`. `sed ':a;b'`. middle
 - OPEN `y/a/b/`. small
 - OPEN `l`. small
 - OPEN `s` flag `i`. `sed s/A/x/i`. small
