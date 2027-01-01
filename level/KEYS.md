@@ -21,6 +21,8 @@ The two rights are two bits in one of our free cells, which `clean` makes 0 befo
 ## Who ends it
 Ctrl+C, at each look: it is never given to the program. And the time: 10 seconds **from the last wait on**, not from the first request. Else `vi` would end after 10 seconds. So with `keys:` a program may live for ever, until Ctrl+C. Without `keys:` nothing changes. **This is for the owner to decide.**
 
+**Does a loop of waits of 0 ms keep Ctrl+C away?** It must not. Every request 6 looks at the firmware's keys first, also if a key is kept already or the wait is 0 ms; and a program that does not ask is looked after every 50 ms, as today. One trap: the time begins anew at each wait, and so does the 50 ms count; so the look must lie in the wait itself, before the answer. Each look takes all waiting keys, at most 16, because Ctrl+C may stand behind others. So it ends the command at the next look: at most about 50 ms later, and one look more for each 16 keys before it.
+
 ## What the program can never draw on
 * **Row 0**: the system's line, with the rights and the name as typed.
 * **The last row**: a letter in its last column makes the firmware move the whole picture up, row 0 with it. So the rectangle is all but two rows.
@@ -32,15 +34,17 @@ Ctrl+C, at each look: it is never given to the program. And the time: 10 seconds
 |---|---|
 | `never` | as it stands: no record 18 or 19 touches a disk |
 | `typed` | new: a key gets into the memory of a program only as the answer to request 6, and only if `keys:` was typed; each order to draw lies in the rectangle, has letters 32 to 126 only, and comes only if `screen:` was typed |
-| `blind` | the words stay. The keys are an answer of the firmware, and two machines in the same state get the same answer already (`same`). The new records must go through its proof |
+| `blind` | the words stay. The keys are an answer of the firmware, and two machines in the same state get the same answer already (`same`). The new records must go through its proof. Of the time the **answer** says only "a key" or "the time has passed", never how long it took |
 | `serves` | two lines more: a wait is answered with a key that the firmware has reported, or with 0 after that many steps; a picture is ordered as asked. `Counted`: behind a wait the time begins anew |
 | `stands` | as it stands |
+
+**What may not be promised of the time:** that a program does not learn when a key came. It can ask for short waits one after the other and count the answers: about 50 ms exact. And it can count its own loops between two interrupts (SANDBOX.md, "Time"), which is finer. `blind` says that what it learns depends on no block that it may not read; it says nothing about how long things take.
 
 **Said of the screen is only what we order from the firmware**, not what one sees: our model has no screen. That the firmware then changes only these cells is believed.
 **Assumed in addition**, for the owner to read before it is written: what the firmware does at Stall, at setting the cursor, at clearing, and how many rows and columns it says. They go into the line `gate` of `Believed`. What is not said: that 50 ms are 50 ms, and that a key was really pressed by a person.
 
 ## Planted, each to be refused
-1. a key handed over without `keys:` 2. a key that the firmware has not reported 3. Ctrl+C handed over 4. a wait that never ends 5. a picture over row 0 6. one letter too many at the right edge 7. a byte 10 or 27 among the letters 8. print still allowed with `screen:` 9. a child that has its parent's keys.
+1. a key handed over without `keys:` 2. a key that the firmware has not reported 3. Ctrl+C handed over 4. a wait that never ends 5. a picture over row 0 6. one letter too many at the right edge 7. a byte 10 or 27 among the letters 8. print still allowed with `screen:` 9. a child that has its parent's keys 10. one that looks for Ctrl+C only when a wait has passed, so that a loop of waits of 0 ms keeps it away 11. one that hands over a kept key without looking first.
 
 ## Where this is not what VI.md says
 `show` has one colour for each request, not one for each letter; a byte without a letter is refused, not drawn as `?`; two rows are kept back, not one; the time begins anew at each wait, it does not stop while waiting. (To subtract the waiting we would need the clock inside of a wait. Counting the steps instead is a little wrong each time, and `vi` would end after some minutes.)
@@ -61,4 +65,4 @@ My own hours, guessed from what earlier pieces took (the clock in `serves` and t
 | 5. pins, documents, full run with faults (2 hours of machine time) | 2 to 3 |
 | together | **10 to 13** |
 
-It can be cut: **keys and waiting alone** (without the screen) are about two thirds. Steps 1 and 2 can begin as soon as the sentences stand; spec/Sandbox.lean and `Believed` are changed only after the owner has read them word for word.
+It is done in two steps: **keys and waiting first**, about two thirds, each with its own full run; then the screen. Steps 1 and 2 can begin as soon as the sentences stand; spec/Sandbox.lean and `Believed` are changed only after the owner has read them word for word.
