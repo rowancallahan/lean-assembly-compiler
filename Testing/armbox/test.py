@@ -158,10 +158,9 @@ BUSY = """
 2:  .ascii "abcdefg\\n"
 """
 QUICK = "SAY(2f, 8); END(3)\n2:  .ascii \"abcdefg\\n\""
-TICKS = sorted({1, 2, 5} | {int(10 * 1.25 ** i) for i in range(52)})      # 10 .. about 900000 ticks
+TICKS = sorted({1, 2, 5} | {int(10 * 1.25 ** i) for i in range(66)})      # 10 .. about 20 million ticks
 
 def sweep(src, w, dec, name, source, ticks, ends):
-    open(f"{w}/{name}.S", "w").write(HEAD + source + TAIL)
     sh(f"{HERE}/build.sh", src, f"{w}/{name}{ticks}.elf", dec, f"{w}/{name}.S@{ticks}", f"{HERE}/guest.S")
     status, out, disk = boot(src, w, f"{w}/{name}{ticks}.elf", f"{name}{ticks}")
     assert status == 0, f"{name} at {ticks}: QEMU status {status}, output {out!r}"
@@ -192,6 +191,8 @@ def main():
                     ex.shutdown(cancel_futures=True)
                     raise f.exception()
         if not only or "timer_sweep" in only:
+            for name, source in [("busy", BUSY), ("quick", QUICK)]:
+                open(f"{w}/{name}.S", "w").write(HEAD + source + TAIL)
             with cf.ThreadPoolExecutor(os.cpu_count()) as ex:
                 busy = [f.result() for f in [ex.submit(sweep, src, w, dec, "busy", BUSY, n, ("timer",)) for n in TICKS]]
                 quick = [f.result() for f in [ex.submit(sweep, src, w, dec, "quick", QUICK, n, ("exit", "timer")) for n in TICKS]]

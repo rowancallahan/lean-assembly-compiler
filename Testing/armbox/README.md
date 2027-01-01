@@ -7,7 +7,7 @@ Kernel in EL1, programs in EL0, one processor, QEMU `virt`. The decision is
 
     apt-get install qemu-system-arm qemu-user-static gcc-aarch64-linux-gnu      # no Lean needed
     ./run.sh            the ordinary program
-    ./test.py           117 programs, each followed by the ordinary one; the timer at 55 moments of two more;
+    ./test.py           117 programs, each followed by the ordinary one; the timer at 69 moments of two more;
                         the page tables of the built image (CPU=cortex-a53 too)
     ./planted.py        18 mistakes put into the adapter; each must make a test fail
     ./check_tables.py SYSTEM.elf     every entry of the three tables against the list of what is meant
@@ -89,7 +89,7 @@ window. The other state bits that EL0 can set (SSBS, DIT, TCO) start at 0 with t
   once with a build of `e71` itself (same bytes). No certificate for this program yet.
 
 ## The timer
-The limit of one program is swept from 1 tick of the counter to about 900,000 while it prints and
+The limit of one program is swept from 1 tick of the counter to about 20 million while it prints and
 reads and writes blocks, and while it exits at once. Wherever the timer fires: lines come out whole or
 not at all, blocks are old or new, and the next program runs rightly. The test asserts that the sweep
 reached different moments. QEMU takes interrupts between blocks of translated code, not at every
