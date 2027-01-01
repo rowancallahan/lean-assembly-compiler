@@ -1,12 +1,14 @@
 /- SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only -/
-/- `NanoDoes image` AS WRITTEN IS FALSE. Its premises do not say that the register `pmpaddr_n`
-exists; the model reads it on every fetch. So `Safety image` assumes a false thing and says nothing. -/
+/- A wrong version of `NanoDoes`, refused. Up to commit 47489fd the premises did not say that the
+register `pmpaddr_n` exists. The model reads it on every fetch, so that version is false for the
+image, and what assumed it said nothing. -/
 import Restricted.KernelBoot
 
 set_option maxRecDepth 1000000
 
 namespace Link
 open LeanRV64D LeanRV64D.Functions Sail Box Restricted Restricted.Kernel
+open Restricted.Kernel (pc reg)
 
 theorem pmp_absent (s : St) (a : BitVec 64) (w : Nat) (acc : MemoryAccessType mem_payload)
     {c : _} (hc : s.regs.get? .pmpcfg_n = some c) (hn : s.regs.get? .pmpaddr_n = none) :
@@ -102,8 +104,28 @@ theorem mach_bad (program : List UInt8) : Mach (bad program) 0x0000000A00000000#
   have := h.xs r hr
   simp [bad, badRegs, Std.ExtDHashMap.contains_insert, Std.ExtDHashMap.contains_erase, Ne.symm ne, this]
 
-/-- THE ASSUMPTION `NanoDoes`, on which `Safety` and `one_round` rest, is FALSE for the image. -/
-theorem not_nanoDoes : ¬ NanoDoes image := by
+/-- the assumption as it was until 47489fd -/
+def NanoDoesNoPmpaddr (I : Image) : Prop :=
+  ∀ (s : St) (u : Setup) (p : List UInt64), p.length = 50 →
+    u.read.length + u.write.length ≤ 128 → Mach s 0x0000000A00000000#64 →
+    Present s I.work.toNat I.workTop.toNat → Present s I.outbuf.toNat (I.outbuf.toNat + 64) →
+    (reg s 1).toNat < I.inbuf.toNat →
+    (∃ c, s.regs.get? .pmpcfg_n = some c ∧ ∀ i < 64, c[i]! = 0#8) →
+    (∀ c ∈ I.code, s.mem[c.1]? = some c.2) →
+    pc s = some I.decide → reg s 10 = I.inbuf → (reg s 11).toNat = (encode u p).length →
+    reg s 12 = I.work → reg s 13 = I.outbuf → reg s 2 = I.workTop → (reg s 1).toNat % 4 = 0 →
+    Holds s I.inbuf.toNat (encode u p) →
+    ∃ k s', Steps k s s' ∧
+      (∀ j t, j ≤ k → Steps j s t → (j = k → t = s') ∧
+        (j < k → (∃ c, pc t = some c ∧ I.decide.toNat ≤ c.toNat ∧ c.toNat < I.decideEnd.toNat) ∧
+          t.regs.get? .cur_privilege = some .Machine ∧
+          /- there is a next state, and it does not depend on `try_step`'s two arguments -/
+          ∃ t', ∀ n w, try_step n w t = .ok false t')) ∧
+      Returns s s' ∧ reg s' 10 = 0 ∧ reg s' 11 = 24 ∧
+      Holds s' I.outbuf.toNat (_root_.m (encode u p)) ∧
+      SameOutside s s' [(I.outbuf.toNat, I.outbuf.toNat + 64), (I.work.toNat, I.workTop.toNat)]
+
+theorem not_nanoDoes : ¬ NanoDoesNoPmpaddr image := by
   intro nano
   let program : List UInt8 := List.replicate winSize 0
   have len : program.length = winSize := List.length_replicate
