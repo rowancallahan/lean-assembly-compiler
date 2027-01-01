@@ -1,4 +1,5 @@
 import Box.Planted
+import Box.Nano
 open Box
 #print axioms box_promise
 #print axioms gets_its_block
@@ -9,3 +10,5 @@ open Box
 #print axioms planted_leak_learns
 #print axioms planted_spill_not_good
 #print axioms planted_spill_changes
+#print axioms nano_decides
+#print axioms nano_plays
