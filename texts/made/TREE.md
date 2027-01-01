@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-2.0-only -->
 # `made` without nano's lexer and parser
 
-**Done for `words`, `boxgates`, `boxtables`, `fat`** (section 4). The rest of this page is from before that and says why.
+**Done for five of the six: `words`, `boxgates`, `boxtables`, `fat`, `show`** (section 4). Not `sys`. The rest of this page is from before that and says why.
 
 **Idea.** Start the compiler at the program tree `p` of the text, not at the text.
 
@@ -54,22 +54,28 @@ Tree way: `boxgates` now fits, and no tree copy of lexer, parser or ownership st
     texts/made/tree.sh OUT/tw sandbox/words.lean OUT/s/words.x86 ../nano ../membound
     texts/made/tree.sh OUT/tg ../nano/Testing/programs/drivers/nano/boxgates.lean OUT/s/boxgates.x86 ../nano ../membound
     texts/made/tree.sh OUT/tb ../nano/Testing/programs/drivers/nano/boxtables.lean OUT/s/boxtables.x86 ../nano ../membound    # fat: the same
+    STEP=12 texts/made/tree.sh OUT/tsh sandbox/show.lean OUT/s/show.x86 ../nano ../membound
     RUN=tree.sh texts/made/faults.sh OUT/tf sandbox/words.lean OUT/s/words.x86 ../nano ../membound
 
 * `Made.made : MadeTree src program`, with `src` the bytes of the text and the code in `program` the bytes of `NAME.x86` (both compared with the files by the kernel).
 * `Made.outcome`: every correctly started run of these bytes on Kraken's model stops with status -1 if the work memory is too small, and else ends with `Txt.m input` (the text as Lean reads it) if that fits the output block, or stops with status -2 at a list limit.
 * Axioms: `propext`, `Classical.choice`, `Quot.sound`.
 
-The generator's main loop is cut into pieces of 25 steps, one theorem each (`GenSteps.lean`, `TreeGen.lean`; BOXLINK's way), and `e72` is a plain check of the list.
+The loops of the width pass (`g52`), the generator (`g39`) and the translator (`e122`, `e123`) are cut into pieces, one theorem and one file each, with the states written out (`GenSteps.lean`, `TrSteps.lean`, `Split.lean`, `Join.lean`; the generator's cut is BOXLINK's way). So the memory of one piece is free before the next. `JOBS` files run side by side, default 2.
 
-| | generator: s, GB | translator `e124`: s, GB | largest peak |
-|---|--:|--:|--:|
-| `words` (534 bytes) | 6, 1.9 | 8, 2.9 | 2.9 GB |
-| `boxgates` (2148) | 50, 3.2 | 41, 6.7 | 6.7 GB |
-| `boxtables` (3429) | 131, 5.6 | 53, 8.3 | 8.3 GB |
-| `fat` (5613) | 361, 12.3 | 99, 13.1 | 13.1 GB |
+| | bytes of text, of code | files | largest file | wall time |
+|---|---|--:|--:|--:|
+| `words` | 534, 2080 | 31 | 2.1 GB | under 2 min |
+| `boxgates` | 2148, 9745 | 54 | 3.1 GB | about 3 min |
+| `boxtables` | 3429, 12064 | 71 | 3.5 GB | about 4 min |
+| `fat` | 5613, 20012 | 102 | 5.0 GB | about 7 min |
+| `show` (`STEP=12`) | 8489, 30771 | 149 | 7.0 GB | about 25 min |
 
-So four of the six are proved. `show` (8489 bytes) and `sys` (26727) do not fit yet: by these numbers both the generator's file and the translator need more than 15 GB (extrapolated, not run). Sections 2 and 3 are from before the cut.
+(3 side by side, `show` 2, on 4 cores; `show` with the default `STEP=25` has a piece of 8 GB.)
+
+`sys` (26727 bytes, 90091 of code) is not done and was not tried this way. By its size, the states of the generator and of the translator would not fit: the generator would need a tree form, and `e122` a lemma that it uses only the length of its output, so that the output need not be in its state. Also `TreeRead.lean` would need the passes of `code/TextReads.lean`.
+
+Sections 2 and 3 are from before the cut.
 
 ## What it says less than `made` did
 **Not** that `compileNanoX86` gives these bytes. Only: they are nano's generator and translator on the tree that nano's reference reader gives for the text. What the bytes do is proved (`C_outcome_tree`); that the compiler as a program would write them is not.
