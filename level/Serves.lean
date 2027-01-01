@@ -52,36 +52,31 @@ theorem spot_is {s : X86KState} {l : List _root_.Code.Ins} {c : Cpu} (I : Is s l
   | nil => cases h
   | cons x l => exact where_is I
 /-- what comes of one round, at step `e`: process `i` is about to go on, and `o` are the records before that; or the next round begins; or the machine has stopped, and why -/
-inductive Lapped (src : Nat → List UInt8) (comp : Nat → CompiledA) (b t : Sys.State) (fails gone later : Prop) (r : Real) : Prop
-  | ring (i : Nat) (v : Sys.State) (o w : List UInt8) (l : List Files.Order) : i < 4 → Enters i v r → Sys.m t.next = o ++ w → o.length % 16 = 0 → (Base.nat4 w 12 = 9 ∧ Base.nat4 w 0 = PRC i) → Sys.Heeds fails (n8 t.mem (CEL + 72)) o t v l → later → Lapped src comp b t fails gone later r
-  | turn (t' : Sys.State) (l : List Files.Order) : Sys.Round t t' → Stands b t' r → (t'.disk = r.disks) → Sys.Heeds fails (n8 t.mem (CEL + 72)) (Sys.m t.next) t t' l → Lapped src comp b t fails gone later r
-  | stop : Bytes.Stopped r → (gone ∨ Full src comp r) → Lapped src comp b t fails gone later r
-/-- **one round while a command runs** -/
-theorem Believed.one_lap (A : Believed P phys src comp N s) (R : ∀ (n : Nat), Run N s d n p) {m : Nat} {b t : Sys.State} (S : Sys.Start b) (T : Stands b t (p m)) (f : Sys.running (phase t)) :
-    (Sys.Takes.Sized False t.next 1 (Sys.m t.next)) ∧ (n8 t.mem (CEL + 72) < 600) ∧ (∃ (e : Nat), (m ≤ e) ∧ (Lapped src comp b t (Failed p m e) (Gone p (n8 t.mem (CEL + 72)) m e) (Later src comp p (n8 t.mem (CEL + 72)) b e) (p e))) := by
+inductive Lapped (src : Nat → List UInt8) (comp : Nat → CompiledA) (L : Prop) (b t : Sys.State) (fails gone later : Prop) (r : Real) : Prop
+  | ring (i : Nat) (v : Sys.State) (o w : List UInt8) (l : List Files.Order) : i < 4 → Enters i v r → Sys.m t.next = o ++ w → o.length % 16 = 0 → (Base.nat4 w 12 = 9 ∧ Base.nat4 w 0 = PRC i) → Sys.Heeds fails (n8 t.mem (CEL + 72)) o t v l → later → Lapped src comp L b t fails gone later r
+  | turn (t' : Sys.State) (l : List Files.Order) : Sys.Round t t' → Stands b t' r → (t'.disk = r.disks) → Sys.Heeds fails (n8 t.mem (CEL + 72)) (Sys.m t.next) t t' l → Lapped src comp L b t fails gone later r
+  | stop : Bytes.Stopped r → ((L ∧ fails) ∨ gone ∨ Full src comp r) → Lapped src comp L b t fails gone later r
+/-- **one round of `sys`** that gives only records that the base takes -/
+theorem Believed.lap_on (A : Believed P phys src comp N s) (R : ∀ (n : Nat), Run N s d n p) {L : Prop} {m : Nat} {b t : Sys.State} (S : Sys.Start b) (T : Stands b t (p m)) (set : Sys.Sprung.Settled t)
+    (sz : Sys.Takes.Sized L t.next 1 (Sys.m t.next)) (go : Sys.Takes.Goes9 L t.next (Sys.m t.next)) :
+    (n8 t.mem (CEL + 72) < 600) ∧ (∃ (e : Nat), (m ≤ e) ∧ (Lapped src comp L b t (Failed p m e) (Gone p (n8 t.mem (CEL + 72)) m e) (Later src comp p (n8 t.mem (CEL + 72)) b e) (p e))) := by
   obtain ⟨c, H, I⟩ := T
   have E := A.endless R
-  obtain ⟨c14, l14, c4, c9⟩ := cells S H.rounds
-  have cm : (Sys.g t.next 4).toNat = 8 → Sys.Takes.Came t.next := fun f8 => by
-    rw [c4] at f8; obtain ⟨h1, h2, h3, h4, h5⟩ := A.came H f8
-    have k := fun (k : UInt64) hk => rg_any S H.rounds (.inl f8) k hk
-    unfold Sys.Takes.Came; rw [k 21 (by decide), k 18 (by decide)]; exact ⟨h1, h2, h3, h4, h5⟩
-  have sz : Sys.Takes.Sized False t.next 1 (Sys.m t.next) := Sys.Takes.run_sized (by rw [c14]; exact l14) (by rw [c4]; exact f) cm
-  have set : Sys.Sprung.Settled t := .inr (by unfold Sys.starting; unfold Sys.running at f; omega)
+  obtain ⟨_, _, _, c9⟩ := cells S H.rounds
   obtain ⟨few, wh⟩ := H.ours set
   have low : Firm.disks ≤ 600 := H.home.few
-  refine ⟨sz, by omega, ?_⟩
+  refine ⟨by omega, ?_⟩
   letI Z : Hist := ⟨False, fun _ => False⟩
   have ne : Sys.m t.next ≠ [] := by
     rcases sys_long S H.rounds with l | ⟨q, l⟩
     · intro e; rw [e] at l; simp at l
     · rw [l]; unfold Sys.halt; rw [Sys.rcd_eq]; intro e; have := congrArg List.length e; rw [List.length_append, Sys.enc_length] at this; simp at this
   have here : (⟨view c.mem, (p m).disks, t.next⟩ : Sys.State) = t := (Sys.after_nil (Q := fun v => v = t) rfl) _ H.done
-  have F := lap (L := False) (o0 := []) (u := t) S A.box sz c9 few wh (Sys.m t.next).length (by omega) ne H (by rw [here]; exact .nil t)
+  have F := lap (L := L) (o0 := []) (u := t) S A.box c9 few wh (Sys.m t.next).length (by omega) ne sz H (by rw [here]; exact .nil t)
   obtain ⟨e, Z', l', c', h1, le, h2, h3⟩ := flow_hits A.programs A.away E m F m (Nat.le_refl m) ⟨False.elim, fun _ => False.elim⟩ I rfl
   rcases h2 with ⟨i, o, w, l, a, c0, hi, ⟨r0, r1, r2, r3, r4⟩, h4, h5, ⟨k9, ka, kb⟩, h6, H0, P0⟩ | ⟨y, o, l, rfl, h4, h0, h5, h6⟩ | ⟨h4, h5⟩
   · -- one step more: the jump to around.S
-    have back := flow_hits A.programs A.away E e (Z := ⟨False, fun _ => False⟩) (returns (Z := ⟨False, fun _ => False⟩) S A.box sz (Sys.Takes.run_goes (by rw [c14]; exact l14) (by rw [c4]; exact f) cm) c9 few wh H0 hi k9 ka kb P0) e (Nat.le_refl e) ⟨False.elim, fun _ => False.elim⟩ h3 rfl
+    have back := flow_hits A.programs A.away E e (Z := ⟨False, fun _ => False⟩) (returns (Z := ⟨False, fun _ => False⟩) S A.box sz go c9 few wh H0 hi k9 ka kb P0) e (Nat.le_refl e) ⟨False.elim, fun _ => False.elim⟩ h3 rfl
     subst r0
     obtain ⟨s', q1, q2, L, _⟩ := to_far h3 (E.code e) r2 (by decide +kernel)
     obtain ⟨g2, g3, g4⟩ := one_step A.away E q1
@@ -128,9 +123,21 @@ theorem Believed.one_lap (A : Believed P phys src comp N s) (R : ∀ (n : Nat), 
   · rw [List.nil_append] at h0; rw [← h0] at h5; exact ⟨e, h1, .turn _ l h4 ⟨c', h6, h3⟩ rfl (h5.later le.1)⟩
   · refine ⟨e, h1, .stop ⟨l', c', h4, h3⟩ ?_⟩
     rcases h5 with h5 | h5 | ⟨k, n, h6, h7, h8, h9⟩
-    · exact h5.1.elim
-    · exact .inl (le.2 _ h5)
-    · rw [← h3.mem] at h8 h9; exact .inr ⟨k, n, h6, h7, h8, A.poor k h6 _ (by rw [Base.slice_len]; exact h7) h9⟩
+    · exact .inl ⟨h5.1, le.1 h5.2⟩
+    · exact .inr (.inl (le.2 _ h5))
+    · rw [← h3.mem] at h8 h9; exact .inr (.inr ⟨k, n, h6, h7, h8, A.poor k h6 _ (by rw [Base.slice_len]; exact h7) h9⟩)
+/-- **one round while a command runs** -/
+theorem Believed.one_lap (A : Believed P phys src comp N s) (R : ∀ (n : Nat), Run N s d n p) {m : Nat} {b t : Sys.State} (S : Sys.Start b) (T : Stands b t (p m)) (f : Sys.running (phase t)) :
+    (Sys.Takes.Sized False t.next 1 (Sys.m t.next)) ∧ (n8 t.mem (CEL + 72) < 600) ∧ (∃ (e : Nat), (m ≤ e) ∧ (Lapped src comp False b t (Failed p m e) (Gone p (n8 t.mem (CEL + 72)) m e) (Later src comp p (n8 t.mem (CEL + 72)) b e) (p e))) := by
+  obtain ⟨c, H, I⟩ := id T
+  obtain ⟨c14, l14, c4, c9⟩ := cells S H.rounds
+  have cm : (Sys.g t.next 4).toNat = 8 → Sys.Takes.Came t.next := fun f8 => by
+    rw [c4] at f8; obtain ⟨h1, h2, h3, h4, h5⟩ := A.came H f8
+    have k := fun (k : UInt64) hk => rg_any S H.rounds (.inl f8) k hk
+    unfold Sys.Takes.Came; rw [k 21 (by decide), k 18 (by decide)]; exact ⟨h1, h2, h3, h4, h5⟩
+  have sz : Sys.Takes.Sized False t.next 1 (Sys.m t.next) := Sys.Takes.run_sized (by rw [c14]; exact l14) (by rw [c4]; exact f) cm
+  have set : Sys.Sprung.Settled t := .inr (by unfold Sys.starting; unfold Sys.running at f; omega)
+  exact ⟨sz, A.lap_on R S T set sz (Sys.Takes.run_goes (by rw [c14]; exact l14) (by rw [c4]; exact f) cm)⟩
 /-- a machine that has stopped is not at the head of the loop -/
 theorem not_both {r : Real} {c : Cpu} (S : Bytes.Stopped r) (I : Is r.cpu (behind Code.loop) c) : False := by
   obtain ⟨l, c', ⟨o, _⟩, I'⟩ := S; obtain ⟨a1, a2, a3, a4, a5⟩ := apart
@@ -158,7 +165,7 @@ theorem Believed.goes_on (A : Believed P phys src comp N s) (R : ∀ (n : Nat), 
     obtain rfl : i' = i := by have := ka.symm.trans k2; unfold Sys.PRC at this; omega
     exact ⟨e, ne rfl (.inr ⟨_, _, E1⟩), .inl ⟨v, E1, g3 _ _ _ h6, h7⟩⟩
   · exact absurd k1 (heeds_none h6 _ _ g1 g2)
-  · exact ⟨e, ne rfl (.inl h4), .inr ⟨h4, h5⟩⟩
+  · exact ⟨e, ne rfl (.inl h4), .inr ⟨h4, h5.resolve_left fun q => q.1⟩⟩
 /-- no process goes on in this round: the next round begins, or the machine has stopped -/
 theorem Believed.next_round (A : Believed P phys src comp N s) (R : ∀ (n : Nat), Run N s d n p) (S : Sys.Start b) (T : Stands b t (p m)) (f : Sys.running (phase t)) (g : NoRing t) :
     ∃ (e : Nat), (m ≤ e) ∧ ((∃ (t' : Sys.State), (Sys.Round t t') ∧ (Stands b t' (p e)) ∧ (t'.disk = (p e).disks)) ∨ ((Bytes.Stopped (p e)) ∧ (Gone p (n8 t.mem (CEL + 72)) m e ∨ Full src comp (p e)))) := by
@@ -172,7 +179,17 @@ theorem Believed.next_round (A : Believed P phys src comp N s) (R : ∀ (n : Nat
       obtain ⟨_, _, _, a3⟩ := nat4_enc h
       exact absurd (a3.symm.trans k9) (g2 x (by rw [q1]; simp))
   · exact ⟨e, h1, .inl ⟨t', h3, h4, h5⟩⟩
-  · exact ⟨e, h1, .inr ⟨h4, h5⟩⟩
+  · exact ⟨e, h1, .inr ⟨h4, h5.resolve_left fun q => q.1⟩⟩
+/-- the same for the rounds between Enter and the first step of the program, in which `sys` reads blocks of its own: there an error of the disk stops the machine, too -/
+theorem Believed.quiet_round (A : Believed P phys src comp N s) (R : ∀ (n : Nat), Run N s d n p) (S : Sys.Start b) (T : Stands b t (p m)) (set : Sys.Sprung.Settled t) (sz : Sys.Takes.Sized True t.next 0 (Sys.m t.next)) :
+    ∃ (e : Nat), (m ≤ e) ∧ ((∃ (t' : Sys.State), (Sys.Round t t') ∧ (Stands b t' (p e)) ∧ (t'.disk = (p e).disks)) ∨ ((Bytes.Stopped (p e)) ∧ (Failed p m e ∨ Gone p (n8 t.mem (CEL + 72)) m e ∨ Full src comp (p e)))) := by
+  obtain ⟨_, e, h1, h2⟩ := A.lap_on R S T set sz.more (.inl sz)
+  rcases h2 with ⟨i', v, o', w, l, hi', E1, h4, h5, ⟨k9, _⟩, h6, _⟩ | ⟨t', l, h3, h4, h5, _⟩ | ⟨h4, h5⟩
+  · obtain ⟨l1, g1, fit, ct⟩ := sz; obtain ⟨a1, a2, q1, q2, q3⟩ := flat_cut l1 o' w (g1.symm.trans h4) h5
+    obtain ⟨x, l3, z1, z2⟩ := kind_of q3 k9 fun y h => (fit y (by rw [q1]; exact List.mem_append_right _ h)).1.2.1
+    rw [q1, z1, List.countP_append, List.countP_cons] at ct; simp [z2] at ct
+  · exact ⟨e, h1, .inl ⟨t', h3, h4, h5⟩⟩
+  · exact ⟨e, h1, .inr ⟨h4, h5.imp (fun q => q.2) id⟩⟩
 /-! ## What stays from one round to the next -/
 theorem Stands.same {r : Real} (T : Stands b t r) : (t.mem = view (memOf r.cpu)) ∧ (t.disk = r.disks) ∧ (Sys.Rounds b t) := by
   obtain ⟨c, H, I⟩ := T

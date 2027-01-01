@@ -42,10 +42,10 @@ theorem runs_some {s t : Sys.State} {d : Disks} {c : Cpu} {o r : List UInt8} {p 
   · dsimp only at l; rw [l]; unfold Sys.halt; rw [Sys.rcd_eq]; intro e; have := congrArg List.length e; rw [List.length_append, Sys.enc_length] at this; simp at this
 variable {s t : Sys.State} {d : Disks} {c : Cpu} {o r : List UInt8} {p : Nat}
 /-- **the stop has one of the three reasons** -/
-theorem blame [Z : Hist] {L : Prop} {D : Nat} {m' : Mem} (b : Sys.Start s) (h : Head s d c t o r p) (ne : r ≠ []) (sz : Sys.Takes.Sized L t.next 1 (Sys.m t.next)) (our : (Sys.g t.next 9).toNat = D) (few : D < F.disks) (wh : F.whole D) (low : F.disks ≤ 600) (e : Ends r c.mem m') : Why L D m' := by
+theorem blame [Z : Hist] {L : Prop} {D : Nat} {m' : Mem} (b : Sys.Start s) (h : Head s d c t o r p) (ne : r ≠ []) (sz : Sys.Takes.Sized L t.next 1 r) (our : (Sys.g t.next 9).toNat = D) (few : D < F.disks) (wh : F.whole D) (low : F.disks ≤ 600) (e : Ends r c.mem m') : Why L D m' := by
   have l16 : 16 ≤ r.length := by have := h.even'; have := List.length_pos_iff.2 ne; omega
   obtain ⟨l, e1, e2, _⟩ := sz
-  obtain ⟨x, m, ex⟩ := record_at l o r (e1.symm.trans h.whole) h.even ne
+  obtain ⟨x, m, ex⟩ := record_at l [] r e1.symm rfl ne
   obtain ⟨a0, a1, a2, a3⟩ := nat4_enc ex
   obtain ⟨⟨k1, k2, k3, k4, k5⟩, z1, z2, z11, z3, zd, z8, z10⟩ := e2 x m
   have k : nat4 r 12 = x.1.toNat := by rw [a3]; omega

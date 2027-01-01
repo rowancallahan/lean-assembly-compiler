@@ -54,7 +54,7 @@ theorem last_run {b t : Sys.State} (B : Sys.Start b) (r : Sys.Rounds b t) : (∃
     · rw [e]; exact .inl nx
     · rw [e]; exact .inr ha
 /-- a record that is not the last one of an output that `Sized` allows -/
-theorem not_last {L : Prop} {s t : Sys.State} {d : Disks} {c : Cpu} {o r : List UInt8} {p : Nat} (b : Sys.Start s) (h : Head s d c t o r p) (l16 : 16 ≤ r.length) (sz : Sys.Takes.Sized L t.next 1 (Sys.m t.next)) (n : ¬ (nat4 r 12 = 3 ∧ nat4 r 0 = 0)) : r.drop 16 ≠ [] := by
+theorem not_last {L : Prop} {s t : Sys.State} {d : Disks} {c : Cpu} {o r : List UInt8} {p : Nat} (b : Sys.Start s) (h : Head s d c t o r p) (l16 : 16 ≤ r.length) (sz : Sys.Takes.Sized L t.next 1 r) (n : ¬ (nat4 r 12 = 3 ∧ nat4 r 0 = 0)) : r.drop 16 ≠ [] := by
   intro z
   have er : r.take 16 = r := List.take_of_length_le (List.drop_eq_nil_iff.1 z)
   have lr : r.length = 16 := by have := List.drop_eq_nil_iff.1 z; omega
@@ -64,19 +64,28 @@ theorem not_last {L : Prop} {s t : Sys.State} {d : Disks} {c : Cpu} {o r : List 
   · obtain ⟨a0, _, _, a3⟩ := nat4_enc (same e); exact n ⟨a3, a0⟩
   · obtain ⟨_, _, _, a3⟩ := nat4_enc (same e)
     obtain ⟨l, e1, e2, _⟩ := sz
-    obtain ⟨x, m, ex⟩ := record_at l o r (e1.symm.trans h.whole) h.even (fun e => by rw [e] at lr; cases lr)
+    obtain ⟨x, m, ex⟩ := record_at l [] r e1.symm rfl (fun e => by rw [e] at lr; cases lr)
     obtain ⟨_, _, _, b3⟩ := nat4_enc ex; obtain ⟨⟨_, k2, k3, _, _⟩, _⟩ := e2 x m
     rw [a3] at b3; exact k3 (UInt64.toNat_inj.1 (by simp only [UInt64.reduceToNat, Nat.reduceMod] at b3 ⊢; omega))
-/-- **one round while a command runs** -/
-theorem lap {L : Prop} {s t u : Sys.State} {o0 : List UInt8} {D : Nat} (b : Sys.Start s) (box : Boxed F) (sz : Sys.Takes.Sized L t.next 1 (Sys.m t.next)) (our : (Sys.g t.next 9).toNat = D) (few : D < F.disks) (wh : F.whole D) :
-    ∀ (n : Nat) [Z : Hist] {d : Disks} {c : Cpu} {o r : List UInt8} {p : Nat} {l : List Files.Order}, r.length ≤ 16 * n → r ≠ [] → Head s d c t (o0 ++ o) r p → Sys.Heeds Z.sick D o u ⟨view c.mem, d, t.next⟩ l → Flow (Comes L D s t o0 u) d (behind Code.loop) c := by
+/-- what is left of an output that `Sized` allows -/
+theorem sized_drop {L : Prop} {x r : List UInt8} {n : Nat} (h : Sys.Takes.Sized L x n r) : Sys.Takes.Sized L x n (r.drop 16) := by
+  obtain ⟨l, rfl, h2, h3⟩ := h
+  cases l with
+  | nil => exact ⟨[], rfl, h2, h3⟩
+  | cons y l =>
+    refine ⟨l, ?_, fun z m => h2 z (List.mem_cons_of_mem _ m), ?_⟩
+    · rw [List.flatMap_cons, List.drop_append_of_le_length (by rw [Sys.enc_length]; omega), List.drop_of_length_le (by rw [Sys.enc_length]; omega), List.nil_append]
+    · rw [List.countP_cons] at h3; omega
+/-- **one round while a command runs**: `r`, what is still to be done of it, has only records that the base takes -/
+theorem lap {L : Prop} {s t u : Sys.State} {o0 : List UInt8} {D : Nat} (b : Sys.Start s) (box : Boxed F) (our : (Sys.g t.next 9).toNat = D) (few : D < F.disks) (wh : F.whole D) :
+    ∀ (n : Nat) [Z : Hist] {d : Disks} {c : Cpu} {o r : List UInt8} {p : Nat} {l : List Files.Order}, r.length ≤ 16 * n → r ≠ [] → Sys.Takes.Sized L t.next 1 r → Head s d c t (o0 ++ o) r p → Sys.Heeds Z.sick D o u ⟨view c.mem, d, t.next⟩ l → Flow (Comes L D s t o0 u) d (behind Code.loop) c := by
   intro n; induction n with
-  | zero => intro _ d c o r p l h ne; exact absurd (List.eq_nil_of_length_eq_zero (by omega)) ne
+  | zero => intro _ d c o r p l h ne _; exact absurd (List.eq_nil_of_length_eq_zero (by omega)) ne
   | succ n ih =>
-    intro Z d c o r p l hn ne H K
+    intro Z d c o r p l hn ne sz H K
     have l16 : 16 ≤ r.length := by have := H.even'; have := List.length_pos_iff.2 ne; omega
     obtain ⟨xs, e1, e2, _⟩ := id sz
-    obtain ⟨x, m, ex⟩ := record_at xs (o0 ++ o) r (e1.symm.trans H.whole) H.even ne
+    obtain ⟨x, m, ex⟩ := record_at xs [] r e1.symm rfl ne
     obtain ⟨a0, a1, a2, a3⟩ := nat4_enc ex
     obtain ⟨⟨_, k2, _, _, _⟩, _⟩ := e2 x m
     have k : nat4 r 12 = x.1.toNat := by rw [a3]; omega
@@ -101,7 +110,7 @@ theorem lap {L : Prop} {s t u : Sys.State} {o0 : List UInt8} {D : Nat} (b : Sys.
     rintro Z' le d' l' c' (⟨u, _, e⟩ | ⟨rfl, _, T, ⟨n3, H', g⟩ | ⟨z, y, g, R, H'⟩⟩)
     · exact .now (.stop u (blame b H ne sz our few wh H.home.few e))
     · obtain ⟨l2, K'⟩ := on le T g
-      exact ih (by rw [List.length_drop]; omega) (not_last b H l16 sz n3) (by rw [← List.append_assoc]; exact H') K'
+      exact ih (by rw [List.length_drop]; omega) (not_last b H l16 sz n3) (sized_drop sz) (by rw [← List.append_assoc]; exact H') K'
     · obtain ⟨l2, K'⟩ := on le T g
       refine .now (.turn y (o ++ r.take 16) l2 rfl R ?_ K' H')
       rw [H.whole, ← List.append_assoc]; congr 1; exact (List.take_of_length_le (List.drop_eq_nil_iff.1 z)).symm

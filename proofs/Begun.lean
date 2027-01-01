@@ -2,7 +2,7 @@
 import Sized
 import Loading
 /-! # From Enter to the first step of the program: only records that the base takes
-The same as proofs/Sized.lean for the rounds 4, 6, 17, 5, 7 and 9. In each of them `sys` stops the machine (record 7) if a number in its cells is impossible, or the disk is another one than before. So here each has a hypothesis that says the numbers are possible; `again`, which looks at the disk, has as hypothesis that it goes on. Here `sys` reads blocks of its own (record 4): `Sized True`. -/
+The same as proofs/Sized.lean for the rounds 3 (the key is Enter), 4, 6, 17, 5, 7 and 9. In each of them `sys` stops the machine (record 7) if a number in its cells is impossible, or the disk is another one than before. So here each has a hypothesis that says the numbers are possible; `again`, which looks at the disk, has as hypothesis that it goes on. Here `sys` reads blocks of its own (record 4): `Sized True`. -/
 set_option autoImplicit false
 namespace Sys
 namespace Takes
@@ -16,6 +16,10 @@ theorem nxt_long {L : Prop} (f : UInt64) {a n : UInt64} (ha : (512 + n.toNat ≤
   run_z (by decide) (by num_) (cp_z (by unfold Copies; simp only [UInt64.reduceToNat]; omega) (cp_z (by unfold Copies cEL; decide) (ce_z _ (by decide) h)))
 theorem ask_z {L : Prop} {n : UInt64} (hn : n.toNat ≤ 1048576) (h : Sized L x z o) : Sized L x z (ask x n o) :=
   nxt_z _ (by num_) (by decide) (run_z (by decide) hn (cp_z (by unfold Copies; num_) (ce_z _ (by decide) h)))
+/-- state 3, and the key is Enter: the line goes to the program `words` -/
+theorem enter_z {L : Prop} (k : g x 2 = 13) (h0 : g x 12 ≠ 0) (h1 : (g x 12).toNat ≤ 200) (h : Sized L x z o) : Sized L x z (key x o) := by
+  unfold key; dsimp only; rw [if_pos (by rw [k]; rfl), if_neg (by simpa using h0), if_neg (by simp only [UInt64.lt_iff_toNat_lt, UInt64.reduceToNat]; omega)]
+  exact nxt0_z _ (run_z (by decide) (by omega) (cp_z (by unfold Copies; num_) (raw_z _ (by num_) (by decide) (ce_z _ (by decide) h))))
 /-- state 4: the words come back -/
 theorem line_z (h0 : g x 1 ≠ 0) (h1 : (g x 1).toNat ≤ 256) (h : Sized True x z o) : Sized True x z (line x o) := by
   unfold line; rw [if_neg (by simp only [Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq, UInt64.lt_iff_toNat_lt, UInt64.reduceToNat]; rintro (q | q); exact h0 q; omega)]
@@ -97,14 +101,15 @@ theorem file_z (n : Nat) : ∀ (p s j a e : UInt64) (o : List UInt8), 0x2000000 
 theorem program_z (h1 : (b4 x 514).toNat ≤ 1048576) (h18 : (g x 18).toNat ≤ 256) (h19 : (g x 19).toNat ≤ 256) (h : Sized True x z o) : Sized True x (z + 1) (program x o) := by
   unfold program; rw [if_neg (by simp only [Bool.or_eq_true, decide_eq_true_eq, UInt64.lt_iff_toNat_lt, UInt64.reduceToNat]; omega)]
   exact begin_z _ (by decide) (ce_z _ (by decide) (ce_z _ (by decide) (cp_z (by unfold Copies; num_) (file_z _ _ _ _ _ _ _ (by num_) (by num_) (zer_z (by num_) h)))))
-/-! each state for itself, with an empty output before it -/
-theorem typed_sized (f : (g x 4).toNat = 4) (h0 : g x 1 ≠ 0) (h1 : (g x 1).toNat ≤ 256) : Sized True x 1 (m x) := by
-  rw [m_4 f]; exact (line_z h0 h1 nil_z).more
-theorem again_sized (f : (g x 4).toNat = 6) (same : m x ≠ halt x []) : Sized True x 1 (m x) := by
-  rw [m_6' f] at same ⊢; exact (again_z same nil_z).more
-theorem grant_sized (f : (g x 4).toNat = 17) : Sized True x 1 (m x) := by rw [m_17 f]; exact (grant_z nil_z).more
-theorem fat_sized (f : (g x 4).toNat = 5) (h1 : 512 + (g x 1).toNat ≤ 1048576) : Sized True x 1 (m x) := by rw [m_5 f]; exact (fat_z h1 nil_z).more
-theorem more_sized (f : (g x 4).toNat = 7) (h20 : (g x 20).toNat ≤ 1000000) : Sized True x 1 (m x) := by rw [m_7 f]; exact (more_z h20 nil_z).more
+/-! each state for itself, with an empty output before it; a process runs only in the last one -/
+theorem enter_sized (f : (g x 4).toNat = 3) (k : g x 2 = 13) (h0 : g x 12 ≠ 0) (h1 : (g x 12).toNat ≤ 200) : Sized True x 0 (m x) := by rw [m_3 f]; exact enter_z k h0 h1 nil_z
+theorem typed_sized (f : (g x 4).toNat = 4) (h0 : g x 1 ≠ 0) (h1 : (g x 1).toNat ≤ 256) : Sized True x 0 (m x) := by
+  rw [m_4 f]; exact (line_z h0 h1 nil_z)
+theorem again_sized (f : (g x 4).toNat = 6) (same : m x ≠ halt x []) : Sized True x 0 (m x) := by
+  rw [m_6' f] at same ⊢; exact (again_z same nil_z)
+theorem grant_sized (f : (g x 4).toNat = 17) : Sized True x 0 (m x) := by rw [m_17 f]; exact (grant_z nil_z)
+theorem fat_sized (f : (g x 4).toNat = 5) (h1 : 512 + (g x 1).toNat ≤ 1048576) : Sized True x 0 (m x) := by rw [m_5 f]; exact (fat_z h1 nil_z)
+theorem more_sized (f : (g x 4).toNat = 7) (h20 : (g x 20).toNat ≤ 1000000) : Sized True x 0 (m x) := by rw [m_7 f]; exact (more_z h20 nil_z)
 theorem program_sized (f : (g x 4).toNat = 9) (h1 : (b4 x 514).toNat ≤ 1048576) (h18 : (g x 18).toNat ≤ 256) (h19 : (g x 19).toNat ≤ 256) : Sized True x 1 (m x) := by rw [m_9 f]; exact program_z h1 h18 h19 nil_z
 end
 end Takes
