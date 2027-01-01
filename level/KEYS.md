@@ -1,10 +1,19 @@
 # Keys, screen, waiting: the plan for the system side (for `vi`, without any file)
-**Step 1, keys and waiting, is built and proved** (1 January; request 6, the word `keys:`), up to `whole_run`; the new words of the promises are not recorded yet. Step 2, the screen, is still a plan. What follows is the plan as it was; where the built system differs:
+**Step 1, keys and waiting, is built and proved** (1 January; request 6, the word `keys:`), up to `whole_run`, but for what is marked as tested only; the new words of the promises are not recorded yet. Step 2, the screen, is still a plan. What follows is the plan as it was; where the built system differs:
 * `keys:` is the **first word** of the line, before all `r:` and `w:`, and stands there once. Anywhere else the line is refused, with the sentence about names.
 * No record 18. Record 12, the look for Ctrl+C, got a number: 1 is "50 ms first", 0 is "only look". It hands over all 4 bytes now.
 * Each look takes one key, not up to 16. So Ctrl+C behind six letters comes at the seventh look.
-* What was typed ahead is not thrown away at the start or the end of a command: what the firmware still holds goes to whoever asks next, the prompt too. The up to 8 keys that `sys` itself keeps are made 0 at each prompt.
+* **What nobody has asked for is thrown away**, for every command, with `keys:` or without: once before the file of a program is read, once more right before the program starts, and once when a command ends, before the prompt takes a key. The up to 8 keys that `sys` itself keeps are made 0 at each prompt. So a Ctrl+C that was typed before the program began is gone, too. Each time costs 50 ms and 256 looks at most; a command that ends at once takes about 0.4 s in QEMU, with the typing.
+  * It rests on the firmware: it says "no key" when it has none left. It is always exactly 256 looks, never "until there is no key", so it cannot hang.
+  * If a key still came at the last look, the keyboard did not stop. Before a program `sys` then says so on the screen: "the keyboard does not stop: the program may get keys that were typed before"; and the program starts. At the end of a command nothing is said: what is left would stand at the prompt, letter by letter, and an Enter among it would be obeyed.
+  * Between the last look and the first instruction of the program a key can still come. It counts as typed while the program runs.
+  * **Tested only** (`sandbox/keys_test.py`; the sentence on the screen with 3 looks in the place of 256). No promise says it. The promises say that no key is *kept by `sys`* when a program begins.
 * A key that no longer fits into the 8 places is lost.
+
+**Not said by the promises:**
+* That a key is handed over only once, and that keys come in the order in which they were pressed. `sys` does both: it takes a kept key out of its place when it hands it over, and the 8 places are used in a ring. Tested with seven keys. A `sys` that gives the same kept key twice would still keep the words of `serves`.
+* That every key that was pressed comes, and that a person pressed it.
+* How long 50 ms are.
 
 The plan said: nothing of it is built, proved or tried. The sentences for spec/Sandbox.lean come from MUSL (libc/VI.md on keep_round1_musl); `edit:` is left out.
 

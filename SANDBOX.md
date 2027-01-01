@@ -372,6 +372,7 @@ Next: what the third reader finds; the owner's four decisions about time. Open, 
 
     nano/build.sh OUT ../nano; sandbox/build.sh OUT ../nano      # OUT/sandbox.efi
     sandbox/test.py OUT ../nano 120      # in QEMU, about 2 minutes: programs that want out, every edge of every check, and lists of requests made at random; every byte of the disk is compared after each program
+    sandbox/keys_test.py OUT             # in QEMU, about 1 minute: `keys:`, waiting, Ctrl+C in four situations, and that old keys are thrown away
     sandbox/obey.py OUT ../nano          # `Obey`, record by record; needs numpy, some minutes
     sandbox/twin.py OUT ../nano          # `Twin`, the same way
     sandbox/demo.py OUT ../nano FILES    # the power cut above; FILES: `.`, after nano/build.sh, files/nano/build.sh and files/process/build.sh for OUT

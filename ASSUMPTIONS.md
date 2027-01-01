@@ -110,3 +110,26 @@ That the two conditions can be met is proved too, with the small firmware from a
 ## The reader
 13. A person tells the bars apart (they differ in shape, not only in colour), and plain letters from dim ones, and knows that rows that have left the top of the screen are not counted anywhere.
 14. They know that a line holds 200 characters: every further key does nothing, and nothing says so.
+
+## The sandbox: what is believed of the firmware
+The list above is that of the trusted screen. This one is for the sandbox (`SANDBOX.md`, `level/ONE.md`); in Lean it is the line `gate` of `Believed`, with `Reply` (`proofs/Disks.lean`) and `Gives` (`proofs/Began.lean`). **Every line holds until the firmware is replaced.** The last column says what would take its place. Not one of these drivers is written for the sandbox. "Seen" means: seen in QEMU with its firmware, never on a real computer.
+
+For all lines together: a call comes back; it writes to no disk but where "write" stands; and in our memory it changes only the place that is named.
+
+| call | what is believed, in plain words | what speaks for it | until the firmware is replaced: then by what, and what has to be believed then |
+|---|---|---|---|
+| ReadBlocks | It reads the block that it is asked for, into the 512 bytes that we name. If it says "no error", these are the bytes of the block | seen: `obey.py` compares after each step | our own driver for the disk; then the disk itself has to be believed: that it reads the block we name and writes only to the address we give it |
+| WriteBlocks | It writes to the one block that we name, whatever it says. If it says "no error", our bytes are there | the same, all blocks of two disks | the same driver; then the disk: that it writes this block and no other |
+| the calls that flush | They change no block, and in our memory only their own places. That all is then safe from a power cut is not promised | seen: what an imitated disk gets | the same driver; then the disk: that "flushed" is true |
+| HandleProtocol, LocateHandleBuffer | They say which disks there are and where their functions stand; if they name a disk, it is this one | seen at each start; a disk that was pulled out is noticed | our own search on the PCI bus; then the bus: that it names its devices rightly |
+| WaitForEvent, ReadKeyStroke | They write only the number of the event and the 4 bytes of the key. Which key it is, and that a person pressed it, is not promised. That it says "no key" when it has none left is needed to throw old keys away; no proof rests on it | seen: `keys_test.py` | our own driver for the keyboard (USB, or the old PS/2, or the serial line); then the keyboard and its controller |
+| OutputString, SetAttribute, ClearScreen | They write nothing into our memory. What one sees is not promised | seen | our own letters into the memory of the screen, as the trusted screen does; then the screen: that it shows this memory |
+| Stall | If we call the firmware's pause for 50 milliseconds, it writes to no disk and doesn't write into our memory. How long it takes is not promised | seen | a loop of our own that looks at the processor's clock; then the clock: that it runs evenly, and how fast |
+| AllocatePages | The 4 MiB that it gives at the start belong to nobody else | seen | the list of the memory that the firmware hands over when it is left for good (`ExitBootServices`); then that list |
+| CopyMem, SetMem | They copy and clear what we say, and nothing else | seen | a few instructions of our own; then nothing more than the processor |
+| SetWatchdogTimer | It writes nothing into our memory. That it really turns the alarm off, which would start the computer anew after 5 minutes, is not promised | seen | nothing: the alarm belongs to the firmware and goes with it |
+| its handlers of interrupts | They leave our memory and the disks alone | seen: `obey.py` | our own table of handlers in ring 0; then the devices: that they send only the interrupts that we have turned on |
+| at the start | its tables lie where UEFI says; the memory we get is not used by the firmware | seen at each start | goes away with the firmware, but for the boot loader that brings us into memory |
+
+What stays even then: the processor, and the code of the chipset that runs without asking us (SMM).
+
