@@ -54,20 +54,40 @@ own run (`run_thin.json`) or a small probe fired the same way.
 | `sldt`/`str`/`sgdt`/`sidt`/`smsw` | **refused outright** ("a forbidden instruction or address") | `CR4.UMIP`, conditionally on in `begin` — turns what the architecture calls harmless ("only tells something") into a fault; this is the one name in this class that the box actively hides rather than letting through |
 | `rdrand`/`rdseed` | ran clean on every GPR target in `thin.json` | architectural, hardware RNG — **a program that must be repeatable cannot rely on this being deterministic**, noted for anyone building a proof that assumes determinism |
 
-`tpause`/`umwait`/`umonitor`: ran in `thin.json` (QEMU/TCG implements at least the decode, since
-CR4.TSD was not the reason the coordinator asked about). SDM Vol 2B's own `UMWAIT`/`TPAUSE`
-entries do **not** mention `CR4.TSD` at all — `TSD` only gates `RDTSC`/`RDTSCP`'s *time-stamp
-counter read*, not the deadline these two instructions take in `EDX:EAX` (a bound on the *TSC*,
-still read by the instruction itself, not blocked separately by `TSD` per the manual's own
-Operation section) — **believed**, not separately confirmed on silicon this session, since this
-container's own chip lacks `waitpkg` (`/proc/cpuinfo` has no `waitpkg` — checked earlier). So:
-no CR4.TSD-specific gate documented for these two; if real silicon with `waitpkg` disagrees, that
-is new information, not something this session can get from the manual alone. The carry flag
-(`UMWAIT`/`TPAUSE` clear CF on a timeout, set CF if a monitored store or interrupt woke it early)
-**is** a coarse clock in disguise for a program that controls its own deadline in `EDX:EAX` — it
-tells "more or less than N TSC ticks passed," which is exactly the kind of channel `SANDBOX.md`
-already excludes from its promises (time is not hidden), so not a new hole, just worth naming in
-this table since the coordinator asked.
+**Correction (the coordinator's memory was right, mine was wrong):** `tpause`/`umwait`/`umonitor`
+ran in `thin.json` (QEMU/TCG implements at least the decode). SDM Vol 2B's own `TPAUSE` entry
+("Exceptions (All Operating Modes)", page 4-730, right after its `Operation` section) reads
+verbatim:
+```
+#GP(0)   If src[31:1] != 0.
+         If CR4.TSD = 1 and CPL != 0.
+#UD      If CPUID.07H.00H:ECX.WAITPKG[5]=0.
+```
+`UMWAIT`'s entry (same heading, page 4-743) reads the identical two `#GP(0)` lines, `#UD` the
+same. So both **are** gated by `CR4.TSD`, exactly like `RDTSC`: with `TSD=1` and `CPL≠0` (ring
+3, as this box always runs), both instructions `#GP(0)` outright, not merely a coarser clock.
+`ring.S` (`begin`, line 48) does set `CR4.TSD`: `or r9d, 0x40624` — bit 2 is `0x4`, so `TSD=1`
+on every entry to ring 3, beside `PAE`(0x20), `OSFXSR`(0x200), `OSXMMEXCPT`(0x400), `OSXSAVE`
+(0x40000). And this IS enforced for `rdtsc`/`rdtscp`: both show `stopped: a forbidden
+instruction or address` in `run_thin.json` (keys `0f31`, `0f01f9`) — the box really does refuse
+the time. **But `tpause`/`umwait`/`umonitor` do not get the same refusal**: all eight candidates
+(`660faef0`/`660faef1` tpause eax/ecx, `f20faef0`/`f20faef1` umwait eax/ecx, `f30faef0`/
+`f30faef1`/`f3480faef0`/`f3480faef1` umonitor) show `status 1` — ran clean, no `#GP`, no `#UD` —
+in the box's own real run, not a belief about silicon this session lacks. Since `status 1` (not
+"no such instruction") rules out `#UD` too, `CPUID.07H.00H:ECX.WAITPKG[5]` reads as 1 on this
+box's (QEMU/TCG) virtual CPU, and TCG simply does not implement the `CR4.TSD`+`CPL≠0` check for
+these three opcodes — the same gap that already showed up with `rdfsbase`/`lock` (`NOT_IN_TCG.md`),
+just a missing *check* this time rather than a missing *decode*. So on the box as it actually
+runs, a ring-3 program has a working, undocumented timing oracle through `TPAUSE`/`UMWAIT`'s
+carry flag (clear on timeout, set if woken early by a monitored store or interrupt) even though
+`ring.S` believes it has closed every clock with `CR4.TSD`. On real silicon with `waitpkg` this
+would `#GP(0)` per the manual, so the gap is QEMU's, not `ring.S`'s reasoning — but the box is
+shipped running on QEMU, so it is a real gap in THIS sandbox, not a hypothetical about other
+hardware. The carry flag itself is a coarse clock in disguise for a program that controls its own
+deadline in `EDX:EAX` — "more or less than N TSC ticks passed" — exactly the kind of channel
+`SANDBOX.md` already excludes from its promises in general (time is not hidden), but here the
+*specific* mechanism `ring.S` uses to hide it (`CR4.TSD`) is the one thing that does not work for
+these two instructions, on this runtime.
 
 The 14 `0F AE` `(bad)` results that `thin.json` ran (`f1` through `ff`, except `f0`/`f8`): these
 are `mfence`/`sfence` with an `rm` value other than the canonical one — both instructions ignore
