@@ -18,4 +18,5 @@ The owner said yes to the plan. **Built first: keys, screen, waiting (a, b, c). 
 - Not promised: that the saved content is what you typed. Only the program knows that.
 
 ## The sentences: `VI.spec.diff`, for `spec/Sandbox.lean`, the three rights only
-It compiles up to `Sandbox`; the file goes from 64 lines to 92. `proofs/Confined.lean` was not checked against this cut and is expected to fail: nothing of it is proved. The limit on the disk must then say whether `keys:` and `screen:` may be given.
+They agree with SANDBOX's plan, `level/KEYS.md` on `keep_round1_sandbox` (where it differs from the table above, it counts): one colour for each `show`, a byte that is not 32 to 126 is refused, two rows kept back, a child gets neither right, the limit on the disk says nothing about them.
+It compiles up to `Sandbox`; the file goes from 64 lines to 94. `proofs/Confined.lean` was not run against it and is expected to fail: nothing of it is proved.
