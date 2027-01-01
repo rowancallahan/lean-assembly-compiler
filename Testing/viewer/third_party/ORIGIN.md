@@ -12,3 +12,6 @@ for PDF Flate streams, since it's the same DEFLATE format).
 stb_truetype.h: TrueType/OpenType glyph outlines, for embedded TrueType fonts.
 It does NOT read Type 1 fonts (the kind plain TeX/LaTeX embed by default),
 so Type 1 glyph extraction is our own small reader, not from stb.
+
+stb_image_write.h: PNG encoding, for writing the rendered page out to look at.
+Same commit, same license, taken unchanged.
