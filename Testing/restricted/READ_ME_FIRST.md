@@ -67,10 +67,16 @@ Each line: the claim | how you would notice if it were false.
    point) may be anything | compare runs with QEMU or a chip (`leanbox/`).
 8. Not covered: how long anything takes, caches.
 9. THE CLOCK STANDS STILL while our own code runs (`Step.time` moves it only while the program
-   runs). No real machine does that. We believe it does no harm: box.S reads `mtime` once, to set
-   `mtimecmp`; interrupts are off in Machine mode; nothing else of ours reads a clock. NOT PROVED
-   (`CLOCK_PLAN.md`) | a run in QEMU in which `mtime` is moved at each step of the kernel, compared
-   with the normal one.
+   runs), also during a driver call (`InitDoes`, `IoGives`, `PutDoes` ask mtime and mcycle to be as
+   before). REAL DRIVERS DO NOT MEET THE CONTRACTS FOR THIS REASON: in QEMU every call fails that
+   one line and passes all others (branch `keep_round1_boxlink`, `real/`). So today the theorems
+   speak of a machine with a stopped clock. Being repaired (`CLOCK_PAGE.md`).
+10. The processor has EXACTLY these extensions (`misa` = 0x800000000014112F, from nano's
+   `Spec/Riscv.lean`). An ordinary processor, and QEMU 8.2, has others.
+11. At start `menvcfg` is 0 (`Boot`). QEMU's default CPU has another value and nothing of ours
+   writes it.
+12. (learns nothing only) The two starts have equal registers, clocks and counters too. Two real
+   runs do not.
 
 Also: `Restricted/KernelImage.lean` is the linked system; a script checks this, not Lean
 (`python3 gen_kernel.py --check`).

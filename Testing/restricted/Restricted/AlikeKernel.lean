@@ -375,7 +375,7 @@ theorem again_k (good : v.Good) (fit : Fits image u) (nano : NanoDoes image)
         (InUser u x.disk) { c with s := s', round := c.round + 1 } := fun s' d =>
       into_box_gen (v := v) (blocks := u.blocks) closed_path top fit d
         { c with s := s', round := c.round + 1 } top.disk
-        (fun y h _ _ _ _ => .here y h)
+        (fun y h _ _ _ _ _ => .here y h)
     have h := to_down_gen (v := v) (blocks := u.blocks) closed_path top down
     refine ⟨h.1, fun s st => ?_⟩
     have p := (h.2 s st).reach (.more _ _ reach st)

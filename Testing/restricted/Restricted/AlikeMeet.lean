@@ -62,7 +62,7 @@ theorem starts_meetable [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
     have down : ∀ s', AtDown z.s s' → Path image (Step image v u.blocks)
         (InUser u x.disk) { z with s := s', round := z.round + 1 } := fun s' d =>
       into_box_gen (v := v) (blocks := u.blocks) closed_path top fit d
-        { z with s := s', round := z.round + 1 } top.disk (fun y h _ _ _ _ => .here y h)
+        { z with s := s', round := z.round + 1 } top.disk (fun y h _ _ _ _ _ => .here y h)
     have h := to_down_gen (v := v) (blocks := u.blocks) closed_path top down
     obtain ⟨s, st⟩ := h.1
     have p := (h.2 s st).keeping (J := Sys image v u.blocks z) (.step .here nu st)
