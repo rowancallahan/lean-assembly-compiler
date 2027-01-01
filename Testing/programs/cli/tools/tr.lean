@@ -53,6 +53,14 @@ def bracket (x : List UInt8) (i : UInt64) : Br :=
 def copies : Nat → List UInt8 → UInt64 → UInt64 → Buf → Buf
   | 0, x, c, k, b => b
   | n + 1, x, c, k, b => if k == 0 then b else copies n x c (k - 1) (bpush b c)
+def lowers : Nat → List UInt8 → UInt64 → UInt64
+  | 0, x, i => i
+  | n + 1, x, i => if 97 ≤ rd x i && rd x i ≤ 122 then lowers n x (i + 1) else i
+-- 1 if `[:`, small letters and `:]` stand at i
+def strange (x : List UInt8) (i : UInt64) : UInt64 :=
+  if rd x i != 91 || rd x (i + 1) != 58 then 0 else
+  let j : UInt64 := lowers (len' x) x (i + 2)
+  if rd x j == 58 && rd x (j + 1) == 93 then 1 else 0
 -- append the characters of the SET at i; 999 last if it is wrong. r: 0 no [c*n], 1 all, 2 no [c*]; [c*] stays as 1000 + c
 def expand : Nat → List UInt8 → UInt64 → UInt64 → Buf → Buf
   | 0, x, i, r, b => b
@@ -60,6 +68,7 @@ def expand : Nat → List UInt8 → UInt64 → UInt64 → Buf → Buf
     if rd x i == 0 then b else
     let k : UInt64 := classAt x i
     if k != 0 then expand n x (if k == 12 then i + 10 else i + 9) r (classAll 256 k 0 b) else
+    if strange x i == 1 then bpush b 999 else
     let t := bracket x i
     if t.k == 1 then expand n x t.to r (bpush b t.c) else
     if t.k == 2 then

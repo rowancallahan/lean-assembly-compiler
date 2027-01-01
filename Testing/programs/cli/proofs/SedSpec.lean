@@ -1,10 +1,14 @@
 -- uses: Read Text AllOpts Print First Groups Files
 /-! ## What a script means
-The bytes: 9 tab, 10 newline, 32 blank, 33 `!`, 36 `$`, 38 `&`, 44 `,`, 47 `/`, 59 `;`, 61 `=`, 92 a backslash, 35 `#`, 71 `G`, 72 `H`, 100 `d`, 103 `g`, 104 `h`, 120 `x`, 112 `p`, 113 `q`, 115 `s`. The options: 69 `E`, 101 `e`, 110 `n`, 114 `r`, 115 `s` -/
+The bytes: 9 tab, 10 newline, 32 blank, 33 `!`, 36 `$`, 38 `&`, 44 `,`, 47 `/`, 59 `;`, 61 `=`, 92 a backslash, 35 `#`, 97 `a`, 123 `{`, 125 `}`, 71 `G`, 72 `H`, 100 `d`, 103 `g`, 104 `h`, 120 `x`, 112 `p`, 113 `q`, 115 `s`. The options: 69 `E`, 101 `e`, 110 `n`, 114 `r`, 115 `s` -/
 inductive Addr where
   | num (n : Nat)
   | last
   | fits (p : Pat)
+/-- is the address `$`? -/
+def Addr.isLast : Addr → Bool
+  | .last => true
+  | _ => false
 /-- a piece of the new text of `s`: a byte, `&`, the whole match, or `\1` to `\9`, the text of a group -/
 inductive New where
   | byte (c : UInt8)
@@ -28,9 +32,12 @@ inductive Act where
   | gMore
   | x
   | first
+  | app (t : List UInt8)
   | ins (t : List UInt8)
   | chg (t : List UInt8)
   | s (r : Subst)
+  /-- `{`: the `n` commands that follow stand between it and its `}` -/
+  | block (n : Nat)
 structure Cmd where
   a : Option Addr
   b : Option Addr
@@ -125,10 +132,10 @@ def substAt (k : Kind) : List UInt8 → Option (Subst × List UInt8)
     | some (p, l) => match newAt z l with
       | none => none
       | some (new, l) => if !new.all (New.known p) then none else (flagsAt (l.length + 1) 0 false false l).map fun r => (⟨p, new, r.1.1, r.1.2.1, r.1.2.2⟩, r.2)
-/-- behind a command: blanks, then a `;`, a newline or the end -/
+/-- behind a command: blanks, then a `;`, a newline, a `#`, a `}` or the end -/
 def endAt (l : List UInt8) : Option (List UInt8) := match skipBlank l with
   | [] => some []
-  | c :: l => if c = 10 ∨ c = 59 ∨ c = 35 then some (c :: l) else none
+  | c :: l => if c = 10 ∨ c = 59 ∨ c = 35 ∨ c = 125 then some (c :: l) else none
 /-- the commands without arguments; `q` takes no range -/
 def actOf (c : UInt8) (range : Bool) : Option Act :=
   if c = 100 then some .d else if c = 112 then some .p else if c = 61 then some .eq else if c = 104 then some .h else if c = 72 then some .hMore else
@@ -141,35 +148,44 @@ def textAt : List UInt8 → Option (List UInt8 × List UInt8)
     if c = 10 then some ([], c :: d :: l) else if c = 92 then (textAt l).map (fun r => (d :: r.1, r.2)) else (textAt (d :: l)).map (fun r => (c :: r.1, r.2))
 def actAt (k : Kind) (range : Bool) : List UInt8 → Option (Act × List UInt8)
   | [] => none
-  | c :: l => if c = 115 then (substAt k l).map (fun r => (.s r.1, r.2)) else
-    if c = 105 ∨ c = 99 then (match l with
-      | a :: b :: l => if a = 92 ∧ b = 10 then (textAt l).map (fun r => (if c = 105 then .ins r.1 else .chg r.1, r.2)) else none
+  | c :: l => if c = 115 then (substAt k l).map (fun r => (.s r.1, r.2)) else if c = 123 then some (.block 0, l) else
+    if c = 105 ∨ c = 99 ∨ c = 97 then (match l with
+      | a :: b :: l => if a = 92 ∧ b = 10 then (textAt l).map (fun r => (if c = 105 then .ins r.1 else if c = 99 then .chg r.1 else .app r.1, r.2)) else none
       | _ => none) else (actOf c range).map (·, l)
 /-- behind the addresses: a `!`, or not -/
 def negAt (l : List UInt8) : Bool × List UInt8 := match skipBlank l with
   | [] => (false, [])
   | c :: l => if c = 33 then (true, skipBlank l) else (false, c :: l)
+/-- the command is complete: behind a `{` anything may follow, behind others a `;`, a newline, a `#`, a `}` or the end -/
+def closeAt (a b : Option Addr) (neg : Bool) : Act → List UInt8 → Option (Cmd × List UInt8)
+  | .block m, r => some (⟨a, b, neg, .block m⟩, r)
+  | act, r => (endAt r).map (⟨a, b, neg, act⟩, ·)
 def cmdAt (k : Kind) (l : List UInt8) : Option (Cmd × List UInt8) := match addrAt k l with
   | none => none
   | some (a, l) => match secondAt k a.isSome (skipBlank l) with
     | none => none
     | some (b, l) => match actAt k b.isSome (negAt l).2 with
       | none => none
-      | some (act, r) => (endAt r).map (⟨a, b, (negAt l).1, act⟩, ·)
-/-- all commands of a script; `n` is larger than the length of the text -/
-def scriptAt (k : Kind) : Nat → List UInt8 → Option (List Cmd)
-  | 0, _ => none
-  | _, [] => some []
-  | n + 1, c :: l =>
-    if c = 32 ∨ c = 9 ∨ c = 10 ∨ c = 59 then scriptAt k n l else
-    if c = 35 then scriptAt k n (l.dropWhile (· ≠ 10)) else match cmdAt k (c :: l) with
+      | some (act, r) => closeAt a b (negAt l).1 act r
+/-- all commands of a script, or, with `d` > 0, those up to the `}` that closes the block, and the text behind it; `n` is larger than the length of the text. The commands of a block stand behind its `{` -/
+def scriptAt (k : Kind) : Nat → Nat → List UInt8 → Option (List Cmd × List UInt8)
+  | 0, _, _ => none
+  | _, d, [] => if d = 0 then some ([], []) else none
+  | n + 1, d, c :: l =>
+    if c = 32 ∨ c = 9 ∨ c = 10 ∨ c = 59 then scriptAt k n d l else
+    if c = 35 then scriptAt k n d (l.dropWhile (· ≠ 10)) else
+    if c = 125 then (if d = 0 then none else (endAt l).map ([], ·)) else match cmdAt k (c :: l) with
     | none => none
-    | some (cmd, l) => (scriptAt k n l).map (cmd :: ·)
+    | some (cmd, l) => match cmd.act with
+      | .block _ => match scriptAt k n (d + 1) l with
+        | none => none
+        | some (inner, l) => (scriptAt k n d l).map fun r => (⟨cmd.a, cmd.b, cmd.neg, .block inner.length⟩ :: inner ++ r.1, r.2)
+      | _ => (scriptAt k n d l).map fun r => (cmd :: r.1, r.2)
 def readScripts (k : Kind) : List (List UInt8) → Option (List Cmd)
   | [] => some []
-  | t :: ts => match scriptAt k (t.length + 1) t with
+  | t :: ts => match scriptAt k (t.length + 1) 0 t with
     | none => none
-    | some cs => (readScripts k ts).map (cs ++ ·)
+    | some cs => (readScripts k ts).map (cs.1 ++ ·)
 /-- the room that the patterns of a script take, see `room` -/
 def Addr.room : Addr → Nat
   | .fits p => _root_.room p - 4
@@ -241,8 +257,11 @@ structure Out where
   o : List UInt8
   owed : Bool
   hold : List UInt8
+  /-- the texts of `a`, each with its newline; they are written when the line is done with -/
+  waiting : List UInt8
 def Out.close (o : Out) : List UInt8 := o.o ++ if o.owed then [10] else []
-def Out.add (o : Out) (l : List UInt8) (nl : Bool) : Out := ⟨o.close ++ l ++ (if nl then [10] else []), !nl, o.hold⟩
+def Out.add (o : Out) (l : List UInt8) (nl : Bool) : Out := ⟨o.close ++ l ++ (if nl then [10] else []), !nl, o.hold, o.waiting⟩
+def Out.flush (o : Out) : Out := if o.waiting = [] then o else ⟨o.close ++ o.waiting, false, o.hold, []⟩
 /-- how the commands ended: at the last one, by `d`, by `q`, or because the line got too long -/
 inductive End where
   | on
@@ -251,13 +270,17 @@ inductive End where
   | long
 /-- no line may get as long as this -/
 def tooLong : Nat := 2 ^ 38
-/-- all commands for the line `w`; `nl`: it has a newline. The result: the ranges, the line, the output, how it ended -/
-def runLine (n : Nat) (last nl : Bool) : List (Cmd × Range) → List UInt8 → Out → List (Cmd × Range) × List UInt8 × Out × End
-  | [], w, o => ([], w, o, .on)
-  | (c, r) :: cs, w, o =>
+/-- all commands for the line `w`, but the first `skip` of them; `nl`: it has a newline. The result: the ranges, the line, the output, how it ended -/
+def runLine (n : Nat) (last nl : Bool) : Nat → List (Cmd × Range) → List UInt8 → Out → List (Cmd × Range) × List UInt8 × Out × End
+  | _, [], w, o => ([], w, o, .on)
+  | skip + 1, cr :: cs, w, o => let e := runLine n last nl skip cs w o; (cr :: e.1, e.2)
+  | 0, (c, r) :: cs, w, o =>
     let (yes, r) := c.chosen w n last r
-    let go := fun w o => let e := runLine n last nl cs w o; ((c, r) :: e.1, e.2)
-    if yes = c.neg then go w o else match c.act with
+    let go := fun w o => let e := runLine n last nl 0 cs w o; ((c, r) :: e.1, e.2)
+    if yes = c.neg then (match c.act with
+      | .block m => let e := runLine n last nl m cs w o; ((c, r) :: e.1, e.2)
+      | _ => go w o) else match c.act with
+    | .block _ => go w o
     | .d => ((c, r) :: cs, w, o, .d)
     | .q => ((c, r) :: cs, w, o, .q)
     | .p => go w (o.add w nl)
@@ -268,8 +291,9 @@ def runLine (n : Nat) (last nl : Bool) : List (Cmd × Range) → List UInt8 → 
     | .gMore => if tooLong ≤ (w ++ 10 :: o.hold).length then ((c, r) :: cs, w, o, .long) else go (w ++ 10 :: o.hold) o
     | .x => go o.hold { o with hold := w }
     | .first => go w (o.add (w.takeWhile (· ≠ 10)) (decide (10 ∈ w) || nl))
+    | .app t => if tooLong ≤ (o.waiting ++ t ++ [10]).length then ((c, r) :: cs, w, o, .long) else go w { o with waiting := o.waiting ++ t ++ [10] }
     | .ins t => go w (o.add t true)
-    | .chg t => ((c, r) :: cs, w, if c.b.isSome ∧ c.neg = false ∧ r = .inside then o else o.add t true, .d)
+    | .chg t => ((c, r) :: cs, w, if c.b.isSome ∧ c.neg = false ∧ r = .inside ∧ (c.b.any Addr.isLast && last) = false then o else o.add t true, .d)
     | .s s => if tooLong ≤ (s.apply w).1.length then ((c, r) :: cs, w, o, .long) else
       go (s.apply w).1 (if (s.apply w).2 && s.show' then o.add (s.apply w).1 nl else o)
 /-- all lines, from number `n` on; `ended`: the last one has a newline. Status 4: a line got too long -/
@@ -277,10 +301,10 @@ def run (quiet ended : Bool) : List (Cmd × Range) → Nat → List (List UInt8)
   | _, _, [], o => (0, o.o)
   | cs, n, w :: ws, o =>
     let nl := !ws.isEmpty || ended
-    match runLine n ws.isEmpty nl cs w o with
-    | (cs, w, o, .on) => run quiet ended cs (n + 1) ws (if quiet then o else o.add w nl)
-    | (cs, _, o, .d) => run quiet ended cs (n + 1) ws o
-    | (_, w, o, .q) => (0, (if quiet then o else o.add w nl).close)
+    match runLine n ws.isEmpty nl 0 cs w o with
+    | (cs, w, o, .on) => run quiet ended cs (n + 1) ws (if quiet then o else o.add w nl).flush
+    | (cs, _, o, .d) => run quiet ended cs (n + 1) ws o.flush
+    | (_, w, o, .q) => (0, (if quiet then o else o.add w nl).flush.close)
     | (_, _, o, .long) => (4, o.o)
 def sedOptions (args : List (List UInt8)) := options [69, 110, 114, 115] [101] [] args
 /-- the scripts: those behind -e, or the first operand -/
@@ -297,4 +321,4 @@ def spec (args files : List (List UInt8)) (_inp : List UInt8) : UInt8 × List UI
   | some (l, ops) => match (scriptsOf l ops).bind (readScripts (if has 69 l || has 114 l then .extended else .basic)) with
     | none => (1, [])
     | some cs => if 65536 < (cs.map Cmd.room).sum + 4 then (1, []) else
-      run (has 110 l || quietLine ((scriptsOf l ops).getD [])) (files.flatten.getLast? = some 10) (cs.map (·, .before)) 1 (files.flatMap lines) ⟨[], false, []⟩
+      run (has 110 l || quietLine ((scriptsOf l ops).getD [])) (files.flatten.getLast? = some 10) (cs.map (·, .before)) 1 (files.flatMap lines) ⟨[], false, [], []⟩

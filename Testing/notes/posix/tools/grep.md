@@ -11,3 +11,4 @@ Theorem: `grep_correct`. Page read up to APPLICATION USAGE; XBD 9 read; differen
 - DONE a line on standard error for a wrong option or pattern (launcher).
 - DONE unreadable standard input: message, status 2 (launcher).
 - PURPOSE input up to 1 MiB; C locale.
+- DONE `-E` with `-F` is an error. `grep_correct`

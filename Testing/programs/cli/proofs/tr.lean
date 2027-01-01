@@ -48,7 +48,11 @@ def equalOf : List UInt8 → Option (UInt8 × List UInt8)
 /-- the characters of a SET: those before a `[c*]`, and with one, c and those behind it -/
 abbrev Chars := List UInt8 × Option (UInt8 × List UInt8)
 def front (P : List UInt8) (s : Chars) : Chars := (P ++ s.1, s.2)
-/-- `none`: a range like c-a, or a `[c*n]` that is not allowed. r: 0 no `[c*n]`, 1 all, 2 no `[c*]`.
+/-- `[:`, small letters and `:]` in front: the name of a class -/
+def namedClass : List UInt8 → Bool
+  | 91 :: 58 :: t => [58, 93].isPrefixOf (t.dropWhile fun c => 97 ≤ c && c ≤ 122)
+  | _ => false
+/-- `none`: a class that there is not, a range like c-a, or a `[c*n]` that is not allowed. r: 0 no `[c*n]`, 1 all, 2 no `[c*]`.
 `n` is at least the length of the text -/
 def chars : Nat → Nat → List UInt8 → Option Chars
   | _, _, [] => some ([], none)
@@ -56,7 +60,7 @@ def chars : Nat → Nat → List UInt8 → Option Chars
   | r, n + 1, l =>
     match classes.find? fun k => k.1.isPrefixOf l with
     | some k => (chars r n (l.drop k.1.length)).map (front (allChars.filter k.2))
-    | none => match equalOf l with
+    | none => if namedClass l then none else match equalOf l with
       | some (c, t) => (chars r n t).map (front [c])
       | none => match repeatOf l with
         | some (c, k, t) =>
@@ -341,6 +345,67 @@ theorem repeated_eq {x i j c t} (h0 : 0 ∉ c :: t) (h : Seg x i j (c :: t)) (hj
         simp only [List.mem_cons, not_or] at d3
         refine ⟨rfl, o1, d1, y3, d3.2, ?_⟩
         simp only [List.length_cons] at o4 d4 ⊢; omega
+theorem lowers_eq {x j} (hj : rd x j = 0) : ∀ (l : List UInt8) (n : Nat) (i : UInt64), Seg x i j l → l.length < n → Seg x (lowers n x i) j (l.dropWhile fun c => 97 ≤ c && c ≤ 122) := by
+  intro l; induction l with
+  | nil =>
+    intro n i h hn
+    cases n with
+    | zero => simp at hn
+    | succ n => rw [lowers, if_neg (by rw [h.nil_eq, hj]; decide)]; exact h
+  | cons c l ih =>
+    intro n i h hn
+    obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show n ≠ 0 by omega)
+    obtain ⟨_, h2, h3, _⟩ := h.cons
+    have e : (decide ((97 : UInt64) ≤ rd x i) && decide (rd x i ≤ 122)) = (decide (97 ≤ c) && decide (c ≤ 122)) := by
+      rw [h2]; congr 1 <;> rw [decide_eq_decide, UInt64.le_iff_toNat_le, UInt8.le_iff_toNat_le, UInt8.toNat_toUInt64] <;> rfl
+    rw [lowers, e, List.dropWhile_cons]
+    split
+    · exact ih n (i + 1) h3 (by simpa using hn)
+    · exact h
+theorem strange_eq {x i j l} (h0 : 0 ∉ l) (h : Seg x i j l) (hj : rd x j = 0) : strange x i = if namedClass l then 1 else 0 := by
+  have two : ∀ (l : List UInt8) (i : UInt64) (a b : UInt8), a ≠ 0 → b ≠ 0 → 0 ∉ l → Seg x i j l → (rd x i == a.toUInt64 && rd x (i + 1) == b.toUInt64) = [a, b].isPrefixOf l := by
+    intro l i a b ha hb h0 h
+    cases l with
+    | nil => rw [h.nil_eq, hj, show ((0 : UInt64) == a.toUInt64) = false by rw [beq_eq_false_iff_ne]; intro q; exact ha (UInt8.toUInt64_inj.1 q.symm)]; rfl
+    | cons c t =>
+      obtain ⟨_, h2, h3, _⟩ := h.cons
+      have e : ∀ (c a : UInt8), (c.toUInt64 == a.toUInt64) = (a == c) := fun c a => by
+        rw [Bool.eq_iff_iff, beq_iff_eq, beq_iff_eq, UInt8.toUInt64_inj]; exact eq_comm
+      cases t with
+      | nil => rw [h2, h3.nil_eq, hj, show ((0 : UInt64) == b.toUInt64) = false by rw [beq_eq_false_iff_ne]; intro q; exact hb (UInt8.toUInt64_inj.1 q.symm)]; simp [List.isPrefixOf]
+      | cons d t =>
+        obtain ⟨_, k2, _⟩ := h3.cons
+        rw [h2, k2, e, e]; simp [List.isPrefixOf]
+  have p := two l i 91 58 (by decide) (by decide) h0 h
+  have np : (rd x i != 91 || rd x (i + 1) != 58) = !([91, 58].isPrefixOf l) := by
+    rw [← p]; simp only [bne, Bool.not_and]; rfl
+  unfold strange
+  rw [np]
+  match l, h0, h with
+  | [], _, _ => rfl
+  | [c], _, _ => simp [namedClass, List.isPrefixOf]
+  | c :: d :: t, h0, h =>
+    by_cases q : c = 91 ∧ d = 58
+    · obtain ⟨rfl, rfl⟩ := q
+      obtain ⟨_, _, h3, e1⟩ := h.cons
+      obtain ⟨_, _, h4, e2⟩ := h3.cons
+      have i2 : i + 2 = i + 1 + 1 := by rw [UInt64.add_assoc]; rfl
+      have x' : t.length < len' x := by have := h.fuel; simp only [List.length_cons] at this; omega
+      have w := lowers_eq hj t (len' x) (i + 2) (by rw [i2]; exact h4) x'
+      have t0 : 0 ∉ t.dropWhile (fun c => 97 ≤ c && c ≤ 122) := fun m => h0 (by simp [(List.dropWhile_sublist _).subset m])
+      have p2 := two _ _ 58 93 (by decide) (by decide) t0 w
+      rw [if_neg (by simp [List.isPrefixOf])]
+      have p2 : (rd x (lowers (len' x) x (i + 2)) == 58 && rd x (lowers (len' x) x (i + 2) + 1) == 93) = [58, 93].isPrefixOf (t.dropWhile fun c => 97 ≤ c && c ≤ 122) := p2
+      simp only [p2, namedClass]
+    · have n : [91, 58].isPrefixOf (c :: d :: t) = false := by
+        rw [Bool.eq_false_iff]; intro m
+        simp only [List.isPrefixOf, Bool.and_true, Bool.and_eq_true, beq_iff_eq] at m
+        exact q ⟨m.1.symm, m.2.symm⟩
+      have m : namedClass (c :: d :: t) = false := by
+        unfold namedClass; split
+        · next a e => cases e; exact absurd ⟨rfl, rfl⟩ q
+        · rfl
+      rw [n, m]; rfl
 theorem bracket_eq {x i j c t} (h0 : 0 ∉ c :: t) (h : Seg x i j (c :: t)) (hj : rd x j = 0) :
     match equalOf (c :: t) with
     | some (d, r) => (bracket x i).k = 1 ∧ (bracket x i).c = d.toUInt64 ∧ Seg x (bracket x i).to j r ∧ 0 ∉ r ∧ r.length < (c :: t).length
@@ -467,6 +532,13 @@ theorem expand_eq (R : Nat) (N : Nat) : R ≤ 2 → ∀ (l : List UInt8), l.leng
       | none =>
         rw [hf] at hk; simp only []
         have nc : (classAt x i != 0) = false := by simpa using hk
+        have st := strange_eq h0 h hj
+        by_cases nm : namedClass (c :: t) = true
+        · rw [if_pos nm]; simp only []
+          refine ⟨[], ?_, by simp⟩
+          rw [expand, if_neg hc]; simp only [nc, Bool.false_eq_true, if_false, st, nm, if_true, beq_self_eq_true]; simp [bpush]
+        rw [if_neg nm]
+        have nst : (strange x i == 1) = false := by rw [st, if_neg nm]; rfl
         have hb := bracket_eq h0 h hj
         cases he : equalOf (c :: t) with
         | some p =>
@@ -474,7 +546,7 @@ theorem expand_eq (R : Nat) (N : Nat) : R ≤ 2 → ∀ (l : List UInt8), l.leng
           rw [he] at hb; obtain ⟨b1, b2, b3, b4, b5⟩ := hb
           simp only []
           refine more [d] r _ b4 b3 b5 (by simp only [List.length_cons, List.length_nil] at b5 ⊢; omega) ?_
-          rw [expand, if_neg hc]; simp only [nc, Bool.false_eq_true, if_false, b1, beq_self_eq_true, if_true, b2]; rfl
+          rw [expand, if_neg hc]; simp only [nc, nst, Bool.false_eq_true, if_false, b1, beq_self_eq_true, if_true, b2]; rfl
         | none =>
           rw [he] at hb; simp only [] at hb ⊢
           have hr := repeated_eq h0 h hj
@@ -494,7 +566,7 @@ theorem expand_eq (R : Nat) (N : Nat) : R ≤ 2 → ∀ (l : List UInt8), l.leng
             have f21 : ((2 : UInt64) == 1) = false := rfl
             have step : expand (n + 1) x i R.toUInt64 b = if decide (R = 0 ∨ 65536 < k ∨ (k = 0 ∧ R ≠ 1)) = true then bpush b 999 else
                 if k = 0 then expand n x (bracket x i).to 2 (bpush b (1000 + d.toUInt64)) else expand n x (bracket x i).to R.toUInt64 (copies 65536 x d.toUInt64 (bracket x i).n b) := by
-              rw [expand, if_neg hc]; simp only [nc, Bool.false_eq_true, if_false, b1, f21, beq_self_eq_true, if_true, rv, rv1, big, zk, b2]
+              rw [expand, if_neg hc]; simp only [nc, nst, Bool.false_eq_true, if_false, b1, f21, beq_self_eq_true, if_true, rv, rv1, big, zk, b2]
               simp only [Bool.decide_or, Bool.decide_and, Bool.or_assoc, decide_eq_true_eq]
             by_cases bad : R = 0 ∨ 65536 < k ∨ (k = 0 ∧ R ≠ 1)
             · rw [if_pos bad]; rw [if_pos (by simpa using bad)] at step
@@ -529,7 +601,7 @@ theorem expand_eq (R : Nat) (N : Nat) : R ≤ 2 → ∀ (l : List UInt8), l.leng
             have go1 : expand (n + 1) x i R.toUInt64 b = if rd x (one x i).to == 45 && rd x ((one x i).to + 1) != 0 then
                 (if (one x ((one x i).to + 1)).c < (one x i).c then bpush b 999 else expand n x (one x ((one x i).to + 1)).to R.toUInt64 (range 256 (one x i).c (one x ((one x i).to + 1)).c b))
                 else expand n x (one x i).to R.toUInt64 (bpush b (one x i).c) := by
-              rw [expand, if_neg hc]; simp only [nc, Bool.false_eq_true, if_false, hr, f01, f02]
+              rw [expand, if_neg hc]; simp only [nc, nst, Bool.false_eq_true, if_false, hr, f01, f02]
             have plain : (rd x (one x i).to == 45 && rd x ((one x i).to + 1) != 0) = false → match (chars R N (oneOf (c :: t)).2).map (front [(oneOf (c :: t)).1]) with
                 | some s => expand (n + 1) x i R.toUInt64 b = b ++ enc s ∧ (enc s).length ≤ 65536 * (c :: t).length ∧ (R ≠ 1 → s.2 = none)
                 | none => ∃ E, expand (n + 1) x i R.toUInt64 b = b ++ E ++ [999] ∧ E.length ≤ 65536 * (c :: t).length := fun q =>

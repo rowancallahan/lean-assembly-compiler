@@ -545,24 +545,85 @@ def End.code : End → UInt64
   | .d => 1
   | .q => 2
   | .long => 3
+/-- `textIn` appends the text without its backslashes -/
+theorem textIn_eq (x : List UInt8) (e : UInt64) : ∀ (t : List UInt8) (n : Nat) (i w : UInt64) (b : Buf) (out : List UInt8), TextIs x e i t → t.length < n → Text b 0 w out → out.length + t.length < 2 ^ 59 →
+    Text (textIn n x i e w b).b 0 (textIn n x i e w b).w (out ++ t) := by
+  intro t; induction t with
+  | nil =>
+    intro n i w b out h hn ht _
+    have h : i = e := h
+    obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show n ≠ 0 by omega)
+    subst h
+    rw [textIn, if_neg (by rw [lt64]; omega)]; simpa using ht
+  | cons c t ih =>
+    intro n i w b out h hn ht hl
+    obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show n ≠ 0 by omega)
+    obtain ⟨h1, h2⟩ := h
+    simp only [List.length_cons] at hn hl
+    have w1 : (w + 1).toNat = out.length + 1 := by
+      have := ht.le; simp only [UInt64.toNat_zero, Nat.zero_add] at this; rw [add_nat _ _ (by simp; omega), ← this.1]; rfl
+    rw [textIn, if_pos h1]
+    rcases h2 with ⟨a1, a2, a3⟩ | ⟨a1, a2, a3⟩
+    · rw [if_neg (by rw [beq_iff_eq]; exact a1)]
+      have := ih n (i + 1) (w + 1) _ _ a3 (by omega) (write_eq ht _ c a2 (by omega) _ w1) (by simp; omega)
+      rwa [List.append_assoc] at this
+    · rw [if_pos (by rw [a1]; rfl)]
+      have := ih n (i + 2) (w + 1) _ _ a3 (by omega) (write_eq ht _ c a2 (by omega) _ w1) (by simp; omega)
+      rwa [List.append_assoc] at this
 /-- the state `y` of the program after the commands of a line, and what `runLine` gives; `t1` stands before these commands in the table -/
 def LineIs (x : List UInt8) (ps : List (UInt64 × Pat)) (m : Nat) (t1 t2 : List UInt64) (y : State) (a : List (Cmd × Range) × List UInt8 × Out × End) : Prop :=
   Dbl y.b ps ∧ y.b.length = m ∧ (∃ t', y.t = t1 ++ t' ∧ Rows x ps a.1 t' ∧ t'.length = t2.length) ∧ y.o = a.2.2.1.o ∧ y.w = oneIf a.2.2.1.owed ∧ y.c = a.2.2.2.code ∧
-    (y.c ≠ 3 → Text y.s 0 y.e a.2.1 ∧ a.2.1.length < 2 ^ 38 ∧ Text y.r 0 0 [] ∧ Text y.k 0 y.he a.2.2.1.hold ∧ a.2.2.1.hold.length < 2 ^ 38)
-theorem commands_eq {x ps N} {h : UInt64} (hh : h.toNat = N) (last nl : Bool) (cs : List (Cmd × Range)) : ∀ (n : Nat) (j e : UInt64) (t1 t2 : List UInt64) (b s r : Buf) (L : List UInt8) (o : Out), Rows x ps cs t2 → j.toNat = t1.length → (t1 ++ t2).length < 2 ^ 59 → cs.length < n → Dbl b ps → b.length ≤ 131072 →
-    Text s 0 e L → L.length < 2 ^ 38 → Text r 0 0 [] → ∀ (hb : Buf) (he : UInt64), Text hb 0 he o.hold → o.hold.length < 2 ^ 38 →
-    LineIs x ps b.length t1 t2 (commands n x j h (oneIf last) (oneIf nl) e he (oneIf o.owed) b (t1 ++ t2) s r hb o.o) (runLine N last nl cs L o) := by
+    (y.c ≠ 3 → Text y.s 0 y.e a.2.1 ∧ a.2.1.length < 2 ^ 38 ∧ Text y.r 0 0 [] ∧ Text y.k 0 y.he a.2.2.1.hold ∧ a.2.2.1.hold.length < 2 ^ 38 ∧
+      Text y.aq 0 y.an a.2.2.1.waiting ∧ a.2.2.1.waiting.length < 2 ^ 38)
+/-- the first `skip` commands stay as they are -/
+theorem runLine_skip (n : Nat) (last nl : Bool) (skip : Nat) : ∀ (cs : List (Cmd × Range)) (w : List UInt8) (o : Out),
+    runLine n last nl skip cs w o = (cs.take skip ++ (runLine n last nl 0 (cs.drop skip) w o).1, (runLine n last nl 0 (cs.drop skip) w o).2) := by
+  induction skip with
+  | zero => intro cs w o; rfl
+  | succ k ih =>
+    intro cs w o
+    cases cs with
+    | nil => simp [runLine]
+    | cons c cs => simp only [runLine, ih cs w o, List.take_succ_cons, List.drop_succ_cons, List.cons_append]
+theorem Rows.split {x ps} (cs) : ∀ {l}, Rows x ps cs l → ∀ m, m ≤ cs.length → Rows x ps (cs.take m) (l.take (12 * m)) ∧ Rows x ps (cs.drop m) (l.drop (12 * m)) ∧ (l.take (12 * m)).length = 12 * m := by
   induction cs with
-  | nil =>
-    intro n j e t1 t2 b s r L o hr hj hl hn hp h6 hs hL ht hb he hh' hhl
+  | nil => intro l h m hm; have h : l = [] := h; subst h; have : m = 0 := by simpa using hm
+           subst this; exact ⟨rfl, rfl, rfl⟩
+  | cons c cs ih =>
+    intro l ⟨l1, l2, h1, h2, h3, h4⟩ m hm
+    cases m with
+    | zero => exact ⟨rfl, ⟨l1, l2, h1, h2, h3, h4⟩, rfl⟩
+    | succ m =>
+      obtain ⟨a1, a2, a3⟩ := ih h4 m (by simpa using hm)
+      have e : 12 * (m + 1) = l1.length + 12 * m := by omega
+      rw [h1, e, List.take_length_add_append, List.drop_length_add_append]
+      exact ⟨⟨l1, _, rfl, h2, h3, a1⟩, a2, by rw [List.length_append, a3]⟩
+theorem commands_len {x ps N} {h : UInt64} (hh : h.toNat = N) (hx : x.length < 2 ^ 32) (last nl : Bool) (K : Nat) : ∀ (cs : List (Cmd × Range)), cs.length ≤ K → ∀ (n : Nat) (j e : UInt64) (t1 t2 : List UInt64) (b s r : Buf) (L : List UInt8) (o : Out), Rows x ps cs t2 → j.toNat = t1.length → (t1 ++ t2).length < 2 ^ 59 → cs.length < n → Dbl b ps → b.length ≤ 131072 →
+    Text s 0 e L → L.length < 2 ^ 38 → Text r 0 0 [] → ∀ (hb : Buf) (he : UInt64), Text hb 0 he o.hold → o.hold.length < 2 ^ 38 → ∀ (aq : Buf) (an : UInt64), Text aq 0 an o.waiting → o.waiting.length < 2 ^ 38 →
+    LineIs x ps b.length t1 t2 (commands n x j h (oneIf last) (oneIf nl) e he (oneIf o.owed) b (t1 ++ t2) s r hb o.o aq an) (runLine N last nl 0 cs L o) := by
+  induction K with
+  | zero =>
+    intro cs hK n j e t1 t2 b s r L o hr hj hl hn hp h6 hs hL ht hb he hh' hhl aq an ha hal
+    have : cs = [] := List.eq_nil_of_length_eq_zero (by omega)
+    subst this
     obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show n ≠ 0 by omega)
     have hr : t2 = [] := hr
     subst hr
     rw [commands, if_neg (by rw [lt64, size_at _ (by omega), hj]; simp)]
-    exact ⟨hp, rfl, ⟨[], rfl, rfl, rfl⟩, rfl, rfl, rfl, fun _ => ⟨hs, hL, ht, hh', hhl⟩⟩
-  | cons cr cs ih =>
+    exact ⟨hp, rfl, ⟨[], rfl, rfl, rfl⟩, rfl, rfl, rfl, fun _ => ⟨hs, hL, ht, hh', hhl, ha, hal⟩⟩
+  | succ K ih =>
+    intro cs hK n j e t1 t2 b s r L o hr hj hl hn hp h6 hs hL ht hb he hh' hhl aq an ha hal
+    cases cs with
+    | nil =>
+      obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show n ≠ 0 by omega)
+      have hr : t2 = [] := hr
+      subst hr
+      rw [commands, if_neg (by rw [lt64, size_at _ (by omega), hj]; simp)]
+      exact ⟨hp, rfl, ⟨[], rfl, rfl, rfl⟩, rfl, rfl, rfl, fun _ => ⟨hs, hL, ht, hh', hhl, ha, hal⟩⟩
+    | cons cr cs =>
     obtain ⟨c, rg⟩ := cr
-    intro n j e t1 t2 b s r L o ⟨l1, l2, h1, h2, h3, h4⟩ hj hl hn hp h6 hs hL ht hb he hh' hhl
+    have hK : cs.length ≤ K := by simpa using hK
+    obtain ⟨l1, l2, h1, h2, h3, h4⟩ := hr
     obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show n ≠ 0 by omega)
     subst h1
     obtain ⟨p', m, rfl⟩ : ∃ p' m, l1 = p' :: m := by cases l1 with | nil => simp at h2 | cons a l => exact ⟨a, l, rfl⟩
@@ -575,8 +636,11 @@ theorem commands_eq {x ps N} {h : UInt64} (hh : h.toNat = N) (last nl : Bool) (c
     obtain ⟨yes, hy⟩ : ∃ yes, yes = (c.chosen L N last rg).1 := ⟨_, rfl⟩
     rw [← hy] at c3
     rw [← hr'] at c5
-    have rl : runLine N last nl ((c, rg) :: cs) L o = (let go := fun w o => let e := runLine N last nl cs w o; ((c, r') :: e.1, e.2)
-        if yes = c.neg then go L o else match c.act with
+    have rl : runLine N last nl 0 ((c, rg) :: cs) L o = (let go := fun w o => let e := runLine N last nl 0 cs w o; ((c, r') :: e.1, e.2)
+        if yes = c.neg then (match c.act with
+          | .block m => let e := runLine N last nl m cs L o; ((c, r') :: e.1, e.2)
+          | _ => go L o) else match c.act with
+        | .block _ => go L o
         | .d => ((c, r') :: cs, L, o, .d)
         | .q => ((c, r') :: cs, L, o, .q)
         | .p => go L (o.add L nl)
@@ -587,8 +651,9 @@ theorem commands_eq {x ps N} {h : UInt64} (hh : h.toNat = N) (last nl : Bool) (c
         | .gMore => if tooLong ≤ (L ++ 10 :: o.hold).length then ((c, r') :: cs, L, o, .long) else go (L ++ 10 :: o.hold) o
         | .x => go o.hold { o with hold := L }
         | .first => go L (o.add (L.takeWhile (· ≠ 10)) (decide (10 ∈ L) || nl))
+        | .app tx => if tooLong ≤ (o.waiting ++ tx ++ [10]).length then ((c, r') :: cs, L, o, .long) else go L { o with waiting := o.waiting ++ tx ++ [10] }
         | .ins tx => go L (o.add tx true)
-        | .chg tx => ((c, r') :: cs, L, if c.b.isSome ∧ c.neg = false ∧ r' = .inside then o else o.add tx true, .d)
+        | .chg tx => ((c, r') :: cs, L, if c.b.isSome ∧ c.neg = false ∧ r' = .inside ∧ (c.b.any Addr.isLast && last) = false then o else o.add tx true, .d)
         | .s s => if tooLong ≤ (s.apply L).1.length then ((c, r') :: cs, L, o, .long) else
           go (s.apply L).1 (if (s.apply L).2 && s.show' then o.add (s.apply L).1 nl else o)) := by subst hr'; subst hy; rfl
     rw [rl]
@@ -600,7 +665,7 @@ theorem commands_eq {x ps N} {h : UInt64} (hh : h.toNat = N) (last nl : Bool) (c
     have j1 : ∀ k : UInt64, k.toNat ≤ 12 → (j + k).toNat = t1.length + k.toNat := fun k hk => by rw [add_nat _ _ (by omega), hj]
     have g4 : bget y.t (j + 4) = oneIf c.neg := bget_at (t1 ++ [q', a, q, d]) _ (m' ++ l2) (by rw [c4]; simp) (by rw [j1 4 (by decide)]; simp)
     -- the next commands
-    have next := fun (e : UInt64) (b s r : Buf) (L : List UInt8) (o : Out) (hd : Dbl b ps) (h6' : b.length = y.b.length) hs hL ht (hb : Buf) (he : UInt64) (hh' : Text hb 0 he o.hold) (hhl : o.hold.length < 2 ^ 38) => ih n (j + 12) e (t1 ++ (q' :: a :: q :: d :: oneIf c.neg :: m')) l2 b s r L o h4 (by rw [j1 12 (by decide)]; simp [lm]) (by simp [lm]; omega) (by simpa using hn) hd (by omega) hs hL ht hb he hh' hhl
+    have next := fun (e : UInt64) (b s r : Buf) (L : List UInt8) (o : Out) (hd : Dbl b ps) (h6' : b.length = y.b.length) hs hL ht (hb : Buf) (he : UInt64) (hh' : Text hb 0 he o.hold) (hhl : o.hold.length < 2 ^ 38) (aq : Buf) (an : UInt64) (ha : Text aq 0 an o.waiting) (hal : o.waiting.length < 2 ^ 38) => ih cs hK n (j + 12) e (t1 ++ (q' :: a :: q :: d :: oneIf c.neg :: m')) l2 b s r L o h4 (by rw [j1 12 (by decide)]; simp [lm]) (by simp [lm]; omega) (by simpa using hn) hd (by omega) hs hL ht hb he hh' hhl aq an ha hal
     have tt : (t1 ++ (q' :: a :: q :: d :: oneIf c.neg :: m')) ++ l2 = y.t := by rw [c4]; simp
     rw [tt] at next
     have wrap : ∀ {y' : State} {b' : Buf} {res}, b'.length = y.b.length → LineIs x ps b'.length (t1 ++ (q' :: a :: q :: d :: oneIf c.neg :: m')) l2 y' res → LineIs x ps b.length t1 (p' :: a :: q :: d :: oneIf c.neg :: m' ++ l2) y' ((c, r') :: res.1, res.2) := by
@@ -608,46 +673,86 @@ theorem commands_eq {x ps N} {h : UInt64} (hh : h.toNat = N) (last nl : Bool) (c
       exact ⟨e1, by omega, ⟨_ ++ t', by rw [e3, List.append_assoc], ⟨_, t', rfl, by simp [lm], c5, e4⟩, by simp [e5]⟩, e6, e7, e8, e9⟩
     have k9 : (oneIf yes == oneIf c.neg) = decide (yes = c.neg) := by cases yes <;> cases c.neg <;> rfl
     simp only [c3, g4, k9, decide_eq_true_eq]
+    have g5 : ∀ k rest, m' = k :: rest → bget y.t (j + 5) = k := fun k rest hk => bget_at (t1 ++ [q', a, q, d, oneIf c.neg]) _ (rest ++ l2) (by rw [c4, hk]; simp) (by rw [j1 5 (by decide)]; simp)
+    obtain ⟨code, rest, m'e, rl6, rc⟩ := k8.letter
+    have g55 := g5 _ _ m'e
     by_cases skip : yes = c.neg
-    · rw [if_pos skip, if_pos skip]; exact wrap rfl (next e y.b s r L o c1 rfl hs hL ht hb he hh' hhl)
+    · rw [if_pos skip, if_pos skip, g55]
+      cases hact : c.act with
+      | block m =>
+        obtain rfl : code = 123 := rc.2 ⟨m, hact⟩
+        rw [hact] at k8
+        obtain ⟨s0, z1, z2, z3⟩ := k8
+        have g6 : bget y.t (j + 6) = s0 := bget_at (t1 ++ [q', a, q, d, oneIf c.neg, 123]) _ (m'.drop 2 ++ l2) (by rw [c4, z1]; simp) (by rw [j1 6 (by decide)]; simp)
+        simp only [show ((123 : UInt64) == 123) = true from rfl, if_true, g6]
+        have jn : (j + 12 + s0).toNat = t1.length + 12 + 12 * m := by
+          have e12 : (j + 12).toNat = t1.length + 12 := by rw [j1 12 (by decide)]; rfl
+          rw [add_nat _ _ (by rw [e12, z2]; simp; omega), e12, z2]
+        rw [runLine_skip]
+        have tl1 : (t1 ++ (q' :: a :: q :: d :: oneIf c.neg :: m')).length = t1.length + 12 := by simp [lm]
+        by_cases fit : m ≤ cs.length
+        · obtain ⟨s1, s2, s3⟩ := Rows.split cs h4 m fit
+          have ll : l2.length = (l2.take (12 * m)).length + (l2.drop (12 * m)).length := by rw [← List.length_append, List.take_append_drop]
+          have IH := ih (cs.drop m) (by simp; omega) n (j + 12 + s0) e (t1 ++ (q' :: a :: q :: d :: oneIf c.neg :: m') ++ l2.take (12 * m)) (l2.drop (12 * m)) y.b s r L o s2
+            (by rw [jn, List.length_append, tl1, s3]) (by rw [List.append_assoc, List.take_append_drop, List.length_append]; simp [lm]; omega) (by simp at hn ⊢; omega) c1 (by omega) hs hL ht hb he hh' hhl aq an ha hal
+          have back : t1 ++ (q' :: a :: q :: d :: oneIf c.neg :: m') ++ l2.take (12 * m) ++ l2.drop (12 * m) = y.t := by rw [← tt, List.append_assoc, List.take_append_drop]
+          rw [back] at IH
+          obtain ⟨e1, e2, ⟨t', e3, e4, e5⟩, e6, e7, e8, e9⟩ := IH
+          refine ⟨e1, by omega, ⟨(q' :: a :: q :: d :: oneIf c.neg :: m') ++ (l2.take (12 * m) ++ t'), by rw [e3]; simp, ⟨_, _, rfl, by simp [lm], c5, Rows.append _ _ s1 e4⟩, by simp only [List.cons_append, List.length_cons, List.length_append]; omega⟩, e6, e7, e8, e9⟩
+        · have : cs.take m = cs := List.take_of_length_le (by omega)
+          have d0 : cs.drop m = [] := List.drop_of_length_le (by omega)
+          rw [this, d0]
+          have l2l := Rows.length _ h4
+          have big : ¬ j + 12 + s0 < bsize y.t := by
+            rw [lt64, jn, size_at _ (by rw [← tt]; simp [lm]; omega), ← tt]; simp [lm, l2l]; omega
+          obtain ⟨n', rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show n ≠ 0 by simp only [List.length_cons] at hn; omega)
+          rw [commands, if_neg big]
+          exact ⟨c1, c2, ⟨_, c4, ⟨_, l2, rfl, by simp [lm], c5, by simpa [runLine] using h4⟩, by simp⟩, rfl, rfl, rfl, fun _ => ⟨hs, hL, ht, hh', hhl, ha, hal⟩⟩
+      | _ =>
+        have ne : code ≠ 123 := fun q => by obtain ⟨_, w⟩ := rc.1 q; rw [hact] at w; cases w
+        simp only [beq_eq_false_iff_ne.2 ne, Bool.false_eq_true, if_false, UInt64.add_zero]
+        exact wrap rfl (next e y.b s r L o c1 rfl hs hL ht hb he hh' hhl aq an ha hal)
     rw [if_neg skip, if_neg skip]
     have mine : ∃ t', y.t = t1 ++ t' ∧ Rows x ps ((c, r') :: cs) t' ∧ t'.length = (p' :: a :: q :: d :: oneIf c.neg :: m' ++ l2).length := ⟨_, c4, ⟨_, l2, rfl, by simp [lm], c5, h4⟩, by simp⟩
     generalize hact : c.act = act at k8 ⊢
-    have g5 : ∀ k rest, m' = k :: rest → bget y.t (j + 5) = k := fun k rest hk => bget_at (t1 ++ [q', a, q, d, oneIf c.neg]) _ (rest ++ l2) (by rw [c4, hk]; simp) (by rw [j1 5 (by decide)]; simp)
     cases act with
-    | d => have k8 : m' = _ := k8; rw [g5 _ _ k8, if_pos (by decide)]; exact ⟨c1, c2, mine, rfl, rfl, rfl, fun _ => ⟨hs, hL, ht, hh', hhl⟩⟩
-    | q => have k8 : m' = _ := k8; rw [g5 _ _ k8, if_neg (by decide), if_pos (by decide)]; exact ⟨c1, c2, mine, rfl, rfl, rfl, fun _ => ⟨hs, hL, ht, hh', hhl⟩⟩
+    | block m =>
+      obtain ⟨s0, z1, _⟩ := k8
+      rw [g5 _ _ z1, if_pos (by decide)]
+      exact wrap rfl (next e y.b s r L o c1 rfl hs hL ht hb he hh' hhl aq an ha hal)
+    | d => have k8 : m' = _ := k8; rw [g5 _ _ k8, if_neg (by decide), if_pos (by decide)]; exact ⟨c1, c2, mine, rfl, rfl, rfl, fun _ => ⟨hs, hL, ht, hh', hhl, ha, hal⟩⟩
+    | q => have k8 : m' = _ := k8; rw [g5 _ _ k8, if_neg (by decide), if_neg (by decide), if_pos (by decide)]; exact ⟨c1, c2, mine, rfl, rfl, rfl, fun _ => ⟨hs, hL, ht, hh', hhl, ha, hal⟩⟩
     | p =>
       have k8 : m' = _ := k8
-      rw [g5 _ _ k8, if_neg (by decide), if_neg (by decide), if_pos (by decide), line_eq x hs (by omega), owed_eq o L nl]
-      exact wrap rfl (next e y.b s r L _ c1 rfl hs hL ht hb he hh' hhl)
+      rw [g5 _ _ k8, if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos (by decide), line_eq x hs (by omega), owed_eq o L nl]
+      exact wrap rfl (next e y.b s r L (o.add L nl) c1 rfl hs hL ht hb he hh' hhl aq an ha hal)
     | eq =>
       have k8 : m' = _ := k8
       have : put (dec 20 x h (if oneIf o.owed == 1 then put o.o 10 else o.o)) 10 = (o.add (digits N) true).o := by
         rw [dec20, hh]; obtain ⟨o, w⟩ := o; cases w <;> simp [oneIf, Out.add, Out.close, put]
-      rw [g5 _ _ k8, if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos (by decide), this]
-      exact wrap rfl (next e y.b s r L (o.add (digits N) true) c1 rfl hs hL ht hb he hh' hhl)
+      rw [g5 _ _ k8, if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos (by decide), this]
+      exact wrap rfl (next e y.b s r L (o.add (digits N) true) c1 rfl hs hL ht hb he hh' hhl aq an ha hal)
     | h =>
       have k8 : m' = _ := k8
-      rw [g5 _ _ k8, if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos (by decide)]
+      rw [g5 _ _ k8, if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos (by decide)]
       have el : e.toNat = L.length := by have := hs.le; simpa using this.1.symm
       have cp := carry_eq hs L.length 1099511627776 0 e 0 hb [] (by simpa using el) (by omega) (by omega) hh'.none (by simp; omega) e (by simpa using el)
       simp only [List.nil_append, UInt64.toNat_zero, List.drop_zero, List.take_length] at cp
-      exact wrap rfl (next e y.b s r L { o with hold := L } c1 rfl hs hL ht _ _ cp hL)
+      exact wrap rfl (next e y.b s r L { o with hold := L } c1 rfl hs hL ht _ _ cp hL aq an ha hal)
     | g =>
       have k8 : m' = _ := k8
-      rw [g5 _ _ k8, if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos (by decide)]
+      rw [g5 _ _ k8, if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos (by decide)]
       have el : he.toNat = o.hold.length := by have := hh'.le; simpa using this.1.symm
       have cp := carry_eq hh' o.hold.length 1099511627776 0 he 0 s [] (by simpa using el) (by omega) (by omega) hs.none (by simp; omega) he (by simpa using el)
       simp only [List.nil_append, UInt64.toNat_zero, List.drop_zero, List.take_length] at cp
-      exact wrap rfl (next he y.b _ r o.hold o c1 rfl cp hhl ht hb he hh' hhl)
+      exact wrap rfl (next he y.b _ r o.hold o c1 rfl cp hhl ht hb he hh' hhl aq an ha hal)
     | x =>
       have k8 : m' = _ := k8
-      rw [g5 _ _ k8, if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos (by decide)]
-      exact wrap rfl (next he y.b hb r o.hold { o with hold := L } c1 rfl hh' hhl ht s e hs hL)
+      rw [g5 _ _ k8, if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos (by decide)]
+      exact wrap rfl (next he y.b hb r o.hold { o with hold := L } c1 rfl hh' hhl ht s e hs hL aq an ha hal)
     | hMore =>
       have k8 : m' = _ := k8
-      rw [g5 _ _ k8, if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos (by decide)]
+      rw [g5 _ _ k8, if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos (by decide)]
       have el : e.toNat = L.length := by have := hs.le; simpa using this.1.symm
       have eh : he.toNat = o.hold.length := by have := hh'.le; simpa using this.1.symm
       have a1 : (he + 1).toNat = o.hold.length + 1 := by rw [add_nat _ _ (by simp; omega), eh]; rfl
@@ -663,10 +768,10 @@ theorem commands_eq {x ps N} {h : UInt64} (hh : h.toNat = N) (last nl : Bool) (c
         have wr := write_eq hh' 10 10 rfl (by omega) (he + 1) (by simpa using a1)
         have cp := carry_eq hs L.length 1099511627776 0 e (he + 1) _ (o.hold ++ [10]) (by simpa using el) (by omega) (by omega) wr (by simp; omega) (he + 1 + e) (by simpa using f1)
         simp only [UInt64.toNat_zero, List.drop_zero, List.take_length, List.append_assoc, List.singleton_append] at cp
-        exact wrap rfl (next e y.b s r L { o with hold := o.hold ++ 10 :: L } c1 rfl hs hL ht _ _ cp small)
+        exact wrap rfl (next e y.b s r L { o with hold := o.hold ++ 10 :: L } c1 rfl hs hL ht _ _ cp small aq an ha hal)
     | gMore =>
       have k8 : m' = _ := k8
-      rw [g5 _ _ k8, if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos (by decide)]
+      rw [g5 _ _ k8, if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos (by decide)]
       have el : e.toNat = L.length := by have := hs.le; simpa using this.1.symm
       have eh : he.toNat = o.hold.length := by have := hh'.le; simpa using this.1.symm
       have a1 : (e + 1).toNat = L.length + 1 := by rw [add_nat _ _ (by simp; omega), el]; rfl
@@ -682,10 +787,10 @@ theorem commands_eq {x ps N} {h : UInt64} (hh : h.toNat = N) (last nl : Bool) (c
         have wr := write_eq hs 10 10 rfl (by omega) (e + 1) (by simpa using a1)
         have cp := carry_eq hh' o.hold.length 1099511627776 0 he (e + 1) _ (L ++ [10]) (by simpa using eh) (by omega) (by omega) wr (by simp; omega) (e + 1 + he) (by simpa using f1)
         simp only [UInt64.toNat_zero, List.drop_zero, List.take_length, List.append_assoc, List.singleton_append] at cp
-        exact wrap rfl (next (e + 1 + he) y.b _ r (L ++ 10 :: o.hold) o c1 rfl cp small ht hb he hh' hhl)
+        exact wrap rfl (next (e + 1 + he) y.b _ r (L ++ 10 :: o.hold) o c1 rfl cp small ht hb he hh' hhl aq an ha hal)
     | first =>
       have k8 : m' = _ := k8
-      rw [g5 _ _ k8, if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos (by decide)]
+      rw [g5 _ _ k8, if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos (by decide)]
       have el : e.toNat = L.length := by have := hs.le; simpa using this.1.symm
       have tw : (L.takeWhile (· ≠ 10)).length ≤ L.length := (List.takeWhile_sublist _).length_le
       have up := upToNl_eq x hs hL L.length 1099511627776 0 (by simp) (by omega)
@@ -704,10 +809,32 @@ theorem commands_eq {x ps N} {h : UInt64} (hh : h.toNat = N) (last nl : Bool) (c
           rw [← List.append_assoc, ← List.map_append, List.takeWhile_append_dropWhile]; exact r1
         exact text_of eq up r3
       rw [nl1, line_eq x part (by omega), owed_eq o (L.takeWhile (· ≠ 10))]
-      exact wrap rfl (next e y.b s r L _ c1 rfl hs hL ht hb he (by exact hh') hhl)
+      exact wrap rfl (next e y.b s r L (o.add (L.takeWhile (· ≠ 10)) (decide (10 ∈ L) || nl)) c1 rfl hs hL ht hb he (by exact hh') hhl aq an ha hal)
+    | app tx =>
+      obtain ⟨ts, te, k8, t1x, t2x⟩ := k8
+      rw [g5 _ _ k8, if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos (by decide)]
+      have g6 : bget y.t (j + 6) = ts ∧ bget y.t (j + 7) = te := by
+        rw [c4, k8]
+        exact ⟨bget_at (t1 ++ [q', a, q, d, oneIf c.neg, 97]) _ ([te, 0, 0, 0, 0] ++ l2) (by simp) (by rw [j1 6 (by decide)]; simp),
+          bget_at (t1 ++ [q', a, q, d, oneIf c.neg, 97, ts]) _ ([0, 0, 0, 0] ++ l2) (by simp) (by rw [j1 7 (by decide)]; simp)⟩
+      have ti := textIn_eq x te tx (len' x) ts an aq o.waiting t1x (by unfold len'; exact t2x) ha (by simp at hal ⊢; omega)
+      rw [g6.1, g6.2]
+      dsimp only
+      generalize textIn (len' x) x ts te an aq = w at ti ⊢
+      have wl : w.w.toNat = (o.waiting ++ tx).length := by have := ti.le; simpa using this.1.symm
+      have w1 : (w.w + 1).toNat = (o.waiting ++ tx).length + 1 := by rw [add_nat _ _ (by simp at hal ⊢; simp [wl]; omega), wl]; rfl
+      have len : (o.waiting ++ tx ++ [10]).length < tooLong ↔ w.w + 1 < 274877906944 := by
+        rw [lt64, w1, show (274877906944 : UInt64).toNat = 2 ^ 38 from rfl]; simp [tooLong]; omega
+      by_cases big : tooLong ≤ (o.waiting ++ tx ++ [10]).length
+      · rw [if_pos (by rw [decide_eq_false (fun h => by have := len.2 h; omega)]; rfl), if_pos big]
+        exact ⟨c1, c2, mine, rfl, rfl, rfl, fun h => absurd rfl h⟩
+      · have small : (o.waiting ++ tx ++ [10]).length < 2 ^ 38 := Nat.lt_of_not_le big
+        rw [if_neg (by rw [decide_eq_true (len.1 (Nat.lt_of_not_le big))]; decide), if_neg big]
+        have wr := write_eq ti 10 10 rfl (by simp at small ⊢; omega) (w.w + 1) w1
+        exact wrap rfl (next e y.b s r L { o with waiting := o.waiting ++ tx ++ [10] } c1 rfl hs hL ht hb he (by exact hh') hhl _ _ wr small)
     | ins tx =>
       obtain ⟨ts, te, k8, t1x, t2x⟩ := k8
-      rw [g5 _ _ k8, if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos (by decide)]
+      rw [g5 _ _ k8, if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos (by decide)]
       have g6 : bget y.t (j + 6) = ts ∧ bget y.t (j + 7) = te := by
         rw [c4, k8]
         exact ⟨bget_at (t1 ++ [q', a, q, d, oneIf c.neg, 105]) _ ([te, 0, 0, 0, 0] ++ l2) (by simp) (by rw [j1 6 (by decide)]; simp),
@@ -716,10 +843,10 @@ theorem commands_eq {x ps N} {h : UInt64} (hh : h.toNat = N) (last nl : Bool) (c
         rw [textOut_eq x te tx (len' x) ts _ t1x (by unfold len'; exact t2x)]
         obtain ⟨o, w, hd⟩ := o; cases w <;> simp [oneIf, Out.add, Out.close, put]
       rw [g6.1, g6.2, this]
-      exact wrap rfl (next e y.b s r L (o.add tx true) c1 rfl hs hL ht hb he (by exact hh') hhl)
+      exact wrap rfl (next e y.b s r L (o.add tx true) c1 rfl hs hL ht hb he (by exact hh') hhl aq an ha hal)
     | chg tx =>
       obtain ⟨ts, te, k8, t1x, t2x⟩ := k8
-      rw [g5 _ _ k8, if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos (by decide)]
+      rw [g5 _ _ k8, if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos (by decide)]
       have g6 : bget y.t (j + 6) = ts ∧ bget y.t (j + 7) = te ∧ bget y.t (j + 2) = q ∧ bget y.t j = q' := by
         rw [c4, k8]
         exact ⟨bget_at (t1 ++ [q', a, q, d, oneIf c.neg, 99]) _ ([te, 0, 0, 0, 0] ++ l2) (by simp) (by rw [j1 6 (by decide)]; simp),
@@ -752,15 +879,30 @@ theorem commands_eq {x ps N} {h : UInt64} (hh : h.toNat = N) (last nl : Bool) (c
           | before => rw [hr] at w3; have w3 : q' = p := w3; subst w3; rcases pv with rfl | rfl | rfl <;> decide
           | inside => rw [hr] at w3; obtain ⟨w3, _⟩ := w3; subst w3; rcases pv with rfl | rfl | rfl <;> decide
           | over => rw [hr] at w3; obtain ⟨w3, _⟩ := w3; subst w3; exact iff_of_false (by decide) (by simp)
+      have two : (q == 2) = c.b.any Addr.isLast := by
+        obtain ⟨p, p'', a', q'', d', m'', w1, w2, w3, w4, w5, w6, _⟩ := c5
+        simp only [List.cons.injEq] at w1
+        obtain ⟨rfl, rfl, rfl, rfl, _⟩ := w1
+        cases hb' : c.b with
+        | none => rw [hb'] at w5; have w5 : q = 0 := w5; subst w5; rfl
+        | some b2 =>
+          rw [hb'] at w5
+          cases b2 with
+          | num => obtain ⟨w5, _⟩ := w5; subst w5; rfl
+          | last => have w5 : q = 2 := w5; subst w5; rfl
+          | fits => obtain ⟨w5, _⟩ := w5; subst w5; rfl
+      have cnd2 : (q != 0 && oneIf c.neg == 0 && decide (3 < q') && decide (q' < 8) && !(q == 2 && oneIf last == 1)) = decide (c.b.isSome ∧ c.neg = false ∧ r' = .inside ∧ (c.b.any Addr.isLast && last) = false) := by
+        rw [cnd, two, oneIf_iff, Bool.eq_iff_iff]
+        simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_true_eq, and_assoc]
       dsimp only
-      rw [g6.1, g6.2.1, g6.2.2.1, g6.2.2.2, cnd]
-      by_cases quiet_ : c.b.isSome ∧ c.neg = false ∧ r' = .inside
-      · rw [if_pos (by simpa using quiet_), if_pos quiet_]; exact ⟨c1, c2, mine, rfl, rfl, rfl, fun _ => ⟨hs, hL, ht, hh', hhl⟩⟩
+      rw [g6.1, g6.2.1, g6.2.2.1, g6.2.2.2, cnd2]
+      by_cases quiet_ : c.b.isSome ∧ c.neg = false ∧ r' = .inside ∧ (c.b.any Addr.isLast && last) = false
+      · rw [if_pos (decide_eq_true quiet_), if_pos quiet_]; exact ⟨c1, c2, mine, rfl, rfl, rfl, fun _ => ⟨hs, hL, ht, hh', hhl, ha, hal⟩⟩
       · rw [if_neg (by simpa only [decide_eq_true_eq] using quiet_), if_neg quiet_]
         have : put (textOut (len' x) x ts te (if oneIf o.owed == 1 then put o.o 10 else o.o)) 10 = (o.add tx true).o := by
           rw [textOut_eq x te tx (len' x) ts _ t1x (by unfold len'; exact t2x)]
           obtain ⟨o, w, hd⟩ := o; cases w <;> simp [oneIf, Out.add, Out.close, put]
-        rw [this]; exact ⟨c1, c2, mine, rfl, rfl, rfl, fun _ => ⟨hs, hL, ht, hh', hhl⟩⟩
+        rw [this]; exact ⟨c1, c2, mine, rfl, rfl, rfl, fun _ => ⟨hs, hL, ht, hh', hhl, ha, hal⟩⟩
     | s S =>
       obtain ⟨z, i, e2, k, k8, z1, z2, z3, z4, z5⟩ := k8
       have g : bget y.t (j + 6) = z ∧ bget y.t (j + 7) = i ∧ bget y.t (j + 8) = e2 ∧ bget y.t (j + 9) = k ∧ bget y.t (j + 10) = oneIf S.all ∧ bget y.t (j + 11) = oneIf S.show' := by
@@ -772,7 +914,7 @@ theorem commands_eq {x ps N} {h : UInt64} (hh : h.toNat = N) (last nl : Bool) (c
           bget_at (t1 ++ [q', a, q, d, oneIf c.neg, 115, z, i, e2, k]) _ ([oneIf S.show'] ++ l2) (by simp) (by rw [j1 10 (by decide)]; simp),
           bget_at (t1 ++ [q', a, q, d, oneIf c.neg, 115, z, i, e2, k, oneIf S.all]) _ l2 (by simp) (by rw [j1 11 (by decide)]; simp)⟩
       obtain ⟨n1, n2, n3, n4, n5, n6⟩ := g
-      rw [g5 _ _ k8, if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), n1, n2, n3, n4, n5, n6]
+      rw [g5 _ _ k8, if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), n1, n2, n3, n4, n5, n6]
       obtain ⟨d1, d2, d3, d4⟩ := apply_eq (r := r) S k z5 z1 hs hL z3 z4 z2 c1 (by omega) ht
       generalize change 1099511627776 x z i e2 (oneIf S.all) e 0 0 k 0 0 y.b s r = D at d1 d2 d3 d4 ⊢
       rw [List.nil_append] at d3
@@ -791,8 +933,12 @@ theorem commands_eq {x ps N} {h : UInt64} (hh : h.toNat = N) (last nl : Bool) (c
         have small : (S.apply L).1.length < 2 ^ 38 := Nat.lt_of_not_le big
         have d3 := d3.resolve_right (by omega)
         cases both : (S.apply L).2 && S.show'
-        · simp only [Bool.false_eq_true, if_false]; exact wrap d2 (next D.e D.b D.r s _ o d1 d2 d3 small hs.none hb he hh' hhl)
-        · simp only [if_true]; rw [line_eq x d3 (by omega), owed_eq o _ nl]; exact wrap d2 (next D.e D.b D.r s _ _ d1 d2 d3 small hs.none hb he hh' hhl)
+        · simp only [Bool.false_eq_true, if_false]; exact wrap d2 (next D.e D.b D.r s _ o d1 d2 d3 small hs.none hb he hh' hhl aq an ha hal)
+        · simp only [if_true]; rw [line_eq x d3 (by omega), owed_eq o _ nl]; exact wrap d2 (next D.e D.b D.r s (S.apply L).1 (o.add (S.apply L).1 nl) d1 d2 d3 small hs.none hb he hh' hhl aq an ha hal)
+theorem commands_eq {x ps N} {h : UInt64} (hh : h.toNat = N) (hx : x.length < 2 ^ 32) (last nl : Bool) (cs : List (Cmd × Range)) : ∀ (n : Nat) (j e : UInt64) (t1 t2 : List UInt64) (b s r : Buf) (L : List UInt8) (o : Out), Rows x ps cs t2 → j.toNat = t1.length → (t1 ++ t2).length < 2 ^ 59 → cs.length < n → Dbl b ps → b.length ≤ 131072 →
+    Text s 0 e L → L.length < 2 ^ 38 → Text r 0 0 [] → ∀ (hb : Buf) (he : UInt64), Text hb 0 he o.hold → o.hold.length < 2 ^ 38 → ∀ (aq : Buf) (an : UInt64), Text aq 0 an o.waiting → o.waiting.length < 2 ^ 38 →
+    LineIs x ps b.length t1 t2 (commands n x j h (oneIf last) (oneIf nl) e he (oneIf o.owed) b (t1 ++ t2) s r hb o.o aq an) (runLine N last nl 0 cs L o) :=
+  commands_len hh hx last nl cs.length cs (Nat.le_refl _)
 /-! ### All lines of all files -/
 def enc (fs : List (List UInt8)) : List UInt8 := fs.flatMap fun f => size4 f.length ++ f
 theorem enc_cons (f fs) : enc (f :: fs) = size4 f.length ++ f ++ enc fs := by simp [enc]
@@ -838,14 +984,28 @@ theorem lines_isEmpty (l : List UInt8) : (lines l).isEmpty = l.isEmpty := by
   by_cases q : l = []
   · subst q; rfl
   · have := lines_ne q; cases h : lines l with | nil => exact absurd h this | cons a t => cases l with | nil => exact absurd rfl q | cons => rfl
+/-- the texts of `a`, which wait in `aq`, come out behind the line -/
+theorem flush_eq {aq : Buf} {an : UInt64} (x : List UInt8) (O : Out) (h : Text aq 0 an O.waiting) (hl : O.waiting.length < 2 ^ 38) :
+    (if (an != 0) = true then shown 1099511627776 x aq 0 an (if (oneIf O.owed == 1) = true then put O.o 10 else O.o) else O.o) = O.flush.o ∧ (if (an != 0) = true then 0 else oneIf O.owed) = oneIf O.flush.owed ∧ O.flush.waiting = [] ∧ O.flush.hold = O.hold := by
+  have al : an.toNat = O.waiting.length := by have := h.le; simpa using this.1.symm
+  have z : (an != 0) = !decide (O.waiting = []) := by
+    rw [bne, Bool.not_inj_iff, Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq, ← UInt64.toNat_inj, al]; exact List.length_eq_zero_iff
+  obtain ⟨o, w, hd, wt⟩ := O
+  simp only at h hl z ⊢
+  by_cases q : wt = []
+  · simp [z, q, Out.flush]
+  · obtain ⟨N, hN⟩ : ∃ N, N = 1099511627776 := ⟨_, rfl⟩
+    simp only [z, q, decide_false, Bool.not_false, if_true, Out.flush, if_false, ← hN]
+    rw [shown_eq x h wt.length N 0 _ (by simp) (by omega)]
+    cases w <;> simp [oneIf, Out.close, put]
 /-- The rest `l` of the file under work, up to e; at f the next file that is not empty; `fs`: the files from there on -/
-theorem go_eq {x ps} (quiet ended' : Bool) (n : Nat) : ∀ (l : List UInt8) (fs : List (List UInt8)) (i e f h : UInt64) (N : Nat) (cs : List (Cmd × Range)) (b t s r : Buf) (o : Out), Seg x i e l → Seg x f (len x) (enc fs) → (∀ g gs, fs = g :: gs → g ≠ []) → l.length + (enc fs).length < n →
-    (l ++ fs.flatten ≠ [] → ended' = decide ((l ++ fs.flatten).getLast? = some 10)) → h.toNat = N → N + l.length + (enc fs).length < 2 ^ 40 → Rows x ps cs t → t.length < 2 ^ 50 → Dbl b ps → b.length ≤ 131072 → Text s 0 0 [] → Text r 0 0 [] → ∀ (hb : Buf) (he : UInt64), Text hb 0 he o.hold → o.hold.length < 2 ^ 38 →
-    go n x (oneIf quiet) i e f h he (oneIf o.owed) b t s r hb o.o = (run quiet ended' cs N (lines l ++ fs.flatMap lines) o).2 ++ [(run quiet ended' cs N (lines l ++ fs.flatMap lines) o).1] := by
+theorem go_eq {x ps} (hx' : x.length < 2 ^ 32) (quiet ended' : Bool) (n : Nat) : ∀ (l : List UInt8) (fs : List (List UInt8)) (i e f h : UInt64) (N : Nat) (cs : List (Cmd × Range)) (b t s r : Buf) (o : Out), Seg x i e l → Seg x f (len x) (enc fs) → (∀ g gs, fs = g :: gs → g ≠ []) → l.length + (enc fs).length < n →
+    (l ++ fs.flatten ≠ [] → ended' = decide ((l ++ fs.flatten).getLast? = some 10)) → h.toNat = N → N + l.length + (enc fs).length < 2 ^ 40 → Rows x ps cs t → t.length < 2 ^ 50 → Dbl b ps → b.length ≤ 131072 → Text s 0 0 [] → Text r 0 0 [] → ∀ (hb : Buf) (he : UInt64), Text hb 0 he o.hold → o.hold.length < 2 ^ 38 → o.waiting = [] → ∀ (aq : Buf), Text aq 0 0 [] →
+    go n x (oneIf quiet) i e f h he (oneIf o.owed) b t s r hb o.o aq = (run quiet ended' cs N (lines l ++ fs.flatMap lines) o).2 ++ [(run quiet ended' cs N (lines l ++ fs.flatMap lines) o).1] := by
   induction n with
   | zero => intro l fs i e f h N cs b t s r o _ _ _ h; omega
   | succ n ih =>
-    intro l fs i e f h N cs b t s r o hl hf hne hn hend hh hN hr ht hp h6 hs hrr hb he hh' hhl
+    intro l fs i e f h N cs b t s r o hl hf hne hn hend hh hN hr ht hp h6 hs hrr hb he hh' hhl ow aq haq
     by_cases q : l = []
     · -- the next file
       subst q
@@ -862,7 +1022,7 @@ theorem go_eq {x ps} (quiet ended' : Bool) (n : Nat) : ∀ (l : List UInt8) (fs 
         have cnt : gs.length < len' x := by
           have : ∀ gs : List (List UInt8), gs.length ≤ (enc gs).length := by intro gs; induction gs with | nil => exact Nat.le_refl _ | cons a gs ih => rw [enc_len]; simp; omega
           have := this gs; unfold len'; rw [← enc_cons] at hx; omega
-        have := ih g (filled gs) (f + 4) _ _ h N cs b t s r o h1 (nextFile_eq gs _ _ h2 cnt) r4 (by simp at hn; omega) (by rw [r2]; simpa using hend) hh (by simp at hN; omega) hr ht hp h6 hs hrr hb he hh' hhl
+        have := ih g (filled gs) (f + 4) _ _ h N cs b t s r o h1 (nextFile_eq gs _ _ h2 cnt) r4 (by simp at hn; omega) (by rw [r2]; simpa using hend) hh (by simp at hN; omega) hr ht hp h6 hs hrr hb he hh' hhl ow aq haq
         rw [r1] at this
         simpa [lines_nil] using this
     · -- the next line
@@ -920,11 +1080,11 @@ theorem go_eq {x ps} (quiet ended' : Bool) (n : Nat) : ∀ (l : List UInt8) (fs 
           | nil => intro t _; exact Nat.zero_le _
           | cons c cs ih => intro t ⟨u, w, a1, a2, _, a4⟩; have := ih w a4; rw [a1]; simp; omega
         exact this cs t hr
-      have cm := commands_eq (x := x) hh last (!last || ended') cs NN 0 (j - i) [] t b _ r a o hr rfl (by simp; omega) (by omega) hp h6 ld (by omega) hrr hb he hh' hhl
+      have cm := commands_eq (x := x) hh hx' last (!last || ended') cs NN 0 (j - i) [] t b _ r a o hr rfl (by simp; omega) (by omega) hp h6 ld (by omega) hrr hb he hh' hhl aq 0 (by rw [ow]; exact haq) (by rw [ow]; simp)
       rw [List.nil_append] at cm
       rw [l1, List.cons_append, run, lastR]
-      generalize commands NN x 0 h (oneIf last) (oneIf (!last || ended')) (j - i) he (oneIf o.owed) b t (load (len' x) x i j 0 s) r hb o.o = y at cm ⊢
-      generalize runLine N last (!last || ended') cs a o = R at cm ⊢
+      generalize commands NN x 0 h (oneIf last) (oneIf (!last || ended')) (j - i) he (oneIf o.owed) b t (load (len' x) x i j 0 s) r hb o.o aq 0 = y at cm ⊢
+      generalize runLine N last (!last || ended') 0 cs a o = R at cm ⊢
       obtain ⟨cs', w, o', E⟩ := R
       obtain ⟨c1, c2, ⟨t', c3, c4, c5⟩, c6, c7, c8, c9⟩ := cm
       simp only at c1 c4 c6 c7 c8 c9
@@ -943,7 +1103,7 @@ theorem go_eq {x ps} (quiet ended' : Bool) (n : Nat) : ∀ (l : List UInt8) (fs 
         | none => exact absurd (List.getLast?_eq_none_iff.1 k) hd
         | some c => rfl
       have dl : d.length + 1 ≤ l.length := l3
-      have next := fun (o : Out) (s1 : Text y.s 0 0 []) (r1 : Text y.r 0 0 []) (k1 : Text y.k 0 y.he o.hold) (k2 : o.hold.length < 2 ^ 38) => ih d fs i1 e f (h + 1) (N + 1) cs' y.b y.t y.s y.r o l5 hf hne (by omega) endd hz (by omega) c4 (by omega) c1 (by omega) s1 r1 y.k y.he k1 k2
+      have next := fun (o : Out) (s1 : Text y.s 0 0 []) (r1 : Text y.r 0 0 []) (k1 : Text y.k 0 y.he o.hold) (k2 : o.hold.length < 2 ^ 38) (k3 : o.waiting = []) (k4 : Text y.aq 0 0 []) => ih d fs i1 e f (h + 1) (N + 1) cs' y.b y.t y.s y.r o l5 hf hne (by omega) endd hz (by omega) c4 (by omega) c1 (by omega) s1 r1 y.k y.he k1 k2 k3 y.aq k4
       have qz : (oneIf quiet == 0) = !quiet := by cases quiet <;> rfl
       simp only [c8, qz, c6, c7]
       have pr : ∀ (T : Text y.s 0 y.e w) (hw : w.length < 2 ^ 38) (cond : Bool), cond = !quiet → (if (if cond = true then (1 : UInt64) else 0) == 1 then line x y.s y.e (oneIf (!last || ended')) (oneIf o'.owed) o'.o else o'.o) = (if quiet then o' else o'.add w (!last || ended')).o ∧
@@ -955,26 +1115,33 @@ theorem go_eq {x ps} (quiet ended' : Bool) (n : Nat) : ∀ (l : List UInt8) (fs 
         · exact ⟨rfl, rfl⟩
       cases E with
       | on =>
-        obtain ⟨T, hw, R1, H1, H2⟩ := c9 (by rw [c8]; decide)
+        obtain ⟨T, hw, R1, H1, H2, Q1, Q2⟩ := c9 (by rw [c8]; decide)
         obtain ⟨p1, p2⟩ := pr T hw (!quiet && (End.on.code == 0 || End.on.code == 2)) (by cases quiet <;> rfl)
-        rw [p1, p2, if_neg (by decide), if_neg (by decide)]
+        have kw : (if quiet then o' else o'.add w (!last || ended')).waiting = o'.waiting := by cases quiet <;> rfl
         have kh : (if quiet then o' else o'.add w (!last || ended')).hold = o'.hold := by cases quiet <;> rfl
-        exact next _ T.none R1 (by rw [kh]; exact H1) (by rw [kh]; exact H2)
+        obtain ⟨f1, f2, f3, f4⟩ := flush_eq x (if quiet then o' else o'.add w (!last || ended')) (by rw [kw]; exact Q1) (by rw [kw]; exact Q2)
+        rw [p1, p2, if_neg (by decide), f1, f2, if_neg (by decide)]
+        exact next _ T.none R1 (by rw [f4, kh]; exact H1) (by rw [f4, kh]; exact H2) f3 Q1.none
       | d =>
-        obtain ⟨T, hw, R1, H1, H2⟩ := c9 (by rw [c8]; decide)
+        obtain ⟨T, hw, R1, H1, H2, Q1, Q2⟩ := c9 (by rw [c8]; decide)
         have : (!quiet && (End.d.code == 0 || End.d.code == 2)) = false := by cases quiet <;> rfl
+        obtain ⟨f1, f2, f3, f4⟩ := flush_eq x o' Q1 Q2
         simp only [this]
-        rw [if_neg (by decide), if_neg (by decide)]
-        exact next _ T.none R1 H1 H2
+        rw [if_neg (by decide)]
+        simp only [Bool.false_eq_true, if_false, show ((0 : UInt64) == 1) = false from rfl]
+        rw [f1, f2, if_neg (by decide)]
+        exact next _ T.none R1 (by rw [f4]; exact H1) (by rw [f4]; exact H2) f3 Q1.none
       | q =>
-        obtain ⟨T, hw, R1, H1, H2⟩ := c9 (by rw [c8]; decide)
+        obtain ⟨T, hw, R1, H1, H2, Q1, Q2⟩ := c9 (by rw [c8]; decide)
         obtain ⟨p1, p2⟩ := pr T hw (!quiet && (End.q.code == 0 || End.q.code == 2)) (by cases quiet <;> rfl)
-        rw [p1, p2, if_pos (by decide)]
+        have kw : (if quiet then o' else o'.add w (!last || ended')).waiting = o'.waiting := by cases quiet <;> rfl
+        obtain ⟨f1, f2, f3, f4⟩ := flush_eq x (if quiet then o' else o'.add w (!last || ended')) (by rw [kw]; exact Q1) (by rw [kw]; exact Q2)
+        rw [p1, p2, if_neg (by decide), f1, f2, if_pos (by decide)]
         simp only [oneIf_iff, Out.close]
-        generalize (if quiet = true then o' else o'.add w (!last || ended')) = O
+        generalize (if quiet = true then o' else o'.add w (!last || ended')).flush = O
         obtain ⟨O, W⟩ := O
         cases W <;> simp [put]
       | long =>
         have : (!quiet && (End.long.code == 0 || End.long.code == 2)) = false := by cases quiet <;> rfl
         simp only [this]
-        rw [if_neg (by decide), if_pos (by decide)]; rfl
+        rw [if_pos (by decide)]; rfl

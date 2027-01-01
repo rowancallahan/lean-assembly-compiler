@@ -27,7 +27,7 @@ def grepOptions (args : List (List UInt8)) := options [69, 70, 71, 72, 99, 104, 
 def spec (args files : List (List UInt8)) (_inp : List UInt8) : UInt8 × List UInt8 :=
   match grepOptions args with
   | none => (2, [])
-  | some (l, ops) => match asked l ops with
+  | some (l, ops) => if has 69 l && has 70 l then (2, []) else match asked l ops with
     | none => (2, [])
     | some (texts, names) => match anyOf (if has 70 l then .plain else if has 69 l then .extended else .basic) (has 105 l) texts with
       | none => (2, [])
@@ -416,6 +416,11 @@ theorem grep_correct (args fs : List (List UInt8)) (hf : fs.length = filesFor ar
       show UInt8.toUInt64 118 = 118 from rfl, show UInt8.toUInt64 104 = 104 from rfl, show UInt8.toUInt64 72 = 72 from rfl, show UInt8.toUInt64 113 = 113 from rfl, show UInt8.toUInt64 108 = 108 from rfl, show UInt8.toUInt64 99 = 99 from rfl,
       show UInt8.toUInt64 110 = 110 from rfl] at f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 f11 f12 f13
     simp only [h4, f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f11, f12, f13] at *
+    have both : (oneIf (has 69 l) == 1 && oneIf (has 70 l) == 1) = (has 69 l && has 70 l) := by cases has 69 l <;> cases has 70 l <;> rfl
+    by_cases ef : (has 69 l && has 70 l) = true
+    · rw [if_pos (by rw [both, ef, Bool.or_true])]; simp [ef, put]
+    have ef' : (has 69 l && has 70 l) = false := Bool.eq_false_iff.2 ef
+    simp only [both, ef', Bool.or_false, Bool.false_eq_true, if_false] at *
     have kc : (if (oneIf (has 70 l) == 1) = true then 2 else oneIf (has 69 l)) = (if has 70 l = true then Kind.plain else if has 69 l = true then .extended else .basic).code := by cases has 70 l <;> cases has 69 l <;> rfl
     rw [kc]
     generalize (if has 70 l = true then Kind.plain else if has 69 l = true then .extended else .basic) = k

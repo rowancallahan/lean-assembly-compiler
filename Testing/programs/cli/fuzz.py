@@ -213,6 +213,15 @@ def _():
     alphabet = R.choice([b"ab \n", b"a:b,1\n\t ", b"0123456789-. :\n", b"aAbB1 \t.-\n", b"abc:  \n"])
     i = bytes(R.choices(alphabet, k=R.choice([0, 3, 8, 30, 200]))) if R.random() < .6 else data([b"ab\n\n", b"aAbB 1\n\t-.\x01", b"-0.5 12\n", bytes(range(256)) + b"\n" * 60])
     return bad(a, ["-Q"]), [], i
+CL = ["alpha", "digit", "alnum", "upper", "lower", "space", "blank", "punct", "print", "graph", "cntrl", "xdigit"]
+def trset(two=False, eq=True, rep=False):
+    w = "[:"  # GNU refuses `[:` without a class name; this one takes it as two characters
+    while re.search(r"\[:(?!(%s):\])" % "|".join(CL), w): w = "".join(R.choice([R.choice("abcxyz012 A-Z:]"), "a-c", "x-z", "0-9", "A-Z", "\\n", "\\t", "\\\\", "\\-", "\\141", "\\60", "\\7", "\\0", "\\141-\\143", "\\q"] + ["b-a", "["] * (R.random() < .1) + ["[:%s:]" % R.choice(CL)] * (0 if two else 5)) for _ in range(R.randint(1, 3)))
+    if R.random() < .25:  # [=c=] and [c*n], whole ones only: GNU refuses the broken ones; [c*] is in trfill
+        k = R.choice([0, len(w)]); c = R.choice(["a", "b", "x", "=", "*", "]", "\\n", "\\141"])
+        w = w[:k] + R.choice([""] + ["[%s*%s]" % (c, R.choice(["1", "2", "5", "010"]))] * 3 * rep + ["[=%s=]" % c] * 3 * eq) + w[k:]
+    return w
+def trfill(w): return w + "[%s*%s]" % (R.choice("xy:"), R.choice(["", "0"])) + R.choice(["", "", "z", "0-3"]) if R.random() < .15 else w
 @tool("tr")
 def _():
     f = R.choice([[], [], [], ["-c"], ["-d"], ["-s"], ["-ds"], ["-cd"], ["-cs"], ["-cds"], ["-C", "-d"]]); g = "".join(f); n = 1 if "d" in g and "s" not in g else 2 if "d" in g or "s" not in g else R.choice([1, 2])
@@ -480,7 +489,8 @@ def _():
     def command():
         a = "" if R.random() < .5 else addr() if R.random() < .5 else addr() + sp() + "," + sp() + addr()
         a += sp() + ("!" + sp() if R.random() < .2 else ""); r = R.random()
-        if not SED_NEW[0]: r = .34 + r * .66
+        if not SED_NEW[0]: r = R.uniform(.17, .21) if R.random() < .12 else .34 + r * .66  # of the rest, sed has { }
+        if not SED_NEW[0] and R.random() < .1: return a + R.choice("aic") + "\\\n" + R.choice(["w", "w y", "p", "[", "&", "}", ""]) + "".join(R.choice(["", " ", "w", "\\\n", "\\\\", "\\;", ";p", "#", "}"]) for _ in range(R.randint(0, 3))) + "\n"  # the text ends here: GNU reads \t and the like in it
         if r < .16: return a + R.choice("nNhHgGxxGNPPDt")
         if r < .22: return a + "{" + sp() + joined([command() for _ in range(R.choice([0, 1, 2, 2, 3]))]) + R.choice(["", "", ";", "\n"]) + "}"
         if r < .27: return a + R.choice("aic") + R.choice([" ", "", "  ", "\\", "\\\n", "\\\n", "\\\n "]) + R.choice(["w", "w y", "p", "[", "&", "}"]) + "".join(R.choice(["", " ", "w", "\\\n", "\\\\", "\\t", "\\;", ";p", "#", "}"]) for _ in range(R.randint(0, 3))) + "k"
@@ -498,6 +508,7 @@ def _():
     w = [S() for _ in range(R.choice([2, 3]) if R.random() < .15 else 1)]
     if any("\\n" in l or "\\\n" in l or re.search("[NGHx]", l) for l in w) and any(re.search(r"(?s).[\^$].", re.sub(r"\[\^", "[", p)) or re.search(r"[(|]\^|\$[\\|)]", p) for p in P): return T["sed2" if SED_NEW[0] else "sed"][0]()  # glibc finds ^ and $ at a newline that s has put into the line, but not when the pattern begins with ^
     if R.random() < .04: w[0] = w[0][:R.randint(0, len(w[0]))]
+    w = [l.rstrip("\\") if re.search(r"[aic]\\\n", l) else l for l in w]  # a text that goes on in the next -e is not there yet
     if R.random() < .03: w[0] += R.choice(["p", "!", " d", ",", "/", ")"])
     if SED_NEW[0] and R.random() < .3:  # jumps forward: from anywhere to a label behind it, so that nothing loops
         L = w[-1].split("\n"); at = [k for k in range(len(L) + 1) if not k or not re.search(r"\\$|[aic][ \t]*$", L[k - 1])]; j = R.choice(at); q = R.choice(["x", "ab", "a_1"]); L.insert(j, R.choice(["", "1", "$!", "/a/", "1!"]) + R.choice("bbt") + R.choice(["", " "]) + R.choice([q, q, q, q, "", "zz" * (R.random() < .1)])); L.insert(R.choice([k + 1 for k in at if k >= j]), ":" + q + R.choice(["", ";p"]))

@@ -104,13 +104,13 @@ theorem sed_correct (args fs : List (List UInt8)) (h : Fine args fs []) : m (blo
     have finish : ∀ (y : Table) (Q : Bool) (r : Option (List Cmd)), (match r with
         | none => y.i = 0
         | some cs => y.i = 0 ∧ 65536 < (cs.map Cmd.room).sum + 4 ∨ y.i ≠ 0 ∧ y.b.length ≤ 2 ^ 57 ∧ y.t.length ≤ 2 ^ 49 ∧ Known' x y.b y.t cs) →
-        (if (y.i == 0 || decide (65536 < bsize y.b + 4)) = true then put [] 1 else go (len' x) x (oneIf Q) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) 1 0 0 (dup 65536 0 (bsize y.b) y.b) y.t bnew bnew bnew []) =
+        (if (y.i == 0 || decide (65536 < bsize y.b + 4)) = true then put [] 1 else go (len' x) x (oneIf Q) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) 1 0 0 (dup 65536 0 (bsize y.b) y.b) y.t bnew bnew bnew [] bnew) =
           (match r with
             | none => ((1, []) : UInt8 × List UInt8)
-            | some cs => if 65536 < (cs.map Cmd.room).sum + 4 then (1, []) else run Q (fs.flatten.getLast? = some 10) (cs.map (·, .before)) 1 (fs.flatMap lines) ⟨[], false, []⟩).2 ++
+            | some cs => if 65536 < (cs.map Cmd.room).sum + 4 then (1, []) else run Q (fs.flatten.getLast? = some 10) (cs.map (·, .before)) 1 (fs.flatMap lines) ⟨[], false, [], []⟩).2 ++
           [(match r with
             | none => ((1, []) : UInt8 × List UInt8)
-            | some cs => if 65536 < (cs.map Cmd.room).sum + 4 then (1, []) else run Q (fs.flatten.getLast? = some 10) (cs.map (·, .before)) 1 (fs.flatMap lines) ⟨[], false, []⟩).1] := by
+            | some cs => if 65536 < (cs.map Cmd.room).sum + 4 then (1, []) else run Q (fs.flatten.getLast? = some 10) (cs.map (·, .before)) 1 (fs.flatMap lines) ⟨[], false, [], []⟩).1] := by
       intro y Q r hy
       cases r with
       | none => have hy : y.i = 0 := hy; rw [if_pos (by simp [hy])]; rfl
@@ -133,7 +133,7 @@ theorem sed_correct (args fs : List (List UInt8)) (h : Fine args fs []) : m (blo
               rw [← hN]; simpa using this
             rw [two]
             have e0 : Text bnew 0 0 [] := text_of (r := []) rfl rfl (by simp [bnew])
-            have := go_eq Q (fs.flatten.getLast? = some 10) (len' x) [] (filled fs) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) 1 1 _ (y.b ++ y.b) y.t bnew bnew ⟨[], false, []⟩ (Seg.none hx (by omega)) nf r4 (by unfold len'; simp; omega) (by rw [r2]; simp) rfl (by simp; omega) y6 (by omega) (Dbl.of y5 (by omega)) (by rw [List.length_append]; omega) e0 e0 bnew 0 e0 (by simp)
+            have := go_eq hx Q (fs.flatten.getLast? = some 10) (len' x) [] (filled fs) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) 1 1 _ (y.b ++ y.b) y.t bnew bnew ⟨[], false, [], []⟩ (Seg.none hx (by omega)) nf r4 (by unfold len'; simp; omega) (by rw [r2]; simp) rfl (by simp; omega) y6 (by omega) (Dbl.of y5 (by omega)) (by rw [List.length_append]; omega) e0 e0 bnew 0 e0 (by simp) rfl bnew e0
             rw [r1] at this
             simpa [lines_nil, oneIf] using this
     cases q : has 101 l
@@ -149,18 +149,22 @@ theorem sed_correct (args fs : List (List UInt8)) (h : Fine args fs []) : m (blo
         simp only [Bool.false_eq_true, if_false, scriptsOf, q, List.head?_cons, Option.map_some, Option.bind_some]
         have hA := at_of h0 (h3 a (by simp)) g1 g2
         have la := g1.le
-        have r1 := script_eq (M := 2 ^ 40) (by omega) k (len' x) (a.length + 1) g.ops a bnew bnew [] [] hA hA.fuel (by omega) (by simp [bnew]; omega) rfl rfl
+        have al : a.length < 2 ^ 32 := by have := hA.fuel; unfold len' at this; omega
+        have r1 := script_eq (M := 2 ^ 40) (by omega) k (len' x) (a.length + 1) 0 0 g.ops a bnew bnew [] rfl (by omega) (by have : (bnew : Buf).length = 0 := rfl; omega) hA hA.fuel (by omega) (by simp [bnew]; omega) rfl
         simp only [qv _ _ (hashN_eq hA [])]
         refine finish _ _ _ ?_
         rw [readScripts, readScripts]
-        cases q1 : scriptAt k (a.length + 1) a with
+        cases q1 : scriptAt k (a.length + 1) 0 a with
         | none => rw [q1] at r1; exact r1
         | some cs =>
+          obtain ⟨cs, rr⟩ := cs
           rw [q1] at r1
           simp only [Option.map_some, List.append_nil]
-          rcases r1 with ⟨r1, r2⟩ | ⟨r1, r2, r3, r4, qs, r5, r6⟩
+          rcases r1 with ⟨r1, r2⟩ | ⟨r1, _, r7, r2, r3, qs, u, ut, r5, r6⟩
           · exact .inl ⟨r1, by simpa [bnew] using r2⟩
-          · exact .inr ⟨r1, by omega, by have : (bnew : Buf).length = 0 := rfl; omega, by simpa [bnew] using r2, _, r5, r6⟩
+          · have z : (bnew : Buf).length = 0 := rfl
+            have ul : u.length = 12 * cs.length := by rw [Rows.length _ r6, List.length_map]
+            exact .inr ⟨r1, by omega, by rw [ut, List.length_append]; omega, by simpa [bnew] using r2, _, r5, by rw [ut, show (bnew : Buf) ++ u = u from List.nil_append u]; simpa using r6⟩
     · rw [if_neg (by simp [oneIf])]
       simp only [if_true, scriptsOf, q, Option.bind_some, Option.getD_some]
       have hf : ∃ c a r, l.filter (·.1 = 101) = (c, a) :: r := by
