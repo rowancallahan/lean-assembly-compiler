@@ -4,7 +4,7 @@
 typedef unsigned char u8; typedef unsigned int u32; typedef unsigned long long u64;
 enum { EPERM = 1, ENOENT = 2, EIO = 5, EBADF = 9, ECHILD = 10, EAGAIN = 11, EPIPE = 32, ENOMEM = 12, EACCES = 13, ENOSPC = 28, ERANGE = 34, ENAMETOOLONG = 36, ENOTDIR = 20, EISDIR = 21, EINVAL = 22, EMFILE = 24, ENOTTY = 25, ESPIPE = 29, EROFS = 30, ENOSYS = 38 };
 #define NFD 32
-enum { FREE, IN, OUT, ERR, FIL, TEXT, WRITE, DIR, SINK, PIPE_OUT, PIPE_IN, RANDOM, KEYS };
+enum { FREE, IN, OUT, ERR, FIL, TEXT, WRITE, DIR, SINK, PIPE_OUT, PIPE_IN, RANDOM, KEYS, SOCKET };
 #define NPIPE 4
 #define PIPE_SIZE 65536      /* TEXT: blocks read in order; WRITE: blocks written in order */
 unsigned long lb_tp;                              /* the thread pointer of a rebuilt C library: ring 3 cannot set FS */
@@ -203,7 +203,7 @@ static long text_end(struct open *o) {            /* the rest, a byte 0 behind a
 static int ends(u32 p, int kind) { for (int i = 0; i < NFD; i++) if (opens[i].refs && opens[i].kind == kind && opens[i].at == p) return 1; return 0; }
 static struct open *get(long d) { return d >= 0 && d < NFD ? fds[d] : 0; }
 static long free_fd(long from) { for (long d = from; d < NFD; d++) if (!fds[d]) return d; return -EMFILE; }
-static long shut(long d) { struct open *o = fds[d]; fds[d] = 0; return --o->refs || o->kind != WRITE ? 0 : text_end(o); }
+static long shut(long d) { struct open *o = fds[d]; fds[d] = 0; if (--o->refs) return 0; if (o->kind == SOCKET) return S.net(3, o->at, 0, 0, 0, 0, 0); return o->kind != WRITE ? 0 : text_end(o); }
 static int number_in(const char *s, u64 *n) { if (!*s) return 0; for (*n = 0; *s; s++) { if (*s < '0' || *s > '9' || *n >> 59) return 0; *n = *n * 10 + (u64)(*s - '0'); } return 1; }
 static const char *after(const char *s, const char *head) { while (*head) if (*s++ != *head++) return 0; return s; }
 /* is path a name of blocks? then its first block, count, and whether a byte 0 ends it */
@@ -318,6 +318,7 @@ static long do_read(long d, u8 *to, long n, long at) {               /* at -1: a
   if (o->kind == SINK) return 0;
   if (o->kind == RANDOM) return lb_host_random(to, n);
   if (o->kind == PIPE_IN) return -EBADF;
+  if (o->kind == SOCKET) return at >= 0 ? -ESPIPE : S.net(0, o->at, (long)to, n, 0, 0, 0);
   if (o->kind == KEYS) {
     if (at >= 0) return -ESPIPE;
     if (tio.mode[3] & 2) { say("table: a read of the keyboard by lines is not there, lflag ", tio.mode[3]); return -EINVAL; }      /* ICANON */
@@ -329,6 +330,7 @@ static long do_read(long d, u8 *to, long n, long at) {               /* at -1: a
   long r = file_read(o, to, n, at < 0 ? o->pos : at); if (at < 0 && r > 0) o->pos += r; return r;
 }
 static long do_write(long d, const u8 *from, long n) {
+  struct open *s = get(d); if (s && s->kind == SOCKET) return S.net(1, s->at, (long)from, n, 0, 0, 0);
   struct open *o = get(d); if (!o || (o->kind != OUT && o->kind != ERR && o->kind != WRITE && o->kind != SINK && o->kind != PIPE_IN && o->kind != RANDOM)) return -EBADF;
   if (n < 0) return -EINVAL;
   if (o->kind == SINK || o->kind == RANDOM) return n;
@@ -375,6 +377,14 @@ void lb_table_init(const struct table_setup *s) {
 }
 
 long lb_answer(long number, long a, long b, long c, long d, long e, long f) {
+  switch (S.net ? number : -1) {      /* with a network: sockets, a clock that counts the waits, the alarm */
+  case 41: {                                                                                    /* socket */
+    long d = free_fd(0); if (d < 0) return d; long h = S.net(41, a, b, c, 0, 0, 0); if (h < 0) return h; struct open *o = fresh(d, SOCKET); o->at = h; o->n.ino = 97; return d; }
+  case 42: case 44: case 45: case 49: case 51: case 54: case 55: {                              /* connect, sendto, recvfrom, bind, getsockname, setsockopt, getsockopt */
+    struct open *o = get(a); if (!o) return -EBADF; if (o->kind != SOCKET) return -88; return S.net(number, o->at, b, c, d, e, f); }
+  case 228: case 38: return S.net(number, a, b, c, 0, 0, 0);                                    /* clock_gettime, setitimer */
+  case 13: return S.net(13, a, b, c, d, 0, 0);                                                  /* rt_sigaction: the alarm is kept there */
+  }
   switch (number) {
   case 0: return do_read(a, (u8 *)b, c, -1);                                                    /* read */
   case 17: return d < 0 ? -EINVAL : do_read(a, (u8 *)b, c, d);                                  /* pread64 */
@@ -465,8 +475,14 @@ long lb_answer(long number, long a, long b, long c, long d, long e, long f) {
       if (!o) f[i].revents = 0x20;                                                                /* POLLNVAL */
       else { f[i].revents = f[i].events & 5;                                                       /* POLLIN, POLLOUT */
         if (o->kind == KEYS && pending < 0) f[i].revents &= ~1;
+        if (o->kind == SOCKET) f[i].revents = S.net(7, o->at, f[i].events, 0, 0, 0, 0);
         if (o->kind == PIPE_OUT && pipes[o->at].taken == pipes[o->at].put) { f[i].revents &= ~1; if (!ends(o->at, PIPE_IN)) f[i].revents |= 0x10; }      /* POLLHUP */ }
       if (f[i].revents) ready++;
+    }
+    for (long i = 0; !ready && i < b; i++) {                                                   /* or for a socket */
+      struct open *o = f[i].fd < 0 ? 0 : get(f[i].fd); if (!o || o->kind != SOCKET) continue;
+      const long *t = (const long *)c; long ms = number == 7 ? (int)c : t ? t[0] * 1000 + t[1] / 1000000 : -1;
+      f[i].revents = S.net(7, o->at, f[i].events, ms, 0, 0, 0); if (f[i].revents) ready = 1;
     }
     long forever = number == 7 ? (int)c < 0 : !c;
     for (long i = 0; !ready && i < b; i++) {                                                   /* nothing else is there: wait for the keyboard */

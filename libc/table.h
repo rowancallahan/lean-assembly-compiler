@@ -17,6 +17,7 @@ struct table_setup {
   long (*key)(long ms);                           /* a keyboard, if not 0: standard input is then a terminal. The next byte, or -1: `ms` have passed (ms < 0: wait for ever) */
   long (*out)(const void *p, long n);             /* if not 0: what is written to 1 and 2 goes here, not to lb_host_write */
   int rows, cols;                                 /* of the screen; 0: 25 by 80 */
+  long (*net)(long number, long a, long b, long c, long d, long e, long f);   /* if not 0: net/sock.c. The calls of sockets, the clock and the alarm; `a` is its socket, not the descriptor */
   unsigned char *brk; long brk_len;               /* all zero, for brk */
   unsigned char *map; long map_len;               /* all zero, at a multiple of 4096, for mmap */
 };

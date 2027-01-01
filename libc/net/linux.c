@@ -1,0 +1,36 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/* TEST ONLY: the program of the box as a program of Linux. The table's host functions with real system calls; the wire is a tap device that the parent gives as descriptor 3.
+   Nothing of Linux's network is used: the program's sockets are sock.c's, as in the box. */
+#include <stddef.h>
+#include "sock.h"
+static long real(long n, long a, long b, long c, long d, long e) {
+  register long r10 __asm__("r10") = d, r8 __asm__("r8") = e; long r;
+  __asm__ volatile("syscall" : "=a"(r) : "a"(n), "D"(a), "S"(b), "d"(c), "r"(r10), "r"(r8) : "rcx", "r11", "memory"); return r;
+}
+long lb_host_write(int fd, const void *p, long n) { return real(1, fd, (long)p, n, 0, 0); }
+_Noreturn void lb_host_exit(int status) { for (;;) real(231, status, 0, 0, 0, 0); }
+long lb_host_read_block(unsigned long long b, void *to) { (void)b; (void)to; return -13; }
+long lb_host_write_block(unsigned long long b, const void *from) { (void)b; (void)from; return -13; }
+long lb_host_flush(void) { return 0; }
+long lb_host_set_fs(unsigned long base) { (void)base; return -38; }
+long lb_host_random(void *to, long n) { return real(318, (long)to, n, 0, 0, 0); }
+static void wire_send(const void *f, long n) { if (real(1, 3, (long)f, n, 0, 0) != n) lb_host_exit(99); }
+static long wire_receive(void *f, long room, long ms) {
+  struct { int fd; short events, revents; } p = { 3, 1, 0 };
+  long r = real(7, (long)&p, 1, ms, 0, 0); if (r < 0) lb_host_exit(99);
+  if (!r) return 0;
+  r = real(0, 3, (long)f, room, 0, 0); if (r <= 0) lb_host_exit(99); return r;
+}
+static const struct lb_wire wire = { { 2, 0, 0, 0, 0, 15 }, wire_send, wire_receive };
+static unsigned char map[16 << 20] __attribute__((aligned(4096)));
+int main(int, char **, char **); int __libc_start_main(int (*)(int, char **, char **), int, char **, void (*)(void), void (*)(void), void (*)(void));
+void _init(void) {} void _fini(void) {}
+__attribute__((used)) static _Noreturn void begin(const long *stack) {
+  long argc = stack[0]; char *const *argv = (char *const *)(stack + 1);
+  static long v[300]; if (argc > 256) lb_host_exit(99);
+  long n = 0; for (long i = 0; i < argc; i++) v[n++] = (long)argv[i]; v[n++] = 0; v[n++] = 0; v[n++] = 6; v[n++] = 4096; v[n++] = 0; v[n++] = 0;      /* as in the box: no environment, no vDSO */
+  struct table_setup s = { .map = map, .map_len = sizeof map, .tty = 1 };
+  lb_net_setup(&s, &wire); lb_table_init(&s);
+  __libc_start_main(main, argc, (char **)v, _init, _fini, 0); __builtin_trap();
+}
+__asm__(".globl _start\n_start:\n  mov %rsp, %rdi\n  and $-16, %rsp\n  call begin\n  ud2");

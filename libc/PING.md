@@ -1,5 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-2.0-only -->
-# `ping`: what it needs. A study; nothing is built.
+# `ping`: what it needs
+**Built since (the library part only): `net/sock.c`, sockets on lwIP 2.2.0 over a wire of two calls, send and receive a frame; the clock that counts waits; the alarm.** busybox `ping` and `wget`, unchanged, as programs of Linux (`net/linux.c`) against the Linux kernel over a tap device: `net/sockets.sh DIR GNUDIR; net/sock_test.py DIR`, 7 runs pass. No names (DNS), no UDP, no listening. Nothing of it runs in the box: the system has no send and receive, and LeanBox was not changed.
+The study as written before:
 **For the owner first: a program that may send frames can pass on everything it may read.** No rule about addresses prevents that. With `r:` and the net right, the data can leave the machine.
 
 ## The C: busybox 1.38.0 `ping.c` (GPL-2.0-only), unchanged
