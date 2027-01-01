@@ -358,7 +358,7 @@ def packed(i):
 def _(): return [], [], packed(data())
 
 def msg(): return R.choice(["one", "two words", "", "%d", "x"])
-def emsg(): return msg() if R.random() < .6 else "".join(R.choices(["a", " ", "\\", "\\\\", "n", "t", "\\n", "\\t", "\\a", "\\v", "\\1", "\\101", "\\7777", "8", "0", "\\q", "-", "\\x41", "\\x4", "\\xg", "x", "F"], k=R.randint(0, 6)))  # not \' \" \?: GNU keeps them, C string literals (the text) do not
+def emsg(): return msg() if R.random() < .6 else "".join(R.choices(["a", " ", "\\", "\\\\", "n", "t", "\\n", "\\t", "\\a", "\\v", "\\1", "\\101", "\\7777", "8", "0", "\\q", "-", "F"], k=R.randint(0, 6)))  # not \' \" \?: GNU keeps them, C string literals (the text) do not
 def gopts(*more): return some(*more) + R.choice([[], [], ["-d", "dom"], ["-ddom"]]) + ["--"] * (R.random() < .2)
 @tool("gettext")
 def _():

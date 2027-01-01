@@ -65,8 +65,8 @@ third column: the theorem allows nothing but the one answer its `spec` gives, re
 | unexpand † | complete | - | only tested |
 | uniq † | system: `output_file` operand | - | only tested |
 | uudecode † | system: writing the file named in the data or by `-o`, with its mode | of wrong input in the old format: nothing is said | after rewriting |
-| uuencode † | open: file operand, diagnostics, unreadable stdin | - | only tested |
+| uuencode † | system: the mode bits of the input file (always 644) | - | only tested |
 | wc | complete | - | only tested |
 
-Complete: 21. Complete but for the system: 12. Open: 11. Not POSIX utilities and without a sheet: bytesrev, glob, rot13, tr1,
+Complete: 21. Complete but for the system: 13. Open: 10. Not POSIX utilities and without a sheet: bytesrev, glob, rot13, tr1,
 upper.
