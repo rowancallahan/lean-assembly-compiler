@@ -28,3 +28,5 @@ The port of a part of seL4 is on the branch `keep_round1_sel4-port`, with its ow
 The sandbox: `sandbox/ring.S` is new, after the pattern of nano's `Testing/programs/drivers/box.c` at cdec48c6 (Apache-2.0 there, the owner of both repositories): places in the supervisor's page, order of the switches, stubs. No text was copied. `boxtables`, `boxgates` and `fat` are read from nano's worktree when it is built.
 
 `libc/musl.patch` is a change to musl 1.2.6, MIT, Copyright (c) 2005-2020 Rich Felker, et al.; the patch is under MIT too. musl, sbase, Lua, cJSON and sqlite are fetched by `libc/build.sh`, not copied. `libc/table.c` began as the table of the branch `keep_round1_linuxmap` at aba48b02 (GPL-2.0-only).
+
+`look/fonts/*.pgm` are drawn from JetBrains Mono 2.304, IBM Plex Mono 2.3, Cascadia Mono 2102.003 (SIL OFL 1.1) and Hack 3.003 (MIT and Bitstream Vera), from Ubuntu's packages; their texts: `look/fonts/LICENSE-*.txt`. The colours of `look/paint.lean`: Solarized, MIT, Copyright (c) 2011 Ethan Schoonover.
