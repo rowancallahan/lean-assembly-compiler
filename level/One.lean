@@ -103,7 +103,7 @@ inductive Served (fails : Prop) (comp : Nat → CompiledA) (b : Sys.State) (d j 
   /-- it has ended, or a fault has ended it, and its parent goes on: 0 in rax, in rdx how it ended -/
   | ended (v : Sys.State) : 0 < j → ((Sys.kept s.mem j 18 = 128 ∧ Sys.kept s.mem j 0 = 0) ∨ Fault (Sys.kept s.mem j 18)) → Enters (j - 1) v r → (v.disk = s.disk) → (Sys.kept v.mem (j - 1) 0 = 0) → (Sys.kept v.mem (j - 1) 2 = if Sys.kept s.mem j 18 = 128 then Sys.kept s.mem j 7 % 256 else 256) → Served fails comp b d j s r
   /-- the first process has ended, or a fault has ended it: the prompt is back -/
-  | over : j = 0 → ((Sys.kept s.mem j 18 = 128 ∧ Sys.kept s.mem j 0 = 0) ∨ Fault (Sys.kept s.mem j 18)) → Ended b r → r.disks = s.disk → Served fails comp b d j s r
+  | finished : j = 0 → ((Sys.kept s.mem j 18 = 128 ∧ Sys.kept s.mem j 0 = 0) ∨ Fault (Sys.kept s.mem j 18)) → Ended b r → r.disks = s.disk → Served fails comp b d j s r
   /-- its time is over, and the prompt is back -/
   | late : 32 ≤ Sys.kept s.mem j 18 → Late s.mem j → Ended b r → r.disks = s.disk → Served fails comp b d j s r
   /-- a key has ended the command: Ctrl+C lay there; the prompt is back -/
@@ -159,5 +159,58 @@ theorem one_blind (A : Believed P phys src comp N s) (d : Disks) (n : Nat) (p : 
   obtain ⟨e, h3, h4⟩ := kraken_blind_line (p := fun i => p (m + i)) (q := fun i => q (m + i)) A.programs A.away A.box (A.twins m) E (.inl rfl) (.inl rfl) H I h2 (n - m) (fun j hj => R.2 (m + j) (by omega)) (fun j hj => hq (m + j) (by omega) (by omega)) a
   refine ⟨m + e, by omega, by rcases h3 with h | ⟨h, g⟩; exact .inl (by omega); exact .inr ⟨by omega, g⟩, fun i h5 h6 => ?_⟩
   have := h4 (i - m) (by omega); rw [show m + (i - m) = i by omega] at this; exact this
+/-! ## Two systems that do not do what they should
+Both would keep `never`, `typed` and `blind`; `Served` says no to both: one refuses each request, the other ends each program. -/
+/-- the first instruction loads a number: ten bytes -/
+def tens (l : List _root_.Code.Ins) : Bool := match l with | .num _ _ :: _ => true | _ => false
+theorem heads : (tens (behind Code.loop) = true) ∧ (tens (behind Code.stop) = true) ∧ (tens (behind Code.dead) = true) := by decide +kernel
+/-- where our own code stands, no process is about to go on -/
+theorem Enters.no_code {j : Nat} {v : Sys.State} {r : Real} {l : List _root_.Code.Ins} {c : Cpu} (h : Enters j v r) (A : Away r.cpu.code) (t : tens l = true) : ¬ Is r.cpu l c := fun I => by
+  obtain ⟨pre, p, h1, h2⟩ := I.code
+  match l, t with
+  | .num x y :: l, _ =>
+    have m : (p, .num x y) ∈ all := by rw [h1, _root_.Code.places]; simp
+    have b := I.room.base _ m 0 (Nat.zero_lt_succ _)
+    have e : pcOf r.cpu = UInt64.ofNat p := by unfold pcOf; rw [h2]; rfl
+    rw [show (0 : Nat).toUInt64 = 0 from rfl, UInt64.add_zero] at b; dsimp only at b; rw [← e, h.1, A.boss] at b; cases b
+theorem Enters.not_ended {b : Sys.State} {j : Nat} {v : Sys.State} {r : Real} (h : Enters j v r) (A : Away r.cpu.code) : ¬ Ended b r := fun ⟨_, I, _⟩ => h.no_code A heads.1 I
+theorem Enters.not_stopped {j : Nat} {v : Sys.State} {r : Real} (h : Enters j v r) (A : Away r.cpu.code) : ¬ Stopped r := fun ⟨_, _, o, I⟩ => by
+  rcases o with ⟨rfl | rfl, _⟩
+  · exact h.no_code A heads.2.1 I
+  · exact h.no_code A heads.2.2 I
+/-- process `j` asks for a block that it may read, and wants it in its own memory -/
+def Allowed (j : Nat) (s : Sys.State) : Prop := (Sys.kept s.mem j 18 = 128) ∧ (Sys.kept s.mem j 0 = 1) ∧ (Sandbox.may (table s.mem (ROW j)).read (Sys.kept s.mem j 7)) ∧ (Its true (Sys.kept s.mem j 6) 512)
+/-- **a system that refuses**: a process goes on, whatever process it is, and has not got 0 and the block -/
+theorem refuses_bad {b : Sys.State} {d j : Nat} {s v : Sys.State} {r : Real} (q : Allowed j s) (A : Away r.cpu.code) (E : Enters j v r) (no : Sys.kept v.mem j 0 ≠ 0) : ¬ Served False comp b d j s r := by
+  obtain ⟨q1, q2, q3, q4⟩ := q; intro h
+  cases h with
+  | answered v' _ _ _ e h =>
+    obtain ⟨_, x | ⟨f, _⟩⟩ := h.read q2 q3 q4
+    · have := x.1.1; rw [e.2.2.1, ← E.2.2.1] at this; exact no this
+    · exact f
+  | on _ n => exact n q1
+  | started _ _ _ _ _ _ _ n => rw [q2] at n; cases n
+  | not_started _ _ _ n => rw [q2] at n; cases n
+  | ended _ _ n => rcases n with ⟨_, n⟩ | n; rw [q2] at n; cases n; unfold Fault at n; omega
+  | finished _ _ e => exact E.not_ended A e
+  | late _ _ e => exact E.not_ended A e
+  | key _ _ _ _ _ _ e => exact E.not_ended A e
+  | broken _ e => exact E.not_stopped A e
+  | full _ _ _ _ e => exact E.not_stopped A e
+/-- **a system that ends the program**: the prompt is back, and it was neither the time nor a key -/
+theorem ends_bad {fails : Prop} {b : Sys.State} {d j : Nat} {s : Sys.State} {r : Real} (q : Allowed j s) (A : Away r.cpu.code) (E : Ended b r) (time : ¬ Late s.mem j) (key : ∀ (t : Sys.State), Sys.Rounds b t → n8 t.mem (CEL + 16) ≠ 3) (room : ∀ (k : Nat) (x : List UInt8), k < 6 → memoryNeeded (comp k) x ≤ _root_.Code.TOP - WORK)
+    (ring3 : Sys.kept s.mem j 21 % 4 = 3) : ¬ Served fails comp b d j s r := by
+  obtain ⟨q1, q2, _, _⟩ := q; intro h
+  cases h with
+  | answered _ _ _ _ e => exact e.not_ended A E
+  | on _ n => exact n q1
+  | started _ _ _ _ _ _ _ n => rw [q2] at n; cases n
+  | not_started _ _ _ n => rw [q2] at n; cases n
+  | ended _ _ n => rcases n with ⟨_, n⟩ | n; rw [q2] at n; cases n; unfold Fault at n; omega
+  | finished _ n => rcases n with ⟨_, n⟩ | n; rw [q2] at n; cases n; unfold Fault at n; omega
+  | late _ n => exact time n
+  | key t _ h _ n => exact key t h n
+  | broken n => omega
+  | full k x hk n => have := room k x hk; omega
 end
 end Sand.Bytes
