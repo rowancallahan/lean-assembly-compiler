@@ -72,7 +72,7 @@ structure Asks (b s : Sys.State) (j : Nat) : Prop where
   why : Sys.kept s.mem j 18 = 128
   ring : Sys.kept s.mem j 21 % 4 = 3
   full : ∀ (e : Nat), (s.disk (n8 s.mem (CEL + 72) % 4294967296) e).length = 512
-  now : (phase s = 8 ∧ ¬ Late s.mem j ∧ ¬ Due s.mem j) ∨ (phase s = 12 ∧ n8 s.mem (CEL + 16) ≠ 3)
+  now : (phase s = 8 ∧ ¬ Late s.mem j ∧ ¬ Due s.mem j) ∨ (phase s = 12 ∧ n8 s.mem (CEL + 16) / 65536 ≠ 3)
 /-- **in this round process `i` goes on**: the records of the round are `o`, then record 9 for `i`; and `post` holds of each state that `o` can lead to, whatever the disk says to it. `bad`: the reason why it said -5 to a read or a write (`Heeds`) -/
 def GoesOn (s : Sys.State) (i : Nat) (post : Prop → Sys.State → Prop) : Prop :=
   ∃ (o c : List UInt8), (Sys.m s.next = o ++ Sys.enc (9, UInt64.ofNat (PRC i), UInt64.ofNat (TAB i), 0) ++ c) ∧ (o.length % 16 = 0) ∧ (∀ (bad : Prop) (v : Sys.State) (l : List Files.Order), Sys.Heeds bad (n8 s.mem (CEL + 72) % 4294967296) o s v l → post bad v)
@@ -105,13 +105,13 @@ def EndedRound : Prop := ∀ (b s : Sys.State) (j : Nat), Sys.Start b → Sys.Ro
   GoesOn s (j - 1) fun _ v => (v.disk = s.disk) ∧ (Sys.kept v.mem (j - 1) 0 = 0) ∧ (Sys.kept v.mem (j - 1) 2 = if Sys.kept s.mem j 18 = 128 then Sys.kept s.mem j 7 % 256 else 256) ∧
     (∀ (i : Nat), (PRC 0 ≤ i ∧ i < PRC j) ∨ (MEM 0 ≤ i ∧ i < MEM j) → (i < PRC (j - 1) + 832 ∨ PRC (j - 1) + 840 ≤ i) → (i < PRC (j - 1) + 848 ∨ PRC (j - 1) + 856 ≤ i) → v.mem i = s.mem i)
 /-- an interrupt: it goes on as it was; at once if the number is 15, else when `sys` has looked for a key (11), and it was not Ctrl+C -/
-def OnRound : Prop := ∀ (b s : Sys.State) (j : Nat), Sys.Start b → Sys.Rounds b s → n8 s.mem (CEL + 112) = j → ((phase s = 8 ∧ Sys.kept s.mem j 21 % 4 = 3 ∧ Sys.kept s.mem j 18 = 15) ∨ (phase s = 11 ∧ n8 s.mem (CEL + 16) ≠ 3)) → GoesOn s j fun _ v => Sys.Quiet s v
+def OnRound : Prop := ∀ (b s : Sys.State) (j : Nat), Sys.Start b → Sys.Rounds b s → n8 s.mem (CEL + 112) = j → ((phase s = 8 ∧ Sys.kept s.mem j 21 % 4 = 3 ∧ Sys.kept s.mem j 18 = 15) ∨ (phase s = 11 ∧ n8 s.mem (CEL + 16) / 65536 ≠ 3)) → GoesOn s j fun _ v => Sys.Quiet s v
 /-- `sys` looks for a key first: after an interrupt (11), or if it has not looked for one unit of time (12) -/
 def LookRound : Prop := ∀ (b s : Sys.State) (j : Nat), Sys.Start b → Sys.Rounds b s → phase s = 8 → n8 s.mem (CEL + 112) = j → Sys.kept s.mem j 21 % 4 = 3 → 32 ≤ Sys.kept s.mem j 18 → ¬ Late s.mem j → (Sys.kept s.mem j 18 = 128 → Due s.mem j) →
   (NoRing s) ∧ (∀ (t : Sys.State), Sys.Round s t → (phase t = if Sys.kept s.mem j 18 = 128 then 12 else 11) ∧ Sys.Quiet s t)
 /-- the command is over: the first process has ended, or its time is over, or Ctrl+C was there. In the next round the prompt is back -/
 def OverRound : Prop := ∀ (b s : Sys.State) (j : Nat), Sys.Start b → Sys.Rounds b s → n8 s.mem (CEL + 112) = j →
-  ((j = 0 ∧ ((Asks b s j ∧ Sys.kept s.mem j 0 = 0) ∨ (phase s = 8 ∧ Sys.kept s.mem j 21 % 4 = 3 ∧ Fault (Sys.kept s.mem j 18)))) ∨ (phase s = 8 ∧ Sys.kept s.mem j 21 % 4 = 3 ∧ 32 ≤ Sys.kept s.mem j 18 ∧ Late s.mem j) ∨ ((phase s = 11 ∨ phase s = 12) ∧ n8 s.mem (CEL + 16) = 3)) →
+  ((j = 0 ∧ ((Asks b s j ∧ Sys.kept s.mem j 0 = 0) ∨ (phase s = 8 ∧ Sys.kept s.mem j 21 % 4 = 3 ∧ Fault (Sys.kept s.mem j 18)))) ∨ (phase s = 8 ∧ Sys.kept s.mem j 21 % 4 = 3 ∧ 32 ≤ Sys.kept s.mem j 18 ∧ Late s.mem j) ∨ ((phase s = 11 ∨ phase s = 12) ∧ n8 s.mem (CEL + 16) / 65536 = 3)) →
   (NoRing s) ∧ (∀ (t : Sys.State), Sys.Round s t → (phase t = 19) ∧ (t.disk = s.disk))
 /-- .. and there it is -/
 def PromptRound : Prop := ∀ (b s : Sys.State), Sys.Start b → Sys.Rounds b s → phase s = 19 → (NoRing s) ∧ (∀ (t : Sys.State), Sys.Round s t → (Sys.Waits t) ∧ (t.disk = s.disk))

@@ -68,7 +68,7 @@ def Command (n : Nat) (m : Mem) : Prop := (n = 251 → m (Code.V + 12802) = 0xE7
 def Room (x n : Nat) : Prop := (Code.V + 12288 ≤ x) ∧ (x + n ≤ Code.V + 13824)
 /-- the firmware's answer to the question for disk `i`: yes, and it is where it was -/
 def Found [F : Firm] (i : Nat) (c : Cpu) : Prop := (c.reg 0 = 0) ∧ (ld8 c.mem (Code.V + 12288) = F.this i)
-/-- **what has gone wrong so far**: `sick`: an order to read or write a block has failed, or the disk is in the old IDE mode; `gone i`: disk `i` was not there any more, or another one in its place. And `press k`: the firmware has reported the key `k`, its letter only; `key k`: all 4 bytes, where record 18 asks -/
+/-- **what has gone wrong so far**: `sick`: an order to read or write a block has failed, or the disk is in the old IDE mode; `gone i`: disk `i` was not there any more, or another one in its place. And `press k`: the firmware has reported the key `k`, its letter only; `key k`: all 4 bytes, where record 12 asks -/
 class Hist where
   sick : Prop
   gone : Nat → Prop
@@ -116,7 +116,7 @@ structure Reply [F : Firm] [Z : Hist] (d : Disks) (c : Cpu) (d' : Disks) (c' : C
   gone : ∀ (i : UInt64), (c.reg 15 = place 267 ∨ c.reg 15 = place 268) → ld8 c.mem (Code.V + 184) = i → ¬ Found i.toNat c' → Z.gone i.toNat
   /-- the firmware was asked for a key -/
   press : c.reg 15 = place 211 → Z.press (letterOf c')
-  /-- and at record 18 -/
+  /-- and at record 12 -/
   key : c.reg 15 = place 270 → Z.key (strokeOf c')
 /-- which blocks the firmware may be asked for, and told to write, in the piece of the run that is looked at: disk, block. All of them, if nothing is said; proofs/Kin.lean says the first for a command with its rights, proofs/Moment.lean the second. `ring`: with which context, page tables and memory of `sys` around.S may be called -/
 class Scope where

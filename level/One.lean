@@ -77,7 +77,7 @@ inductive Served (fails gone full : Prop) (b : Sys.State) (d j : Nat) (s : Sys.S
   /-- its time is over, and the prompt is back -/
   | late : 32 ≤ Sys.kept s.mem j 18 → Late s.mem j → Ended b r → r.disks = s.disk → Served fails gone full b d j s r
   /-- a key has ended the command: Ctrl+C lay there; the prompt is back -/
-  | key (t : Sys.State) : 32 ≤ Sys.kept s.mem j 18 → Sys.Rounds b t → (phase t = 11 ∨ phase t = 12) → n8 t.mem (CEL + 16) = 3 → t.disk = s.disk → Ended b r → r.disks = s.disk → Served fails gone full b d j s r
+  | key (t : Sys.State) : 32 ≤ Sys.kept s.mem j 18 → Sys.Rounds b t → (phase t = 11 ∨ phase t = 12) → n8 t.mem (CEL + 16) / 65536 = 3 → t.disk = s.disk → Ended b r → r.disks = s.disk → Served fails gone full b d j s r
   /-- the machine has stopped itself: our disk is no longer there -/
   | gone : gone → Bytes.Stopped r → Served fails gone full b d j s r
   /-- the machine has stopped itself: one of nano's programs has too little memory -/
@@ -194,7 +194,7 @@ theorem refuses_bad {gone full : Prop} {b : Sys.State} {d j : Nat} {s v : Sys.St
   | gone _ e => exact E.not_stopped A e
   | full _ e => exact E.not_stopped A e
 /-- **a system that ends the program**: the prompt is back, and it was neither the time nor a key -/
-theorem ends_bad {fails gone full : Prop} {b : Sys.State} {d j : Nat} {s : Sys.State} {r : Real} (q : Allowed j s) (A : Away r.cpu.code) (E : Ended b r) (time : ¬ Late s.mem j) (key : ∀ (t : Sys.State), Sys.Rounds b t → n8 t.mem (CEL + 16) ≠ 3) (there : ¬ gone) (room : ¬ full) : ¬ Served fails gone full b d j s r := by
+theorem ends_bad {fails gone full : Prop} {b : Sys.State} {d j : Nat} {s : Sys.State} {r : Real} (q : Allowed j s) (A : Away r.cpu.code) (E : Ended b r) (time : ¬ Late s.mem j) (key : ∀ (t : Sys.State), Sys.Rounds b t → n8 t.mem (CEL + 16) / 65536 ≠ 3) (there : ¬ gone) (room : ¬ full) : ¬ Served fails gone full b d j s r := by
   obtain ⟨q1, q2, _, _⟩ := q; intro h
   cases h with
   | answered _ _ _ _ e => exact e.not_ended A E

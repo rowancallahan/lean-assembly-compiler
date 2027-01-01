@@ -291,18 +291,16 @@ With lines that one can type today `k` has `false` in both, so nothing is lost; 
 
 New theorems about the rules alone (proofs/Confined.lean): `claim` for the new `Claim`; `key_asked`: a key is the answer to a wait only, and only with `keys:`; `child_has_none`: what a process starts has neither right.
 
-# Record 18: wait at most 50 ms, then look for a key. NOT RECORDED YET: the lists in pins/ are still those of cf83f6320
+# Record 12: wait at most 50 ms, then look for a key, all 4 bytes. NOT RECORDED YET: the lists in pins/ are still those of cf83f6320
 `Believed.gate` says that the firmware answers as `Reply` says (proofs/Disks.lean). Its own line has the same words; `Reply` has two lines more, and nothing is taken away:
 ```
 new:  stall : c.reg 0 = F.stall -> c.reg 1 = 50000 -> (d' = d) and (c'.mem = c.mem)
 new:  key   : c.reg 15 = place 270 -> Z.key (strokeOf c')
 ```
-* `stall`, **believed**: the firmware's function Stall (UEFI 2.10, 7.5, from memory), called with 50000 microseconds, writes on no disk and not into our memory. How much time passes is not said.
-* `key`, a name, nothing is assumed by it: `Z.key k` means "the firmware was asked for a key at record 18, and its 4 bytes were `k`". As `press` for the keys at the prompt, but with all 4 bytes: `strokeOf` = number of the key + 65536 * its letter, 0 if the firmware did not say 0.
-* `Firm` has `stall`, the address of that function: the base has copied it from the firmware's table at the start, and uses it there already, to measure the unit of time.
-* `Obey`: kind 18 stands beside 5 and 12: only the 8 bytes of cell 2 change. Before, a record 18 stopped the machine.
-* `Tells`: what record 18 leaves in cell 2 is a key that the firmware has reported (`Z.key`).
-* `Sys` gives no record 18 yet.
+* `stall`, **believed**, accepted by the owner on 1 January: "If we call the firmware's pause for 50 milliseconds, it writes to no disk and doesn't write into our memory". How much time passes is not said. The same was assumed already for the same call at the start (`Gives.stall`, proofs/Began.lean, and `Gate.still`, code/Sand86.lean).
+* `key`, a name, nothing is assumed by it: `Z.key k` means "the firmware was asked for a key at record 12, and its 4 bytes were `k`". As `press` for the keys at the prompt, but with all 4 bytes: `strokeOf` = number of the key + 65536 * its letter, 0 if the firmware did not say 0.
+* `Firm` has `stall`, the address of that function, which the base has copied from the firmware's table at the start.
+* `Tells`: what record 12 leaves in cell 2 is a key that the firmware has reported (`Z.key`). Ctrl+C is a key whose letter is 3: `n8 m (CEL + 16) / 65536 = 3`, before: `n8 m (CEL + 16) = 3`.
 
 # The lists of `change.sh` and `carry.sh`
 `change.names` and `carry.names` named 2 and 31 theorems, but no script compared them, and nothing was recorded for them. Now both scripts do. The two lists are recorded for the first time, so there is no old text. `all.sh` runs every script and fails if a list in `pins/` was not compared exactly once.

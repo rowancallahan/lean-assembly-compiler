@@ -136,6 +136,81 @@ hex:
 .balign 8
 list:
 #endif
+#ifdef keys
+/* For a person: shows each key that is pressed, its number and its letter, 4 hexadecimal digits each, until `q`; a dot for each 10 seconds without a key. Input, if there is one, for the tests: one letter.
+   0: waits of 0 ms, for ever    c: computes for about a second between two waits    l: a wait that is too long    w: 20 waits of 50 ms, then the end    k: as without one */
+  mov r12d, 10000
+  xor r13d, r13d
+  test rsi, rsi
+  jz 1f
+  movzx r13d, byte ptr [rdi]
+  cmp r13d, '0'
+  jne 0f
+  xor r12d, r12d
+0: cmp r13d, 'l'
+  jne 0f
+  mov r12d, 10001
+0: cmp r13d, 'w'
+  jne 1f
+  mov r12d, 50
+  mov r14d, 20
+1: cmp r13d, 'c'
+  jne 2f
+  mov rcx, 1500000000
+0: dec rcx
+  jnz 0b
+2: mov edi, r12d
+  mov eax, 6
+  int 0x80
+  mov ebx, 0x82000000
+  cmp rax, 1
+  je 4f
+  test rax, rax
+  jz 3f
+  neg rax
+  mov edx, eax
+  mov byte ptr [rbx], '!'
+  inc ebx
+  mov r12d, 1
+  jmp 5f
+3: cmp r13d, 'w'
+  jne 0f
+  dec r14d
+  jnz 2b
+  finish 0
+0: test r12d, r12d
+  jz 1b
+  mov byte ptr [rbx], '.'
+  inc ebx
+  jmp 7f
+4: mov ebp, edx
+5: mov ecx, 32
+6: sub ecx, 4
+  mov eax, edx
+  shr eax, cl
+  and eax, 15
+  add eax, '0'
+  cmp eax, '9'
+  jbe 0f
+  add eax, 7
+0: mov [rbx], al
+  inc ebx
+  test ecx, ecx
+  jnz 6b
+  mov byte ptr [rbx], ' '
+  inc ebx
+7: mov edi, 0x82000000
+  mov esi, ebx
+  sub esi, edi
+  mov eax, 3
+  int 0x80
+  cmp byte ptr [rdi], '!'
+  je 8f
+  shr ebp, 16
+  cmp ebp, 'q'
+  jne 1b
+8: finish 0
+#endif
 #ifdef in_
   in al, 0x60
 #endif

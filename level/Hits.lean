@@ -58,7 +58,7 @@ def Failed (p : Nat → Real) (m e : Nat) : Prop := ∃ (i : Nat), (m ≤ i) ∧
 def Gone (p : Nat → Real) (d m e : Nat) : Prop := ∃ (i : Nat), (m ≤ i) ∧ (i < e) ∧ (Call p i 267 ∨ Call p i 268) ∧ ¬ ((rg (p (i + 1)).cpu.core.data 0 = 0) ∧ (ld8 (memOf (p (i + 1)).cpu) (Code.V + 12288) = B.firm.this d))
 /-- **the firmware has reported the key `k`**: the base has called ReadKeyStroke, and the call has left this letter (`letterOf`, proofs/Disks.lean: two of its four bytes), or 0 if it did not say 0 -/
 def Pressed (p : Nat → Real) (m e k : Nat) : Prop := ∃ (i : Nat), (m ≤ i) ∧ (i < e) ∧ (Call p i 211) ∧ (letterOf (cpuOf (p (i + 1)).cpu) = k)
-/-- the same for record 18, with all 4 bytes (`strokeOf`) -/
+/-- the same for record 12, with all 4 bytes (`strokeOf`) -/
 def Struck (p : Nat → Real) (m e k : Nat) : Prop := ∃ (i : Nat), (m ≤ i) ∧ (i < e) ∧ (Call p i 270) ∧ (strokeOf (cpuOf (p (i + 1)).cpu) = k)
 /-- all four, from step `m` on, before step `i` -/
 @[reducible] def so (p : Nat → Real) (m i : Nat) : Hist := ⟨Failed p m i, fun d => Gone p d m i, fun k => Pressed p m i k, fun k => Struck p m i k⟩

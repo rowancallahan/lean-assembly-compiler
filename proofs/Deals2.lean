@@ -199,7 +199,7 @@ theorem over_at {b s : State} {j : Nat} (B : Sys.Start b) (r : Sys.Rounds b s) (
     rcases a.now with ⟨f8, l, d⟩ | ⟨f12, n3⟩
     · exact ⟨_, _, ((left_at B r f8 e ring).asks a.why l d).trans (end' _), st, noted_q _, fun F q => noted_k _ fun i h => (q i h).2⟩
     · obtain ⟨_, _, c4, cg⟩ := who_at B r e
-      have g2 : ¬ (g s.next 2 == 3) = true := fun h => n3 (by
+      have g2 : ¬ (g s.next 2 / 65536 == 3) = true := fun h => n3 (by
         have := congrArg UInt64.toNat (beq_iff_eq.1 h); obtain ⟨_, _, _, _, G⟩ := (Sys.always r B).good; rw [cell G 2 (by decide)] at this; exact this)
       exact ⟨_, [], by rw [Sys.m_12 (c4.trans f12), if_neg g2]; exact end' _, st, nil_q, fun F q => nil_k⟩
   · refine ⟨256, _, (left_at B r f e ring).fault w, by rw [if_neg (by have := w.1; omega)]; rfl, say_q nil_q, fun F q => say_k nil_k fun i h => (q i h).1⟩
@@ -247,7 +247,7 @@ theorem over_round : OverRound := fun b s j B r e w => by
     refine ⟨by show Quiets _; rw [mm]; exact leave_q q, fun t ht => ?_⟩
     unfold Sys.Round at ht; rw [mm] at ht
     exact ⟨Sys.nxt_f (by decide) t ht, (leave_k k (fun _ h => h.elim) t ht).2⟩
-  have g2 : n8 s.mem (CEL + 16) = 3 → (g s.next 2 == 3) = true := fun h => by
+  have g2 : n8 s.mem (CEL + 16) / 65536 = 3 → (g s.next 2 / 65536 == 3) = true := fun h => by
     obtain ⟨_, _, _, _, G⟩ := (Sys.always r B).good; exact beq_iff_eq.2 (UInt64.toNat_inj.1 ((cell G 2 (by decide)).trans h))
   rcases w with ⟨j0, w⟩ | ⟨f, ring, big, l⟩ | ⟨f, h⟩
   · have ring : Sys.kept s.mem j 21 % 4 = 3 := w.elim (fun h => h.1.ring) fun h => h.2.1

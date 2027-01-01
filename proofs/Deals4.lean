@@ -13,7 +13,7 @@ theorem asks_at {b s : State} {j : Nat} (a : Asks b s j) : ∃ (o : List UInt8),
   rcases a.now with ⟨f8, l, d⟩ | ⟨f12, n3⟩
   · exact ⟨_, (left_at a.start a.rounds f8 a.who a.ring).asks a.why l d, noted_q _, noted_k _ fun i h => by unfold Wide Sys.Fixed at h; have e : CEL = 0x1200000 := rfl; omega⟩
   · obtain ⟨_, _, c4, _⟩ := who_at a.start a.rounds a.who
-    have g2 : ¬ (g s.next 2 == 3) = true := fun h => n3 (by
+    have g2 : ¬ (g s.next 2 / 65536 == 3) = true := fun h => n3 (by
       have := congrArg UInt64.toNat (beq_iff_eq.1 h); obtain ⟨_, _, _, _, G⟩ := (Sys.always a.rounds a.start).good; rw [cell G 2 (by decide)] at this; exact this)
     exact ⟨[], by rw [Sys.m_12 (c4.trans f12), if_neg g2], nil_q, nil_k⟩
 theorem asks_4 {x o : List UInt8} (h : rg x 0 = 4) : Sys.asks x o = if (spot x (g x 14) (rg x 7) 304 0 != 0 && decide (g x 14 < 3)) = true then nxt x 10 (Sys.pRC x (g x 14) + 832) 768 (cp x (spot x (g x 14) (rg x 7) 304 0) (Sys.pRC x (g x 14) + 1296) 304 o) else answer x (Sys.no (spot x (g x 14) (rg x 7) 304 0) 11) o := by

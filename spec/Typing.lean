@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import Sandbox
-/-! # What a typed line means: `r:3 w:8-20 NAME WORDS`
-First the rights, one word each, in any order: `r:` to read, `w:` to write; then the name of the program; what follows is for the program. Behind `r:` or `w:` stands `8-20`, the blocks 8 to 20, both with them; or one digit, 1 to 4: all blocks of this partition.
+/-! # What a typed line means: `r:3 w:8-20 keys: NAME WORDS`
+First the rights, one word each, in any order: `r:` to read, `w:` to write, `keys:` for the keys and to wait, once; then the name of the program; what follows is for the program. Behind `r:` or `w:` stands `8-20`, the blocks 8 to 20, both with them; or one digit, 1 to 4: all blocks of this partition.
 That sys.lean reads it so is proved in proofs/Letters.lean. -/
 namespace Sandbox
 abbrev Word := List UInt8
@@ -28,9 +28,12 @@ def blocks (l : Layout) (w : Word) : Option Space :=
 def ofRight : Word → Bool
   | _ :: c :: _ => c == 58
   | _ => false
+/-- `keys:` -/
+def keysWord : Word := [107, 101, 121, 115, 58]
 /-- the rights at the beginning of a line, added to `k`, and the words behind them; `none`: one of them is refused. At most 8 of each -/
 def rights (l : Layout) : List Word → Rights → Option (Rights × List Word)
   | w :: ws, k =>
+    if w = keysWord then (if k.keys then none else rights l ws { k with keys := true }) else
     if ofRight w then
       match blocks l (w.drop 2) with
       | none => none

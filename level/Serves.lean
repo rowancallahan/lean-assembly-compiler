@@ -478,7 +478,7 @@ theorem Believed.serves (A : Believed P phys src comp N s) (full : Full512 d) (R
     have f1 : Sys.running (phase t1) := by rw [p1]; split <;> exact running_of (by omega)
     have ph : phase t1 = 11 ∨ phase t1 = 12 := by rw [p1]; split <;> omega
     have e1j : n8 t1.mem (CEL + 112) = j := (Sys.n8_same fun i a b => Q.mem i (.inr (.inl ⟨a, b⟩))).trans ej
-    by_cases c3 : n8 t1.mem (CEL + 16) = 3
+    by_cases c3 : n8 t1.mem (CEL + 16) / 65536 = 3
     · obtain ⟨e, l, h | h⟩ := A.over R S T1 f1 (Deal.rounds.over b t1 j S T1.same.2.2 e1j (.inr (.inr ⟨ph, c3⟩)))
       · exact ⟨e, by omega, .key t1 (by omega) T1.same.2.2 ph c3 Q.disk h.1 (h.2.trans Q.disk), ⟨fun _ _ q => absurd h.1 (q.not_ended (by rw [E.code]; exact A.away)), fun _ _ q => absurd h.1 (q.not_ended (by rw [E.code]; exact A.away))⟩⟩
       · rw [D1] at h; exact bad rfl l1 (by omega) h
@@ -523,7 +523,7 @@ theorem stops_bad {fails gone : Prop} {d j : Nat} {b t : Sys.State} {r : Real} (
   | gone n => exact there n
   | full n => obtain ⟨k, n, _, _, o, z⟩ := n; exact well k n o z
 /-- **one that says "the time is over" to everybody at once**: at the first request nothing is noted yet, no key came, and the prompt is back -/
-theorem at_once_bad {fails gone full : Prop} {d j : Nat} {b t : Sys.State} {r : Real} (q : Allowed j t) (A : Away r.cpu.code) (z : Sys.Unmarked t.mem) (h : Ended b r) (none : ∀ (t' : Sys.State), Sys.Rounds b t' → n8 t'.mem (CEL + 16) ≠ 3) : ¬ Served fails gone full b d j t r := by
+theorem at_once_bad {fails gone full : Prop} {d j : Nat} {b t : Sys.State} {r : Real} (q : Allowed j t) (A : Away r.cpu.code) (z : Sys.Unmarked t.mem) (h : Ended b r) (none : ∀ (t' : Sys.State), Sys.Rounds b t' → n8 t'.mem (CEL + 16) / 65536 ≠ 3) : ¬ Served fails gone full b d j t r := by
   have no : ¬ Bytes.Stopped r := fun q => by obtain ⟨_, I, _⟩ := h; exact not_both q I
   obtain ⟨q1, q2, _, _⟩ := q; intro w
   cases w with
