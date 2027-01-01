@@ -416,3 +416,63 @@ Sand.Bytes.left_reg_bad
 ∀ [Pr : Sand.Progs] [B : Sand.Boots] {j : Nat} {f w : List UInt8} {q : Sandbox.Rights} {v : Sys.State} {k : Nat},
   k < 24 → ¬k ∈ [0, 2, 4, 6, 7, 8, 15, 16] → Sys.kept v.mem j k ≠ 0 → ¬Deal.Fresh j f w q v
 
+Sand.Bytes.Believed.serves
+∀ [Pr : Sand.Progs] [B : Sand.Boots] {X : Type u_1} {P : X → Level.State MachineData → Level.State MachineData} {phys : Nat} {src : Nat → List UInt8} {comp : Nat → Proven.Top.Alloc.CompiledA}
+  {N : Nat → Sand.Bytes.Real → Sand.Bytes.Real → Prop} {s : Proven.Top.X86KState} {d : Sand.Disks} {p : Nat → Sand.Bytes.Real},
+  Sand.Bytes.Believed P phys src comp N s →
+    Deal.Rounds →
+      Sand.Bytes.Full512 d →
+        (∀ (n : Nat), Sand.Bytes.Run N s d n p) →
+          ∀ (m j : Nat) (b t : Sys.State),
+            Sys.Start b →
+              Sand.Bytes.Stands b t (p m) →
+                Sys.phase t = 8 →
+                  Sys.n8 t.mem (Sys.CEL + 112) = j →
+                    ∃ e,
+                      m < e ∧
+                        have d' := Sys.n8 t.mem (Sys.CEL + 72) % 4294967296;
+                        Sand.Bytes.Served (Sand.Bytes.Failed p m e) (Sand.Bytes.Gone p d' m e) (Sand.Bytes.Full src comp (p e)) b d' j t (p e) ∧ Sand.Bytes.Later src comp p d' b e
+
+Sand.Bytes.promises
+∀ [Pr : Sand.Progs] [B : Sand.Boots] {X : Type u_1} {P : X → Level.State MachineData → Level.State MachineData} {phys : Nat} {src : Nat → List UInt8} {comp : Nat → Proven.Top.Alloc.CompiledA}
+  {N : Nat → Sand.Bytes.Real → Sand.Bytes.Real → Prop} {s : Proven.Top.X86KState}, Sand.Bytes.Believed P phys src comp N s → Deal.Rounds → Sand.Bytes.Promises src comp N s
+
+Sand.Bytes.Believed.starts
+∀ [Pr : Sand.Progs] [B : Sand.Boots] {X : Type u_1} {P : X → Level.State MachineData → Level.State MachineData} {phys : Nat} {src : Nat → List UInt8} {comp : Nat → Proven.Top.Alloc.CompiledA}
+  {N : Nat → Sand.Bytes.Real → Sand.Bytes.Real → Prop} {s : Proven.Top.X86KState} {p : Nat → Sand.Bytes.Real} {d : Sand.Disks},
+  Sand.Bytes.Believed P phys src comp N s →
+    Sand.Bytes.Full512 d →
+      (∀ (n : Nat), Sand.Bytes.Run N s d n p) →
+        ∀ (m : Nat) (b t : Sys.State) (k : Sandbox.Rights) (name : List UInt8) (ws : List (List UInt8)) (f : List UInt8),
+          Sand.Bytes.Typed p m b t k name ws →
+            Deal.Given t k →
+              Sandbox.program (Sys.blocks1 t) (Sys.part1 t) name = Option.some f →
+                ∃ e,
+                  m < e ∧
+                    have d' := Sys.n8 t.mem (Sys.CEL + 72) % 4294967296;
+                    Sand.Bytes.Started (Sand.Bytes.Failed p m e) (Sand.Bytes.Gone p d' m e) (Sand.Bytes.Full src comp (p e)) (Sand.Bytes.Long (Sys.part1 t) name) b f k ws t (p e) ∧
+                      Sand.Bytes.Later src comp p d' b e
+
+Sand.Bytes.hangs_bad
+∀ [Pr : Sand.Progs] [B : Sand.Boots] {src : Nat → List UInt8} {comp : Nat → Proven.Top.Alloc.CompiledA} {p : Nat → Sand.Bytes.Real} {d e : Nat} {b v : Sys.State} {i : Nat},
+  Sand.Bytes.Enters i v (p e) → (∀ (e' : Nat), e < e' → ∀ (t : Sys.State), ¬Sand.Bytes.Stands b t (p e')) → (∀ (e' : Nat), e < e' → ¬Sand.Bytes.Stopped (p e')) → ¬Sand.Bytes.Later src comp p d b e
+
+Sand.Bytes.stops_bad
+∀ [Pr : Sand.Progs] [B : Sand.Boots] {src : Nat → List UInt8} {comp : Nat → Proven.Top.Alloc.CompiledA} {fails gone : Prop} {d j : Nat} {b t : Sys.State} {r : Sand.Bytes.Real},
+  Sand.Bytes.Allowed j t →
+    Sand.Bytes.Away r.cpu.code →
+      Sand.Bytes.Stopped r →
+        ¬gone →
+          (∀ (k n : Nat), Sand.Order (Sand.Bytes.memOf r.cpu) k n → Sand.Bytes.semOf (src k) (comp k) (Base.slice (Sand.view (Sand.Bytes.memOf r.cpu)) 0 n) ≠ Option.none) →
+            ¬Sand.Bytes.Served fails gone (Sand.Bytes.Full src comp r) b d j t r
+
+Sand.Bytes.stops_bad_start
+∀ [Pr : Sand.Progs] [B : Sand.Boots] {src : Nat → List UInt8} {comp : Nat → Proven.Top.Alloc.CompiledA} {fails gone long : Prop} {b t : Sys.State} {f : List UInt8} {k : Sandbox.Rights}
+  {ws : List (List UInt8)} {r : Sand.Bytes.Real},
+  Sand.Bytes.Away r.cpu.code →
+    Sand.Bytes.Stopped r →
+      ¬fails →
+        ¬gone →
+          (∀ (k n : Nat), Sand.Order (Sand.Bytes.memOf r.cpu) k n → Sand.Bytes.semOf (src k) (comp k) (Base.slice (Sand.view (Sand.Bytes.memOf r.cpu)) 0 n) ≠ Option.none) →
+            ¬Sand.Bytes.Started fails gone (Sand.Bytes.Full src comp r) long b f k ws t r
+
