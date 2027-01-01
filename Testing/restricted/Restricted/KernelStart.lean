@@ -25,23 +25,26 @@ theorem atk {s : St} (own : Own s) (loaded : Loaded s) (k : Nat) (here : s.regs.
   exact ⟨here, c, fun m u h => decode u m h, plain⟩
 
 /-- one instruction of ours, then the rest -/
-theorem adv {v blocks} {Safe P : Mc → Prop} {x : Mc} {t : St} {p : BitVec 64} {b : Bool}
+theorem adv {v blocks u d0} {P : Mc → Prop} {x : Mc} {t : St} {p : BitVec 64} {b : Bool}
     (own : Own x.s) (here : x.s.regs.get? .PC = some p)
     (st : try_step 0 false x.s = .ok b t)
-    (ne : p ≠ image.blkInit ∧ p ≠ image.blkIo ∧ p ≠ image.putn ∧ p ≠ image.run)
-    (safe : Safe x) (k : Until image v blocks Safe P { x with s := t }) :
-    Until image v blocks Safe P x := by
+    (ne : p ≠ image.blkInit ∧ p ≠ image.blkIo ∧ p ≠ image.putn ∧ p ≠ image.run ∧ p ≠ image.panic)
+    (disk : ∀ n, ¬ may u.write n → x.disk n = d0 n)
+    (k : Until image v blocks (Good image v blocks u d0) P { x with s := t }) :
+    Until image v blocks (Good image v blocks u d0) P x := by
   have no : ∀ d, p ≠ d → ¬ atM x.s d := fun d n h => by
     have e : x.s.regs.get? .PC = some d := h.1
     rw [here] at e; exact n (Option.some.inj e)
-  refine .step x safe fun y h => ?_
-  obtain ⟨round, e, _, keeps⟩ := only_next own st (fun d hd => by
+  have nd : ∀ d ∈ [image.blkInit, image.blkIo, image.putn], ¬ atM x.s d := fun d hd => by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hd
     rcases hd with rfl | rfl | rfl
     · exact no _ ne.1
     · exact no _ ne.2.1
-    · exact no _ ne.2.2.1) h
-  rw [keeps (no _ ne.2.2.2)] at e
+    · exact no _ ne.2.2.1
+  refine .step x ⟨disk, no _ ne.2.2.2.2, fun _ => ⟨_, Step.cpu x t ⟨0, false, b, st⟩ nd x.round
+    (fun h => absurd h (no _ ne.2.2.2.1)) (fun _ => rfl)⟩⟩ fun y h => ?_
+  obtain ⟨round, e, _, keeps⟩ := only_next own st nd h
+  rw [keeps (no _ ne.2.2.2.1)] at e
   subst e
   exact k
 
@@ -91,15 +94,12 @@ theorem step_untaken {s : St} {pc w} {i : BitVec 13} {r2 r1 : BitVec 5} {op : bo
 
 /-- of a reset state, up to the call of the disk driver: ten instructions -/
 theorem start_init {v blocks u program} {x : Mc} (b : Boot image u program x) :
-    Until image v blocks (fun c => c.disk = x.disk ∧ ¬ atM c.s image.panic)
+    Until image v blocks (Good image v blocks u x.disk)
       (fun c => AtInit x.s c.s ∧ c.disk = x.disk ∧ c.out = x.out ∧ c.round = x.round) x := by
   obtain ⟨a, r, cfg, _⟩ := b.machine
   have own0 : Own x.s := ⟨⟨a.m, r.1.mach⟩, ⟨a.cfg, r.1.cfg, cfg⟩, ⟨a.pa, r.1.pa⟩, r.1.nextPC⟩
   have load0 : Loaded x.s := b.code
   have pc0 : x.s.regs.get? .PC = some (ip 0) := b.at_start
-  have safe : ∀ (s : St) (k : Nat), s.regs.get? .PC = some (ip k) → ip k ≠ image.panic →
-      (fun c : Mc => c.disk = x.disk ∧ ¬ atM c.s image.panic) { x with s := s } :=
-    fun s k h ne => ⟨rfl, fun q => ne (Option.some.inj (h.symm.trans q.1))⟩
   -- 0: auipc t0, 0
   obtain ⟨s1, st1, a1⟩ := step_reg own0
     (atk own0 load0 0 pc0 0x00000297#32 (by decide +kernel) _ dec_00000297 rfl (by decide))
@@ -109,7 +109,7 @@ theorem start_init {v blocks u program} {x : Mc} (b : Boot image u program x) :
       have v : ip 0 + sign_extend (m := 64) ((0#20 : BitVec 20) ++ (0#12 : BitVec 12)) = ip 0 := by
         decide +kernel
       rw [v] at this; exact this)
-  refine adv own0 pc0 st1 (by decide +kernel) (safe _ 0 pc0 (by decide +kernel)) ?_
+  refine adv own0 pc0 st1 (by decide +kernel) (fun _ _ => rfl) ?_
   have h1 : s1.regs.get? .PC = some (ip 1) := a1.pc.trans (by rw [pc_plus 0 (by decide)])
   have l1 : Loaded s1 := fun c hc => by rw [a1.mem]; exact load0 c hc
   -- 1: addi t0, t0, panic
@@ -123,7 +123,7 @@ theorem start_init {v blocks u program} {x : Mc} (b : Boot image u program x) :
         show xval u.regs 5 + _ = _
         rw [v5]; decide +kernel
       rw [w] at this; exact this)
-  refine adv a1.own h1 st2 (by decide +kernel) (safe _ 1 h1 (by decide +kernel)) ?_
+  refine adv a1.own h1 st2 (by decide +kernel) (fun _ _ => rfl) ?_
   have h2 : s2.regs.get? .PC = some (ip 2) := a2.pc.trans (by rw [pc_plus 1 (by decide)])
   have l2 : Loaded s2 := fun c hc => by rw [a2.mem]; exact l1 c hc
   have x25 : xval s2.regs 5 = at_panic := (a2.x 5).trans (set_same _ _ _ (by decide))
@@ -139,7 +139,7 @@ theorem start_init {v blocks u program} {x : Mc} (b : Boot image u program x) :
     ⟨a.mtvec, (a2.frame _ (by decide) (by decide) (by decide) (by decide) (by decide)
       (by decide)).trans ((a1.frame _ (by decide) (by decide) (by decide) (by decide) (by decide)
       (by decide)).trans r.1.mtvec)⟩
-  refine adv a2.own h2 st3 (by decide +kernel) (safe _ 2 h2 (by decide +kernel)) ?_
+  refine adv a2.own h2 st3 (by decide +kernel) (fun _ _ => rfl) ?_
   have h3 : s3.regs.get? .PC = some (ip 3) := a3.pc.trans (by rw [pc_plus 2 (by decide)])
   have l3 : Loaded s3 := fun c hc => by rw [a3.mem]; exact l2 c hc
   -- 3: csrr t0, mhartid
@@ -156,7 +156,7 @@ theorem start_init {v blocks u program} {x : Mc} (b : Boot image u program x) :
         simp only [Std.ExtDHashMap.get?_insert]
         simpa using hart
       exact exec_csrr_mhartid h 5#5 0#64 hv)
-  refine adv a3.own h3 st4 (by decide +kernel) (safe _ 3 h3 (by decide +kernel)) ?_
+  refine adv a3.own h3 st4 (by decide +kernel) (fun _ _ => rfl) ?_
   have h4 : s4.regs.get? .PC = some (ip 4) := a4.pc.trans (by rw [pc_plus 3 (by decide)])
   have l4 : Loaded s4 := fun c hc => by rw [a4.mem]; exact l3 c hc
   have z4 : xval s4.regs 5 = 0#64 := (a4.x 5).trans (set_same _ _ _ (by decide))
@@ -164,7 +164,7 @@ theorem start_init {v blocks u program} {x : Mc} (b : Boot image u program x) :
   obtain ⟨s5, st5, a5⟩ := step_untaken a4.own
     (atk a4.own l4 4 h4 0x1c029a63#32 (by decide +kernel) _ dec_1c029a63 rfl (by decide))
     h4 (by decide +kernel) (by rw [show xval s4.regs (5#5 : BitVec 5).toFin = 0#64 from z4]; rfl)
-  refine adv a4.own h4 st5 (by decide +kernel) (safe _ 4 h4 (by decide +kernel)) ?_
+  refine adv a4.own h4 st5 (by decide +kernel) (fun _ _ => rfl) ?_
   have h5 : s5.regs.get? .PC = some (ip 5) := a5.pc.trans (by rw [pc_plus 4 (by decide)])
   have l5 : Loaded s5 := fun c hc => by rw [a5.mem]; exact l4 c hc
   -- 5, 6: pmpcfg0
@@ -189,7 +189,7 @@ theorem start_init {v blocks u program} {x : Mc} (b : Boot image u program x) :
         simp only [Std.ExtDHashMap.get?_insert]
         simpa using (keep5 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans zero
       exact exec_csrr_pmpcfg h 5#5 0x3A0#12 (by decide) z)
-  refine adv a5.own h5 st6 (by decide +kernel) (safe _ 5 h5 (by decide +kernel)) ?_
+  refine adv a5.own h5 st6 (by decide +kernel) (fun _ _ => rfl) ?_
   have h6 : s6.regs.get? .PC = some (ip 6) := a6.pc.trans (by rw [pc_plus 5 (by decide)])
   have l6 : Loaded s6 := fun c hc => by rw [a6.mem]; exact l5 c hc
   have z6 : xval s6.regs 5 = 0#64 := (a6.x 5).trans (set_same _ _ _ (by decide))
@@ -197,7 +197,7 @@ theorem start_init {v blocks u program} {x : Mc} (b : Boot image u program x) :
     (atk a6.own l6 6 h6 0x1c029663#32 (by decide +kernel) _ dec_1c029663 rfl (by decide))
     h6 (by decide +kernel)
     (by rw [show xval s6.regs (5#5 : BitVec 5).toFin = 0#64 from z6]; rfl)
-  refine adv a6.own h6 st7 (by decide +kernel) (safe _ 6 h6 (by decide +kernel)) ?_
+  refine adv a6.own h6 st7 (by decide +kernel) (fun _ _ => rfl) ?_
   have h7 : s7.regs.get? .PC = some (ip 7) := a7.pc.trans (by rw [pc_plus 6 (by decide)])
   have l7 : Loaded s7 := fun c hc => by rw [a7.mem]; exact l6 c hc
   have keep7 : ∀ q : Register, q ∉ Proven.xregs → q ≠ .PC → q ≠ .nextPC → q ≠ .minstret →
@@ -212,7 +212,7 @@ theorem start_init {v blocks u program} {x : Mc} (b : Boot image u program x) :
         simp only [Std.ExtDHashMap.get?_insert]
         simpa using (keep7 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans zero
       exact exec_csrr_pmpcfg h 5#5 0x3A2#12 (by decide) z)
-  refine adv a7.own h7 st8 (by decide +kernel) (safe _ 7 h7 (by decide +kernel)) ?_
+  refine adv a7.own h7 st8 (by decide +kernel) (fun _ _ => rfl) ?_
   have h8 : s8.regs.get? .PC = some (ip 8) := a8.pc.trans (by rw [pc_plus 7 (by decide)])
   have l8 : Loaded s8 := fun c hc => by rw [a8.mem]; exact l7 c hc
   have z8 : xval s8.regs 5 = 0#64 := (a8.x 5).trans (set_same _ _ _ (by decide))
@@ -220,7 +220,7 @@ theorem start_init {v blocks u program} {x : Mc} (b : Boot image u program x) :
     (atk a8.own l8 8 h8 0x1c029263#32 (by decide +kernel) _ dec_1c029263 rfl (by decide))
     h8 (by decide +kernel)
     (by rw [show xval s8.regs (5#5 : BitVec 5).toFin = 0#64 from z8]; rfl)
-  refine adv a8.own h8 st9 (by decide +kernel) (safe _ 8 h8 (by decide +kernel)) ?_
+  refine adv a8.own h8 st9 (by decide +kernel) (fun _ _ => rfl) ?_
   have h9 : s9.regs.get? .PC = some (ip 9) := a9.pc.trans (by rw [pc_plus 8 (by decide)])
   have l9 : Loaded s9 := fun c hc => by rw [a9.mem]; exact l8 c hc
   have keep9 : ∀ q : Register, q ∉ Proven.xregs → q ≠ .PC → q ≠ .nextPC → q ≠ .minstret →
@@ -236,7 +236,7 @@ theorem start_init {v blocks u program} {x : Mc} (b : Boot image u program x) :
       have v : ip 9 + sign_extend (m := 64) ((1#20 : BitVec 20) ++ (0#12 : BitVec 12)) =
           0x80001024#64 := by decide +kernel
       rw [v] at this; exact this)
-  refine adv a9.own h9 st10 (by decide +kernel) (safe _ 9 h9 (by decide +kernel)) ?_
+  refine adv a9.own h9 st10 (by decide +kernel) (fun _ _ => rfl) ?_
   have h10 : s10.regs.get? .PC = some (ip 10) := a10.pc.trans (by rw [pc_plus 9 (by decide)])
   have l10 : Loaded s10 := fun c hc => by rw [a10.mem]; exact l9 c hc
   have r10 : xval s10.regs 1 = 0x80001024#64 := (a10.x 1).trans (set_same _ _ _ (by decide))
@@ -250,7 +250,7 @@ theorem start_init {v blocks u program} {x : Mc} (b : Boot image u program x) :
       have np : u.regs.get? .nextPC = some (ip 11) := by
         rw [e, next_npc, pc_plus 10 (by decide)]
       exact exec_jalr_link h 1960#12 1#5 1#5 at_blkInit (ip 11) v (by decide +kernel) np)
-  refine adv a10.own h10 st11 (by decide +kernel) (safe _ 10 h10 (by decide +kernel)) ?_
+  refine adv a10.own h10 st11 (by decide +kernel) (fun _ _ => rfl) ?_
   have keep11 : ∀ q : Register, q ∉ Proven.xregs → q ≠ .PC → q ≠ .nextPC → q ≠ .minstret →
       q ≠ .minstret_increment → q ≠ .mtvec → s11.regs.get? q = x.s.regs.get? q :=
     fun q c1 c2 c3 c4 c5 c6 => (a11.frame q c1 c2 c3 c4 c5 c2).trans
@@ -261,9 +261,8 @@ theorem start_init {v blocks u program} {x : Mc} (b : Boot image u program x) :
     have k : ∀ {s t : St} {p x' m'}, After s t p x' m' → t.regs.get? .mtvec = s.regs.get? .mtvec :=
       fun a => a.frame _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     rw [k a11, k a10, k a9, k a8, k a7, k a6, k a5, k a4]; exact tv
-  refine .here _ ⟨rfl, fun q => ?_⟩ ⟨⟨a11.own, ⟨a11.pc, priv⟩, ?_, ?_, tvec, keep11⟩, rfl, rfl,
+  refine .here _ ⟨⟨a11.own, ⟨a11.pc, priv⟩, ?_, ?_, tvec, keep11⟩, rfl, rfl,
     rfl⟩
-  · exact absurd (Option.some.inj (a11.pc.symm.trans q.1)) (by decide +kernel)
   · rw [a11.mem, a10.mem, a9.mem, a8.mem, a7.mem, a6.mem, a5.mem, a4.mem, a3.mem, a2.mem, a1.mem]
   · exact (a11.x 1).trans (set_same _ _ _ (by decide))
 
@@ -316,6 +315,47 @@ theorem own_after {s t : St} (own : Own s) (csr : ∀ r, r ∉ Proven.xregs → 
   · obtain ⟨c, hc, z⟩ := own.off
     exact ⟨c, (f .pmpcfg_n (by decide)).trans hc, z⟩
 
+/-- the start-up call can be made -/
+def withRegs (t : St) (r : Proven.Regs) : St := { t with regs := r }
+def initNext (blocks : UInt64) (x : Mc) : Mc :=
+  let r := (x.s.regs.insert .PC (xval x.s.regs 1)).insert .x27 (BitVec.ofNat 64 blocks.toNat)
+  ⟨withRegs x.s r, x.disk, x.out, x.round⟩
+
+theorem init_can (blocks : UInt64) (x : Mc) (own : Own x.s) :
+    InitDoes image blocks x (initNext blocks x) := by
+  unfold initNext withRegs
+  have keep : ∀ q : Register, Register.PC ≠ q → Register.x27 ≠ q →
+      ((x.s.regs.insert .PC (xval x.s.regs 1)).insert .x27 (BitVec.ofNat 64 blocks.toNat)).get? q =
+        x.s.regs.get? q := fun q h1 h2 => by
+    rw [get_put _ _ _ _ h2, get_put _ _ _ _ h1]
+  have val : ∀ j : Fin 32, j ≠ 27 →
+      xval ((x.s.regs.insert .PC (xval x.s.regs 1)).insert .x27 (BitVec.ofNat 64 blocks.toNat)) j =
+        xval x.s.regs j := fun j hj => by
+    have e : (x.s.regs.insert .PC (xval x.s.regs 1)).insert .x27 (BitVec.ofNat 64 blocks.toNat) =
+        xset (x.s.regs.insert .PC (xval x.s.regs 1)) 27 (BitVec.ofNat 64 blocks.toNat) := rfl
+    rw [e, Proven.xval_xset, if_neg (fun h => hj h.1), Proven.xval_insert_other (by decide)]
+  refine
+    { ret := fun j hj => val j (fun e => by subst e; simp at hj)
+      back := ?_
+      csr := fun r h1 h2 _ _ _ => keep r (fun e => h2 e.symm)
+        (fun e => h1 (e ▸ by decide))
+      there := fun r h => by
+        show ((x.s.regs.insert .PC _).insert .x27 _).contains r = true
+        simp [Std.ExtDHashMap.contains_insert, h]
+      bytes := fun _ h => h
+      blocks := ?_
+      mem := fun _ _ => rfl
+      rest := ⟨rfl, rfl, rfl⟩ }
+  · show ((x.s.regs.insert .PC (xval x.s.regs 1)).insert .x27 _).get? .PC = _
+    rw [get_put _ _ _ _ (by decide)]
+    simp [Std.ExtDHashMap.get?_insert, reg]
+  · show (xval ((x.s.regs.insert .PC (xval x.s.regs 1)).insert .x27
+        (BitVec.ofNat 64 blocks.toNat)) 27).toNat = _
+    have e : ∀ m : Proven.Regs, m.insert .x27 (BitVec.ofNat 64 blocks.toNat) =
+        xset m 27 (BitVec.ofNat 64 blocks.toNat) := fun _ => rfl
+    rw [e, Proven.xval_xset, if_pos ⟨rfl, by decide⟩, BitVec.toNat_ofNat]
+    exact Nat.mod_eq_of_lt blocks.toNat_lt
+
 /-- the state at the top of the loop, as the start code leaves it -/
 structure AtRun (s0 s : St) : Prop where
   own : Own s
@@ -332,13 +372,16 @@ structure AtRun (s0 s : St) : Prop where
 def Blocks (blocks : UInt64) (s : St) : Prop := Word s.mem 0x80100010 (BitVec.ofNat 64 blocks.toNat)
 
 theorem start_run {v : Driver} {blocks : UInt64} {u program} {x : Mc} (b : Boot image u program x) :
-    Until image v blocks (fun c => c.disk = x.disk ∧ ¬ atM c.s image.panic)
+    Until image v blocks (Good image v blocks u x.disk)
       (fun c => (AtRun x.s c.s ∧ Blocks blocks c.s) ∧ c.disk = x.disk ∧ c.out = x.out ∧
         c.round = x.round) x := by
-  refine (start_init b).then_ fun c s0 hc => ?_
+  refine (start_init b).then_ fun c hc => ?_
   obtain ⟨at_, dk, ou, rn⟩ := hc
   have nat_ : ∀ d, d ≠ image.blkInit → ¬ atM c.s d := fun d ne h =>
     ne (Option.some.inj (h.1.symm.trans at_.here.1))
+  have s0 : Good image v blocks u x.disk c := by
+    refine ⟨fun n _ => by rw [dk], nat_ _ (by decide +kernel), fun _ => ?_⟩
+    exact ⟨_, Step.init c _ at_.here (init_can blocks c at_.own)⟩
   refine .step c s0 fun y h => ?_
   cases h with
   | cpu s' _ nd => exact absurd at_.here (nd _ (by simp))
@@ -361,9 +404,7 @@ theorem start_run {v : Driver} {blocks : UInt64} {u program} {x : Mc} (b : Boot 
       subst e; show 0x80000000 + k < _; omega
     have l11 : Loaded y.s := fun p hp => by
       rw [above _ (low p hp), at_.mem]; exact b.code p hp
-    have safe : ∀ (s : St) (k : Nat), s.regs.get? .PC = some (ip k) → ip k ≠ image.panic →
-        (fun c : Mc => c.disk = x.disk ∧ ¬ atM c.s image.panic) { y with s := s } :=
-      fun s k h ne => ⟨dk'.trans dk, fun q => ne (Option.some.inj (h.symm.trans q.1))⟩
+    have dkx : ∀ n, ¬ may u.write n → y.disk n = x.disk n := fun n _ => by rw [dk', dk]
     have count : (xval y.s.regs 27).toNat = blocks.toNat := d.blocks
     -- 11, 12: la t0, blocks
     obtain ⟨s12, st12, a12⟩ := step_reg own
@@ -374,7 +415,7 @@ theorem start_run {v : Driver} {blocks : UInt64} {u program} {x : Mc} (b : Boot 
         have v : ip 11 + sign_extend (m := 64) ((256#20 : BitVec 20) ++ (0#12 : BitVec 12)) =
             0x8010002c#64 := by decide +kernel
         rw [v] at this; exact this)
-    refine adv own h11 st12 (by decide +kernel) (safe y.s 11 h11 (by decide +kernel)) ?_
+    refine adv own h11 st12 (by decide +kernel) dkx ?_
     have h12 : s12.regs.get? .PC = some (ip 12) := a12.pc.trans (by rw [pc_plus 11 (by decide)])
     have l12 : Loaded s12 := fun p hp => by rw [a12.mem]; exact l11 p hp
     have r12 : xval s12.regs 5 = 0x8010002c#64 := (a12.x 5).trans (set_same _ _ _ (by decide))
@@ -387,7 +428,7 @@ theorem start_run {v : Driver} {blocks : UInt64} {u program} {x : Mc} (b : Boot 
           rw [e, next_x, r12]; decide +kernel
         have := exec_addi h 4068#12 5#5 5#5
         rw [w] at this; exact this)
-    refine adv a12.own h12 st13 (by decide +kernel) (safe _ 12 h12 (by decide +kernel)) ?_
+    refine adv a12.own h12 st13 (by decide +kernel) dkx ?_
     have h13 : s13.regs.get? .PC = some (ip 13) := a13.pc.trans (by rw [pc_plus 12 (by decide)])
     have l13 : Loaded s13 := fun p hp => by rw [a13.mem]; exact l12 p hp
     have r13 : xval s13.regs 5 = 0x80100010#64 := (a13.x 5).trans (set_same _ _ _ (by decide))
@@ -413,7 +454,7 @@ theorem start_run {v : Driver} {blocks : UInt64} {u program} {x : Mc} (b : Boot 
         rw [v, um] at this
         unfold put8
         simpa using this)
-    refine adv a13.own h13 st14 (by decide +kernel) (safe _ 13 h13 (by decide +kernel)) ?_
+    refine adv a13.own h13 st14 (by decide +kernel) dkx ?_
     have h14 : s14.regs.get? .PC = some (ip 14) := a14.pc.trans (by rw [pc_plus 13 (by decide)])
     have far : ∀ a, ¬ (0x80100010 ≤ a ∧ a < 0x80100018) → s14.mem[a]? = s13.mem[a]? := fun a ha => by
       rw [a14.mem, get_put8, if_neg ha]
@@ -429,7 +470,7 @@ theorem start_run {v : Driver} {blocks : UInt64} {u program} {x : Mc} (b : Boot 
         have v : ip 14 + sign_extend (m := 64) ((256#20 : BitVec 20) ++ (0#12 : BitVec 12)) =
             0x80100038#64 := by decide +kernel
         rw [v] at this; exact this)
-    refine adv a14.own h14 st15 (by decide +kernel) (safe _ 14 h14 (by decide +kernel)) ?_
+    refine adv a14.own h14 st15 (by decide +kernel) dkx ?_
     have h15 : s15.regs.get? .PC = some (ip 15) := a15.pc.trans (by rw [pc_plus 14 (by decide)])
     have l15 : Loaded s15 := fun p hp => by rw [a15.mem]; exact l14 p hp
     have r15 : xval s15.regs 8 = 0x80100038#64 := (a15.x 8).trans (set_same _ _ _ (by decide))
@@ -441,7 +482,7 @@ theorem start_run {v : Driver} {blocks : UInt64} {u program} {x : Mc} (b : Boot 
           rw [e, next_x, r15]; decide +kernel
         have := exec_addi h 4080#12 8#5 8#5
         rw [w] at this; exact this)
-    refine adv a15.own h15 st16 (by decide +kernel) (safe _ 15 h15 (by decide +kernel)) ?_
+    refine adv a15.own h15 st16 (by decide +kernel) dkx ?_
     have h16 : s16.regs.get? .PC = some (ip 16) := a16.pc.trans (by rw [pc_plus 15 (by decide)])
     have priv : s16.regs.get? .cur_privilege = some .Machine := by
       obtain ⟨m, h⟩ := a16.own.mach; exact h.priv
@@ -451,7 +492,7 @@ theorem start_run {v : Driver} {blocks : UInt64} {u program} {x : Mc} (b : Boot 
         ((a14.frame q c1 c2 c3 c4 c5 c2).trans ((a13.frame q c1 c2 c3 c4 c5 c2).trans
           (a12.frame q c1 c2 c3 c4 c5 c2))))
     have mem16 : s16.mem = s14.mem := a16.mem.trans a15.mem
-    refine .here _ (safe _ 16 h16 (by decide +kernel)) ⟨⟨⟨a16.own, ⟨h16, priv⟩, ?_, ?_, ?_, ?_, ?_⟩,
+    refine .here _ ⟨⟨⟨a16.own, ⟨h16, priv⟩, ?_, ?_, ?_, ?_, ?_⟩,
       ?_⟩, dk'.trans dk, ou'.trans ou, rn'.trans rn⟩
     · exact (a16.x 8).trans (set_same _ _ _ (by decide))
     · exact (frame _ (by decide) (by decide) (by decide) (by decide) (by decide)).trans

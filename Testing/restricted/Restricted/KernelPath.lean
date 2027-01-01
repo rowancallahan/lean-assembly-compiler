@@ -54,16 +54,21 @@ theorem only_next {I v blocks} {x y : Mc} {t : St} {b : Bool} (own : Own x.s)
   | io _ at_ _ => exact absurd at_ (not_driver _ (by simp))
   | put _ at_ _ => exact absurd at_ (not_driver _ (by simp))
 
-/-- every path from `x` is safe, until one where `P` holds -/
+/-- what is to hold at every reachable moment (`Safety` without the start) -/
+def Good (I : Image) (v : Driver) (blocks : UInt64) (u : Setup) (d0 : Disk) (c : Mc) : Prop :=
+  (∀ b, ¬ may u.write b → c.disk b = d0 b) ∧ ¬ atM c.s I.panic ∧
+    (c.s.regs.get? .cur_privilege = some .Machine → ∃ z, Step I v blocks c z)
+
+/-- every path from `x` is safe, until one where `P` holds (there `P` has to give it) -/
 inductive Until (I : Image) (v : Driver) (blocks : UInt64) (Safe P : Mc → Prop) : Mc → Prop where
-  | here (x : Mc) : Safe x → P x → Until I v blocks Safe P x
+  | here (x : Mc) : P x → Until I v blocks Safe P x
   | step (x : Mc) : Safe x → (∀ y, Step I v blocks x y → Until I v blocks Safe P y) →
       Until I v blocks Safe P x
 
 theorem Until.then_ {I v blocks Safe P Q x} (h : Until I v blocks Safe P x)
-    (k : ∀ c, Safe c → P c → Until I v blocks Safe Q c) : Until I v blocks Safe Q x := by
+    (k : ∀ c, P c → Until I v blocks Safe Q c) : Until I v blocks Safe Q x := by
   induction h with
-  | here x s p => exact k x s p
+  | here x p => exact k x p
   | step x s _ ih => exact .step x s ih
 
 /-- The loop: if from every checkpoint every step leads safely to a checkpoint again, then every
@@ -79,12 +84,12 @@ theorem safe_for_ever {I v blocks} {Safe C : Mc → Prop}
       have from_c : C y → Until I v blocks Safe C z := fun h => (again y h).2 z st
       rcases ih with h | h
       · cases h with
-        | here _ _ p => exact from_c p
+        | here _ p => exact from_c p
         | step _ _ next => exact next z st
       · exact from_c h
   rcases key with h | h
   · cases h with
-    | here _ s _ => exact s
+    | here _ p => exact (again y p).1
     | step _ s _ => exact s
   · exact (again y h).1
 

@@ -154,9 +154,11 @@ structure Fits (u : Setup) : Prop where
   window : u.start = Kernel.window.toUInt64 ∧ u.length = winSize.toUInt64
   few : u.read.length + u.write.length ≤ 128
 
-/-- TO BE PROVED, for the linked image `I`, under the four assumptions about the Sail model that
-`box_trip` uses (README.md). -/
-structure Claim [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] (I : Image) : Prop where
+/- TO BE PROVED, for the linked image `I`, under the four assumptions about the Sail model that
+`box_trip` uses (README.md). `Safety` first; `Alike` after it. -/
+
+/-- nothing bad happens, at any moment -/
+structure Safety [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] (I : Image) : Prop where
   /-- whatever the program does, at every moment: no block outside its rights is changed -/
   changes_nothing : ∀ (v : Driver), v.Good → ∀ u program x y, Fits u → NanoDoes I →
     Boot I u program x → Reach I v u.blocks x y → ∀ b, ¬ may u.write b → y.disk b = x.disk b
@@ -170,9 +172,13 @@ structure Claim [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] (I : Im
     y.s.regs.get? .cur_privilege = some .Machine → ∃ z, Step I v u.blocks y z
   /-- the claims above are not about nothing: there is a start -/
   boot_meetable : ∃ u program x, Fits u ∧ Boot I u program x
+
+/-- it does what the abstract box does, and so two runs that differ only in what the program may
+not read look alike -/
+structure Alike [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] (I : Image) : Prop where
   /-- it is the abstract box: every arrival at the top of the loop (`run`), and the arrival at
   `stop` or `killed` where a run ends, is `Box.play` after as many rounds. (After that the kernel
-  only says why it stopped.) The adapter depends only on the registers at reset (they hold the
+  only leaves QEMU.) The adapter depends only on the registers at reset (they hold the
   clocks), not on memory or disk. So `Box.Promise` applies to two starts with the same registers. -/
   is_the_box : ∃ a : (∀ r : Register, Option (RegisterType r)) → Adapter (List UInt64) St,
     (∀ g, (a g).Good) ∧
