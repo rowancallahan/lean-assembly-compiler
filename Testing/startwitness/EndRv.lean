@@ -10,7 +10,7 @@ import JointCloseRV
 import Nano.Tests.AuditWitness
 
 namespace StartWitness
-open ConLeche SetTheory Bridge Bridge.Real Bridge.ModelExists2 ExprSpec NanoMain ParSpec Proven Proven.Top
+open ConLeche SetTheory Bridge Bridge.Real ExprSpec NanoMain ParSpec Proven Proven.Top
   Proven.Top.Alloc Joint
 universe w
 
@@ -27,16 +27,16 @@ theorem rv_premises (src : SrcC) (compiled : CompiledA) (input : List UInt8) (ou
 sizes fit, there is a run that it speaks about, and main's output is in the output block at its end (if it is not longer
 than the block that was chosen) -/
 theorem rv_headline_applies (V : Type w) [SetTheory V]
-    (src : List UInt8) (o : List (String × X × X)) (pre : Array Declaration) (envPre : Env)
-    (h : (emitXs src = .ok o) ∧ (Close.PreludeOk pre envPre))
+    (src : List UInt8) (o : List (String × X × X)) (pre : Array Declaration)
+    (h : (emitXs src = .ok o) ∧ (PreludeOk V pre))
     (compiled : CompiledA) (input : List UInt8) (outputLength : Nat)
     (compiles : compileC (SrcC.mk src) = some compiled) (small : input.length ≤ maxInput)
     (fit : Fits (2 ^ 31) compiled.code input outputLength (memoryNeeded compiled input)) :
-    ∃ S : EmittedModel V envPre o, ∃ (s : riscv.State) (call : Call), StartCorrect riscv s call compiled.code input ∧
+    (∃ model : Name → List Nat → V, IsModel V model (Consts pre o)) ∧ ∃ (s : riscv.State) (call : Call), StartCorrect riscv s call compiled.code input ∧
       call.outputLength = outputLength ∧
-      ∃ out : List UInt8, (S.MainDenotes input out) ∧
+      ∃ out : List UInt8, (∀ model : Name → List Nat → V, IsModel V model (Consts pre o) → MainIs model input out) ∧
         ((out.length ≤ outputLength) → ∃ finish, Finishes riscv s call out finish) := by
-  obtain ⟨S, hS⟩ := JointCloseRV.nano_theorem_rv V src o pre envPre h
+  obtain ⟨S, hS⟩ := JointCloseRV.nano_theorem_rv V src o pre h
   obtain ⟨s, call, hc, hs, hm, ho⟩ := rv_premises _ _ _ _ compiles small fit
   obtain ⟨out, hd, hf⟩ := hS compiled input s call ⟨hc, hs, hm⟩
   exact ⟨S, s, call, hs, ho, out, hd, ho ▸ hf⟩
