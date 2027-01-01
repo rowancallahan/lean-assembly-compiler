@@ -19,6 +19,9 @@ structure Plain (s : St) : Prop where
 instance : LawfulBEq PTAccess where
   eq_of_beq {a b} h := by cases a <;> cases b <;> first | rfl | exact absurd h (by decide)
   rfl {a} := by cases a <;> rfl
+instance : LawfulBEq PTCKind where
+  eq_of_beq {a b} h := by cases a <;> cases b <;> first | rfl | exact absurd h (by decide)
+  rfl {a} := by cases a <;> rfl
 theorem k1 : (PTCKind.PTC_Paging4 == PTCKind.PTC_Paging32) = false := rfl
 theorem k2 : (PTCKind.PTC_Paging4 == PTCKind.PTC_PAE) = false := rfl
 theorem k3 : (PTCKind.PTC_Paging4 == PTCKind.PTC_EPT) = false := rfl
@@ -77,8 +80,10 @@ inductive Ends : Nat → BitVec 64 → BitVec 64 → BitVec 64 → BitVec 64 →
       Ends l t r ((m.at x l t &&& 0xFFFFFFFFFF000#64 &&& mask l) ||| (x &&& ~~~ mask l)) (combine_rights r (m.at x l t)) (BitVec.access (m.at x l t) 6 == 1#1)
   | next (l : Nat) (t r q r' : BitVec 64) (d : Bool) : m.good (l + 1) (m.at x (l + 1) t) → leaf (l + 1) (m.at x (l + 1) t) = false →
       Ends l (m.at x (l + 1) t &&& 0xFFFFFFFFFF000#64) (combine_rights r (m.at x (l + 1) t)) q r' d → Ends (l + 1) t r q r' d
-/-- each old entry in the cache is one that a walk would find now -/
-def Known (c : List ptc_entry) : Prop := ∀ e ∈ c, (e.ptc_kind = .PTC_Paging4) ∧ (e.ptc_mask = mask e.ptc_level) ∧ (e.ptc_leaf = leaf e.ptc_level e.ptc_entry) ∧
+/-- an old entry that the processor may use now: of ordinary page tables, with no number of an address space or of a virtual machine -/
+def Live (e : ptc_entry) : Prop := (e.ptc_kind ≠ .PTC_EPT) ∧ (e.ptc_vpid = 0#16) ∧ (e.ptc_combined = false) ∧ ((e.ptc_global = true) ∨ (e.ptc_pcid = 0#12))
+/-- each old entry that may be used is one that a walk would find now -/
+def Known (c : List ptc_entry) : Prop := ∀ e ∈ c, Live e → (e.ptc_kind = .PTC_Paging4) ∧ (e.ptc_mask = mask e.ptc_level) ∧ (e.ptc_leaf = leaf e.ptc_level e.ptc_entry) ∧
   ∀ (x : BitVec 64), x &&& e.ptc_mask = e.ptc_addr → ∃ t, Reach m x e.ptc_level t e.ptc_rights ∧ (e.ptc_entry = m.at x e.ptc_level t) ∧ m.good e.ptc_level e.ptc_entry
 def writes (a : PTAccess) : Bool := match a with | .PT_Write | .PT_ImplicitWrite => true | _ => false
 variable {m x}
@@ -143,7 +148,7 @@ theorem Reach.same {y : BitVec 64} {l : Nat} {t r : BitVec 64} (g : Reach m x l 
     rwa [e] at this
 theorem known_new (l : Nat) (t r : BitVec 64) (g : Reach m x l t r) (o : m.good l (m.at x l t)) (gl : Bool) (b : Bool) (hb : b = leaf l (m.at x l t))
     : Known m [⟨.PTC_Paging4, 0, 0, false, 0, l, mask l, x &&& mask l, m.at x l t, r, b, gl⟩] := by
-  intro e h; cases List.mem_singleton.1 h
+  intro e h _; cases List.mem_singleton.1 h
   exact ⟨rfl, rfl, hb, fun y hy => ⟨t, g.same hy, by simp only [Tables.at, same_place hy l (Nat.le_refl _)], o⟩⟩
 theorem Plain.ptc {s : St} (p : Plain s) (c : List ptc_entry) : Plain (s.set .ptc c) := by
   constructor <;> simp [p.ept, p.a20, p.vmx, p.paging, p.long, p.nx, p.four, p.pcid, p.mode, p.free]

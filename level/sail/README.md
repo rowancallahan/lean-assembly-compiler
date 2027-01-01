@@ -26,7 +26,7 @@ sail-x86 is a large model of the processor, written from Intel's manual by someb
 
 ## What is assumed
 * All memory is plain memory: no read or write fails.
-* The cache holds only entries that a walk would find now (`Known`). Loading cr3 must make this true; that is not proved yet.
+* The cache holds, of entries that may be used, only those that a walk would find now (`Known`). `mov cr3` makes this true, whatever was there before (`cr3_forgets` in `Cr3.lean`), if no usable entry is global. Switching PGE off in cr4 takes out all, global ones too (`cr4_forgets`), and as long as it is off none is made (`fill_global`). Not put together: that our first instructions in this order lead there. If PGE was off when the firmware started us, we believe that the firmware has left no global entry.
 * The entries of the page tables are marked as used already, as in `Level.lean`. The stack and the table of segments lie at multiples of 8.
 * For the faults: there is no local table of segments (`lldt` with 0, as our code does at the start).
 * Pages of 1 GiB are known to the processor, no breakpoint is set (dr7 = 0x400), real addresses have at most 39 bits.

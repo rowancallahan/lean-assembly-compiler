@@ -6,36 +6,41 @@ open Sail Sail.ArchSem X86S X86S.Functions
 namespace Runs
 set_option maxRecDepth 100000
 variable {m : Tables} {x : BitVec 64}
+/-- a register of the program, by its number -/
+def gpr (s : St) (i : Nat) : BitVec 64 := (s.regs .GPR)[i]!
 /-- what is looked for in the cache: nothing is found, or an entry that fits -/
-theorem find (a : PTAccess) (b : Bool) (s : St) (p : Plain s) (Q : Option ptc_entry → St → Prop) (E) (c : List ptc_entry) (k : ∀ e ∈ c, e.ptc_kind = .PTC_Paging4)
-    (h0 : Q none s) (h1 : ∀ e ∈ c, x &&& e.ptc_mask = e.ptc_addr → ((writes a = true ∧ e.ptc_leaf = true) → BitVec.access e.ptc_entry 6 = 1#1) → Q (some e) s) :
+theorem find (a : PTAccess) (b : Bool) (s : St) (p : Plain s) (Q : Option ptc_entry → St → Prop) (E) (c : List ptc_entry)
+    (h0 : Q none s) (h1 : ∀ e ∈ c, Live e → x &&& e.ptc_mask = e.ptc_addr → ((writes a = true ∧ e.ptc_leaf = true) → BitVec.access e.ptc_entry 6 = 1#1) → Q (some e) s) :
     Runs (ptc_find c .PTC_Paging4 x (writes a) b) Q E s := by
   induction c with
   | nil => rw [ptc_find]; exact h0
   | cons e c ih =>
-    have i := ih (fun e h => k e (List.mem_cons_of_mem _ h)) (fun e h => h1 e (List.mem_cons_of_mem _ h))
-    have ke := k e List.mem_cons_self
+    have i := ih (fun e h => h1 e (List.mem_cons_of_mem _ h))
     have h := h1 e List.mem_cons_self
     rw [ptc_find]
-    simp [bind', ite', ptc_usable, k3, k4, ke, ptc_cur_vpid, ptc_cur_pcid, ptc_cur_ep4ta, p.vmx, p.pcid, p.ept, choose, zeros, bne]
+    simp [bind', ite', ptc_usable, k3, k4, ptc_cur_vpid, ptc_cur_pcid, ptc_cur_ep4ta, p.vmx, p.pcid, p.ept, choose, zeros, bne]
     have z (o : writes a = false ∨ e.ptc_leaf = false ∨ BitVec.access e.ptc_entry 6 = 1#1) : (writes a = true ∧ e.ptc_leaf = true) → BitVec.access e.ptc_entry 6 = 1#1 := fun ⟨h1, h2⟩ => by
       rcases o with o | o | o
       · rw [o] at h1; cases h1
       · rw [o] at h2; cases h2
       · exact o
+    have lv (o : (!e.ptc_kind == PTCKind.PTC_EPT && ((e.ptc_kind == PTCKind.PTC_Paging4 || e.ptc_leaf) && (e.ptc_vpid == 0#16 && (e.ptc_combined == s.regs .ept_active && ((!s.regs .ept_active || e.ptc_ep4ta == (s.regs .vmcs).ept_pointer &&& 4503599627366400#64) &&
+        (e.ptc_global || e.ptc_pcid == 0#12)))))) = true) : Live e := by
+      rw [p.ept] at o; simp at o
+      exact ⟨o.1, o.2.2.1, o.2.2.2.1, o.2.2.2.2⟩
     constructor
     · split
-      · rename_i o; exact h o.2.2.1 (z (or_assoc.1 o.2.2.2))
+      · rename_i o; exact h (lv o.2.1) o.2.2.1 (z (or_assoc.1 o.2.2.2))
       · exact i
     · split
-      · rename_i o; exact h o.2.1.2.1 (z (or_assoc.1 o.2.1.2.2))
+      · rename_i o; exact h (lv o.2.1.1) o.2.1.2.1 (z (or_assoc.1 o.2.1.2.2))
       · exact i
 /-- the walk from an old entry of the cache -/
 theorem cached (a : PTAccess) (s : St) (hm : s.tables = m) (p : Plain s) (Q : BitVec 64 → St → Prop) (E) (q r' : BitVec 64) (d : Bool)
     (e : Ends m x 3 m.first all_rights q r' d) (k : Known m (s.regs .ptc)) (al : allowed s r' a = true) (dd : writes a = true → d = true)
-    (h : ∀ c, Known m c → Q q (s.set .ptc c)) (o : ptc_entry) (ho : o ∈ s.regs .ptc) (hx : x &&& o.ptc_mask = o.ptc_addr) :
+    (h : ∀ c, Known m c → Q q (s.set .ptc c)) (o : ptc_entry) (ho : o ∈ s.regs .ptc) (lo : Live o) (hx : x &&& o.ptc_mask = o.ptc_addr) :
     Runs (lin_walk .PTC_Paging4 x a zeros o.ptc_level o.ptc_rights (some o)) Q E s := by
-  obtain ⟨ok, om, ol, oo⟩ := k o ho
+  obtain ⟨ok, om, ol, oo⟩ := k o ho lo
   obtain ⟨t, g, oe, og⟩ := oo x hx
   have e' := e.of_reach g
   have o1 := og.1
@@ -61,17 +66,16 @@ theorem translate (a : PTAccess) (s : St) (hm : s.tables = m) (p : Plain s) (Q :
     (h : ∀ c, Known m c → Q q (s.set .ptc c)) : Runs (translate_addr x a) Q E s := by
   simp [translate_addr, tlb_key, bind', ite', p.paging, p.long, p.four, __tlb_lookup, lin_translate]
   have hw : (a == PTAccess.PT_Write || a == PTAccess.PT_ImplicitWrite) = writes a := by cases a <;> rfl
-  have k' : ∀ e ∈ s.regs .ptc, e.ptc_kind = .PTC_Paging4 := fun e h => (k e h).1
   have c : Runs (lin_walk .PTC_Paging4 x a (s.regs .CR3 &&& 4503599627366400#64) 3 all_rights none) Q E s := by
     subst hm; exact walk a 3 _ _ s rfl p Q E q r' d .top e k al dd h
-  have c' := fun o ho hx => cached a s hm p Q E q r' d e k al dd h o ho hx
+  have c' := fun o ho lo hx => cached a s hm p Q E q r' d e k al dd h o ho lo hx
   rw [hw]; simp only [ptc_start]; simp [bind']
-  refine find a true s p _ _ _ k' ?_ fun o ho hx _ => ?_
+  refine find a true s p _ _ _ ?_ fun o ho lo hx _ => ?_
   · simp
-    refine find a false s p _ _ _ k' ?_ fun o ho hx _ => ?_
+    refine find a false s p _ _ _ ?_ fun o ho lo hx _ => ?_
     · simpa [bind'] using c
-    · simpa using c' o ho hx
-  · simpa using c' o ho hx
+    · simpa using c' o ho lo hx
+  · simpa using c' o ho lo hx
 /-- the situation: the tables `m`, nothing else in the cache, and no breakpoints -/
 structure Sit (m : Tables) (s : St) : Prop where
   tables : s.tables = m

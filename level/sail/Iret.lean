@@ -11,7 +11,7 @@ theorem ptc_in (r : Register) (x : RegisterType r) (c : List ptc_entry) (h : r �
   by_cases a : Register.ptc = q
   · subst a; simp [h]
   · by_cases b : r = q <;> simp [a, b]
-def gpr (s : St) (i : Nat) : BitVec 64 := (s.regs .GPR)[i]!
+
 def St.gpr (s : St) (i : Nat) (x : BitVec 64) : St := s.set .GPR (vectorUpdate (s.regs .GPR) i x)
 /-- registers that say nothing about the tables -/
 def free (r : Register) : Bool := match r with | .GPR | .SegReg | .SegCache | .next_rip | .CF | .PF | .AF | .ZF | .SF | .TF | .IF_flag | .DF | .OF | .IOPL | .NT | .AC_flag | .ID | .RF | .VIF | .VIP => true | _ => false
