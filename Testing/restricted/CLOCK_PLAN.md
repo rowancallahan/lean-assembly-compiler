@@ -24,3 +24,8 @@ is from reading the code and the proofs.
 
 Either way the work is inside the `Safety` proof. My guess is 2 to 4 times piece 1's `Link/` for
 either; I have not tried any of it.
+
+## State
+
+The half "one step per kind of word" is proved: Clock/README.md. The other half (reachable pc at
+one of these words, with `Ready` there) is not started.
