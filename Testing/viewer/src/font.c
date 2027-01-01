@@ -4,16 +4,34 @@
 #include <stdlib.h>
 #include <string.h>
 
-void face_outline(const Face *f, int gid, float a, float b, float c, float d, float e, float f_,
+static void run(const Face *f, int gid, Path *p) {
+    if (f->kind == FACE_TTF) ttf_outline(&f->ttf, gid, p);
+    else if (f->kind == FACE_CFF) cff_outline(&f->cff, gid, p);
+    else type1_outline(f->t1, gid, p);
+    path_close(p);
+}
+
+static void begin(const Face *f, float a, float b, float c, float d, float e, float f_,
                   int fit, Raster *r, Path *p) {
     const float *m = f->m;
     path_begin(p, r, a * m[0] + c * m[1], b * m[0] + d * m[1],
                      a * m[2] + c * m[3], b * m[2] + d * m[3], e, f_);
     if (fit) path_fit(p, f->xheight * fabsf(d), f->capheight * fabsf(d));
-    if (f->kind == FACE_TTF) ttf_outline(&f->ttf, gid, p);
-    else if (f->kind == FACE_CFF) cff_outline(&f->cff, gid, p);
-    else type1_outline(f->t1, gid, p);
-    path_close(p);
+}
+
+void face_outline(const Face *f, int gid, float a, float b, float c, float d, float e, float f_,
+                  int fit, Raster *r, Path *p) {
+    begin(f, a, b, c, d, e, f_, fit, r, p);
+    run(f, gid, p);
+}
+
+void face_trace(const Face *f, int gid, float a, float b, float c, float d, float e, float f_,
+                int fit, void (*sink)(void *, int, float, float), void *ctx) {
+    Path p;
+    begin(f, a, b, c, d, e, f_, fit, NULL, &p);
+    p.sink = sink;
+    p.ctx = ctx;
+    run(f, gid, &p);
 }
 
 static float top_of(const Face *f, int gid) {

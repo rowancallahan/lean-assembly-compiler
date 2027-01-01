@@ -31,6 +31,9 @@ typedef struct {
     float x, y, sx, sy;          /* current and start point, pixels */
     float x0, y0, x1, y1;        /* bounding box of all points, pixels */
     int open;
+    /* With r == NULL: called for each contour start and each straight piece. */
+    void (*sink)(void *ctx, int start, float x, float y);
+    void *ctx;
     /* Vertical fitting: heights above the baseline f (pixels) kin[i] move to
      * kout[i], linearly between; above the last knot everything moves with it;
      * below the baseline nothing moves.  nk = 0: off. */

@@ -5,6 +5,7 @@
 #ifndef VIEWER_PAINTER_H
 #define VIEWER_PAINTER_H
 
+#include <stddef.h>
 #include <stdint.h>
 #include "drawlist.h"
 
@@ -26,5 +27,12 @@ void painter_flush(Painter *p);
  * `damage` are painted (NULL: all). */
 void painter_render(Painter *p, const DrawList *dl, uint8_t *rgb, int w, int h,
                     const PixRect *damage);
+
+/* The letters and filled paths of the list as polygons, for the Lean painter
+ * (lean/Page.lean): malloc'd bytes.  int32 little-endian: w, h, count; per
+ * shape: grey, even-odd, contours; per contour: points, then x y in 1/256 px.
+ * Letters and rules sit where painter_render puts them; pictures and clips are
+ * left out (counted in *left_out). */
+uint8_t *painter_export(Painter *p, const DrawList *dl, int w, int h, size_t *len, int *left_out);
 
 #endif

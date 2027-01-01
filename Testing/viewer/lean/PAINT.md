@@ -25,6 +25,31 @@ neighbours are in or out together, so add them in one step.
 `nx > 0`, `pictureFast = picture`. Exactly equal, not merely within one step.
 Axioms: `propext`, `Classical.choice`, `Quot.sound`. No `sorry`.
 
+## The quick one (`Quick.lean`)
+
+Corners are whole numbers in **1/256 of a pixel**, 16 x 16 samples, `Array` and
+`ByteArray`, no `Rat`. Per pixel row it keeps only the edges that reach into the
+row (a filter, not an incrementally kept list), sorts each sample row's
+crossings, and adds spans. A page is many shapes (letters, rules), each painted
+in place inside its bounding box.
+
+Proved (`Proof.lean`, `PageProof.lean`):
+- `render_eq`: every pixel of the `w x h` picture of one shape is `picture`'s.
+- `paintAll_eq`: every pixel of a page of shapes, painted in place, is what you
+  get by blending each shape's `picture` over white in order. This includes that
+  nothing lies outside a shape's box.
+
+Measured (`build.sh`, then `VIEW_DUMP=f.shapes ../view ... && ./paintpage
+f.shapes f.gray`), Letter page at 150 dpi, one core of a cloud VM, painting
+only (not reading the file): six test pages **40 to 510 ms** (LaTeX two columns,
+3748 letters: 490 to 510). No letter cache: every letter is painted anew.
+Against the C painter (`compare_page.py`): largest difference 12 to 20 grey
+steps, mean over inked pixels 1.0 to 1.5, under 0.2 % of pixels over 8.
+
+Not the same as the C page: outlines are cut into lines **by the C code** before
+Lean sees them; one grey per shape (no colour); pictures and clip paths are
+left out.
+
 ## Tested, not proved
 
 The sample share is not yet the exact share of the pixel's **area**.
@@ -46,11 +71,9 @@ The sample share is not yet the exact share of the pixel's **area**.
   one step of it. It needs area in Lean core (no mathlib).
 - A proof about the C rasterizer's method (running sum of signed areas), which
   can only hold for shapes that do not overlap themselves.
-- Curves, the letter cache, blending.
-- Compiled by ordinary Lean only: nano cannot compile arrays yet, and this code
-  uses lists and rationals, so it is not meant to be quick. Its speed was not
-  measured.
+- Curves in the definition, the letter cache, colour.
+- nano cannot compile this yet: it uses `Int`, lists and structures.
 
 ## Run
 
-    LEAN=/path/to/lean ./run.sh      # Lean 4.35.0-rc3, about 2 minutes
+    LEAN=/path/to/lean ./run.sh      # Lean 4.35.0-rc3, about 2 minutes; ./build.sh for paintpage

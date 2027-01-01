@@ -4,6 +4,7 @@
  * does file I/O. Everything in between (format sniffing, the PDF/image
  * readers, the painter) works on in-memory buffers.
  */
+#include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -111,6 +112,16 @@ int main(int argc, char **argv) {
         for (int i = 0; i < dl.n; i++) letters += dl.ops[i].type == DRAW_GLYPH;
         fprintf(stderr, "read %.2f ms, paint %.2f ms, paint again %.2f ms, first %.2f ms, letters %d\n",
                 t1 - t0, t2 - t1, t3 - t2, t2 - t0, letters);
+    }
+    const char *dump = getenv("VIEW_DUMP");
+    if (dump) {
+        size_t n;
+        int left_out;
+        uint8_t *bytes = painter_export(painter, &dl, width, height, &n, &left_out);
+        int wrc = write_output(dump, bytes, n);
+        assert(wrc == 0);
+        free(bytes);
+        if (left_out) printf("not exported: %d pictures or clips\n", left_out);
     }
     painter_free(painter);
     drawlist_free(&dl);

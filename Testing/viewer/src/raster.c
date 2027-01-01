@@ -111,6 +111,8 @@ void path_begin(Path *p, Raster *r, float a, float b, float c, float d, float e,
     p->x1 = p->y1 = -INFINITY;
     p->open = 0;
     p->nk = 0;
+    p->sink = NULL;
+    p->ctx = NULL;
 }
 
 void path_fit(Path *p, float xh, float cap) {
@@ -148,6 +150,7 @@ static void grow(Path *p, float x, float y) {
 static void to(Path *p, float x, float y) {
     grow(p, x, y);
     if (p->r) raster_line(p->r, p->x, p->y, x, y);
+    else if (p->sink) p->sink(p->ctx, 0, x, y);
     p->x = x; p->y = y;
 }
 
@@ -162,6 +165,7 @@ void path_move(Path *p, float x, float y) {
     p->sx = p->x; p->sy = p->y;
     grow(p, p->x, p->y);
     p->open = 1;
+    if (p->sink) p->sink(p->ctx, 1, p->x, p->y);
 }
 
 void path_line(Path *p, float x, float y) {
@@ -183,7 +187,7 @@ void path_quad(Path *p, float cx, float cy, float x, float y) {
     map(p, x, y, &ex, &ey);
     if (!p->open) { p->sx = ax; p->sy = ay; p->open = 1; }
     grow(p, bx, by);
-    if (!p->r) { grow(p, ex, ey); p->x = ex; p->y = ey; return; }
+    if (!p->r && !p->sink) { grow(p, ex, ey); p->x = ex; p->y = ey; return; }
     int n = pieces(hypotf(ax - 2 * bx + ex, ay - 2 * by + ey), 0.25f);
     for (int i = 1; i <= n; i++) {
         float t = (float)i / (float)n, u = 1 - t;
@@ -200,7 +204,7 @@ void path_cubic(Path *p, float c1x, float c1y, float c2x, float c2y, float x, fl
     if (!p->open) { p->sx = ax; p->sy = ay; p->open = 1; }
     grow(p, bx, by);
     grow(p, cx, cy);
-    if (!p->r) { grow(p, ex, ey); p->x = ex; p->y = ey; return; }
+    if (!p->r && !p->sink) { grow(p, ex, ey); p->x = ex; p->y = ey; return; }
     float dev = fmaxf(hypotf(ax - 2 * bx + cx, ay - 2 * by + cy),
                       hypotf(bx - 2 * cx + ex, by - 2 * cy + ey));
     int n = pieces(dev, 0.75f);

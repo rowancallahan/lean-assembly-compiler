@@ -328,3 +328,108 @@ void painter_render(Painter *p, const DrawList *dl, uint8_t *rgb, int w, int h,
         }
     }
 }
+
+/* ---- export ---- */
+
+typedef struct {
+    uint8_t *d;
+    size_t n, cap;
+    size_t count_at;      /* where the open contour's point count is */
+    uint32_t points, contours;
+} Out;
+
+static void put_at(Out *o, size_t at, uint32_t v) {
+    for (int k = 0; k < 4; k++) o->d[at + (size_t)k] = (uint8_t)(v >> (8 * k));
+}
+
+static void put(Out *o, uint32_t v) {
+    if (o->n + 4 > o->cap) {
+        o->cap = o->cap ? o->cap * 2 : 4096;
+        o->d = realloc(o->d, o->cap);
+        assert(o->d);
+    }
+    put_at(o, o->n, v);
+    o->n += 4;
+}
+
+static void sink(void *ctx, int start, float x, float y) {
+    Out *o = ctx;
+    if (start) {
+        if (o->points) put_at(o, o->count_at, o->points);
+        o->count_at = o->n;
+        put(o, 0);
+        o->points = 0;
+        o->contours++;
+    }
+    put(o, (uint32_t)(int32_t)lrintf(fminf(fmaxf(x, -1e6f), 1e6f) * 256));
+    put(o, (uint32_t)(int32_t)lrintf(fminf(fmaxf(y, -1e6f), 1e6f) * 256));
+    o->points++;
+}
+
+uint8_t *painter_export(Painter *p, const DrawList *dl, int w, int h, size_t *len, int *left_out) {
+    assert(w > 0 && h > 0 && dl->page_w > 0 && dl->page_h > 0);
+    View vw;
+    vw.s = fminf((float)w / dl->page_w, (float)h / dl->page_h);
+    vw.ox = ((float)w - dl->page_w * vw.s) / 2;
+    vw.oy = ((float)h - dl->page_h * vw.s) / 2;
+    Out o = {0};
+    put(&o, (uint32_t)w); put(&o, (uint32_t)h); put(&o, 0);
+    uint32_t count = 0;
+    *left_out = 0;
+    for (int i = 0; i < dl->n; i++) {
+        const DrawOp *op = &dl->ops[i];
+        if (op->type == DRAW_IMAGE) { (*left_out)++; continue; }
+        if (op->has_clip) (*left_out)++;       /* painted without its clip */
+        put(&o, (2126u * op->r + 7152u * op->g + 722u * op->b) / 10000u);
+        put(&o, op->evenodd);
+        size_t contours_at = o.n;
+        put(&o, 0);
+        o.points = 0;
+        o.contours = 0;
+        if (op->type == DRAW_GLYPH) {
+            const float *g = op->u.glyph.m;
+            float a = g[0] * vw.s, b = g[1] * vw.s, c = g[2] * vw.s, d = g[3] * vw.s;
+            float e = g[4] * vw.s + vw.ox, f = g[5] * vw.s + vw.oy;
+            int upright = fabsf(b) < 1e-4f && fabsf(c) < 1e-4f;
+            float x = floorf(e * SUB + 0.5f) / SUB;
+            float y = upright ? floorf(f + 0.5f) : floorf(f * SUB + 0.5f) / SUB;
+            if (fabsf(x) < 1e6f && fabsf(y) < 1e6f)
+                face_trace(op->u.glyph.face, op->u.glyph.gid, a, b, c, d, x, y,
+                           upright && p->opt.hint, sink, &o);
+        } else {
+            Path path;
+            path_begin(&path, NULL, vw.s, 0, 0, vw.s, vw.ox, vw.oy);
+            path.sink = sink;
+            path.ctx = &o;
+            float x0, y0, x1, y1;
+            if (p->opt.hint && as_rect(dl, op, &x0, &y0, &x1, &y1)) {
+                x0 = x0 * vw.s + vw.ox; x1 = x1 * vw.s + vw.ox;
+                y0 = y0 * vw.s + vw.oy; y1 = y1 * vw.s + vw.oy;
+                snap_thin(&x0, &x1);
+                snap_thin(&y0, &y1);
+                path_begin(&path, NULL, 1, 0, 0, 1, 0, 0);
+                path.sink = sink;
+                path.ctx = &o;
+                path_move(&path, x0, y0);
+                path_line(&path, x1, y0);
+                path_line(&path, x1, y1);
+                path_line(&path, x0, y1);
+            } else {
+                const uint8_t *v = dl->verbs + op->u.path.verb0;
+                const float *q = dl->xy + op->u.path.xy0;
+                for (int k = 0; k < op->u.path.nverb; k++) {
+                    if (v[k] == V_MOVE) { path_move(&path, q[0], q[1]); q += 2; }
+                    else if (v[k] == V_LINE) { path_line(&path, q[0], q[1]); q += 2; }
+                    else { path_cubic(&path, q[0], q[1], q[2], q[3], q[4], q[5]); q += 6; }
+                }
+            }
+            path_close(&path);
+        }
+        if (o.points) put_at(&o, o.count_at, o.points);
+        put_at(&o, contours_at, o.contours);
+        count++;
+    }
+    put_at(&o, 8, count);
+    *len = o.n;
+    return o.d;
+}
