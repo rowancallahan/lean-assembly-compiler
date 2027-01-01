@@ -1,0 +1,7 @@
+# Floating point, for later
+The owner, 2027-01-01: floating point from FloatLib is fine.
+- **FloatLib** (github.com/lean-dojo/FloatLib, MIT, arXiv 2609.19352; looked at fdbbf09, 2026-12-22): Lean 4.37, as we will be. Its files declare NO axioms: it defines the arithmetic. So we would not take axioms from it but get rid of some. Needs Mathlib; 537,000 lines with its tests. Parts of it were written with AI and checked by Lean. Not built here; its TRUST.md not yet studied.
+- **Where it would help:** 67 of the 74 names that our RISC-V theorems list beside Lean's three are the floating-point functions of Sail's model, left open there. Nothing is assumed of them: they are only names, and nano uses no floating point. To fill them in would change the trusted Sail model, which we do not edit; so it is done beside it or by Sail's authors.
+- **Where it is needed first:** when nano gets `Float`: the meaning of a program is then a function of FloatLib (or Lean's own Float, which Lean's kernel cannot compute), and the processor's instruction must be proved or assumed to do the same. Rule: nano stands alone, only core and Std. So the library stays outside the compiler: only in a proof project beside it, or a small part is taken with credit.
+- kim-em/lean-hardware-float: a model of the x86 and ARM instructions, used by FloatLib as an option. Look at it then.
+- Programs in C in LeanBox use floating point already; there nothing is claimed about results.

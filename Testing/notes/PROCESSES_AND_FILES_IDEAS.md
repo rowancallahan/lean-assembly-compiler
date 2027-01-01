@@ -37,3 +37,8 @@ Owner: a whole partition for the big, important folders (safe mode); below that 
 - Two layers, as decided before: the core knows blocks and partitions (proved, the "nuclear option"); the file manager knows files. A mistake in the file manager can then mix up files inside its partition, never reach another one.
 - To decide: does the core hand a program the blocks of an opened file (fast; the core must learn the list), or does each read go through the file manager (slow, simple; the core stays as it is)? Simple first.
 - When rights are taken away while a file is open: the next request is refused (the owner's rule for expiring rights).
+
+## DECIDED by the owner, 2027-01-01
+1. **File locks, as Linux has them.** Open: on Linux they are mostly a request (flock, fcntl: a program that does not ask is not stopped). Proposal: here the file manager enforces them: many readers or one writer; who does not get the lock is refused at once, no waiting, so no deadlock; the lock ends with the program, also when it is killed.
+2. **A new file starts with the rights of the folder above it.** Consequences to show the user: a file that is made in an open folder is open from its first moment. So "make with fewer rights" has to be one step, never "make, then close". Moving a file into another folder: keeps its own rights (as on Linux); to be confirmed.
+3. Who may change rights: not answered yet; proposal: only the owner of the file.

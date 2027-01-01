@@ -13,3 +13,5 @@
 5. Look at what Linux does (`drivers/char/random.c`, GPL-2.0) and give credit.
 
 **Until then** nothing may be called ready that makes or uses keys: SSH, OpenSSL. (The encrypted disk does not use it: its key and salt are made by `disk.py` on another computer.) Look for this file before every release.
+
+**The owner, 2027-01-01: take it from a reputable source.** Proposal: mbedTLS's HMAC-DRBG (NIST SP 800-90A), since mbedTLS is chosen for TLS already. Ye, Green, Sanguansin, Beringer, Petcher, Appel, CCS 2017 (arXiv 1708.08542) proved in Coq that its C code follows the standard and that the output looks random; not the security of first seeding and reseeding. The proof is about the version and compiler of then, not ours; so it is a good choice, not a proof for us. An own version in nano could be proved equal to the same specification later. It stretches one good seed; the mixing of several sources (point 1) is still to be built, and that a source is random stays an assumption. Linux's random.c: no such proof; a 2024 analysis (eprint 2024/1421) found a weakness in 6.4.8 and says that later versions fixed it.
