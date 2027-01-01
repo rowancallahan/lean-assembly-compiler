@@ -33,15 +33,16 @@ theorem after_mono {Q Q' : State → Prop} (h : After o s Q) (w : ∀ t, Q t →
 theorem zero_stage (G : Good (fun _ => True) True NO D 0 s) (hB : n8 s.mem 0x1300010 = B) (hT : n8 s.mem 0x1300018 = T) (hM : ∀ (i : Nat), 0x1300000 ≤ i → i < 0x1308000 → s.mem i = M i) : After (nxt x 15 0 0 (cp x (iNF x) (cEL x + 40) 32 [])) s (Stage M B T R D) := by
   refine after_mono (nxt_p (E := EQ M B T R 0) (Z := True) (L := NO) (D := D) (d := 0) ?a (by decide) (by decide) (fun _ => rfl) (fun _ => trivial)) fun t h => .first 0 h.1 h.2
   refine after_rcd (after_nil (Q := fun t => t = s) rfl) fun t u q g => ?_; subst q; rw [show (iNF x).toNat % 4294967296 = 19922944 from rfl, show (cEL x + 40).toNat % 4294967296 = 18874408 from rfl] at g; simp [Obey] at g; obtain ⟨g1, g2, g3, g4⟩ := g
-  refine ⟨inv_new G.inv g1 (fun i k k' => g3 i (by unfold Kept Extra at k; unfold Extra at k'; omega)) ⟨?_, ?_, fun j k hj => absurd hj (by omega), fun i h1 h2 => (g3 i (by omega)).trans (hM i h1 h2)⟩ (eq_last (by omega)), trivial⟩
+  refine ⟨inv_new G.inv g1 (fun i k k' => g3 i (by unfold Kept Extra at k; unfold Extra at k'; omega)) ⟨?_, ?_, fun j k hj => absurd hj (by omega), fun i h1 h2 => (g3 i (by omega)).trans (hM i h1 h2), ?_⟩ (eq_last (by omega)), trivial⟩
   · rw [← hB]; exact n8_congr fun i hi => by have := g4 (16 + i) (by omega); rw [show CEL + 56 + i = 18874408 + (16 + i) by unfold CEL; omega, show 0x1300010 + i = 19922944 + (16 + i) by omega]; exact this
   · rw [← hT]; exact n8_congr fun i hi => by have := g4 (24 + i) (by omega); rw [show CEL + 64 + i = 18874408 + (24 + i) by unfold CEL; omega, show 0x1300018 + i = 19922944 + (24 + i) by omega]; exact this
+  · refine n8_congr fun i hi => ?_; have := g4 (8 + i) (by omega); rw [← hM _ (by omega) (by omega), show CEL + 48 + i = 18874408 + (8 + i) by unfold CEL; omega, show 0x1300008 + i = 19922944 + (8 + i) by omega]; exact this
 /-- the answer of `boxtables` goes to its place -/
 theorem kept_table {i : UInt64} (hi : i.toNat ≤ 3) (G : Good (EQ M B T R i.toNat) True NO D d s) (k : Told B R i.toNat s.mem) (h1 : n8 s.mem (CEL + 8) = 16384) : After (cp x (oUT x) (tAB x i) 16384 []) s (I (EQ M B T R (i.toNat + 1)) NO D d Any) := by
   have t0 : (tAB x i).toNat % 4294967296 = 0x1340000 + 16384 * i.toNat := by num_
   refine after_rcd (after_nil (Q := fun t => t = s) rfl) fun t u q g => ?_; subst q; rw [t0] at g; simp [Obey, oUT] at g; obtain ⟨g1, g2, g3, g4⟩ := g
-  obtain ⟨a, b, c, e4⟩ := G.inv.more
-  refine ⟨inv_new G.inv g1 (fun i k k' => g3 i (by unfold Kept Extra at k; unfold Extra at k'; omega)) ⟨?_, ?_, fun j n hj hn => ?_, fun i h1 h2 => (g3 i (by omega)).trans (e4 i h1 h2)⟩ (eq_last (by omega)), trivial⟩
+  obtain ⟨a, b, c, e4, u4⟩ := G.inv.more
+  refine ⟨inv_new G.inv g1 (fun i k k' => g3 i (by unfold Kept Extra at k; unfold Extra at k'; omega)) ⟨?_, ?_, fun j n hj hn => ?_, fun i h1 h2 => (g3 i (by omega)).trans (e4 i h1 h2), (n8_same (m := t.mem) fun i h1 h2 => g3 i (by unfold CEL at h1 h2; omega)).trans u4⟩ (eq_last (by omega)), trivial⟩
   · rw [n8_same (m := t.mem) fun i h1 h2 => g3 i (by unfold CEL at h1 h2; omega)]; exact a
   · rw [n8_same (m := t.mem) fun i h1 h2 => g3 i (by unfold CEL at h1 h2; omega)]; exact b
   · by_cases e : j = i.toNat
@@ -90,8 +91,8 @@ theorem gates_stage (G : Good (EQ M B T R 4) True NO D d s) (k : GTold B s.mem) 
     have c1 := cell G 1 (by decide); rw [q] at c1; have k := k c1.symm
     let out := Gat.m (ways B).write
     have a : After [] s (I (EQ M B T R 4) NO D d (fun m => ∀ (k : Nat), k < 4256 → m (0x200000 + k) = out.getD k 0)) := after_nil ⟨G.inv, k⟩
-    have low : ∀ (b n : Nat), ∀ (m m' : Mem), (∀ (i : Nat), (i < BOS + b ∨ BOS + b + n ≤ i) → m' i = m i) → EQ M B T R 4 m → EQ M B T R 4 m' := fun b n m m' h ⟨a, b, c, e4⟩ => by
-      refine ⟨?_, ?_, fun j k hj hk => ?_, fun i h1 h2 => (h i (Or.inl (by unfold BOS; omega))).trans (e4 i h1 h2)⟩
+    have low : ∀ (b n : Nat), ∀ (m m' : Mem), (∀ (i : Nat), (i < BOS + b ∨ BOS + b + n ≤ i) → m' i = m i) → EQ M B T R 4 m → EQ M B T R 4 m' := fun b n m m' h ⟨a, b, c, e4, u4⟩ => by
+      refine ⟨?_, ?_, fun j k hj hk => ?_, fun i h1 h2 => (h i (Or.inl (by unfold BOS; omega))).trans (e4 i h1 h2), (n8_same (m := m) fun i h1 h2 => h i (Or.inl (by unfold CEL at h2; unfold BOS; omega))).trans u4⟩
       · rw [n8_same (m := m) fun i h1 h2 => h i (Or.inl (by unfold CEL at h2; unfold BOS; omega))]; exact a
       · rw [n8_same (m := m) fun i h1 h2 => h i (Or.inl (by unfold CEL at h2; unfold BOS; omega))]; exact b
       · rw [h _ (Or.inl (by unfold TAB BOS; omega))]; exact c j k hj hk
@@ -112,7 +113,7 @@ theorem said_a {P : Mem → Prop} {a : UInt64} (ha : a.toNat % 4294967296 = 0x13
   refine after_rcd h fun t u ⟨i, p⟩ g => ?_
   rw [ha, show (bLK x + 544).toNat % 4294967296 = 20054560 from rfl] at g; simp [Obey] at g; obtain ⟨g1, g2, g3, g4⟩ := g
   refine ⟨inv_of i g1 fun i k => g3 i (by unfold Kept Extra at k; omega), hP _ _ (fun j hj => g3 j (by omega)) p, fun j hj => ?_⟩
-  exact (g4 j hj).trans (i.more.1.2.2.2 _ (by omega) (by omega))
+  exact (g4 j hj).trans (i.more.1.2.2.2.1 _ (by omega) (by omega))
 theorem disk_stage {i : UInt64} (G : Good (ED M D B T R d) True NO D d s) : After (disk s.next i []) s (Stage M B T R D) := by
   have a : After [] s (I (ED M D B T R d) NO D d Any) := after_nil ⟨G.inv, trivial⟩
   have h9 : (g s.next 9).toNat = d := (cell G 9 (by decide)).trans G.inv.ours
@@ -183,7 +184,7 @@ theorem mark_stage (G : Good (ED M D B T R d) True NO D d s) (hf : n8 s.mem (CEL
       have k2 : After (ce s.next 23 v (ce s.next 11 (g s.next 11 + 1) (ce s.next 9 (g s.next 11) (ce s.next 10 (g s.next 22) (ce s.next 25 (g s.next 24) []))))) s (I (ED M D B T R (g s.next 11).toNat) NO D (g s.next 11).toNat Any) := by
         refine after_rcd k fun t u ⟨i, _⟩ g => ?_; simp [Obey, cEL] at g; obtain ⟨g1, g2, g3, g4⟩ := g
         refine ⟨inv_new i g1 (fun j k k' => g3 j (by unfold Kept Extra at k; unfold Extra at k'; omega)) ⟨?_, ?_, Or.inr ?_⟩ ed_last, trivial⟩
-        · obtain ⟨⟨a, b, c, e4⟩, _⟩ := i.more; refine ⟨?_, ?_, fun j k hj hk => ?_, fun i h1 h2 => (g3 i (by omega)).trans (e4 i h1 h2)⟩
+        · obtain ⟨⟨a, b, c, e4, u4⟩, _⟩ := i.more; refine ⟨?_, ?_, fun j k hj hk => ?_, fun i h1 h2 => (g3 i (by omega)).trans (e4 i h1 h2), (n8_same (m := t.mem) fun i h1 h2 => g3 i (by unfold CEL at h1 h2; omega)).trans u4⟩
           · rw [n8_same (m := t.mem) fun i h1 h2 => g3 i (by unfold CEL at h1 h2; omega)]; exact a
           · rw [n8_same (m := t.mem) fun i h1 h2 => g3 i (by unfold CEL at h1 h2; omega)]; exact b
           · rw [g3 _ (by unfold TAB; omega)]; exact c j k hj hk
@@ -390,6 +391,17 @@ theorem always {s t : State} (h : Rounds s t) (b : Start s) : Stage s.mem (n8 s.
     refine .begins (start_good b) ?_ rfl rfl (fun _ _ _ => rfl); have G := start_good b; have := b.1; unfold n8
     rw [this _ (Or.inl (by unfold CEL; omega)), this _ (Or.inl (by unfold CEL; omega)), this _ (Or.inl (by unfold CEL; omega)), this _ (Or.inl (by unfold CEL; omega)), this _ (Or.inl (by unfold CEL; omega)), this _ (Or.inl (by unfold CEL; omega)), this _ (Or.inl (by unfold CEL; omega)), this _ (Or.inl (by unfold CEL; omega))]; rfl
   | more _ r ih => exact onward b.2.2.2 rfl b.2.2.1 ih _ r
+/-- **the unit of time** (cell 6) is what the base has measured and left at the start, in every round but the first -/
+theorem unit_kept {s t : State} (h : Rounds s t) (b : Start s) (n : n8 t.mem (CEL + 32) ≠ 0) : n8 t.mem (CEL + 48) = n8 s.mem 0x1300008 := by
+  cases always h b with
+  | begins _ z => exact absurd z n
+  | first d G => exact G.inv.more.2.2.2.2
+  | tables d i _ G => exact G.inv.more.2.2.2.2
+  | gates d G => exact G.inv.more.2.2.2.2
+  | search d G => exact G.inv.more.1.2.2.2.2
+  | mark d G => exact G.inv.more.1.2.2.2.2
+  | limits d G => exact G.inv.more.1.2.2.2.2
+  | runs d L G => exact G.inv.more.1.1.2.2.2.2
 /-- what may be written on a disk, as its own blocks 0 and 1 say: it is one of ours, the table of limits allows the block, and the block lies behind partition 1 -/
 def Allowed (b0 b1 : List UInt8) (c : Nat) : Prop := (Ours b0) ∧ (Sandbox.may (table (look b1) 16).write c) ∧ (behind b0 ≤ c)
 /-- **From the start on, after any number of rounds, whatever the programs, the keys and the processes do: block `c` of disk `e` is as it was at the start, or the disk itself allows to write it.** -/

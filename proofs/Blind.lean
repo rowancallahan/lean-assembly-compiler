@@ -5,8 +5,8 @@ Two machines side by side, with the same memory of `sys` and of the processes, w
 **The assumption is `Twin`**: a record does the same in both, if it finds the same memory and, for an order to read, the same block; the rest of the world (keys, clock, interrupts, the choices of the processor) is the same in both. For record 9 this is nano's `box_blind`, see code/Ring3.lean. Nothing is said about how long things take. -/
 namespace Sys
 open Sandbox (Space Rights)
-/-- the `n` bytes from `a` on have nothing of the page tables, nor of the cells 7, 8 and 23 -/
-def Free (a n : Nat) : Prop := (a + n ≤ 0x1340000 ∨ 0x1350000 ≤ a) ∧ (a + n ≤ 0x1200038 ∨ 0x1200048 ≤ a) ∧ (a + n ≤ 0x12000B8 ∨ 0x12000C0 ≤ a) ∧ (a + n ≤ 0x12000D0 ∨ 0x12000E0 ≤ a) ∧ (a + n ≤ 0x1300000 ∨ 0x1308000 ≤ a) ∧ (a + n ≤ 0x20008000 ∨ 0x2000A000 ≤ a)
+/-- the `n` bytes from `a` on have nothing of the page tables, nor of the cells 6, 7, 8 and 23 -/
+def Free (a n : Nat) : Prop := (a + n ≤ 0x1340000 ∨ 0x1350000 ≤ a) ∧ (a + n ≤ 0x1200030 ∨ 0x1200048 ≤ a) ∧ (a + n ≤ 0x12000B8 ∨ 0x12000C0 ≤ a) ∧ (a + n ≤ 0x12000D0 ∨ 0x12000E0 ≤ a) ∧ (a + n ≤ 0x1300000 ∨ 0x1308000 ≤ a) ∧ (a + n ≤ 0x20008000 ∨ 0x2000A000 ≤ a)
 /-- what we want of a record: an order to read a block is for our disk, and `K` allows it; it leaves the page tables alone; a process runs with its own ones -/
 def Fit (K : Rights) (x : List UInt8) (r : Rec) : Prop := ((r.1 = 4 ∨ r.1 = 15) → (r.2.1 = g x 9) ∧ (r.2.2.2 = r.2.2.1 >>> 32) ∧ (Sandbox.may K.read r.2.2.1.toNat)) ∧
   (r.1 = 1 → Free (r.2.2.1.toNat % 4294967296) (r.2.2.2.toNat % 4294967296)) ∧ ((r.1 = 2 → Free (r.2.1.toNat % 4294967296) 8)) ∧ (r.1 = 11 → (Free (r.2.1.toNat % 4294967296) (r.2.2.2.toNat % 4294967296)) ∧ (r.2.2.2.toNat % 4294967296 % 8 = 0)) ∧

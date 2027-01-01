@@ -139,10 +139,11 @@ theorem Believed.starts (A : Believed P phys src comp N s) (full : Full512 d) (R
       rcases h6 with ⟨i, z, o6, w6, l, hi, E1, h4, h5, ⟨k9, ka⟩, h7, h8⟩ | ⟨z, l, _, _, _, h7⟩ | ⟨h3, h4, h5⟩
       · obtain ⟨rfl, rfl⟩ := one_nine (h4 ▸ sz) (h4.symm.trans cutx) h5 ev k9 k1
         obtain rfl : i = 0 := by have := ka.symm.trans k2; unfold PRC at this; omega
-        obtain ⟨M, _, dz, _⟩ := aft z (Sys.log_exec h7.log)
+        obtain ⟨M, _, dz, el⟩ := aft z (Sys.log_exec h7.log)
+        have un : n8 z.mem (CEL + 48) = n8 t.mem (CEL + 48) := el.1.1.2.2.2.2.trans (Sys.unit_kept r0 S (by rw [show n8 t.mem (CEL + 32) = 3 from f3]; decide)).symm
         have row : ∀ (i : Nat), i < 272 → z.mem (ROW 0 + i) = v.mem (Sys.NEW + i) := fun i hi => M.rights i hi
         have pg : ∀ (i : Nat), i < 64 → z.mem (0x1370000 + i) = v.mem (0x1370000 + i) := fun i hi => M.page i hi
-        refine ⟨e6, ?_, .begins z E1 (dz.trans dx) ⟨fun i hi => (M.mem i hi).trans (Sys.image_congr (fun j hj => (pg j hj).symm) (fun j hj => (row j hj).symm) i), M.regs, ⟨M.mx, M.low⟩, ?_⟩ (um z (Sys.log_exec h7.log)), h8⟩
+        refine ⟨e6, ?_, .begins z E1 (dz.trans dx) ⟨fun i hi => (M.mem i hi).trans (Sys.image_congr (fun j hj => (pg j hj).symm) (fun j hj => (row j hj).symm) i), M.regs, ⟨M.mx, M.low⟩, ?_⟩ (um z (Sys.log_exec h7.log)) un, h8⟩
         · omega
         · obtain ⟨e, _⟩ := Sys.table_congr (m := v.mem) (m' := z.mem) (a := Sys.NEW) (a' := ROW 0) (fun i hi => (row i hi).symm) (Sys.few_table tab (Sys.few_typed En.means)); exact e.symm.trans tab
       · exact absurd k1 (heeds_none h7 _ _ cutx ev)

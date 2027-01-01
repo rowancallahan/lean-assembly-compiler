@@ -494,7 +494,7 @@ theorem Believed.serves (A : Believed P phys src comp N s) (full : Full512 d) (R
     · exact l
     · subst l; obtain ⟨c, _, I⟩ := T; exact (not_both h.1 I).elim
 /-- **all six promises, from two of them**: `sd` is the line `stands`, proved in Stood.lean, and `st` the line `starts`, proved in Begins.lean -/
-theorem promises_from (A : Believed P phys src comp N s) (sd : ∀ (d : Disks) (p : Nat → Real), Unending N s d p → (Opens src comp d p) ∧ (∀ (m : Nat) (b t : Sys.State), Sys.Start b → Stands b t (p m) → Follows src comp p m b t))
+theorem promises_from (A : Believed P phys src comp N s) (sd : ∀ (d : Disks) (p : Nat → Real), Unending N s d p → (Opens src comp d p) ∧ (∀ (m : Nat) (b t : Sys.State), Sys.Start b → Stands b t (p m) → (OneUnit b t) ∧ (Follows src comp p m b t)))
     (st : ∀ (d : Disks) (p : Nat → Real), (∀ (i q : Nat), (d i q).length = 512) → Unending N s d p → ∀ (m : Nat) (b t : Sys.State) (k : Sandbox.Rights) (name : List UInt8) (ws : List (List UInt8)) (f : List UInt8), Typed p m b t k name ws → Deal.Given t k → Sandbox.program (Sys.blocks1 t) (Sys.part1 t) name = some f →
     ∃ (e : Nat), (m < e) ∧ (let d' := n8 t.mem (CEL + 72) % 4294967296; (Started (Failed p m e) (Gone p d' m e) (Full src comp (p e)) (Long (Sys.part1 t) name) b f k ws t (p e)) ∧ (Later src comp p d' b e))) : Promises src comp N s :=
   ⟨one_never A, sd, one_typed A, one_blind A, fun _ _ full R m j b t S T f e => A.serves full R m j b t S T f e, st⟩

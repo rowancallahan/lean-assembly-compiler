@@ -250,7 +250,31 @@ Cell 6 was not in the order. But `Late` asks for it, too: a system that makes th
 
 New in the lists (runs): `at_once_bad`, `early_note_bad`, `no_unit_bad`, `since_first`. Planted (Serves.lean), each refused: `at_once_bad` ("late" at the first request), `early_note_bad` (notes 1), `no_unit_bad` (makes the unit 0). What it gives: `since_first`: who is late at the next request has used more than 200 units since the first.
 
-Still open: that the unit is the same when the program begins as at the prompt, and that it is the right one (the base measures it at the start).
+# After that: one unit of time for ever (`OneUnit`)
+Old: b85a54dbd. `Believed` is as it was. `Promises` says more in two places:
+
+**`Promises.stands`**:
+```
+old:  (Opens src comp d p) ∧ (∀ m b t, Sys.Start b → Stands b t (p m) → Follows src comp p m b t)
+new:  (Opens src comp d p) ∧ (∀ m b t, Sys.Start b → Stands b t (p m) → (OneUnit b t) ∧ (Follows src comp p m b t))
+```
+`OneUnit b t := phase t ≠ 0 → n8 t.mem (CEL + 48) = n8 b.mem 0x1300008`: in each round but the first, cell 6 is the number that the base has left at 0x1300008 before the first. So no round changes it.
+
+**`Started.begins`** (in `starts`): the unit at the first step of a program is the one at the prompt.
+```
+old:  .. → (Sys.Unmarked v.mem) → Started ..
+new:  .. → (Sys.Unmarked v.mem) → (n8 v.mem (CEL + 48) = n8 t.mem (CEL + 48)) → Started ..
+```
+New in the lists (runs): `unit_bad`, a system that makes the unit 0 in some round is refused.
+
+**`Sys.Extra`**, in every list, by way of `Sys.Start`: the places that stay as they are between two rounds have cell 6 in them, too.
+```
+old:  .. ∨ (0x1200038 ≤ i ∧ i < 0x1200048) ∨ ..
+new:  .. ∨ (0x1200030 ≤ i ∧ i < 0x1200048) ∨ ..
+```
+`Start` asks for 0 at the places `Kept i ∧ ¬ Extra i`, and `Kept` is a list of other places or `Extra`; cell 6 was in neither. So `Start` asks for the same as before.
+
+Not said, and a matter of the firmware (its Stall against the clock): that this unit is the right one, 50 ms.
 
 # The lists of `change.sh` and `carry.sh`
 `change.names` and `carry.names` named 2 and 31 theorems, but no script compared them, and nothing was recorded for them. Now both scripts do. The two lists are recorded for the first time, so there is no old text. `all.sh` runs every script and fails if a list in `pins/` was not compared exactly once.

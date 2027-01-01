@@ -90,14 +90,16 @@ def Counted (j : Nat) (s v : Sys.State) : Prop := (n8 v.mem (CEL + 120) = if 32 
 /-! ## The promises -/
 /-- a command was typed: at step `m` Enter is pressed, and the line means: run the file `name` with the rights `k` -/
 def Typed (p : Nat → Real) (m : Nat) (b s : Sys.State) (k : Sandbox.Rights) (name : List UInt8) (ws : List (List UInt8)) : Prop := (Sys.Entered b s k name ws) ∧ (Stands b s (p m))
-/-- what comes of a typed line, at a later step: the program `f` begins, with the words of the line and the rights `k`, and its time has not begun yet (`Unmarked`: `sys` notes it at the first request or interrupt); or it could not be read, and why -/
+/-- what comes of a typed line, at a later step: the program `f` begins, with the words of the line and the rights `k`, and its time has not begun yet (`Unmarked`: `sys` notes it at the first request or interrupt), and the unit of time (cell 6) is the one that stood there when Enter was pressed; or it could not be read, and why -/
 inductive Started (fails gone full long : Prop) (b : Sys.State) (f : List UInt8) (k : Sandbox.Rights) (ws : List (List UInt8)) (t : Sys.State) (r : Real) : Prop
-  | begins (v : Sys.State) : Enters 0 v r → (v.disk = t.disk) → Fresh 0 f (Sandbox.input ws) k v → (Sys.Unmarked v.mem) → Started fails gone full long b f k ws t r
+  | begins (v : Sys.State) : Enters 0 v r → (v.disk = t.disk) → Fresh 0 f (Sandbox.input ws) k v → (Sys.Unmarked v.mem) → (n8 v.mem (CEL + 48) = n8 t.mem (CEL + 48)) → Started fails gone full long b f k ws t r
   | long : long → Ended b r → r.disks = t.disk → Started fails gone full long b f k ws t r
   | stopped : (fails ∨ gone ∨ full) → Bytes.Stopped r → r.disks = t.disk → Started fails gone full long b f k ws t r
 /-- why the machine has stopped in the round `t`, which began at step `m`: the disk has failed or is gone; a program of nano has given up; one of the two that check the page tables and the gates at the start says no to them (it gives nothing); or `sys` itself gave up or asked for what there is not (`Refuses`, proofs/Rounded.lean) -/
 def Reason (src : Nat → List UInt8) (comp : Nat → CompiledA) (p : Nat → Real) (m e : Nat) (t : Sys.State) : Prop := (Failed p m e) ∨ (∃ (i : Nat), Gone p i m e) ∨ (Full src comp (p e)) ∨
   (∃ (k n : Nat), (k = 4 ∨ k = 5) ∧ (n ≤ 1048576) ∧ (Order (memOf (p e).cpu) k n) ∧ (Pr.sem k (Base.slice (view (memOf (p e).cpu)) 0 n) = [])) ∨ (Refuses t)
+/-- **one unit of time for ever**: in each round but the first, cell 6 is the number that the base has left at 0x1300008 before the first (`b`): how many ticks of the clock it has counted in 50 ms of the firmware. So no round changes it. That this number is right is not said -/
+def OneUnit (b t : Sys.State) : Prop := phase t ≠ 0 → n8 t.mem (CEL + 48) = n8 b.mem 0x1300008
 /-- a round of `sys` stands at step `m`; so at a later step the next one does, which comes from it by the records of `sys` (`Round`). If `sys` stands there in state 3, where it looks at a key (cell 2, `keyOf`), then the firmware has reported this key since the round before. That the letters of the line are these keys, one after the other, is `keys_line` (proofs/Keyed.lean). Or the machine has stopped, and why -/
 def Follows (src : Nat → List UInt8) (comp : Nat → CompiledA) (p : Nat → Real) (m : Nat) (b t : Sys.State) : Prop := ∃ (e : Nat), (m < e) ∧ ((∃ (t' : Sys.State), (Sys.Round t t') ∧ (Stands b t' (p e)) ∧ (phase t' = 3 → Pressed p m e (Sys.Keyed.keyOf t'))) ∨ ((Bytes.Stopped (p e)) ∧ (Reason src comp p m e t)))
 /-- **the machine stands right behind one of six calls at the start, and what came back is an answer with which it does not go on** (`Bad`, proofs/Began.lean): the firmware gives no memory, no list of the disks or more than 600, does not say what a disk can do, or does not wait; or `begin` of around.S says that the processor lacks something -/
@@ -107,8 +109,8 @@ def Opens (src : Nat → List UInt8) (comp : Nat → CompiledA) (d : Disks) (p :
 structure Promises (src : Nat → List UInt8) (comp : Nat → CompiledA) (N : Nat → Real → Real → Prop) (s : X86KState) : Prop where
   /-- NEVER: at each step, whatever is typed and whatever a program does: no block changes that the limits on the disk do not give; and the machine does nothing that is not foreseen -/
   never : ∀ (d : Disks) (n : Nat) (p : Nat → Real), Run N s d n p → (letI S : Scope := allowed d; Alive True (p n)) ∧ (Kept d (p n).disks)
-  /-- STANDS: what the lines below ask for (`Stands`) is there, in every run without an end: the first round of `sys` stands, and behind each round that stands the next one, for ever, or the machine has stopped, and why; and a key at which `sys` looks is one that the firmware has reported -/
-  stands : ∀ (d : Disks) (p : Nat → Real), Unending N s d p → (Opens src comp d p) ∧ (∀ (m : Nat) (b t : Sys.State), Sys.Start b → Stands b t (p m) → Follows src comp p m b t)
+  /-- STANDS: what the lines below ask for (`Stands`) is there, in every run without an end: the first round of `sys` stands, and behind each round that stands the next one, for ever, or the machine has stopped, and why; and a key at which `sys` looks is one that the firmware has reported; and the unit of time is the same in all of them -/
+  stands : ∀ (d : Disks) (p : Nat → Real), Unending N s d p → (Opens src comp d p) ∧ (∀ (m : Nat) (b t : Sys.State), Sys.Start b → Stands b t (p m) → (OneUnit b t) ∧ (Follows src comp p m b t))
   /-- TYPED: until the prompt is back only blocks change that were typed as `w:` -/
   typed : ∀ (d : Disks) (n : Nat) (p : Nat → Real), Run N s d n p → ∀ (m : Nat) (b t : Sys.State) (k : Sandbox.Rights) (name : List UInt8) (ws : List (List UInt8)), m ≤ n → Typed p m b t k name ws →
     Until (n - m) (fun i => p (m + i)) (fun r => Within b.disk k t.disk r.disks) (fun r => (Ended b r) ∧ (Within b.disk k t.disk r.disks))

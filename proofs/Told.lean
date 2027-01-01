@@ -5,8 +5,8 @@ namespace Sys
 open Sandbox (Space Rights)
 /-- byte `k` of the tables of process `j`, to which `boxtables` said yes -/
 def Byte (R B j k : Nat) (b : UInt8) : Prop := ((tb R B j).length = 16384) ∧ (b = (tb R B j).getD k 0)
-/-- cells 7 and 8 tell where the memory is, and the first `n` page tables are there; and what the base said about the disks is as it was at the start, `M`. `T` is the real address, too -/
-def EQ (M : Mem) (B T R n : Nat) (m : Mem) : Prop := (n8 m (CEL + 56) = B) ∧ (n8 m (CEL + 64) = T) ∧ (∀ (j k : Nat), j < n → k < 16384 → Byte R B j k (m (TAB j + k))) ∧ (∀ (i : Nat), 0x1300000 ≤ i → i < 0x1308000 → m i = M i)
+/-- cells 7 and 8 tell where the memory is, cell 6 how long a unit of time is (the base has measured it: `M`), and the first `n` page tables are there; and what the base said about the disks is as it was at the start, `M`. `T` is the real address, too -/
+def EQ (M : Mem) (B T R n : Nat) (m : Mem) : Prop := (n8 m (CEL + 56) = B) ∧ (n8 m (CEL + 64) = T) ∧ (∀ (j k : Nat), j < n → k < 16384 → Byte R B j k (m (TAB j + k))) ∧ (∀ (i : Nat), 0x1300000 ≤ i → i < 0x1308000 → m i = M i) ∧ (n8 m (CEL + 48) = n8 M 0x1300008)
 /-- a number of 4 bytes -/
 def p32 (b : List UInt8) (a : Nat) : Nat := (b.getD a 0).toNat + 256 * (b.getD (a + 1) 0).toNat + 65536 * (b.getD (a + 2) 0).toNat + 16777216 * (b.getD (a + 3) 0).toNat
 /-- the first block behind partition 1, as block 0 says: its first block and its length -/
@@ -31,7 +31,7 @@ theorem eg_same {B : Nat} {m m' : Mem} (h : ∀ (i : Nat), (0x20008000 ≤ i ∧
   intro ⟨a, b, c⟩; refine ⟨fun k hk => (h _ ?_).trans (a k hk), fun k hk => (h _ ?_).trans (b k hk), fun k hk => (h _ ?_).trans (c k hk)⟩ <;> unfold ways BOS <;> dsimp only <;> omega
 theorem eg_last {B : Nat} : ∀ (m m' : Mem), (∀ (i : Nat), Extra i → m' i = m i) → EG B m → EG B m' := fun _ _ h => eg_same fun i hi => h i (by unfold Extra; omega)
 theorem eq_last {M : Mem} {B T R n : Nat} (hn : n ≤ 4) : ∀ (m m' : Mem), (∀ (i : Nat), Extra i → m' i = m i) → EQ M B T R n m → EQ M B T R n m' := by
-  intro m m' h ⟨a, b, c, e⟩; refine ⟨?_, ?_, fun j k hj hk => ?_, fun i h1 h2 => (h i (by unfold Extra; omega)).trans (e i h1 h2)⟩
+  intro m m' h ⟨a, b, c, e, u⟩; refine ⟨?_, ?_, fun j k hj hk => ?_, fun i h1 h2 => (h i (by unfold Extra; omega)).trans (e i h1 h2), (n8_same (m := m) fun i h1 h2 => h i (by unfold Extra; unfold CEL at h1 h2; omega)).trans u⟩
   · rw [n8_same (m := m) fun i h1 h2 => h i (by unfold Extra; unfold CEL at h1 h2; omega)]; exact a
   · rw [n8_same (m := m) fun i h1 h2 => h i (by unfold Extra; unfold CEL at h1 h2; omega)]; exact b
   · rw [h _ (by unfold Extra TAB; omega)]; exact c j k hj hk
@@ -39,8 +39,8 @@ theorem ed_last {D : Nat → Nat → List UInt8} {M : Mem} {B T R d : Nat} : ∀
   intro m m' h ⟨a, k, b⟩; refine ⟨eq_last (by omega) m m' h a, eg_last m m' h k, b.imp id fun e => ⟨?_, e.2⟩⟩; rw [n8_same (m := m) fun i h1 h2 => h i (by unfold Extra; unfold CEL at h1 h2; omega)]; exact e.1
 /-- the cells 26 and 27 are not among what `ED` speaks of -/
 theorem ed_same {M : Mem} {D : Nat → Nat → List UInt8} {B T R d : Nat} {m m' : Mem} (h : ∀ (i : Nat), (i < 0x12000D0 ∨ 0x12000E0 ≤ i) → m' i = m i) : ED M D B T R d m → ED M D B T R d m' := by
-  intro ⟨⟨a, b, c, e⟩, k, q⟩
-  refine ⟨⟨?_, ?_, fun j k hj hk => by rw [h (TAB j + k) (by unfold TAB; omega)]; exact c j k hj hk, fun i h1 h2 => (h i (by omega)).trans (e i h1 h2)⟩, eg_same (fun i hi => h i (by omega)) k, q.imp id fun e => ⟨?_, e.2⟩⟩
+  intro ⟨⟨a, b, c, e, u⟩, k, q⟩
+  refine ⟨⟨?_, ?_, fun j k hj hk => by rw [h (TAB j + k) (by unfold TAB; omega)]; exact c j k hj hk, fun i h1 h2 => (h i (by omega)).trans (e i h1 h2), (n8_same (m := m) fun i h1 h2 => h i (by unfold CEL at h1 h2; omega)).trans u⟩, eg_same (fun i hi => h i (by omega)) k, q.imp id fun e => ⟨?_, e.2⟩⟩
   · rw [n8_same (m := m) fun i h1 h2 => h i (by unfold CEL at h1 h2; omega)]; exact a
   · rw [n8_same (m := m) fun i h1 h2 => h i (by unfold CEL at h1 h2; omega)]; exact b
   · rw [n8_same (m := m) fun i h1 h2 => h i (by unfold CEL at h1 h2; omega)]; exact e.1

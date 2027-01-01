@@ -66,8 +66,8 @@ theorem Believed.first_round (A : Believed P phys src comp N s) (R : Unending N 
     · rw [I'.mem]; exact A.poor 0 (by decide) _ (by rw [Base.slice_len]; decide) f
   · exact .inl ⟨e, b, S, h, c', by rw [h2]; exact T, I'⟩
 /-- **the promise `stands`** -/
-theorem Believed.stands (A : Believed P phys src comp N s) (R : Unending N s d p) : (Opens src comp d p) ∧ (∀ (m : Nat) (b t : Sys.State), Sys.Start b → Stands b t (p m) → Follows src comp p m b t) :=
-  ⟨A.first_round R, fun _ _ _ S T => A.follows R S T⟩
+theorem Believed.stands (A : Believed P phys src comp N s) (R : Unending N s d p) : (Opens src comp d p) ∧ (∀ (m : Nat) (b t : Sys.State), Sys.Start b → Stands b t (p m) → (OneUnit b t) ∧ (Follows src comp p m b t)) :=
+  ⟨A.first_round R, fun _ _ _ S T => ⟨fun n => Sys.unit_kept T.same.2.2 S n, A.follows R S T⟩⟩
 /-- **a system that halts at its first instruction**: it stands still from the start, no answer was a bad one, and no program gave up. It would keep each of the other lines; `Opens` says no -/
 theorem halts_bad (still : ∀ (e : Nat), p e = p 0) (no_round : ∀ (b : Sys.State), ¬ Stands b b (p 0)) (fair : ¬ Denied (p 0)) (well : ¬ Full src comp (p 0)) : ¬ Opens src comp d p := fun h => by
   rcases h with ⟨e, b, _, _, T⟩ | ⟨e, _, ⟨i, _, w⟩ | w⟩
@@ -84,5 +84,7 @@ theorem invents_bad {m : Nat} {b t : Sys.State} (wrong : ∀ (e : Nat), m < e �
   rcases h with ⟨t', _, T, k⟩ | ⟨h, _⟩
   · exact (wrong e l t' T).2 (k (wrong e l t' T).1)
   · exact on e l h
+/-- **a system that makes the unit 0 in some round**, where the base had counted at least one tick -/
+theorem unit_bad {b t : Sys.State} (n : phase t ≠ 0) (some : n8 b.mem 0x1300008 ≠ 0) (w : n8 t.mem (CEL + 48) = 0) : ¬ OneUnit b t := fun h => some ((h n).symm.trans w)
 end
 end Sand.Bytes
