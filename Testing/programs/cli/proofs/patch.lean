@@ -3,26 +3,27 @@
 /-! ## All together -/
 /-- **`patch` does what `spec` says, and its last byte is the exit status.** For all arguments without a 0 byte, at most 255, every file and every patch -/
 theorem patch_correct (args : List (List UInt8)) (f inp : List UInt8) (h : Fine args [f] inp) : m (block args [f] inp) = (spec args [f] inp).2 ++ [(spec args [f] inp).1] := by
-  have op := fun q => opt_eq (f := 0x6c75736e) (w := 0x6f) (F := [110, 115, 117, 108]) (W := [111]) h (packed _ _ (by decide)) (packed _ _ (by decide)) q
+  have op := fun q => opt_eq (f := 0x526c75736e) (w := 0x6f) (F := [110, 115, 117, 108, 82]) (W := [111]) h (packed _ _ (by decide)) (packed _ _ (by decide)) q
   have hb := (block_at h).2.1
   obtain ⟨hf, hp, _⟩ := file_at (hb.of_eq (show [f].flatMap (fun f => size4 f.length ++ f) ++ inp = size4 f.length ++ f ++ inp by simp))
   have hx := h.size
   have hw := (block_at h).1.le
   generalize block args [f] inp = x at *
   have pos : (argsEnd x + 4).toNat = (argsEnd x).toNat + 4 := add_nat _ _ (by simp; omega)
-  have opo := op 111; have opu := op 117; have opn := op 110; have opl := op 108
-  simp only [show UInt8.toUInt64 111 = 111 from rfl, show UInt8.toUInt64 117 = 117 from rfl, show UInt8.toUInt64 110 = 110 from rfl, show UInt8.toUInt64 108 = 108 from rfl] at opo opu opn opl
+  have opo := op 111; have opu := op 117; have opn := op 110; have opl := op 108; have opR := op 82
+  simp only [show UInt8.toUInt64 111 = 111 from rfl, show UInt8.toUInt64 117 = 117 from rfl, show UInt8.toUInt64 110 = 110 from rfl, show UInt8.toUInt64 108 = 108 from rfl, show UInt8.toUInt64 82 = 82 from rfl] at opo opu opn opl opR
   delta m
-  extract_lets S y r u w lf d e g k
+  extract_lets S y r u w rv lf d e g k
   change Right x S _ _ _ y _ at opo
   change Right x S _ _ _ _ _ at opu
   change Right x S _ _ _ _ _ at opn
   change Right x S _ _ _ _ _ at opl
+  change Right x S _ _ _ _ _ at opR
   change Seg x (S + 4) d f at hf
   change Seg x d e inp at hp
   have B : (2 : UInt8) :: [] = (broken).2 ++ [(broken).1] := rfl
   rw [spec]
-  match ho : options [110, 115, 117, 108] [111] [] args with
+  match ho : options [110, 115, 117, 108, 82] [111] [] args with
   | none => rw [ho] at opo; have h0 : r = 0 := opo; rw [if_pos (by simp [h0])]; rfl
   | some (l, []) => rw [ho] at opo; rw [if_pos (by have : r = S := (ops_end opo.2.1).2 rfl; simp [this])]; rfl
   | some (l, p :: q :: ws) =>
@@ -33,8 +34,8 @@ theorem patch_correct (args : List (List UInt8)) (f inp : List UInt8) (h : Fine 
     have : (argEnd (len' x) x r + 1 != S) = true := by simp; rw [ops_end g3]; simp
     rw [if_neg (by simp [k0, n1]), this, Bool.true_or, if_pos rfl]; rfl
   | some (l, [p]) =>
-    rw [ho] at opo opu opn opl
-    have vo := opo.given; have vu := opu.flag; have vn := opn.flag; have vl := opl.flag
+    rw [ho] at opo opu opn opl opR
+    have vo := opo.given; have vu := opu.flag; have vn := opn.flag; have vl := opl.flag; have vR := opR.flag
     have val := fun a (hv : valueOf 111 l = some a) => opo.value hv (by decide)
     obtain ⟨k0, k1, k2, _⟩ := opo
     change r ≠ 0 at k0; change Seg x r S _ at k1
@@ -74,6 +75,9 @@ theorem patch_correct (args : List (List UInt8)) (f inp : List UInt8) (h : Fine 
       have hll : (lf == 1) = has 108 l := by
         have : lf = if has 108 l then 1 else 0 := vl
         rw [this]; cases has 108 l <;> rfl
+      have hrv : rv = if has 82 l then 1 else 0 := vR
+      have hr1 : (rv == 1) = has 82 l := by rw [hrv]; cases has 82 l <;> rfl
+      have hr0 : (rv == 0) = !has 82 l := by rw [hrv]; cases has 82 l <;> rfl
       have uw : (u == 1 && w == 1) = decide (has 117 l = true ∧ has 110 l = true) := by rw [hu, hn]; cases has 117 l <;> cases has 110 l <;> rfl
       rw [uw]; simp only [decide_eq_true_eq]
       have a1 : a = [45] := by simpa using q1
@@ -100,19 +104,19 @@ theorem patch_correct (args : List (List UInt8)) (f inp : List UInt8) (h : Fine 
       have pos' : (S + 4).toNat = (argsEnd x).toNat + 4 := pos
       have hu' : ((1 - w) == 1) = !has 110 l := by rw [hn]; cases has 110 l <;> rfl
       have hn' : ((1 - u) == 1) = !has 117 l := by rw [hu]; cases has 117 l <;> rfl
-      have st := start_eq (x := x) (e := e) _ _ hu' hn' (len' x) d inp hp (by omega) (by unfold len'; omega)
+      have st := start_eq (x := x) (e := e) _ _ (has 82 l) hr1 hr0 hu' hn' (len' x) d inp hp (by omega) (by unfold len'; omega)
       change (_ ∧ k = 0) ∨ ∃ b Q, _ ∧ k ≠ 0 ∧ (k == 1) = b ∧ Seg x g.p e Q ∧ 0 < g.p.toNat ∧ _ at st
       rcases st with ⟨s1, s2⟩ | ⟨b, Q, s1, s2, s3, s4, s5, s6⟩
       · rw [s1, s2]; rfl
       · rw [s1, if_neg (by simpa using s2)]
         have := cuts_count f
-        exact run_eq b (has 108 l) s3 hll (len' x) (S + 4) g.p 0 0 0 0 [] Q f false s4 hf s5 (by show 0 < (argsEnd x + 4).toNat; omega) (by unfold len'; omega) (by simp; omega) (by simp; omega) rfl
+        exact run_eq b (has 108 l) (has 82 l) s3 hll hr1 hr0 (len' x) (S + 4) g.p 0 0 0 0 [] Q f false s4 hf s5 (by show 0 < (argsEnd x + 4).toNat; omega) (by unfold len'; omega) (by simp; omega) (by simp; omega) rfl
 /-- **patch (a, diff a b) = b, for the programs** (diff without -b). `out` and `status` are what tools/diff.lean gives for `args`, `f` and `g` (this is `diff_correct`); then tools/patch.lean, with `-o -` and without `-n` and `-u`, gives `g` and status 0 -/
 theorem patch_undoes_diff (args args' : List (List UInt8)) (f g out : List UInt8) (status : UInt8) (form : Form) (p q name : List UInt8) (l : List (UInt8 × List UInt8)) (h : Does args f g out status) (ha : asked args = some (form, false, p, q)) (hform : form = .normal ∨ ∃ c, form = .unified c) (hp : 10 ∉ p) (hq : 10 ∉ q)
-    (hg : g.length ≤ 2 ^ 40) (h' : Fine args' [f] out) (ho : options [110, 115, 117, 108] [111] [] args' = some (l, [name])) (hv : valueOf 111 l = some [45]) (hu : has 117 l = false) (hn : has 110 l = false) (hll : has 108 l = false) : m (block args' [f] out) = g ++ [0] := by
+    (hg : g.length ≤ 2 ^ 40) (h' : Fine args' [f] out) (ho : options [110, 115, 117, 108, 82] [111] [] args' = some (l, [name])) (hv : valueOf 111 l = some [45]) (hu : has 117 l = false) (hn : has 110 l = false) (hll : has 108 l = false) (hR : has 82 l = false) : m (block args' [f] out) = g ++ [0] := by
   have hf : f.length ≤ 2 ^ 40 := by have := h'.size; simp [block] at this; omega
   rw [patch_correct args' f out h', spec, ho]
-  simp only [hu, hn, hll, hv]
+  simp only [hu, hn, hll, hR, hv]
   rw [if_neg (by simp)]
   have := patch_of_diff args f g out status form p q h ha hform hp hq hf hg
   simp only [Bool.not_false, List.getD_cons_zero, this]
@@ -120,6 +124,6 @@ theorem patch_undoes_diff (args args' : List (List UInt8)) (f g out : List UInt8
 theorem diff_args : options [97, 100, 113, 117, 101, 102, 99, 98] [85, 67] [] [text "-u", text "a", text "b"] = some ([(117, [])], [text "a", text "b"]) := by
   rw [show text "-u" = [45, 117] by decide, show text "a" = [97] by decide, show text "b" = [98] by decide]; simp [options, add]
 example : (asked [text "-u", text "a", text "b"]).map (·.2) = some (false, text "a", text "b") := by rw [asked, diff_args]; rfl
-theorem patch_args : options [110, 115, 117, 108] [111] [] [text "-o", text "-", text "a"] = some ([(111, [45])], [text "a"]) := by
+theorem patch_args : options [110, 115, 117, 108, 82] [111] [] [text "-o", text "-", text "a"] = some ([(111, [45])], [text "a"]) := by
   rw [show text "-o" = [45, 111] by decide, show text "a" = [97] by decide, show text "-" = [45] by decide]; simp [options, add]
-example : valueOf 111 [(111, [45])] = some [45] ∧ has 117 [(111, [45])] = false ∧ has 110 [(111, [45])] = false ∧ has 108 [(111, [45])] = false := by decide
+example : valueOf 111 [(111, [45])] = some [45] ∧ has 117 [(111, [45])] = false ∧ has 110 [(111, [45])] = false ∧ has 108 [(111, [45])] = false ∧ has 82 [(111, [45])] = false := by decide

@@ -49,7 +49,7 @@ Each of them equals the real program in the fuzzing (`tsort` and `diff`: as righ
 | `nl` | `-p -b -h -f -d -l -n -w -s -v -i` | full | no blanks before a line without number, as the standard says |
 | `od` | `-A -j -N -t -v -bcdosx`, types `a c d o u x` of 1, 2, 4, 8 bytes, several at a time | full | no `-t f`, no offset operand |
 | `paste` | `-d -s`, `FILE ..`, `-` | full | no names in messages; without `-s` a file that cannot be read gives no output |
-| `patch` | `-o - FILE`, the patch on stdin; `-n -u -s` | full, and it undoes `diff`: patch (a, diff a b) = b | see below |
+| `patch` | `-o - FILE`, the patch on stdin; `-n -u -s -l -R` | full, and it undoes `diff`: patch (a, diff a b) = b | see below |
 | `pathchk` | `-p -P` | full | without `-p` it would need the file system: status 1 |
 | `printf` | POSIX `printf` without floats: `%[n$]` flags, width, precision, `%s %b %c %d %i %u %o %x %X`, C constants | full, stdout and stderr | one message for every fault; width and precision at most 1000000; `\c` after an error still gives status 1 |
 | `sed` | `SCRIPT [FILE ..]`, `-e SCRIPT ..`, `-f FILE ..` (the launcher turns the file into `-e`), `-n -E -r`; `{ }`, `d p q = h H g G x P l`, `a\`, `i\` and `c\` with their text, `#` comments, `#n` and `s/PATTERN/NEW/` with `g`, `p`, a number, `&`, `\1` to `\9`; in front `N`, `$`, `/PATTERN/`, two of them with a comma, `!` | full, from the text of the script to the output bytes | see below |

@@ -6,7 +6,7 @@ Theorem: `patch_correct`, `patch_undoes_diff`. Page read up to APPLICATION USAGE
 - OPEN search for a place when the line numbers are off (previous offset, then both ways), context diffs also with 1, 2 lines of context dropped. `printf 'z\n' >f; cat f a | patch -o - ... ` fails with 1. middle
 - OPEN `-c` copied context input. `diff -c a b | patch -o - a`. middle
 - OPEN `-e` ed scripts. `diff -e a b | patch -o - a`. middle
-- OPEN `-R`. `patch -R -o - b < p`. small
+- DONE `-R`: the patch is read from the new file to the old. `patch_correct`. Without -R a reversed patch is rejected; POSIX would ask the user (SYSTEM).
 - OPEN `-N` and noticing an already applied patch. `patch -N -o - b < p`. middle
 - DONE `-l`: a run of blanks in the patch fits any run of blanks in the file; lines that stay are written as the file has them. `patch_correct`
 - OPEN `-D define`. middle

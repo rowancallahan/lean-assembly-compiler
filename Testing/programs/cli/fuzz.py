@@ -630,7 +630,7 @@ def hurt(p):  # a patch with a mistake
     else: l = [R.choice([b"diff a b", b"Index: x", b"", b"--- 1d0", b"\\ x", b"*** a"])] + l
     return b"\n".join(l)
 def patch_ok(a, names, fs, i, me):
-    if me[1] == 2: return me[0] == b"" and (HURT[0] or a != [x for x in a if x in ("-o", "-", "-s", "-n", "-u", "-l")] or "-n" in a and b"\n@@" in i or "-u" in a and b"\n@@" not in i)
+    if me[1] == 2: return me[0] == b"" and (HURT[0] or a != [x for x in a if x in ("-o", "-", "-s", "-n", "-u", "-l", "-R")] or "-n" in a and b"\n@@" in i or "-u" in a and b"\n@@" not in i)
     p = subprocess.run(["patch", "-F0", "--binary", "-f", "--verbose"] + [x for x in a if x != "-s"] + names, input=i, capture_output=True, env=E, timeout=4, cwd=os.path.dirname(names[0])); said = p.stdout[len(me[0]):] + p.stderr
     if me[1] == 1: return me[0] == b"" and (p.returncode > 0 or b"offset" in said or HURT[0] or b"\n\\" in i or fs[0][-1:] != b"\n")
     if b"offset" in said and b"@@" not in i: return False  # without context there is only one place
@@ -648,7 +648,12 @@ def _():
     HURT[:] = [R.random() < .4, b]
     if HURT[0]: p = hurt(p)
     if R.random() < .3: HURT[1] = None; a = a[:-1] if R.random() < .3 else near(12)[0] if R.random() < .1 else b"".join(R.choice([l, l, l, l, l, l, b"", b"q\n"]) for l in a.splitlines(True))
-    o = R.choice([[], [], [], ["-s"], ["-n" if k[0] == "--normal" else "-u"], ["-u"], ["-n"]]); return bad([*o, "-o", "-"] if R.random() < .5 else ["-o", "-", *o], ("-Q", "-ox")), [a], p
+    o = R.choice([[], [], [], ["-s"], ["-n" if k[0] == "--normal" else "-u"], ["-u"], ["-n"]])
+    if R.random() < .3:  # -R: the patch from the other file, and the other file as the result
+        o = o + ["-R"]
+        if HURT[1] is not None: a, HURT[1] = b, a
+        else: a = b if R.random() < .7 else a
+    return bad([*o, "-o", "-"] if R.random() < .5 else ["-o", "-", *o], ("-Q", "-ox")), [a], p
 def tsort_ok(i, me, ref):  # any order that respects the pairs is right; GNU's need not be the same one. With a cycle: status 1, every word once
     w = i.split(); o = me[0].split(b"\n")[:-1]; at = {k: n for n, k in enumerate(o)}
     once = len(o) == len(at) and set(o) == set(w)

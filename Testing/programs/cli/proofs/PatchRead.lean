@@ -124,7 +124,7 @@ theorem SpanIs.or {x i e p a b r} (h : SpanIs x i e p a b r) (w : UInt64) : (if 
   | none => simp
   | some c => have := h.second c rfl; simp [this.1, this.2]
 theorem zero_nat (a : UInt64) : (a == 0) = decide (a.toNat = 0) := by rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq, ← UInt64.toNat_inj]; rfl
-theorem unified_eq {x i e l} (h : Seg x i e l) (h0 : 0 < i.toNat) : HeadIs (unifiedHead x i e) (unifiedLine l) := by
+theorem unified_eq {x i e l} (h : Seg x i e l) (h0 : 0 < i.toNat) {rv : UInt64} {bk : Bool} (hr : (rv == 1) = bk) : HeadIs (unifiedHead x i e rv) (unifiedLine bk l) := by
   have none' : HeadIs (noHead 0) none := .inl ⟨rfl, rfl⟩
   rw [unifiedHead, unifiedLine, show text "@@ -" = unpack 8 0x2d204040 by decide, show text " +" = unpack 8 0x2b20 by decide, show text " @@" = unpack 8 0x404020 by decide]
   rcases begins_eq 8 h h0 (s := 0x2d204040) with ⟨r, a1, a2, a3⟩ | ⟨a1, a2⟩
@@ -150,26 +150,34 @@ theorem unified_eq {x i e l} (h : Seg x i e l) (h0 : 0 < i.toNat) : HeadIs (unif
             by_cases z0 : z = 10
             · subst z0
               have o1 := B.or 1; have o2 := D.or 1
-              have g0 : ((if (p.n == 1) = true then 1 else p.b : UInt64) == 0) = decide (b.getD 1 = 0) := by rw [zero_nat, o1.1]; rfl
-              have a0 : (p.a == 0) = decide (a = 0) := by rw [zero_nat, B.first]
-              rw [if_neg (by decide), g0, a0, if_neg (show ¬ some (10 : UInt8) ≠ some 10 by simp)]
-              have := B.le
-              by_cases q1 : b.getD 1 = 0
-              · simp only [q1, decide_true, if_true]; exact .inr ⟨_, rfl, rfl, B.first, rfl, o2.1, rfl, B.le⟩
-              · simp only [q1, decide_false, Bool.false_eq_true, if_false]
-                by_cases q2 : a = 0
-                · simp only [q2, decide_true, if_true]; exact none'
-                · simp only [q2, decide_false, Bool.false_eq_true, if_false]
-                  refine .inr ⟨_, rfl, rfl, ?_, o1.1, o2.1, rfl, by simp only; omega⟩
-                  show (p.a - 1).toNat = a - 1
-                  rw [sub_nat _ _ (by rw [B.first]; simp; omega), B.first]; rfl
+              rw [if_neg (by decide), if_neg (show ¬ some (10 : UInt8) ≠ some 10 by simp), hr]
+              have la := B.le; have lc := D.le
+              have fin : ∀ (A G C : UInt64) (a0 g0 c0 : Nat), A.toNat = a0 → G.toNat = g0 → C.toNat = c0 → a0 ≤ 1099511627776 →
+                  HeadIs (if G == 0 then { ok := 1, a := A, g := 0, c := C, s := 0 } else if A == 0 then noHead 0 else { ok := 1, a := A - 1, g := G, c := C, s := 0 })
+                    (if g0 = 0 then some ⟨a0, 0, c0, false⟩ else if a0 = 0 then none else some ⟨a0 - 1, g0, c0, false⟩) := by
+                intro A G C a0 g0 c0 hA hG hC hl
+                rw [zero_nat G, zero_nat A, hA, hG]
+                by_cases q1 : g0 = 0
+                · simp only [q1, decide_true, if_true]; exact .inr ⟨_, rfl, rfl, hA, rfl, hC, rfl, hl⟩
+                · simp only [q1, decide_false, Bool.false_eq_true, if_false]
+                  by_cases q2 : a0 = 0
+                  · simp only [q2, decide_true, if_true]; exact none'
+                  · simp only [q2, decide_false, Bool.false_eq_true, if_false]
+                    refine .inr ⟨_, rfl, rfl, ?_, hG, hC, rfl, by simp only; omega⟩
+                    show (A - 1).toNat = a0 - 1
+                    rw [sub_nat _ _ (by rw [hA]; simp; omega), hA]; rfl
+              cases bk
+              · simp only [Bool.false_eq_true, if_false]
+                exact fin p.a _ _ a (b.getD 1) (d.getD 1) B.first o1.1 o2.1 la
+              · simp only [if_true]
+                exact fin q.a _ _ c (d.getD 1) (b.getD 1) D.first o2.1 o1.1 lc
             · have z1 : ¬ z.toUInt64 = 10 := fun r => z0 ((u64_eq z 10).1 r)
               rw [if_pos (by simp [z1]), if_pos (by simp [z0])]; exact none'
           · rw [e1, e2]; simp only [beq_self_eq_true, Bool.true_or, if_true, true_or]; exact none'
       · rw [c1]; simp only [c2, beq_self_eq_true, if_true]; exact none'
   · rw [a1]; simp only [a2, beq_self_eq_true, if_true]; exact none'
 
-theorem normal_eq {x i e l} (h : Seg x i e l) : HeadIs (normalHead x i e) (normalLine l) := by
+theorem normal_eq {x i e l} (h : Seg x i e l) {rv : UInt64} {bk : Bool} (hr : (rv == 0) = !bk) : HeadIs (normalHead x i e rv) (normalLine bk l) := by
   have none' : HeadIs (noHead 0) none := .inl ⟨rfl, rfl⟩
   rw [normalHead, normalLine]
   rcases span_eq h with ⟨b1, b2⟩ | ⟨a, b, r, b1, B⟩
@@ -211,11 +219,20 @@ theorem normal_eq {x i e l} (h : Seg x i e l) : HeadIs (normalHead x i e) (norma
         have am : ¬ a = 0 → (p.a - 1).toNat = a - 1 := fun w => by rw [sub_nat _ _ (by rw [B.first]; simp; omega), B.first]; rfl
         rw [show (97 : UInt64) = (97 : UInt8).toUInt64 from rfl, show (99 : UInt64) = (99 : UInt8).toUInt64 from rfl, show (100 : UInt64) = (100 : UInt8).toUInt64 from rfl, bne, s1, s1, s1, cd, ab, B.zero.2.2, D.zero.2.2]
         simp only [decide_eq_true_eq, Bool.or_eq_true, Bool.not_eq_true', decide_eq_false_iff_not]
+        have c0 : (q.a == 0) = decide (c = 0) := by rw [zero_nat, D.first]
+        have cm : ¬ c = 0 → (q.a - 1).toNat = c - 1 := fun w => by rw [sub_nat _ _ (by rw [D.first]; simp; omega), D.first]; rfl
+        rw [hr]
         by_cases q1 : s = 97
         · simp only [if_pos q1]
           by_cases q2 : b ≠ none ∨ d.getD c < c
           · rw [if_pos q2, if_pos q2]; exact none'
-          · rw [if_neg q2, if_neg q2]; exact .inr ⟨_, rfl, rfl, B.first, rfl, cn (fun w => q2 (.inr w)), rfl, l1⟩
+          rw [if_neg q2, if_neg q2]
+          cases bk
+          · simp only [Bool.not_false, if_true]; exact .inr ⟨_, rfl, rfl, B.first, rfl, cn (fun w => q2 (.inr w)), rfl, l1⟩
+          · simp only [Bool.not_true, Bool.false_eq_true, if_false, c0, decide_eq_true_eq]
+            by_cases q3 : c = 0
+            · rw [if_pos q3, if_pos q3]; exact none'
+            · rw [if_neg q3, if_neg q3]; exact .inr ⟨_, rfl, rfl, cm q3, cn (fun w => q2 (.inr w)), rfl, rfl, by simp only; omega⟩
         simp only [if_neg q1]
         by_cases q2 : a = 0 ∨ b.getD a < a
         · rw [if_pos q2, if_pos q2]; exact none'
@@ -224,20 +241,29 @@ theorem normal_eq {x i e l} (h : Seg x i e l) : HeadIs (normalHead x i e) (norma
         · simp only [if_pos q3]
           by_cases q4 : d ≠ none
           · rw [if_pos q4, if_pos q4]; exact none'
-          · rw [if_neg q4, if_neg q4]; exact .inr ⟨_, rfl, rfl, am (fun w => q2 (.inl w)), an (fun w => q2 (.inr w)), rfl, rfl, by simp only; omega⟩
+          rw [if_neg q4, if_neg q4]
+          cases bk
+          · simp only [Bool.not_false, if_true]; exact .inr ⟨_, rfl, rfl, am (fun w => q2 (.inl w)), an (fun w => q2 (.inr w)), rfl, rfl, by simp only; omega⟩
+          · simp only [Bool.not_true, Bool.false_eq_true, if_false]; exact .inr ⟨_, rfl, rfl, D.first, rfl, an (fun w => q2 (.inr w)), rfl, l2⟩
         simp only [if_neg q3]
         by_cases q4 : ¬ s = 99 ∨ d.getD c < c
         · rw [if_pos q4, if_pos q4]; exact none'
-        · rw [if_neg q4, if_neg q4]; exact .inr ⟨_, rfl, rfl, am (fun w => q2 (.inl w)), an (fun w => q2 (.inr w)), cn (fun w => q4 (.inr w)), rfl, by simp only; omega⟩
+        rw [if_neg q4, if_neg q4]
+        cases bk
+        · simp only [Bool.not_false, if_true]; exact .inr ⟨_, rfl, rfl, am (fun w => q2 (.inl w)), an (fun w => q2 (.inr w)), cn (fun w => q4 (.inr w)), rfl, by simp only; omega⟩
+        · simp only [Bool.not_true, Bool.false_eq_true, if_false, c0, decide_eq_true_eq]
+          by_cases q5 : c = 0
+          · rw [if_pos q5, if_pos q5]; exact none'
+          · rw [if_neg q5, if_neg q5]; exact .inr ⟨_, rfl, rfl, cm q5, cn (fun w => q4 (.inr w)), an (fun w => q2 (.inr w)), rfl, by simp only; omega⟩
       · have z1 : ¬ z.toUInt64 = 10 := fun r => z0 ((u64_eq z 10).1 r)
         rw [if_pos (by simp [k2, z1])]
         split
         · next w => simp at w; exact absurd w.2.2.1 z0
         · exact none'
-theorem head_eq {x i e l} (h : Seg x i e l) (h0 : 0 < i.toNat) (u : Bool) {k : UInt64} (hk : (k == 1) = u) : HeadIs (head x k i e) (pieceLine u l) := by
+theorem head_eq {x i e l} (h : Seg x i e l) (h0 : 0 < i.toNat) (u : Bool) {k : UInt64} (hk : (k == 1) = u) {rv : UInt64} {bk : Bool} (hr : (rv == 1) = bk) (hr0 : (rv == 0) = !bk) : HeadIs (head x k i e rv) (pieceLine u bk l) := by
   rw [head, pieceLine, hk]; cases u
-  · exact normal_eq h
-  · exact unified_eq h h0
+  · exact normal_eq h hr0
+  · exact unified_eq h h0 hr
 /-! ## The run -/
 theorem row_eq {x p e P} (h : Seg x p e P) (hP : P ≠ []) (h0 : 0 < p.toNat) :
     ∃ l P', Seg x p (row x p e).z l ∧ Seg x (row x p e).j e P' ∧ joined (cuts P) = l :: joined (cuts P') ∧ l.length + P'.length ≤ P.length ∧ P'.length < P.length ∧ p.toNat < (row x p e).j.toNat := by
@@ -270,10 +296,16 @@ theorem after_len (t : List UInt8) : ∀ l r, after t l = some r → r.length �
   | cons c t ih => intro l r h; cases l with
     | nil => cases h
     | cons d l => rw [after] at h; split at h; have := ih l r h; simp; omega; cases h
-theorem sign_eq {x i e l} (h : Seg x i e l) (h0 : 0 < i.toNat) (u : Bool) {k : UInt64} (hk : (k == 1) = u) :
-    (signed u l = none ∧ ((sign x k i e).r = 0 ∨ (sign x k i e).t ≠ 43 ∧ (sign x k i e).t ≠ 45 ∧ (sign x k i e).t ≠ 32)) ∨
-      ∃ c b, signed u l = some (c, b) ∧ (sign x k i e).t = c.toUInt64 ∧ (sign x k i e).r ≠ 0 ∧ Seg x (sign x k i e).r e b ∧ (c = 32 ∨ c = 43 ∨ c = 45) ∧ b.length ≤ l.length := by
+theorem sign_eq {x i e l} (h : Seg x i e l) (h0 : 0 < i.toNat) (u : Bool) {k : UInt64} (hk : (k == 1) = u) {rv : UInt64} {bk : Bool} (hr : (rv == 1) = bk) :
+    (signed u bk l = none ∧ ((sign x k i e rv).r = 0 ∨ (sign x k i e rv).t ≠ 43 ∧ (sign x k i e rv).t ≠ 45 ∧ (sign x k i e rv).t ≠ 32)) ∨
+      ∃ c b, signed u bk l = some (c, b) ∧ (sign x k i e rv).t = c.toUInt64 ∧ (sign x k i e rv).r ≠ 0 ∧ Seg x (sign x k i e rv).r e b ∧ (c = 32 ∨ c = 43 ∨ c = 45) ∧ b.length ≤ l.length := by
   have nz : ∀ j : UInt64, 0 < j.toNat → j ≠ 0 := fun j h q => by subst q; simp at h
+  have fl : ∀ c : UInt8, flipped c.toUInt64 rv = (turned bk c).toUInt64 := fun c => by
+    have e : ∀ v : UInt8, (c.toUInt64 == v.toUInt64) = decide (c = v) := fun v => by rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq]; exact u64_eq c v
+    rw [flipped, turned, hr, show (43 : UInt64) = (43 : UInt8).toUInt64 from rfl, show (45 : UInt64) = (45 : UInt8).toUInt64 from rfl, e, e]
+    cases bk <;> by_cases a : c = 43 <;> by_cases b : c = 45 <;> simp [a, b]
+  have tm : ∀ c : UInt8, c = 32 ∨ c = 43 ∨ c = 45 → turned bk c = 32 ∨ turned bk c = 43 ∨ turned bk c = 45 := by
+    rintro c (rfl | rfl | rfl) <;> cases bk <;> decide
   rw [sign, signed.eq_def, hk]
   cases u with
   | true =>
@@ -285,8 +317,10 @@ theorem sign_eq {x i e l} (h : Seg x i e l) (h0 : 0 < i.toNat) (u : Bool) {k : U
       rw [if_pos g1]
       simp only
       by_cases q : c = 32 ∨ c = 43 ∨ c = 45
-      · rw [if_pos q]; exact .inr ⟨c, l, rfl, g2, nz _ (by omega), g3, q, by simp⟩
-      · rw [if_neg q, g2]
+      · rw [if_pos q]; exact .inr ⟨turned bk c, l, rfl, by rw [g2]; exact fl c, nz _ (by omega), g3, tm c q, by simp⟩
+      · have same : turned bk c = c := by
+          rw [turned, if_neg (fun h => q (.inr (.inl h.2))), if_neg (fun h => q (.inr (.inr h.2)))]
+        rw [if_neg q, g2, fl, same]
         refine .inl ⟨rfl, .inr ⟨fun r => ?_, fun r => ?_, fun r => ?_⟩⟩
         · exact q (.inr (.inl ((u64_eq c 43).1 r)))
         · exact q (.inr (.inr ((u64_eq c 45).1 r)))
@@ -295,10 +329,10 @@ theorem sign_eq {x i e l} (h : Seg x i e l) (h0 : 0 < i.toNat) (u : Bool) {k : U
     simp only [Bool.false_eq_true, if_false]
     rw [show text "< " = unpack 8 0x203c by decide, show text "> " = unpack 8 0x203e by decide]
     rcases begins_eq 8 h h0 (s := 0x203c) with ⟨r, a1, a2, a3⟩ | ⟨a1, a2⟩
-    · rw [a1, if_pos (by simpa using nz _ a3)]; exact .inr ⟨45, r, rfl, rfl, nz _ a3, a2, .inr (.inr rfl), after_len _ _ _ a1⟩
+    · rw [a1, if_pos (by simpa using nz _ a3)]; exact .inr ⟨turned bk 45, r, rfl, fl 45, nz _ a3, a2, tm 45 (.inr (.inr rfl)), after_len _ _ _ a1⟩
     · rw [a1, a2]
       rcases begins_eq 8 h h0 (s := 0x203e) with ⟨r, b1, b2, b3⟩ | ⟨b1, b2⟩
-      · rw [b1]; exact .inr ⟨43, r, rfl, rfl, nz _ b3, b2, .inr (.inl rfl), after_len _ _ _ b1⟩
+      · rw [b1]; exact .inr ⟨turned bk 43, r, rfl, fl 43, nz _ b3, b2, tm 43 (.inr (.inl rfl)), after_len _ _ _ b1⟩
       · rw [b1]; exact .inl ⟨rfl, .inl b2⟩
 theorem pass_eq (n : Nat) : ∀ {x : List UInt8} {f d k : UInt64} {F : List UInt8}, Seg x f d F → 0 < f.toNat → F.length < n →
     ((cuts F).length < k.toNat ∧ pass n x f d k = 0) ∨ (k.toNat ≤ (cuts F).length ∧ 0 < (pass n x f d k).toNat ∧ Seg x f (pass n x f d k) ((cuts F).take k.toNat).flatten ∧ ∃ F', Seg x (pass n x f d k) d F' ∧ cuts F' = (cuts F).drop k.toNat ∧ F'.length ≤ F.length) := by

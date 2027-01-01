@@ -76,27 +76,27 @@ theorem pl_block {fr : List UInt8} (c : UInt8) (r) (h : fr = c :: r) (hc : c ≠
     refine ⟨by rw [pl_shown h1 (hd l List.mem_cons_self) this.2, this.1]; rfl, ?_⟩
     rw [Clean, shown_head c r h]; simpa using hc
 /-! ### Going through a piece -/
-theorem step_gone {u : Bool} {l' l : Line} (hs : signed u l' = some (45, l)) (l0 : l ≠ []) (T F : List Line) (i g c : Nat) (S : Bool) (o : List UInt8) : applied u false (l' :: T) (l :: F) i (g + 1) c S o = applied u false T F (i + 1) g c S o := by
+theorem step_gone {u : Bool} {l' l : Line} (hs : signed u false l' = some (45, l)) (l0 : l ≠ []) (T F : List Line) (i g c : Nat) (S : Bool) (o : List UInt8) : applied u false false (l' :: T) (l :: F) i (g + 1) c S o = applied u false false T F (i + 1) g c S o := by
   rw [applied, if_neg (by simp), if_neg (by simp), hs]
-  show (if l = [] then _ else if (45 : UInt8) = 43 then _ else if g + 1 = 0 ∨ (45 : UInt8) = 32 ∧ c = 0 then _ else if (l :: F).head?.map (asRead false) ≠ some (asRead false l) ∨ (45 : UInt8) = 32 ∧ Open o then _ else _ : UInt8 × List UInt8) = _
+  show (if l = [] then _ else if (45 : UInt8) = 43 then _ else if g + 1 = 0 ∨ (45 : UInt8) = 32 ∧ c = 0 ∨ (!u) = true ∧ false = true ∧ c ≠ 0 then _ else if (l :: F).head?.map (asRead false) ≠ some (asRead false l) ∨ (45 : UInt8) = 32 ∧ Open o then _ else _ : UInt8 × List UInt8) = _
   rw [if_neg l0, if_neg (by decide), if_neg (by simp), if_neg (by simp)]; rfl
-theorem step_come {u : Bool} {l' l : Line} (hs : signed u l' = some (43, l)) (l0 : l ≠ []) (T F : List Line) (i g c : Nat) (o : List UInt8) (hg : u = true ∨ g = 0) (ho : ¬ Open o) : applied u false (l' :: T) F i g (c + 1) false o = applied u false T F i g c false (o ++ l) := by
+theorem step_come {u : Bool} {l' l : Line} (hs : signed u false l' = some (43, l)) (l0 : l ≠ []) (T F : List Line) (i g c : Nat) (o : List UInt8) (hg : u = true ∨ g = 0) (ho : ¬ Open o) : applied u false false (l' :: T) F i g (c + 1) false o = applied u false false T F i g c false (o ++ l) := by
   rw [applied, if_neg (by simp), if_neg (by simp), hs]
-  show (if l = [] then _ else if (43 : UInt8) = 43 then if c + 1 = 0 ∨ (!u) = true ∧ g ≠ 0 then _ else if Open o then _ else _ else _ : UInt8 × List UInt8) = _
+  show (if l = [] then _ else if (43 : UInt8) = 43 then if c + 1 = 0 ∨ (!u) = true ∧ (!false) = true ∧ g ≠ 0 then _ else if Open o then _ else _ else _ : UInt8 × List UInt8) = _
   rw [if_neg l0, if_pos rfl, if_neg (by rcases hg with h | h <;> simp [h]), if_neg ho]; rfl
-theorem step_keep (l : Line) (l0 : l ≠ []) (T F : List Line) (i g c : Nat) (o : List UInt8) (ho : ¬ Open o) : applied true false ((32 :: l) :: T) (l :: F) i (g + 1) (c + 1) false o = applied true false T F (i + 1) g c false (o ++ l) := by
-  rw [applied, if_neg (by simp), if_neg (by simp), show signed true (32 :: l) = some (32, l) from rfl]
-  show (if l = [] then _ else if (32 : UInt8) = 43 then _ else if g + 1 = 0 ∨ (32 : UInt8) = 32 ∧ c + 1 = 0 then _ else if (l :: F).head?.map (asRead false) ≠ some (asRead false l) ∨ (32 : UInt8) = 32 ∧ Open o then _ else _ : UInt8 × List UInt8) = _
+theorem step_keep (l : Line) (l0 : l ≠ []) (T F : List Line) (i g c : Nat) (o : List UInt8) (ho : ¬ Open o) : applied true false false ((32 :: l) :: T) (l :: F) i (g + 1) (c + 1) false o = applied true false false T F (i + 1) g c false (o ++ l) := by
+  rw [applied, if_neg (by simp), if_neg (by simp), show signed true false (32 :: l) = some (32, l) from rfl]
+  show (if l = [] then _ else if (32 : UInt8) = 43 then _ else if g + 1 = 0 ∨ (32 : UInt8) = 32 ∧ c + 1 = 0 ∨ (!true) = true ∧ false = true ∧ c + 1 ≠ 0 then _ else if (l :: F).head?.map (asRead false) ≠ some (asRead false l) ∨ (32 : UInt8) = 32 ∧ Open o then _ else _ : UInt8 × List UInt8) = _
   rw [if_neg l0, if_neg (by decide), if_neg (by simp), if_neg (by simpa using ho)]; rfl
-theorem go_gone (u : Bool) (fr : List UInt8) (hs : ∀ l, signed u (fr ++ l) = some (45, l)) (d : List Line) : (∀ l ∈ d, Good l) → ∀ (T F : List Line) (i g c : Nat) (S : Bool) (o : List UInt8),
-    applied u false (d.map (fr ++ ·) ++ T) (d ++ F) i (g + d.length) c S o = applied u false T F (i + d.length) g c S o := by
+theorem go_gone (u : Bool) (fr : List UInt8) (hs : ∀ l, signed u false (fr ++ l) = some (45, l)) (d : List Line) : (∀ l ∈ d, Good l) → ∀ (T F : List Line) (i g c : Nat) (S : Bool) (o : List UInt8),
+    applied u false false (d.map (fr ++ ·) ++ T) (d ++ F) i (g + d.length) c S o = applied u false false T F (i + d.length) g c S o := by
   induction d with
   | nil => intro _ T F i g c S o; rfl
   | cons l d ih =>
     intro G T F i g c S o
     rw [List.map_cons, List.cons_append, List.cons_append, List.length_cons, ← Nat.add_assoc, step_gone (hs l) (G l List.mem_cons_self).1, ih (fun l h => G l (List.mem_cons_of_mem _ h)), show i + 1 + d.length = i + (d.length + 1) by omega]
-theorem go_come (u : Bool) (fr : List UInt8) (hs : ∀ l, signed u (fr ++ l) = some (43, l)) (a : List Line) : (∀ l ∈ a, Good l) → ∀ (T F N : List Line) (i g c : Nat) (o : List UInt8), (u = true ∨ g = 0) → Fits' o (a ++ N) →
-    applied u false (a.map (fr ++ ·) ++ T) F i g (c + a.length) false o = applied u false T F i g c false (o ++ a.flatten) := by
+theorem go_come (u : Bool) (fr : List UInt8) (hs : ∀ l, signed u false (fr ++ l) = some (43, l)) (a : List Line) : (∀ l ∈ a, Good l) → ∀ (T F N : List Line) (i g c : Nat) (o : List UInt8), (u = true ∨ g = 0) → Fits' o (a ++ N) →
+    applied u false false (a.map (fr ++ ·) ++ T) F i g (c + a.length) false o = applied u false false T F i g c false (o ++ a.flatten) := by
   induction a with
   | nil => intro _ T F N i g c o _ _; simp
   | cons l a ih =>
@@ -113,7 +113,7 @@ def stepLines : Step → List Line
   | .keep l _ => [32 :: l]
   | .swap d a => d.map ([45] ++ ·) ++ a.map ([43] ++ ·)
 theorem go_piece (p : List Step) : Level id p → (∀ l ∈ old p, Good l) → (∀ l ∈ new p, Good l) → ∀ (T F N : List Line) (i : Nat) (o : List UInt8), Fits' o (new p ++ N) →
-    applied true false (p.flatMap stepLines ++ T) (old p ++ F) i (old p).length (new p).length false o = applied true false T F (i + (old p).length) 0 0 false (o ++ (new p).flatten) := by
+    applied true false false (p.flatMap stepLines ++ T) (old p ++ F) i (old p).length (new p).length false o = applied true false false T F (i + (old p).length) 0 0 false (o ++ (new p).flatten) := by
   induction p with
   | nil => intro _ _ _ T F N i o _; simp [old, new]
   | cons c p ih =>
@@ -201,7 +201,7 @@ theorem unifiedRange_is (i n : Nat) : unifiedRange i n = digits (if n = 0 then i
 theorem lineRange_is (i n : Nat) : lineRange i n = digits (if n ≤ 1 then i + n else i + 1) ++ second (if n ≤ 1 then none else some (i + n)) := by
   rw [lineRange]; by_cases h : n ≤ 1 <;> simp [h, second]
 theorem unified_head {i j n m : Nat} (h1 : i + n ≤ 1099511627776) (h2 : j + m ≤ 1099511627776) :
-    unifiedLine (text "@@ -" ++ unifiedRange i n ++ text " +" ++ unifiedRange j m ++ text " @@" ++ [10]) = some ⟨i, n, m, false⟩ := by
+    unifiedLine false (text "@@ -" ++ unifiedRange i n ++ text " +" ++ unifiedRange j m ++ text " @@" ++ [10]) = some ⟨i, n, m, false⟩ := by
   have a1 : ∀ r, after (text "@@ -") (text "@@ -" ++ r) = some r := fun r => by rw [show text "@@ -" = [64, 64, 32, 45] by decide]; simp [after]
   have a2 : ∀ r, after (text " +") (text " +" ++ r) = some r := fun r => by rw [show text " +" = [32, 43] by decide]; simp [after]
   have a3 : ∀ r, after (text " @@") (text " @@" ++ r) = some r := fun r => by rw [show text " @@" = [32, 64, 64] by decide]; simp [after]
@@ -216,7 +216,7 @@ theorem unified_head {i j n m : Nat} (h1 : i + n ≤ 1099511627776) (h2 : j + m 
   · simp [h]
   · simp [h]
 theorem normal_head {i j n m : Nat} (h1 : i + n ≤ 1099511627776) (h2 : j + m ≤ 1099511627776) (h : n ≠ 0 ∨ m ≠ 0) :
-    normalLine (lineRange i n ++ [if n = 0 then 97 else if m = 0 then 100 else 99] ++ lineRange j m ++ [10]) = some ⟨i, n, m, decide (n ≠ 0 ∧ m ≠ 0)⟩ := by
+    normalLine false (lineRange i n ++ [if n = 0 then 97 else if m = 0 then 100 else 99] ++ lineRange j m ++ [10]) = some ⟨i, n, m, decide (n ≠ 0 ∧ m ≠ 0)⟩ := by
   rw [normalLine, List.append_assoc, List.append_assoc, lineRange_is i, lineRange_is j,
     read_range (by split <;> omega) (by intro c h; split at h <;> simp at h; omega) (by intro c h; simp at h; subst h; split <;> (try split) <;> decide)]
   simp only [List.cons_append, List.nil_append]
@@ -254,7 +254,7 @@ theorem range_nl (i n : Nat) : 10 ∉ lineRange i n ∧ 10 ∉ unifiedRange i n 
   · rw [lineRange]; split <;> (try simp) <;> (try constructor) <;> exact fun h => this _ _ h rfl
   · rw [unifiedRange]; split <;> (try simp) <;> (try constructor) <;> exact fun h => this _ _ h rfl
 theorem undo_normal (s : List Step) : ∀ (K : List Line) (i' j : Nat) (o : List UInt8), tidy s → Level id s → (∀ l ∈ old s, Good l) → (∀ l ∈ new s, Good l) → Fits' o (K ++ new s) → i' + K.length + (old s).length ≤ 1099511627776 → j + (new s).length ≤ 1099511627776 →
-    applied false false (pl (normalForm (i' + K.length) j s)) (K ++ old s) i' 0 0 false o = (0, o ++ K.flatten ++ (new s).flatten) := by
+    applied false false false (pl (normalForm (i' + K.length) j s)) (K ++ old s) i' 0 0 false o = (0, o ++ K.flatten ++ (new s).flatten) := by
   induction s with
   | nil =>
     intro K i' j o _ _ _ _ hf _ _
@@ -296,18 +296,18 @@ theorem undo_normal (s : List Step) : ∀ (K : List Line) (i' j : Nat) (o : List
       rw [sg]
       have hh : ∀ (A B C D E F G : List UInt8), A ++ B ++ C ++ [10] ++ D ++ E ++ F ++ G = (A ++ B ++ C) ++ 10 :: (D ++ (E ++ (F ++ G))) := by intros; simp
       rw [hh, pl_line (by simp only [List.mem_append, List.mem_singleton, not_or]; exact ⟨⟨(range_nl _ _).1, Ne.symm sg1⟩, (range_nl _ _).1⟩) pd.2, pd.1, pb.1, pa.1, applied, if_pos ⟨rfl, rfl⟩]
-      rw [show pieceLine false = normalLine from rfl, normal_head (by omega) (by omega) hnm]
+      rw [show pieceLine false false = normalLine false from rfl, normal_head (by omega) (by omega) hnm]
       simp only
       have e1 : i' + K.length - i' = K.length := by omega
       rw [if_neg, e1, List.drop_append_of_le_length (Nat.le_refl _), List.drop_length, List.nil_append, List.take_append_of_le_length (Nat.le_refl _), List.take_length]
       · have f1 := hf.app
-        have g1 := go_gone false (text "< ") (fun l => by rw [show text "< " = [60, 32] by decide]; simp [signed, after, show text "< " = [60, 32] by decide]) d (fun l h => ho l (.inl h))
-        have g2 := go_come false (text "> ") (fun l => by rw [show text "> " = [62, 32] by decide]; simp [signed, after, show text "< " = [60, 32] by decide, show text "> " = [62, 32] by decide]) a (fun l h => hn l (.inl h))
+        have g1 := go_gone false (text "< ") (fun l => by rw [show text "< " = [60, 32] by decide]; simp [signed, turned, after, show text "< " = [60, 32] by decide]) d (fun l h => ho l (.inl h))
+        have g2 := go_come false (text "> ") (fun l => by rw [show text "> " = [62, 32] by decide]; simp [signed, turned, after, show text "< " = [60, 32] by decide, show text "> " = [62, 32] by decide]) a (fun l h => hn l (.inl h))
         have g1' := g1 ((if d = [] ∨ a = [] then [] else [text "---\n"]) ++ (a.map (text "> " ++ ·) ++ pl (normalForm (i' + K.length + d.length) (j + a.length) s))) (old s) (i' + K.length) 0 a.length (decide (d.length ≠ 0 ∧ a.length ≠ 0)) (o ++ K.flatten)
         rw [Nat.zero_add] at g1'
         rw [g1']
-        have mid : applied false false ((if d = [] ∨ a = [] then [] else [text "---\n"]) ++ (a.map (text "> " ++ ·) ++ pl (normalForm (i' + K.length + d.length) (j + a.length) s))) (old s) (i' + K.length + d.length) 0 a.length (decide (d.length ≠ 0 ∧ a.length ≠ 0)) (o ++ K.flatten) =
-            applied false false (a.map (text "> " ++ ·) ++ pl (normalForm (i' + K.length + d.length) (j + a.length) s)) (old s) (i' + K.length + d.length) 0 a.length false (o ++ K.flatten) := by
+        have mid : applied false false false ((if d = [] ∨ a = [] then [] else [text "---\n"]) ++ (a.map (text "> " ++ ·) ++ pl (normalForm (i' + K.length + d.length) (j + a.length) s))) (old s) (i' + K.length + d.length) 0 a.length (decide (d.length ≠ 0 ∧ a.length ≠ 0)) (o ++ K.flatten) =
+            applied false false false (a.map (text "> " ++ ·) ++ pl (normalForm (i' + K.length + d.length) (j + a.length) s)) (old s) (i' + K.length + d.length) 0 a.length false (o ++ K.flatten) := by
           by_cases q : d = [] ∨ a = []
           · rw [if_pos q, show decide (d.length ≠ 0 ∧ a.length ≠ 0) = false by simp; intro h; rcases q with q | q; exact absurd q h; exact q]; rfl
           · simp only [not_or] at q
@@ -374,7 +374,7 @@ theorem unified_nl (i j n m : Nat) : 10 ∉ text "@@ -" ++ unifiedRange i n ++ t
   simp only [List.mem_append, not_or]
   exact ⟨⟨⟨⟨by decide, (range_nl _ _).2⟩, by decide⟩, (range_nl _ _).2⟩, by decide⟩
 theorem undo_unified (c n : Nat) : ∀ (s : List Step) (K : List Line) (i' j : Nat) (o : List UInt8), s.length < n → Level id s → (∀ l ∈ old s, Good l) → (∀ l ∈ new s, Good l) → Fits' o (K ++ new s) → i' + K.length + (old s).length ≤ 1099511627776 → j + (new s).length ≤ 1099511627776 →
-    applied true false (pl (unifiedForm c n (i' + K.length) j s)) (K ++ old s) i' 0 0 false o = (0, o ++ K.flatten ++ (new s).flatten) := by
+    applied true false false (pl (unifiedForm c n (i' + K.length) j s)) (K ++ old s) i' 0 0 false o = (0, o ++ K.flatten ++ (new s).flatten) := by
   induction n with
   | zero => intro s K i' j o h; omega
   | succ n ih =>
@@ -391,7 +391,7 @@ theorem undo_unified (c n : Nat) : ∀ (s : List Step) (K : List Line) (i' j : N
       rw [h]
       simp only [old_app, new_app, List.length_append, List.mem_append] at ho hn h1 h2 hf ⊢
       have pp1 := pl_piece pp (fun l h => ho l (.inr (.inl h))) (fun l h => hn l (.inr (.inl h))) (unified_clean c n (i' + K.length + t.length + (old pp).length) (j + t.length + (new pp).length) r)
-      rw [pl_line (unified_nl _ _ _ _) pp1.2, pp1.1, applied, if_pos ⟨rfl, rfl⟩, show pieceLine true = unifiedLine from rfl, unified_head (by omega) (by omega)]
+      rw [pl_line (unified_nl _ _ _ _) pp1.2, pp1.1, applied, if_pos ⟨rfl, rfl⟩, show pieceLine true false = unifiedLine false from rfl, unified_head (by omega) (by omega)]
       simp only
       have e1 : i' + K.length + t.length - i' = (K ++ old t).length := by rw [List.length_append, tl.1]; omega
       rw [if_neg, e1, ← List.append_assoc K, List.drop_append_of_le_length (Nat.le_refl _), List.drop_length, List.nil_append, List.take_append_of_le_length (Nat.le_refl _), List.take_length]
@@ -448,13 +448,13 @@ theorem ends_unified (c n : Nat) : ∀ i j s, Ends (unifiedForm c n i j s) := by
     intro i j s; rcases unifiedForm_cases c n i j s with ⟨_, h⟩ | ⟨t, pp, r, _, _, _, h⟩ <;> rw [h]
     · exact .inl rfl
     · rw [← List.singleton_append, ← List.append_assoc]; exact (Ends.line _).app ((ends_written pp).app (ih _ _ _))
-theorem sign_line {c : UInt8} {l : Line} (h : digit? c = false) : normalLine (c :: l) = none := by
+theorem sign_line {c : UInt8} {l : Line} (h : digit? c = false) : normalLine false (c :: l) = none := by
   rw [normalLine, oneOrTwo, oneNumber, List.takeWhile_cons_of_neg (by simp [h])]; rfl
-theorem digit_line {c : UInt8} {l : Line} (h : digit? c = true) : unifiedLine (c :: l) = none := by
+theorem digit_line {c : UInt8} {l : Line} (h : digit? c = true) : unifiedLine false (c :: l) = none := by
   have : c ≠ 64 := fun r => by subst r; revert h; decide
   rw [unifiedLine, show text "@@ -" = [64, 64, 32, 45] by decide, after, if_neg this]; rfl
 theorem first_normal (s : List Step) : ∀ i j, i + (old s).length ≤ 1099511627776 → j + (new s).length ≤ 1099511627776 → tidy s → Level id s → (∀ l ∈ old s, Good l) → (∀ l ∈ new s, Good l) →
-    (normalForm i j s = [] ∧ old s = new s) ∨ (normalForm i j s ≠ [] ∧ firstPiece true true (pl (normalForm i j s)) = some (false, pl (normalForm i j s))) := by
+    (normalForm i j s = [] ∧ old s = new s) ∨ (normalForm i j s ≠ [] ∧ firstPiece true true false (pl (normalForm i j s)) = some (false, pl (normalForm i j s))) := by
   induction s with
   | nil => intro i j _ _ _ _ _ _; exact .inl ⟨rfl, rfl⟩
   | cons c s ih =>
@@ -484,13 +484,13 @@ theorem first_normal (s : List Step) : ∀ i j, i + (old s).length ≤ 109951162
       refine ⟨by simp, ?_⟩
       have nh := normal_head (i := i) (j := j) (n := d.length) (m := a.length) (by omega) (by omega) (by simpa using ht.1)
       rw [firstPiece, nh]
-      have u0 : unifiedLine (lineRange i d.length ++ [if d.length = 0 then 97 else if a.length = 0 then 100 else 99] ++ lineRange j a.length ++ [10]) = none := by
+      have u0 : unifiedLine false (lineRange i d.length ++ [if d.length = 0 then 97 else if a.length = 0 then 100 else 99] ++ lineRange j a.length ++ [10]) = none := by
         rw [lineRange_is i]; simp only [List.append_assoc]
         obtain ⟨c, r, h, hc⟩ := digits_front (if d.length ≤ 1 then i + d.length else i + 1) (second (if d.length ≤ 1 then none else some (i + d.length)) ++ ([if d.length = 0 then 97 else if a.length = 0 then 100 else 99] ++ (lineRange j a.length ++ [10])))
         rw [h]; exact digit_line hc
       rw [u0, if_neg (by simp), if_pos (by simp)]
 theorem first_unified (c n : Nat) (s : List Step) (i j : Nat) (h1 : i + (old s).length ≤ 1099511627776) (h2 : j + (new s).length ≤ 1099511627776) (lv : Level id s) (ho : ∀ l ∈ old s, Good l) (hn : ∀ l ∈ new s, Good l) (ne : old s ≠ new s) :
-    unifiedForm c (n + 1) i j s ≠ [] ∧ firstPiece true true (pl (unifiedForm c (n + 1) i j s)) = some (true, pl (unifiedForm c (n + 1) i j s)) := by
+    unifiedForm c (n + 1) i j s ≠ [] ∧ firstPiece true true false (pl (unifiedForm c (n + 1) i j s)) = some (true, pl (unifiedForm c (n + 1) i j s)) := by
   rcases unifiedForm_cases c n i j s with ⟨e, h⟩ | ⟨t, pp, r, e, ts, rl, h⟩
   · exact absurd (stays_same s lv (by have := List.takeWhile_append_dropWhile (p := Step.stays) (l := s); rw [e, List.append_nil] at this; rw [← this]; exact takeWhile_stays s)) ne
   · have tl := stays_len t ts
@@ -502,7 +502,7 @@ theorem first_unified (c n : Nat) (s : List Step) (i j : Nat) (h1 : i + (old s).
     rw [pl_line (unified_nl _ _ _ _) pp1.2, firstPiece, unified_head (by omega) (by omega), if_pos (by simp)]
 /-- **patch undoes what diff wrote.** `out` is what `diff` prints for the files `f` and `g` in the normal or the unified form (`diff_correct`); then `patch` makes `g` of `f` and `out`, with status 0. The names may not have a newline in them -/
 theorem patch_of_diff (args : List (List UInt8)) (f g out : List UInt8) (status : UInt8) (form : Form) (p q : List UInt8) (h : Does args f g out status) (ha : asked args = some (form, false, p, q)) (hform : form = .normal ∨ ∃ c, form = .unified c) (hp : 10 ∉ p) (hq : 10 ∉ q)
-    (hf : f.length ≤ 2 ^ 40) (hg : g.length ≤ 2 ^ 40) : patched true true false f out = (0, g) := by
+    (hf : f.length ≤ 2 ^ 40) (hg : g.length ≤ 2 ^ 40) : patched true true false false f out = (0, g) := by
   rw [Does, ha] at h; simp only at h
   by_cases e : f = g
   · rw [if_pos (by rw [e])] at h; rw [patched, if_pos h.1, e]
@@ -529,7 +529,7 @@ theorem patch_of_diff (args : List (List UInt8)) (f g out : List UInt8) (status 
     rcases first_normal s 0 0 (by omega) (by omega) W.clean lv G1 G2 with ⟨_, r⟩ | ⟨h1, h2⟩
     · exact absurd r ne
     · rw [if_neg h1, if_neg (last (ends_normal s 0 0) h1)]
-      change (match firstPiece true true (pl (normalForm 0 0 s)) with | none => _ | some (u, t) => _) = _
+      change (match firstPiece true true false (pl (normalForm 0 0 s)) with | none => _ | some (u, t) => _) = _
       rw [h2]
       have := undo_normal s [] 0 0 [] W.clean lv G1 G2 F (by simp; omega) (by omega)
       simp only [List.length_nil, Nat.add_zero, List.nil_append, List.flatten_nil] at this
@@ -546,12 +546,12 @@ theorem patch_of_diff (args : List (List UInt8)) (f g out : List UInt8) (status 
     have e2 : Ends (text "--- " ++ p ++ text "\n+++ " ++ q ++ [10] ++ t) := (Ends.line _).app en
     have e3 : text "--- " ++ p ++ text "\n+++ " ++ q ++ [10] ++ t ≠ [] := by simp
     rw [if_neg e3, if_neg (last e2 e3)]
-    change (match firstPiece true true (pl _) with | none => _ | some (u, t) => _) = _
+    change (match firstPiece true true false (pl _) with | none => _ | some (u, t) => _) = _
     rw [e1, pl_line (by simp [hp]) (by simp [Clean]), pl_line (by simp [hq]) cl]
-    have skip : ∀ (c : UInt8) (l : Line) (T), c = 45 ∨ c = 43 → firstPiece true true ((c :: l) :: T) = firstPiece true true T := fun c l T hc => by
+    have skip : ∀ (c : UInt8) (l : Line) (T), c = 45 ∨ c = 43 → firstPiece true true false ((c :: l) :: T) = firstPiece true true false T := fun c l T hc => by
       have d0 : digit? c = false := by rcases hc with rfl | rfl <;> decide
       have a0 : c ≠ 64 ∧ c ≠ 60 ∧ c ≠ 62 := by rcases hc with rfl | rfl <;> decide
-      have u0 : unifiedLine (c :: l) = none := by rw [unifiedLine, show text "@@ -" = [64, 64, 32, 45] by decide, after, if_neg a0.1]; rfl
+      have u0 : unifiedLine false (c :: l) = none := by rw [unifiedLine, show text "@@ -" = [64, 64, 32, 45] by decide, after, if_neg a0.1]; rfl
       rw [firstPiece, u0, sign_line d0, if_neg (by simp), if_neg (by simp), if_neg (by simp [a0])]
     rw [List.cons_append, skip _ _ _ (.inl rfl), List.cons_append, skip _ _ _ (.inr rfl), h2]
     simp only [List.length_nil, Nat.add_zero, List.nil_append, List.flatten_nil] at un
