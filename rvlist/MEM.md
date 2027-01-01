@@ -31,15 +31,17 @@ conclusion - that a test like this exists to avoid causing, not catch.
 - **Misaligned `lr.w`/`amoswap.w`** (which do require alignment): `mcause=4` (load address
   misaligned) for both - a real fault, as the manual requires for AMO/LR/SC. Note it came back as
   `4` (load-misaligned) rather than `6` (store/AMO-misaligned) for `amoswap.w` too: plausible
-  (an AMO does a load then a store; QEMU is free to pick one cause), but exactly the kind of
-  one-bit detail worth checking against the Sail reference simulator once it is built (§ see
-  `STATUS.md`) rather than assumed settled by one TCG run.
+  (an AMO does a load then a store; QEMU is free to pick one cause). Checked against Sail
+  (`SAIL.md`): Sail gives `mcause=5` (access fault) for the same misaligned `lr.w`, not `4` - both
+  legal (Sail's own config sets every region's AMO misalignment to `AccessFault` explicitly, where
+  the manual permits either code), so this is the two simulators making opposite legal choices,
+  not a finding.
 - **Misaligned `sc.w`, with no matching `lr.w` reservation** (`misalign_scw+2`): **`mcause=8` -
-  no fault.** Architecturally, `sc.w` at a misaligned address should raise a misaligned-store
-  exception regardless of the reservation, the same as `lr.w` does. QEMU instead appears to check
-  the (absent) reservation first and return a failure in `rd` without ever checking alignment -
-  **a candidate QEMU-vs-spec divergence, to confirm against the Sail simulator**, not yet checked
-  here for lack of a runnable reference (see `STATUS.md`).
+  no fault.** QEMU checks the (absent) reservation before it checks alignment, and fails the `sc`
+  there, without ever raising either exception code the manual allows for misaligned AMO/LR/SC.
+  Confirmed against the Sail reference simulator (`SAIL.md`): Sail gives `mcause=7` (access fault,
+  one of the two legal codes) for the identical probe. Nothing is stored either way, so this is
+  **QEMU is laxer, no more** - not a hole in the box.
 
 ## This also answers part (b)'s own question
 
