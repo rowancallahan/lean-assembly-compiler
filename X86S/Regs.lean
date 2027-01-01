@@ -348,7 +348,7 @@ def __monomorphize_reads : Bool := false
 /-- Type quantifiers: n : Nat, n > 0 -/
 def mem_read_event {n : _} (acc : x86_mem_acc) (addr : (BitVec 64)) : SailM (BitVec n) := do
   let nbytes := (Int.tdiv n 8)
-  assert ((nbytes >b 0) && ((8 *i nbytes) == n)) "memory accesses are whole bytes"
+  sail_assert ((nbytes >b 0) && ((8 *i nbytes) == n)) "memory accesses are whole bytes"
   let req : (Mem_request nbytes 0 64 Unit x86_mem_acc) :=
     { access_kind := acc
       address := addr
@@ -359,7 +359,7 @@ def mem_read_event {n : _} (acc : x86_mem_acc) (addr : (BitVec 64)) : SailM (Bit
   | .Ok (bytes, _) => (pure (from_bytes_le (n := (Int.ediv n 8)) bytes))
   | .Err () =>
     (do
-      assert false "memory read aborted"
+      sail_assert false "memory read aborted"
       throw Error.Exit)
 
 def ptc_choose (_ : Unit) : SailM Bool := do
@@ -499,7 +499,7 @@ def __monomorphize_writes : Bool := false
 /-- Type quantifiers: n : Nat, n > 0 -/
 def mem_write_event {n : _} (acc : x86_mem_acc) (addr : (BitVec 64)) (data : (BitVec n)) : SailM Unit := do
   let nbytes := (Int.tdiv n 8)
-  assert ((nbytes >b 0) && ((8 *i nbytes) == n)) "memory accesses are whole bytes"
+  sail_assert ((nbytes >b 0) && ((8 *i nbytes) == n)) "memory accesses are whole bytes"
   let req : (Mem_request nbytes 0 64 Unit x86_mem_acc) :=
     { access_kind := acc
       address := addr
@@ -508,7 +508,7 @@ def mem_write_event {n : _} (acc : x86_mem_acc) (addr : (BitVec 64)) (data : (Bi
       num_tag := 0 }
   match (← (sail_mem_write req (to_bytes_le (n := nbytes) data) #v[])) with
   | .Ok _ => (pure ())
-  | .Err () => assert false "memory write aborted"
+  | .Err () => sail_assert false "memory write aborted"
 
 /-- Type quantifiers: n : Nat, n > 0 -/
 def phys_write_acc {n : _} (acc : x86_mem_acc) (addr : (BitVec 64)) (data : (BitVec n)) : SailM Unit := do
@@ -834,7 +834,7 @@ def split_access_piece (addr : (BitVec 64)) (remaining : Int) : Int :=
 def read_mem_split {n : _} (addr : (BitVec 64)) (access : PTAccess) : SailM (BitVec n) := do
   let acc ← do (linear_acc access)
   let nbytes := (Int.tdiv n 8)
-  assert ((nbytes >b 0) && ((8 *i nbytes) == n)) "memory accesses are whole bytes"
+  sail_assert ((nbytes >b 0) && ((8 *i nbytes) == n)) "memory accesses are whole bytes"
   let bytes : (Vector (BitVec 8) nbytes) := (vectorInit 0x00#8)
   let off : Int := 0
   let (bytes, off) ← (( do
@@ -859,7 +859,7 @@ def read_mem_split {n : _} (addr : (BitVec 64)) (access : PTAccess) : SailM (Bit
             let bytes := loop_vars_1
             loop_vars_1 ← do
               let k : Int := (off +i i)
-              assert ((0 ≤b k) && (k <b nbytes)) "mem.sail:174.32-174.33"
+              sail_assert ((0 ≤b k) && (k <b nbytes)) "mem.sail:174.32-174.33"
               (pure (vectorUpdate bytes k (Sail.BitVec.extractLsb v ((8 *i i) +i 7) (8 *i i))))
           (pure loop_vars_1) ) : SailM (Vector (BitVec 8) nbytes) )
         let off : Int := (off +i size)
@@ -1012,7 +1012,7 @@ def seg_linear_write (m : MemRef) (access_size : Int) : SailM (BitVec 64) := do
 def write_mem_split {n : _} (addr : (BitVec 64)) (data : (BitVec n)) : SailM Unit := do
   let acc ← do (acc_data ())
   let nbytes := (Int.tdiv n 8)
-  assert ((nbytes >b 0) && ((8 *i nbytes) == n)) "memory accesses are whole bytes"
+  sail_assert ((nbytes >b 0) && ((8 *i nbytes) == n)) "memory accesses are whole bytes"
   let bytes : (Vector (BitVec 8) nbytes) := (to_bytes_le (n := nbytes) data)
   let off : Int := 0
   let off ← (( do
@@ -1031,7 +1031,7 @@ def write_mem_split {n : _} (addr : (BitVec 64)) (data : (BitVec n)) : SailM Uni
             let v := loop_vars_1
             loop_vars_1 ← do
               let k : Int := (off +i i)
-              assert ((0 ≤b k) && (k <b nbytes)) "mem.sail:196.32-196.33"
+              sail_assert ((0 ≤b k) && (k <b nbytes)) "mem.sail:196.32-196.33"
               (pure (Sail.BitVec.updateSubrange v ((8 *i i) +i 7) (8 *i i)
                   (GetElem?.getElem! bytes k)))
           (pure loop_vars_1) ) : SailM (BitVec 64) )

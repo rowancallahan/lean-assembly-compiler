@@ -712,7 +712,7 @@ def exec_shld {os : _} (d : (BitVec os)) (s : (BitVec os)) (count_raw : (BitVec 
   let clamped_bv : (BitVec 7) := (min_u (to_bits (l := 7) count) (to_bits (l := 7) os))
   let clamped : Nat := (BitVec.toNatInt clamped_bv)
   let cf_count := (clamped +i (BitVec.toNatInt (is_zero count_bv)))
-  assert ((cf_count ≥b 1) && (cf_count ≤b os)) "insn_baseline.sail:477.39-477.40"
+  sail_assert ((cf_count ≥b 1) && (cf_count ≤b os)) "insn_baseline.sail:477.39-477.40"
   let wide := (d +++ s)
   let shifted := (shiftl wide clamped)
   let r := (Sail.BitVec.extractLsb shifted ((os *i 2) -i 1) os)
@@ -754,7 +754,7 @@ def exec_shrd {os : _} (d : (BitVec os)) (s : (BitVec os)) (count_raw : (BitVec 
   let clamped_bv : (BitVec 7) := (min_u (to_bits (l := 7) count) (to_bits (l := 7) os))
   let clamped : Nat := (BitVec.toNatInt clamped_bv)
   let cf_count := (clamped +i (BitVec.toNatInt (is_zero count_bv)))
-  assert ((cf_count ≥b 1) && (cf_count ≤b 64)) "insn_baseline.sail:535.39-535.40"
+  sail_assert ((cf_count ≥b 1) && (cf_count ≤b 64)) "insn_baseline.sail:535.39-535.40"
   let wide := (s +++ d)
   let shifted := (shiftr wide clamped)
   let r := (Sail.BitVec.extractLsb shifted (os -i 1) 0)
@@ -805,7 +805,7 @@ def bt_adjust {os : _} (pfx : Prefixes) (rm : RM) (bit_idx : (BitVec os)) : Sail
         | 32 => (pure (zero_extend (m := 64) (Sail.BitVec.extractLsb sum 31 0)))
         | _ => (pure sum) ) : SailM qword )
       let bit_num : Nat := (BitVec.toNatInt (get_slice_int 6 bit_num_int 0))
-      assert (bit_num <b os) "insn_baseline.sail:608.25-608.26"
+      sail_assert (bit_num <b os) "insn_baseline.sail:608.25-608.26"
       (pure ((RM_mem
           { seg := m.seg
             addr := new_addr }), bit_num)))
@@ -2672,7 +2672,7 @@ def dispatch_2byte_gpr (op : Nat) (pfx : Prefixes) : SailM Unit := do
                                                         else (read_rmw (os := os) dest)
                                                       let bit_num : Nat :=
                                                         (Int.tmod (BitVec.toNatInt imm) os)
-                                                      assert (bit_num <b os) "insn_baseline.sail:2362.25-2362.26"
+                                                      sail_assert (bit_num <b os) "insn_baseline.sail:2362.25-2362.26"
                                                       writeReg CF (BitVec.access x bit_num)
                                                       match reg_field with
                                                       | 4 => (pure ())

@@ -1533,7 +1533,7 @@ def exec_iret (os : Nat) : SailM Unit := do
   if (((← readReg cur_mode) == Virtual8086Mode) : Bool)
   then
     (do
-      assert ((os == 16) || (os == 32)) "insn_dispatch.sail:1000.30-1000.31"
+      sail_assert ((os == 16) || (os == 32)) "insn_dispatch.sail:1000.30-1000.31"
       (iret_in_vm86 os))
   else
     (do
@@ -1990,7 +1990,7 @@ def decode_execute (_ : Unit) : SailM Unit := do
                                       | .RM_mem m =>
                                         (do
                                           let os ← do (opsize pfx)
-                                          assert (os ≤b 32) "insn_dispatch.sail:1386.31-1386.32"
+                                          sail_assert (os ≤b 32) "insn_dispatch.sail:1386.31-1386.32"
                                           let reg := (modrm_reg modrm pfx)
                                           let index ← do (read_gpr_ref (os := os) reg)
                                           let upper ← do
@@ -2295,7 +2295,7 @@ def decode_execute (_ : Unit) : SailM Unit := do
                                           if ((reg_field >b 5) : Bool)
                                           then (raise_UD ())
                                           else (pure ())
-                                          assert (reg_field ≤b 5) "insn_dispatch.sail:1648.29-1648.30"
+                                          sail_assert (reg_field ≤b 5) "insn_dispatch.sail:1648.29-1648.30"
                                           let seg : segreg_idx := reg_field
                                           match dest with
                                           | .RM_reg r =>
@@ -2320,7 +2320,7 @@ def decode_execute (_ : Unit) : SailM Unit := do
                                           if ((reg_field >b 5) : Bool)
                                           then (raise_UD ())
                                           else (pure ())
-                                          assert (reg_field ≤b 5) "insn_dispatch.sail:1673.29-1673.30"
+                                          sail_assert (reg_field ≤b 5) "insn_dispatch.sail:1673.29-1673.30"
                                           let seg : segreg_idx := reg_field
                                           if ((seg == CS) : Bool)
                                           then (raise_UD ())
@@ -2413,7 +2413,7 @@ def decode_execute (_ : Unit) : SailM Unit := do
                                                   then (raise_UD ())
                                                   else (pure ())
                                                   let os ← do (opsize pfx)
-                                                  assert (os ≤b 32) "insn_dispatch.sail:1748.23-1748.24"
+                                                  sail_assert (os ≤b 32) "insn_dispatch.sail:1748.23-1748.24"
                                                   let offset ← (( do
                                                     (pure (zero_extend (m := 64)
                                                         (← (fetch
@@ -3086,7 +3086,7 @@ def decode_execute (_ : Unit) : SailM Unit := do
                                                                         SailM byte )
                                                                       let divisor :=
                                                                         (BitVec.toNatInt imm)
-                                                                      assert (divisor >b 0) "insn_dispatch.sail:2221.26-2221.27"
+                                                                      sail_assert (divisor >b 0) "insn_dispatch.sail:2221.26-2221.27"
                                                                       (write_gpr (os := (8 +i 8))
                                                                         RAX
                                                                         ((to_bits (l := 8)

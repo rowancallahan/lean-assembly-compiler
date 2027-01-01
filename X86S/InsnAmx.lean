@@ -94,7 +94,7 @@ def amx_tile_operand (t : Nat) : SailM Nat := do
   if ((t >b 7) : Bool)
   then (raise_UD ())
   else (pure ())
-  assert (t ≤b 7) "insn_amx.sail:32.15-32.16"
+  sail_assert (t ≤b 7) "insn_amx.sail:32.15-32.16"
   (pure t)
 
 /-- Type quantifiers: t : Nat, 0 ≤ t ∧ t ≤ 7 -/
@@ -105,13 +105,13 @@ def amx_tile_valid (t : Nat) : SailM Bool := do
 /-- Type quantifiers: t : Nat, 0 ≤ t ∧ t ≤ 7 -/
 def amx_rows (t : Nat) : SailM Nat := do
   let rows ← do (pure (BitVec.toNatInt (GetElem?.getElem! (← readReg tilecfg_rows) t)))
-  assert (rows ≤b 16) "insn_amx.sail:46.19-46.20"
+  sail_assert (rows ≤b 16) "insn_amx.sail:46.19-46.20"
   (pure rows)
 
 /-- Type quantifiers: t : Nat, 0 ≤ t ∧ t ≤ 7 -/
 def amx_colsb (t : Nat) : SailM Nat := do
   let colsb ← do (pure (BitVec.toNatInt (GetElem?.getElem! (← readReg tilecfg_colsb) t)))
-  assert (colsb ≤b 64) "insn_amx.sail:53.20-53.21"
+  sail_assert (colsb ≤b 64) "insn_amx.sail:53.20-53.21"
   (pure colsb)
 
 def amx_check_xfd (_ : Unit) : SailM Unit := do
@@ -304,7 +304,7 @@ def amx_check_load_store (t : Nat) : SailM (Nat × Nat × Nat) := do
   then (raise_UD ())
   else (pure ())
   (amx_check_xfd ())
-  assert ((1 ≤b rows) && ((4 ≤b colsb) && (start ≤b 15))) "insn_amx.sail:202.45-202.46"
+  sail_assert ((1 ≤b rows) && ((4 ≤b colsb) && (start ≤b 15))) "insn_amx.sail:202.45-202.46"
   (pure (start, rows, (Int.tdiv colsb 4)))
 
 /-- Type quantifiers: t : Nat, 0 ≤ t ∧ t ≤ 7 -/
@@ -396,7 +396,7 @@ def amx_check_tmul (dst : Nat) (src1 : Nat) (src2 : Nat) : SailM (Nat × Nat × 
   else (pure ())
   (amx_check_xfd ())
   let m_rows ← do (amx_rows dst)
-  assert ((1 ≤b m_rows) && ((4 ≤b src1_colsb) && (4 ≤b dst_colsb))) "insn_amx.sail:274.55-274.56"
+  sail_assert ((1 ≤b m_rows) && ((4 ≤b src1_colsb) && (4 ≤b dst_colsb))) "insn_amx.sail:274.55-274.56"
   (pure (m_rows, (Int.tdiv src1_colsb 4), (Int.tdiv dst_colsb 4)))
 
 /-- Type quantifiers: k_ex1350429_ : Bool, k_ex1350428_ : Bool -/

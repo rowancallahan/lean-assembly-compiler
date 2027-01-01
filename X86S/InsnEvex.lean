@@ -256,7 +256,7 @@ def evex_move_packed (pfx : Prefixes) (eb : Nat) (aligned : Bool) (store : Bool)
 /-- Type quantifiers: n : Nat, List.elem n [1, 2, 4, 8, 16, 32, 64] -/
 def evex_compress_wmask (pfx : Prefixes) (n : Nat) : SailM (Writemask n) := do
   let count ← do (popcount_mask (← (evex_kmask64 pfx)) n)
-  assert ((0 ≤b count) && (count ≤b n)) "insn_evex.sail:225.32-225.33"
+  sail_assert ((0 ≤b count) && (count ≤b n)) "insn_evex.sail:225.32-225.33"
   (pure { bits := (shiftr (ones (n := n)) (n -i count))
           zeroing := pfx.evex_z })
 

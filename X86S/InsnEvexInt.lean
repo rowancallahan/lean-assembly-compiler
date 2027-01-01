@@ -205,7 +205,7 @@ def evex_exec_shift_xmm (op : PackedShiftOp) (eb : Nat) (pfx : Prefixes) : SailM
   let count := (BitVec.toNatInt (Sail.BitVec.extractLsb count_xmm 63 0))
   let vl ← do (evex_vl pfx)
   let nm : Nat := (Int.tdiv vl eb)
-  assert ((nm == 2) || ((nm == 4) || ((nm == 8) || ((nm == 16) || (nm == 32))))) "insn_evex_int.sail:113.91-113.92"
+  sail_assert ((nm == 2) || ((nm == 4) || ((nm == 8) || ((nm == 16) || (nm == 32))))) "insn_evex_int.sail:113.91-113.92"
   (evex_write dst (← (evex_wmask pfx nm))
     (packed_uniform_shift op eb (← (read_simd (vl := vl) pfx.evex_vvvvv)) count))
 
@@ -216,7 +216,7 @@ def evex_exec_unpack (eb : Nat) (half : Nat) (pfx : Prefixes) : SailM Unit := do
   let src ← do (modrm_xrm_evex modrm pfx (← (evex_full_disp_n pfx)))
   let vl ← do (evex_vl pfx)
   let nm : Nat := (Int.tdiv vl eb)
-  assert ((nm == 8) || ((nm == 16) || ((nm == 32) || (nm == 64)))) "insn_evex_int.sail:124.82-124.83"
+  sail_assert ((nm == 8) || ((nm == 16) || ((nm == 32) || (nm == 64)))) "insn_evex_int.sail:124.82-124.83"
   (evex_write dst (← (evex_wmask pfx nm))
     (packed_unpack eb half (← (read_simd (vl := vl) pfx.evex_vvvvv))
       (← (evex_src (vl := vl) src))))
@@ -228,7 +228,7 @@ def evex_exec_unpack_bcast (eb : Nat) (half : Nat) (pfx : Prefixes) : SailM Unit
   let src ← do (modrm_xrm_evex modrm pfx (← (evex_full_disp_n pfx)))
   let vl ← do (evex_vl pfx)
   let nm : Nat := (Int.tdiv vl eb)
-  assert ((nm == 2) || ((nm == 4) || ((nm == 8) || (nm == 16)))) "insn_evex_int.sail:134.80-134.81"
+  sail_assert ((nm == 2) || ((nm == 4) || ((nm == 8) || (nm == 16)))) "insn_evex_int.sail:134.80-134.81"
   (evex_write dst (← (evex_wmask pfx nm))
     (packed_unpack eb half (← (read_simd (vl := vl) pfx.evex_vvvvv))
       (← (evex_bcast_src (vl := vl) src pfx eb))))
@@ -677,7 +677,7 @@ def dispatch_evex_int (op : Nat) (pfx : Prefixes) : SailM Unit := do
               let count : Nat := (BitVec.toNatInt imm)
               let vl ← do (evex_vl pfx)
               let nm : Nat := (Int.tdiv vl 16)
-              assert ((nm == 8) || ((nm == 16) || (nm == 32))) "insn_evex_int.sail:362.73-362.74"
+              sail_assert ((nm == 8) || ((nm == 16) || (nm == 32))) "insn_evex_int.sail:362.73-362.74"
               let shift_op ← (( do
                 match digit with
                 | 2 => (pure PS_Srl)
@@ -704,7 +704,7 @@ def dispatch_evex_int (op : Nat) (pfx : Prefixes) : SailM Unit := do
               let eb := (evex_elem pfx)
               let vl ← do (evex_vl pfx)
               let nm : Nat := (Int.tdiv vl eb)
-              assert ((nm == 2) || ((nm == 4) || ((nm == 8) || (nm == 16)))) "insn_evex_int.sail:384.82-384.83"
+              sail_assert ((nm == 2) || ((nm == 4) || ((nm == 8) || (nm == 16)))) "insn_evex_int.sail:384.82-384.83"
               let src ← do (evex_masked_src (vl := vl) rm pfx eb)
               match digit with
               | 0 =>
@@ -731,7 +731,7 @@ def dispatch_evex_int (op : Nat) (pfx : Prefixes) : SailM Unit := do
               let count : Nat := (BitVec.toNatInt imm)
               let vl ← do (evex_vl pfx)
               let nm : Nat := (Int.tdiv vl 64)
-              assert ((nm == 2) || ((nm == 4) || (nm == 8))) "insn_evex_int.sail:409.70-409.71"
+              sail_assert ((nm == 2) || ((nm == 4) || (nm == 8))) "insn_evex_int.sail:409.70-409.71"
               let src ← do (evex_masked_src (vl := vl) rm pfx 64)
               match digit with
               | 2 =>

@@ -166,75 +166,75 @@ def packed_unary_elem (op : PackedUnaryOp) (a : (BitVec k_eb)) : SailM (BitVec k
   | .PU_FRcp => (fp_rcp a)
   | .PU_CvtDQ2PS =>
     (do
-      assert ((Sail.BitVec.length a) == 32) "insn_simd.sail:48.37-48.38"
+      sail_assert ((Sail.BitVec.length a) == 32) "insn_simd.sail:48.37-48.38"
       (__int32_to_f32 a))
   | .PU_CvtPS2DQ =>
     (do
-      assert ((Sail.BitVec.length a) == 32) "insn_simd.sail:49.37-49.38"
+      sail_assert ((Sail.BitVec.length a) == 32) "insn_simd.sail:49.37-49.38"
       (__f32_to_int32 a))
   | .PU_CvtTPS2DQ =>
     (do
-      assert ((Sail.BitVec.length a) == 32) "insn_simd.sail:50.37-50.38"
+      sail_assert ((Sail.BitVec.length a) == 32) "insn_simd.sail:50.37-50.38"
       (__f32_to_int32_trunc a))
   | .PU_CvtPS2UDQ =>
     (do
-      assert ((Sail.BitVec.length a) == 32) "insn_simd.sail:51.37-51.38"
+      sail_assert ((Sail.BitVec.length a) == 32) "insn_simd.sail:51.37-51.38"
       (__f32_to_uint32 a))
   | .PU_CvtTPS2UDQ =>
     (do
-      assert ((Sail.BitVec.length a) == 32) "insn_simd.sail:52.37-52.38"
+      sail_assert ((Sail.BitVec.length a) == 32) "insn_simd.sail:52.37-52.38"
       (__f32_to_uint32_trunc a))
   | .PU_CvtUDQ2PS =>
     (do
-      assert ((Sail.BitVec.length a) == 32) "insn_simd.sail:53.37-53.38"
+      sail_assert ((Sail.BitVec.length a) == 32) "insn_simd.sail:53.37-53.38"
       (__uint32_to_f32 a))
   | .PU_CvtPD2QQ =>
     (do
-      assert ((Sail.BitVec.length a) == 64) "insn_simd.sail:54.37-54.38"
+      sail_assert ((Sail.BitVec.length a) == 64) "insn_simd.sail:54.37-54.38"
       (__f64_to_int64 a))
   | .PU_CvtTPD2QQ =>
     (do
-      assert ((Sail.BitVec.length a) == 64) "insn_simd.sail:55.37-55.38"
+      sail_assert ((Sail.BitVec.length a) == 64) "insn_simd.sail:55.37-55.38"
       (__f64_to_int64_trunc a))
   | .PU_CvtPD2UQQ =>
     (do
-      assert ((Sail.BitVec.length a) == 64) "insn_simd.sail:56.37-56.38"
+      sail_assert ((Sail.BitVec.length a) == 64) "insn_simd.sail:56.37-56.38"
       (__f64_to_uint64 a))
   | .PU_CvtTPD2UQQ =>
     (do
-      assert ((Sail.BitVec.length a) == 64) "insn_simd.sail:57.37-57.38"
+      sail_assert ((Sail.BitVec.length a) == 64) "insn_simd.sail:57.37-57.38"
       (__f64_to_uint64_trunc a))
   | .PU_CvtQQ2PD =>
     (do
-      assert ((Sail.BitVec.length a) == 64) "insn_simd.sail:58.37-58.38"
+      sail_assert ((Sail.BitVec.length a) == 64) "insn_simd.sail:58.37-58.38"
       (__int64_to_f64 a))
   | .PU_CvtUQQ2PD =>
     (do
-      assert ((Sail.BitVec.length a) == 64) "insn_simd.sail:59.37-59.38"
+      sail_assert ((Sail.BitVec.length a) == 64) "insn_simd.sail:59.37-59.38"
       (__uint64_to_f64 a))
   | .PU_CvtPH2W =>
     (do
-      assert ((Sail.BitVec.length a) == 16) "insn_simd.sail:60.36-60.37"
+      sail_assert ((Sail.BitVec.length a) == 16) "insn_simd.sail:60.36-60.37"
       (__f16_to_int16 a))
   | .PU_CvtPH2UW =>
     (do
-      assert ((Sail.BitVec.length a) == 16) "insn_simd.sail:61.36-61.37"
+      sail_assert ((Sail.BitVec.length a) == 16) "insn_simd.sail:61.36-61.37"
       (__f16_to_uint16 a))
   | .PU_CvtTPH2W =>
     (do
-      assert ((Sail.BitVec.length a) == 16) "insn_simd.sail:62.36-62.37"
+      sail_assert ((Sail.BitVec.length a) == 16) "insn_simd.sail:62.36-62.37"
       (__f16_to_int16_trunc a))
   | .PU_CvtTPH2UW =>
     (do
-      assert ((Sail.BitVec.length a) == 16) "insn_simd.sail:63.36-63.37"
+      sail_assert ((Sail.BitVec.length a) == 16) "insn_simd.sail:63.36-63.37"
       (__f16_to_uint16_trunc a))
   | .PU_CvtW2PH =>
     (do
-      assert ((Sail.BitVec.length a) == 16) "insn_simd.sail:64.36-64.37"
+      sail_assert ((Sail.BitVec.length a) == 16) "insn_simd.sail:64.36-64.37"
       (__int16_to_f16 a))
   | .PU_CvtUW2PH =>
     (do
-      assert ((Sail.BitVec.length a) == 16) "insn_simd.sail:65.36-65.37"
+      sail_assert ((Sail.BitVec.length a) == 16) "insn_simd.sail:65.36-65.37"
       (__uint16_to_f16 a))
   | .PU_FPGetexp => (fp_getexp a)
   | .PU_FPRcp14 => (fp_rcp14 a)
@@ -379,7 +379,7 @@ def pmaddwd_pair (a : (BitVec 16)) (b : (BitVec 16)) (c : (BitVec 16)) (d : (Bit
 
 /-- Type quantifiers: k_eb : Nat, k_eb ≥ 0 -/
 def horiz_in_base (a : (BitVec k_eb)) : SailM (BitVec k_eb) := do
-  assert false "packed_elem_op_base: horizontal op"
+  sail_assert false "packed_elem_op_base: horizontal op"
   throw Error.Exit
 
 /-- Type quantifiers: eb : Nat, k_n : Nat, List.elem k_n [8, 16, 32, 64, 128], List.elem eb
@@ -399,39 +399,39 @@ def packed_elem_op_base (op : PackedBinOp) (a : (BitVec k_eb)) (b : (BitVec k_eb
   | .PB_Sub => (pure (a - b))
   | .PB_SatAddS =>
     (do
-      assert ((Sail.BitVec.length b) ≤b 64) "insn_simd.sail:139.35-139.36"
+      sail_assert ((Sail.BitVec.length b) ≤b 64) "insn_simd.sail:139.35-139.36"
       (pure (sat_add_s a b)))
   | .PB_SatSubS =>
     (do
-      assert ((Sail.BitVec.length b) ≤b 64) "insn_simd.sail:140.35-140.36"
+      sail_assert ((Sail.BitVec.length b) ≤b 64) "insn_simd.sail:140.35-140.36"
       (pure (sat_sub_s a b)))
   | .PB_SatAddU =>
     (do
-      assert ((Sail.BitVec.length b) ≤b 64) "insn_simd.sail:141.35-141.36"
+      sail_assert ((Sail.BitVec.length b) ≤b 64) "insn_simd.sail:141.35-141.36"
       (pure (sat_add_u a b)))
   | .PB_SatSubU =>
     (do
-      assert ((Sail.BitVec.length b) ≤b 64) "insn_simd.sail:142.35-142.36"
+      sail_assert ((Sail.BitVec.length b) ≤b 64) "insn_simd.sail:142.35-142.36"
       (pure (sat_sub_u a b)))
   | .PB_MinU =>
     (do
-      assert ((Sail.BitVec.length b) ≤b 64) "insn_simd.sail:143.35-143.36"
+      sail_assert ((Sail.BitVec.length b) ≤b 64) "insn_simd.sail:143.35-143.36"
       (pure (min_u a b)))
   | .PB_MaxU =>
     (do
-      assert ((Sail.BitVec.length b) ≤b 64) "insn_simd.sail:144.35-144.36"
+      sail_assert ((Sail.BitVec.length b) ≤b 64) "insn_simd.sail:144.35-144.36"
       (pure (max_u a b)))
   | .PB_MinS =>
     (do
-      assert ((Sail.BitVec.length b) ≤b 64) "insn_simd.sail:145.35-145.36"
+      sail_assert ((Sail.BitVec.length b) ≤b 64) "insn_simd.sail:145.35-145.36"
       (pure (min_s a b)))
   | .PB_MaxS =>
     (do
-      assert ((Sail.BitVec.length b) ≤b 64) "insn_simd.sail:146.35-146.36"
+      sail_assert ((Sail.BitVec.length b) ≤b 64) "insn_simd.sail:146.35-146.36"
       (pure (max_s a b)))
   | .PB_Avg =>
     (do
-      assert ((Sail.BitVec.length b) ≤b 64) "insn_simd.sail:147.35-147.36"
+      sail_assert ((Sail.BitVec.length b) ≤b 64) "insn_simd.sail:147.35-147.36"
       (pure (avg a b)))
   | .PB_Srl => (pure (shiftr a (packed_shift_count (Sail.BitVec.length b) b)))
   | .PB_Sra => (pure (zopz0zKzKzK a (packed_shift_count (Sail.BitVec.length b) b)))
@@ -446,55 +446,55 @@ def packed_elem_op_base (op : PackedBinOp) (a : (BitVec k_eb)) (b : (BitVec k_eb
         (Sail.BitVec.length b)))
   | .PB_MulHRS =>
     (do
-      assert ((Sail.BitVec.length b) ≤b 64) "insn_simd.sail:154.35-154.36"
+      sail_assert ((Sail.BitVec.length b) ≤b 64) "insn_simd.sail:154.35-154.36"
       (pure (mulhrs a b)))
   | .PB_Ror =>
     (do
-      assert ((Sail.BitVec.length b) ≤b 64) "insn_simd.sail:155.35-155.36"
+      sail_assert ((Sail.BitVec.length b) ≤b 64) "insn_simd.sail:155.35-155.36"
       (pure (rotr a (Int.tmod (BitVec.toNatInt b) (Sail.BitVec.length b)))))
   | .PB_Rol =>
     (do
-      assert ((Sail.BitVec.length b) ≤b 64) "insn_simd.sail:156.35-156.36"
+      sail_assert ((Sail.BitVec.length b) ≤b 64) "insn_simd.sail:156.35-156.36"
       (pure (rotl a (Int.tmod (BitVec.toNatInt b) (Sail.BitVec.length b)))))
   | .PB_CmpEq =>
     (do
-      assert ((Sail.BitVec.length b) ≤b 64) "insn_simd.sail:157.35-157.36"
+      sail_assert ((Sail.BitVec.length b) ≤b 64) "insn_simd.sail:157.35-157.36"
       (pure (cmp_eq a b)))
   | .PB_CmpGt =>
     (do
-      assert ((Sail.BitVec.length b) ≤b 64) "insn_simd.sail:158.35-158.36"
+      sail_assert ((Sail.BitVec.length b) ≤b 64) "insn_simd.sail:158.35-158.36"
       (pure (cmp_gt a b)))
   | .PB_PSign =>
     (do
-      assert ((Sail.BitVec.length b) ≤b 64) "insn_simd.sail:159.35-159.36"
+      sail_assert ((Sail.BitVec.length b) ≤b 64) "insn_simd.sail:159.35-159.36"
       (pure (psign a b)))
   | .PB_FAdd =>
     (do
-      assert ((Sail.BitVec.length b) ≤b 64) "insn_simd.sail:160.35-160.36"
+      sail_assert ((Sail.BitVec.length b) ≤b 64) "insn_simd.sail:160.35-160.36"
       (fp_add a b))
   | .PB_FSub =>
     (do
-      assert ((Sail.BitVec.length b) ≤b 64) "insn_simd.sail:161.35-161.36"
+      sail_assert ((Sail.BitVec.length b) ≤b 64) "insn_simd.sail:161.35-161.36"
       (fp_sub a b))
   | .PB_FMul =>
     (do
-      assert ((Sail.BitVec.length b) ≤b 64) "insn_simd.sail:162.35-162.36"
+      sail_assert ((Sail.BitVec.length b) ≤b 64) "insn_simd.sail:162.35-162.36"
       (fp_mul a b))
   | .PB_FDiv =>
     (do
-      assert ((Sail.BitVec.length b) ≤b 64) "insn_simd.sail:163.35-163.36"
+      sail_assert ((Sail.BitVec.length b) ≤b 64) "insn_simd.sail:163.35-163.36"
       (fp_div a b))
   | .PB_FMin =>
     (do
-      assert ((Sail.BitVec.length b) ≤b 64) "insn_simd.sail:164.35-164.36"
+      sail_assert ((Sail.BitVec.length b) ≤b 64) "insn_simd.sail:164.35-164.36"
       (fp_min a b))
   | .PB_FMax =>
     (do
-      assert ((Sail.BitVec.length b) ≤b 64) "insn_simd.sail:165.35-165.36"
+      sail_assert ((Sail.BitVec.length b) ≤b 64) "insn_simd.sail:165.35-165.36"
       (fp_max a b))
   | .PB_FPScalef =>
     (do
-      assert ((Sail.BitVec.length b) ≤b 64) "insn_simd.sail:166.35-166.36"
+      sail_assert ((Sail.BitVec.length b) ≤b 64) "insn_simd.sail:166.35-166.36"
       (fp_scalef a b))
   | .PB_And => (pure (a &&& b))
   | .PB_Or => (pure (a ||| b))
@@ -502,44 +502,44 @@ def packed_elem_op_base (op : PackedBinOp) (a : (BitVec k_eb)) (b : (BitVec k_eb
   | .PB_Andn => (pure ((Complement.complement a) &&& b))
   | .PB_Pmaddubsw =>
     (do
-      assert ((Sail.BitVec.length b) == 16) "insn_simd.sail:173.39-173.40"
+      sail_assert ((Sail.BitVec.length b) == 16) "insn_simd.sail:173.39-173.40"
       (pure (pmaddubsw_pair (Sail.BitVec.extractLsb a 7 0) (Sail.BitVec.extractLsb b 7 0)
           (Sail.BitVec.extractLsb a 15 8) (Sail.BitVec.extractLsb b 15 8))))
   | .PB_Pmaddwd =>
     (do
-      assert ((Sail.BitVec.length b) == 32) "insn_simd.sail:174.39-174.40"
+      sail_assert ((Sail.BitVec.length b) == 32) "insn_simd.sail:174.39-174.40"
       (pure (pmaddwd_pair (Sail.BitVec.extractLsb a 15 0) (Sail.BitVec.extractLsb b 15 0)
           (Sail.BitVec.extractLsb a 31 16) (Sail.BitVec.extractLsb b 31 16))))
   | .PB_Pmuludq =>
     (do
-      assert ((Sail.BitVec.length b) == 64) "insn_simd.sail:175.39-175.40"
+      sail_assert ((Sail.BitVec.length b) == 64) "insn_simd.sail:175.39-175.40"
       (pure (to_bits (l := 64)
           ((BitVec.toNatInt (Sail.BitVec.extractLsb a 31 0)) *i (BitVec.toNatInt
               (Sail.BitVec.extractLsb b 31 0))))))
   | .PB_Pmuldq =>
     (do
-      assert ((Sail.BitVec.length b) == 64) "insn_simd.sail:176.39-176.40"
+      sail_assert ((Sail.BitVec.length b) == 64) "insn_simd.sail:176.39-176.40"
       (pure (to_bits_truncate (l := (Sail.BitVec.length b))
           ((BitVec.toInt (Sail.BitVec.extractLsb a 31 0)) *i (BitVec.toInt
               (Sail.BitVec.extractLsb b 31 0))))))
   | .PB_Psadbw =>
     (do
-      assert ((Sail.BitVec.length b) == 64) "insn_simd.sail:177.39-177.40"
+      sail_assert ((Sail.BitVec.length b) == 64) "insn_simd.sail:177.39-177.40"
       (pure (psadbw a b)))
   | .PB_Pshufb =>
     (do
-      assert ((Sail.BitVec.length b) == 128) "insn_simd.sail:178.40-178.41"
+      sail_assert ((Sail.BitVec.length b) == 128) "insn_simd.sail:178.40-178.41"
       (pure (pshufb a b)))
   | .PB_FAddSubS =>
     (do
-      assert ((Sail.BitVec.length b) == 128) "insn_simd.sail:180.40-180.41"
+      sail_assert ((Sail.BitVec.length b) == 128) "insn_simd.sail:180.40-180.41"
       (pure ((← (fp_add (Sail.BitVec.extractLsb a 127 96) (Sail.BitVec.extractLsb b 127 96))) +++ ((← (fp_sub
                 (Sail.BitVec.extractLsb a 95 64) (Sail.BitVec.extractLsb b 95 64))) +++ ((← (fp_add
                   (Sail.BitVec.extractLsb a 63 32) (Sail.BitVec.extractLsb b 63 32))) +++ (← (fp_sub
                   (Sail.BitVec.extractLsb a 31 0) (Sail.BitVec.extractLsb b 31 0))))))))
   | .PB_FAddSubD =>
     (do
-      assert ((Sail.BitVec.length b) == 128) "insn_simd.sail:183.40-183.41"
+      sail_assert ((Sail.BitVec.length b) == 128) "insn_simd.sail:183.40-183.41"
       (pure ((← (fp_add (Sail.BitVec.extractLsb a 127 64) (Sail.BitVec.extractLsb b 127 64))) +++ (← (fp_sub
               (Sail.BitVec.extractLsb a 63 0) (Sail.BitVec.extractLsb b 63 0))))))
   | .PB_HorizAddW => (horiz_in_base a)
@@ -574,43 +574,43 @@ def packed_elem_op (op : PackedBinOp) (a : (BitVec k_eb)) (b : (BitVec k_eb)) : 
   match op with
   | .PB_HorizAddW =>
     (do
-      assert ((Sail.BitVec.length b) == 128) "insn_simd.sail:201.40-201.41"
+      sail_assert ((Sail.BitVec.length b) == 128) "insn_simd.sail:201.40-201.41"
       (pure ((← (packed_horiz PB_Add 16 b)) +++ (← (packed_horiz PB_Add 16 a)))))
   | .PB_HorizAddD =>
     (do
-      assert ((Sail.BitVec.length b) == 128) "insn_simd.sail:202.40-202.41"
+      sail_assert ((Sail.BitVec.length b) == 128) "insn_simd.sail:202.40-202.41"
       (pure ((← (packed_horiz PB_Add 32 b)) +++ (← (packed_horiz PB_Add 32 a)))))
   | .PB_HorizSatAddW =>
     (do
-      assert ((Sail.BitVec.length b) == 128) "insn_simd.sail:203.40-203.41"
+      sail_assert ((Sail.BitVec.length b) == 128) "insn_simd.sail:203.40-203.41"
       (pure ((← (packed_horiz PB_SatAddS 16 b)) +++ (← (packed_horiz PB_SatAddS 16 a)))))
   | .PB_HorizSubW =>
     (do
-      assert ((Sail.BitVec.length b) == 128) "insn_simd.sail:204.40-204.41"
+      sail_assert ((Sail.BitVec.length b) == 128) "insn_simd.sail:204.40-204.41"
       (pure ((← (packed_horiz PB_Sub 16 b)) +++ (← (packed_horiz PB_Sub 16 a)))))
   | .PB_HorizSubD =>
     (do
-      assert ((Sail.BitVec.length b) == 128) "insn_simd.sail:205.40-205.41"
+      sail_assert ((Sail.BitVec.length b) == 128) "insn_simd.sail:205.40-205.41"
       (pure ((← (packed_horiz PB_Sub 32 b)) +++ (← (packed_horiz PB_Sub 32 a)))))
   | .PB_HorizSatSubW =>
     (do
-      assert ((Sail.BitVec.length b) == 128) "insn_simd.sail:206.40-206.41"
+      sail_assert ((Sail.BitVec.length b) == 128) "insn_simd.sail:206.40-206.41"
       (pure ((← (packed_horiz PB_SatSubS 16 b)) +++ (← (packed_horiz PB_SatSubS 16 a)))))
   | .PB_HorizFAddS =>
     (do
-      assert ((Sail.BitVec.length b) == 128) "insn_simd.sail:207.40-207.41"
+      sail_assert ((Sail.BitVec.length b) == 128) "insn_simd.sail:207.40-207.41"
       (pure ((← (packed_horiz PB_FAdd 32 b)) +++ (← (packed_horiz PB_FAdd 32 a)))))
   | .PB_HorizFAddD =>
     (do
-      assert ((Sail.BitVec.length b) == 128) "insn_simd.sail:208.40-208.41"
+      sail_assert ((Sail.BitVec.length b) == 128) "insn_simd.sail:208.40-208.41"
       (pure ((← (packed_horiz PB_FAdd 64 b)) +++ (← (packed_horiz PB_FAdd 64 a)))))
   | .PB_HorizFSubS =>
     (do
-      assert ((Sail.BitVec.length b) == 128) "insn_simd.sail:209.40-209.41"
+      sail_assert ((Sail.BitVec.length b) == 128) "insn_simd.sail:209.40-209.41"
       (pure ((← (packed_horiz PB_FSub 32 b)) +++ (← (packed_horiz PB_FSub 32 a)))))
   | .PB_HorizFSubD =>
     (do
-      assert ((Sail.BitVec.length b) == 128) "insn_simd.sail:210.40-210.41"
+      sail_assert ((Sail.BitVec.length b) == 128) "insn_simd.sail:210.40-210.41"
       (pure ((← (packed_horiz PB_FSub 64 b)) +++ (← (packed_horiz PB_FSub 64 a)))))
   | _ => (packed_elem_op_base op a b)
 
@@ -814,7 +814,7 @@ def packed_narrow_elem (op : PackedNarrowOp) (dst : Nat) (a : (BitVec k_src)) : 
   | .PN_SatSU => (pure (sat_su (dst := dst) a))
   | .PN_FP32toBF16 =>
     (do
-      assert (((Sail.BitVec.length a) == 32) && (dst == 16)) "insn_simd.sail:351.51-351.52"
+      sail_assert (((Sail.BitVec.length a) == 32) && (dst == 16)) "insn_simd.sail:351.51-351.52"
       (pure (convert_fp32_to_bf16 a)))
 
 /-- Type quantifiers: k_vl : Nat, src_eb : Nat, dst_eb : Nat, List.elem k_vl [128, 256, 512] ∧
@@ -944,7 +944,7 @@ def packed_ternary_elem (op : PackedTernaryOp) (a : (BitVec k_eb)) (b : (BitVec 
         (shiftr (b +++ a) (Int.tmod (BitVec.toNatInt c) (Sail.BitVec.length c))) 0))
   | .PT_DPBusd =>
     (do
-      assert ((Sail.BitVec.length c) == 32) "insn_simd.sail:429.20-429.21"
+      sail_assert ((Sail.BitVec.length c) == 32) "insn_simd.sail:429.20-429.21"
       (pure (to_bits_truncate (l := 32)
           (((((BitVec.toInt a) +i ((BitVec.toNatInt (Sail.BitVec.extractLsb b 7 0)) *i (BitVec.toInt
                       (Sail.BitVec.extractLsb c 7 0)))) +i ((BitVec.toNatInt
@@ -955,7 +955,7 @@ def packed_ternary_elem (op : PackedTernaryOp) (a : (BitVec k_eb)) (b : (BitVec 
                 (Sail.BitVec.extractLsb b 31 24)) *i (BitVec.toInt (Sail.BitVec.extractLsb c 31 24)))))))
   | .PT_DPBusds =>
     (do
-      assert ((Sail.BitVec.length c) == 32) "insn_simd.sail:437.20-437.21"
+      sail_assert ((Sail.BitVec.length c) == 32) "insn_simd.sail:437.20-437.21"
       (pure (sat_s (dst := (Sail.BitVec.length c))
           (to_bits_truncate (l := 33)
             (((((BitVec.toInt a) +i ((BitVec.toNatInt (Sail.BitVec.extractLsb b 7 0)) *i (BitVec.toInt
@@ -968,14 +968,14 @@ def packed_ternary_elem (op : PackedTernaryOp) (a : (BitVec k_eb)) (b : (BitVec 
                   (Sail.BitVec.extractLsb c 31 24))))))))
   | .PT_DPWssd =>
     (do
-      assert ((Sail.BitVec.length c) == 32) "insn_simd.sail:445.20-445.21"
+      sail_assert ((Sail.BitVec.length c) == 32) "insn_simd.sail:445.20-445.21"
       (pure (to_bits_truncate (l := 32)
           (((BitVec.toInt a) +i ((BitVec.toInt (Sail.BitVec.extractLsb b 15 0)) *i (BitVec.toInt
                   (Sail.BitVec.extractLsb c 15 0)))) +i ((BitVec.toInt
                 (Sail.BitVec.extractLsb b 31 16)) *i (BitVec.toInt (Sail.BitVec.extractLsb c 31 16)))))))
   | .PT_DPWssds =>
     (do
-      assert ((Sail.BitVec.length c) == 32) "insn_simd.sail:451.20-451.21"
+      sail_assert ((Sail.BitVec.length c) == 32) "insn_simd.sail:451.20-451.21"
       (pure (sat_s (dst := (Sail.BitVec.length c))
           (to_bits_truncate (l := 33)
             (((BitVec.toInt a) +i ((BitVec.toInt (Sail.BitVec.extractLsb b 15 0)) *i (BitVec.toInt
@@ -1312,7 +1312,7 @@ def simd_masked_load {vl : _} (m : MemRef) (mask : (BitVec 64)) (eb : Nat) : Sai
 
 /-- Type quantifiers: k_ex1350250_ : Bool, elem_bytes : Int, nbytes : Int -/
 def simd_masked_store_run (m : MemRef) (data : (BitVec 512)) (mask : (BitVec 64)) (nbytes : Int) (elem_bytes : Int) (check_only : Bool) : SailM Unit := do
-  assert ((elem_bytes >b 0) && ((0 ≤b nbytes) && (nbytes ≤b 64))) "insn_simd.sail:732.52-732.53"
+  sail_assert ((elem_bytes >b 0) && ((0 ≤b nbytes) && (nbytes ≤b 64))) "insn_simd.sail:732.52-732.53"
   let active :=
     (mask &&& (BitVec.subInt (shiftl 0x0000000000000001#64 (Int.tdiv nbytes elem_bytes)) 1))
   (simd_check_masked_addresses m active nbytes elem_bytes)
@@ -1380,7 +1380,7 @@ def simd_masked_store (m : MemRef) (data : (BitVec 512)) (mask : (BitVec 64)) (n
 
 /-- Type quantifiers: upto : Int, k_n : Nat, 0 < k_n ∧ k_n ≤ 64 -/
 def popcount_mask (v : (BitVec k_n)) (upto : Int) : SailM Int := do
-  assert (upto ≥b 0) "insn_simd.sail:777.18-777.19"
+  sail_assert (upto ≥b 0) "insn_simd.sail:777.18-777.19"
   let w : qword := (zero_extend (m := 64) v)
   (popcount (w &&& (BitVec.subInt (shiftl 0x0000000000000001#64 upto) 1)))
 
@@ -1430,7 +1430,7 @@ def packed_expand (eb : Nat) (src : (BitVec k_vl)) (mask : (BitVec 64)) : SailM 
     let result := loop_vars
     loop_vars ← do
       let j ← do (popcount_mask mask i)
-      assert (j ≥b 0) "insn_simd.sail:818.17-818.18"
+      sail_assert (j ≥b 0) "insn_simd.sail:818.17-818.18"
       let lo := (i *i eb)
       let src_elem : (BitVec eb) := (get_slice_int eb (BitVec.toNatInt src) (j *i eb))
       let lane_mask : (BitVec eb) := (sign_extend (m := eb) (Sail.BitVec.extractLsb mask i i))
@@ -1449,7 +1449,7 @@ def packed_compress (eb : Nat) (src : (BitVec k_vl)) (mask : (BitVec 64)) : Sail
     let result := loop_vars
     loop_vars ← do
       let j ← do (popcount_mask mask i)
-      assert (j ≥b 0) "insn_simd.sail:836.17-836.18"
+      sail_assert (j ≥b 0) "insn_simd.sail:836.17-836.18"
       let src_elem : (BitVec eb) := (get_slice_int eb (BitVec.toNatInt src) (i *i eb))
       let lane_mask : (BitVec eb) := (sign_extend (m := eb) (Sail.BitVec.extractLsb mask i i))
       (pure (result ||| (shiftl

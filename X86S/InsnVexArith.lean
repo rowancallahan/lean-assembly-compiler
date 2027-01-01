@@ -436,7 +436,7 @@ def dispatch_vex_0f38_arith (op : Nat) (pfx : Prefixes) : SailM Unit := do
                               let clamped :=
                                 (BitVec.toNatInt
                                   (min_u (to_bits (l := 9) index) (to_bits (l := 9) os)))
-                              assert (clamped ≤b os) "insn_vex_arith.sail:278.28-278.29"
+                              sail_assert (clamped ≤b os) "insn_vex_arith.sail:278.28-278.29"
                               let shift_amt := (os -i clamped)
                               let result := (shiftr (shiftl src1 shift_amt) shift_amt)
                               writeReg CF (is_ge_u (to_bits (l := 9) index) (to_bits (l := 9) os))
@@ -552,11 +552,11 @@ def dispatch_vex_0f38_arith (op : Nat) (pfx : Prefixes) : SailM Unit := do
                               let cs :=
                                 (BitVec.toNatInt
                                   (min_u (to_bits (l := 9) start) (to_bits (l := 9) os)))
-                              assert (cs ≤b os) "insn_vex_arith.sail:352.23-352.24"
+                              sail_assert (cs ≤b os) "insn_vex_arith.sail:352.23-352.24"
                               let cl :=
                                 (BitVec.toNatInt
                                   (min_u (to_bits (l := 9) len) (to_bits (l := 9) os)))
-                              assert (cl ≤b os) "insn_vex_arith.sail:354.23-354.24"
+                              sail_assert (cl ≤b os) "insn_vex_arith.sail:354.23-354.24"
                               let shifted := (shiftr src cs)
                               let shift_amt := (os -i cl)
                               let result := (shiftr (shiftl shifted shift_amt) shift_amt)

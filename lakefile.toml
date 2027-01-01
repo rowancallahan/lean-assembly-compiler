@@ -10,4 +10,4 @@ moreLeancArgs= ["-fbracket-depth=500"]
 [[require]]
 name = "Sail"
 git = "https://github.com/rems-project/lean-sail"
-rev = "v6"
+rev = "e4745c82fe329f162700020dcd31da6b342473b9"

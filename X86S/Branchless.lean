@@ -73,7 +73,7 @@ def popcount (v : (BitVec k_n)) : SailM Nat := do
   let x := ((x &&& 0x0000FFFF0000FFFF#64) + ((shiftr x 16) &&& 0x0000FFFF0000FFFF#64))
   let x := ((x &&& 0x00000000FFFFFFFF#64) + ((shiftr x 32) &&& 0x00000000FFFFFFFF#64))
   let x := (BitVec.toNatInt x)
-  assert (x ≤b (Sail.BitVec.length v)) "branchless.sail:17.16-17.17"
+  sail_assert (x ≤b (Sail.BitVec.length v)) "branchless.sail:17.16-17.17"
   (pure x)
 
 /-- Type quantifiers: k_n : Nat, 0 < k_n ∧ k_n ≤ 512 -/
@@ -193,7 +193,7 @@ def ctz (v : (BitVec k_n)) : SailM Nat := do
 /-- Type quantifiers: k_n : Nat, 0 < k_n ∧ k_n ≤ 64 -/
 def bsr (v : (BitVec k_n)) : SailM Nat := do
   let x ← do (clz v)
-  assert (x <b (Sail.BitVec.length v)) "branchless.sail:154.15-154.16"
+  sail_assert (x <b (Sail.BitVec.length v)) "branchless.sail:154.15-154.16"
   (pure (((Sail.BitVec.length v) -i 1) -i x))
 
 /-- Type quantifiers: k_n : Nat, List.elem k_n [16, 32, 64] -/

@@ -106,7 +106,7 @@ def exec_div {os : _} (src : (BitVec os)) : SailM Unit := do
   if ((divisor == 0) : Bool)
   then (raise_DE ())
   else (pure ())
-  assert (divisor >b 0) "insn_groups.sail:46.20-46.21"
+  sail_assert (divisor >b 0) "insn_groups.sail:46.20-46.21"
   let dividend ← do
     if ((os == 8) : Bool)
     then (pure (BitVec.toNatInt (← (read_gpr (os := 16) RAX))))
@@ -138,7 +138,7 @@ def exec_idiv {os : _} (src : (BitVec os)) : SailM Unit := do
   if ((divisor == 0) : Bool)
   then (raise_DE ())
   else (pure ())
-  assert (divisor != 0) "insn_groups.sail:75.21-75.22"
+  sail_assert (divisor != 0) "insn_groups.sail:75.21-75.22"
   let dividend ← do
     if ((os == 8) : Bool)
     then (pure (BitVec.toInt (← (read_gpr (os := 16) RAX))))
@@ -354,7 +354,7 @@ def exec_shr (a : (BitVec k_os)) (count_raw : (BitVec 8)) : SailM (BitVec k_os) 
   let old_AF ← do readReg AF
   let result : (BitVec k_os) := (shiftr a count)
   let cf_count : Nat := (count +i (BitVec.toNatInt (is_zero count_bv)))
-  assert (cf_count ≥b 1) "insn_groups.sail:317.22-317.23"
+  sail_assert (cf_count ≥b 1) "insn_groups.sail:317.22-317.23"
   let a_ext : (BitVec 64) := (zero_extend (m := 64) a)
   writeReg CF (BitVec.access a_ext (cf_count -i 1))
   (update_SF_ZF_PF result)
@@ -387,11 +387,11 @@ def exec_sar (a : (BitVec k_os)) (count_raw : (BitVec 8)) : SailM (BitVec k_os) 
   let old_PF ← do readReg PF
   let old_AF ← do readReg AF
   let cf_count : Nat := (count +i (BitVec.toNatInt (is_zero count_bv)))
-  assert (cf_count ≥b 1) "insn_groups.sail:352.22-352.23"
+  sail_assert (cf_count ≥b 1) "insn_groups.sail:352.22-352.23"
   let cf_idx_bv : (BitVec 7) :=
     (min_u (to_bits (l := 7) (cf_count -i 1)) (to_bits (l := 7) ((Sail.BitVec.length a) -i 1)))
   let cf_idx := (BitVec.toNatInt cf_idx_bv)
-  assert (cf_idx <b (Sail.BitVec.length a)) "insn_groups.sail:355.21-355.22"
+  sail_assert (cf_idx <b (Sail.BitVec.length a)) "insn_groups.sail:355.21-355.22"
   writeReg CF (BitVec.access a cf_idx)
   let result : (BitVec k_os) := (zopz0zKzKzK a count)
   (update_SF_ZF_PF result)

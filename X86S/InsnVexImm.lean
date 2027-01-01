@@ -101,7 +101,7 @@ def avx_blend_imm (eb : Nat) (src1 : (BitVec k_vl)) (src2 : (BitVec k_vl)) (imm 
     let r := loop_vars
     loop_vars ← do
       let lo := (i *i eb)
-      assert (i <b 8) "insn_vex_imm.sail:25.16-25.17"
+      sail_assert (i <b 8) "insn_vex_imm.sail:25.16-25.17"
       (pure (Sail.BitVec.updateSubrange r ((lo +i eb) -i 1) lo
           (blend (velem_nat eb src1 i) (velem_nat eb src2 i) (BitVec.access imm i))))
   (pure loop_vars)
@@ -875,7 +875,7 @@ def dispatch_vex_0f3a (opcode : (BitVec 8)) (pfx : Prefixes) : SailM Unit := do
                                                                                                 else
                                                                                                   4)
                                                                                                 0))
-                                                                                          assert (shift <b os) "insn_vex_imm.sail:441.21-441.22"
+                                                                                          sail_assert (shift <b os) "insn_vex_imm.sail:441.21-441.22"
                                                                                           (write_gpr_ref
                                                                                             (os := os)
                                                                                             dst

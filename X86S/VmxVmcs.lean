@@ -716,7 +716,7 @@ def vmcs_write_field (encoding : (BitVec 32)) (value : (BitVec 64)) : SailM Bool
 
 def vmcs_key_byte (pa : (BitVec 64)) (addr : (BitVec 64)) : SailM (BitVec 8) := do
   let off := (BitVec.toNatInt (addr - pa))
-  assert ((0 ≤b off) && (off <b 792)) "VMCS image offset"
+  sail_assert ((0 ≤b off) && (off <b 792)) "VMCS image offset"
   (pure (GetElem?.getElem! (← readReg vmcs_format_key) off))
 
 /-- Type quantifiers: n : Nat, List.elem n [16, 32, 64] -/

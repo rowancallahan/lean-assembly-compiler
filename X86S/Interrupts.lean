@@ -680,11 +680,10 @@ def deliver_exception_fuel (fuel : Nat) (vec : Nat) (err_code : (BitVec 32)) (ki
           if (has_ec : Bool)
           then writeReg vmcs { (← readReg vmcs) with exit_interruption_errcode := err_code }
           else (pure ())
-          writeReg vmcs { (← readReg vmcs) with exit_instr_length := ← if ((typ == 0b011#3) : Bool)
+          writeReg vmcs { (← readReg vmcs) with exit_instr_length := (← (if ((typ == 0b011#3) : Bool)
             then (pure (zeros (n := ((31 -i 0) +i 1))))
-            else do
-              (pure (Sail.BitVec.extractLsb ((← readReg decode_pos) - (← readReg insn_start)) 31
-                  0)) }
+            else (do (pure (Sail.BitVec.extractLsb ((← readReg decode_pos) - (← readReg insn_start)) 31
+                  0))))) }
           sailThrow ((VMExit (VMEXIT_EXCEPTION_NMI, qual))))
       else (pure ()))
   else (pure ())
@@ -725,7 +724,7 @@ def deliver_exception_fuel (fuel : Nat) (vec : Nat) (err_code : (BitVec 32)) (ki
                 writeReg exception_depth 2
                 if ((fuel >b 0) : Bool)
                 then (deliver_exception_fuel (fuel -i 1) EXN_DF 0x00000000#32 EV_Exception)
-                else assert false "deliver_exception: nesting too deep"
+                else sail_assert false "deliver_exception: nesting too deep"
                 (pure true))
             else
               (do
@@ -770,7 +769,7 @@ def deliver_exception_fuel (fuel : Nat) (vec : Nat) (err_code : (BitVec 32)) (ki
                 writeReg sw_return_rip retry_ip
                 if ((fuel >b 0) : Bool)
                 then (deliver_exception_fuel (fuel -i 1) vec2 err2 EV_Exception)
-                else assert false "deliver_exception: nesting too deep"
+                else sail_assert false "deliver_exception: nesting too deep"
                 (pure false))
             | e => sailThrow (e)) ) : SailM Bool )
       if (delivered : Bool)

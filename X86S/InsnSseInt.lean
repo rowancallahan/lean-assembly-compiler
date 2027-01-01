@@ -904,7 +904,7 @@ def pcmp_length_reg (pfx : Prefixes) (r : Nat) : SailM (BitVec 64) := do
 def pcmp_clamp_len (raw : (BitVec 64)) (max_len : Nat) : SailM Nat := do
   let clamped : qword := (min_u (abs raw) (to_bits (l := 64) max_len))
   let result := (BitVec.toNatInt clamped)
-  assert (result ≤b 16) "insn_sse_int.sail:362.21-362.22"
+  sail_assert (result ≤b 16) "insn_sse_int.sail:362.21-362.22"
   (pure result)
 
 /-- Type quantifiers: ub : Nat, 0 ≤ ub ∧ ub ≤ 15 -/
@@ -915,13 +915,13 @@ def pcmp_bit_index (int_res2 : (BitVec 16)) (ub : Nat) (msb_mode : (BitVec 1)) :
     then
       (do
         let r ← do (bsr ((zero_extend (m := 64) int_res2) ||| 0x0000000000000001#64))
-        assert (r ≤b 15) "insn_sse_int.sail:375.75-375.76"
+        sail_assert (r ≤b 15) "insn_sse_int.sail:375.75-375.76"
         (pure r))
     else (ctz int_res2) ) : SailM Nat )
   let out_of_range : (BitVec 1) := (zf ||| (is_gt_u (to_bits (l := 5) idx) (to_bits (l := 5) ub)))
   let result :=
     (BitVec.toNatInt (blend (to_bits (l := 5) idx) (to_bits (l := 5) (ub +i 1)) out_of_range))
-  assert (result ≤b 16) "insn_sse_int.sail:382.21-382.22"
+  sail_assert (result ≤b 16) "insn_sse_int.sail:382.21-382.22"
   (pure result)
 
 /-- Type quantifiers: ub : Nat, 0 ≤ ub ∧ ub ≤ 15 -/
