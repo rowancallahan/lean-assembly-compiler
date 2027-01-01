@@ -38,7 +38,7 @@ def lean_path(*first):
     return ":".join([*first, J + "/.lake/build/lib/lean", *deps, H + "/.lake/build/lib/lean", root + "/lib/lean"])
 
 def lean(file, path, olean=None):
-    a = ["lean", "--tstack=400000", "-DmaxRecDepth=100000", *(["-o", olean] if olean else []), file]
+    a = ["lean", "--tstack=400000", "-DmaxRecDepth=100000", "-DmaxHeartbeats=2000000", *(["-o", olean] if olean else []), file]
     p = subprocess.run(a, cwd=os.path.dirname(file), env=dict(os.environ, LEAN_PATH=path), capture_output=True, text=True, timeout=3600)
     return p.returncode, p.stdout + p.stderr
 
