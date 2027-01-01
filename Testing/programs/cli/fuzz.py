@@ -630,7 +630,7 @@ def hurt(p):  # a patch with a mistake
     else: l = [R.choice([b"diff a b", b"Index: x", b"", b"--- 1d0", b"\\ x", b"*** a"])] + l
     return b"\n".join(l)
 def patch_ok(a, names, fs, i, me):
-    if me[1] == 2: return me[0] == b"" and (HURT[0] or a != [x for x in a if x in ("-o", "-", "-s", "-n", "-u", "-l", "-R")] or "-n" in a and b"\n@@" in i or "-u" in a and b"\n@@" not in i)
+    if me[1] == 2: return me[0] == b"" and (HURT[0] or a != [x for x in a if x.startswith(("-i", PATCH_FILE)) or x in ("-o", "-", "-s", "-n", "-u", "-l", "-R")] or "-n" in a and b"\n@@" in i or "-u" in a and b"\n@@" not in i)
     p = subprocess.run(["patch", "-F0", "--binary", "-f", "--verbose"] + [x for x in a if x != "-s"] + names, input=i, capture_output=True, env=E, timeout=4, cwd=os.path.dirname(names[0])); said = p.stdout[len(me[0]):] + p.stderr
     if me[1] == 1: return me[0] == b"" and (p.returncode > 0 or b"offset" in said or HURT[0] or b"\n\\" in i or fs[0][-1:] != b"\n")
     if b"offset" in said and b"@@" not in i: return False  # without context there is only one place
@@ -835,6 +835,15 @@ def from_file(gen):  # grep, sed: now and then the pattern or script comes from 
         return a[:-1] + ["-f"], [text] + fs, i
     return g
 for t in ("grep", "sed"): T[t] = (from_file(T[t][0]), *T[t][1:])
+PATCH_FILE = os.path.join(tempfile.gettempdir(), f"patch-i.{os.getpid()}")
+def from_i(gen):  # patch: now and then the patch is named with -i; stdin holds the same, the judge reads it
+    def g():
+        a, fs, i = gen()
+        if R.random() >= .2: return a, fs, i
+        p = PATCH_FILE + f".{multiprocessing.current_process().pid}"; open(p, "wb").write(i)
+        return (["-i", p] if R.random() < .7 else ["-i" + p]) + a, fs, i
+    return g
+T["patch"] = (from_i(T["patch"][0]), *T["patch"][1:])
 def real(t, a, names, fs, i):
     f = T[t][1]
     if callable(f) and f.__code__.co_argcount - len(f.__defaults__ or ()) == 3: return f(a, fs, i)

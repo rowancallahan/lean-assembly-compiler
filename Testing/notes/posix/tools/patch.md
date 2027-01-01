@@ -12,7 +12,7 @@ Theorem: `patch_correct`, `patch_undoes_diff`. Page read up to APPLICATION USAGE
 - OPEN `-D define`. middle
 - OPEN several patches for the file in one input. `cat p p | patch -o - a` must apply both (ours 1). middle
 - OPEN all lines of a patch indented by the same blanks. `sed 's/^/  /' p | patch -o - a` (ours 2). small
-- OPEN (launcher, SONNET-POSIX) `-i patchfile`. `patch -i p -o - a` (ours waits for stdin, then 2)
+- DONE (launcher, not proved) `-i patchfile`: the file becomes stdin.
 - SYSTEM changing the file itself; `-o outfile`; `-b`, `-r` and reject files; `-d`; `-p`, `Index:`, names from the patch; asking on the terminal; SCCS.
 - OPEN 1.4 STDERR: a diagnostic for every error and failed hunk. A misplaced hunk is silent. small
 - DONE status 0 / 1 (hunk does not fit) / >1.

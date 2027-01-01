@@ -93,6 +93,22 @@ static void od_offset(int *ac, char **av) {
     sprintf(j, "-j%s%.*s%s", decimal ? "" : "0", (int)n, p, blocks ? "b" : "");
     memmove(av + 2, av + 1, (*ac - 2) * sizeof *av), av[1] = j;   // the operand was the last one
 }
+// patch -i FILE: the file becomes stdin; the last one counts. Returns its name, 0 without -i
+static char *patch_file(int *ac, char **av) {
+    char *name = 0; int c; opterr = 0, optind = 1;
+    while ((c = getopt(*ac, av, "+o:nsulNRi:")) != -1) {
+        if (c != 'i') continue;
+        int attached = optarg != av[optind - 1], first = optind - (attached ? 1 : 2), drop = !attached;
+        name = optarg;
+        char *letter = strchr(av[first] + 1, 'i'); assert(letter);
+        *letter = 0;
+        if (!av[first][1]) drop++;   // nothing is left of the cluster
+        int from = av[first][1] ? first + 1 : first;
+        memmove(av + from, av + from + drop, (*ac - from - drop) * sizeof *av), *ac -= drop;
+        optind = 0;   // from the front again
+    }
+    return name;
+}
 // how many of the last arguments are files; -1 for a wrong option: the program sees it too
 static int after(int argc, char **argv, const char *rest, char *seen) {
     const char *list = strchr(rest, ' ') + 1; char order[80] = "+"; int c, skip = rest[0] != '=';   // `=`: every operand is a file
@@ -151,6 +167,8 @@ int main(int argc, char **argv) {
         names[0] = av[i] + 3, joined = 1;
         memmove(av + i, av + i + 1, (ac - i - 1) * sizeof *av), ac--;
     }
+    char *patch_in = !strcmp(tool, "patch") ? patch_file(&ac, av) : 0;
+    if (patch_in) names[0] = patch_in, joined = 1;
     long n = 0;
     char *only[] = {av[0], "-"};
     if (FILES == -1 && ac == 1) av[1] = only[1], ac = 2;
