@@ -80,6 +80,8 @@ The loops of the width pass (`g52`), the generator (`g39`) and the translator (`
 * it needs the generator over trees. `gen_sparse_gen.py NANO OUT` writes that copy (39 functions), with a proof for each that it is the same function; **the proofs do not all check yet**: `g28`, `g35`, `g36` fail (kernel out of memory, or the tactic does not finish the goal), and functions that call them. `sys_wip.patch` is the wiring into `tree.sh` that goes with it; untested.
 * the translator's pieces were not tried on `sys`.
 
+**Idea for the open proofs (not tried; left here).** Do not prove the copies with tactics. A Lean metaprogram takes each function of nano's generator, rewrites its body bottom-up (`A.val` moved outwards through calls, `if`, `let` and pairs) and builds the proof of `C.gN (A.val s) = A.val (gN s)` with it, without steps that only the kernel's unfolding justifies. It may not be enough.
+
 Sections 2 and 3 are from before the cut.
 
 ## What it says less than `made` did
