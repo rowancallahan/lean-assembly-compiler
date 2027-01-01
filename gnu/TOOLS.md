@@ -115,9 +115,9 @@ Against GNU: busybox `grep` has no `-b`; `diff` prints the unified form by defau
 | One True AWK (72e9b56) | its `bugs-fixed/*.awk` and `testdir/t.* p.*` | 235 in LeanBox, 249 on Linux, of 256 |
 
 Both write into a space of `w:` with `print > "/w0"` (3 programs each, the same text as on Linux). `system()`, `cmd | getline`, `print | cmd`, `srand()` with the time: not there. One True AWK's `T.*` files are shell scripts and were not run.
-Where One True AWK differs from Linux: 4 programs run out of memory (`regular expression too big: out of space`; on Linux they take 18 MiB, here 16 are for `malloc`); 2 write a file; 1 has no Linux answer to compare with (its output passes my limit). Its own expected outputs name the program `a.out`, so a few of `bugs-fixed` count as wrong on both sides.
+Where One True AWK differs from Linux (16): 9 pipe to or from another program (`cmd | getline` then fails silently and the output is wrong or empty); 4 run out of memory (`regular expression too big: out of space`; on Linux they take 18 MiB, here 16 are for `malloc`); 2 write a file; 1 has no Linux answer to compare with (its output passes my limit). Its own expected outputs name the program `a.out`, so a few of `bugs-fixed` count as wrong on both sides.
 
-The case numbers are with `libc/` at 91c0e70a5.
+All numbers are with `libc/` at 91c0e70a5.
 
 ## vi
 busybox's `vi` runs on a script of keys: `r:KEYS r:2 busybox vi FILE` with the volume second, or `-c COMMAND`. The last screen is the same as on Linux, and `:w! /w0` saves into a space of `w:`. The script must begin with the answer a terminal gives when asked its size (`ESC[25;80R`), and Escape followed by more input is read as one key, so inserting text and leaving insert mode does not work from a file (the same on Linux). **It cannot be used by a person yet.** It lacks: keys while the program runs; a raw mode (`TCGETS`/`TCSETS` are refused, and it goes on); the size of the window (it asks with `ESC[999;999H ESC[6n` and also with `TIOCGWINSZ`, which `libc` answers with 25 by 80); a pause by which Escape is told from a sequence; saving the file itself. It sends `ESC[?1049h`, `ESC[?1049l` (second screen), `ESC[H`, `ESC[row;colH`, `ESC[J`, `ESC[K`, `ESC[7m`, `ESC[m`, `ESC[6n`, BEL: the sandbox shows them as text, on purpose. A proposal for the system is in `libc/VI.md`; nothing of it is built.
