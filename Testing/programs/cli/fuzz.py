@@ -177,15 +177,20 @@ def _():
 @tool("sort")
 def _(): return bad(some("-r", "-u", "-ur"), ["-Q"]), [], data() if R.random() < .7 else data([b"ab\n\n", bytes(range(256)) + b"\n" * 60])
 CL = ["alpha", "digit", "alnum", "upper", "lower", "space", "blank", "punct", "print", "graph", "cntrl", "xdigit"]
-def trset(two=False):
+def trset(two=False, eq=True, rep=False):
     w = "[:"  # GNU refuses `[:` without a class name; this one takes it as two characters
     while re.search(r"\[:(?!(%s):\])" % "|".join(CL), w): w = "".join(R.choice([R.choice("abcxyz012 A-Z:]"), "a-c", "x-z", "0-9", "A-Z", "\\n", "\\t", "\\\\", "\\-", "\\141", "\\60", "\\7", "\\0", "\\141-\\143", "\\q"] + ["b-a", "["] * (R.random() < .1) + ["[:%s:]" % R.choice(CL)] * (0 if two else 5)) for _ in range(R.randint(1, 3)))
+    if R.random() < .25:  # [=c=] and [c*n], whole ones only: GNU refuses the broken ones; [c*] is in trfill
+        k = R.choice([0, len(w)]); c = R.choice(["a", "b", "x", "=", "*", "]", "\\n", "\\141"])
+        w = w[:k] + R.choice([""] + ["[%s*%s]" % (c, R.choice(["1", "2", "5", "010"]))] * 3 * rep + ["[=%s=]" % c] * 3 * eq) + w[k:]
     return w
+def trfill(w): return w + "[%s*%s]" % (R.choice("xy:"), R.choice(["", "0"])) + R.choice(["", "", "z", "0-3"]) if R.random() < .15 else w
 @tool("tr")
 def _():
     f = R.choice([[], [], [], ["-c"], ["-d"], ["-s"], ["-ds"], ["-cd"], ["-cs"], ["-cds"], ["-C", "-d"]]); g = "".join(f); n = 1 if "d" in g and "s" not in g else 2 if "d" in g or "s" not in g else R.choice([1, 2])
     a = [trset(R.random() < .5) for _ in range(n)]
-    if n == 2: a[1] = trset(True)
+    if n == 2: a[1] = trset(True, "d" in g, True)
+    if n == 2 and "d" not in g: a[1] = trfill(a[1])
     if "c" in g and n == 2: a[0] = trset(True)  # GNU has a rule of its own for -c with a class and a second set
     a = [w if w[:1] != "-" else "_" + w for w in a]
     return f + (a if R.random() < .95 else R.choice([a[:-1], a + ["a", "b"], a[:1] + [""], ["-Q"]])), [], data([b"abcxyz012 AZ-:\n\t\\", bytes(range(256)), b"aab\n", b"a  \n"])
@@ -223,16 +228,29 @@ def _():
             else: a.pop(min(k, len(a) - 1))
         if R.random() < .08: a = ["--"] + a
         if not gnu_plus(a) and ":" not in a and len(a) < 250: return a, [], b""
-def pf():
-    f = "".join(R.choice(["%s", "%s", "%d", "%i", "%c", "%%", "a", " ", "xy", "\\n", "\\t", "\\\\", '\\"', "\\101", "\\7", "\\0", "\\60", "\\400", "\\q", "\\v"] + ["%k", "\\"] * (R.random() < .05)) for _ in range(R.randint(1, 5)))
-    return pf() if re.search(r"(?<!\\)(\\\\)*\\[%xeEuUc]", f) else f  # GNU knows more escapes
-def all_or_nothing(a, f, i): o, st = sh(["/usr/bin/printf"] + a, i); return (b"" if st else o), st  # the real one writes what comes before the mistake
-@tool("printf", all_or_nothing)
+def pf_num(): return R.choice(["0", "1", "-1", "+5", "12", "010", "0x1f", "0X1F", "-0x8", "08", "1x", "x", "", "  7", "7 ", "-", "0x", "9223372036854775807", "9223372036854775808", "-9223372036854775808", "-9223372036854775809", "18446744073709551615", "18446744073709551616", "99999999999999999999999", "'A", '"z', "123456"])
+def pf_conv():
+    c = R.choice("sbcdiuoxX"); flags = "".join(R.choice("-+ #0") for _ in range(R.choice([0, 0, 1, 2, 3])))
+    for k, no in (("scb", "0#+ "), ("di", "#"), ("u", "#+ "), ("oxX", "+ ")):  # not defined by POSIX
+        if c in k: flags = "".join(x for x in flags if x not in no)
+    return "%" + flags + R.choice(["", "", "1", "5", "12"]) + ("" if c == "c" else R.choice(["", "", "", ".", ".0", ".1", ".3", ".10"])) + c
+def pf_lit(): return R.choice(["a", " ", "xy", "\\n", "\\t", "\\\\", '\\"', "\\101", "\\7", "\\0", "\\60", "\\400", "\\q", "\\v", "%%", "|"] + (["\\c", "%k", "%", "\\"] if R.random() < .2 else []))
+def pf_gen():
+    f = "".join(pf_conv() if R.random() < .55 else pf_lit() for _ in range(R.randint(1, 5)))
+    if R.random() < .15: k = R.randrange(len(f) + 1); f = f[:k] + R.choice("%\\.-#09$c") + f[k:]
+    a = [R.choice([pf_num(), pf_num(), "", "a", "abc", "a b", "a\\nb", "x\\0101y", "\\101", "s\\cz", "\\q", "\\\\", "--", "-n"]) for _ in range(R.choice([0, 1, 1, 2, 3, 6]))]
+    return ([] if R.random() < .95 else ["--"]) + [f] + a
+@tool("printf")
 def _():
-    if R.random() < .03: return R.choice([[], ["--"], ["--", "%s", "a"], [""], ["", "a"], ["%"], ["a%"]]), [], b""
-    f = pf(); a = [R.choice(["", "0", "5", "-12", "+7", "99999999999"]) if "%d" in f or "%i" in f else word() for _ in range(R.choice([0, 1, 2, 3, 8]))]
-    if re.sub(r"%[^sdic%]|%$", "", re.sub("%%", "", f)) != re.sub("%%", "", f): return [f.replace("%s", "%")], [], b""
-    return [f] + a, [], b""
+    if R.random() < .03: return R.choice([[], ["--"], ["--", "%s", "a"], [""], ["", "a"]]), [], b""
+    while True:  # left out: what POSIX leaves open, GNU's own formats, and \c after an error, where GNU says 0
+        a = pf_gen(); f = a[1] if a[0] == "--" else a[0]; rest = a[a.index(f) + 1:]
+        if re.search(r"(?<!\\)(\\\\)*\\%", f) or re.search(r"%[-+ #0-9.]*[aAeEfFgG]", f.replace("%%", "")) or any(w in ("'", '"') or w[:1] in ("'", '"') and len(w) > 2 for w in rest): continue
+        if rest and not re.search(r"%[^%]", f.replace("%%", "")): continue
+        r = subprocess.run(["/usr/bin/printf"] + a, capture_output=True, env={"LC_ALL": "C"})
+        if re.search(rb"invalid conversion|missing hexadecimal|invalid universal|following character", r.stderr): continue
+        if r.returncode == 0 and r.stderr and any("\\c" in w for w in a): continue
+        return a, [], b""
 @tool("od")
 def _():
     a = R.choice([[], ["-b"], ["-c"]] + [val("-t", w) for w in ("o1", "o2", "x1", "x2", "u1", "u2", "c", "c", "q", "o3")]) + some("-v") + (val("-A", R.choice("doxndoxnz")) if R.random() < .5 else [])

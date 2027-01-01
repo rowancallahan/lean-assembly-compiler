@@ -34,14 +34,14 @@ Work is a rough grade of all open lines together. Worst line and work are judgme
 | paste | 4 | `- -` gives wrong output, status 0 | middle |
 | patch | 11 | exact place only; no `-c -e -R` | large |
 | pathchk | 2 | no diagnostic for a bad name | small |
-| printf | 9 | no widths, `%b %o %x`; bad argument gives no output | middle |
+| printf | 1 | no diagnostic on standard error | small |
 | sed | 14 | `a i c y h g x n N P D { } b t :` missing | large |
 | sort | 11 | no keys, no `-n -c -m -o` | large |
 | strings | 4 | unreadable stdin status 0 | small |
 | tail | 5 | unreadable stdin status 0 | middle |
 | tee | 3 | unreadable stdin status 0; `-i` without effect | small |
 | test | 3 | no `[`, no string `<` `>` | small |
-| tr | 4 | `[c*]` taken as plain bytes, status 0 | middle |
+| tr | 2 | no diagnostic on standard error | small |
 | true | 2 | status 2 with stdout closed | small |
 | tsort | 6 | a loop gives no message; no `-w` | middle |
 | unexpand | 4 | unreadable stdin status 0; no tab list | middle |
@@ -50,4 +50,4 @@ Work is a rough grade of all open lines together. Worst line and work are judgme
 | uuencode | 3 | unreadable stdin: empty encoding, status 0 | small |
 | wc | 5 | `-w` misses words of control or high bytes | middle |
 
-44 tools, 241 open lines. Nearly all miss a diagnostic on standard error, and unreadable standard input is taken as empty (launcher).
+44 tools, 231 open lines. Nearly all miss a diagnostic on standard error, and unreadable standard input is taken as empty (launcher).

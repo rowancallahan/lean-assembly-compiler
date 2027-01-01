@@ -1,5 +1,6 @@
 -- tr [-cds] SET1 [SET2] < FILE: characters of SET1 become those of SET2; -d: they go; -s: equal ones in a row become one; -c: SET1 is all other characters.
--- SET: characters, a-z, \n \t \\ \a \b \f \r \v \NNN (octal), [:alpha:] and the other classes.
+-- SET: characters, a-z, \n \t \\ \a \b \f \r \v \NNN (octal), [:alpha:] and the other classes, [=c=] for c; in SET2
+-- also [c*n] (c n times, n at most 65536, octal behind 0), and once, when translating, [c*] (as often as SET1 needs).
 -- lib: Text Args Opts Lit Class
 -- stdin: yes
 -- args: count
@@ -26,18 +27,58 @@ def classAll : Nat → UInt64 → UInt64 → Buf → Buf
 def range : Nat → UInt64 → UInt64 → Buf → Buf
   | 0, c, d, b => b
   | n + 1, c, d, b => if c ≤ d then range n (c + 1) d (bpush b c) else b
--- append the characters of the SET at i; 999 last if it is wrong
-def expand : Nat → List UInt8 → UInt64 → Buf → Buf
-  | 0, x, i, b => b
-  | n + 1, x, i, b =>
+-- the digits of a number to base b at i; more than 65536 stays more
+def count : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → Chr
+  | 0, x, b, i, w => { c := w, to := i }
+  | n + 1, x, b, i, w =>
+    if 48 ≤ rd x i && rd x i < 48 + b then
+      let u : UInt64 := w * b + (rd x i - 48)
+      count n x b (i + 1) (if 100000 < u then 100000 else u)
+    else { c := w, to := i }
+-- k: 1 [=c=], 2 [c*n], 0 neither
+structure Br where
+  k : UInt64
+  c : UInt64
+  n : UInt64
+  to : UInt64
+def repeated (x : List UInt8) (i : UInt64) : Br :=
+  let p := one x (i + 1)
+  if rd x i != 91 || rd x (i + 1) == 0 || rd x p.to != 42 then { k := 0, c := 0, n := 0, to := 0 } else
+  let d := count (len' x) x (if rd x (p.to + 1) == 48 then 8 else 10) (p.to + 1) 0
+  if rd x d.to != 93 then { k := 0, c := 0, n := 0, to := 0 } else { k := 2, c := p.c, n := d.c, to := d.to + 1 }
+def bracket (x : List UInt8) (i : UInt64) : Br :=
+  let p := one x (i + 2)
+  if rd x i == 91 && rd x (i + 1) == 61 && rd x (i + 2) != 0 && rd x p.to == 61 && rd x (p.to + 1) == 93 then { k := 1, c := p.c, n := 1, to := p.to + 2 } else repeated x i
+-- append k times c
+def copies : Nat → List UInt8 → UInt64 → UInt64 → Buf → Buf
+  | 0, x, c, k, b => b
+  | n + 1, x, c, k, b => if k == 0 then b else copies n x c (k - 1) (bpush b c)
+-- append the characters of the SET at i; 999 last if it is wrong. r: 0 no [c*n], 1 all, 2 no [c*]; [c*] stays as 1000 + c
+def expand : Nat → List UInt8 → UInt64 → UInt64 → Buf → Buf
+  | 0, x, i, r, b => b
+  | n + 1, x, i, r, b =>
     if rd x i == 0 then b else
     let k : UInt64 := classAt x i
-    if k != 0 then expand n x (if k == 12 then i + 10 else i + 9) (classAll 256 k 0 b) else
+    if k != 0 then expand n x (if k == 12 then i + 10 else i + 9) r (classAll 256 k 0 b) else
+    let t := bracket x i
+    if t.k == 1 then expand n x t.to r (bpush b t.c) else
+    if t.k == 2 then
+      if r == 0 || 65536 < t.n || t.n == 0 && r != 1 then bpush b 999 else
+      if t.n == 0 then expand n x t.to 2 (bpush b (1000 + t.c)) else expand n x t.to r (copies 65536 x t.c t.n b)
+    else
     let p := one x i
     if rd x p.to == 45 && rd x (p.to + 1) != 0 then
       let q := one x (p.to + 1)
-      if q.c < p.c then bpush b 999 else expand n x q.to (range 256 p.c q.c b)
-    else expand n x p.to (bpush b p.c)
+      if q.c < p.c then bpush b 999 else expand n x q.to r (range 256 p.c q.c b)
+    else expand n x p.to r (bpush b p.c)
+-- append the numbers of b from j on; in place of 1000 + c, k times c
+def fill : Nat → List UInt8 → UInt64 → Buf → UInt64 → Buf → Buf
+  | 0, x, j, b, k, o => o
+  | n + 1, x, j, b, k, o =>
+    if j < bsize b then
+      let w : UInt64 := bget b j
+      if 1000 ≤ w then fill n x (j + 1) b k (copies 65536 x (w - 1000) k o) else fill n x (j + 1) b k (bpush o w)
+    else o
 -- 1 if c is in the buffer
 def has1 : Nat → List UInt8 → UInt64 → UInt64 → Buf → UInt64
   | 0, x, c, k, a => 0
@@ -64,7 +105,7 @@ def go : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → Buf → Buf →
 def wrong1 (a : Buf) : UInt64 := if bsize a == 0 then 0 else if bget a (bsize a - 1) == 999 then 1 else 0
 def flag (x : List UInt8) (q : UInt64) : UInt64 := if (optOf x 0x73644363 0 q).val == 0 then 0 else 1
 -- SET2, if there is one
-def second (x : List UInt8) (two q : UInt64) (b : Buf) : Buf := if two == 1 then expand (len' x) x q b else b
+def second (x : List UInt8) (two q r : UInt64) (b : Buf) : Buf := if two == 1 then expand (len' x) x q r b else b
 -- the characters that are not in a, if c is not 0
 def turned (x : List UInt8) (c : UInt64) (a : Buf) (b : Buf) : Buf := if c == 0 then a else others 256 x 0 a b
 def m (x : List UInt8) : List UInt8 :=
@@ -78,7 +119,10 @@ def m (x : List UInt8) : List UInt8 :=
   let s : UInt64 := flag x 115
   if two == 0 && d == s || two == 1 && d == 1 && s == 0 then put [] 1 else
   let t : UInt64 := if two == 1 && d == 0 then 1 else 0
-  let a1 := expand (len' x) x p bnew
-  let b := second x two q bnew
-  if wrong1 a1 == 1 || wrong1 b == 1 || 65536 < bsize a1 || 65536 < bsize b || t == 1 && bsize b == 0 then put [] 1 else
-  go (len' x) x d t (if s == 0 then 0 else 2 - two) (turned x (flag x 99 + flag x 67) a1 bnew) b e (len x) 256 (put [] 0)
+  let a1 := expand (len' x) x p 0 bnew
+  let b := second x two q (2 - t) bnew
+  if wrong1 a1 == 1 || wrong1 b == 1 || 65536 < bsize a1 || 65536 < bsize b then put [] 1 else
+  let a := turned x (flag x 99 + flag x 67) a1 bnew
+  let f := fill 65536 x 0 b (if bsize b - 1 < bsize a then bsize a - (bsize b - 1) else 0) bnew
+  if t == 1 && bsize f == 0 then put [] 1 else
+  go (len' x) x d t (if s == 0 then 0 else 2 - two) a f e (len x) 256 (put [] 0)

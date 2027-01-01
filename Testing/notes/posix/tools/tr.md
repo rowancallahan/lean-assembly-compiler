@@ -7,8 +7,9 @@ Theorem: `tr_correct`. Page read in full up to APPLICATION USAGE.
 - DONE `-d` with `-s`; `-s` uses the last operand's set, after translation or deletion.
 - DONE string2 shorter than string1: unspecified (pads with the last, as BSD).
 - DONE any bytes on stdin.
-- OPEN `[=c=]` equivalence class. `echo abc | tr '[=a=]' x` must give xbc: run it, ours gives `xbc` only by accident (reads `[ = a ]` as characters). `echo 'a=' | tr '[=a=]' x` gives `xx`, must be `x=`. small
-- OPEN `[x*n]` and `[x*]` in string2 (n with leading 0 is octal). `echo ab | tr ab '[c*]'` (cc). middle
+- DONE `[=c=]` (in the C locale the class of c is c). `tr_correct`
+- DONE `[c*n]` (octal behind 0), `[c*]` and `[c*0]` in string2 when translating. `tr_correct`
+- PURPOSE `[c*n]` with n above 65536 is refused; in string1 every repeat is refused.
 - OPEN 1.4 STDERR: a diagnostic for every error. `tr z-a x` is silent. small
 - OPEN (launcher, SONNET-POSIX) unreadable stdin must give a message and >0. `tr a b <&-`
 - PURPOSE input up to 1 MiB (no streaming yet). C locale only.
