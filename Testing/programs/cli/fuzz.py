@@ -253,11 +253,24 @@ def eexpr(d):
     if d > 2 or R.random() < .35: return [ew()]
     if R.random() < .15: return ["("] + eexpr(d + 1) + [")"]
     return eexpr(d + 1) + [R.choice(EOPS)] + eexpr(d + 1)
+def epat(d=0):  # a basic regular expression
+    p = ""
+    for _ in range(R.randint(1 - (d > 0), 3)):
+        if d < 2 and R.random() < .2: p += "\\(" + epat(d + 1) + "\\)"  # not repeated: lib/Groups.lean lets a last round be empty, GNU does not
+        else: p += R.choice(["a", "a", "b", "1", "2", ".", "[ab]", "[^a]", "[0-9]"]) + R.choice(["", "", "", "*", "\\{1,2\\}"])
+    return p if d else R.choice(["", "", "^"]) + p + R.choice(["", "", "$"])
+def ecolon(d):  # with `:`, whose sides are words: nano takes no calculated pattern, and no calculated string for \( \)
+    if d < 2 and R.random() < .4: return ecolon(d + 1) + [R.choice(EOPS)] + ecolon(d + 1)
+    w = R.choice([ew(), "".join(R.choices("aab12", k=R.randint(0, 6)))])
+    return [w, ":", epat()] if w not in EOPS + ["(", ")"] and R.random() < .8 else [ew()]
 def gnu_plus(a):  # `+ WORD` where a word is expected is GNU's own
     return any(w == "+" and (k == 0 or a[k - 1] in EOPS + ["(", "--"]) for k, w in enumerate(a))
 @tool("expr", lambda a, f: ["/usr/bin/expr"] + a)
 def _():
     while True:
+        if R.random() < .3:
+            a = ecolon(0)
+            if not gnu_plus(a) and len(a) < 250: return a, [], b""
         a = eexpr(0)
         for _ in range(R.choice([0, 0, 1, 2, 3])):  # damaged
             k = R.randrange(len(a) + 1)

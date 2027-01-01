@@ -4,7 +4,7 @@
     Testing/programs/cli/build.sh OUT
     Testing/notes/posix/suites.py OUT WORK --write     # WORK outside the repository; makes this file
 
-Tools of commit 1421f69. toybox 887dc6590e76 (0BSD), busybox 371fe9f71d44 (GPL-2.0): the runner fetches both; none of their files is here.
+Tools of commit fa2aa376. toybox 887dc6590e76 (0BSD), busybox 371fe9f71d44 (GPL-2.0): the runner fetches both; none of their files is here.
 Every case runs three times: ours, this machine's (Ubuntu 24.04), the suite's own (built from the same commit). All with `LC_ALL=C` and `USER=root`, without `POSIXLY_CORRECT`.
 "right" is the suite's own verdict: toybox compares stdout, busybox stdout or, for the one-file cases, the exit status. A case that passes can still differ from POSIX; no suite looks at it.
 
@@ -36,17 +36,17 @@ Tools built from a changed copy of the source, then the runner run as usual:
 | comm | busybox | 8 | 8 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 8 | 8 |
 | cut | toybox | 28 | 20 | 0 | 0 | 5 | 3 | 0 | 0 | 0 | 22 | 28 |
 | cut | busybox | 28 | 26 | 0 | 0 | 2 | 0 | 0 | 0 | 0 | 27 | 28 |
-| dd | toybox | 66 | 12 | 12 | 0 | 29 | 0 | 13 | 0 | 0 | 59 | 66 |
-| dd | busybox | 6 | 2 | 1 | 0 | 1 | 0 | 2 | 0 | 0 | 6 | 6 |
+| dd | toybox | 66 | 24 | 0 | 0 | 29 | 0 | 13 | 0 | 0 | 59 | 66 |
+| dd | busybox | 6 | 3 | 0 | 0 | 1 | 0 | 2 | 0 | 0 | 6 | 6 |
 | diff | toybox | 19 | 5 | 0 | 0 | 14 | 0 | 0 | 0 | 0 | 19 | 19 |
 | diff | busybox | 18 | 4 | 3 | 0 | 6 | 0 | 5 | 0 | 0 | 13 | 18 |
 | dirname | toybox | 5 | 4 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 5 | 5 |
 | dirname | busybox | 7 | 7 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 7 | 7 |
 | echo | toybox | 24 | 6 | 0 | 0 | 18 | 0 | 0 | 0 | 0 | 23 | 24 |
 | echo | busybox | 11 | 5 | 0 | 0 | 6 | 0 | 0 | 0 | 0 | 11 | 11 |
-| expand | toybox | 10 | 8 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 10 | 10 |
+| expand | toybox | 10 | 10 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 10 | 10 |
 | expand | busybox | 2 | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 1 | 2 |
-| expr | toybox | 44 | 38 | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 44 | 44 |
+| expr | toybox | 44 | 44 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 44 | 44 |
 | expr | busybox | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 2 |
 | false | busybox | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 2 |
 | fold | toybox | 19 | 15 | 0 | 0 | 0 | 4 | 0 | 0 | 0 | 15 | 19 |
@@ -57,7 +57,7 @@ Tools built from a changed copy of the source, then the runner run as usual:
 | head | busybox | 3 | 2 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 3 | 3 |
 | iconv | toybox | 5 | 0 | 0 | 0 | 0 | 5 | 0 | 0 | 0 | 0 | 5 |
 | more | toybox | 2 | 1 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 2 | 2 |
-| nl | toybox | 15 | 9 | 2 | 2 | 2 | 2 | 0 | 0 | 0 | 14 | 15 |
+| nl | toybox | 15 | 10 | 0 | 0 | 2 | 3 | 0 | 0 | 0 | 14 | 15 |
 | nl | busybox | 3 | 1 | 0 | 0 | 0 | 2 | 0 | 0 | 0 | 3 | 3 |
 | od | busybox | 25 | 7 | 0 | 0 | 18 | 0 | 0 | 0 | 0 | 21 | 22 |
 | paste | toybox | 9 | 7 | 0 | 0 | 1 | 1 | 0 | 0 | 0 | 8 | 9 |
@@ -85,12 +85,12 @@ Tools built from a changed copy of the source, then the runner run as usual:
 | tsort | busybox | 20 | 20 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 20 | 20 |
 | unexpand | busybox | 24 | 14 | 0 | 0 | 8 | 2 | 0 | 0 | 0 | 17 | 24 |
 | uniq | busybox | 14 | 9 | 0 | 0 | 3 | 0 | 2 | 0 | 0 | 14 | 14 |
-| uudecode | toybox | 9 | 0 | 8 | 8 | 0 | 0 | 1 | 0 | 0 | 9 | 9 |
+| uudecode | toybox | 9 | 8 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 9 | 9 |
 | uuencode | toybox | 9 | 1 | 0 | 0 | 0 | 4 | 4 | 0 | 0 | 1 | 9 |
 | uuencode | busybox | 19 | 18 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 19 | 19 |
 | wc | toybox | 25 | 10 | 0 | 0 | 12 | 3 | 0 | 0 | 0 | 21 | 25 |
 | wc | busybox | 5 | 4 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 5 | 5 |
-| total |  | 1484 | 846 | 131 | 59 | 367 | 42 | 97 | 1 | 6 | 1342 | 1474 |
+| total |  | 1484 | 876 | 100 | 49 | 367 | 43 | 97 | 1 | 6 | 1342 | 1474 |
 
 ## The files counted
 Calls of a testing function in the text, against cases that ran (a loop gives more than one):
@@ -187,22 +187,16 @@ Calls of a testing function in the text, against cases that ran (a loop gives mo
 - awk: no atan2: "Return arctangent of y/x in radians" — toybox/awk.test:465
 - awk: no ARGC and ARGV: "ARGC shall be initialized to the number of elements in the ARGV array." — toybox/awk.test:492, toybox/awk.test:493, toybox/awk.test:494
 - grep: a back-reference is refused: "The back-reference expression '\n' shall match the same (possibly empty) string of characters as was matched by a subexpression" — toybox/grep.test:121
-- nl: no -b pSTRING: "Number only lines that contain the basic regular expression specified in string." — toybox/nl.test:38
-- nl: a negative -v is refused: "Specify the initial value used to number logical page lines." (no bound given) — toybox/nl.test:44
 - sed: no n: "replace the pattern space with the next line of input" — toybox/sed.test:143
 - sed: no l (nor N): "Write the pattern space to standard output in a visually unambiguous form." — toybox/sed.test:196, toybox/sed.test:197, toybox/sed.test:203, toybox/sed.test:208
-- uudecode: no -o: "Specifying an outfile option-argument of - or /dev/stdout shall indicate standard output." — toybox/uudecode.test:11, toybox/uudecode.test:13, toybox/uudecode.test:16, toybox/uudecode.test:18, toybox/uudecode.test:20, toybox/uudecode.test:22, toybox/uudecode.test:7, toybox/uudecode.test:9
 
 ## (a) our mistake, check.py or the README had it
 
 - awk: no -f: "Specify the pathname of the file progfile containing an awk program." (these pass when the program is given as an argument) — busybox/awk.tests:373, toybox/awk.test:159, toybox/awk.test:164, toybox/awk.test:169, toybox/awk.test:182, toybox/awk.test:188, toybox/awk.test:192, toybox/awk.test:196, toybox/awk.test:200, toybox/awk.test:206, toybox/awk.test:209, toybox/awk.test:221, toybox/awk.test:224, toybox/awk.test:228, toybox/awk.test:236, toybox/awk.test:239, toybox/awk.test:243, toybox/awk.test:247, toybox/awk.test:250, toybox/awk.test:255, toybox/awk.test:279, toybox/awk.test:283, toybox/awk.test:291, toybox/awk.test:294, toybox/awk.test:300, toybox/awk.test:312, toybox/awk.test:316, toybox/awk.test:325, toybox/awk.test:331, toybox/awk.test:334, toybox/awk.test:337, toybox/awk.test:340, toybox/awk.test:345, toybox/awk.test:358, toybox/awk.test:361, toybox/awk.test:366, toybox/awk.test:403, toybox/awk.test:410
 - awk: whole numbers only: "All arithmetic shall follow the semantics of floating-point arithmetic" — busybox/awk.tests:484, toybox/awk.test:270, toybox/awk.test:349
-- dd: no if=: "Specify the input pathname; the default is standard input." — busybox/dd/dd-accepts-if, toybox/dd.test:100, toybox/dd.test:17, toybox/dd.test:20, toybox/dd.test:24, toybox/dd.test:48, toybox/dd.test:69, toybox/dd.test:73, toybox/dd.test:77, toybox/dd.test:80, toybox/dd.test:83, toybox/dd.test:88, toybox/dd.test:92
 - diff: no -b: "Cause any amount of white space at the end of a line to be treated as a single <newline>" — busybox/diff.tests:113, busybox/diff.tests:69, busybox/diff.tests:75
 - grep: no -f: "Read one or more patterns from the file named by the pathname pattern_file." — busybox/grep.tests:134, busybox/grep.tests:140, busybox/grep.tests:82, toybox/grep.test:234
 - sed: no -f: "Add the editing commands in the file script_file to the end of the script of editing commands." — busybox/sed.tests:117, toybox/sed.test:125, toybox/sed.test:126
-- expand: -t above 4096 is refused: "argument tablist consists of either a single positive decimal integer or a list" (no bound) — toybox/expand.test:25, toybox/expand.test:26
-- expr: no ":": "The ':' matching operator shall compare the string resulting from the evaluation of expr1 with the regular expression pattern" — toybox/expr.test:29, toybox/expr.test:30, toybox/expr.test:31, toybox/expr.test:32, toybox/expr.test:35, toybox/expr.test:51
 
 ## (b) their extension, or left open by POSIX
 
@@ -256,7 +250,7 @@ Calls of a testing function in the text, against cases that ran (a loop gives mo
 
 - cal: one layout is wanted: "in an unspecified format" — busybox/cal.tests:10
 - the case counts UTF-8 characters; in the C locale a character is a byte — busybox/expand.tests:18, busybox/fold.tests:35, toybox/awk.test:447, toybox/awk.test:448, toybox/awk.test:468, toybox/awk.test:469, toybox/awk.test:470, toybox/awk.test:472, toybox/awk.test:473, toybox/awk.test:479, toybox/awk.test:482, toybox/awk.test:487, toybox/cut.test:33, toybox/cut.test:81, toybox/fold.test:24, toybox/fold.test:26, toybox/fold.test:28, toybox/fold.test:29, toybox/iconv.test:14, toybox/iconv.test:15, toybox/iconv.test:16, toybox/iconv.test:17, toybox/iconv.test:18, toybox/paste.test:23, toybox/wc.test:32, toybox/wc.test:33, toybox/wc.test:35
-- nl: blanks before a line without number: "<empty> When line numbers are suppressed for a portion of the page; the <separator> is also suppressed." — busybox/nl.tests:19, busybox/nl.tests:29, toybox/nl.test:34, toybox/nl.test:36
+- nl: blanks before a line without number: "<empty> When line numbers are suppressed for a portion of the page; the <separator> is also suppressed." — busybox/nl.tests:19, busybox/nl.tests:29, toybox/nl.test:34, toybox/nl.test:36, toybox/nl.test:38
 - printf '"x' with more characters: they want no message and status 0, but the argument is not completely converted — busybox/printf.tests:32
 - sed 2,1p where line 2 never reaches the command: the range cannot begin — busybox/sed.tests:242, busybox/sed.tests:295
 - unexpand without -a converts blanks that do not lead the line — busybox/unexpand.tests:28, busybox/unexpand.tests:69
