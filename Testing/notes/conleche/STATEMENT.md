@@ -88,10 +88,11 @@ structure PreludeOk (pre : Array Declaration) (envPre : Env) : Prop where   -- B
   ok : PreOk pre = true
 ```
 
-## Three things to know before you say yes
+## Four things to know before you say yes
 1. **"Different outputs mean different things" stands beside the theorem now, not in it.** It was the field `sep`. The theorem `out_unique` (below) says it for EVERY model. I would leave it beside: with it inside, the theorem has one more line to read.
 2. **The machine half changes too, but not by this.** `StartCorrect` and `Finishes` keep their names and get new contents from the repairs in `SPEC_DIFF.md` (the run ends when it first arrives at the return address; that address need not be empty). That is a question of its own.
 3. **The general theorem** `nano_theorem` (any machine, any correct compiler) still has the condition `NoCap src input`. For the three processors it is proved away. I propose to read the three, not the general one.
+4. **A program with `UInt8`:** the theorem speaks of the program as nano's rules read it, and they read a byte as a `UInt64` below 256. So here `m` is not word for word the `m` that you wrote. That is so in the old form as well; the move does not change it. Input and output are real byte lists in both. What closes this gap is the proof tool, one theorem for each program.
 
 ## Why change
 * **It says more.** Before, one had to trust that the model we built is a sensible one. Now nothing depends on it.
@@ -156,6 +157,6 @@ The others keep their names and get the new wording: `nano_theorem_rv`, `nano_th
 
 ## How far it is
 * Checked by Lean 4.37 on the version before `UInt8` (`lean437.patch`): all these statements with their proofs, for RISC-V, ARM and x86-64. Axioms: the three usual ones, and for RISC-V those of the official Sail model.
-* In work: the same on the version with `UInt8` and the list forms (7c6dc6945). The texts above do not change by it; what `emitXs` accepts grows.
+* On the version with `UInt8` and the list forms (7c6dc6945): the meaning half (`bridge/`, 725 steps) builds, `Main/` and the processors are in work. The texts above do not change by it; what `emitXs` accepts grows.
 * The test on the prelude is true on the real export and false on two damaged ones (`check_preludeok437.sh`).
 * Open: the build files of `Main/`, `Main/Side`, `headline_statements.txt`, the gate.

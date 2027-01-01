@@ -1,97 +1,4 @@
-Lean 4.37 and the new con-leche, steps 1 to 6 of PLAN.md, state of local commit a9ebb775d4146f2507dd136f70aeff3272a5b4c7: a patch on 7c6dc6945cdb6a7001cbbc566c9efc4cfa111393 (git apply). The generated files LeanC, self_S*, SrcLink, NameData and the .bin files are left out: make them anew (generated.py --list). The end of this branch keeps Lean 4.35 and the main theorem.
-diff --git a/Arm/apc/Blocks/StartDM.lean b/Arm/apc/Blocks/StartDM.lean
-new file mode 100644
-index 000000000..92eeb8f2b
---- /dev/null
-+++ b/Arm/apc/Blocks/StartDM.lean
-@@ -0,0 +1,87 @@
-+/- `StartCorrect` and `LoaderMaps` can be met together on DeepMind's AArch64 model (Nano/Main/StartExists.lean), and the machine is
-+strict: where a load or a store is not allowed it stops. -/
-+import Nano.Main.StartExists
-+import Spec.ARM.DeepMind
-+import Spec.Loader
-+set_option autoImplicit false
-+namespace Proven.Top.Start
-+open Proven.Top.Alloc
-+
-+/-- the memory of a loaded program: code may be read and executed, the rest read and written -/
-+def dmMem (code input : List UInt8) (out work : Nat) : Arm64.Memory :=
-+  ⟨fun a => if 0x80000000 ≤ a.toNat then
-+      (image code input out work)[a.toNat - 0x80000000]?.map fun b =>
-+        (some (if a.toNat < 0x80000000 + code.length then Arm64.Perm.rx else Arm64.Perm.rw), b.toBitVec)
-+    else none⟩
-+
-+def dmState (code input : List UInt8) (out work : Nat) : Arm64.State :=
-+  let c := call 0x80000000 code input out work
-+  { pc := 0x80000000#64, mem := dmMem code input out work,
-+    regs := ⟨fun i => if i = 30 then c.returnAddress.toBitVec else if i = 0 then c.inputAddress.toBitVec
-+      else if i = 1 then input.length.toUInt64.toBitVec else if i = 2 then c.workAddress.toBitVec
-+      else if i = 3 then c.outputAddress.toBitVec else if i = 4 then (c.workAddress + work.toUInt64).toBitVec
-+      else if i = 14 then out.toUInt64.toBitVec else 0⟩ }
-+
-+theorem dm_shows (code input : List UInt8) (out work : Nat) :
-+    Shows armDM (dmState code input out work) 0x80000000 code input out work := by
-+  refine ⟨rfl, rfl, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-+  case refine_1 =>
-+    intro a
-+    show (if ((dmMem code input out work).perm a.toBitVec).isSome then
-+      some (UInt8.ofBitVec ((dmMem code input out work).read8 a.toBitVec)) else none) = _
-+    unfold Arm64.Memory.perm Arm64.Memory.read8 dmMem
-+    simp only [UInt64.toNat_toBitVec]
-+    by_cases h : 0x80000000 ≤ a.toNat
-+    · simp only [ite_eq_left h]; cases (image code input out work)[a.toNat - 0x80000000]? <;> rfl
-+    · simp only [ite_eq_right h]; rfl
-+  all_goals simp [armDM, armDMObserve, armMapping, dmState, call, Arm64.RegFile.read]
-+
-+/-- a byte of the image, with its permission -/
-+theorem dm_perm (code input : List UInt8) (out work a : Nat) (h1 : 0x80000000 ≤ a) (h2 : a < 0x80000000 + endAt code input out work)
-+    (h3 : a < 2 ^ 32) : ∃ b, (dmMem code input out work).cells (BitVec.ofNat 64 a) =
-+      some (some (if a < 0x80000000 + code.length then Arm64.Perm.rx else Arm64.Perm.rw), b) := by
-+  have e : (BitVec.ofNat 64 a).toNat = a := by simp; omega
-+  refine ⟨((image code input out work)[a - 0x80000000]'(by rw [image_length]; omega)).toBitVec, ?_⟩
-+  simp only [dmMem, e]
-+  rw [ite_eq_left h1, List.getElem?_eq_getElem (by rw [image_length]; omega)]; rfl
-+
-+/-- **ARM: for every code, every input of at most 2^20 bytes and every size of the blocks that fits into 1 GiB there is a start**, with
-+the code executable and the blocks readable and writable -/
-+theorem start_exists_dm (code input : List UInt8) (out work : Nat) (hi : input.length ≤ 2 ^ 20)
-+    (h : code.length + input.length + out + work + 16 ≤ 2 ^ 30) :
-+    ∃ (s : armDM.State) (c : Call), StartCorrect armDM s c code input ∧ LoaderMaps ArmDMExecutable ArmDMWritable s c code ∧
-+      c.outputLength = out ∧ c.workLength = work := by
-+  have hw : workAt code input out ≤ code.length + input.length + out + 7 := by unfold workAt; omega
-+  have hw' : code.length + input.length + out ≤ workAt code input out := by unfold workAt; omega
-+  have hn : endAt code input out work ≤ workAt code input out + work + 3 := by unfold endAt; omega
-+  have hn' : workAt code input out + work ≤ endAt code input out work := by unfold endAt; omega
-+  have small : ∀ n, n < 2 ^ 64 → (UInt64.ofNat n).toNat = n := fun n q => by simpa using q
-+  refine ⟨_, _, startCorrect (dm_shows code input out work) hi (by decide) (by decide)
-+    (by show _ ≤ 0xC0000000; omega) (by decide), ⟨?_, ?_⟩, rfl, rfl⟩
-+  · intro a h1 h2
-+    replace h1 : 0x80000000 ≤ a := h1
-+    replace h2 : a < 0x80000000 + code.length := h2
-+    obtain ⟨b, hb⟩ := dm_perm code input out work a h1 (by omega) (by omega)
-+    show (dmMem code input out work).canExec _ 1 = true
-+    simp [Arm64.Memory.canExec, Arm64.Memory.allPerm, Arm64.Memory.perm, hb, h2]; decide
-+  · intro a hh
-+    have hh : 0x80000000 + code.length ≤ a ∧ a < 0x80000000 + endAt code input out work := by
-+      simp only [call] at hh; rw [small _ (by omega), small _ (by omega), small _ (by omega)] at hh; omega
-+    obtain ⟨b, hb⟩ := dm_perm code input out work a (by omega) hh.2 (by omega)
-+    rw [ite_eq_right (by omega)] at hb
-+    constructor
-+    · show (dmMem code input out work).canRead _ 1 = true
-+      simp [Arm64.Memory.canRead, Arm64.Memory.allPerm, Arm64.Memory.allNoLazyFree, Arm64.Memory.isLazyFree, Arm64.Memory.perm, hb]
-+      decide
-+    · show (dmMem code input out work).canWrite _ 1 = true
-+      simp [Arm64.Memory.canWrite, Arm64.Memory.allPerm, Arm64.Memory.perm, hb]; decide
-+
-+/-- **a machine that has stopped takes no step, and is not `configured`**: an ending with `configured` is one without a fault -/
-+theorem dm_stopped (s : Arm64.State) : (¬ armDM.configured s) → armDM.step s = none := by
-+  intro h
-+  show armDMStep s = none
-+  unfold armDMStep; split
-+  · rename_i q; exact absurd q h
-+  · rfl
-+
-+end Proven.Top.Start
+Lean 4.37 and the new con-leche, steps 1 to 6 of PLAN.md, state of local commit 6c212b2f3e1456d2576070f7c51c325e7caef922: a patch on 7c6dc6945cdb6a7001cbbc566c9efc4cfa111393 (git apply). The generated files LeanC, self_S*, SrcLink, NameData and the .bin files are left out: make them anew (generated.py --list). The end of this branch keeps Lean 4.35 and the main theorem.
 diff --git a/Arm/apc/lean-toolchain b/Arm/apc/lean-toolchain
 index f0e00b333..27eb7cb9b 100644
 --- a/Arm/apc/lean-toolchain
@@ -1380,6 +1287,54 @@ index cca2e3d00..ccc3f78d7 100644
 -  TypeRec.with_types (nano_theorem_compiled V machine compile H hC src compiled pre envPre h)
 +  TypeRec.with_types (nano_theorem_compiled V machine compile H hC src compiled pre h)
  end Joint
+diff --git a/Main/JointWitness.lean b/Main/JointWitness.lean
+new file mode 100644
+index 000000000..df4dc72c5
+--- /dev/null
++++ b/Main/JointWitness.lean
+@@ -0,0 +1,42 @@
++/- **The main theorem is not empty, and its words refuse wrong answers** (planted wrong versions, as theorems).  Nothing here is a condition of another theorem.
++* `wrong_out_refused`: a byte list other than the output is NOT what `m input` means, in any model.  So `MainIs` is not true of everything.
++* `wrong_prelude_refused`: a prelude in which one name has two different values has no `PreludeOk`.  So that condition refuses a prelude that contradicts itself.
++* `same_out`: two models may differ, the output is the same in both. -/
++import Joint
++
++namespace Joint
++open ConLeche SetTheory Bridge ExprSpec NanoMain ParSpec
++open Bridge.Real.NanoDen (encL nm)
++universe w
++
++theorem wrong_out_refused (V : Type w) [SetTheory V] {src : List UInt8} {o : List (String × X × X)} (hemit : emitXs src = .ok o)
++    {pre : Array Declaration} (hpre : PreludeOk V pre) {model : Name → List Nat → V} (hM : IsModel V model (Consts pre o))
++    {input out wrong : List UInt8} (hlen : out.length < 2 ^ 64) (h : MainIs model input out) (hne : wrong ≠ out) : ¬ MainIs model input wrong :=
++  fun h' => hne (out_unique V hemit hpre hM hlen h h').symm
++
++/-- what the machine writes is the meaning in every model, so it is the same for all of them -/
++theorem same_out (V : Type w) [SetTheory V] {src : List UInt8} {o : List (String × X × X)} (hemit : emitXs src = .ok o)
++    {pre : Array Declaration} (hpre : PreludeOk V pre) {input out1 out2 : List UInt8} (hlen : out1.length < 2 ^ 64)
++    (h1 : ∀ model : Name → List Nat → V, IsModel V model (Consts pre o) → MainIs model input out1)
++    (h2 : ∀ model : Name → List Nat → V, IsModel V model (Consts pre o) → MainIs model input out2) : out1 = out2 :=
++  let ⟨_, hM⟩ := model_exists V hemit hpre
++  out_unique V hemit hpre hM hlen (h1 _ hM) (h2 _ hM)
++
++/-- a name `n` with the value `[0]` and the value `[1]`, as byte lists of Lean -/
++theorem wrong_prelude_refused (V : Type w) [SetTheory V] {src : List UInt8} {o : List (String × X × X)} (hemit : emitXs src = .ok o)
++    {pre : Array Declaration} {cv : ConstantVal} {k : ReducibilityHint} (hl : cv.levelParams = [])
++    (h0 : .defnInfo cv (encL [0]) k ∈ constantsOf pre.toList) (h1 : .defnInfo cv (encL [1]) k ∈ constantsOf pre.toList) : ¬ PreludeOk V pre := by
++  intro hpre
++  obtain ⟨model, hM⟩ := model_exists V hemit hpre
++  have all : ∀ b : UInt8, .defnInfo cv (encL [b]) k ∈ constantsOf pre.toList →
++      model cv.name [] = Expr.eval model (Level.assign [] []) σ₀ ρ₀ (encL [b]) := fun b h => by
++    have := hM (.defnInfo cv (encL [b]) k) (by
++      show _ ∈ constantsOf (pre.toList ++ Close.progDecls o)
++      unfold constantsOf at h ⊢; rw [List.flatMap_append]; exact List.mem_append_left _ h)
++    have := (this [] (by show _ = cv.levelParams.length; rw [hl]; rfl)).2
++    dsimp only [ConstantInfo.toConstantVal, ConstantInfo.name] at this
++    rwa [hl] at this
++  have := (Close.every_model V hemit hpre.ok hM (Level.assign [] []) σ₀ ρ₀).2 [0] [1] (by decide) ((all 0 h0).symm.trans (all 1 h1))
++  exact absurd this (by decide)
++
++end Joint
 diff --git a/Main/README.md b/Main/README.md
 index 7c434130c..e2e33ed7c 100644
 --- a/Main/README.md
@@ -1453,7 +1408,7 @@ index b2b7618cc..628d8ffe3 100644
  # Kraken (x86-64 semantics), next to the repo
  [[require]]
 diff --git a/Main/lakefile.toml b/Main/lakefile.toml
-index 7494fb947..d9787c60b 100644
+index 7494fb947..487e801c9 100644
 --- a/Main/lakefile.toml
 +++ b/Main/lakefile.toml
 @@ -1,5 +1,5 @@
@@ -1479,7 +1434,7 @@ index 7494fb947..d9787c60b 100644
  name = "Joint"
  srcDir = "."
 -roots = ["Joint", "JointLean"]
-+roots = ["Joint", "JointChecked", "JointLean"]
++roots = ["Joint", "JointChecked", "JointWitness", "JointLean"]
  
  # the companions for runs that stop (Main/CleanStop.lean): not part of `lake build Joint`, which most work rebuilds;
  # main_checks' joint step builds it and checks its axioms, its leanchecker step replays it
@@ -1893,6 +1848,27 @@ index 84dd121f5..f1f700a03 100644
 +  rw [uclz, this, UInt64.toNat_ofBitVec, BitVec.clz_eq_clzAuxRec]
  
  end NanoLib
+diff --git a/Nano/Main/RvStep.lean b/Nano/Main/RvStep.lean
+new file mode 100644
+index 000000000..63822fbfb
+--- /dev/null
++++ b/Nano/Main/RvStep.lean
+@@ -0,0 +1,15 @@
++/- **The RISC-V machine is strict**: it takes a step exactly where the Sail model retires an instruction (`Retires`, Spec/Riscv.lean), so a trap is no
++step.  The compiler's proofs follow runs that go well; none of them would notice a machine that lets a trap pass (Testing/notes/SPEC_PLANTED.md). -/
++import Spec.RiscvMachine
++namespace Proven.Top
++
++theorem rv_step (s t : St) : riscv.step s = some t ↔ Retires s t := by
++  show riscvStep s = some t ↔ _
++  unfold riscvStep Retires
++  constructor
++  · intro h; split at h
++    · rename_i a b; cases h; exact ⟨⟨_, _, a⟩, b⟩
++    · cases h
++  · rintro ⟨⟨w, s1, a⟩, b⟩; rw [a, b]
++
++end Proven.Top
 diff --git a/Nano/Main/SpecMeans.lean b/Nano/Main/SpecMeans.lean
 new file mode 100644
 index 000000000..3c2275951
@@ -1947,229 +1923,6 @@ index 000000000..3c2275951
 +      | some y => rw [q] at h; exact .step q (ih y h)
 +
 +end Proven.Top
-diff --git a/Nano/Main/StartExists.lean b/Nano/Main/StartExists.lean
-new file mode 100644
-index 000000000..70410b63a
---- /dev/null
-+++ b/Nano/Main/StartExists.lean
-@@ -0,0 +1,110 @@
-+/- **The theorems about compiled code speak about something**: for any code, any input of at most 2^20 bytes and any sizes of the output
-+and work blocks that fit, there is a start state as `StartCorrect` wants it.  Here for any machine, from a state that shows one memory
-+image and nine registers; the machines supply that state (StartRv.lean, Arm/apc/Blocks/StartDM.lean, Testing/x86/X86K/StartX86.lean).
-+The numbers 2^20 and the size of RAM are written out, so that a change in Spec/ that makes the theorems empty is noticed. -/
-+import Spec.Top
-+set_option autoImplicit false
-+namespace Proven.Top.Start
-+
-+/-- where the work block starts, counted from the start of the code: after code, input and output, at a multiple of 8 -/
-+def workAt (code input : List UInt8) (out : Nat) : Nat := (code.length + input.length + out + 7) / 8 * 8
-+/-- where the return address is: after the work block, at a multiple of 4 -/
-+def endAt (code input : List UInt8) (out work : Nat) : Nat := (workAt code input out + work + 3) / 4 * 4
-+/-- the memory, from the start of the code on: code, input, zeros up to the return address -/
-+def image (code input : List UInt8) (out work : Nat) : List UInt8 :=
-+  code ++ input ++ List.replicate (endAt code input out work - (code.length + input.length)) 0
-+
-+/-- the call: all blocks one after another from `base` on -/
-+def call (base : Nat) (code input : List UInt8) (out work : Nat) : Call where
-+  returnAddress := UInt64.ofNat (base + endAt code input out work)
-+  inputAddress := UInt64.ofNat (base + code.length)
-+  inputLength := input.length
-+  workAddress := UInt64.ofNat (base + workAt code input out)
-+  workLength := work
-+  outputAddress := UInt64.ofNat (base + (code.length + input.length))
-+  outputLength := out
-+
-+theorem image_length (code input : List UInt8) (out work : Nat) :
-+    (image code input out work).length = endAt code input out work := by
-+  simp only [image, List.length_append, List.length_replicate, endAt, workAt]; omega
-+
-+/-- the state `m` shows the image at `base`, nothing outside, and the registers of the call -/
-+structure Shows (machine : Machine) (s : machine.State) (base : Nat) (code input : List UInt8) (out work : Nat) : Prop where
-+  configured : machine.configured s
-+  pc : (machine.observe s).programCounter = UInt64.ofNat base
-+  memory : ∀ a : UInt64, (machine.observe s).memory a =
-+    if base ≤ a.toNat then (image code input out work)[a.toNat - base]? else none
-+  returnRegister : (machine.observe s).register machine.mapping.returnAddress = (call base code input out work).returnAddress
-+  inputRegister : (machine.observe s).register machine.mapping.inputAddress = (call base code input out work).inputAddress
-+  lengthRegister : (machine.observe s).register machine.mapping.inputLength = input.length.toUInt64
-+  workRegister : (machine.observe s).register machine.mapping.workAddress = (call base code input out work).workAddress
-+  workTopRegister : (machine.observe s).register machine.mapping.workTop =
-+    (call base code input out work).workAddress + work.toUInt64
-+  outputRegister : (machine.observe s).register machine.mapping.outputAddress = (call base code input out work).outputAddress
-+  outputRoomRegister : (machine.observe s).register machine.mapping.outputRoom = out.toUInt64
-+
-+section
-+variable {machine : Machine} {s : machine.State} {base : Nat} {code input : List UInt8} {out work : Nat}
-+
-+theorem at_offset (h : Shows machine s base code input out work) {a k : Nat} (hk : base + (a + k) < 2 ^ 64) :
-+    (machine.observe s).memory (UInt64.ofNat (base + a) + k.toUInt64) = (image code input out work)[a + k]? := by
-+  have e : (UInt64.ofNat (base + a) + k.toUInt64).toNat = base + (a + k) := by
-+    simp [UInt64.toNat_add, Nat.toUInt64]; omega
-+  rw [h.memory, e, ite_eq_left (by omega)]; congr 1; omega
-+
-+theorem mapM_get {β : Type} : ∀ (l : List β) (f : Nat → Option β), (∀ k < l.length, f k = l[k]?) →
-+    (List.range l.length).mapM f = some l := by
-+  intro l
-+  induction l with
-+  | nil => intro f _; rfl
-+  | cons b l ih =>
-+    intro f h
-+    have h0 := h 0 (by simp)
-+    have hs := ih (fun k => f (k + 1)) fun k hk => by simpa using h (k + 1) (by simp; omega)
-+    rw [List.length_cons, List.range_succ_eq_map, List.mapM_cons, h0, List.mapM_map]
-+    simp only [List.getElem?_cons_zero, Option.bind_eq_bind, Option.bind_some]
-+    rw [show (f ∘ Nat.succ) = fun k => f (k + 1) from rfl, hs]; rfl
-+
-+/-- **a state that shows image and registers is a correct start** -/
-+theorem startCorrect (h : Shows machine s base code input out work) (hi : input.length ≤ 2 ^ 20) (hb : base % 8 = 0)
-+    (hs : machine.ramStart ≤ base) (he : base + (code.length + input.length + out + work + 16) ≤ machine.ramEnd)
-+    (hr : machine.ramEnd ≤ 2 ^ 32) : StartCorrect machine s (call base code input out work) code input := by
-+  have hw : workAt code input out ≤ code.length + input.length + out + 7 := by unfold workAt; omega
-+  have hw' : code.length + input.length + out ≤ workAt code input out := by unfold workAt; omega
-+  have hw8 : workAt code input out % 8 = 0 := by unfold workAt; omega
-+  have hn : endAt code input out work ≤ workAt code input out + work + 3 := by unfold endAt; omega
-+  have hn' : workAt code input out + work ≤ endAt code input out work := by unfold endAt; omega
-+  have hn4 : endAt code input out work % 4 = 0 := by unfold endAt; omega
-+  have hl := image_length code input out work
-+  have small : ∀ n, n < 2 ^ 64 → (UInt64.ofNat n).toNat = n := fun n q => by simpa using q
-+  have hpc : (machine.observe s).programCounter.toNat = base := by rw [h.pc, small _ (by omega)]
-+  have present : ∀ a n, a + n ≤ endAt code input out work → Present (machine.observe s) (UInt64.ofNat (base + a)) n := by
-+    intro a n q k hk
-+    rw [at_offset h (by omega), List.getElem?_eq_getElem (by omega)]; rfl
-+  refine ⟨h.configured, ?_, ?_, rfl, hi, h.returnRegister, h.inputRegister, h.lengthRegister, h.workRegister, h.workTopRegister,
-+    h.outputRegister, h.outputRoomRegister, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-+  · refine mapM_get code _ fun k hk => ?_
-+    rw [h.pc, show base = base + 0 from rfl, at_offset h (by omega), image, List.append_assoc, List.getElem?_append_left (by omega)]
-+    simp
-+  · refine mapM_get input _ fun k hk => ?_
-+    show (machine.observe s).memory (UInt64.ofNat (base + code.length) + k.toUInt64) = _
-+    rw [at_offset h (by omega), image, List.append_assoc, List.getElem?_append_right (by omega), List.getElem?_append_left (by omega)]
-+    congr 1; omega
-+  · rw [hpc]; omega
-+  · show (UInt64.ofNat _).toNat % 4 = 0; rw [small _ (by omega)]; omega
-+  · show (UInt64.ofNat _).toNat % 8 = 0; rw [small _ (by omega)]; omega
-+  · refine Or.inr ?_; show _ ≤ (UInt64.ofNat _).toNat; rw [small _ (by omega)]; show _ + code.length ≤ _; rw [hpc]; omega
-+  · show _ ≤ (UInt64.ofNat _).toNat ∧ (UInt64.ofNat _).toNat + 4 ≤ _; rw [small _ (by omega)]; omega
-+  · show (machine.observe s).memory (UInt64.ofNat _) = none
-+    rw [h.memory, small _ (by omega), ite_eq_left (by omega)]; exact List.getElem?_eq_none (by omega)
-+  · intro b hb
-+    simp only [Call.blocks, call, List.mem_cons, List.not_mem_nil, or_false] at hb
-+    rcases hb with rfl | rfl | rfl | rfl <;> dsimp only <;> first | rw [hpc]; omega | rw [small _ (by omega)]; omega
-+  · simp only [Call.blocks, call, List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq,
-+      List.Pairwise.nil, and_true, Apart, false_implies, implies_true, hpc]
-+    rw [small _ (by omega), small _ (by omega), small _ (by omega)]; omega
-+  · exact present _ _ (by simp only [call]; omega)
-+  · exact present _ _ (by simp only [call]; omega)
-+end
-+
-+end Proven.Top.Start
-diff --git a/Nano/Main/StartRv.lean b/Nano/Main/StartRv.lean
-new file mode 100644
-index 000000000..3d923fadf
---- /dev/null
-+++ b/Nano/Main/StartRv.lean
-@@ -0,0 +1,101 @@
-+/- `StartCorrect` can be met on the RISC-V machine (StartExists.lean), and the machine is strict: it takes a step exactly where the
-+Sail model retires an instruction (`Retires`, Spec/Riscv.lean), so a trap is no step. -/
-+import Nano.Main.StartExists
-+import Spec.RiscvMachine
-+set_option autoImplicit false
-+open LeanRV64D LeanRV64D.Functions Sail Sail.ConcurrencyInterfaceV1
-+namespace Proven.Top.Start
-+
-+abbrev Bytes := Std.ExtHashMap Nat (BitVec 8)
-+
-+/-- write `bs` at `a, a+1, ...` -/
-+def load : Bytes → Nat → List UInt8 → Bytes
-+  | m, _, [] => m
-+  | m, a, b :: bs => load (m.insert a b.toBitVec) (a + 1) bs
-+
-+theorem load_get : ∀ (bs : List UInt8) (m : Bytes) (a k : Nat),
-+    (load m a bs)[k]? = if a ≤ k ∧ k < a + bs.length then bs[k - a]?.map UInt8.toBitVec else m[k]? := by
-+  intro bs
-+  induction bs with
-+  | nil => intro m a k; simp [load]; omega
-+  | cons b bs ih =>
-+    intro m a k
-+    rw [load, ih, Std.ExtHashMap.getElem?_insert]
-+    by_cases h1 : a + 1 ≤ k ∧ k < a + 1 + bs.length
-+    · rw [ite_eq_left h1, ite_eq_left (by simp; omega)]
-+      obtain ⟨j, rfl⟩ : ∃ j, k = a + 1 + j := ⟨k - (a + 1), by omega⟩
-+      simp [show a + 1 + j - a = j + 1 by omega]
-+    · rw [ite_eq_right h1]
-+      by_cases h2 : a = k
-+      · subst h2; simp
-+      · rw [ite_eq_right (by simpa using h2), ite_eq_right (by simp; omega)]
-+
-+/-- RAM may be executed, read and written -/
-+def ram : PMA := { (default : PMA) with executable := true, readable := true, writable := true }
-+
-+/-- Sail's values after a reset, and the registers of a call -/
-+def regs (pc : BitVec 64) (c : Call) : Std.ExtDHashMap Register RegisterType :=
-+  ((∅ : Std.ExtDHashMap Register RegisterType)
-+  |>.insert .cur_privilege .Machine
-+  |>.insert .hart_state (.HART_ACTIVE ())
-+  |>.insert .misa 0x800000000014112F#64
-+  |>.insert .mstatus 0x0000000A00000000#64
-+  |>.insert .mcountinhibit 0#32
-+  |>.insert .minstretcfg 0#64
-+  |>.insert .pmpcfg_n (Vector.replicate 64 0#8)
-+  |>.insert .htif_tohost_base none
-+  |>.insert .elp 0#1
-+  |>.insert .mseccfg 0#64
-+  |>.insert .pma_regions [⟨0x80000000#64, 0x80000000#64, ram, false⟩]
-+  |>.insert .mideleg 0#64 |>.insert .mip 0#64 |>.insert .mie 0#64 |>.insert .sig_meip 0#1 |>.insert .sig_seip 0#1
-+  |>.insert .pmpaddr_n (Vector.replicate 64 0#64)
-+  |>.insert .minstret 0#64
-+  |>.insert .PC pc
-+  |>.insert .x1 c.returnAddress.toBitVec |>.insert .x2 (c.workAddress + c.workLength.toUInt64).toBitVec
-+  |>.insert .x3 0#64 |>.insert .x4 0#64 |>.insert .x5 0#64 |>.insert .x6 0#64 |>.insert .x7 0#64 |>.insert .x8 0#64 |>.insert .x9 0#64
-+  |>.insert .x10 c.inputAddress.toBitVec |>.insert .x11 c.inputLength.toUInt64.toBitVec |>.insert .x12 c.workAddress.toBitVec
-+  |>.insert .x13 c.outputAddress.toBitVec |>.insert .x14 c.outputLength.toUInt64.toBitVec
-+  |>.insert .x15 0#64 |>.insert .x16 0#64 |>.insert .x17 0#64 |>.insert .x18 0#64 |>.insert .x19 0#64 |>.insert .x20 0#64
-+  |>.insert .x21 0#64 |>.insert .x22 0#64 |>.insert .x23 0#64 |>.insert .x24 0#64 |>.insert .x25 0#64 |>.insert .x26 0#64
-+  |>.insert .x27 0#64 |>.insert .x28 0#64 |>.insert .x29 0#64 |>.insert .x30 0#64 |>.insert .x31 0#64)
-+
-+def rvState (code input : List UInt8) (out work : Nat) : St :=
-+  { regs := regs 0x80000000#64 (call 0x80000000 code input out work), choiceState := (),
-+    mem := load ∅ 0x80000000 (image code input out work), tags := (), cycleCount := 0, sailOutput := #[] }
-+
-+theorem rv_cfg (code input : List UInt8) (out work : Nat) : Cfg (rvState code input out work) := by
-+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ⟨ram, false, ?_, ?_, ?_, ?_⟩, ?_⟩ <;>
-+    simp [rvState, regs, ram, Std.ExtDHashMap.get?_insert, Std.ExtDHashMap.contains_insert] <;> rfl
-+
-+theorem rv_shows (code input : List UInt8) (out work : Nat) :
-+    Shows riscv (rvState code input out work) 0x80000000 code input out work := by
-+  refine ⟨rv_cfg .., ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-+  case refine_2 =>
-+    intro a
-+    show ((load ∅ 0x80000000 (image code input out work))[a.toNat]?).map UInt8.ofBitVec = _
-+    rw [load_get]
-+    by_cases h : 0x80000000 ≤ a.toNat ∧ a.toNat < 0x80000000 + (image code input out work).length
-+    · rw [ite_eq_left h, ite_eq_left h.1, Option.map_map, List.getElem?_eq_getElem (by omega)]; rfl
-+    · rw [ite_eq_right h]; split
-+      · rw [List.getElem?_eq_none (by omega)]; simp
-+      · simp
-+  all_goals simp [riscv, riscvObserve, riscvRegister, riscvMapping, rvState, regs, call, Std.ExtDHashMap.get?_insert]
-+
-+/-- **RISC-V: for every code, every input of at most 2^20 bytes and every size of the blocks that fits into 2 GiB there is a start** -/
-+theorem start_exists_rv (code input : List UInt8) (out work : Nat) (hi : input.length ≤ 2 ^ 20)
-+    (h : code.length + input.length + out + work + 16 ≤ 2 ^ 31) :
-+    ∃ (s : riscv.State) (c : Call), StartCorrect riscv s c code input ∧ c.outputLength = out ∧ c.workLength = work :=
-+  ⟨_, _, startCorrect (rv_shows code input out work) hi (by decide) (by decide)
-+    (by show _ ≤ 0x100000000; omega) (by decide), rfl, rfl⟩
-+
-+/-- **the machine takes a step exactly where the model retires an instruction**; a trap is no step -/
-+theorem rv_step (s t : St) : riscv.step s = some t ↔ Retires s t := by
-+  show riscvStep s = some t ↔ _
-+  unfold riscvStep Retires
-+  constructor
-+  · intro h; split at h
-+    · rename_i a b; cases h; exact ⟨⟨_, _, a⟩, b⟩
-+    · cases h
-+  · rintro ⟨⟨w, s1, a⟩, b⟩; rw [a, b]
-+
-+end Proven.Top.Start
 diff --git a/Nano/Parser/ParRunHCall.lean b/Nano/Parser/ParRunHCall.lean
 index f3031f793..79f855b24 100644
 --- a/Nano/Parser/ParRunHCall.lean
@@ -2214,6 +1967,118 @@ index 3f498eec5..c8691f8b9 100644
  def d92 : DefA := { id := 92, npw := 1, nslots := 2, kind := 0, nres := 1, body := b92 }
  def z93 : Nd := (.loc 3 1)
  def s93 : Nd := (.ite 1 (.prim 7 [(.loc 1 1), (.loc 2 1)]) (.const 1) (.ite 2 (.bin 1 (.loc 2 1) (.const 1)) (.prim 6 [(.loc 1 1)]) (.cont (.pair [(.loc 1 1), (.bin 1 (.loc 2 1) (.const 2)), (.bin 1 (.bin 3 (.loc 3 1) (.const 257)) (.prim 7 [(.loc 1 1), (.bin 1 (.loc 2 1) (.const 1))]))])) (.loc 3 1)) (.loc 3 1))
+diff --git a/Testing/denotes_real/AccPreludeX.lean b/Testing/denotes_real/AccPreludeX.lean
+deleted file mode 100644
+index 35ed47159..000000000
+--- a/Testing/denotes_real/AccPreludeX.lean
++++ /dev/null
+@@ -1,14 +0,0 @@
+-/- CLOSE-B: con-leche (--verified, natOpPinSets) on tinyg.ndjson ++ Close.preludeX, by #eval (NOT a proof). Run from bridge/:
+-`lake env lean ../Testing/denotes_real/AccPreludeX.lean` (about 2.5 min interpreted). Result 2026-11-30: accepted 2836 (with deceq_bool; 2835 before).
+-A false variant of nrec_succ (rhs at succ n) is rejected. -/
+-import Bridge.Close.PreludeX
+-open ConLeche ConLeche.Frontend Bridge.Close
+-def run : IO Unit := do
+-  let .ok pp := builtinPreludeE | throw (IO.userError "pre")
+-  let bytes ← IO.FS.readBinFile "../Testing/denotes_real/tinyg.ndjson"
+-  let .ok r := parseChunks [bytes] | throw (IO.userError "parse")
+-  let ds := preparePrelude pp (r.decls ++ preludeX.toArray)
+-  match Cached.checkDecls .verified natOpPinSets ds with
+-  | .ok env => IO.println s!"accepted {env.consts.length}"
+-  | .error e => IO.println s!"rejected: {repr e}"
+-#eval run
+diff --git a/Testing/denotes_real/CheckPrelude.lean b/Testing/denotes_real/CheckPrelude.lean
+deleted file mode 100644
+index 25f7cde57..000000000
+--- a/Testing/denotes_real/CheckPrelude.lean
++++ /dev/null
+@@ -1,17 +0,0 @@
+-/- THE ONE CHECK, (P)x(C): the two fields of `Close.PreludeOk pre envPre` (Bridge/Close/Final.lean) for `pre := closePre tinyg`,
+-by #eval on the bytes of tinyg.ndjson: acc (con-leche `.verified`, `closePins`, gives `envPre`) and ok (`PreOk pre = true`).
+-THROWS (nonzero exit) on parse failure, rejection, `PreOk = false`, or a constant count other than EXPECTED (env var). -/
+-import Bridge.Close.Final
+-open ConLeche ConLeche.Frontend Bridge.Close
+-
+-def run : IO Unit := do
+-  let tinyg ← IO.FS.readBinFile (← IO.getEnv "TINYG").get!
+-  let expected := (← IO.getEnv "EXPECTED_CONSTS").get!.toNat!
+-  let .ok pre := closePre tinyg | throw (IO.userError "FAIL: closePre parse")
+-  unless PreOk pre = true do throw (IO.userError "FAIL: PreOk pre = false")
+-  match Cached.checkDecls .verified closePins pre with
+-  | .ok env =>
+-    unless env.consts.length = expected do throw (IO.userError s!"FAIL: {env.consts.length} constants, expected {expected}")
+-    IO.println s!"PreludeOk: acc ACCEPTED ({env.consts.length} constants, {pre.size} declarations), ok PreOk = true"
+-  | .error e => throw (IO.userError s!"FAIL: REJECTED {repr e}")
+-#eval run
+diff --git a/Testing/denotes_real/CloseE2E.lean b/Testing/denotes_real/CloseE2E.lean
+deleted file mode 100644
+index 7c51b1215..000000000
+--- a/Testing/denotes_real/CloseE2E.lean
++++ /dev/null
+@@ -1,63 +0,0 @@
+-/- `Close.PreOk` and the conjuncts of the program check on the GenFragE2E programs, by #eval (NOT a proof). Prelude:
+-tinyg.ndjson minus `m`/`m_eq`, plus `Close.preludeX`. From bridge/: `lake env lean ../Testing/denotes_real/CloseE2E.lean`. -/
+-import Bridge.Close.Final
+-import Bridge.Close.ProgCkEmit
+-import Bridge.Close.Prelude
+-import Bridge.Close.PreludeX
+-import Bridge.Gen.Write
+-open Bridge.Real.NanoDen (nm)
+-open ConLeche ConLeche.Frontend Bridge.Close Bridge.Gen Bridge.Real Bridge.Real.Engine Bridge.GenNorm Bridge.Real.VType
+-
+-def ioE {α} (tag : String) : Except String α → IO α
+-  | .ok a => pure a
+-  | .error e => throw (IO.userError s!"{tag}: {e}")
+-
+-def K : Nat := 100000
+-def kf : Nat := 1000
+-
+-def srcs : List (String × String) :=
+-  [("frag0", "def m (x : List UInt8) : List UInt8 := []\n"),
+-   ("frag1", "def g (a : UInt64) : UInt64 := a * a + 1\ndef m (x : List UInt8) : List UInt8 := let y := g 3; let z := y * 2 + g y; []\n"),
+-   ("rdite", "def m (x : List UInt8) : List UInt8 := put [] (if rd x 0 < 5 then rd x 1 + 1 else len x - 3)\n"),
+-   ("pair", "def m (x : List UInt8) : List UInt8 := let (u, v) := (rd x 0, rd x 1 + 3); put [] (u * v + u)\n"),
+-   ("pairs", "def g (a : UInt64) : UInt64 × UInt64 := (a + 1, a * 2)\ndef m (x : List UInt8) : List UInt8 := let (u, v) := g (rd x 0); put [] (u + v)\n"),
+-   ("tiny", "def m (x : List UInt8) : List UInt8 :=\n  put [] 1\n"),
+-   ("let2", "def m (x : List UInt8) : List UInt8 := let y := rd x 0; let z := y * y; put (put [] z) (z + y)\n"),
+-   ("calls", "def g (a : UInt64) : UInt64 := a * a + 1\ndef m (x : List UInt8) : List UInt8 := put [] (g (rd x 0) + g 2)\n"),
+-   ("pite", "def m (x : List UInt8) : List UInt8 := let (u, v) := (if rd x 0 < 5 then (rd x 1, rd x 3 + 2) else (rd x 4 + 3, rd x 2)); put [] (u + v)\n"),
+-   ("loop", "def lr : Nat → List UInt8 → UInt64 → UInt64\n  | 0, x, a => a\n  | n + 1, x, a => lr n x (a + 1)\ndef m (x : List UInt8) : List UInt8 := put [] (lr 3 x (rd x 0))\n"),
+-   ("loopl", "def lq : Nat → List UInt8 → UInt64 → UInt64\n  | 0, x, a => a\n  | n + 1, x, a => let b := a + rd x 0; lq n x (b * 2)\ndef m (x : List UInt8) : List UInt8 := put [] (lq 3 x (rd x 1))\n"),
+-   ("loopi", "def li : Nat → UInt64 → UInt64\n  | 0, a => a\n  | n + 1, a => li n (if a < 100 then a + 7 else a)\ndef m (x : List UInt8) : List UInt8 := put [] (li 5 (rd x 0))\n"),
+-   ("clash", "def f (a : UInt64) : UInt64 := a * 3\ndef idn (a : UInt64) : UInt64 := f a + 1\ndef m (x : List UInt8) : List UInt8 := put [] (idn (rd x 0))\n"),
+-   ("ddite", "def m (x : List UInt8) : List UInt8 := put [] (if (if rd x 0 < 3 then 1 else rd x 1) < 5 then 1 else 2)\n"),
+-   ("ddbeq", "def m (x : List UInt8) : List UInt8 := put [] (if (if rd x 0 < 3 then 1 else rd x 1) == (if rd x 2 == 4 then 9 else 5) then rd x 2 else 7)\n"),
+-   ("beq", "def m (x : List UInt8) : List UInt8 := put [] (if rd x 0 == 5 then rd x 1 else 7)\n"),
+-   ("asc", "def m (x : List UInt8) : List UInt8 := let s : UInt64 := if rd x 0 == 5 then 0 else 1; put [] (rd x 1 + s)\n")]
+-
+-def main' : IO Unit := do
+-  let txt ← IO.FS.readFile "../Testing/denotes_real/tinyg.ndjson"
+-  let lines := (txt.splitOn "\n").toArray
+-  let ids ← ioE "nameIds" (nameIds lines ["m", "m_eq"])
+-  let preL ← ioE "dropDecls" (dropDecls lines ids)
+-  let .ok r := parseChunks [("\n".intercalate preL.toList).toUTF8] | throw (IO.userError "parse")
+-  let .ok pp := builtinPreludeE | throw (IO.userError "prelude")
+-  let pre := preparePrelude pp (r.decls ++ preludeX.toArray)
+-  let decN := nm "Decidable"
+-  IO.println s!"pre: {pre.size} decls; PreOk {PreOk pre}; preOkM {preOkM pre}; preCasesB {preCasesB pre}; deq stored {deqThms.all (hasThm pre)}; Decidable block {IndHeads.blocksOk pre [((decN, decHead), [])]}"
+-  for (tag, src) in srcs do
+-    match ExprSpec.emitXs src.toUTF8.toList with
+-    | .error _ => IO.println s!"[{tag}] emit failed"
+-    | .ok o0 =>
+-      let o := renameProg o0
+-      let R := groupsOf kf o
+-      let tabF := closeTab (progHeadsF kf o)
+-      let L := genClose kf o
+-      IO.println s!"[{tag}] groups {L.length}; deqB {deqB tabF fragEqs K}; orig {o.all (fun e => defIn R (trName e.1) (Bridge.Real.tr (genDef e.1 e.2.1 e.2.2).1.ty) (Bridge.Real.tr (genDef e.1 e.2.1 e.2.2).1.val))}; fresh {(recNames R).all (fun n => !preName n)}; nodup {decide (recNames R).Nodup}; hd {R.all (fun g => g.all (hdB tabF))}; allSuf {allSuf tabF fragEqs K (sigOf o) kf R L}; thmOk {(fragThms kf o).all (fun t => t.ok tabF fragEqs K)}; kb {kbOkB tabF (fragThms kf o)}; ProgCkN {ProgCkN K kf o0}; ProgCkE {ProgCkE K kf o0}"
+-#eval main'
+-
+--- the prelude as `Close.closePre` defines it: the same stream as above, and PreOk holds on it
+-#eval show IO Unit from do
+-  let bytes ← IO.FS.readBinFile "../Testing/denotes_real/tinyg.ndjson"
+-  let .ok pre := closePre bytes | throw (IO.userError "closePre failed")
+-  unless PreOk pre do throw (IO.userError "PreOk (closePre tinyg) = false")
+-  IO.println s!"closePre: {pre.size} decls; PreOk true"
 diff --git a/Testing/denotes_real/NanoPrelude.lean b/Testing/denotes_real/NanoPrelude.lean
 new file mode 100644
 index 000000000..ceae2e45b
@@ -2685,6 +2550,67 @@ index 000000000..8453be6f6
 +  unless bad.isEmpty do throw (IO.userError s!"false: {bad.map (·.1)}")
 +  unless preludeOkB pre do throw (IO.userError "preludeOkB is false")
 +  IO.println "preludeOkB"
+diff --git a/Testing/denotes_real/PreRoots.lean b/Testing/denotes_real/PreRoots.lean
+deleted file mode 100644
+index fa4d7e755..000000000
+--- a/Testing/denotes_real/PreRoots.lean
++++ /dev/null
+@@ -1,23 +0,0 @@
+-/- CLOSE-B: generates Close/PreNames.preRoots (the prelude names' root components). #eval, writes _tmp_preroots.txt. -/
+-import Bridge.Close.Final
+-import Bridge.Gen.Write
+-open ConLeche ConLeche.Frontend Bridge.Close Bridge.Gen
+-def preRoot : Name → Option String
+-  | .str .anonymous s => some s
+-  | .str p _ => preRoot p
+-  | .num p _ => preRoot p
+-  | .anonymous => none
+-#eval show IO Unit from do
+-  let txt ← IO.FS.readFile "../Testing/denotes_real/tinyg.ndjson"
+-  let lines := (txt.splitOn "\n").toArray
+-  let .ok ids := nameIds lines ["m", "m_eq"] | throw (IO.userError "ids")
+-  let .ok preL := dropDecls lines ids | throw (IO.userError "drop")
+-  let .ok r := parseChunks [("\n".intercalate preL.toList).toUTF8] | throw (IO.userError "parse")
+-  let .ok pp := builtinPreludeE | throw (IO.userError "prelude")
+-  let pre := preparePrelude pp (r.decls ++ preludeX.toArray)
+-  let names := (ConLeche.Cached.streamSkels pre.toList).map ConLeche.Cached.skelName
+-  let roots := (names.filterMap preRoot).eraseDups
+-  IO.println s!"names {names.length} roots {roots.length} noRoot {(names.filter (preRoot · |>.isNone)).length}"
+-  let body := ", ".intercalate (roots.map fun r => "\"" ++ r ++ "\"")
+-  IO.FS.writeFile "_tmp_preroots.txt" body
+-  IO.println s!"has k: {roots.contains "k"} kb: {roots.contains "kb"} m: {roots.contains "m"} g: {roots.contains "g"}"
+diff --git a/Testing/denotes_real/check_prelude.sh b/Testing/denotes_real/check_prelude.sh
+deleted file mode 100755
+index fd7474f19..000000000
+--- a/Testing/denotes_real/check_prelude.sh
++++ /dev/null
+@@ -1,26 +0,0 @@
+-#!/bin/bash
+-# THE ONE CHECK: `Close.PreludeOk pre envPre` for pre = closePre tinyg (acc: con-leche --verified accepts; ok: PreOk = true).
+-# Exits nonzero on any failure, hash mismatch or constant-count mismatch. Run from anywhere; needs the rc3 toolchain and `lake build Joint` in Main/.
+-# Optional: REEXPORT=1 re-exports TinyG.lean with leanexport and checks its sha256 equals the committed tinyg.ndjson (R5).
+-# PINNED SOURCES: TinyG.lean is the source of the pinned export tinyg.ndjson (EXP_TINYG); the other Tiny*.lean and
+-# genl/*.lean are the sources of the other committed exports. Any edit of these files, including renames of
+-# (deprecated) lemma names in proofs, changes the exported terms: it requires re-export and re-pin (new EXP_TINYG,
+-# EXPECTED_CONSTS, a new con-leche run). Gate: main_checks.sh steps `prelude` and `prelude_reexport`.
+-set -e
+-# NOTE: run on a CLEAN lake build (see Testing/TRUST.md); a stale incremental olean once failed leanchecker/con-leche.
+-H=$(cd "$(dirname "$0")" && pwd); cd $H/../../Main
+-EXP_TINYG=f5f477aa0732be0b6623e716844462dedbbc2bccbd5a1a09bd19ccbbf293235d
+-EXP_PRELUDEX=${EXP_PRELUDEX:-569db36c265bfb614d663bbdd7a69dbf37670ff068f67dbbeb0dea6b5d9323a8}
+-export EXPECTED_CONSTS=${EXPECTED_CONSTS:-2892}
+-chk() { [ "$(sha256sum "$1" | cut -d' ' -f1)" = "$2" ] || { echo "FAIL: sha256 mismatch for $1 (got $(sha256sum "$1" | cut -d' ' -f1))"; exit 1; }; echo "sha256 ok: $1"; }
+-chk $H/tinyg.ndjson $EXP_TINYG
+-chk ../bridge/Bridge/Close/PreludeX.lean $EXP_PRELUDEX
+-sha256sum ../bridge/Bridge/Close/Prelude.lean
+-echo "con-leche commit: $(git -C ../bridge/.lake/packages/con-leche rev-parse HEAD)"
+-if [ -n "$REEXPORT" ]; then
+-  T=$(mktemp -d); cp $H/TinyG.lean $T/; ( cd $T && lean -o TinyG.olean TinyG.lean )
+-  R=$(sed -n 4p $T/TinyG.lean | sed 's/.*lean4export TinyG -- //')
+-  LEAN_PATH=$T:$(dirname $(dirname $(readlink -f $(which lean))))/lib/lean leanexport TinyG -- $R > $T/tinyg.ndjson
+-  chk $T/tinyg.ndjson $EXP_TINYG; echo "re-export of TinyG.lean reproduces tinyg.ndjson"
+-fi
+-TINYG=$H/tinyg.ndjson lake env lean $H/CheckPrelude.lean
 diff --git a/Testing/denotes_real/check_prelude437.sh b/Testing/denotes_real/check_prelude437.sh
 new file mode 100755
 index 000000000..fa586a6d2
@@ -2701,29 +2627,61 @@ index 000000000..fa586a6d2
 +[ $# -lt 2 ] || { LEAN_PATH=$T:$L "$2" NanoPrelude -- $(cat NanoPrelude.names) > "$T/p.ndjson"; [ "$(sha256sum < "$T/p.ndjson" | cut -d' ' -f1)" = "$(cat NanoPrelude.sha256)" ] || { echo "another export than the pinned one"; exit 1; }; "$C" -- "$T/p.ndjson"; }
 diff --git a/Testing/denotes_real/check_preludeok437.sh b/Testing/denotes_real/check_preludeok437.sh
 new file mode 100755
-index 000000000..6723071f3
+index 000000000..abd670171
 --- /dev/null
 +++ b/Testing/denotes_real/check_preludeok437.sh
-@@ -0,0 +1,19 @@
+@@ -0,0 +1,28 @@
 +#!/usr/bin/env bash
-+# check_preludeok437.sh CONLECHE_DIR EXPORTER: `Close.preludeOkB`, the condition of the main theorem, is TRUE on the export of NanoPrelude.lean and FALSE on two damaged ones.
++# check_preludeok437.sh CON-LECHE EXPORTER (the two programs; both come with Lean 4.37): the condition of the main theorem on the prelude, `Joint.PreludeOk`.
++# con-leche accepts the export of NanoPrelude.lean (so it has a model) and refuses one with a wrong proof; `Close.preludeOkB` is TRUE on it and FALSE on two damaged ones.
 +# It guards against an empty theorem.  bridge/ must be built (lake build Bridge.Close.PreludeOk).
 +set -euo pipefail
-+export PATH=$HOME/.elan/bin:$PATH; H=$(cd "$(dirname "$0")" && pwd); C=$(realpath "$1"); X=$(realpath "$2"); T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; L=$(cd "$H" && lean --print-prefix)/lib/lean
++export PATH=$HOME/.elan/bin:$PATH; H=$(cd "$(dirname "$0")" && pwd); C=$1; X=$2; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; L=$(cd "$H" && lean --print-prefix)/lib/lean
 +cd "$H"; lean -o "$T/NanoPrelude.olean" NanoPrelude.lean > "$T/log" || { cat "$T/log"; exit 1; }
 +LEAN_PATH=$T:$L "$X" NanoPrelude -- $(cat NanoPrelude.names) > "$T/good"
 +[ "$(sha256sum < "$T/good" | cut -d' ' -f1)" = "$(cat NanoPrelude.sha256)" ] || { echo "another export than the pinned one"; exit 1; }
 +sed 's/"str":"deq_u64_eq"/"str":"deq_u64_eq2"/' "$T/good" > "$T/bad1"   # a theorem that the bridge uses is missing
 +sed 's/"str":"bool_sep"/"str":"nanoProg"/' "$T/good" > "$T/bad2"          # a name of the program's kind
++"$C" --verified -- "$T/good" > "$T/acc" 2>&1 || { cat "$T/acc"; echo "FAIL: con-leche refuses the prelude"; exit 1; }
++python3 - "$T" <<'PY'
++import re, sys
++t = open(sys.argv[1] + "/good").read().split("\n"); k = [i for i, l in enumerate(t) if l.startswith('{"thm"')]
++v = re.search(r'"value":\d+', t[k[0]])[0]; t[k[-1]] = re.sub(r'"value":\d+', v, t[k[-1]]); open(sys.argv[1] + "/bad3", "w").write("\n".join(t))   # the last theorem with the proof of the first
++PY
++if "$C" --verified -- "$T/bad3" > "$T/ref" 2>&1; then echo "FAIL: con-leche accepts a wrong proof"; exit 1; fi
++grep -q "invalid: type mismatch in theorem" "$T/ref" || { cat "$T/ref"; echo "FAIL: con-leche stopped for another reason"; exit 1; }
 +cd "$H/../../bridge"
-+run() { P="$T/$1" lake env lean --tstack=400000 --load-dynlib="$C/.lake/build/lib/libcon_x2dleche_ConLecheNative.so" ../Testing/denotes_real/PreOk437.lean > "$T/$1.out" 2>&1; }
++run() { P="$T/$1" lake env lean --tstack=400000 --load-dynlib=".lake/packages/con-leche/.lake/build/lib/libcon_x2dleche_ConLecheNative.so" ../Testing/denotes_real/PreOk437.lean > "$T/$1.out" 2>&1; }
 +run good && grep -qx preludeOkB "$T/good.out" || { cat "$T/good.out"; echo "FAIL: false on the real prelude"; exit 1; }
 +for b in bad1 bad2; do
 +  cmp -s "$T/good" "$T/$b" && { echo "FAIL: $b is not damaged"; exit 1; }
 +  if run $b; then echo "FAIL: true on $b"; exit 1; fi
 +  grep -q "error: false: \[" "$T/$b.out" || { cat "$T/$b.out"; echo "FAIL: $b stopped for another reason"; exit 1; }
 +done
-+echo "preludeOkB: true on the real prelude, false on two damaged ones"
++echo "the prelude: $(tail -1 "$T/acc"), a wrong proof refused; preludeOkB: true on it, false on two damaged ones"
+diff --git a/Testing/denotes_real/probe_divxor.sh b/Testing/denotes_real/probe_divxor.sh
+deleted file mode 100755
+index 19a3852a1..000000000
+--- a/Testing/denotes_real/probe_divxor.sh
++++ /dev/null
+@@ -1,17 +0,0 @@
+-#!/bin/bash
+-# A3/A4 prelude PROBE (not the gate): re-export the extended TinyG.lean with leanexport (rc3) and run CheckPrelude on it.
+-# EXPECTED_CONSTS=0 on purpose: acceptance then ends in "FAIL: N constants, expected 0", which reports the new count N.
+-# Needs the rc3 toolchain, leanexport on PATH and `lake build Joint` in Main/ (same as check_prelude.sh).
+-set -e
+-H=$(cd "$(dirname "$0")" && pwd); T=$(mktemp -d)
+-cp $H/TinyG.lean $T/; ( cd $T && lean -o TinyG.olean TinyG.lean )
+-R=$(sed -n 4p $T/TinyG.lean | sed 's/.*lean4export TinyG -- //')
+-LEAN_PATH=$T:$(dirname $(dirname $(readlink -f $(which lean))))/lib/lean leanexport TinyG -- $R > $T/tinyg.ndjson
+-echo "new tinyg: $(wc -c < $T/tinyg.ndjson) bytes, $(wc -l < $T/tinyg.ndjson) lines, sha256 $(sha256sum $T/tinyg.ndjson | cut -d' ' -f1)"
+-echo "old tinyg: $(wc -c < $H/tinyg.ndjson) bytes, $(wc -l < $H/tinyg.ndjson) lines"
+-cp $T/tinyg.ndjson $H/tinyg_divxor.ndjson
+-cd $H/../../Main
+-set +e
+-TIMEFORMAT="con-leche wall %R s"
+-time env TINYG=$H/tinyg_divxor.ndjson EXPECTED_CONSTS=0 lake env lean $H/CheckPrelude.lean
+-echo "exit $? (expected nonzero: 'FAIL: N constants, expected 0' = ACCEPTED with N constants; anything else = REJECTED/parse/PreOk failure)"
 diff --git a/Testing/denotes_real/statement_words.lean b/Testing/denotes_real/statement_words.lean
 new file mode 100644
 index 000000000..ec6c9b9df
@@ -2982,7 +2940,7 @@ index 2f403d532..539b4f0b6 100644
  Lean 4.29 Sail RISC-V model (§1) and the 4.34 regeneration (§4). §1, §2 and §4 are kept as the record of those
 diff --git a/Testing/notes/SPEC_PLANTED.md b/Testing/notes/SPEC_PLANTED.md
 new file mode 100644
-index 000000000..64dfb9264
+index 000000000..f3ae5bf4b
 --- /dev/null
 +++ b/Testing/notes/SPEC_PLANTED.md
 @@ -0,0 +1,27 @@
@@ -2994,22 +2952,22 @@ index 000000000..64dfb9264
 +**Nothing in Spec/ was wrong.** But the compiler's proofs notice only errors that make the statement STRONGER. These five made it weaker, and all old proofs still passed:
 +| Planted | Effect | Caught now by |
 +|---|---|---|
-+| **a start assumption that contradicts another one** | the main theorem speaks of nothing | `start_exists_rv`, `_dm`, `_x86` |
++| **a start assumption that contradicts another one** | the main theorem speaks of nothing | `Testing/startwitness` (`*_start_exists`) |
 +| RISC-V: a trap counts as a step | a faulting program counts as running on | `rv_step` |
 +| RISC-V: `s11` missing in `kept` | the caller may lose a register | `kept_rv` |
 +| ARM: `sp` missing in `kept` | the same | `kept_arm` |
-+| x86-64: a RAM of 16 bytes | the theorem speaks of nothing | `start_exists_x86` |
++| x86-64: a RAM of 16 bytes | the theorem speaks of nothing | `Testing/startwitness` |
 +
-+An extra assumption that is only odd (the return register is also 0) survived too; `start_exists_…` catches it.
++An extra assumption that is only odd (the return register is also 0) survived too; the start witnesses refuse it.
 +With the store outside memory on x86-64 (`KLoad.lean`) this makes seven.
 +
 +**Noticed by the old proofs** (some only because of how the proof is written): RISC-V: no check for retirement, an absent byte shown as 0, two registers swapped, an empty RAM, `Cfg` impossible (two ways).
 +ARM: a step after the stop, an absent byte shown, sp shown as 0, an empty or tiny RAM, writable never, or only readable, or also executable, executable never, `configured` always true.
 +All: the loader's promise too wide, longest input 0, return address in the input, return address at a multiple of 8, work block at 16, `Outside` one byte short, `Halted` always true. x86-64: executable never.
 +
-+**New files, nothing in Spec/ changed:**
-+* `Nano/Main/StartExists.lean`, `StartRv.lean`, `Arm/apc/Blocks/StartDM.lean`, `Testing/x86/X86K/StartX86.lean`: for every code, every input of at most 2^20 bytes and all block sizes that fit in RAM (2 GiB on RISC-V, 1 GiB on the others) there is a start state. On ARM and x86-64 it also has the page permissions. Such a proof existed once for RISC-V and one input (`VacuityTop.lean`); it was removed with `Legacy/`, and `StartCorrect` has grown since.
-+* `rv_step`: a step is exactly an instruction that the Sail model retires. `dm_stopped`: on ARM a state that has stopped takes no step.
++**What catches them, nothing in Spec/ changed:**
++* `Testing/startwitness` (gate step `startwitness`): for every code, every input and all block sizes that fit in RAM there is a start state, on all three machines. **Correction:** I had written that no such proof existed any more. On the version I tested (de441779a) that was so; another session made it at the same time. Mine said the same with less, and is deleted.
++* `Nano/Main/RvStep.lean`, `rv_step`: a step is exactly an instruction that the Sail model retires.
 +* `Nano/Main/SpecMeans.lean`: `kept`, `Outside`, `Halted` and `Runs` said a second time in other words. This is a double entry, no proof that the calling convention is right.
 +
 +**Not covered:** the models themselves; and the script that planted the errors is not in the repository.
@@ -3518,6 +3476,164 @@ index 72cc8eb68..26a520d93 100644
 -f8eec4c1048e543fc9380fc1873bce55de39e8aa23701c40e4eac094e2de2e8f  expr-tables:out  Nano/Expr/EmitStr.lean
 +a3a9c64745887c2c71cd4514003cad080964952e9ecd8401ed103947d1bb2e26  expr-tables:out  Nano/Expr/EmitStr.lean
  7371673d1174e1b0b8c4d67b8b7be6c07469e9c6fad22cb13464a9100d75f2e6  expr-tables:out  Nano/Expr/DecStr.lean
+diff --git a/Testing/scripts/main_checks.sh b/Testing/scripts/main_checks.sh
+index 5d7e7c728..d46bcf135 100755
+--- a/Testing/scripts/main_checks.sh
++++ b/Testing/scripts/main_checks.sh
+@@ -18,13 +18,9 @@
+ #                Testing/nano/v2self/native_x86/test_jx86.sh (J -> x86-64 translator: examples, fixpoints, B2, divu/remu),
+ #                the headline JointCloseX86.nano_theorem_x86 (3 standard axioms, leanchecker --fresh JointAcceptX86, which imports it)
+ #                bridge/: standalone `lake build BridgeReal` (catches globs missing from bridge/lakefile.toml, which the
+-#                Main/ build does not see), then `lake env lean ../Testing/denotes_real/CloseE2E.lean`: 17 fragments,
+-#                every conjunct true, no `emit failed`, PreOk true for the prelude and for closePre
+-#                prelude: Testing/denotes_real/check_prelude.sh (the ONE external prelude fact `Close.PreludeOk`: sha256 pins of
+-#                tinyg.ndjson and PreludeX.lean, con-leche --verified accepts, PreOk true, constant count);
+-#                prelude_reexport: the same with REEXPORT=1 (TinyG.lean re-exported with leanexport must reproduce the
+-#                pinned tinyg.ndjson: catches ANY edit of the pinned prelude sources, renames included); SKIP without
+-#                `leanexport` (lean4export v4.35.0-rc3) on PATH
++#                Main/ build does not see)
++#                prelude: Testing/denotes_real/check_preludeok437.sh (the one fact about the prelude, `Joint.PreludeOk`): its export has the
++#                pinned hash, con-leche accepts it and refuses one with a wrong proof, `preludeOkB` is true on it and false on two damaged ones
+ #   2 selfhost   Testing/scripts/selfhost_gate.sh: B3 = B2 (qemu-system + shim), ARM fixpoints, cross matrix, subset, ast
+ #   3 fuzz       LIGHT, fixed seed SEED (default 20261203): nano vs Lean (fuzz_syntax.py + lean_check.py, NV valid /
+ #                NM mutants; prec_fuzz.py NP operator chains vs Lean's precedence; layout_probe.py: Lean's offside rules; widen_probe.py: the widenings vs Lean; letnl_probe.py: `let` without `;` vs Lean; match_probe.py: the `match` forms vs Lean; op_probe.py: the operator forms vs Lean; prop_probe.py: conditions with = ≠ ≤ ≥ ∧ ∨ ¬ vs Lean; fun_probe.py: defs written with `fun` or equations; lit_probe.py: literal-only operands vs Lean; kw_probe.py: keywords as names vs Lean), nano vs Sem on QEMU RV + ARM (qfuzz.py, NQ programs), variable shift amounts (Testing/nano/varshift: varshift_diff.py RISC-V = ARM = x86-64 = Sem = Lean = model, amount_probe.py amount forms vs Lean), J-level (fuzz_jarm.py NJ cases,
+@@ -64,7 +60,7 @@
+ # (the root package builds against ../deps/sail-riscv-lean-435); otherwise SKIP (slot 6). Root builds (steps rv, root) run
+ # at LEAN_NUM_THREADS=ROOT_JOBS (default 4), except the ROOT_HEAVY modules (~12.7 GB each), which are built alone
+ # (root_heavy below; as ARM_HEAVY in the arm step).
+-# Needs: Lean 4.35.0-rc3 (elan), leanc, python3, riscv64/aarch64 gcc, qemu-{riscv64,aarch64}(-static), qemu-system-riscv64.
++# Needs: Lean 4.37.0 (elan), leanc, python3, riscv64/aarch64 gcc, qemu-{riscv64,aarch64}(-static), qemu-system-riscv64.
+ set -uo pipefail
+ R=$(cd "$(dirname "$0")/../.." && pwd); cd "$R"
+ W=${1:-$(mktemp -d)}; mkdir -p "$W"; W=$(cd "$W" && pwd)
+@@ -109,18 +105,18 @@ declare -A BG
+ bg() { ( step "$1" "$2" ) > "$W/$1.line" 2>&1 & BG[$1]=$!; }
+ join() { wait "${BG[$1]}"; cat "$W/$1.line"; grep -q -E "^(PASS|SKIP)  $1 " "$W/$1.line" || fail=1; }
+ STD="[propext, Classical.choice, Quot.sound]"
+-FINALS="Joint.nano_close Joint.nano_close_loaded Joint.nano_correct Joint.nano_correct_loaded Joint.nano_theorem Joint.nano_theorem_loaded Joint.nano_correct_lean Joint.ev_exists Joint.nano_stop_capacity Joint.nano_stop_memory Joint.nano_outcome Joint.nano_outcome_full ExprSpec.emitXs_of_accept ExprSpec.emitXs_of_compile Joint.nano_theorem_compiled Joint.nano_theorem_compiled_loaded"
++FINALS="Joint.nano_theorem Joint.nano_theorem_loaded Joint.nano_theorem_lean Joint.model_exists Joint.out_unique Joint.out_exists Joint.preludeOk_of_accepted Joint.wrong_out_refused Joint.same_out Joint.wrong_prelude_refused Joint.ev_exists Joint.nano_stop_capacity Joint.nano_stop_memory Joint.nano_outcome Joint.nano_outcome_full ExprSpec.emitXs_of_accept ExprSpec.emitXs_of_compile Joint.nano_theorem_compiled Joint.nano_theorem_compiled_loaded"
+ STOPS="nano_stop_memory nano_outcome nano_outcome_full"   # the companions for runs that stop (Main/CleanStop.lean), per target with _rv/_dm/_x86 (no capacity stop there: no list can be full, Nano/Main/NeverFull.lean)
+ 
+ # 1 headline
+ s_joint() {
+-  ( cd Main && lake build Joint JointLean CleanStop JointAccept JointTypes AcceptPin > "$W/joint.build" 2>&1 ) || { tail -20 "$W/joint.build"; exit 1; }
+-  { echo "import Joint"; echo "import JointLean"; echo "import CleanStop"; echo "import JointAccept"; for t in $FINALS; do echo "#print axioms $t"; done; } > "$W/Ax.lean"
++  ( cd Main && lake build Joint JointLean JointChecked JointWitness CleanStop JointAccept JointTypes AcceptPin > "$W/joint.build" 2>&1 ) || { tail -20 "$W/joint.build"; exit 1; }
++  { echo "import JointLean"; echo "import JointChecked"; echo "import JointWitness"; echo "import CleanStop"; echo "import JointAccept"; for t in $FINALS; do echo "#print axioms $t"; done; } > "$W/Ax.lean"
+   ( cd Main && lake env lean "$W/Ax.lean" ) | tr -d '\n' | grep -o "depends on axioms: \[[^]]*\]" | sort | uniq -c > "$W/ax.txt"
+   cat "$W/ax.txt"
+   [ "$(wc -l < "$W/ax.txt")" = 1 ] && grep -q "\[propext, Classical.choice, Quot.sound\]" "$W/ax.txt"
+   grep -q " $(echo $FINALS | wc -w) depends" "$W/ax.txt"
+-  ( cd Main && ../Testing/scripts/headline_pin.sh lake JointLean,CleanStop,JointAccept $FINALS )   # the statements: a new hypothesis is no axiom
++  ( cd Main && ../Testing/scripts/headline_pin.sh lake JointLean,JointChecked,JointWitness,CleanStop,JointAccept $FINALS )   # the statements: a new hypothesis is no axiom
+   # JointTypes: a proposal (TYPE_REC.md), not pinned; the same axioms
+   printf 'import JointTypes\n#print axioms Joint.nano_theorem_types\n' > "$W/Ax2.lean"; ( cd Main && lake env lean "$W/Ax2.lean" ) | tr -d '\n' > "$W/ax2.txt"
+   grep -qF "'Joint.nano_theorem_types' depends on axioms: [propext, Classical.choice, Quot.sound]" "$W/ax2.txt" || { cat "$W/ax2.txt"; exit 1; }
+@@ -171,32 +167,10 @@ s_bridge() {
+   SCAN_DIR=bridge SCAN_ROOT=Bridge Testing/scripts/sorry_scan.sh BridgeReal   # a sorry is only a warning; the finals' axioms show one only if a final uses it
+   echo "bridge/: lake build BridgeReal: exit 0; no sorry in it"
+ }
+-s_close_e2e() {
+-  ( cd bridge && lake env lean ../Testing/denotes_real/CloseE2E.lean ) > "$W/close_e2e.out" 2>&1 || { tail -20 "$W/close_e2e.out"; exit 1; }
+-  O="$W/close_e2e.out"
+-  [ "$(grep -c '^\[[a-z0-9]*\] groups' "$O")" = 17 ] || { echo "expected 17 fragment lines"; exit 1; }
+-  ! grep -q "emit failed" "$O" || exit 1
+-  ! grep -q "false" "$O" || exit 1
+-  [ "$(grep -o 'ProgCkN true; ProgCkE true' "$O" | wc -l)" = 17 ]
+-  grep -q "^pre: .*PreOk true" "$O"
+-  grep -q "^closePre: .*PreOk true" "$O"
+-  echo "CloseE2E: 17/17 fragments all true; PreOk true (prelude, closePre)"
+-}
+-s_prelude() {  # after joint: check_prelude.sh runs `lake env lean` in Main/ (needs Main's Joint build and con-leche)
+-  [ -d bridge/.lake/packages/con-leche ] || { echo "check_prelude.sh: needs con-leche in bridge/.lake/packages (fetched by the joint step's build); not present"; exit 77; }
+-  REEXPORT= Testing/denotes_real/check_prelude.sh > "$W/prelude.out" 2>&1 || { tail -20 "$W/prelude.out"; exit 1; }
+-  ! grep -q "FAIL" "$W/prelude.out" || exit 1
+-  [ "$(grep -c '^sha256 ok: ' "$W/prelude.out")" = 2 ]
+-  echo "check_prelude.sh: exit 0 (tinyg.ndjson + PreludeX.lean sha256 as pinned; $(tail -1 "$W/prelude.out"))"
+-}
+-s_prelude_reexport() {
+-  [ -d bridge/.lake/packages/con-leche ] || { echo "REEXPORT=1 check_prelude.sh: needs con-leche in bridge/.lake/packages; not present"; exit 77; }
+-  command -v leanexport >/dev/null || { echo "REEXPORT=1 check_prelude.sh (TinyG.lean re-export = pinned tinyg.ndjson): needs leanexport (lean4export v4.35.0-rc3) on PATH; not present"; exit 77; }
+-  REEXPORT=1 Testing/denotes_real/check_prelude.sh > "$W/prelude_reexport.out" 2>&1 || { tail -20 "$W/prelude_reexport.out"; exit 1; }
+-  ! grep -q "FAIL" "$W/prelude_reexport.out" || exit 1
+-  grep -q "^re-export of TinyG.lean reproduces tinyg.ndjson" "$W/prelude_reexport.out"
+-  [ "$(grep -c '^sha256 ok: ' "$W/prelude_reexport.out")" = 3 ]
+-  echo "REEXPORT=1 check_prelude.sh: exit 0 (re-export of TinyG.lean reproduces the pinned tinyg.ndjson)"
++s_prelude() {  # the condition of the main theorem on the prelude (`Joint.PreludeOk`): con-leche accepts it, and `preludeOkB` is true on it and false on damaged ones
++  local T; T=$(lean --print-prefix)/bin   # leanexport and con-leche come with Lean
++  ( cd bridge && lake build Bridge.Close.PreludeOk > "$W/prelude.build" 2>&1 ) || { tail -20 "$W/prelude.build"; exit 1; }
++  Testing/denotes_real/check_preludeok437.sh "$T/con-leche" "$T/leanexport"
+ }
+ # the module with the certificate of C.g56 (13 GB alone): found by content, its number changes with every new def of C
+ heavy_cert() {
+@@ -535,9 +509,7 @@ step joint s_joint
+ bg leanchecker s_leanchecker
+ step nocap s_nocap
+ step bridge s_bridge
+-step close_e2e s_close_e2e
+ step prelude s_prelude
+-step prelude_reexport s_prelude_reexport
+ join leanchecker   # before any heavy build (arm's ARM_HEAVY, rv/root's root_heavy): never beside one (memory)
+ step arm s_arm
+ step x86 s_x86
+diff --git a/Testing/scripts/not_in_gate.txt b/Testing/scripts/not_in_gate.txt
+index efb503997..a510b55f9 100644
+--- a/Testing/scripts/not_in_gate.txt
++++ b/Testing/scripts/not_in_gate.txt
+@@ -11,18 +11,15 @@ Testing/blockers/book_run.py | tool | measurement for FEATURE_BLOCKERS.md; needs
+ Testing/blockers/book_sets.py | tool | measurement for FEATURE_BLOCKERS.md; needs the external book and lean-align checkouts
+ Testing/blockers/stage.py | tool | measurement for FEATURE_BLOCKERS.md; needs the external book and lean-align checkouts
+ Testing/blockers/table.py | tool | measurement for FEATURE_BLOCKERS.md; needs the external book and lean-align checkouts
+-Testing/denotes_real/AccPreludeX.lean | tool | one-off check, passes (2,892 constants accepted); step prelude checks the same prelude
+ Testing/denotes_real/CheckGenTabs.lean | tool | report on the prelude tables, no verdict of its own; step prelude checks the prelude as a whole
+ Testing/denotes_real/CheckIteGen.lean | tool | one-off check of six statements against the export, passes; step prelude checks the prelude as a whole
+ Testing/denotes_real/GenCF.lean | tool | generator: the compiler's own fragment for a by-hand con-leche run; not run in the audit
+ Testing/denotes_real/GenLean.lean | tool | generator of Lean files for a by-hand con-leche run
+ Testing/denotes_real/GenRoundTrip.lean | tool | one-off check of the export writer, passes (105 s)
+-Testing/denotes_real/PreRoots.lean | tool | generator of Close/PreNames.preRoots
+ Testing/denotes_real/check_theorem.sh | tool | by hand before a release: needs leanexport and the con-leche checker binary
+ Testing/denotes_real/kdec/gen_kc.lean | tool | generators of the kernel-decided examples in kdec/
+ Testing/denotes_real/kdec/gen_kdec.py | tool | generators of the kernel-decided examples in kdec/
+ Testing/denotes_real/kdec/gen_kprog.py | tool | generators of the kernel-decided examples in kdec/
+-Testing/denotes_real/probe_divxor.sh | tool | by hand before a release: needs leanexport and the con-leche checker binary
+ Testing/denotes_real/selfcheck.sh | tool | by hand before a release: needs leanexport and the con-leche checker binary
+ Testing/nano/expr/build_D.py | tool | by hand: the self-hosted decoder D.bin against its Lean definition; part of check_D.sh: 23 minutes, so in no step (GATERV.md)
+ Testing/nano/expr/check_D.sh | tool | by hand: the self-hosted decoder D.bin against its Lean definition; 23 minutes, so in no step (GATERV.md); passes
+diff --git a/Testing/startwitness/EndRv.lean b/Testing/startwitness/EndRv.lean
+index 62f0fca04..224d42673 100644
+--- a/Testing/startwitness/EndRv.lean
++++ b/Testing/startwitness/EndRv.lean
+@@ -10,7 +10,7 @@ import JointCloseRV
+ import Nano.Tests.AuditWitness
+ 
+ namespace StartWitness
+-open ConLeche SetTheory Bridge Bridge.Real Bridge.ModelExists2 ExprSpec NanoMain ParSpec Proven Proven.Top
++open ConLeche SetTheory Bridge Bridge.Real ExprSpec NanoMain ParSpec Proven Proven.Top
+   Proven.Top.Alloc Joint
+ universe w
+ 
+@@ -27,16 +27,16 @@ theorem rv_premises (src : SrcC) (compiled : CompiledA) (input : List UInt8) (ou
+ sizes fit, there is a run that it speaks about, and main's output is in the output block at its end (if it is not longer
+ than the block that was chosen) -/
+ theorem rv_headline_applies (V : Type w) [SetTheory V]
+-    (src : List UInt8) (o : List (String × X × X)) (pre : Array Declaration) (envPre : Env)
+-    (h : (emitXs src = .ok o) ∧ (Close.PreludeOk pre envPre))
++    (src : List UInt8) (o : List (String × X × X)) (pre : Array Declaration)
++    (h : (emitXs src = .ok o) ∧ (PreludeOk V pre))
+     (compiled : CompiledA) (input : List UInt8) (outputLength : Nat)
+     (compiles : compileC (SrcC.mk src) = some compiled) (small : input.length ≤ maxInput)
+     (fit : Fits (2 ^ 31) compiled.code input outputLength (memoryNeeded compiled input)) :
+-    ∃ S : EmittedModel V envPre o, ∃ (s : riscv.State) (call : Call), StartCorrect riscv s call compiled.code input ∧
++    (∃ model : Name → List Nat → V, IsModel V model (Consts pre o)) ∧ ∃ (s : riscv.State) (call : Call), StartCorrect riscv s call compiled.code input ∧
+       call.outputLength = outputLength ∧
+-      ∃ out : List UInt8, (S.MainDenotes input out) ∧
++      ∃ out : List UInt8, (∀ model : Name → List Nat → V, IsModel V model (Consts pre o) → MainIs model input out) ∧
+         ((out.length ≤ outputLength) → ∃ finish, Finishes riscv s call out finish) := by
+-  obtain ⟨S, hS⟩ := JointCloseRV.nano_theorem_rv V src o pre envPre h
++  obtain ⟨S, hS⟩ := JointCloseRV.nano_theorem_rv V src o pre h
+   obtain ⟨s, call, hc, hs, hm, ho⟩ := rv_premises _ _ _ _ compiles small fit
+   obtain ⟨out, hd, hf⟩ := hS compiled input s call ⟨hc, hs, hm⟩
+   exact ⟨S, s, call, hs, ho, out, hd, ho ▸ hf⟩
 diff --git a/Testing/trialexport/ReadExport.lean b/Testing/trialexport/ReadExport.lean
 index 9b4bb10ef..e06996553 100644
 --- a/Testing/trialexport/ReadExport.lean
@@ -4038,116 +4154,6 @@ index 4671142c3..31809209c 100644
  
  /-- M1's source language: one program, the identity on bytes -/
  structure CopyP where
-diff --git a/Testing/x86/X86K/StartX86.lean b/Testing/x86/X86K/StartX86.lean
-new file mode 100644
-index 000000000..b8c186b6c
---- /dev/null
-+++ b/Testing/x86/X86K/StartX86.lean
-@@ -0,0 +1,104 @@
-+/- Kraken-bound: `StartCorrect` and `LoaderMaps` can be met together on `x86K` (Nano/Main/StartExists.lean).  That the machine is strict:
-+KLoad.lean. -/
-+import Nano.Main.StartExists
-+import Spec.Loader
-+import Spec.X86.Kraken
-+set_option autoImplicit false
-+namespace Proven.Top.Start
-+open Proven.Top.Alloc
-+open Kraken.X64 hiding MachineState
-+
-+/-- write `bs` at `a, a+1, ...` -/
-+def loadX : DataMem → Nat → List UInt8 → DataMem
-+  | m, _, [] => m
-+  | m, a, b :: bs => loadX (m.insert (BitVec.ofNat 64 a) b) (a + 1) bs
-+
-+theorem loadX_get : ∀ (bs : List UInt8) (m : DataMem) (a : Nat) (k : BitVec 64), a + bs.length ≤ 2 ^ 64 →
-+    (loadX m a bs)[k]? = if a ≤ k.toNat ∧ k.toNat < a + bs.length then bs[k.toNat - a]? else m[k]? := by
-+  intro bs
-+  induction bs with
-+  | nil => intro m a k _; simp [loadX]; omega
-+  | cons b bs ih =>
-+    intro m a k hl
-+    rw [List.length_cons] at hl
-+    rw [loadX, ih _ _ _ (by omega), Std.ExtHashMap.getElem?_insert]
-+    have e : (BitVec.ofNat 64 a == k) = decide (a = k.toNat) := by
-+      rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff, ← BitVec.toNat_inj, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-+    rw [e]
-+    by_cases h1 : a + 1 ≤ k.toNat ∧ k.toNat < a + 1 + bs.length
-+    · rw [ite_eq_left h1, ite_eq_left (by simp; omega)]
-+      obtain ⟨j, hj⟩ : ∃ j, k.toNat = a + 1 + j := ⟨k.toNat - (a + 1), by omega⟩
-+      simp [hj, show a + 1 + j - a = j + 1 by omega]
-+    · rw [ite_eq_right h1]
-+      by_cases h2 : a = k.toNat
-+      · simp [← h2]
-+      · rw [ite_eq_right (by simpa using h2), ite_eq_right (by simp; omega)]
-+
-+/-- code in the code map, the rest in Kraken's data memory -/
-+def xState (code input : List UInt8) (out work : Nat) : X86KState :=
-+  let c := call 0x80000000 code input out work
-+  { core := ⟨{ regs := { r15 := c.returnAddress, rdi := c.inputAddress, rsi := input.length.toUInt64,
-+                         rdx := c.workAddress, rsp := (c.workAddress + work.toUInt64),
-+                         r8 := c.outputAddress, r9 := out.toUInt64 },
-+               dmem := loadX ∅ (0x80000000 + code.length) ((image code input out work).drop code.length) }, Int64.ofBitVec 0x80000000#64⟩,
-+    code := fun a => if 0x80000000 ≤ a.toNat then code[a.toNat - 0x80000000]? else none, oracle := fun _ => 0, tick := 0 }
-+
-+theorem x_dmem (code input : List UInt8) (out work : Nat) (h : endAt code input out work ≤ 2 ^ 32)
-+    (hc : code.length ≤ endAt code input out work) (k : BitVec 64) :
-+    (xState code input out work).core.data.dmem[k]? =
-+      if 0x80000000 + code.length ≤ k.toNat then (image code input out work)[k.toNat - 0x80000000]? else none := by
-+  have hl := image_length code input out work
-+  show (loadX ∅ (0x80000000 + code.length) ((image code input out work).drop code.length))[k]? = _
-+  rw [loadX_get _ _ _ _ (by rw [List.length_drop]; omega), List.length_drop]
-+  by_cases h1 : 0x80000000 + code.length ≤ k.toNat
-+  · rw [ite_eq_left h1]; split
-+    · rw [List.getElem?_drop, show code.length + (k.toNat - (0x80000000 + code.length)) = k.toNat - 0x80000000 by omega]
-+    · rw [List.getElem?_eq_none (by omega)]; simp
-+  · rw [ite_eq_right h1, ite_eq_right (by omega)]; simp
-+
-+theorem x_shows (code input : List UInt8) (out work : Nat) (h : endAt code input out work ≤ 2 ^ 32)
-+    (hc : code.length ≤ endAt code input out work) : Shows x86K (xState code input out work) 0x80000000 code input out work := by
-+  refine ⟨trivial, rfl, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-+  case refine_1 =>
-+    intro a
-+    show (match (xState code input out work).code a with
-+      | some b => some b | none => (xState code input out work).core.data.dmem[a.toBitVec]?) = _
-+    rw [x_dmem _ _ _ _ h hc, UInt64.toNat_toBitVec]
-+    show (match (if 0x80000000 ≤ a.toNat then code[a.toNat - 0x80000000]? else none) with | some b => some b | none => _) = _
-+    by_cases h1 : 0x80000000 ≤ a.toNat
-+    · rw [ite_eq_left h1, ite_eq_left h1]
-+      by_cases h2 : a.toNat - 0x80000000 < code.length
-+      · rw [List.getElem?_eq_getElem h2, image, List.append_assoc, List.getElem?_append_left h2, List.getElem?_eq_getElem h2]
-+      · rw [List.getElem?_eq_none (by omega)]; exact ite_eq_left (by omega)
-+    · rw [ite_eq_right h1, ite_eq_right h1]; exact ite_eq_right (by omega)
-+  all_goals rfl
-+
-+/-- **x86-64: for every code, every input of at most 2^20 bytes and every size of the blocks that fits into 1 GiB there is a start**, with
-+the code executable and the blocks readable and writable -/
-+theorem start_exists_x86 (code input : List UInt8) (out work : Nat) (hi : input.length ≤ 2 ^ 20)
-+    (h : code.length + input.length + out + work + 16 ≤ 2 ^ 30) :
-+    ∃ (s : x86K.State) (c : Call), StartCorrect x86K s c code input ∧ LoaderMaps X86Executable X86Writable s c code ∧
-+      c.outputLength = out ∧ c.workLength = work := by
-+  have hw : workAt code input out ≤ code.length + input.length + out + 7 := by unfold workAt; omega
-+  have hw' : code.length + input.length + out ≤ workAt code input out := by unfold workAt; omega
-+  have hn : endAt code input out work ≤ workAt code input out + work + 3 := by unfold endAt; omega
-+  have hn' : workAt code input out + work ≤ endAt code input out work := by unfold endAt; omega
-+  have hl := image_length code input out work
-+  have small : ∀ n, n < 2 ^ 64 → (UInt64.ofNat n).toNat = n := fun n q => by simpa using q
-+  refine ⟨_, _, startCorrect (x_shows code input out work (by omega) (by omega)) hi (by decide) (by decide)
-+    (by show _ ≤ 0xC0000000; omega) (by decide), ⟨?_, ?_⟩, rfl, rfl⟩
-+  · intro a h1 h2
-+    replace h1 : 0x80000000 ≤ a := h1
-+    replace h2 : a < 0x80000000 + code.length := h2
-+    show (if 0x80000000 ≤ (UInt64.ofNat a).toNat then code[(UInt64.ofNat a).toNat - 0x80000000]? else none).isSome
-+    rw [small _ (by omega), ite_eq_left h1, List.getElem?_eq_getElem (by omega)]; rfl
-+  · intro a hh
-+    have hh : 0x80000000 + code.length ≤ a ∧ a < 0x80000000 + endAt code input out work := by
-+      simp only [call] at hh; rw [small _ (by omega), small _ (by omega), small _ (by omega)] at hh; omega
-+    constructor
-+    · rw [x_dmem _ _ _ _ (by omega) (by omega), show (BitVec.ofNat 64 a).toNat = a by simp; omega, ite_eq_left hh.1,
-+        List.getElem?_eq_getElem (by omega)]; rfl
-+    · show (if 0x80000000 ≤ (UInt64.ofNat a).toNat then code[(UInt64.ofNat a).toNat - 0x80000000]? else none) = none
-+      rw [small _ (by omega), ite_eq_left (by omega)]; exact List.getElem?_eq_none (by omega)
-+
-+end Proven.Top.Start
 diff --git a/Testing/x86/X86K/Step.lean b/Testing/x86/X86K/Step.lean
 index b3de43385..c9384ad75 100644
 --- a/Testing/x86/X86K/Step.lean

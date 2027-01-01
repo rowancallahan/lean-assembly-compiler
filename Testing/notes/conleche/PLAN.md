@@ -116,9 +116,17 @@ Each one builds and is a commit of its own.
 * **`preludeOkB`** (a Bool: `PreOk`, the names that are used exist, and no constant of the prelude mentions a name of the program's kind) **holds on the export of `NanoPrelude.lean`** with the new instance name (a test by evaluation, `PreOk437.lean`, 10 s); it is false for two damaged exports. The test was needed: a first version was false on the real prelude, because Lean's library contains texts, and then the theorems say nothing.
   The new name is a patch of its own (`instance_name437.patch`): with it three bridge files stop, as they should, because the name must also be in `ExprSpec.reserved`, so in the new names table.
 * **Gone:** the test route with one prelude and proof per program (`Gen/KDs`, `Gen/KDec`), the old `ModelExists2`, `Close/Prelude`, `Close/Inst`. `Testing/denotes_real/kdec`, `CloseE2E.lean`, `PreRoots.lean`, `check_prelude.sh` and parts of `Main/` still name them: step 5 and 7.
-* **Open:** `UInt8` (merge), the names table with the instance name, then the statements in `Main/`.
+* **Open then, done since:** `UInt8`, the names table with the instance name (step 4 below); the statements in `Main/` (step 5).
 
-**Step 5, a draft:** the new statements stand in `Main/` of the patch; old and new side by side: `STATEMENT.md`. Not approved yet, `UInt8` and x86-64 are missing.
+**Step 4, the move onto the version with `UInt8` and the list forms (7c6dc6945): done for the meaning half.**
+* `bridge/` builds (725 steps), with one change: two new kinds of value in `Order.lean`. `Main/` builds with `lake build` (2,534 steps), on build files for Lean 4.37 and con-leche 80cb2127.
+* **Names table** made with Lean 4.37, and everything generated from it. The compiler reproduces itself: B2.bin 719,128 bytes. The instance for `==` on `UInt64` has its public name everywhere, and it is a reserved name (`ExprSpec.reserved`); nano's own table refuses it, which `fixed_bad` proves.
+* **nano's terms against Lean 4.37's own** (`terms.py fast`): 2,982 programs, 14,103 definitions, 0 different; 12,735 falsified ones, all noticed. Programs with `UInt8`, structures or `Bool` are not compared (14 programs), because there the terms differ on purpose.
+* `preludeOkB` is true on the real export, without the extra patch now.
+* **Witnesses:** `Main/JointWitness.lean` (a wrong output is refused in every model; a prelude that contradicts itself is refused; the output is the same in all models). `Testing/startwitness/EndRv.lean`, in the new wording: all conditions of the RISC-V theorem hold together, for every program that nano compiles.
+* **The gate needs no extra programs:** the `leanexport` and `con-leche` that come with Lean 4.37 make the same export of the prelude, bit for bit, and accept it.
+
+**Step 5, a draft:** the new statements stand in `Main/` of the patch; old and new side by side: `STATEMENT.md`. Not approved yet, The text for the owner: `STATEMENT.md`.
 
 **Step 6, x86-64 on Kraken's new version: done in the patch**, before step 4. What changed in Kraken's meaning, and what is open: `KRAKEN.md`.
 
