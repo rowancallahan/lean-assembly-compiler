@@ -291,7 +291,7 @@ With lines that one can type today `k` has `false` in both, so nothing is lost; 
 
 New theorems about the rules alone (proofs/Confined.lean): `claim` for the new `Claim`; `key_asked`: a key is the answer to a wait only, and only with `keys:`; `child_has_none`: what a process starts has neither right.
 
-# Record 12: wait at most 50 ms, then look for a key, all 4 bytes. NOT RECORDED YET: the lists in pins/ are still those of cf83f6320
+# Record 12: wait at most 50 ms, then look for a key, all 4 bytes.
 `Believed.gate` says that the firmware answers as `Reply` says (proofs/Disks.lean). Its own line has the same words; `Reply` has two lines more, and nothing is taken away:
 ```
 new:  stall : c.reg 0 = F.stall -> c.reg 1 = 50000 -> (d' = d) and (c'.mem = c.mem)
@@ -301,6 +301,109 @@ new:  key   : c.reg 15 = place 270 -> Z.key (strokeOf c')
 * `key`, a name, nothing is assumed by it: `Z.key k` means "the firmware was asked for a key at record 12, and its 4 bytes were `k`". As `press` for the keys at the prompt, but with all 4 bytes: `strokeOf` = number of the key + 65536 * its letter, 0 if the firmware did not say 0.
 * `Firm` has `stall`, the address of that function, which the base has copied from the firmware's table at the start.
 * `Tells`: what record 12 leaves in cell 2 is a key that the firmware has reported (`Z.key`). Ctrl+C is a key whose letter is 3: `n8 m (CEL + 16) / 65536 = 3`, before: `n8 m (CEL + 16) = 3`.
+
+# Keys and waiting: request 6 and the word `keys:`
+Approved by the owner on 1 January (points 1 to 6: "yes these are all fine"). The words are those of 8c9ff93e8 and stand unchanged at 76e0d23ad; the lists were made from a fresh copy of 76e0d23ad. `old` is 1a66427f8. Each changed line of a definition, comments left out:
+**spec/Typing.lean**
+```
+old:          if (w.head? = some 114) ∧ (k.read.length < 8) then rights l ws ⟨k.read ++ [s], k.write⟩ else      -- 114: `r`
+new:          if (w.head? = some 114) ∧ (k.read.length < 8) then rights l ws { k with read := k.read ++ [s] } else      -- 114: `r`
+old:          if (w.head? = some 119) ∧ (k.write.length < 8) then rights l ws ⟨k.read, k.write ++ [s]⟩ else none      -- 119: `w`
+new:          if (w.head? = some 119) ∧ (k.write.length < 8) then rights l ws { k with write := k.write ++ [s] } else none      -- 119: `w`
+old:    match rights l ws ⟨[], []⟩ with
+new:    match allRights l ws with
+new:  def keysWord : Word := [107, 101, 121, 115, 58]
+new:  def allRights (l : Layout) (ws : List Word) : Option (Rights × List Word) := if ws.head? = some keysWord then rights l ws.tail ⟨[], [], true, false⟩ else rights l ws ⟨[], [], false, false⟩
+```
+**level/Hits.lean**
+```
+old:  @[reducible] def so (p : Nat → Real) (m i : Nat) : Hist := ⟨Failed p m i, fun d => Gone p d m i, fun k => Pressed p m i k⟩
+new:  @[reducible] def so (p : Nat → Real) (m i : Nat) : Hist := ⟨Failed p m i, fun d => Gone p d m i, fun k => Pressed p m i k, fun k => Struck p m i k, Rested p m i⟩
+new:  def Struck (p : Nat → Real) (m e k : Nat) : Prop := ∃ (i : Nat), (m ≤ i) ∧ (i < e) ∧ (Call p i 270) ∧ (strokeOf (cpuOf (p (i + 1)).cpu) = k)
+new:  def Rested (p : Nat → Real) (m e : Nat) : Prop := ∃ (i : Nat), (m ≤ i) ∧ (i < e) ∧ (pcOf (p i).cpu = B.gate) ∧ (rg (p i).cpu.core.data 0 = B.firm.stall) ∧ (rg (p i).cpu.core.data 1 = 50000)
+```
+**level/One.lean**
+```
+old:  inductive Served (fails gone full : Prop) (b : Sys.State) (d j : Nat) (s : Sys.State) (r : Real) : Prop
+new:  inductive Served (fails : Prop) (found : Nat → Prop) (silent gone full : Prop) (b : Sys.State) (d j : Nat) (s : Sys.State) (r : Real) : Prop
+old:    | answered (v : Sys.State) : Sys.kept s.mem j 18 = 128 → Sys.kept s.mem j 0 ≠ 0 → Sys.kept s.mem j 0 ≠ 4 → Enters j v r → Deal.Right fails d j s v → Served fails gone full b d j s r
+new:    | answered (v : Sys.State) : Sys.kept s.mem j 18 = 128 → Sys.kept s.mem j 0 ≠ 0 → Sys.kept s.mem j 0 ≠ 4 → Enters j v r → Deal.Right fails found silent d j s v → (Sys.kept s.mem j 0 = 6 → Deal.MayWait s.mem j → ∃ (k : Nat), found k) → Served fails found silent gone full b d j s r
+old:    | on (v : Sys.State) : Sys.kept s.mem j 18 ≠ 128 → (32 ≤ Sys.kept s.mem j 18 ∨ Sys.kept s.mem j 18 = 15) → Enters j v r → Sys.Quiet s v → Served fails gone full b d j s r
+new:    | on (v : Sys.State) : Sys.kept s.mem j 18 ≠ 128 → (32 ≤ Sys.kept s.mem j 18 ∨ Sys.kept s.mem j 18 = 15) → Enters j v r → Sys.Quiet s v → Served fails found silent gone full b d j s r
+old:        Fresh (j + 1) (Sys.slice s.mem (lay j code) c) (Sys.slice s.mem (lay j input) n) q v → Older j s v → Served fails gone full b d j s r
+new:        Fresh (j + 1) (Sys.slice s.mem (lay j code) c) (Sys.slice s.mem (lay j input) n) q v → Older j s v → Served fails found silent gone full b d j s r
+old:    | not_started (v : Sys.State) (e : Nat) : Sys.kept s.mem j 18 = 128 → Sys.kept s.mem j 0 = 4 → (∀ (code c input n : Nat) (q : Sandbox.Rights), Deal.Asked j s.mem code c input n q → ¬ Fine j s.mem code c input n q) → Enters j v r → (v.disk = s.disk) → (0 < e) → (e < 4096) → Says j s v (Deal.err e) (Deal.note j) → Served fails gone full b d j s r
+new:    | not_started (v : Sys.State) (e : Nat) : Sys.kept s.mem j 18 = 128 → Sys.kept s.mem j 0 = 4 → (∀ (code c input n : Nat) (q : Sandbox.Rights), Deal.Asked j s.mem code c input n q → ¬ Fine j s.mem code c input n q) → Enters j v r → (v.disk = s.disk) → (0 < e) → (e < 4096) → Says j s v (Deal.err e) (Deal.note j) → Served fails found silent gone full b d j s r
+old:        (∀ (i : Nat), (PRC 0 ≤ i ∧ i < PRC j) ∨ (MEM 0 ≤ i ∧ i < MEM j) → (i < PRC (j - 1) + 832 ∨ PRC (j - 1) + 840 ≤ i) → (i < PRC (j - 1) + 848 ∨ PRC (j - 1) + 856 ≤ i) → v.mem i = s.mem i) → Served fails gone full b d j s r
+new:        (∀ (i : Nat), (PRC 0 ≤ i ∧ i < PRC j) ∨ (MEM 0 ≤ i ∧ i < MEM j) → (i < PRC (j - 1) + 832 ∨ PRC (j - 1) + 840 ≤ i) → (i < PRC (j - 1) + 848 ∨ PRC (j - 1) + 856 ≤ i) → v.mem i = s.mem i) → Served fails found silent gone full b d j s r
+old:    | finished : j = 0 → ((Sys.kept s.mem j 18 = 128 ∧ Sys.kept s.mem j 0 = 0) ∨ Fault (Sys.kept s.mem j 18)) → Ended b r → r.disks = s.disk → Served fails gone full b d j s r
+new:    | finished : j = 0 → ((Sys.kept s.mem j 18 = 128 ∧ Sys.kept s.mem j 0 = 0) ∨ Fault (Sys.kept s.mem j 18)) → Ended b r → r.disks = s.disk → Served fails found silent gone full b d j s r
+old:    | late : 32 ≤ Sys.kept s.mem j 18 → Late s.mem j → Ended b r → r.disks = s.disk → Served fails gone full b d j s r
+new:    | late : 32 ≤ Sys.kept s.mem j 18 → Late s.mem j → Ended b r → r.disks = s.disk → Served fails found silent gone full b d j s r
+old:    | key (t : Sys.State) : 32 ≤ Sys.kept s.mem j 18 → Sys.Rounds b t → (phase t = 11 ∨ phase t = 12) → n8 t.mem (CEL + 16) = 3 → t.disk = s.disk → Ended b r → r.disks = s.disk → Served fails gone full b d j s r
+new:    | key (t : Sys.State) : 32 ≤ Sys.kept s.mem j 18 → Sys.Rounds b t → (phase t = 11 ∨ phase t = 12) → n8 t.mem (CEL + 16) / 65536 = 3 → t.disk = s.disk → Ended b r → r.disks = s.disk → Served fails found silent gone full b d j s r
+old:    | gone : gone → Bytes.Stopped r → Served fails gone full b d j s r
+new:    | gone : gone → Bytes.Stopped r → Served fails found silent gone full b d j s r
+old:    | full : full → Bytes.Stopped r → Served fails gone full b d j s r
+new:    | full : full → Bytes.Stopped r → Served fails found silent gone full b d j s r
+old:  def Counted (j : Nat) (s v : Sys.State) : Prop := (n8 v.mem (CEL + 120) = if 32 ≤ Sys.kept s.mem j 18 ∧ n8 s.mem (CEL + 120) = 0 then Sys.kept s.mem j 22 else n8 s.mem (CEL + 120)) ∧ (n8 v.mem (CEL + 48) = n8 s.mem (CEL + 48))
+new:  def Counted (j : Nat) (s v : Sys.State) : Prop := (n8 v.mem (CEL + 120) = if Sys.kept s.mem j 18 = 128 ∧ Sys.kept s.mem j 0 = 6 ∧ Deal.MayWait s.mem j then 0 else if 32 ≤ Sys.kept s.mem j 18 ∧ n8 s.mem (CEL + 120) = 0 then Sys.kept s.mem j 22 else n8 s.mem (CEL + 120)) ∧ (n8 v.mem (CEL + 48) = n8 s.mem (CEL + 48))
+old:    | begins (v : Sys.State) : Enters 0 v r → (v.disk = t.disk) → Fresh 0 f (Sandbox.input ws) k v → (Sys.Unmarked v.mem) → (n8 v.mem (CEL + 48) = n8 t.mem (CEL + 48)) → Started fails gone full long b f k ws t r
+new:    | begins (v : Sys.State) : Enters 0 v r → (v.disk = t.disk) → Fresh 0 f (Sandbox.input ws) k v → (Sys.Unmarked v.mem) → (n8 v.mem (CEL + 48) = n8 t.mem (CEL + 48)) → (KeysBegin k v) → Started fails gone full long b f k ws t r
+old:      ∃ (e : Nat), (m < e) ∧ (let d' := n8 t.mem (CEL + 72) % 4294967296; (Served (Failed p m e) (Gone p d' m e) (Full src comp (p e)) b d' j t (p e)) ∧ (Later src comp p d' b e) ∧ (∀ (i : Nat) (v : Sys.State), Enters i v (p e) → Counted j t v))
+new:      ∃ (e : Nat), (m < e) ∧ (let d' := n8 t.mem (CEL + 72) % 4294967296; (Served (Failed p m e) (Reported p m e) (Silent p b m e (Sys.kept t.mem j 7)) (Gone p d' m e) (Full src comp (p e)) b d' j t (p e)) ∧ (Later src comp p d' b e) ∧ (∀ (i : Nat) (v : Sys.State), Enters i v (p e) → (Counted j t v) ∧ (KeysStay (Reported p m e) t v)))
+new:  def Reported (p : Nat → Real) (m e k : Nat) : Prop := (Struck p m e k) ∧ (k / 65536 ≠ 3)
+new:  inductive Paused (p : Nat → Real) (m : Nat) : Nat → Nat → Prop
+new:    | none (e : Nat) : m ≤ e → Paused p m e 0
+new:    | more (i e n : Nat) : Paused p m i n → Rested p i e → Paused p m e (n + 1)
+new:  def Silent (p : Nat → Real) (b : Sys.State) (m e w : Nat) : Prop := ∃ (i n : Nat) (t : Sys.State), (i < e) ∧ (Paused p m i n) ∧ (w ≤ 50 * n) ∧ (Stands b t (p i)) ∧ (phase t = 12) ∧ (n8 t.mem (CEL + 16) = 0) ∧ (Struck p m i 0)
+new:  def KeysStay (found : Nat → Prop) (s v : Sys.State) : Prop := (n8 v.mem (CEL + 224) = n8 s.mem (CEL + 224)) ∧ (∀ (k : Nat), (k ≠ 0) → Deal.Lay v.mem k → (Deal.Lay s.mem k) ∨ (found k))
+new:  def KeysBegin (k : Sandbox.Rights) (v : Sys.State) : Prop := (n8 v.mem (CEL + 224) = if k.keys = true then 1 else 0) ∧ (∀ (i : Nat), (i < 8) → n8 v.mem (CEL + 256 + 8 * i) = 0)
+```
+**proofs/Deal.lean**
+```
+old:  structure Right (fails : Prop) (d j : Nat) (s v : Sys.State) : Prop where
+new:  structure Right (fails : Prop) (found : Nat → Prop) (silent : Prop) (d j : Nat) (s v : Sys.State) : Prop where
+new:    wait : Sys.kept s.mem j 0 = 6 → (v.disk = s.disk) ∧ (MayWait s.mem j → (∃ (k : Nat), (k ≠ 0) ∧ (Lay s.mem k ∨ found k) ∧ Hands j s v k) ∨ (silent ∧ Says j s v 0 noByte)) ∧
+new:      (¬ MayWait s.mem j → Says j s v (if n8 s.mem (CEL + 224) ≠ 0 ∧ j = 0 then err 22 else err 13) noByte)
+old:    other : (Sys.kept s.mem j 0 = 1 ∧ ¬ Its true (Sys.kept s.mem j 6) 512) ∨ (Sys.kept s.mem j 0 = 2 ∧ ¬ Its false (Sys.kept s.mem j 6) 512) ∨ (Sys.kept s.mem j 0 = 3 ∧ ¬ (Its false (Sys.kept s.mem j 7) (Sys.kept s.mem j 6) ∧ Sys.kept s.mem j 6 ≤ 4096)) ∨ (5 < Sys.kept s.mem j 0) →
+new:    other : (Sys.kept s.mem j 0 = 1 ∧ ¬ Its true (Sys.kept s.mem j 6) 512) ∨ (Sys.kept s.mem j 0 = 2 ∧ ¬ Its false (Sys.kept s.mem j 6) 512) ∨ (Sys.kept s.mem j 0 = 3 ∧ ¬ (Its false (Sys.kept s.mem j 7) (Sys.kept s.mem j 6) ∧ Sys.kept s.mem j 6 ≤ 4096)) ∨ (6 < Sys.kept s.mem j 0) →
+old:    rights : table v.mem (ROW j) = q
+new:    rights : table v.mem (ROW j) = Sys.flat q
+old:  def Due (m : Sys.Mem) (j : Nat) : Prop := let w := fun i => UInt64.ofNat (n8 m (CEL + 8 * i)); (w 15 ≠ 0) ∧ (w 6 < UInt64.ofNat (Sys.kept m j 22) - w 16)
+new:  def Due (m : Sys.Mem) (j : Nat) : Prop := let w := fun i => UInt64.ofNat (n8 m (CEL + 8 * i)); (Sys.kept m j 0 = 6) ∨ ((w 15 ≠ 0) ∧ (w 6 < UInt64.ofNat (Sys.kept m j 22) - w 16))
+old:    now : (phase s = 8 ∧ ¬ Late s.mem j ∧ ¬ Due s.mem j) ∨ (phase s = 12 ∧ n8 s.mem (CEL + 16) ≠ 3)
+new:    now : (phase s = 8 ∧ ¬ Late s.mem j ∧ ¬ Due s.mem j) ∨ (phase s = 12 ∧ n8 s.mem (CEL + 16) / 65536 ≠ 3 ∧ Sys.kept s.mem j 0 ≠ 6)
+old:    (Sys.kept s.mem j 0 = 1 ∧ ¬ Its true (Sys.kept s.mem j 6) 512) ∨ (Sys.kept s.mem j 0 = 2 ∧ ¬ Its false (Sys.kept s.mem j 6) 512) ∨ (Sys.kept s.mem j 0 = 3 ∧ ¬ (Its false (Sys.kept s.mem j 7) (Sys.kept s.mem j 6) ∧ Sys.kept s.mem j 6 ≤ 4096)) ∨ (5 < Sys.kept s.mem j 0) →
+new:    (Sys.kept s.mem j 0 = 1 ∧ ¬ Its true (Sys.kept s.mem j 6) 512) ∨ (Sys.kept s.mem j 0 = 2 ∧ ¬ Its false (Sys.kept s.mem j 6) 512) ∨ (Sys.kept s.mem j 0 = 3 ∧ ¬ (Its false (Sys.kept s.mem j 7) (Sys.kept s.mem j 6) ∧ Sys.kept s.mem j 6 ≤ 4096)) ∨ (6 < Sys.kept s.mem j 0) →
+old:  def OnRound : Prop := ∀ (b s : Sys.State) (j : Nat), Sys.Start b → Sys.Rounds b s → n8 s.mem (CEL + 112) = j → ((phase s = 8 ∧ Sys.kept s.mem j 21 % 4 = 3 ∧ Sys.kept s.mem j 18 = 15) ∨ (phase s = 11 ∧ n8 s.mem (CEL + 16) ≠ 3)) → GoesOn s j fun _ v => Sys.Quiet s v
+new:  def OnRound : Prop := ∀ (b s : Sys.State) (j : Nat), Sys.Start b → Sys.Rounds b s → n8 s.mem (CEL + 112) = j → ((phase s = 8 ∧ Sys.kept s.mem j 21 % 4 = 3 ∧ Sys.kept s.mem j 18 = 15) ∨ (phase s = 11 ∧ n8 s.mem (CEL + 16) / 65536 ≠ 3)) → GoesOn s j fun _ v => Sys.Quiet s v
+old:    (NoRing s) ∧ (∀ (t : Sys.State), Sys.Round s t → (phase t = if Sys.kept s.mem j 18 = 128 then 12 else 11) ∧ Sys.Quiet s t)
+new:    (NoRing s) ∧ (Looks s 0) ∧ (∀ (t : Sys.State), Sys.Round s t → (phase t = if Sys.kept s.mem j 18 = 128 then 12 else 11) ∧ Sys.Quiet s t ∧ (Same28 s t) ∧ (Sys.kept s.mem j 18 = 128 → n8 t.mem (CEL + 320) = 0))
+old:    ((j = 0 ∧ ((Asks b s j ∧ Sys.kept s.mem j 0 = 0) ∨ (phase s = 8 ∧ Sys.kept s.mem j 21 % 4 = 3 ∧ Fault (Sys.kept s.mem j 18)))) ∨ (phase s = 8 ∧ Sys.kept s.mem j 21 % 4 = 3 ∧ 32 ≤ Sys.kept s.mem j 18 ∧ Late s.mem j) ∨ ((phase s = 11 ∨ phase s = 12) ∧ n8 s.mem (CEL + 16) = 3)) →
+new:    ((j = 0 ∧ ((Asks b s j ∧ Sys.kept s.mem j 0 = 0) ∨ (phase s = 8 ∧ Sys.kept s.mem j 21 % 4 = 3 ∧ Fault (Sys.kept s.mem j 18)))) ∨ (phase s = 8 ∧ Sys.kept s.mem j 21 % 4 = 3 ∧ 32 ≤ Sys.kept s.mem j 18 ∧ Late s.mem j) ∨ ((phase s = 11 ∨ phase s = 12) ∧ n8 s.mem (CEL + 16) / 65536 = 3)) →
+new:    wait : WaitRound
+new:  def Lay (m : Sys.Mem) (k : Nat) : Prop := ∃ (i : Nat), (i < 8) ∧ (n8 m (CEL + 256 + 8 * i) = k)
+new:  def MayWait (m : Sys.Mem) (j : Nat) : Prop := (n8 m (CEL + 224) ≠ 0) ∧ (j = 0) ∧ (Sys.kept m j 7 ≤ 10000)
+new:  def Hands (j : Nat) (s v : Sys.State) (k : Nat) : Prop :=
+new:    (Sys.kept v.mem j 0 = 1) ∧ (Sys.kept v.mem j 2 = k) ∧ (∀ (i : Nat), Sys.Fixed i → (i < PRC j + 832 ∨ PRC j + 840 ≤ i) → (i < PRC j + 848 ∨ PRC j + 856 ≤ i) → v.mem i = s.mem i)
+new:  def Looks (s : Sys.State) (b : UInt64) : Prop := ∃ (f a n : UInt64) (o : List UInt8), (n.toNat ≤ 4096) ∧ (Sys.m s.next = Sys.nxt s.next f a n (Sys.rcd s.next 12 b 0 0 o))
+new:  def Same28 (s t : Sys.State) : Prop := ∀ (i : Nat), (CEL + 224 ≤ i) → (i < CEL + 320) → t.mem i = s.mem i
+new:  def WaitRound : Prop := ∀ (b s : Sys.State) (j : Nat), Sys.Start b → Sys.Rounds b s → phase s = 12 → n8 s.mem (CEL + 112) = j → Sys.kept s.mem j 0 = 6 → n8 s.mem (CEL + 16) / 65536 ≠ 3 → n8 s.mem (CEL + 320) ≤ 1000 →
+new:    (¬ MayWait s.mem j → GoesOn s j fun _ v => (v.disk = s.disk) ∧ Says j s v (if n8 s.mem (CEL + 224) ≠ 0 ∧ j = 0 then err 22 else err 13) noByte) ∧
+new:    (MayWait s.mem j → (∃ (k : Nat), (k ≠ 0) ∧ (Lay s.mem k ∨ k = n8 s.mem (CEL + 16)) ∧ (GoesOn s j fun _ v => (v.disk = s.disk) ∧ Hands j s v k)) ∨
+new:      ((n8 s.mem (CEL + 16) = 0) ∧ (Sys.kept s.mem j 7 ≤ 50 * n8 s.mem (CEL + 320)) ∧ (GoesOn s j fun _ v => (v.disk = s.disk) ∧ Says j s v 0 noByte)) ∨
+new:      ((50 * n8 s.mem (CEL + 320) < Sys.kept s.mem j 7) ∧ (NoRing s) ∧ (Looks s 1) ∧ (∀ (t : Sys.State), Sys.Round s t → (phase t = 12) ∧ Sys.Quiet s t ∧ (Same28 s t) ∧ (n8 t.mem (CEL + 320) = n8 s.mem (CEL + 320) + 1))))
+```
+**proofs/Rounded.lean**
+```
+old:  def Refuses (t : Sys.State) : Prop := ∃ (o r : List UInt8), (Sys.m t.next = o ++ r) ∧ (o.length % 16 = 0) ∧ (r ≠ []) ∧ ((Odd r) ∨ (Ill (Z := ⟨False, fun _ => False, fun _ => False⟩) r) ∨ (∀ q ∈ Code.kinds, q.1 ≠ nat4 r 12))
+new:  def Refuses (t : Sys.State) : Prop := ∃ (o r : List UInt8), (Sys.m t.next = o ++ r) ∧ (o.length % 16 = 0) ∧ (r ≠ []) ∧ ((Odd r) ∨ (Ill (Z := ⟨False, fun _ => False, fun _ => False, fun _ => False, False⟩) r) ∨ (∀ q ∈ Code.kinds, q.1 ≠ nat4 r 12))
+old:  def Rounds9 [Z : Hist] (s t : Sys.State) (d' : Disks) (l' : List Ins) (c' : Cpu) : Prop := ((l' = behind Code.loop) ∧ (∃ (t' : Sys.State), (Sys.Round t t') ∧ (Turn s t' d' c') ∧ (Sys.phase t' = 3 → Z.press (Sys.Keyed.keyOf t')))) ∨ ((Over l' c') ∧ (Because t c'.mem))
+new:  def Rounds9 [Z : Hist] (s t : Sys.State) (d' : Disks) (l' : List Ins) (c' : Cpu) : Prop := ((l' = behind Code.loop) ∧ (∃ (t' : Sys.State), (Sys.Round t t') ∧ (Turn s t' d' c') ∧ (Sys.phase t' = 3 → Z.press (Sys.Keyed.keyOf t')) ∧ (Sys.phase t' = 11 ∨ Sys.phase t' = 12 → Z.key (Sys.Keyed.keyOf t')))) ∨ ((Over l' c') ∧ (Because t c'.mem))
+```
+
+Three planted theorems and `since_first` got the same new parameters (`found`, `silent`), and `early_note_bad` and `since_first` the condition that the request was no wait for a key. The line `gate` of `Believed` has the same words; what `Reply` says in addition stands above, under "Record 12".
 
 # The lists of `change.sh` and `carry.sh`
 `change.names` and `carry.names` named 2 and 31 theorems, but no script compared them, and nothing was recorded for them. Now both scripts do. The two lists are recorded for the first time, so there is no old text. `all.sh` runs every script and fails if a list in `pins/` was not compared exactly once.

@@ -1,5 +1,5 @@
 # Keys, screen, waiting: the plan for the system side (for `vi`, without any file)
-**Step 1, keys and waiting, is built and proved** (1 January; request 6, the word `keys:`), up to `whole_run`, but for what is marked as tested only; the new words of the promises are not recorded yet. Step 2, the screen, is still a plan. What follows is the plan as it was; where the built system differs:
+**Step 1, keys and waiting, is built and proved** (1 January; request 6, the word `keys:`), up to `whole_run`, but for what is marked as tested only; the words of the promises are approved and recorded (PINNED.md). Step 2, the screen, is still a plan. What follows is the plan as it was; where the built system differs:
 * `keys:` is the **first word** of the line, before all `r:` and `w:`, and stands there once. Anywhere else the line is refused, with the sentence about names.
 * No record 18. Record 12, the look for Ctrl+C, got a number: 1 is "50 ms first", 0 is "only look". It hands over all 4 bytes now.
 * Each look takes one key, not up to 16. So Ctrl+C behind six letters comes at the seventh look.
@@ -82,3 +82,13 @@ My own hours, guessed from what earlier pieces took (the clock in `serves` and t
 | together | **10 to 13** |
 
 It is done in two steps: **keys and waiting first**, about two thirds, each with its own full run; then the screen. Steps 1 and 2 can begin as soon as the sentences stand; spec/Sandbox.lean and `Believed` are changed only after the owner has read them word for word.
+
+## For later
+**Rights that change while a program runs** (the owner's wish, "probably much much later"): for example one that expires. Then the next request is refused, and nothing else happens ("just refuse next request is all"). Nothing is built for it.
+
+**The time as a choice of each run** (the owner's wish; nothing is built): `time:600` in front of the name, in seconds; 10 if it is left out.
+* *What changes:* the word is read where `keys:` is read; the number of units (20 for each second) goes into a free cell, which each prompt sets to 200. In the sentences: `Late` has this cell in the place of the 200, and so has `since_first`; `Started` says that the cell holds what was typed; `Counted` says that it stays. `serves` and the line `gate` of `Believed` keep their words.
+* *How long:* the product is taken in 64 bits. The unit is what the processor's clock counts in 50 ms, about 150 million at 3 GHz. With at most one day (1,728,000 units) the product fits as long as the unit is below 10^13, a clock of 200,000 GHz. So: 1 to 86400 seconds, all else is refused as a bad word. Without a bound the product could run over, and the time would be too short, never endless.
+* *A started program* gets no time of its own. There is one clock for the whole command, as today, so it has what is left. Nothing is to be built or proved for that. But with `keys:` the time begins anew at each wait, for 600 seconds as for 10.
+* *What is lost:* nothing for the disk. A program that hangs holds the machine for so long; Ctrl+C ends it before.
+* *Estimate:* about two hours of this session, the full run of the checks included.

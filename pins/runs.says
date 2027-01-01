@@ -327,14 +327,15 @@ Sand.Bytes.one_blind
                     ∃ e, m ≤ e ∧ (e = n ∨ e ≤ n ∧ Sand.Bytes.Ended b (p e)) ∧ ∀ (i : Nat), m ≤ i → i ≤ e → Sand.Bytes.Alike (Sys.shared t k) (Sys.n8 t.mem (Sys.CEL + 72)) (p i) (q i)
 
 Sand.Bytes.refuses_bad
-∀ [Pr : Sand.Progs] [B : Sand.Boots] {gone full : Prop} {b : Sys.State} {d j : Nat} {s v : Sys.State} {r : Sand.Bytes.Real},
-  Sand.Bytes.Allowed j s → Sand.Bytes.Away r.cpu.code → Sand.Bytes.Enters j v r → Sys.kept v.mem j 0 ≠ 0 → ¬Sand.Bytes.Served False gone full b d j s r
+∀ [Pr : Sand.Progs] [B : Sand.Boots] {silent gone full : Prop} {found : Nat → Prop} {b : Sys.State} {d j : Nat} {s v : Sys.State} {r : Sand.Bytes.Real},
+  Sand.Bytes.Allowed j s → Sand.Bytes.Away r.cpu.code → Sand.Bytes.Enters j v r → Sys.kept v.mem j 0 ≠ 0 → ¬Sand.Bytes.Served False found silent gone full b d j s r
 
 Sand.Bytes.ends_bad
-∀ [Pr : Sand.Progs] [B : Sand.Boots] {fails gone full : Prop} {b : Sys.State} {d j : Nat} {s : Sys.State} {r : Sand.Bytes.Real},
+∀ [Pr : Sand.Progs] [B : Sand.Boots] {fails silent gone full : Prop} {found : Nat → Prop} {b : Sys.State} {d j : Nat} {s : Sys.State} {r : Sand.Bytes.Real},
   Sand.Bytes.Allowed j s →
     Sand.Bytes.Away r.cpu.code →
-      Sand.Bytes.Ended b r → ¬Deal.Late s.mem j → (∀ (t : Sys.State), Sys.Rounds b t → Sys.n8 t.mem (Sys.CEL + 16) ≠ 3) → ¬gone → ¬full → ¬Sand.Bytes.Served fails gone full b d j s r
+      Sand.Bytes.Ended b r →
+        ¬Deal.Late s.mem j → (∀ (t : Sys.State), Sys.Rounds b t → Sys.n8 t.mem (Sys.CEL + 16) / 65536 ≠ 3) → ¬gone → ¬full → ¬Sand.Bytes.Served fails found silent gone full b d j s r
 
 Level.rides_there
 ∀ {X : Type u_1} {P : X → Level.State MachineData → Level.State MachineData},
@@ -430,8 +431,9 @@ Sand.Bytes.Believed.serves
                   ∃ e,
                     m < e ∧
                       have d' := Sys.n8 t.mem (Sys.CEL + 72) % 4294967296;
-                      Sand.Bytes.Served (Sand.Bytes.Failed p m e) (Sand.Bytes.Gone p d' m e) (Sand.Bytes.Full src comp (p e)) b d' j t (p e) ∧
-                        Sand.Bytes.Later src comp p d' b e ∧ ∀ (i : Nat) (v : Sys.State), Sand.Bytes.Enters i v (p e) → Sand.Bytes.Counted j t v
+                      Sand.Bytes.Served (Sand.Bytes.Failed p m e) (Sand.Bytes.Reported p m e) (Sand.Bytes.Silent p b m e (Sys.kept t.mem j 7)) (Sand.Bytes.Gone p d' m e)
+                          (Sand.Bytes.Full src comp (p e)) b d' j t (p e) ∧
+                        Sand.Bytes.Later src comp p d' b e ∧ ∀ (i : Nat) (v : Sys.State), Sand.Bytes.Enters i v (p e) → Sand.Bytes.Counted j t v ∧ Sand.Bytes.KeysStay (Sand.Bytes.Reported p m e) t v
 
 Sand.Bytes.promises
 ∀ [Pr : Sand.Progs] [B : Sand.Boots] {X : Type u_1} {P : X → Level.State MachineData → Level.State MachineData} {phys : Nat} {src : Nat → List UInt8} {comp : Nat → Proven.Top.Alloc.CompiledA}
@@ -458,13 +460,14 @@ Sand.Bytes.hangs_bad
   Sand.Bytes.Enters i v (p e) → (∀ (e' : Nat), e < e' → ∀ (t : Sys.State), ¬Sand.Bytes.Stands b t (p e')) → (∀ (e' : Nat), e < e' → ¬Sand.Bytes.Stopped (p e')) → ¬Sand.Bytes.Later src comp p d b e
 
 Sand.Bytes.stops_bad
-∀ [Pr : Sand.Progs] [B : Sand.Boots] {src : Nat → List UInt8} {comp : Nat → Proven.Top.Alloc.CompiledA} {fails gone : Prop} {d j : Nat} {b t : Sys.State} {r : Sand.Bytes.Real},
+∀ [Pr : Sand.Progs] [B : Sand.Boots] {src : Nat → List UInt8} {comp : Nat → Proven.Top.Alloc.CompiledA} {fails silent gone : Prop} {found : Nat → Prop} {d j : Nat} {b t : Sys.State}
+  {r : Sand.Bytes.Real},
   Sand.Bytes.Allowed j t →
     Sand.Bytes.Away r.cpu.code →
       Sand.Bytes.Stopped r →
         ¬gone →
           (∀ (k n : Nat), Sand.Order (Sand.Bytes.memOf r.cpu) k n → Sand.Bytes.semOf (src k) (comp k) (Base.slice (Sand.view (Sand.Bytes.memOf r.cpu)) 0 n) ≠ Option.none) →
-            ¬Sand.Bytes.Served fails gone (Sand.Bytes.Full src comp r) b d j t r
+            ¬Sand.Bytes.Served fails found silent gone (Sand.Bytes.Full src comp r) b d j t r
 
 Sand.Bytes.stops_bad_start
 ∀ [Pr : Sand.Progs] [B : Sand.Boots] {src : Nat → List UInt8} {comp : Nat → Proven.Top.Alloc.CompiledA} {fails gone long : Prop} {b t : Sys.State} {f : List UInt8} {k : Sandbox.Rights}
@@ -477,22 +480,25 @@ Sand.Bytes.stops_bad_start
             ¬Sand.Bytes.Started fails gone (Sand.Bytes.Full src comp r) long b f k ws t r
 
 Sand.Bytes.at_once_bad
-∀ [Pr : Sand.Progs] [B : Sand.Boots] {fails gone full : Prop} {d j : Nat} {b t : Sys.State} {r : Sand.Bytes.Real},
+∀ [Pr : Sand.Progs] [B : Sand.Boots] {fails silent gone full : Prop} {found : Nat → Prop} {d j : Nat} {b t : Sys.State} {r : Sand.Bytes.Real},
   Sand.Bytes.Allowed j t →
-    Sand.Bytes.Away r.cpu.code → Sys.Unmarked t.mem → Sand.Bytes.Ended b r → (∀ (t' : Sys.State), Sys.Rounds b t' → Sys.n8 t'.mem (Sys.CEL + 16) ≠ 3) → ¬Sand.Bytes.Served fails gone full b d j t r
+    Sand.Bytes.Away r.cpu.code →
+      Sys.Unmarked t.mem → Sand.Bytes.Ended b r → (∀ (t' : Sys.State), Sys.Rounds b t' → Sys.n8 t'.mem (Sys.CEL + 16) / 65536 ≠ 3) → ¬Sand.Bytes.Served fails found silent gone full b d j t r
 
 Sand.Bytes.early_note_bad
-∀ [Pr : Sand.Progs] [B : Sand.Boots] {j : Nat} {t v : Sys.State}, 32 ≤ Sys.kept t.mem j 18 → Sys.Unmarked t.mem → Sys.kept t.mem j 22 ≠ 1 → Sys.n8 v.mem (Sys.CEL + 120) = 1 → ¬Sand.Bytes.Counted j t v
+∀ [Pr : Sand.Progs] [B : Sand.Boots] {j : Nat} {t v : Sys.State},
+  Sys.kept t.mem j 0 ≠ 6 → 32 ≤ Sys.kept t.mem j 18 → Sys.Unmarked t.mem → Sys.kept t.mem j 22 ≠ 1 → Sys.n8 v.mem (Sys.CEL + 120) = 1 → ¬Sand.Bytes.Counted j t v
 
 Sand.Bytes.no_unit_bad
 ∀ [Pr : Sand.Progs] [B : Sand.Boots] {j : Nat} {t v : Sys.State}, Sys.n8 t.mem (Sys.CEL + 48) ≠ 0 → Sys.n8 v.mem (Sys.CEL + 48) = 0 → ¬Sand.Bytes.Counted j t v
 
 Sand.Bytes.since_first
 ∀ [Pr : Sand.Progs] [B : Sand.Boots] [F : Sand.Firm] {j j' : Nat} {t v t' : Sys.State},
-  32 ≤ Sys.kept t.mem j 18 →
-    Sys.Unmarked t.mem →
-      Sand.Bytes.Counted j t v →
-        Sand.Home9 j' v.mem v.disk t' → Deal.Late t'.mem j' → 200 * UInt64.ofNat (Sys.n8 t.mem (Sys.CEL + 48)) < UInt64.ofNat (Sys.kept t'.mem j' 22) - UInt64.ofNat (Sys.kept t.mem j 22)
+  Sys.kept t.mem j 0 ≠ 6 →
+    32 ≤ Sys.kept t.mem j 18 →
+      Sys.Unmarked t.mem →
+        Sand.Bytes.Counted j t v →
+          Sand.Home9 j' v.mem v.disk t' → Deal.Late t'.mem j' → 200 * UInt64.ofNat (Sys.n8 t.mem (Sys.CEL + 48)) < UInt64.ofNat (Sys.kept t'.mem j' 22) - UInt64.ofNat (Sys.kept t.mem j 22)
 
 Sand.Bytes.Believed.stands
 ∀ [Pr : Sand.Progs] [B : Sand.Boots] {X : Type u_1} {P : X → Level.State MachineData → Level.State MachineData} {phys : Nat} {src : Nat → List UInt8} {comp : Nat → Proven.Top.Alloc.CompiledA}
