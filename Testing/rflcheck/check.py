@@ -44,7 +44,7 @@ def lean(file, path, olean=None):
 
 def prove_rfl(files, out):
     """(label, def lines, proof module, its folder, the text's constant, Lean's m) or None"""
-    p = subprocess.run([H + "/rflcheck.py", "--text-in-kernel", out] + files, capture_output=True, text=True)
+    p = subprocess.run([H + "/rflcheck.py", out] + files, capture_output=True, text=True)
     open(out + "/rflcheck.log", "w").write(p.stdout + p.stderr)
     res = re.search(r"^RESULT (\S+)", p.stdout, re.M)
     if not res or res[1] not in ("rfl", "unfold", "split"):
@@ -86,8 +86,27 @@ def processor(proof, out):
     assert len(ax) == 2, log
     allowed = ax[1] | {"propext", "Classical.choice", "Quot.sound"}
     assert "sorryAx" not in ax[0] and ax[0] <= allowed, ax[0] - allowed
+    rc, log = lean(folder + "/Final.lean", path, folder + "/Final.olean")
+    assert rc == 0, log[-3000:]
+    body = "\n".join(l for l in open(R + "/Testing/scripts/trust_closure.lean").read().split("\n") if l != "import Lean")
+    open(folder + "/Trust.lean", "w").write("import Lean\nimport Final\n" + body)
+    os.environ.update(TC_ROOTS="Page.answer", TC_STOP=f"NanoMain.mC {src} {m}", TC_OUT=folder + "/trust.tsv")
+    rc, log = lean(folder + "/Trust.lean", path)
+    assert rc == 0, log[-3000:]
     definition = re.search(r"^/-- \*\*answer or a named error.*?(?=\n\ntheorem)", open(H + "/Last.lean").read(), re.M | re.S)[0]
-    return definition + "\n\n" + statement.removesuffix(" :="), sorted(ax[0])
+    return definition + "\n\n" + statement.removesuffix(" :="), sorted(ax[0]), trust(folder + "/trust.tsv")
+
+def trust(tsv):
+    """the closure of the statement (not past mC), per module: what a reader reads"""
+    lines, names = {}, {}
+    for row in open(tsv).read().split("\n"):
+        if row:
+            n, _, mod, a, b, _, _ = row.split("\t")
+            if mod.split(".")[0] not in ("Init", "Std", "Lean"):
+                names[mod] = names.get(mod, 0) + 1
+                lines.setdefault(mod, set()).update(range(int(a), int(b) + 1) if a != "0" else ())
+    return [f"  {mod:32} {names[mod]:5} constants {len(lines[mod]):5} lines" for mod in sorted(names)] + [
+        f"  total {sum(names.values())} constants, {sum(map(len, lines.values()))} lines; the compiler mC is not opened"]
 
 def module_reads(module):
     return "User.reads" if module == "Check" else "NanoUser.nano.reads"
@@ -128,7 +147,7 @@ def main(program, out):
     page += proof[1] if proof else ["  NOT CHECKED: neither rfl, nor rfl after rewriting, nor Testing/trialexport proves the text (see the logs)"]
     page += ["", "THEOREM, in Lean's kernel, for the text above"]
     if top:
-        page += [top[0].rstrip(), "", "axioms: " + ", ".join(top[1]), "", test_run(proof[5].removeprefix("User.").removeprefix("NanoUser."), out)]
+        page += [top[0].rstrip(), "", "axioms: " + ", ".join(top[1]), "", "TO TRUST (the statement's definitions)", *top[2], "", test_run(proof[5].removeprefix("User.").removeprefix("NanoUser."), out)]
     else:
         page += ["  NOT CHECKED: no theorem on the processor" + ("" if proof and code else " (see above)")]
         if proof and code:

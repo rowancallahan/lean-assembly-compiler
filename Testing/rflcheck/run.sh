@@ -11,5 +11,5 @@ one() { set -uo pipefail; kind=$1; t=$2; files=()
   echo "$kind $t $(grep '^RESULT' $O/$kind-$t.log || echo 'RESULT crash') total_seconds $((e - s))"; }
 export -f one; export P
 { if [ -n "$list" ]; then cat "$list"; else ls $P/kernels/*.lean | sed 's/.*\//kernel /; s/\.lean$//'; ls $P/cli/tools/*.lean | sed 's/.*\//cli /; s/\.lean$//'; fi; } |
-  xargs -P 2 -n 2 bash -c 'one "$0" "$1"' | sort > $O/summary.txt
+  xargs -P ${RFL_JOBS:-1} -n 2 bash -c 'one "$0" "$1"' | sort > $O/summary.txt
 cat $O/summary.txt

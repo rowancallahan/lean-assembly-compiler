@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""rflcheck.py [--text-in-kernel] [--lean LEAN] OUTDIR FILE..: one program (the FILEs concatenated, as nano compiles it). Writes OUTDIR/Check.lean and checks it.
+"""rflcheck.py [--computed] [--lean LEAN] OUTDIR FILE..: one program (the FILEs concatenated, as nano compiles it). Writes OUTDIR/Check.lean and checks it.
 Prints one line per def (how it was checked) and the program's result.
---text-in-kernel: also prove `emitXs src = .ok table` in the kernel (else `correct` has it as a hypothesis and it is only
-computed, by `#eval`); Check.lean then ends in `full : Trial.CodeComputes src m` without hypotheses.
+The kernel proves `emitXs src = .ok table`, and Check.lean ends in `full : Trial.CodeComputes src m` without hypotheses.
+--computed: `emitXs src = .ok table` is only computed, by `#eval` (faster, less memory); `correct` has it as a hypothesis.
 --lean LEAN: the Lean defs come from LEAN, nano reads the FILEs (planted.py)."""
 import os, re, subprocess, sys, time
 
 here = os.path.dirname(os.path.abspath(__file__))
 
 def lean(file, *a):
-    p = subprocess.run(["lake", "env", "lean", "-M", os.environ.get("RFL_MB", "5000"), "-DmaxRecDepth=100000", "-DmaxHeartbeats=2000000", *a, file],
-                       cwd=here, capture_output=True, text=True, timeout=int(os.environ.get("RFL_TIMEOUT", "600")))
+    p = subprocess.run(["lake", "env", "lean", "-M", os.environ.get("RFL_MB", "13000"), "-DmaxRecDepth=100000", "-DmaxHeartbeats=2000000", *a, file],
+                       cwd=here, capture_output=True, text=True, timeout=int(os.environ.get("RFL_TIMEOUT", "900")))
     return p.returncode, p.stdout + p.stderr
 
-def main(out, files, lean_side=None, in_kernel=False):
+def main(out, files, lean_side=None, in_kernel=True):
     os.makedirs(out, exist_ok=True)
     for f in ("Gen.out", "Check.lean", "error.log", "first_error.log"):
         if os.path.exists(os.path.join(out, f)):
@@ -116,9 +116,9 @@ def tactic(i, how, user, kind, extra):
 
 if __name__ == "__main__":
     a = sys.argv[1:]
-    in_kernel = a[0] == "--text-in-kernel"
-    a = a[in_kernel:]
+    computed = a[0] == "--computed"
+    a = a[computed:]
     lean_side = None
     if a[0] == "--lean":
         lean_side, a = a[1], a[2:]
-    sys.exit(main(a[0], a[1:], lean_side, in_kernel))
+    sys.exit(main(a[0], a[1:], lean_side, not computed))

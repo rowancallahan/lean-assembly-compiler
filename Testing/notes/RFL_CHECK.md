@@ -24,8 +24,7 @@ theorem same_1 (a0 : UInt64) (a1 : UInt64) : d_1.den F_1 (a0, a1, PUnit.unit) = 
 
 Two levels of proof: `rfl`; `unfold` (first compute nano's side by rewriting and open the Lean def with `eq_def`).
 A third (`split` every test) exists in the script and proved nothing that the second did not.
-`emitXs src = table` is computed by `#eval`, and `correct` has it as a hypothesis. With `--text-in-kernel` the kernel proves
-it too (`full`, no hypothesis; tried on `upper.lean` and a 442-byte program: about 12 s; larger ones not measured).
+The kernel proves `emitXs src = .ok table` (`full`, no hypothesis); with `--computed` it is only run by `#eval`.
 
 ## Measured: 74 programs (28 kernels, 46 CLI tools)
 
@@ -35,11 +34,9 @@ it too (`full`, no hypothesis; tried on `upper.lean` and a 442-byte program: abo
 | some def needed `unfold` | 18 |
 | not checked | 20 |
 
-The 54 that pass were all run again with the final files, with the same results. The 20 others were last run one change before the
-end (the `--text-in-kernel` flag). `run.sh OUT` repeats the measurement.
-
-Seconds to check one file: 1 to 9 for most kernels; 14 to 120 for CLI tools that need `unfold`. A failing program costs up
-to 11 minutes (Lean keeps trying).
+The 54 that pass were all run again with the text step in the kernel: all pass (36 `rfl`, 18 rewriting). Seconds to check
+a program: median about 30, slowest 213. 12 CLI tools (texts of 4.8 to 7.4 KB) run out of memory at a 6 GB limit and pass with
+13 GB (`fold` peaks at 6.4 GB). The 20 that do not pass were last run without the kernel text step. `run.sh OUT` repeats it.
 
 | not checked | programs | cause |
 |---|---|---|
@@ -120,10 +117,19 @@ Proof tried in this order, and the label says which: plain `rfl` (PROVED BY RFL)
 (gate, no Lean) rewrites a line to ONLY TESTED when a hash no longer fits. Anything missing: NOT CHECKED, status 1.
 Only RISC-V so far. Needs the Sail model.
 
-## What a reader of the last theorem trusts
+## The last theorem (`Last.lean`), and what a reader of it trusts
 
-With `NoCap` or `compileC` in the statement, nano's reading rules (Nano/Lexer, Nano/Parser: about 5,800 lines,
-`trust_closure` on `ExprSpec.NoCap`) are part of it; "Spec/ only" is wrong for `m_on_<T>` of `trialexport`. The page has
-two theorems: `exact` (no `NoCap`; `compileC` still uses the rules for the amount of memory) and `safe`, whose statement
-has `mC src` for the code and no reading rule: every correctly started run stops with "out of memory" or finishes with
-`m input`. `safe` does not say how much memory is enough.
+`AnswerOrError`: if `mC src = code` and the start is correct, every run of `code` ends with too little memory (status -1), the
+answer `m input` (status 0, or 1 if empty), or the answer too long for the output block (status -3); nothing else in memory
+changed. nano's size limit (-2) does not occur. It does not say which runs get the answer: the page adds one test run.
+
+`trust_closure` on the statement: 59 constants, 130 lines (Spec/Top, Alloc, Machines 90; `StopsWith`, `EndsWith`, `roomStatus`
+in Nano/Main/CleanStop 27; the statement 13). No reading rule. Not counted: the machine model, `m` with the prelude, and `mC`
+(1,289 constants, about 6,900 lines) which stands only in `mC src = code`; that a file's bytes are `mC` of the text is not
+proved here.
+
+`trialexport`'s `m_on_<T>` as written does depend on the reading rules (`NoCap`, `compileC`: about 5,800 lines of Nano/Lexer
+and Nano/Parser), so "Spec/ only" is wrong for it.
+
+Status: `Last.lean` compiles (generic); its RISC-V instance in `check.sh` has not been run (needs the Sail model). ARM and
+x86-64 are not written into `check.sh`.

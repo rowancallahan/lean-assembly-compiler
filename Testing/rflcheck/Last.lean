@@ -28,7 +28,7 @@ theorem answerOrError {M : Machine} {loaded : M.State → Call → List UInt8 �
     (small : src.length ≤ 2 ^ 20) : AnswerOrError M loaded gen src m := by
   intro code input start call made nonempty started hld
   have compiled : compileGen gen (SrcC.mk src) = some ⟨code, 1, fun inp => [.alloc (spaceC src inp)]⟩ := by
-    subst made; unfold compileGen; exact if_pos ⟨nonempty, small⟩
+    subst made; unfold compileGen; exact ite_eq_left ⟨nonempty, small⟩
   have o := out src _ input start call ⟨compiled, started, hld⟩
   by_cases h : memoryNeeded ⟨code, 1, fun inp => [.alloc (spaceC src inp)]⟩ input ≤ call.workLength
   · have hin : input.length < 2 ^ 64 := Nat.lt_of_le_of_lt started.inputSmall (by decide)
