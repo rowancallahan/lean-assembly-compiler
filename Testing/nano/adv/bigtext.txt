@@ -1,0 +1,73 @@
+----TTTT nested ( )
+-----TTT nested a - ( )
+----TTTT nested call f (f ( ))
+----TTTC ~~~(~~~( ))
+AA------ chain a + b + ..
+----TTTT chain f a |> f |> ..
+AA------ nested if in then
+AA------ nested if in else
+AA-----T nested if in the condition
+AA----TT nested (if ..) + a
+------TT ¬ (¬ ( )) in a condition
+------TT nested ∧ ( )
+-----CTT nested || ( )
+-------C chain ∧
+A-----CC chain ∨
+-------C chain &&
+A-----CC chain ||
+SSSSSSSS nested match in the last arm
+SSSSSSST nested (match) in the last arm
+SSSSSSTT nested (match) in the first arm
+-------- nested match (match ..) with
+SSSSSSST nested match on an Option
+SSSSSSST nested match on an enum
+-------T nested match on a pair
+SSSSSSTC nested match on a structure
+AA------ arms (UInt64)
+A------T patterns in one arm
+-------C scrutinees
+-------- locals: let one after another
+-------- locals: all used at the end
+-------- locals: lines without ;
+------TT nested let in the value
+------TT nested let in the body, ( )
+------TT nested let in an argument
+-------- let (c, d) := one after another
+-------C parameters
+-------T parameters of a loop
+--CCCCCC fields
+SSSSSSSS structures in structures
+SSSSSSSS path p.x.x..
+-------T constructors of an enum
+---CCCCC constructors with a field
+-------- fields of one constructor
+-------- arms (enum)
+-------T tuple (a, (a, ( )))
+-------- tuple type A × B × ..
+-------C nested (a, b).1
+-------- nested ⟨ ⟩ : Q).x
+SSSSSSSS structures and enums, half each
+SSSSSSSS types with fields (sums)
+SSSSSSSS enums of 5 names
+SSSSSSSS structures, then 20 nested matches
+SSSSS--- structures, each with a def
+SSSSSSSS defs, each a match
+SSSSSSSS defs, each a match on an Option
+SSSSSSSS one enum, defs that match on it
+AAAAA--- loops
+AAAAA--T loops with match
+AAAA---- defs, each an if
+SSSSSSSS lets, each a match
+AAAA---- defs
+AAAA---- defs that call the one before
+SSSSSSSS structures
+SSSSSSSS enums
+AAAAAAAA sections
+AAAAAAAC letters of a name
+AAAAAAAC letters of a local
+AAAAAAAA digits of a number (0..01)
+-------- nested comments
+AAAAAAAA blank lines
+AAAAAAAA spaces
+A-----TT nested put
+A-----TT nested bpush

@@ -1,0 +1,60 @@
+487	221	s21	if rd x i < 123 then	false	gap	namespace Inu8
+510	227	s20	if rd x (a + 4) == 116 then	true	gap	namespace Floaf32
+601	279	s17	if j == 0 then	false	second	the lexer refuses at the same place (s4, d == 45); shown by breaking both
+1351	578	l4	if i < len x then	false	open	layout: blanks at the start of a doc comment
+1371	597	l5	if s == 0 then	false	none	with s = 0 the other branch gives 0 as well
+1466	680	l18	if rd x (i + 2) == 116 then	true	gap	let maxch := a, next line let c := maxch + 1
+1470	680	l18	if rd x (i + 4) == 104 then	true	gap	a def called matcx
+1472	682	l18	if rd x i == 119 then	true	gap	inductive xith where
+1723	888	j9	if g < 604314 then	false	gap	structure cast_heq where: accepted, Lean refuses
+1772	941	j4	if bget x (i + 5) == 115 then	true	gap	a def called inxtA
+1787	949	j3	if bget x i == 5 then	false	gap	0x640169010E01 (and a number ending in 0E before the next line's def)
+1944	1073	t348	if bget t e == 18 then	true	gap	| .red + .green =>: accepted, Lean refuses
+1987	1099	t327	if q == 0 then	false	hand	0 passed on: the caller refuses 0, or the stage never ends; nothing is accepted
+2007	1119	t9	if q == 0 then	false	hand	0 passed on: the caller refuses 0, or the stage never ends; nothing is accepted
+2049	1145	t9	if q == 0 then	false	hand	0 passed on: the caller refuses 0, or the stage never ends; nothing is accepted
+2102	1176	t61	if bget t j == 5 then	true	hand	later stages refuse the same programs (hand-written ones tried)
+2195	1260	t12	if bget t i == 7 then	false	gap	the same arm twice, `f <| a`: accepted, Lean refuses
+2209	1271	t22	if bget t j == 9 then	false	hand	`let x := []`: no type, refused later
+2227	1278	t21	if bget t i == 2 then	false	hand	as 2209
+2376	1369	t31	if k == 9 then	true	gap	if (a == b |> f) then: accepted, Lean refuses
+2382	1372	t31	if k == 2 then	true	gap	as 2376
+2442	1436	t34	if t37 c q == 1 then	true	gap	let c := a |> ; c: accepted, Lean refuses
+2803	1709	t95	if d1 == 0 then	false	hand	later stages refuse the same programs (hand-written ones tried)
+2848	1754	t157	if t112 (bget t p) == 1 then	true	hand	later stages refuse the same programs (hand-written ones tried)
+2897	1790	t131	if t2 t i e == 1 then	false	more	accepts more, right in Lean
+2912	1810	t121	if t114 16777216 t r == 0 then	true	hand	later stages refuse the same programs (hand-written ones tried)
+2997	1869	t126	if q == 0 then	false	hand	later stages refuse the same programs (hand-written ones tried)
+2999	1870	t126	if c == 0 then	false	hand	later stages refuse the same programs (hand-written ones tried)
+3201	2046	t151	if b == 0 then	false	hand	0 passed on: the caller refuses 0, or the stage never ends; nothing is accepted
+3349	2112	t343	if y == 1 then	false	none	nothing may stand behind m
+3406	2140	t350	if (if k == 9 then k1 else if k == 13 then 1 else if k == 15 then 1 else if k == 19 then 1 else if k == 34 then 1 else 0) == 1 then	true	none	sends the text through a rewriting that changes nothing in it
+3409	2140	t350	if (z &&& 1) == 1 then	false	hand	later stages refuse the same programs (hand-written ones tried)
+3529	2268	t161	if bget t e == 55 then	false	gap	k 5.red: accepted, Lean refuses
+3656	2375	t167	if bget t i == 14 then	true	hand	(5).x, (3 + a).x: refused later
+3788	2528	t57	if a == 1 then	true	open	the order of the arms `n + 1` and `0`
+3817	2552	t80	if k == 18 then	false	none	no `_` stands behind a bar any more: an earlier stage names them
+4090	2806	t312	if g == 0 then	true	none	the value is used only where the test holds anyhow
+4159	2873	t385	if t311 u c == 2 then	false	open	the name of a hidden def for an Option
+4245	2923	t217	if q == 100 then	false	hand	later stages refuse the same programs (hand-written ones tried)
+4280	2945	t220	if z == 1 then	true	hand	later stages refuse the same programs (hand-written ones tried)
+4326	2970	t224	if y == 8 then	true	gap	let q : K := { p with k := 7 }, k a Nat field: a right program is refused
+4370	2990	t226	if y == 11 then	true	second	the test before it, b < v; shown by breaking both
+4374	2990	t226	if v == f then	true	hand	later stages refuse the same programs (hand-written ones tried)
+4406	3004	t323	if q == 60 then	true	open	which comparisons have a type in Lean
+4587	3209	t380	if r == 0 then	false	hand	r = 0 looks at the text's first word, which is never `)`
+4612	3235	t386	if bget t r == 9 then	true	none	writes one more identity def that nobody calls
+4851	3507	v209	if t == 11 then	false	open	ownership of the variables of a block
+5057	4297	v133	if v201 16777216 h a == 0 then	false	open	ownership of the input list
+5088	4401	v137	if 1 < bget h (f+6) then	true	more	accepts more, right in Lean
+5276	4655	v99	if bget h (j+2) == 0 then	true	hand	m with a Nat or calling itself: the tests of m's types refuse it
+5386	4736	o49	if c == 3 then	true	own	inference of ownership only: the proved check behind it decides, so a program can lose a free, not its value; list.pack shows none
+5439	4760	o13	if c == 0 then	false	second	the cases beside it in o13; shown by breaking both
+5498	4819	o45	if k == 0 then	true	second	o14, o15; shown by breaking both
+5503	4821	o45	if o7 s f x == 0 then	false	own	inference of ownership only: the proved check behind it decides, so a program can lose a free, not its value; list.pack shows none
+5598	4957	o29	if c == 0 then	true	own	inference of ownership only: the proved check behind it decides, so a program can lose a free, not its value; list.pack shows none
+5672	5054	o32	if bget s1 8 == 0 then	true	own	inference of ownership only: the proved check behind it decides, so a program can lose a free, not its value; list.pack shows none
+5673	5054	o32	if bget s1 8 == 0 then	false	own	inference of ownership only: the proved check behind it decides, so a program can lose a free, not its value; list.pack shows none
+6164	5752	g52	if bget s 5 == 1 then	true	none	a self-check of the finished code, which never fails
+6217	5806	u77	if t == 3 then	false	open	the choice where a number gets its type
+6247	5825	u95	if bget x i == 6 then	false	open	as 6217

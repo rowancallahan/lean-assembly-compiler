@@ -4,6 +4,8 @@
 Do not close, archive or shorten this note until the owner has decided the encoding and the theorems state it.
 **Whoever reports to the owner: remind them of this note when structures reach green, and again when their review starts.**
 
+**2026-12-30: still open.** The owner has accepted a START for the bytes of numbers, structures, enums, trees and lists (`TREES.md`, "Decided" and section 5; proofs in `Testing/nano/trees/Bytes.lean`) and will go through it again. Nothing in nano writes such bytes by itself.
+
 ## What is open
 How a value of a user's type looks from outside nano: in memory, and in a program's output. The owner: "their encoding
 matters for output".

@@ -1,0 +1,421 @@
+4700	3393	y0	if q < bget h 7 then	true	none	0
+4705	3398	y1	if bget h (d11 + p) == 5 then	false	none	0
+4706	3398	y1	if bget h (d11 + p) == 14 then	true	none	0
+4708	3403	y2	if bget h (d11 + a) == bget h (d11 + b) then	true	none	0
+4709	3403	y2	if bget h (d11 + a) == bget h (d11 + b) then	false	none	0
+4710	3404	y2	if bget h (d11 + a) == 0 then	true	none	0
+4711	3404	y2	if bget h (d11 + a) == 0 then	false	none	0
+4733	3416	y10	if t == 27 then	false	none	0
+4748	3417	y10	if t == 24 then	true	none	0
+4750	3417	y10	if t == 25 then	true	none	0
+4754	3429	v85	if a < z then	true	none	0
+4756	3430	v85	if b < z then	true	none	0
+4764	3443	v86	if a < bget h 7 then	true	none	0
+4794	3457	v0	if 38 < t then	true	none	0
+4796	3457	v0	if t < 48 then	true	none	0
+4804	3461	v94	if t == 35 then	true	none	0
+4808	3481	v210	if i == c then	true	none	0
+4816	3486	v210	if ip == ia then	true	none	0
+4821	3498	v209	if c == 0 then	false	none	0
+4828	3500	v209	if t == 8 then	true	none	0
+4832	3501	v209	if w == 0 then	true	none	0
+4834	3502	v209	if t == 9 then	true	none	0
+4836	3502	v209	if a < 4 then	true	none	0
+4838	3502	v209	if m == 1 then	true	none	0
+4841	3505	v209	if t == 8 then	false	none	0
+4842	3505	v209	if bget h (d7 + 8*a + 6) == c then	true	none	0
+4845	3506	v209	if t == 6 then	false	none	0
+4847	3506	v209	if w == 0 then	false	none	0
+4849	3506	v209	if bget h 12 == 0 then	false	none	0
+4851	3507	v209	if t == 11 then	false	none	0
+4853	3508	v209	if c == 0 then	false	none	0
+4854	3508	v209	if bget h 12 == 0 then	true	none	0
+4855	3508	v209	if bget h 12 == 0 then	false	none	0
+4857	3509	v209	if bget h 12 == 0 then	false	none	0
+4859	3510	v209	if bget h 12 == 0 then	false	none	0
+4862	3512	v209	if r2 == 1 then	true	none	0
+4864	3516	v1	if (bget h 5) < d12 then	true	none	0
+4868	3537	v5	if (bget h 9) < d13 then	true	none	0
+4870	3540	v5	if j < d4 then	true	none	0
+4874	3564	v6	if (bget h 4) < d14 then	true	none	0
+4881	3588	v84	if bget h (d11 + a) == 1 then	false	none	0
+4885	3595	v83	if j < c then	false	none	0
+4892	3611	v10	if j < d15 then	true	none	0
+4895	3617	v10	if 1048575 < w then	false	none	0
+4901	3622	v10	if 1048575 < bget h (b + 2) then	false	none	0
+4907	3637	v93	if j == 0 then	false	none	0
+4914	3654	v216	if b == 4 then	true	none	0
+4920	3655	v216	if a == 4 then	true	none	0
+4929	3730	v104b	if (bget h 22) == 0 then	false	none	0
+4930	3731	v104b	if u == 0 then	true	none	0
+4931	3731	v104b	if u == 0 then	false	none	0
+4934	3741	v104b	if (bget h 30) == 1 then	true	none	0
+4943	3776	v104	if b == 2 then	false	none	0
+4945	3777	v104	if t == 32 then	false	none	0
+4947	3777	v104	if t == 2 then	false	none	0
+4956	3821	v108	if t == 60 then	true	none	0
+4959	3822	v108	if c == 0 then	false	none	0
+4969	3856	v111	if w == 0 then	false	none	0
+4971	3931	v116	if w == 0 then	false	none	0
+4984	4033	v215	if bget h q == 1 then	true	none	0
+4986	4033	v215	if bget h q == 2 then	true	none	0
+4987	4033	v215	if bget h q == 2 then	false	right	"def sel (c : UInt64) : Nat := if c < 3 then 2 else if c < 100 then 5 else 9\ndef cnt : Nat → UInt64 → UInt64\n  | 0, a => a\n  | n + 1, a => cnt n (a + 1)\ndef mx (i j : Nat) : Nat := if i < j then j else i\ndef mix (c : UInt64) (i : Nat) : UInt64 := if i < 4 then c else c * 3\ndef tw (u : UInt64) (i : Nat) : Nat × UInt64 := if u < 50 then (i, u + 1) else (sel u, u)\ndef xout (p : Nat × UInt64) : UInt64 := let (i, u) := p; mix u i + 9\ndef nout (i : Nat) : UInt64 := if i == 0 then 100 else if i < 3 then 101 else if i ≤ 5 then 102 else if i = 7 then 103 else if i < 10 then 104 else if 18446744073709551615 ≤ i then 105 else 106\ndef l0 : Nat → Nat → Nat\n  | s0, j + 1 => l0 (s0) j\n  | z0, 0 => (match z0 with | 1 => z0 | 5 => z0 | _ => 1)\ndef g (a b : UInt64) (n k : Nat) : Nat :=\n  match n with | 1 => k | 9 => k | _ => (l0 2 k)\n\ndef w8 : Nat → List UInt8 → List UInt8 → UInt64 → List UInt8\n  | 0, x, o, v => o\n  | n + 1, x, o, v => w8 n x (put o v) (v >>> 8)\ndef m (x : List UInt8) : List UInt8 := w8 8 x [] (nout (g (rd x 0) (rd x 1 <<< 57) (sel (rd x 2)) (if rd x 3 < 9 then len' x else 1)) + nout (l0 (sel (rd x 0)) 5))\n"
+4988	4033	v215	if bget h q == 9 then	true	none	0
+4990	4033	v215	if bget h (q + 1) == 1 then	true	none	0
+5000	4069	v207	if bget h (d11 + p) == 14 then	true	none	0
+5006	4088	v208	if p < bget h 7 then	true	none	0
+5009	4090	v208	if t == 7 then	false	right	'def h (a : UInt64) : UInt64 := a\n\ndef g : Nat → UInt64 → UInt64\n  | 0, p => p\n  | n + 1, p => (g n p) + 1\n\ndef m (x : List UInt8) : List UInt8 := put [] (g 3 1)\n'
+5013	4090	v208	if t == k40 then	false	none	0
+5017	4096	v125	if b == 0 then	false	none	0
+5019	4100	v125	if v205 16777216 h x b 0 == b then	false	none	0
+5021	4106	v125	if b == 1 then	false	none	0
+5025	4116	v126	if j == 0 then	false	none	0
+5038	4148	v127	if (bget h 12) < d2 then	true	none	0
+5041	4198	v128	if w == 0 then	false	none	0
+5044	4261	v132	if a < (bget h 4) then	true	none	0
+5048	4281	v211	if j < d8 then	true	none	0
+5053	4297	v133	if w == 3 then	false	none	0
+5054	4297	v133	if b == 1 then	true	none	0
+5056	4297	v133	if v201 16777216 h a == 0 then	true	right	'def w (q : List UInt8) (a b : List UInt8) : List UInt8 := put a 65\ndef m (x : List UInt8) : List UInt8 := w x [] []\n'
+5057	4297	v133	if v201 16777216 h a == 0 then	false	none	0
+5059	4298	v133	if g == 1 then	false	none	0
+5062	4299	v133	if b == 1 then	true	none	0
+5067	4308	v133	if 1048575 < z40 then	false	none	0
+5072	4344	v200	if j < d8 then	true	none	0
+5082	4374	v135	if bget h (d11+p) == k42 then	true	none	0
+5086	4384	v217	if bget h (d11 + q) == k40 then	true	none	0
+5088	4401	v137	if 1 < bget h (f+6) then	true	none	0
+5090	4402	v137	if j < bget h (f+6) then	true	none	0
+5096	4416	v213	if t == k44 then	true	none	0
+5102	4429	v212	if bget h (d11+p) == 5 then	true	none	0
+5106	4434	v212	if bget h (d11+p) == 14 then	true	none	0
+5108	4437	v212	if bget h 21 == 0 then	true	none	0
+5112	4441	v212	if bget h (d11+q+1) == 5 then	true	none	0
+5120	4457	v138	if bget h (d11+p) == 14 then	true	none	0
+5124	4469	v138	if bget h (d11+x) == k40 then	true	none	0
+5130	4491	v141	if (bget h 8) == 1 then	true	none	0
+5133	4495	v141	if zi == 1 then	false	none	0
+5135	4524	v142	if t == 9 then	false	none	0
+5137	4524	v142	if x < 4 then	false	none	0
+5138	4526	v142	if t == 8 then	true	none	0
+5140	4527	v142	if t == 6 then	true	none	0
+5143	4529	v142	if t == 6 then	false	right	'def f (n : Nat) (b : UInt64) (x : List UInt8) : UInt64 :=\n  match n with\n  | n + 1 => f n 1 x\n  | 0 => (rd x b)\ndef m (x : List UInt8) : List UInt8 := let r := (f 3 (rd x 1) x); put (put (put [] r) (r >>> 8)) (r >>> 60)\n'
+5145	4529	v142	if n6 == 1 then	false	right	'def f (n : Nat) (b : UInt64) (x : List UInt8) : UInt64 :=\n  match n with\n  | n + 1 => f n 1 x\n  | 0 => (rd x b)\ndef m (x : List UInt8) : List UInt8 := let r := (f 3 (rd x 1) x); put (put (put [] r) (r >>> 8)) (r >>> 60)\n'
+5147	4530	v142	if e2 == 1 then	false	right	'def f (n : Nat) (b : UInt64) (x : List UInt8) : UInt64 :=\n  match n with\n  | n + 1 => f n 1 x\n  | 0 => (rd x b)\ndef m (x : List UInt8) : List UInt8 := let r := (f 3 (rd x 1) x); put (put (put [] r) (r >>> 8)) (r >>> 60)\n'
+5258	4614	v96	if c == 90 then	true	none	0
+5263	4621	v97	if g == 0 then	false	none	0
+5268	4648	v99	if 0 < (bget h 12) then	true	none	0
+5271	4649	v99	if b == 0 then	false	none	0
+5274	4654	v99	if bget h (d11+x+3) == 0 then	true	none	0
+5276	4655	v99	if bget h (j+2) == 0 then	true	none	0
+5278	4656	v99	if bget h (j+6) == 1 then	true	none	0
+5280	4657	v99	if bget h (d6+u) == 3 then	true	none	0
+5286	4684	o3	if q < 1073741824 then	true	none	0
+5288	4692	o6	if u < 16777216 then	true	none	0
+5290	4696	o7	if q < n then	true	none	0
+5294	4699	o10	if o == 0 then	true	none	0
+5300	4700	o10	if o == 1 then	true	none	0
+5304	4701	o10	if o == 0 then	true	none	0
+5310	4702	o10	if o == 1 then	true	none	0
+5312	4703	o10	if p == 8 then	true	none	0
+5316	4703	o10	if o < 3 then	true	none	0
+5318	4704	o10	if p == 9 then	true	none	0
+5322	4704	o10	if o == 1 then	true	none	0
+5340	4714	o9	if o < 2 then	true	none	0
+5346	4719	o9	if o < p then	true	none	0
+5350	4720	o9	if o < bget s 2 then	true	none	0
+5353	4721	o9	if k == 2 then	false	none	0
+5356	4725	o12	if e == 0 then	true	wrong	"structure O where\n  buf : Buf\n  cnt : UInt64\nstructure T where\n  pp : Buf\n  qq : Buf\ndef r1 (b : Buf) (i : UInt64) : UInt64 := bget b i + bsize b * 7\ndef r2 (b : Buf) (i : UInt64) : UInt64 := r1 b i + r1 b (i + 1) * 3\ndef r3 (o : O) : UInt64 := r2 o.buf o.cnt + o.cnt\ndef r4 (b c : Buf) : UInt64 := r1 b 0 * 5 + r1 c 0\ndef ml : Nat → Buf → UInt64 → Buf\n  | 0, b, _ => b\n  | n + 1, b, a => ml n (bpush b a) (a * 3 + 1)\ndef mk (a : UInt64) : Buf := ml 3 bnew a\ndef ap (b : Buf) (v : UInt64) : Buf := bpush b v\ndef up (b : Buf) (i v : UInt64) : Buf := bset b i (bget b i + v)\ndef idb (b : Buf) : Buf := b\ndef ch (b c : Buf) (n : UInt64) : Buf := if n % 2 == 0 then bpush b n else bpush c (n + 1)\ndef dr (b : Buf) (n : UInt64) : UInt64 := if n % 3 == 0 then bget (bpush b n) 0 else n\ndef sw (b c : Buf) : Buf × Buf := (bpush c 1, b)\ndef wo (o : O) (v : UInt64) : O := { o with buf := bpush o.buf v, cnt := o.cnt + 1 }\ndef fl (a : UInt64) : UInt64 :=\n  let x := bpush (bpush (bpush bnew (a + 1000)) (a + 2000)) (a + 3000); let y := bpush (bpush bnew (a + 4000)) (a + 5000); bget x 0 + bget y 1 * 3 + bget x 2 * 5 + bget y 0 * 7\ndef g (a b : UInt64) : UInt64 :=\n  let (v1, v2) := sw (bpush bnew a) (mk (fl b))\n  let v3 := (r1 v2 3) - (b + 3)\n  let (v4, v5) := sw (ml 4 v2 b) (bpush v1 (fl b))\n  let v6 : O := { buf := bset v2 b (r1 v5 0), cnt := a }\n  let v7 := (r1 v5 3) ^^^ (bsize (bset v5 b (b - 1)))\n  let z8 := fl b; let z8' := bpush (bpush bnew 91) 92; z8 + bget z8' 1 + (a) * 2 + (v7) * 3 + (b) * 4 + (v3) * 5 + (r2 v4 0) * 6 + (r3 v6) * 7\ndef m (i : List UInt8) : List UInt8 :=\n  let r := g (rd i 0) (rd i 1); put (put (put [] r) (r >>> 8)) (r >>> 16)\n"
+5358	4725	o12	if d < 4 then	true	none	0
+5360	4725	o12	if e == 1 then	true	none	0
+5362	4725	o12	if d == 1 then	true	wrong	"structure O where\n  buf : Buf\n  cnt : UInt64\nstructure T where\n  pp : Buf\n  qq : Buf\ndef r1 (b : Buf) (i : UInt64) : UInt64 := bget b i + bsize b * 7\ndef r2 (b : Buf) (i : UInt64) : UInt64 := r1 b i + r1 b (i + 1) * 3\ndef r3 (o : O) : UInt64 := r2 o.buf o.cnt + o.cnt\ndef r4 (b c : Buf) : UInt64 := r1 b 0 * 5 + r1 c 0\ndef ml : Nat → Buf → UInt64 → Buf\n  | 0, b, _ => b\n  | n + 1, b, a => ml n (bpush b a) (a * 3 + 1)\ndef mk (a : UInt64) : Buf := ml 3 bnew a\ndef ap (b : Buf) (v : UInt64) : Buf := bpush b v\ndef up (b : Buf) (i v : UInt64) : Buf := bset b i (bget b i + v)\ndef idb (b : Buf) : Buf := b\ndef ch (b c : Buf) (n : UInt64) : Buf := if n % 2 == 0 then bpush b n else bpush c (n + 1)\ndef dr (b : Buf) (n : UInt64) : UInt64 := if n % 3 == 0 then bget (bpush b n) 0 else n\ndef sw (b c : Buf) : Buf × Buf := (bpush c 1, b)\ndef wo (o : O) (v : UInt64) : O := { o with buf := bpush o.buf v, cnt := o.cnt + 1 }\ndef fl (a : UInt64) : UInt64 :=\n  let x := bpush (bpush (bpush bnew (a + 1000)) (a + 2000)) (a + 3000); let y := bpush (bpush bnew (a + 4000)) (a + 5000); bget x 0 + bget y 1 * 3 + bget x 2 * 5 + bget y 0 * 7\ndef g (a b : UInt64) : UInt64 :=\n  let (v1, v2) := sw (bpush bnew a) (mk (fl b))\n  let v3 := (r1 v2 3) - (b + 3)\n  let (v4, v5) := sw (ml 4 v2 b) (bpush v1 (fl b))\n  let v6 : O := { buf := bset v2 b (r1 v5 0), cnt := a }\n  let v7 := (r1 v5 3) ^^^ (bsize (bset v5 b (b - 1)))\n  let z8 := fl b; let z8' := bpush (bpush bnew 91) 92; z8 + bget z8' 1 + (a) * 2 + (v7) * 3 + (b) * 4 + (v3) * 5 + (r2 v4 0) * 6 + (r3 v6) * 7\ndef m (i : List UInt8) : List UInt8 :=\n  let r := g (rd i 0) (rd i 1); put (put (put [] r) (r >>> 8)) (r >>> 16)\n"
+5364	4725	o12	if d == 2 then	true	wrong	"structure O where\n  buf : Buf\n  cnt : UInt64\nstructure T where\n  pp : Buf\n  qq : Buf\ndef r1 (b : Buf) (i : UInt64) : UInt64 := bget b i + bsize b * 7\ndef r2 (b : Buf) (i : UInt64) : UInt64 := r1 b i + r1 b (i + 1) * 3\ndef r3 (o : O) : UInt64 := r2 o.buf o.cnt + o.cnt\ndef r4 (b c : Buf) : UInt64 := r1 b 0 * 5 + r1 c 0\ndef ml : Nat → Buf → UInt64 → Buf\n  | 0, b, _ => b\n  | n + 1, b, a => ml n (bpush b a) (a * 3 + 1)\ndef mk (a : UInt64) : Buf := ml 3 bnew a\ndef ap (b : Buf) (v : UInt64) : Buf := bpush b v\ndef up (b : Buf) (i v : UInt64) : Buf := bset b i (bget b i + v)\ndef idb (b : Buf) : Buf := b\ndef ch (b c : Buf) (n : UInt64) : Buf := if n % 2 == 0 then bpush b n else bpush c (n + 1)\ndef dr (b : Buf) (n : UInt64) : UInt64 := if n % 3 == 0 then bget (bpush b n) 0 else n\ndef sw (b c : Buf) : Buf × Buf := (bpush c 1, b)\ndef wo (o : O) (v : UInt64) : O := { o with buf := bpush o.buf v, cnt := o.cnt + 1 }\ndef fl (a : UInt64) : UInt64 :=\n  let x := bpush (bpush (bpush bnew (a + 1000)) (a + 2000)) (a + 3000); let y := bpush (bpush bnew (a + 4000)) (a + 5000); bget x 0 + bget y 1 * 3 + bget x 2 * 5 + bget y 0 * 7\ndef g (a b : UInt64) : UInt64 :=\n  let (v1, v2) := sw (bpush bnew a) (mk (fl b))\n  let v3 := (r1 v2 3) - (b + 3)\n  let (v4, v5) := sw (ml 4 v2 b) (bpush v1 (fl b))\n  let v6 : O := { buf := bset v2 b (r1 v5 0), cnt := a }\n  let v7 := (r1 v5 3) ^^^ (bsize (bset v5 b (b - 1)))\n  let z8 := fl b; let z8' := bpush (bpush bnew 91) 92; z8 + bget z8' 1 + (a) * 2 + (v7) * 3 + (b) * 4 + (v3) * 5 + (r2 v4 0) * 6 + (r3 v6) * 7\ndef m (i : List UInt8) : List UInt8 :=\n  let r := g (rd i 0) (rd i 1); put (put (put [] r) (r >>> 8)) (r >>> 16)\n"
+5368	4729	o12	if d < 4 then	true	none	0
+5374	4730	o12	if o7 s f q == 0 then	true	none	0
+5378	4730	o12	if o7 s f q == 0 then	true	none	0
+5380	4731	o12	if k == 2 then	true	none	0
+5382	4731	o12	if d == 2 then	true	none	0
+5384	4731	o12	if d == 3 then	true	none	0
+5386	4736	o49	if c == 3 then	true	none	0
+5397	4742	o13	if c == 5 then	false	none	0
+5401	4744	o13	if e < 4 then	false	none	0
+5404	4746	o13	if d < 4 then	true	none	0
+5409	4747	o13	if bget f oq == 1 then	false	right	"structure O where\n  buf : Buf\n  cnt : UInt64\nstructure T where\n  pp : Buf\n  qq : Buf\ndef r1 (b : Buf) (i : UInt64) : UInt64 := bget b i + bsize b * 7\ndef r2 (b : Buf) (i : UInt64) : UInt64 := r1 b i + r1 b (i + 1) * 3\ndef r3 (o : O) : UInt64 := r2 o.buf o.cnt + o.cnt\ndef r4 (b c : Buf) : UInt64 := r1 b 0 * 5 + r1 c 0\ndef ml : Nat → Buf → UInt64 → Buf\n  | 0, b, _ => b\n  | n + 1, b, a => ml n (bpush b a) (a * 3 + 1)\ndef mk (a : UInt64) : Buf := ml 3 bnew a\ndef ap (b : Buf) (v : UInt64) : Buf := bpush b v\ndef up (b : Buf) (i v : UInt64) : Buf := bset b i (bget b i + v)\ndef idb (b : Buf) : Buf := b\ndef ch (b c : Buf) (n : UInt64) : Buf := if n % 2 == 0 then bpush b n else bpush c (n + 1)\ndef dr (b : Buf) (n : UInt64) : UInt64 := if n % 3 == 0 then bget (bpush b n) 0 else n\ndef sw (b c : Buf) : Buf × Buf := (bpush c 1, b)\ndef wo (o : O) (v : UInt64) : O := { o with buf := bpush o.buf v, cnt := o.cnt + 1 }\ndef fl (a : UInt64) : UInt64 :=\n  let x := bpush (bpush (bpush bnew (a + 1000)) (a + 2000)) (a + 3000); let y := bpush (bpush bnew (a + 4000)) (a + 5000); bget x 0 + bget y 1 * 3 + bget x 2 * 5 + bget y 0 * 7\ndef l1 : Nat → Buf → Buf → UInt64 → Buf\n  | 0, b, c, a => c\n  | n + 1, b, c, a => let v2 : T := ⟨mk (bget c a), b⟩; let v3 := a; let v4 : T := ⟨if (r4 c c) % 2 == 0 then c else c, bpush bnew a⟩; l1 n (ml 4 bnew 5) (bpush (mk a) (bget v4.qq 0)) (bget v2.qq 0)\ndef g (a b : UInt64) : UInt64 :=\n  let v5 : T := ⟨ml 4 bnew 5, up (bpush bnew b) 0 77⟩\n  let (v6, v7) := sw (idb (bpush bnew b)) (bnew)\n  let v8 := ch (bpush v7 a) (bset v6 b (bget (idb bnew) 0)) 2\n  let v9 : O := ⟨bpush v8 1, a⟩\n  let v10 : O := { v9 with buf := bpush v9.buf a }\n  let z11 := fl 3; let z11' := bpush (bpush bnew 91) 92; z11 + bget z11' 1 + (b) * 2 + (r4 v5.pp v5.qq) * 3\ndef m (i : List UInt8) : List UInt8 :=\n  let r := g (rd i 0) (rd i 1); put (put (put [] r) (r >>> 8)) (r >>> 16)\n"
+5415	4753	o13	if d == 2 then	false	none	21
+5417	4754	o13	if c == 3 then	false	right	"structure O where\n  buf : Buf\n  cnt : UInt64\nstructure T where\n  pp : Buf\n  qq : Buf\ndef r1 (b : Buf) (i : UInt64) : UInt64 := bget b i + bsize b * 7\ndef r2 (b : Buf) (i : UInt64) : UInt64 := r1 b i + r1 b (i + 1) * 3\ndef r3 (o : O) : UInt64 := r2 o.buf o.cnt + o.cnt\ndef r4 (b c : Buf) : UInt64 := r1 b 0 * 5 + r1 c 0\ndef ml : Nat → Buf → UInt64 → Buf\n  | 0, b, _ => b\n  | n + 1, b, a => ml n (bpush b a) (a * 3 + 1)\ndef mk (a : UInt64) : Buf := ml 3 bnew a\ndef ap (b : Buf) (v : UInt64) : Buf := bpush b v\ndef up (b : Buf) (i v : UInt64) : Buf := bset b i (bget b i + v)\ndef idb (b : Buf) : Buf := b\ndef ch (b c : Buf) (n : UInt64) : Buf := if n % 2 == 0 then bpush b n else bpush c (n + 1)\ndef dr (b : Buf) (n : UInt64) : UInt64 := if n % 3 == 0 then bget (bpush b n) 0 else n\ndef sw (b c : Buf) : Buf × Buf := (bpush c 1, b)\ndef wo (o : O) (v : UInt64) : O := { o with buf := bpush o.buf v, cnt := o.cnt + 1 }\ndef fl (a : UInt64) : UInt64 :=\n  let x := bpush (bpush (bpush bnew (a + 1000)) (a + 2000)) (a + 3000); let y := bpush (bpush bnew (a + 4000)) (a + 5000); bget x 0 + bget y 1 * 3 + bget x 2 * 5 + bget y 0 * 7\ndef f1 (b c : Buf) (a : UInt64) : Buf :=\n  ml 4 (ch c b 1) a\ndef g (a b : UInt64) : UInt64 :=\n  let v2 := bsize (bpush bnew b)\n  let v3 := mk (77 + v2)\n  let v4 := mk (v2 + v2)\n  let z5 := fl v2; let z5' := bpush (bpush bnew 91) 92; z5 + bget z5' 1 + (a) * 2 + (b) * 3\ndef m (i : List UInt8) : List UInt8 :=\n  let r := g (rd i 0) (rd i 1); put (put (put [] r) (r >>> 8)) (r >>> 16)\n"
+5419	4754	o13	if d == 1 then	false	right	"structure O where\n  buf : Buf\n  cnt : UInt64\nstructure T where\n  pp : Buf\n  qq : Buf\ndef r1 (b : Buf) (i : UInt64) : UInt64 := bget b i + bsize b * 7\ndef r2 (b : Buf) (i : UInt64) : UInt64 := r1 b i + r1 b (i + 1) * 3\ndef r3 (o : O) : UInt64 := r2 o.buf o.cnt + o.cnt\ndef r4 (b c : Buf) : UInt64 := r1 b 0 * 5 + r1 c 0\ndef ml : Nat → Buf → UInt64 → Buf\n  | 0, b, _ => b\n  | n + 1, b, a => ml n (bpush b a) (a * 3 + 1)\ndef mk (a : UInt64) : Buf := ml 3 bnew a\ndef ap (b : Buf) (v : UInt64) : Buf := bpush b v\ndef up (b : Buf) (i v : UInt64) : Buf := bset b i (bget b i + v)\ndef idb (b : Buf) : Buf := b\ndef ch (b c : Buf) (n : UInt64) : Buf := if n % 2 == 0 then bpush b n else bpush c (n + 1)\ndef dr (b : Buf) (n : UInt64) : UInt64 := if n % 3 == 0 then bget (bpush b n) 0 else n\ndef sw (b c : Buf) : Buf × Buf := (bpush c 1, b)\ndef wo (o : O) (v : UInt64) : O := { o with buf := bpush o.buf v, cnt := o.cnt + 1 }\ndef fl (a : UInt64) : UInt64 :=\n  let x := bpush (bpush (bpush bnew (a + 1000)) (a + 2000)) (a + 3000); let y := bpush (bpush bnew (a + 4000)) (a + 5000); bget x 0 + bget y 1 * 3 + bget x 2 * 5 + bget y 0 * 7\ndef f1 (b c : Buf) (a : UInt64) : Buf :=\n  ml 4 (ch c b 1) a\ndef g (a b : UInt64) : UInt64 :=\n  let v2 := bsize (bpush bnew b)\n  let v3 := mk (77 + v2)\n  let v4 := mk (v2 + v2)\n  let z5 := fl v2; let z5' := bpush (bpush bnew 91) 92; z5 + bget z5' 1 + (a) * 2 + (b) * 3\ndef m (i : List UInt8) : List UInt8 :=\n  let r := g (rd i 0) (rd i 1); put (put (put [] r) (r >>> 8)) (r >>> 16)\n"
+5421	4754	o13	if d == 2 then	false	none	17
+5422	4754	o13	if bget t (a + 2 + o) == 1 then	true	none	17
+5425	4755	o13	if cs == 1 then	false	none	0
+5427	4755	o13	if d == 1 then	false	none	0
+5431	4757	o13	if k == 2 then	false	none	0
+5433	4757	o13	if d == 1 then	false	right	'-- the accepted twin of own_call_bad\ndef f (z : Buf) : Buf := bpush z 5\ndef g (b : Buf) : UInt64 := bsize b + bsize (f b)\ndef m (x : List UInt8) : List UInt8 := put [] (g (bpush bnew 7))\n'
+5435	4758	o13	if k == 1 then	false	right	'-- the accepted twin of own_set_bad\ndef g (b : Buf) : Buf := bset b (bget b 0) 3\ndef m (x : List UInt8) : List UInt8 := put [] (bget (g (bpush bnew 0)) 0)\n'
+5439	4760	o13	if c == 0 then	false	none	0
+5441	4761	o13	if g == 0 then	false	right	"def r23 (x : List UInt8) (y45 : UInt64) : List UInt8 := []\ndef e67 (x : List UInt8) (c : UInt64) (z : List UInt8) : UInt64 := (((c + c) - ((rd x c) &&& (3 * 37))) * (71 + (rd x c)))\ndef c80 (x : List UInt8) (z86 : List UInt8) (a92 : UInt64) : UInt64 := (if (rd x (if (if (if a92 < 292 then 18446744073709551612 else a92) < (e67 x a92 []) then (e67 x a92 (put [] 7)) else (e67 x 0 [])) == (e67 x (a92 - a92) (put [] 10)) then ((e67 x a92 z86) % (rd x (let h69 : UInt64 := a92; a92))) else (e67 x (e67 x a92 []) (r23 x 26)))) == ((if (19 ||| 37) == (a92 ^^^ a92) then a92 else (rd x a92)) <<< 31) then (e67 x ((20 ||| a92) % (rd x a92)) (let t48 : UInt64 := a92; (r23 x t48))) else (let p : UInt64 := (if (e67 x a92 z86) == (e67 x 200 (put [] 7)) then (rd x a92) else (rd x a92)); (if (rd x 27) == (e67 x p (put [] 7)) then (let t44 : UInt64 := a92; 33) else (a92 / 0))))\ndef rry91 : Nat → List UInt8 → UInt64 → UInt64\n  | 0, x, a => ((c80 x [] a) % 0)\n  | n + 1, x, a => let u77 : UInt64 := (rry91 n x a); if a < 29910 then a else 53187\ndef d10 : Nat → List UInt8 → UInt64 → List UInt8 → List UInt8\n  | 0, x, i, o => (put o (c80 x o i))\n  | n + 1, x, i, o => (let r86 := (c80 x [] i); (d10 n x 96 (put [] 28)))\ndef m (x : List UInt8) : List UInt8 := d10 (len' x) x 0 (put [] (rry91 3 x (rd x 2)))\n"
+5443	4762	o13	if k == 3 then	false	none	18
+5444	4762	o13	if g == 0 then	true	none	18
+5446	4763	o13	if u == k then	true	right	"structure O where\n  buf : Buf\n  cnt : UInt64\nstructure T where\n  pp : Buf\n  qq : Buf\ndef r1 (b : Buf) (i : UInt64) : UInt64 := bget b i + bsize b * 7\ndef r2 (b : Buf) (i : UInt64) : UInt64 := r1 b i + r1 b (i + 1) * 3\ndef r3 (o : O) : UInt64 := r2 o.buf o.cnt + o.cnt\ndef r4 (b c : Buf) : UInt64 := r1 b 0 * 5 + r1 c 0\ndef ml : Nat → Buf → UInt64 → Buf\n  | 0, b, _ => b\n  | n + 1, b, a => ml n (bpush b a) (a * 3 + 1)\ndef mk (a : UInt64) : Buf := ml 3 bnew a\ndef ap (b : Buf) (v : UInt64) : Buf := bpush b v\ndef up (b : Buf) (i v : UInt64) : Buf := bset b i (bget b i + v)\ndef idb (b : Buf) : Buf := b\ndef ch (b c : Buf) (n : UInt64) : Buf := if n % 2 == 0 then bpush b n else bpush c (n + 1)\ndef dr (b : Buf) (n : UInt64) : UInt64 := if n % 3 == 0 then bget (bpush b n) 0 else n\ndef sw (b c : Buf) : Buf × Buf := (bpush c 1, b)\ndef wo (o : O) (v : UInt64) : O := { o with buf := bpush o.buf v, cnt := o.cnt + 1 }\ndef fl (a : UInt64) : UInt64 :=\n  let x := bpush (bpush (bpush bnew (a + 1000)) (a + 2000)) (a + 3000); let y := bpush (bpush bnew (a + 4000)) (a + 5000); bget x 0 + bget y 1 * 3 + bget x 2 * 5 + bget y 0 * 7\ndef l1 : Nat → Buf → Buf → UInt64 → Buf\n  | 0, b, c, a => idb c\n  | n + 1, b, c, a => let v2 := if a == (fl a) then a else a + 3; let v3 : O := wo ⟨ap b (r1 (ml 4 c a) 1), 1⟩ a; l1 n v3.buf (bset (mk v2) 3 (dr (bpush bnew v2) a)) (fl a)\ndef g (a b : UInt64) : UInt64 :=\n  let v4 := mk 0\n  let v5 := mk (0 - a)\n  let v6 := (dr (v4) a) ^^^ (r2 v5 0)\n  let z7 := fl 5; let z7' := bpush (bpush bnew 91) 92; z7 + bget z7' 1 + (a) * 2 + (v6) * 3 + (b) * 4 + (r2 v5 0) * 5\ndef m (i : List UInt8) : List UInt8 :=\n  let r := g (rd i 0) (rd i 1); put (put (put [] r) (r >>> 8)) (r >>> 16)\n"
+5449	4764	o13	if u == k then	false	none	0
+5452	4766	o13	if d < 4 then	true	none	0
+5457	4768	o13	if u == 2 then	false	right	"structure O where\n  buf : Buf\n  cnt : UInt64\nstructure T where\n  pp : Buf\n  qq : Buf\ndef r1 (b : Buf) (i : UInt64) : UInt64 := bget b i + bsize b * 7\ndef r2 (b : Buf) (i : UInt64) : UInt64 := r1 b i + r1 b (i + 1) * 3\ndef r3 (o : O) : UInt64 := r2 o.buf o.cnt + o.cnt\ndef r4 (b c : Buf) : UInt64 := r1 b 0 * 5 + r1 c 0\ndef ml : Nat → Buf → UInt64 → Buf\n  | 0, b, _ => b\n  | n + 1, b, a => ml n (bpush b a) (a * 3 + 1)\ndef mk (a : UInt64) : Buf := ml 3 bnew a\ndef ap (b : Buf) (v : UInt64) : Buf := bpush b v\ndef up (b : Buf) (i v : UInt64) : Buf := bset b i (bget b i + v)\ndef idb (b : Buf) : Buf := b\ndef ch (b c : Buf) (n : UInt64) : Buf := if n % 2 == 0 then bpush b n else bpush c (n + 1)\ndef dr (b : Buf) (n : UInt64) : UInt64 := if n % 3 == 0 then bget (bpush b n) 0 else n\ndef sw (b c : Buf) : Buf × Buf := (bpush c 1, b)\ndef wo (o : O) (v : UInt64) : O := { o with buf := bpush o.buf v, cnt := o.cnt + 1 }\ndef fl (a : UInt64) : UInt64 :=\n  let x := bpush (bpush (bpush bnew (a + 1000)) (a + 2000)) (a + 3000); let y := bpush (bpush bnew (a + 4000)) (a + 5000); bget x 0 + bget y 1 * 3 + bget x 2 * 5 + bget y 0 * 7\ndef f1 (b c : Buf) (a : UInt64) : Buf :=\n  let v2 := ml 4 (mk (r4 c b)) a; mk (dr (ml 4 v2 a) a)\ndef l3 : Nat → Buf → Buf → UInt64 → Buf\n  | 0, b, c, a => c\n  | n + 1, b, c, a => let v4 := if (r1 b a) % 2 == 0 then r2 b 0 else r2 b 0; l3 n c b (a * 5)\ndef g (a b : UInt64) : UInt64 :=\n  let v5 : O := wo ⟨bpush bnew (b * a), 1⟩ 3\n  let v6 := b\n  let v7 := fl v6\n  let z8 := fl v7; let z8' := bpush (bpush bnew 91) 92; z8 + bget z8' 1 + (a) * 2\ndef m (i : List UInt8) : List UInt8 :=\n  let r := g (rd i 0) (rd i 1); put (put (put [] r) (r >>> 8)) (r >>> 16)\n"
+5458	4768	o13	if q == 0 then	true	none	0
+5459	4768	o13	if q == 0 then	false	right	"structure O where\n  buf : Buf\n  cnt : UInt64\nstructure T where\n  pp : Buf\n  qq : Buf\ndef r1 (b : Buf) (i : UInt64) : UInt64 := bget b i + bsize b * 7\ndef r2 (b : Buf) (i : UInt64) : UInt64 := r1 b i + r1 b (i + 1) * 3\ndef r3 (o : O) : UInt64 := r2 o.buf o.cnt + o.cnt\ndef r4 (b c : Buf) : UInt64 := r1 b 0 * 5 + r1 c 0\ndef ml : Nat → Buf → UInt64 → Buf\n  | 0, b, _ => b\n  | n + 1, b, a => ml n (bpush b a) (a * 3 + 1)\ndef mk (a : UInt64) : Buf := ml 3 bnew a\ndef ap (b : Buf) (v : UInt64) : Buf := bpush b v\ndef up (b : Buf) (i v : UInt64) : Buf := bset b i (bget b i + v)\ndef idb (b : Buf) : Buf := b\ndef ch (b c : Buf) (n : UInt64) : Buf := if n % 2 == 0 then bpush b n else bpush c (n + 1)\ndef dr (b : Buf) (n : UInt64) : UInt64 := if n % 3 == 0 then bget (bpush b n) 0 else n\ndef sw (b c : Buf) : Buf × Buf := (bpush c 1, b)\ndef wo (o : O) (v : UInt64) : O := { o with buf := bpush o.buf v, cnt := o.cnt + 1 }\ndef fl (a : UInt64) : UInt64 :=\n  let x := bpush (bpush (bpush bnew (a + 1000)) (a + 2000)) (a + 3000); let y := bpush (bpush bnew (a + 4000)) (a + 5000); bget x 0 + bget y 1 * 3 + bget x 2 * 5 + bget y 0 * 7\ndef f1 (b c : Buf) (a : UInt64) : Buf :=\n  let v2 := ml 4 (mk (r4 c b)) a; mk (dr (ml 4 v2 a) a)\ndef l3 : Nat → Buf → Buf → UInt64 → Buf\n  | 0, b, c, a => c\n  | n + 1, b, c, a => let v4 := if (r1 b a) % 2 == 0 then r2 b 0 else r2 b 0; l3 n c b (a * 5)\ndef g (a b : UInt64) : UInt64 :=\n  let v5 : O := wo ⟨bpush bnew (b * a), 1⟩ 3\n  let v6 := b\n  let v7 := fl v6\n  let z8 := fl v7; let z8' := bpush (bpush bnew 91) 92; z8 + bget z8' 1 + (a) * 2\ndef m (i : List UInt8) : List UInt8 :=\n  let r := g (rd i 0) (rd i 1); put (put (put [] r) (r >>> 8)) (r >>> 16)\n"
+5460	4768	o13	if q == 3 then	true	none	0
+5461	4768	o13	if q == 3 then	false	none	0
+5463	4769	o13	if r == q then	false	right	"structure O where\n  buf : Buf\n  cnt : UInt64\nstructure T where\n  pp : Buf\n  qq : Buf\ndef r1 (b : Buf) (i : UInt64) : UInt64 := bget b i + bsize b * 7\ndef r2 (b : Buf) (i : UInt64) : UInt64 := r1 b i + r1 b (i + 1) * 3\ndef r3 (o : O) : UInt64 := r2 o.buf o.cnt + o.cnt\ndef r4 (b c : Buf) : UInt64 := r1 b 0 * 5 + r1 c 0\ndef ml : Nat → Buf → UInt64 → Buf\n  | 0, b, _ => b\n  | n + 1, b, a => ml n (bpush b a) (a * 3 + 1)\ndef mk (a : UInt64) : Buf := ml 3 bnew a\ndef ap (b : Buf) (v : UInt64) : Buf := bpush b v\ndef up (b : Buf) (i v : UInt64) : Buf := bset b i (bget b i + v)\ndef idb (b : Buf) : Buf := b\ndef ch (b c : Buf) (n : UInt64) : Buf := if n % 2 == 0 then bpush b n else bpush c (n + 1)\ndef dr (b : Buf) (n : UInt64) : UInt64 := if n % 3 == 0 then bget (bpush b n) 0 else n\ndef sw (b c : Buf) : Buf × Buf := (bpush c 1, b)\ndef wo (o : O) (v : UInt64) : O := { o with buf := bpush o.buf v, cnt := o.cnt + 1 }\ndef fl (a : UInt64) : UInt64 :=\n  let x := bpush (bpush (bpush bnew (a + 1000)) (a + 2000)) (a + 3000); let y := bpush (bpush bnew (a + 4000)) (a + 5000); bget x 0 + bget y 1 * 3 + bget x 2 * 5 + bget y 0 * 7\ndef l1 : Nat → Buf → Buf → UInt64 → UInt64\n  | 0, b, c, a => let z4 := fl 1; let z4' := bpush (bpush bnew 91) 92; z4 + bget z4' 1 + (r2 b 0) * 2 + (a) * 3 + (r2 c 0) * 4\n  | n + 1, b, c, a => let v2 := bget (bpush c (bsize (bpush b a))) 0; let v3 := v2; if (1 ^^^ v2) % 2 == 0 then l1 n bnew (up (bpush bnew v2) 0 v2) v3 else l1 n (idb bnew) bnew (r1 (bset (bpush bnew v2) 77 a) 1)\ndef g (a b : UInt64) : UInt64 :=\n  let v5 := b\n  let (v6, v7) := (mk 1, bpush (mk b) (a - a))\n  let v8 : T := ⟨ml 4 v6 a, ch v7 (bpush bnew v5) b⟩\n  let z9 := fl 77; let z9' := bpush (bpush bnew 91) 92; z9 + bget z9' 1 + (a) * 2 + (v5) * 3\ndef m (i : List UInt8) : List UInt8 :=\n  let r := g (rd i 0) (rd i 1); put (put (put [] r) (r >>> 8)) (r >>> 16)\n"
+5474	4798	o15	if e < 2 then	true	none	0
+5476	4798	o15	if m == 0 then	true	none	0
+5477	4798	o15	if m == 0 then	false	none	0
+5484	4802	o15	if m == 0 then	true	none	0
+5487	4803	o15	if m == 0 then	false	none	0
+5489	4804	o15	if k == 2 then	false	right	"structure O where\n  buf : Buf\n  cnt : UInt64\nstructure T where\n  pp : Buf\n  qq : Buf\ndef r1 (b : Buf) (i : UInt64) : UInt64 := bget b i + bsize b * 7\ndef r2 (b : Buf) (i : UInt64) : UInt64 := r1 b i + r1 b (i + 1) * 3\ndef r3 (o : O) : UInt64 := r2 o.buf o.cnt + o.cnt\ndef r4 (b c : Buf) : UInt64 := r1 b 0 * 5 + r1 c 0\ndef ml : Nat → Buf → UInt64 → Buf\n  | 0, b, _ => b\n  | n + 1, b, a => ml n (bpush b a) (a * 3 + 1)\ndef mk (a : UInt64) : Buf := ml 3 bnew a\ndef ap (b : Buf) (v : UInt64) : Buf := bpush b v\ndef up (b : Buf) (i v : UInt64) : Buf := bset b i (bget b i + v)\ndef idb (b : Buf) : Buf := b\ndef ch (b c : Buf) (n : UInt64) : Buf := if n % 2 == 0 then bpush b n else bpush c (n + 1)\ndef dr (b : Buf) (n : UInt64) : UInt64 := if n % 3 == 0 then bget (bpush b n) 0 else n\ndef sw (b c : Buf) : Buf × Buf := (bpush c 1, b)\ndef wo (o : O) (v : UInt64) : O := { o with buf := bpush o.buf v, cnt := o.cnt + 1 }\ndef fl (a : UInt64) : UInt64 :=\n  let x := bpush (bpush (bpush bnew (a + 1000)) (a + 2000)) (a + 3000); let y := bpush (bpush bnew (a + 4000)) (a + 5000); bget x 0 + bget y 1 * 3 + bget x 2 * 5 + bget y 0 * 7\ndef f1 (b c : Buf) (a : UInt64) : Buf :=\n  let v2 := bget (ml 4 b a) 0; let v3 := bget c a; let v4 := c; ml 4 v4 v2\ndef g (a b : UInt64) : UInt64 :=\n  let v5 := bget (idb (mk a)) 0\n  let v6 : T := ⟨bpush bnew 0, bpush bnew a⟩\n  let v7 := if (bget v6.qq 0) % 2 == 0 then r4 v6.pp v6.qq else a\n  let z8 := fl v7; let z8' := bpush (bpush bnew 91) 92; z8 + bget z8' 1 + (v5) * 2 + (a) * 3 + (b) * 4 + (v7) * 5 + (r4 v6.pp v6.qq) * 6\ndef m (i : List UInt8) : List UInt8 :=\n  let r := g (rd i 0) (rd i 1); put (put (put [] r) (r >>> 8)) (r >>> 16)\n"
+5490	4805	o15	if x < bget s 2 then	true	none	0
+5491	4805	o15	if x < bget s 2 then	false	right	"structure O where\n  buf : Buf\n  cnt : UInt64\nstructure T where\n  pp : Buf\n  qq : Buf\ndef r1 (b : Buf) (i : UInt64) : UInt64 := bget b i + bsize b * 7\ndef r2 (b : Buf) (i : UInt64) : UInt64 := r1 b i + r1 b (i + 1) * 3\ndef r3 (o : O) : UInt64 := r2 o.buf o.cnt + o.cnt\ndef r4 (b c : Buf) : UInt64 := r1 b 0 * 5 + r1 c 0\ndef ml : Nat → Buf → UInt64 → Buf\n  | 0, b, _ => b\n  | n + 1, b, a => ml n (bpush b a) (a * 3 + 1)\ndef mk (a : UInt64) : Buf := ml 3 bnew a\ndef ap (b : Buf) (v : UInt64) : Buf := bpush b v\ndef up (b : Buf) (i v : UInt64) : Buf := bset b i (bget b i + v)\ndef idb (b : Buf) : Buf := b\ndef ch (b c : Buf) (n : UInt64) : Buf := if n % 2 == 0 then bpush b n else bpush c (n + 1)\ndef dr (b : Buf) (n : UInt64) : UInt64 := if n % 3 == 0 then bget (bpush b n) 0 else n\ndef sw (b c : Buf) : Buf × Buf := (bpush c 1, b)\ndef wo (o : O) (v : UInt64) : O := { o with buf := bpush o.buf v, cnt := o.cnt + 1 }\ndef fl (a : UInt64) : UInt64 :=\n  let x := bpush (bpush (bpush bnew (a + 1000)) (a + 2000)) (a + 3000); let y := bpush (bpush bnew (a + 4000)) (a + 5000); bget x 0 + bget y 1 * 3 + bget x 2 * 5 + bget y 0 * 7\ndef f1 (b c : Buf) (a : UInt64) : Buf :=\n  let v2 : O := ⟨c, a⟩; let v3 := 3 ^^^ (r2 b 0); b\ndef g (a b : UInt64) : UInt64 :=\n  let v4 := mk b\n  let v5 := bset (idb v4) b a\n  let v6 : O := ⟨bpush v5 (dr (bpush (mk a) 77) a), b⟩\n  let z7 := fl a; let z7' := bpush (bpush bnew 91) 92; z7 + bget z7' 1 + (a) * 2 + (r3 v6) * 3 + (b) * 4\ndef m (i : List UInt8) : List UInt8 :=\n  let r := g (rd i 0) (rd i 1); put (put (put [] r) (r >>> 8)) (r >>> 16)\n"
+5495	4813	o45	if q < b then	false	none	0
+5496	4818	o45	if e < 4 then	true	none	0
+5497	4818	o45	if e < 4 then	false	none	0
+5498	4819	o45	if k == 0 then	true	none	0
+5499	4819	o45	if k == 0 then	false	right	'-- ksw: port of lean-align `MapSpec.bandEnd` (Aligner/kernels/mapper_band/MapperBandKernel.lean:190), the banded affine\n-- (Gotoh, 3 states) score-only kernel, at the default scoring sc = (match 0, mismatch -4, gapOpen -6, gapExtend -2),\n-- threshold T = -12, band B = 3 (`bandOf_default`), window end e = |b|. See Testing/notes/KSW_PORT.md.\n-- ONE Buf of 21 words = the three rows N (0..6), X (7..13), Y (14..20), updated in place as in bandRow. Int = two\'s\n-- complement UInt64; signed compares by the 2^63 bias.\n-- Input as in ed.lean: byte 0 = la, then a = read (la bytes), then b = genome segment (the rest).\n-- Output: none -> one word 0; some A -> word 1 then A[0..6]; words are 8 bytes little-endian (two\'s complement).\n-- example: "ACGT" vs "ACGT" -> some #[-12, -10, -8, 0, -8, -10, -12]  (= lean-align\'s bandEnd; entry k = window length 4 + k - 3)\n-- input  (hex): 04 41 43 47 54 41 43 47 54\n-- expect (hex): 01 00 00 00 00 00 00 00 f4 ff ff ff ff ff ff ff f6 ff ff ff ff ff ff ff f8 ff ff ff ff ff ff ff 00 00 00 00 00 00 00 00 f8 ff ff ff ff ff ff ff f6 ff ff ff ff ff ff ff f4 ff ff ff ff ff ff ff\n-- (in a subfolder so that ../run.sh, whose ref.py has no ksw entry, does not pick it up; run ./ksw_run.sh)\ndef x2 (a b : UInt64) : UInt64 := if b + 9223372036854775808 < a + 9223372036854775808 then a else b\ndef sl (a t : UInt64) : UInt64 := if a + 9223372036854775808 < t + 9223372036854775808 then 1 else 0\ndef i0 : Nat → Buf → Buf\n  | 0, r => r\n  | f + 1, r => i0 f (bpush r (0 - 13))\ndef rw : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → Buf → UInt64 → Buf × UInt64\n  | 0, x, n, e, i, k, b, a => (b, a)\n  | f + 1, x, n, e, i, k, b, a =>\n    if 6 < k then (b, a) else\n    if e + i + 3 < n + k then rw f x n e i (k + 1) b a else\n    if n + k < i + 3 then rw f x n e i (k + 1) b a else\n    let p := e + i + 3 - n - k;\n    let xx := if k == 0 then 0 - 13 else bget b (6 + k);\n    let yy := if k + 1 < 7 then bget b (15 + k) else 0 - 13;\n    let d := (if rd x (1 + i) == rd x (1 + n + p) then 0 else 0 - 4) + bget b k;\n    let v := if i == n then (if p == e then 0 else xx - 8) else if p == e then yy - 8 else x2 (x2 d (xx - 8)) (yy - 8);\n    let w := if i == n then (if p == e then 0 else xx - 2) else if p == e then yy - 8 else x2 (x2 d (xx - 2)) (yy - 8);\n    let y := if i == n then (if p == e then 0 else xx - 8) else if p == e then yy - 2 else x2 (x2 d (xx - 8)) (yy - 2);\n    let c := if sl v (0 - 12) == 0 then 1 else if sl w (0 - 6) == 0 then 1 else if sl y (0 - 6) == 0 then 1 else a;\n    rw f x n e i (k + 1) (bset (bset (bset b k v) (7 + k) w) (14 + k) y) c\ndef rs : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → Buf → Buf × UInt64\n  | 0, x, n, e, i, b => (b, 0)\n  | f + 1, x, n, e, i, b =>\n    let (q, a) := rw 8 x n e i 0 b 0;\n    if a == 0 then (q, 0) else if i == 0 then (q, 1) else rs f x n e (i - 1) q\ndef g : Nat → List UInt8 → UInt64 → List UInt8 → List UInt8\n  | 0, x, v, o => o\n  | f + 1, x, v, o => g f x (v >>> 8) (put o v)\ndef o7 : Nat → List UInt8 → Buf → UInt64 → List UInt8 → List UInt8\n  | 0, x, b, k, o => o\n  | f + 1, x, b, k, o => if 6 < k then o else o7 f x b (k + 1) (g 8 x (bget b k) o)\ndef m (x : List UInt8) : List UInt8 :=\n  let n := rd x 0;\n  let e := len x - 1 - n;\n  if len x < n + 1 then [] else\n  let (q, a) := rs (len\' x) x n e n (i0 21 bnew);\n  if a == 0 then g 8 x 0 [] else o7 8 x q 0 (g 8 x 1 [])\n'
+5500	4820	o45	if k == 1 then	true	none	0
+5501	4820	o45	if k == 1 then	false	right	'def v44 (x : List UInt8) (c25 : UInt64) : List UInt8 := []\ndef rrw : Nat → List UInt8 → UInt64 → UInt64\n  | 0, x, a => 12\n  | n + 1, x, a => (rrw n x (rrw n x a)) ||| (8 + a)\ndef l52 : Nat → List UInt8 → UInt64 → List UInt8 → List UInt8\n  | 0, x, i, o => o\n  | n + 1, x, i, o => (l52 n x (let h6 := o; i) (put [] (len x)))\ndef m (x : List UInt8) : List UInt8 := l52 18 x 0 (put [] (rrw 6 x (rd x 1)))\n'
+5502	4821	o45	if o7 s f x == 0 then	true	none	0
+5503	4821	o45	if o7 s f x == 0 then	false	none	0
+5505	4822	o45	if k == 2 then	false	none	0
+5506	4823	o45	if x < bget s 2 then	true	none	0
+5507	4823	o45	if x < bget s 2 then	false	none	0
+5508	4824	o45	if x < bget s 2 then	true	none	0
+5509	4824	o45	if x < bget s 2 then	false	none	0
+5521	4846	o18	if q < b then	false	none	0
+5522	4850	o18	if e < 4 then	true	none	0
+5524	4851	o18	if (e &&& 3) == 1 then	true	none	0
+5525	4851	o18	if (e &&& 3) == 1 then	false	none	0
+5527	4852	o18	if d == 2 then	false	none	0
+5528	4852	o18	if o7 s f x == 0 then	true	none	0
+5533	4862	o19	if e < 4 then	false	none	0
+5545	4884	o22	if c == 2 then	false	none	29
+5546	4885	o22	if c == 3 then	true	right	'def c (x : List UInt8) (e55 : UInt64) (l43 : List UInt8) : UInt64 := e55\ndef rry67 : Nat → List UInt8 → UInt64 → UInt64\n  | 0, x, a => (c x 14 [])\n  | n + 1, x, a => (rry67 n x (rry67 n x 1)) / (rry67 n x a)\ndef y19 : Nat → List UInt8 → UInt64 → List UInt8 → List UInt8\n  | 0, x, i, o => []\n  | n + 1, x, i, o => (y19 n x ((if i == i then i else 27672) % 0) (put [] (if (c x i o) < i then (c x 30 []) else (c x i o))))\ndef m (x : List UInt8) : List UInt8 := y19 21 x 0 (put [] (rry67 4 x (rd x 2)))\n'
+5548	4886	o22	if c == 4 then	true	none	0
+5549	4886	o22	if c == 4 then	false	right	'def c (x : List UInt8) (e55 : UInt64) (l43 : List UInt8) : UInt64 := e55\ndef rry67 : Nat → List UInt8 → UInt64 → UInt64\n  | 0, x, a => (c x 14 [])\n  | n + 1, x, a => (rry67 n x (rry67 n x 1)) / (rry67 n x a)\ndef y19 : Nat → List UInt8 → UInt64 → List UInt8 → List UInt8\n  | 0, x, i, o => []\n  | n + 1, x, i, o => (y19 n x ((if i == i then i else 27672) % 0) (put [] (if (c x i o) < i then (c x 30 []) else (c x i o))))\ndef m (x : List UInt8) : List UInt8 := y19 21 x 0 (put [] (rry67 4 x (rd x 2)))\n'
+5550	4887	o22	if x < 2 then	true	none	0
+5551	4887	o22	if x < 2 then	false	none	0
+5553	4893	o25	if j < w then	false	none	0
+5554	4896	o25	if x < y then	true	none	0
+5555	4896	o25	if x < y then	false	none	0
+5560	4903	o28	if bget s 8 == 0 then	true	none	0
+5561	4903	o28	if bget s 8 == 0 then	false	none	0
+5565	4916	o44	if j < w then	false	none	0
+5566	4916	o44	if bget v (a + j) == bget v (m + j) then	true	none	0
+5571	4923	o26	if bget s 8 == 0 then	false	none	13
+5572	4924	o26	if e == bget f (x + j) then	true	none	13
+5574	4924	o26	if o7 s f (x + j) == 0 then	true	none	0
+5579	4932	o16	if j < w then	false	none	18
+5580	4935	o16	if e < 4 then	true	none	18
+5598	4957	o29	if c == 0 then	true	none	0
+5605	4974	o31	if 1048575 < e then	false	none	0 differ, all right in Lean
+5607	4974	o31	if 1048575 < w then	false	none	0 differ, all right in Lean
+5615	4979	o31	if 1048575 < e then	false	none	0 differ, all right in Lean
+5617	4979	o31	if 1048575 < w then	false	none	0 differ, all right in Lean
+5624	4984	o31	if e == bget s 13 then	true	none	0 differ, all right in Lean
+5626	4985	o31	if 0 < n then	true	none	0 differ, all right in Lean
+5628	4985	o31	if bget s 16 == 10 then	true	none	0 differ, all right in Lean
+5630	4985	o31	if bget s 18 == 1 then	true	none	0 differ, all right in Lean
+5634	4989	o31	if 0 < e then	true	none	0 differ, all right in Lean
+5636	4989	o31	if e < 10 then	true	none	0 differ, all right in Lean
+5640	4992	o31	if n == 0 then	true	none	0 differ, all right in Lean
+5642	4993	o31	if c == 11 then	true	none	0 differ, all right in Lean
+5659	5027	o32	if bget s 8 == 1 then	false	none	18 differ, all right in Lean
+5661	5030	o32	if y < p then	false	none	0 differ, all right in Lean
+5662	5031	o32	if k == 1 then	true	none	0 differ, all right in Lean
+5664	5034	o32	if bget s1 8 == 0 then	true	none	0 differ, all right in Lean
+5665	5034	o32	if bget s1 8 == 0 then	false	none	0 differ, all right in Lean
+5670	5042	o32	if bget s 8 == 0 then	true	right	"def br : Nat → List UInt8 → Buf → UInt64 → Buf\n  | 0, x, b, a => b\n  | n + 1, x, b, a => if a < len x then bpush (br n x b (a + 1)) (rd x a + a) else b\ndef pr : Nat → UInt64 → UInt64 × UInt64\n  | 0, a => (a, 1)\n  | n + 1, a => let (u, v) := pr n (a + 1); (v, u + v)\ndef tr : Nat → UInt64 → UInt64\n  | 0, a => 3\n  | n + 1, a => if a < 2 then 1 else tr n (a - 1) + tr n (a - 2)\ndef m (x : List UInt8) : List UInt8 := let b := br 200 x bnew 0; let (u, v) := pr (len' x) 0; put (put (put (put [] (bsize b)) (bget b 0)) (u * v)) (tr 6 (rd x 0 &&& 15))\n"
+5672	5054	o32	if bget s1 8 == 0 then	true	right	"-- the first newline in the bytes i .. e - 1, or e\ndef lineEnd : Nat → List UInt8 → UInt64 → UInt64 → UInt64\n  | 0, x, i, e => i\n  | n + 1, x, i, e => if i < e && rd x i != 10 then lineEnd n x (i + 1) e else i\n-- where the next line starts, if this one ends at j\ndef nextLine (j e : UInt64) : UInt64 := if j < e then j + 1 else e\n-- append the bytes i .. e - 1\ndef copy : Nat → List UInt8 → UInt64 → UInt64 → List UInt8 → List UInt8\n  | 0, x, i, e, o => o\n  | n + 1, x, i, e, o => if i < e then copy n x (i + 1) e (put o (rd x i)) else o\n-- the first 0 byte from i on: the end of the argument that starts at i\ndef argEnd : Nat → List UInt8 → UInt64 → UInt64\n  | 0, x, i => i\n  | n + 1, x, i => if rd x i == 0 then i else argEnd n x (i + 1)\n-- where the k-th argument after the one at i starts\ndef skipArgs : Nat → List UInt8 → UInt64 → UInt64 → UInt64\n  | 0, x, k, i => i\n  | n + 1, x, k, i => if k == 0 then i else skipArgs n x (k - 1) (argEnd (len' x) x i + 1)\n-- where the arguments end: they start at 1, byte 0 is their number\ndef argsEnd (x : List UInt8) : UInt64 := skipArgs 256 x (rd x 0) 1\n-- 1 if the byte b is one of the up to 8 letters packed in s\ndef inSet : Nat → UInt64 → UInt64 → UInt64\n  | 0, s, b => 0\n  | n + 1, s, b => if s == 0 then 0 else if s &&& 255 == b then 1 else inSet n (s >>> 8) b\n-- where the operands start (0: a wrong option), and where the value of one option is (0: not given)\nstructure Opt where\n  ops : UInt64\n  val : UInt64\n-- the options in the bytes i .. e - 1, as getopt reads them: letters f without a value, letters w with one. q is the letter to look for, r its value so far, s is 1 inside an argument\ndef getOpt : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → Opt\n  | 0, x, i, e, f, w, q, s, r => { ops := 0, val := r }\n  | n + 1, x, i, e, f, w, q, s, r =>\n    if s == 0 then\n      (if i < e && rd x i == 45 && rd x (i + 1) != 0 then\n        (if rd x (i + 1) == 45 && rd x (i + 2) == 0 then { ops := i + 3, val := r } else getOpt n x (i + 1) e f w q 1 r)\n      else { ops := i, val := r })\n    else if rd x i == 0 then getOpt n x (i + 1) e f w q 0 r\n    else if inSet 8 f (rd x i) == 1 then getOpt n x (i + 1) e f w q 1 (if rd x i == q then i else r)\n    else if inSet 8 w (rd x i) == 1 then\n      let p : UInt64 := if rd x (i + 1) == 0 then i + 2 else i + 1\n      if p < e then getOpt n x (argEnd (len' x) x p + 1) e f w q 0 (if rd x i == q then p else r) else { ops := 0, val := r }\n    else { ops := 0, val := r }\ndef optOf (x : List UInt8) (f w q : UInt64) : Opt := getOpt (len' x) x 1 (argsEnd x) f w q 0 0\n-- the texts i .. e - 1 and j .. d - 1 in the order of their bytes: 0 before, 1 equal, 2 after\ndef order : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64\n  | 0, x, i, e, j, d => if i < e then 2 else if j < d then 0 else 1\n  | n + 1, x, i, e, j, d =>\n    if i < e && j < d then (if rd x i < rd x j then 0 else if rd x j < rd x i then 2 else order n x (i + 1) e (j + 1) d) else if i < e then 2 else if j < d then 0 else 1\n-- 1 if the text i .. e - 1 is the text j .. d - 1\ndef same : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64\n  | 0, x, i, e, j, d => if i < e || j < d then 0 else 1\n  | n + 1, x, i, e, j, d =>\n    if i < e && j < d then (if rd x i == rd x j then same n x (i + 1) e (j + 1) d else 0) else if i < e || j < d then 0 else 1\n-- sorting: the numbers in a buffer are where lines start in the text, which ends at e\n-- 1 if the line at i may stand before the line at j; r is 1 for the reversed order\ndef lineLe (x : List UInt8) (r e i j : UInt64) : UInt64 :=\n  let c : UInt64 := order (len' x) x i (lineEnd (len' x) x i e) j (lineEnd (len' x) x j e)\n  if r == 1 then (if c == 0 then 0 else 1) else if c == 2 then 0 else 1\n-- append the two sorted pieces p .. pe - 1 and q .. qe - 1 of the buffer as one\ndef merge : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Buf\n  | 0, x, r, e, p, pe, q, qe, b => b\n  | n + 1, x, r, e, p, pe, q, qe, b =>\n    if p < pe && (!(q < qe) || lineLe x r e (bget b p) (bget b q) == 1) then merge n x r e (p + 1) pe q qe (bpush b (bget b p))\n    else if q < qe then merge n x r e p pe (q + 1) qe (bpush b (bget b q))\n    else b\n-- append the numbers i .. i + k - 1 of the buffer, sorted\ndef sorted : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → Buf → Buf\n  | 0, x, r, e, i, k, b => b\n  | n + 1, x, r, e, i, k, b =>\n    if k < 2 then (if k == 0 then b else bpush b (bget b i)) else\n    let h : UInt64 := k / 2\n    let b1 := sorted n x r e i h b\n    let p : UInt64 := bsize b1 - h\n    let b2 := sorted n x r e (i + h) (k - h) b1\n    let q : UInt64 := bsize b2 - (k - h)\n    merge (len' x) x r e p (p + h) q (bsize b2) b2\n-- append where the lines of i .. e - 1 start\ndef starts : Nat → List UInt8 → UInt64 → UInt64 → Buf → Buf\n  | 0, x, i, e, b => b\n  | n + 1, x, i, e, b => if i < e then starts n x (nextLine (lineEnd (len' x) x i e) e) e (bpush b i) else b\n-- sort [-ru] < FILE: the lines in the order of their bytes; -r: the other way round, -u: equal lines once.\n-- lib: Text Args Opts Order Same Sort\n-- stdin: yes\n-- args: count\n-- status: first\n-- print the lines k .. of the buffer; with u = 1 not those equal to the one before (p; 0: none)\ndef print : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → Buf → List UInt8 → List UInt8\n  | 0, x, u, e, p, k, b, o => o\n  | n + 1, x, u, e, p, k, b, o =>\n    if k < bsize b then\n      let i : UInt64 := bget b k\n      let j : UInt64 := lineEnd (len' x) x i e\n      if u == 1 && p != 0 && same (len' x) x p (lineEnd (len' x) x p e) i j == 1 then print n x u e i (k + 1) b o\n      else print n x u e i (k + 1) b (put (copy (len' x) x i j o) 10)\n    else o\ndef m (x : List UInt8) : List UInt8 :=\n  let e : UInt64 := argsEnd x\n  if (optOf x 0x7275 0 0).ops != e then put [] 2 else\n  let r : UInt64 := if (optOf x 0x7275 0 114).val == 0 then 0 else 1\n  let u : UInt64 := if (optOf x 0x7275 0 117).val == 0 then 0 else 1\n  let a := starts (len' x) x e (len x) bnew\n  let k : UInt64 := bsize a\n  let b := sorted 64 x r (len x) 0 k a\n  print (len' x) x u (len x) 0 (bsize b - k) b (put [] 0)\n"
+5673	5054	o32	if bget s1 8 == 0 then	false	none	0 differ, all right in Lean
+5674	5054	o32	if b == m then	true	none	0 differ, all right in Lean
+5676	5055	o32	if o44 16777216 v1 u m 0 (m - u) == 1 then	true	none	0 differ, all right in Lean
+5684	5073	o33	if j < 1073741824 then	true	none	0 differ, all right in Lean
+5691	5085	o33	if g == 6 then	false	none	0 differ, all right in Lean
+5697	5093	o33	if o1 s1 3 == 5 then	false	right	"def g8 (x : List UInt8) (g35 : UInt64) : List UInt8 := (let q : UInt64 := g35; [])\ndef v (x : List UInt8)  : UInt64 := 8\ndef rry94 : Nat → List UInt8 → UInt64 → UInt64\n  | 0, x, a => ((v x) >>> 51)\n  | n + 1, x, a => (rry94 n x (rry94 n x a)) / a\ndef r : Nat → List UInt8 → UInt64 → List UInt8 → List UInt8\n  | 0, x, i, o => []\n  | n + 1, x, i, o => (r n x (v x) (put [] (v x)))\ndef m (x : List UInt8) : List UInt8 := r (len' x) x 0 (put [] (rry94 3 x (rd x 0)))\n"
+5703	5106	o33	if p == 5 then	false	right	"structure O where\n  buf : Buf\n  cnt : UInt64\nstructure T where\n  pp : Buf\n  qq : Buf\ndef r1 (b : Buf) (i : UInt64) : UInt64 := bget b i + bsize b * 7\ndef r2 (b : Buf) (i : UInt64) : UInt64 := r1 b i + r1 b (i + 1) * 3\ndef r3 (o : O) : UInt64 := r2 o.buf o.cnt + o.cnt\ndef r4 (b c : Buf) : UInt64 := r1 b 0 * 5 + r1 c 0\ndef ml : Nat → Buf → UInt64 → Buf\n  | 0, b, _ => b\n  | n + 1, b, a => ml n (bpush b a) (a * 3 + 1)\ndef mk (a : UInt64) : Buf := ml 3 bnew a\ndef ap (b : Buf) (v : UInt64) : Buf := bpush b v\ndef up (b : Buf) (i v : UInt64) : Buf := bset b i (bget b i + v)\ndef idb (b : Buf) : Buf := b\ndef ch (b c : Buf) (n : UInt64) : Buf := if n % 2 == 0 then bpush b n else bpush c (n + 1)\ndef dr (b : Buf) (n : UInt64) : UInt64 := if n % 3 == 0 then bget (bpush b n) 0 else n\ndef sw (b c : Buf) : Buf × Buf := (bpush c 1, b)\ndef wo (o : O) (v : UInt64) : O := { o with buf := bpush o.buf v, cnt := o.cnt + 1 }\ndef fl (a : UInt64) : UInt64 :=\n  let x := bpush (bpush (bpush bnew (a + 1000)) (a + 2000)) (a + 3000); let y := bpush (bpush bnew (a + 4000)) (a + 5000); bget x 0 + bget y 1 * 3 + bget x 2 * 5 + bget y 0 * 7\ndef g (a b : UInt64) : UInt64 :=\n  let v1 : O := { buf := bnew, cnt := b }\n  let v2 := r1 v1.buf 1\n  let v3 := idb (mk b)\n  let v4 := v3\n  let v5 := if v2 < (r1 v4 v2) then 1 else b ^^^ a\n  let v6 := idb (ch v4 bnew 1)\n  let z7 := fl v5; let z7' := bpush (bpush bnew 91) 92; z7 + bget z7' 1 + (a) * 2 + (r2 v6 0) * 3\ndef m (i : List UInt8) : List UInt8 :=\n  let r := g (rd i 0) (rd i 1); put (put (put [] r) (r >>> 8)) (r >>> 16)\n"
+5715	5122	o34	if bget s 1 == 1 then	false	none	0 differ, all right in Lean
+5719	5135	o35	if bget s2 1 == 1 then	false	none	0 differ, all right in Lean
+5721	5142	o36	if bget s1 1 == 1 then	false	none	0 differ, all right in Lean
+5728	5151	o37	if e == 3 then	true	none	17 differ, all right in Lean
+5730	5156	o40	if bsize b < k then	true	none	0 differ, all right in Lean
+5732	5163	o42	if j < n then	true	none	0 differ, all right in Lean
+5738	5171	o46	if q < p then	true	right	"structure O where\n  buf : Buf\n  cnt : UInt64\nstructure T where\n  pp : Buf\n  qq : Buf\ndef r1 (b : Buf) (i : UInt64) : UInt64 := bget b i + bsize b * 7\ndef r2 (b : Buf) (i : UInt64) : UInt64 := r1 b i + r1 b (i + 1) * 3\ndef r3 (o : O) : UInt64 := r2 o.buf o.cnt + o.cnt\ndef r4 (b c : Buf) : UInt64 := r1 b 0 * 5 + r1 c 0\ndef ml : Nat → Buf → UInt64 → Buf\n  | 0, b, _ => b\n  | n + 1, b, a => ml n (bpush b a) (a * 3 + 1)\ndef mk (a : UInt64) : Buf := ml 3 bnew a\ndef ap (b : Buf) (v : UInt64) : Buf := bpush b v\ndef up (b : Buf) (i v : UInt64) : Buf := bset b i (bget b i + v)\ndef idb (b : Buf) : Buf := b\ndef ch (b c : Buf) (n : UInt64) : Buf := if n % 2 == 0 then bpush b n else bpush c (n + 1)\ndef dr (b : Buf) (n : UInt64) : UInt64 := if n % 3 == 0 then bget (bpush b n) 0 else n\ndef sw (b c : Buf) : Buf × Buf := (bpush c 1, b)\ndef wo (o : O) (v : UInt64) : O := { o with buf := bpush o.buf v, cnt := o.cnt + 1 }\ndef fl (a : UInt64) : UInt64 :=\n  let x := bpush (bpush (bpush bnew (a + 1000)) (a + 2000)) (a + 3000); let y := bpush (bpush bnew (a + 4000)) (a + 5000); bget x 0 + bget y 1 * 3 + bget x 2 * 5 + bget y 0 * 7\ndef l1 : Nat → Buf → Buf → UInt64 → UInt64\n  | 0, b, c, a => let z4 := fl a; let z4' := bpush (bpush bnew 91) 92; z4 + bget z4' 1 + (r2 b 0) * 2 + (a) * 3 + (r2 c 0) * 4\n  | n + 1, b, c, a => let v2 : O := ⟨b, 5⟩; let v3 : O := ⟨bset c a (a * a), 1⟩; if a == (a - a) then l1 n (ml 4 bnew a) (if 2 == (5 ^^^ a) then bnew else bpush bnew 2) (5 * a) else l1 n (ch (bpush bnew a) (mk a) 77) (if a == (a - 5) then mk 2 else mk a) a\ndef f5 (b c : Buf) (a : UInt64) : Buf :=\n  let v6 : O := { buf := idb c, cnt := a }; let v7 : O := ⟨b, a⟩; let v8 := r1 v7.buf 1; ml 4 (mk a) 1\ndef g (a b : UInt64) : UInt64 :=\n  let v9 := l1 0 bnew (bpush bnew (bsize (bpush (mk b) (dr (mk b) a)))) b\n  let v10 := bpush bnew (bsize (f5 (bset (mk b) a 3) (bset bnew v9 3) b))\n  let v11 := v10\n  let v12 := v11\n  let v13 := v12\n  let z14 := fl b; let z14' := bpush (bpush bnew 91) 92; z14 + bget z14' 1 + (b) * 2 + (a) * 3 + (v9) * 4 + (r2 v13 0) * 5\ndef m (i : List UInt8) : List UInt8 :=\n  let r := g (rd i 0) (rd i 1); put (put (put [] r) (r >>> 8)) (r >>> 16)\n"
+5745	5185	o38	if 1048575 < p then	false	none	0 differ, all right in Lean
+5747	5185	o38	if 1048575 < n then	false	none	0 differ, all right in Lean
+5749	5185	o38	if 1048575 < r then	false	none	0 differ, all right in Lean
+5751	5185	o38	if n < p then	false	none	0 differ, all right in Lean
+5753	5186	o38	if k == 1 then	false	none	0 differ, all right in Lean
+5754	5187	o38	if d < 4096 then	true	none	0 differ, all right in Lean
+5757	5199	o38	if bget s3 1 == 1 then	false	none	0 differ, all right in Lean
+5758	5200	o38	if bget x j == 21 then	true	none	0 differ, all right in Lean
+5760	5201	o38	if bget s3 7 == r then	true	none	0 differ, all right in Lean
+5765	5211	o39	if k == 1 then	false	none	0 differ, all right in Lean
+5768	5213	o39	if bget x i == 20 then	true	none	0 differ, all right in Lean
+5772	5234	o41	if bget x 0 == 2 then	true	none	0 differ, all right in Lean
+5774	5234	o41	if bsize x < 1099511627776 then	true	none	0 differ, all right in Lean
+5780	5291	g19	if g14 h b == 1 then	true	none	0 differ, all right in Lean
+5782	5295	g20	if g14 p h == 1 then	true	none	0 differ, all right in Lean
+5801	5331	g26	if w == 0 then	false	none	0 differ, all right in Lean
+5805	5337	g27	if c == 0 then	false	none	0 differ, all right in Lean
+5807	5342	g28	if c == 0 then	false	right	"structure O where\n  buf : Buf\n  cnt : UInt64\nstructure T where\n  pp : Buf\n  qq : Buf\ndef r1 (b : Buf) (i : UInt64) : UInt64 := bget b i + bsize b * 7\ndef r2 (b : Buf) (i : UInt64) : UInt64 := r1 b i + r1 b (i + 1) * 3\ndef r3 (o : O) : UInt64 := r2 o.buf o.cnt + o.cnt\ndef r4 (b c : Buf) : UInt64 := r1 b 0 * 5 + r1 c 0\ndef ml : Nat → Buf → UInt64 → Buf\n  | 0, b, _ => b\n  | n + 1, b, a => ml n (bpush b a) (a * 3 + 1)\ndef mk (a : UInt64) : Buf := ml 3 bnew a\ndef ap (b : Buf) (v : UInt64) : Buf := bpush b v\ndef up (b : Buf) (i v : UInt64) : Buf := bset b i (bget b i + v)\ndef idb (b : Buf) : Buf := b\ndef ch (b c : Buf) (n : UInt64) : Buf := if n % 2 == 0 then bpush b n else bpush c (n + 1)\ndef dr (b : Buf) (n : UInt64) : UInt64 := if n % 3 == 0 then bget (bpush b n) 0 else n\ndef sw (b c : Buf) : Buf × Buf := (bpush c 1, b)\ndef wo (o : O) (v : UInt64) : O := { o with buf := bpush o.buf v, cnt := o.cnt + 1 }\ndef fl (a : UInt64) : UInt64 :=\n  let x := bpush (bpush (bpush bnew (a + 1000)) (a + 2000)) (a + 3000); let y := bpush (bpush bnew (a + 4000)) (a + 5000); bget x 0 + bget y 1 * 3 + bget x 2 * 5 + bget y 0 * 7\ndef g (a b : UInt64) : UInt64 :=\n  let v1 := if a == (bget (ap (mk a) (fl b)) 0) then 0 else a\n  let v2 := bpush (mk 3) (bsize (if (b - 2) < (bsize (mk v1)) then bnew else bpush bnew a))\n  let v3 : O := { buf := bset v2 3 3, cnt := b }\n  let v4 := if a == a then v3.cnt else r1 (mk a) 1\n  let v5 := fl v1\n  let v6 := b\n  let z7 := fl v1; let z7' := bpush (bpush bnew 91) 92; z7 + bget z7' 1 + (r3 v3) * 2 + (v5) * 3 + (v1) * 4 + (v4) * 5 + (v6) * 6\ndef m (i : List UInt8) : List UInt8 :=\n  let r := g (rd i 0) (rd i 1); put (put (put [] r) (r >>> 8)) (r >>> 16)\n"
+5865	5423	g43	if w == 0 then	false	none	0 differ, all right in Lean
+5866	5423	g43	if s < 251 then	true	none	0 differ, all right in Lean
+5868	5423	g43	if w < 251 then	true	none	0 differ, all right in Lean
+5874	5428	g71	if bget x (i + 2) == 1 then	true	none	0 differ, all right in Lean
+5894	5472	g57	if bget x (i + 1) == 2 then	true	none	0 differ, all right in Lean
+5896	5472	g57	if bget x (i + 2) == 3 then	true	none	0 differ, all right in Lean
+5898	5472	g57	if bget x (i + 3) == 1 then	true	none	0 differ, all right in Lean
+5900	5472	g57	if bget x (i + 4) == 2 then	true	none	0 differ, all right in Lean
+5902	5473	g57	if bget x (i + 6) == 1 then	true	none	0 differ, all right in Lean
+5904	5473	g57	if bget x (i + 7) == 1 then	true	none	0 differ, all right in Lean
+5906	5473	g57	if bget x (i + 9) == 3 then	true	none	0 differ, all right in Lean
+5908	5474	g57	if bget x (i + 10) == 1 then	true	none	0 differ, all right in Lean
+5910	5474	g57	if bget x (i + 11) == 2 then	true	none	0 differ, all right in Lean
+5912	5474	g57	if bget x (i + 13) == 1 then	true	none	0 differ, all right in Lean
+5914	5474	g57	if bget x (i + 14) == 1 then	true	none	0 differ, all right in Lean
+5917	5483	g58	if e == 1 then	false	none	0 differ, all right in Lean
+5919	5484	g58	if f == 1 then	false	none	0 differ, all right in Lean
+5923	5494	g36	if c0 == 7 then	false	none	0 differ, all right in Lean
+5924	5494	g36	if c0 < 12 then	true	none	0 differ, all right in Lean
+5933	5497	g36	if c == 3 then	false	none	0 differ, all right in Lean
+5935	5497	g36	if c == 4 then	false	none	0 differ, all right in Lean
+5937	5498	g36	if c == 8 then	false	none	0 differ, all right in Lean
+5939	5499	g36	if a == 0 then	false	none	0 differ, all right in Lean
+5949	5503	g36	if g57 x i == 1 then	false	none	0 differ, all right in Lean
+5951	5508	g36	if e == 1 then	false	none	0 differ, all right in Lean
+5957	5515	g36	if e == 1 then	false	none	0 differ, all right in Lean
+5967	5524	g36	if e == 1 then	false	none	0 differ, all right in Lean
+5970	5529	g36	if q < 251 then	true	none	0 differ, all right in Lean
+5974	5533	g36	if q < 251 then	true	none	0 differ, all right in Lean
+5980	5541	g36	if c == 9 then	true	none	0 differ, all right in Lean
+5982	5542	g36	if n == 1 then	true	none	0 differ, all right in Lean
+6004	5575	g37	if z < bsize t then	true	none	0 differ, all right in Lean
+6011	5583	g37	if 65535 < q then	false	none	0 differ, all right in Lean
+6022	5603	g37	if bget x i == 21 then	true	none	0 differ, all right in Lean
+6024	5618	g38	if bget x i == 20 then	true	none	0 differ, all right in Lean
+6026	5619	g38	if s < 251 then	true	none	0 differ, all right in Lean
+6028	5621	g38	if q < 251 then	true	none	0 differ, all right in Lean
+6030	5622	g38	if d == bsize t then	true	none	0 differ, all right in Lean
+6032	5623	g38	if v == 1 then	true	none	0 differ, all right in Lean
+6035	5624	g38	if z4 == 0 then	false	none	0 differ, all right in Lean
+6039	5645	g55	if bget r 5 == 1 then	false	none	0 differ, all right in Lean
+6041	5645	g55	if bget r 4 == 1 then	false	none	0 differ, all right in Lean
+6043	5645	g55	if 16777215 < bsize o then	false	none	0 differ, all right in Lean
+6044	5646	g55	if bget r 6 == 0 then	true	none	0 differ, all right in Lean
+6049	5649	g56	if bget r 5 == 1 then	false	none	0 differ, all right in Lean
+6051	5650	g56	if bget r 4 == 1 then	false	none	0 differ, all right in Lean
+6053	5651	g56	if 16777215 < bsize o then	false	none	0 differ, all right in Lean
+6055	5653	g56	if w == 0 then	false	none	0 differ, all right in Lean
+6056	5654	g56	if bget r 1 == 0 then	true	none	0 differ, all right in Lean
+6058	5654	g56	if bget r 2 == 1 then	true	none	0 differ, all right in Lean
+6061	5655	g56	if m == 0 then	false	none	0 differ, all right in Lean
+6067	5696	g49	if t == 3 then	false	none	0 differ, all right in Lean
+6068	5696	g49	if c == 1 then	true	none	0 differ, all right in Lean
+6071	5697	g49	if t == 4 then	false	none	0 differ, all right in Lean
+6074	5697	g49	if c == 1 then	true	none	0 differ, all right in Lean
+6076	5697	g49	if r == 2 then	true	none	0 differ, all right in Lean
+6078	5697	g49	if c == a then	true	none	0 differ, all right in Lean
+6081	5698	g49	if t == 5 then	false	none	0 differ, all right in Lean
+6083	5698	g49	if r == 2 then	false	none	0 differ, all right in Lean
+6084	5698	g49	if c == e then	true	none	0 differ, all right in Lean
+6087	5699	g49	if t == 9 then	false	none	0 differ, all right in Lean
+6088	5699	g49	if c == 1 then	true	none	0 differ, all right in Lean
+6091	5700	g49	if t == 10 then	false	none	0 differ, all right in Lean
+6092	5700	g49	if c == q then	true	none	0 differ, all right in Lean
+6094	5701	g49	if t < 12 then	true	none	0 differ, all right in Lean
+6096	5701	g49	if t == 100 then	true	none	0 differ, all right in Lean
+6103	5703	g49	if z == 1 then	false	none	0 differ, all right in Lean
+6106	5713	g50	if a == q then	true	none	0 differ, all right in Lean
+6108	5713	g50	if bget x i == 21 then	true	none	0 differ, all right in Lean
+6111	5714	g50	if t == 3 then	false	none	0 differ, all right in Lean
+6117	5714	g50	if t == 10 then	false	none	0 differ, all right in Lean
+6121	5715	g50	if t == 8 then	false	none	0 differ, all right in Lean
+6122	5715	g50	if a == u then	true	none	0 differ, all right in Lean
+6125	5715	g50	if t == 11 then	false	none	0 differ, all right in Lean
+6127	5716	g50	if z == 1 then	false	none	0 differ, all right in Lean
+6129	5725	g51	if bget s 4 == 0 then	false	none	0 differ, all right in Lean
+6133	5729	g51	if i < bsize x then	false	none	0 differ, all right in Lean
+6134	5730	g51	if c == 20 then	true	none	0 differ, all right in Lean
+6152	5740	g51	if e < h then	true	none	0 differ, all right in Lean
+6158	5742	g51	if bget s 4 == 1 then	true	none	0 differ, all right in Lean
+6160	5743	g51	if c == 11 then	true	none	0 differ, all right in Lean
+6162	5751	g52	if bget s 1 == 1 then	true	none	0 differ, all right in Lean
+6163	5751	g52	if bget s 1 == 1 then	false	none	0 differ, all right in Lean
+6164	5752	g52	if bget s 5 == 1 then	true	none	0 differ, all right in Lean
+6167	5760	g53	if bget s1 1 == 1 then	false	none	0 differ, all right in Lean
+6169	5763	g42	if 2147483647 < bsize x then	false	none	0 differ, all right in Lean
+6170	5764	g42	if bget x 0 == 2 then	true	none	0 differ, all right in Lean
+6173	5766	g42	if w == 0 then	false	none	0 differ, all right in Lean
+6177	5769	g42	if 16777215 < bsize o then	false	none	0 differ, all right in Lean
+6179	5769	g42	if 262143 < bsize o then	false	none	0 differ, all right in Lean
+6202	5792	u12	if t == 11 then	true	none	0 differ, all right in Lean
+6205	5795	u15	if i == 0 then	false	none	0 differ, all right in Lean
+6206	5798	u34	if bget x q == 3 then	true	none	0 differ, all right in Lean
+6217	5806	u77	if t == 3 then	false	right	'def g (a : UInt64) (b : UInt64) : UInt64 := let t := bnew; bsize t + a\ndef m (x : List UInt8) : List UInt8 := put [] (g (rd x 0) (rd x 1))\n'
+6219	5807	u77	if t == 4 then	false	right	'def m (x : List UInt8) : List UInt8 := let b := bnew; let c := (if rd x 0 == 1 then bpush b 1 else b); put [] (bsize c)\n'
+6223	5809	u77	if t == 6 then	false	right	'def g (a : UInt64) (b : UInt64) : UInt64 := let t := bnew; let (p, q) := (bset t 0 a, b); bget p 0 + q\ndef m (x : List UInt8) : List UInt8 := put [] (g (rd x 0) (rd x 1))\n'
+6226	5811	u77	if t == 9 then	true	right	"def rrs11 : Nat → List UInt8 → UInt64 → UInt64\n  | 0, x, a => (if 39 == 57566 then a else a)\n  | n + 1, x, a => (rrs11 n x (a * 10)) - (rrs11 n x a)\ndef q13 : Nat → List UInt8 → UInt64 → List UInt8 → List UInt8\n  | 0, x, i, o => (put [] i)\n  | n + 1, x, i, o => (q13 n x i (put (let b := o; b) (rd x i)))\ndef m (x : List UInt8) : List UInt8 := q13 (len' x) x 0 (put [] (rrs11 5 x (rd x 3)))\n"
+6227	5811	u77	if t == 9 then	false	right	'def m (x : List UInt8) : List UInt8 := let b := bnew; put [] (bsize b)\n'
+6229	5812	u77	if t == 10 then	false	wrong	"structure O where\n  buf : Buf\n  cnt : UInt64\nstructure T where\n  pp : Buf\n  qq : Buf\ndef r1 (b : Buf) (i : UInt64) : UInt64 := bget b i + bsize b * 7\ndef r2 (b : Buf) (i : UInt64) : UInt64 := r1 b i + r1 b (i + 1) * 3\ndef r3 (o : O) : UInt64 := r2 o.buf o.cnt + o.cnt\ndef r4 (b c : Buf) : UInt64 := r1 b 0 * 5 + r1 c 0\ndef ml : Nat → Buf → UInt64 → Buf\n  | 0, b, _ => b\n  | n + 1, b, a => ml n (bpush b a) (a * 3 + 1)\ndef mk (a : UInt64) : Buf := ml 3 bnew a\ndef ap (b : Buf) (v : UInt64) : Buf := bpush b v\ndef up (b : Buf) (i v : UInt64) : Buf := bset b i (bget b i + v)\ndef idb (b : Buf) : Buf := b\ndef ch (b c : Buf) (n : UInt64) : Buf := if n % 2 == 0 then bpush b n else bpush c (n + 1)\ndef dr (b : Buf) (n : UInt64) : UInt64 := if n % 3 == 0 then bget (bpush b n) 0 else n\ndef sw (b c : Buf) : Buf × Buf := (bpush c 1, b)\ndef wo (o : O) (v : UInt64) : O := { o with buf := bpush o.buf v, cnt := o.cnt + 1 }\ndef fl (a : UInt64) : UInt64 :=\n  let x := bpush (bpush (bpush bnew (a + 1000)) (a + 2000)) (a + 3000); let y := bpush (bpush bnew (a + 4000)) (a + 5000); bget x 0 + bget y 1 * 3 + bget x 2 * 5 + bget y 0 * 7\ndef f1 (b c : Buf) (a : UInt64) : Buf :=\n  ml 4 c a\ndef f2 (b c : Buf) (a : UInt64) : Buf :=\n  let v3 := bget (c) 0; let v4 := bget b a; mk v3\ndef l5 : Nat → Buf → Buf → UInt64 → UInt64\n  | 0, b, c, a => let z9 := fl a; let z9' := bpush (bpush bnew 91) 92; z9 + bget z9' 1 + (r2 b 0) * 2 + (a) * 3 + (r2 c 0) * 4\n  | n + 1, b, c, a => let v6 := bset (if a == (0 ^^^ 0) then b else c) a (a * a); let (v7, v8) := (if (bget (bpush v6 (r1 (bpush bnew a) 1)) 0) < a then bpush bnew a else bnew, bpush bnew a); l5 n (bpush v7 (dr (mk (1 - 77)) a)) v8 (bsize (bpush bnew a))\ndef g (a b : UInt64) : UInt64 :=\n  let v10 := if a % 2 == 0 then b + b else bsize (mk b)\n  let v11 := l5 200 (bpush bnew v10) (mk a) b\n  let v12 := fl 3\n  let v13 := ap (ch (bpush bnew 5) (bpush bnew b) v12) (bsize (bpush (bpush bnew 77) (77 - 2)))\n  let v14 := v13\n  let z15 := fl a; let z15' := bpush (bpush bnew 91) 92; z15 + bget z15' 1 + (b) * 2\ndef m (i : List UInt8) : List UInt8 :=\n  let r := g (rd i 0) (rd i 1); put (put (put [] r) (r >>> 8)) (r >>> 16)\n"
+6230	5813	u77	if t == 11 then	true	none	0 differ, all right in Lean
+6231	5813	u77	if t == 11 then	false	right	'def f : Nat → UInt64 → Buf → Buf\n  | 0, a, s => s\n  | n + 1, a, s => let t := bnew; f n a (bpush t a)\ndef g (a : UInt64) (b : UInt64) : UInt64 := bsize (f 3 a bnew)\ndef m (x : List UInt8) : List UInt8 := put [] (g (rd x 0) (rd x 1))\n'
+6233	5817	u97	if bget x i == 9 then	false	none	40 differ, all right in Lean
+6235	5817	u97	if bget x (i + 1) == 5 then	false	none	40 differ, all right in Lean
+6236	5822	u95	if k == 0 then	true	none	40 differ, all right in Lean
+6239	5823	u95	if bget x i == 4 then	false	none	40 differ, all right in Lean
+6241	5823	u95	if q == 0 then	false	none	0 differ, all right in Lean
+6243	5824	u95	if bget x i == 5 then	false	none	0 differ, all right in Lean
+6244	5824	u95	if q == 0 then	true	none	0 differ, all right in Lean
+6245	5824	u95	if q == 0 then	false	none	0 differ, all right in Lean
+6247	5825	u95	if bget x i == 6 then	false	none	40 differ, all right in Lean
+6249	5826	u95	if u97 x i == 1 then	false	none	40 differ, all right in Lean
+6251	5827	u95	if q == 0 then	false	none	0 differ, all right in Lean
+6252	5830	u116	if bget x i == 9 then	true	none	8 differ, all right in Lean
+6253	5830	u116	if bget x i == 9 then	false	right	'def m (x : List UInt8) : List UInt8 := let b := bnew; put [] (bsize b)\n'
+6254	5831	u116	if 5 < bget x (i + 1) then	true	none	0 differ, all right in Lean
+6255	5831	u116	if 5 < bget x (i + 1) then	false	right	'def m (x : List UInt8) : List UInt8 := let b := bnew; put [] (bsize b)\n'
+6256	5832	u116	if bget x (i + 1) < 10 then	true	none	0 differ, all right in Lean
+6257	5832	u116	if bget x (i + 1) < 10 then	false	right	'def m (x : List UInt8) : List UInt8 := let b := bnew; put [] (bsize b)\n'
+6258	5833	u116	if bget x (i + 2) == 2 then	true	wrong	"structure O where\n  buf : Buf\n  cnt : UInt64\nstructure T where\n  pp : Buf\n  qq : Buf\ndef r1 (b : Buf) (i : UInt64) : UInt64 := bget b i + bsize b * 7\ndef r2 (b : Buf) (i : UInt64) : UInt64 := r1 b i + r1 b (i + 1) * 3\ndef r3 (o : O) : UInt64 := r2 o.buf o.cnt + o.cnt\ndef r4 (b c : Buf) : UInt64 := r1 b 0 * 5 + r1 c 0\ndef ml : Nat → Buf → UInt64 → Buf\n  | 0, b, _ => b\n  | n + 1, b, a => ml n (bpush b a) (a * 3 + 1)\ndef mk (a : UInt64) : Buf := ml 3 bnew a\ndef ap (b : Buf) (v : UInt64) : Buf := bpush b v\ndef up (b : Buf) (i v : UInt64) : Buf := bset b i (bget b i + v)\ndef idb (b : Buf) : Buf := b\ndef ch (b c : Buf) (n : UInt64) : Buf := if n % 2 == 0 then bpush b n else bpush c (n + 1)\ndef dr (b : Buf) (n : UInt64) : UInt64 := if n % 3 == 0 then bget (bpush b n) 0 else n\ndef sw (b c : Buf) : Buf × Buf := (bpush c 1, b)\ndef wo (o : O) (v : UInt64) : O := { o with buf := bpush o.buf v, cnt := o.cnt + 1 }\ndef fl (a : UInt64) : UInt64 :=\n  let x := bpush (bpush (bpush bnew (a + 1000)) (a + 2000)) (a + 3000); let y := bpush (bpush bnew (a + 4000)) (a + 5000); bget x 0 + bget y 1 * 3 + bget x 2 * 5 + bget y 0 * 7\ndef l1 : Nat → Buf → Buf → UInt64 → Buf\n  | 0, b, c, a => b\n  | n + 1, b, c, a => let v2 := b; let (v3, v4) := sw (ch v2 c a) (up (bpush bnew 1) 0 a); l1 n v3 v4 a\ndef g (a b : UInt64) : UInt64 :=\n  let v5 := bsize (if (bget (mk a) 0) < (bget (ml 4 (bpush bnew b) a) 0) then mk b else bnew)\n  let v6 : O := wo ⟨bpush bnew a, 1⟩ v5\n  let v7 := bnew\n  let v8 : T := ⟨v7, bnew⟩\n  let v9 := bget v6.buf 0\n  let v10 := l1 200 (bpush bnew (1 * v5)) (bset (mk b) 0 v6.cnt) b\n  let v11 := bpush (if (r4 v10 v10) < (a ^^^ v5) then v10 else v10) 1\n  let v12 : O := { buf := bpush v11 (v9 ^^^ v5), cnt := v5 }\n  let v13 := if 5 < v12.cnt then v5 ^^^ v9 else v12.cnt\n  let z14 := fl v13; let z14' := bpush (bpush bnew 91) 92; z14 + bget z14' 1 + (b) * 2 + (r3 v6) * 3\ndef m (i : List UInt8) : List UInt8 :=\n  let r := g (rd i 0) (rd i 1); put (put (put [] r) (r >>> 8)) (r >>> 16)\n"
+6259	5833	u116	if bget x (i + 2) == 2 then	false	right	'def m (x : List UInt8) : List UInt8 := let b := bnew; put [] (bsize b)\n'
+6260	5833	u116	if bget x (i + 3) == s then	true	none	40 differ, all right in Lean
+6261	5833	u116	if bget x (i + 3) == s then	false	right	'def m (x : List UInt8) : List UInt8 := let b := bnew; put [] (bsize b)\n'
+6262	5841	u115	if k == 0 then	true	right	'def m (x : List UInt8) : List UInt8 := let b := bnew; put [] (bsize b)\n'
+6263	5841	u115	if k == 0 then	false	none	0 differ, all right in Lean
+6264	5842	u115	if u116 x i s == 1 then	true	none	40 differ, all right in Lean
+6265	5842	u115	if u116 x i s == 1 then	false	right	'def m (x : List UInt8) : List UInt8 := let b := bnew; put [] (bsize b)\n'
+6266	5846	u117	if u95 16777216 x (i + 3) 1 == 0 then	true	none	40 differ, all right in Lean
+6268	5847	u117	if u97 x (i + 3) == 1 then	true	wrong	"structure O where\n  buf : Buf\n  cnt : UInt64\nstructure T where\n  pp : Buf\n  qq : Buf\ndef r1 (b : Buf) (i : UInt64) : UInt64 := bget b i + bsize b * 7\ndef r2 (b : Buf) (i : UInt64) : UInt64 := r1 b i + r1 b (i + 1) * 3\ndef r3 (o : O) : UInt64 := r2 o.buf o.cnt + o.cnt\ndef r4 (b c : Buf) : UInt64 := r1 b 0 * 5 + r1 c 0\ndef ml : Nat → Buf → UInt64 → Buf\n  | 0, b, _ => b\n  | n + 1, b, a => ml n (bpush b a) (a * 3 + 1)\ndef mk (a : UInt64) : Buf := ml 3 bnew a\ndef ap (b : Buf) (v : UInt64) : Buf := bpush b v\ndef up (b : Buf) (i v : UInt64) : Buf := bset b i (bget b i + v)\ndef idb (b : Buf) : Buf := b\ndef ch (b c : Buf) (n : UInt64) : Buf := if n % 2 == 0 then bpush b n else bpush c (n + 1)\ndef dr (b : Buf) (n : UInt64) : UInt64 := if n % 3 == 0 then bget (bpush b n) 0 else n\ndef sw (b c : Buf) : Buf × Buf := (bpush c 1, b)\ndef wo (o : O) (v : UInt64) : O := { o with buf := bpush o.buf v, cnt := o.cnt + 1 }\ndef fl (a : UInt64) : UInt64 :=\n  let x := bpush (bpush (bpush bnew (a + 1000)) (a + 2000)) (a + 3000); let y := bpush (bpush bnew (a + 4000)) (a + 5000); bget x 0 + bget y 1 * 3 + bget x 2 * 5 + bget y 0 * 7\ndef f1 (b c : Buf) (a : UInt64) : Buf :=\n  ml 4 c a\ndef f2 (b c : Buf) (a : UInt64) : Buf :=\n  let v3 := bget (c) 0; let v4 := bget b a; mk v3\ndef l5 : Nat → Buf → Buf → UInt64 → UInt64\n  | 0, b, c, a => let z9 := fl a; let z9' := bpush (bpush bnew 91) 92; z9 + bget z9' 1 + (r2 b 0) * 2 + (a) * 3 + (r2 c 0) * 4\n  | n + 1, b, c, a => let v6 := bset (if a == (0 ^^^ 0) then b else c) a (a * a); let (v7, v8) := (if (bget (bpush v6 (r1 (bpush bnew a) 1)) 0) < a then bpush bnew a else bnew, bpush bnew a); l5 n (bpush v7 (dr (mk (1 - 77)) a)) v8 (bsize (bpush bnew a))\ndef g (a b : UInt64) : UInt64 :=\n  let v10 := if a % 2 == 0 then b + b else bsize (mk b)\n  let v11 := l5 200 (bpush bnew v10) (mk a) b\n  let v12 := fl 3\n  let v13 := ap (ch (bpush bnew 5) (bpush bnew b) v12) (bsize (bpush (bpush bnew 77) (77 - 2)))\n  let v14 := v13\n  let z15 := fl a; let z15' := bpush (bpush bnew 91) 92; z15 + bget z15' 1 + (b) * 2\ndef m (i : List UInt8) : List UInt8 :=\n  let r := g (rd i 0) (rd i 1); put (put (put [] r) (r >>> 8)) (r >>> 16)\n"
+6269	5847	u117	if u97 x (i + 3) == 1 then	false	right	'def m (x : List UInt8) : List UInt8 := let b := bnew; put [] (bsize b)\n'
+6270	5849	u117	if q == 0 then	true	right	'def m (x : List UInt8) : List UInt8 := let b := bnew; put [] (bsize b)\n'
+6271	5849	u117	if q == 0 then	false	none	0 differ, all right in Lean
+6272	5855	u96	if k == 0 then	true	none	40 differ, all right in Lean
+6275	5856	u96	if bget x i == 5 then	false	none	40 differ, all right in Lean
+6276	5857	u96	if u117 x i == 1 then	true	none	40 differ, all right in Lean
+6281	5862	u121	if u34 x i == 1 then	false	right	'def r (x : List UInt8) (i : UInt64) : UInt64 :=\n  rd x i ||| (rd x (i + 1) <<< 8) ||| (rd x (i + 2) <<< 16) ||| (rd x (i + 3) <<< 24) ||| (rd x (i + 4) <<< 32) ||| (rd x (i + 5) <<< 40) ||| (rd x (i + 6) <<< 48) ||| (rd x (i + 7) <<< 56)\n\ndef g (a b c : UInt64) : UInt64 :=\n  let v1 : UInt64 :=\n      let v2 : UInt64 :=\n          a >>> 64 + c - c % c;\n      64;\n  if v1 < c then\n    b / v1\n  else\n    a <<< c\n\ndef w (x : List UInt8) (v : UInt64) : List UInt8 :=\n  put (put (put (put (put (put (put (put [] v) (v >>> 8)) (v >>> 16)) (v >>> 24)) (v >>> 32)) (v >>> 40)) (v >>> 48)) (v >>> 56)\n\ndef m (x : List UInt8) : List UInt8 := w x (g (r x 0) (r x 8) (r x 16))\n'
+6282	5863	u121	if bget x (i + 2) == 1 then	true	right	"def a68 (x : List UInt8) (y30 : UInt64) : UInt64 := (if (y30 / 0) < y30 then 86 else y30)\ndef rrb39 : Nat → List UInt8 → UInt64 → UInt64\n  | 0, x, a => (a68 x a)\n  | n + 1, x, a => (rrb39 n x (rrb39 n x a))\ndef y14 : Nat → List UInt8 → UInt64 → List UInt8 → List UInt8\n  | 0, x, i, o => []\n  | n + 1, x, i, o => (let l : UInt64 := (let d64 : UInt64 := (i &&& i); (i + d64)); (let r43 : UInt64 := (38 - l); (y14 n x l (put o r43))))\ndef m (x : List UInt8) : List UInt8 := y14 (len' x) x 0 (put [] (rrb39 5 x (rd x 0)))\n"
+6284	5864	u121	if q == 0 then	true	right	"def a68 (x : List UInt8) (y30 : UInt64) : UInt64 := (if (y30 / 0) < y30 then 86 else y30)\ndef rrb39 : Nat → List UInt8 → UInt64 → UInt64\n  | 0, x, a => (a68 x a)\n  | n + 1, x, a => (rrb39 n x (rrb39 n x a))\ndef y14 : Nat → List UInt8 → UInt64 → List UInt8 → List UInt8\n  | 0, x, i, o => []\n  | n + 1, x, i, o => (let l : UInt64 := (let d64 : UInt64 := (i &&& i); (i + d64)); (let r43 : UInt64 := (38 - l); (y14 n x l (put o r43))))\ndef m (x : List UInt8) : List UInt8 := y14 (len' x) x 0 (put [] (rrb39 5 x (rd x 0)))\n"
+6285	5864	u121	if q == 0 then	false	none	0 differ, all right in Lean
+6286	5864	u121	if bget x q == 1 then	true	right	"def a68 (x : List UInt8) (y30 : UInt64) : UInt64 := (if (y30 / 0) < y30 then 86 else y30)\ndef rrb39 : Nat → List UInt8 → UInt64 → UInt64\n  | 0, x, a => (a68 x a)\n  | n + 1, x, a => (rrb39 n x (rrb39 n x a))\ndef y14 : Nat → List UInt8 → UInt64 → List UInt8 → List UInt8\n  | 0, x, i, o => []\n  | n + 1, x, i, o => (let l : UInt64 := (let d64 : UInt64 := (i &&& i); (i + d64)); (let r43 : UInt64 := (38 - l); (y14 n x l (put o r43))))\ndef m (x : List UInt8) : List UInt8 := y14 (len' x) x 0 (put [] (rrb39 5 x (rd x 0)))\n"
+6289	5865	u121	if bget x i == 4 then	false	none	0 differ, all right in Lean
+6290	5867	u121	if q == 0 then	true	right	"def g64 (x : List UInt8) (j : List UInt8) : List UInt8 := j\ndef t (x : List UInt8)  : UInt64 := 3\ndef rrf18 : Nat → List UInt8 → UInt64 → UInt64\n  | 0, x, a => a\n  | n + 1, x, a => (rrf18 n x (rrf18 n x a))\ndef j12 : Nat → List UInt8 → UInt64 → List UInt8 → List UInt8\n  | 0, x, i, o => (put (g64 x (put [] 7)) (t x))\n  | n + 1, x, i, o => (let c : UInt64 := (let q : UInt64 := (if i == i then i else i); (rd x q)); (if (rd x 18) < (c &&& i) then (j12 n x c (put [] c)) else (j12 n x c (put o i))))\ndef m (x : List UInt8) : List UInt8 := j12 (len' x) x 0 (put [] (rrf18 7 x (rd x 2)))\n"
+6291	5867	u121	if q == 0 then	false	none	0 differ, all right in Lean
+6292	5868	u121	if bget x q == 1 then	true	right	"def g64 (x : List UInt8) (j : List UInt8) : List UInt8 := j\ndef t (x : List UInt8)  : UInt64 := 3\ndef rrf18 : Nat → List UInt8 → UInt64 → UInt64\n  | 0, x, a => a\n  | n + 1, x, a => (rrf18 n x (rrf18 n x a))\ndef j12 : Nat → List UInt8 → UInt64 → List UInt8 → List UInt8\n  | 0, x, i, o => (put (g64 x (put [] 7)) (t x))\n  | n + 1, x, i, o => (let c : UInt64 := (let q : UInt64 := (if i == i then i else i); (rd x q)); (if (rd x 18) < (c &&& i) then (j12 n x c (put [] c)) else (j12 n x c (put o i))))\ndef m (x : List UInt8) : List UInt8 := j12 (len' x) x 0 (put [] (rrf18 7 x (rd x 2)))\n"
+6293	5868	u121	if bget x q == 1 then	false	none	0 differ, all right in Lean
+6294	5869	u121	if r == 0 then	true	right	"def g64 (x : List UInt8) (j : List UInt8) : List UInt8 := j\ndef t (x : List UInt8)  : UInt64 := 3\ndef rrf18 : Nat → List UInt8 → UInt64 → UInt64\n  | 0, x, a => a\n  | n + 1, x, a => (rrf18 n x (rrf18 n x a))\ndef j12 : Nat → List UInt8 → UInt64 → List UInt8 → List UInt8\n  | 0, x, i, o => (put (g64 x (put [] 7)) (t x))\n  | n + 1, x, i, o => (let c : UInt64 := (let q : UInt64 := (if i == i then i else i); (rd x q)); (if (rd x 18) < (c &&& i) then (j12 n x c (put [] c)) else (j12 n x c (put o i))))\ndef m (x : List UInt8) : List UInt8 := j12 (len' x) x 0 (put [] (rrf18 7 x (rd x 2)))\n"
+6295	5869	u121	if r == 0 then	false	none	0 differ, all right in Lean
+6296	5869	u121	if bget x r == 1 then	true	right	"def g64 (x : List UInt8) (j : List UInt8) : List UInt8 := j\ndef t (x : List UInt8)  : UInt64 := 3\ndef rrf18 : Nat → List UInt8 → UInt64 → UInt64\n  | 0, x, a => a\n  | n + 1, x, a => (rrf18 n x (rrf18 n x a))\ndef j12 : Nat → List UInt8 → UInt64 → List UInt8 → List UInt8\n  | 0, x, i, o => (put (g64 x (put [] 7)) (t x))\n  | n + 1, x, i, o => (let c : UInt64 := (let q : UInt64 := (if i == i then i else i); (rd x q)); (if (rd x 18) < (c &&& i) then (j12 n x c (put [] c)) else (j12 n x c (put o i))))\ndef m (x : List UInt8) : List UInt8 := j12 (len' x) x 0 (put [] (rrf18 7 x (rd x 2)))\n"
+6297	5869	u121	if bget x r == 1 then	false	none	0 differ, all right in Lean
+6307	5883	u123	if q == 0 then	false	none	0 differ, all right in Lean
+6308	5889	u128	if i < bsize x then	true	none	0 differ, all right in Lean
+6317	5891	u128	if e == 0 then	false	none	0 differ, all right in Lean
+6318	5895	u124	if bget x i == 5 then	true	right	"structure O where\n  buf : Buf\n  cnt : UInt64\nstructure T where\n  pp : Buf\n  qq : Buf\ndef r1 (b : Buf) (i : UInt64) : UInt64 := bget b i + bsize b * 7\ndef r2 (b : Buf) (i : UInt64) : UInt64 := r1 b i + r1 b (i + 1) * 3\ndef r3 (o : O) : UInt64 := r2 o.buf o.cnt + o.cnt\ndef r4 (b c : Buf) : UInt64 := r1 b 0 * 5 + r1 c 0\ndef ml : Nat → Buf → UInt64 → Buf\n  | 0, b, _ => b\n  | n + 1, b, a => ml n (bpush b a) (a * 3 + 1)\ndef mk (a : UInt64) : Buf := ml 3 bnew a\ndef ap (b : Buf) (v : UInt64) : Buf := bpush b v\ndef up (b : Buf) (i v : UInt64) : Buf := bset b i (bget b i + v)\ndef idb (b : Buf) : Buf := b\ndef ch (b c : Buf) (n : UInt64) : Buf := if n % 2 == 0 then bpush b n else bpush c (n + 1)\ndef dr (b : Buf) (n : UInt64) : UInt64 := if n % 3 == 0 then bget (bpush b n) 0 else n\ndef sw (b c : Buf) : Buf × Buf := (bpush c 1, b)\ndef wo (o : O) (v : UInt64) : O := { o with buf := bpush o.buf v, cnt := o.cnt + 1 }\ndef fl (a : UInt64) : UInt64 :=\n  let x := bpush (bpush (bpush bnew (a + 1000)) (a + 2000)) (a + 3000); let y := bpush (bpush bnew (a + 4000)) (a + 5000); bget x 0 + bget y 1 * 3 + bget x 2 * 5 + bget y 0 * 7\ndef g (a b : UInt64) : UInt64 :=\n  let v1 : O := { buf := mk a, cnt := b }\n  let v2 := mk v1.cnt\n  let v3 := if (b * a) < (a + a) then bget v1.buf 0 else a\n  let v4 := b\n  let z5 := fl v3; let z5' := bpush (bpush bnew 91) 92; z5 + bget z5' 1 + (b) * 2 + (v3) * 3 + (a) * 4 + (v4) * 5\ndef m (i : List UInt8) : List UInt8 :=\n  let r := g (rd i 0) (rd i 1); put (put (put [] r) (r >>> 8)) (r >>> 16)\n"
+6322	5897	u124	if bget x (i + 5) == 1 then	true	none	0 differ, all right in Lean
+6335	5914	u126	if e == 0 then	false	none	0 differ, all right in Lean
+6428	6003	u11	if bget x 0 == 2 then	true	none	0 differ, all right in Lean
+6430	6003	u11	if bsize x < 8388608 then	true	none	0 differ, all right in Lean

@@ -1,0 +1,2293 @@
+19	s1	if p < len x then	true	new 50
+23	s2	if i < e then	false	new 1
+23	s2	if rd x i < 48 then	false	new 1646
+23	s2	if 57 < rd x i then	false	new 5
+35	s3	if a == 7239014 then	false	new 12
+36	s3	if a == 1702257000 then	false	new 14
+36	s3	if a == 1852141679 then	false	new 312
+41	s3	if s82 x (p + 8) e == 101 then	true	new 2720
+41	s3	if s82 x (p + 8) e == 101 then	true	new 6692
+41	s3	if s82 x (p + 8) e == 101 then	true	never
+41	s3	if a == 7310583966391103049 then	true	new 222
+41	s3	if s82 x (p + 8) e == 100 then	true	never
+42	s3	if d == 11 then	true	new 0
+42	s3	if a == 7809911787706606916 then	true	new 27
+42	s3	if s82 x (p + 8) e == 7423333 then	true	new 2970
+51	s4	if c == 13 then	false	new 132
+51	s4	if d == 10 then	true	new 132
+51	s4	if d == 10 then	false	new 616
+64	s4	if d == 126 then	false	new 150
+65	s4	if d == 38 then	true	new 37
+67	s4	if f == 60 then	true	new 41
+68	s4	if d == 32 then	true	new 948
+69	s4	if f == 62 then	true	new 68
+71	s4	if d == 151 then	true	new 189
+72	s4	if f == 166 then	true	new 314
+73	s4	if f == 160 then	true	new 1
+74	s4	if f == 168 then	true	new 632
+75	s4	if d == 159 then	true	new 47
+75	s4	if f == 169 then	true	new 832
+76	s4	if d == 172 then	true	new 642
+77	s4	if d == 187 then	true	new 267
+81	s4	if d == 94 then	true	new 276
+81	s4	if f == 94 then	true	new 426
+82	s4	if d == 126 then	true	new 85
+82	s4	if f == 126 then	true	new 44
+83	s4	if d == 91 then	true	new 322
+84	s4	if c < 48 then	false	new 58
+84	s4	if c == 39 then	true	new 58
+84	s4	if c == 39 then	false	new 402
+86	s4	if s0 c == 1 then	true	new 68
+120	s5	if k == 84 then	false	new 150
+141	s5	if k == 90 then	false	never
+150	s28	if i < e then	false	new 1
+151	s28	if 1844674407370955161 < a then	false	never
+152	s28	if a == 1844674407370955161 then	false	new 17
+152	s28	if 53 < rd x i then	false	wrong 362
+157	s33	if c < 48 then	false	new 37
+157	s33	if c < 65 then	false	new 68
+158	s33	if c < 97 then	false	new 28
+158	s33	if c < 103 then	true	new 1
+161	s37	if b == 16 then	false	new 321
+161	s37	if b == 2 then	true	new 5
+164	s38	if b == 10 then	false	gate_right 364
+167	s39	if s37 b < a then	false	gate0 338
+167	s39	if a == s37 b then	false	gate_right 35
+167	s39	if s38 b < d then	false	gate0 456
+173	s34	if s33 (rd x i) < b then	true	new 5
+176	s34	if k == 0 then	true	new 723
+185	s36	if s33 (rd x p) < 10 then	true	new 1
+190	s36	if rd x (p + 1) == 111 then	true	new 60
+190	s36	if rd x (p + 1) == 79 then	true	new 60
+191	s36	if rd x (p + 1) == 95 then	false	new 340
+205	s11	if i < len x then	true	new 11
+206	s11	if rd x i == 45 then	true	new 11
+206	s11	if rd x (i + 1) == 47 then	true	new 120
+206	s11	if d == 0 then	true	new 137
+207	s11	if rd x i == 47 then	false	new 82
+207	s11	if rd x (i + 1) == 45 then	true	new 82
+207	s11	if rd x (i + 1) == 45 then	false	new 137
+213	s12	if i < len x then	true	new 300
+217	s13	if i < len x then	true	new 1993
+221	s21	if i < len x then	true	new 6243
+221	s21	if i < len x then	false	new 87
+221	s21	if 96 < rd x i then	false	new 133
+221	s21	if rd x i < 123 then	true	never
+221	s21	if rd x i < 123 then	false	new 133
+225	s20	if 64 < rd x a then	true	new 23584
+225	s20	if rd x a < 91 then	true	new 497
+225	s20	if j < b then	true	new 87
+225	s20	if s2 (len' x) x j b == 1 then	true	new 461
+226	s20	if rd x a == 73 then	true	never
+226	s20	if rd x a == 73 then	false	new 133
+226	s20	if rd x (a + 1) == 110 then	true	never
+226	s20	if rd x (a + 1) == 110 then	false	new 133
+226	s20	if rd x (a + 2) == 116 then	true	new 30338
+226	s20	if rd x (a + 2) == 116 then	false	new 133
+227	s20	if rd x a == 70 then	true	never
+227	s20	if rd x a == 70 then	false	new 24099
+227	s20	if rd x (a + 1) == 108 then	true	never
+227	s20	if rd x (a + 1) == 108 then	false	new 24099
+227	s20	if rd x (a + 2) == 111 then	true	never
+227	s20	if rd x (a + 2) == 111 then	false	new 24099
+227	s20	if rd x (a + 3) == 97 then	true	never
+227	s20	if rd x (a + 3) == 97 then	false	new 24099
+227	s20	if rd x (a + 4) == 116 then	true	new 24099
+227	s20	if rd x (a + 4) == 116 then	false	new 30711
+232	s22	if e < len x then	true	new 1993
+232	s22	if e < len x then	false	new 9
+232	s22	if rd x e == 10 then	true	new 86
+232	s22	if rd x e == 13 then	true	new 86
+232	s22	if rd x e == 13 then	false	new 1695
+232	s22	if rd x (e + 1) == 10 then	true	never
+232	s22	if rd x (e + 1) == 10 then	false	new 1695
+233	s22	if 0 == v then	false	new 86
+234	s22	if k == 92 then	false	new 63
+235	s22	if k == 98 then	false	new 18
+235	s22	if rd x q == 32 then	true	never
+240	s16	if a == 111524889521769 then	true	new 2
+241	s16	if a == 7308895159698681710 then	true	new 19
+242	s16	if d == 10 then	true	new 13
+242	s16	if a == 7596553776734236787 then	true	new 20333
+242	s16	if s82 x (p + 8) e == 25978 then	true	new 114
+247	s14	if i < len x then	true	new 2271
+248	s14	if d == 1 then	false	new 300
+250	s14	if s16 x ws i == 1 then	true	new 2
+251	s14	if d2 == 2 then	false	new 2
+253	s14	if d2 == 1 then	true	new 475
+254	s14	if rd x i == 93 then	true	new 3
+254	s14	if d2 == 1 then	true	new 141
+260	s15	if i < len x then	true	new 104
+263	s15	if rd x i == 13 then	false	new 12270
+263	s15	if rd x (i + 1) == 10 then	true	new 16094
+263	s15	if rd x (i + 1) == 10 then	false	new 12270
+264	s15	if rd x i == 9 then	false	new 530
+265	s15	if rd x i == 45 then	true	new 11
+265	s15	if rd x i == 45 then	false	new 107
+265	s15	if rd x (i + 1) == 45 then	true	new 160
+265	s15	if rd x (i + 1) == 45 then	false	new 107
+266	s15	if rd x i == 47 then	true	new 11
+266	s15	if rd x i == 47 then	false	new 82
+266	s15	if rd x (i + 1) == 45 then	true	new 82
+266	s15	if rd x (i + 1) == 45 then	false	new 104
+266	s15	if rd x (i + 2) == 45 then	true	new 104
+266	s15	if rd x (i + 2) == 45 then	false	new 192
+266	s15	if rd x (i + 2) == 33 then	true	new 104
+266	s15	if rd x (i + 2) == 33 then	false	new 250
+267	s15	if s11 (len' x) x (i + 3) 0 == 0 then	true	new 104
+267	s15	if s11 (len' x) x (i + 3) 0 == 0 then	false	new 966
+275	s18	if 0 < k then	true	new 50
+279	s17	if j == 0 then	false	new 966
+280	s17	if rd x (j + 1) == 91 then	true	new 835
+281	s17	if s45 x j == 105 then	true	new 13
+281	s17	if s45 x j == 107 then	true	new 13
+288	s25	if k == 105 then	true	new 158
+288	s25	if k == 105 then	false	never
+288	s25	if k == 107 then	true	new 158
+292	s24	if j == 0 then	false	new 530
+293	s24	if j < len x then	true	new 4395
+294	s24	if rd x j == 47 then	false	new 346
+294	s24	if rd x (j + 1) == 45 then	true	new 25352
+294	s24	if rd x (j + 1) == 45 then	false	new 346
+295	s24	if rd x j == 64 then	false	new 2978
+295	s24	if rd x (j + 1) == 91 then	true	never
+295	s24	if rd x (j + 1) == 91 then	false	new 2978
+296	s24	if s18 x j 1 == 1 then	true	new 158
+296	s24	if s18 x j 1 == 1 then	false	new 5143
+301	s85	if d == 2 then	true	new 1
+301	s85	if d == 2 then	false	new 1
+302	s85	if a == 29793 then	false	new 18875
+303	s85	if a == 31074 then	false	new 1933
+304	s85	if a == 28516 then	false	wrong 1847
+305	s85	if a == 28265 then	false	gate0 1541
+306	s85	if d == 3 then	true	new 1
+306	s85	if d == 3 then	false	new 1
+307	s85	if a == 6711650 then	false	new 6828
+308	s85	if a == 7499622 then	false	gate0 584
+309	s85	if a == 7632237 then	false	gate0 661
+310	s85	if a == 7104114 then	false	gate0 20
+311	s85	if a == 7959156 then	false	gate0 1070
+312	s85	if a == 6514034 then	false	new 9944
+313	s85	if d == 4 then	true	new 1
+313	s85	if d == 4 then	false	new 1
+314	s85	if a == 1886351952 then	false	gate0 202
+315	s85	if a == 1953656659 then	false	new 24387
+316	s85	if a == 1701869908 then	false	new 10412
+317	s85	if a == 1668047203 then	false	gate0 654
+318	s85	if a == 1650551909 then	false	gate0 675
+319	s85	if a == 1836020326 then	false	gate0 1173
+320	s85	if a == 1734501481 then	false	gate0 1526
+321	s85	if a == 1232364908 then	false	gate0 610
+322	s85	if a == 1635018093 then	false	gate0 416
+323	s85	if a == 1953066351 then	false	gate0 1926
+324	s85	if a == 1818322291 then	false	gate0 69
+325	s85	if a == 2003789939 then	false	gate0 937
+326	s85	if a == 1736009823 then	false	gate0 14
+327	s85	if d == 5 then	true	new 1
+327	s85	if d == 5 then	false	new 1
+328	s85	if a == 470020618337 then	false	gate0 742
+329	s85	if a == 461195539042 then	false	gate0 200
+330	s85	if a == 448345170275 then	false	gate0 33
+331	s85	if a == 495857003619 then	false	gate0 120
+332	s85	if a == 315234869608 then	false	gate0 701
+333	s85	if a == 517164396137 then	false	gate0 161
+334	s85	if a == 465490374508 then	false	gate0 1211
+335	s85	if a == 478660485485 then	false	gate0 271
+336	s85	if a == 474416050030 then	false	gate0 435
+337	s85	if a == 521611145075 then	false	gate0 182
+338	s85	if a == 465625706101 then	false	gate0 832
+339	s85	if a == 444234036085 then	false	new 472
+340	s85	if a == 435610544247 then	false	gate0 29
+341	s85	if a == 474148661607 then	false	gate0 46
+342	s85	if d == 6 then	true	new 1
+342	s85	if d == 6 then	false	new 21
+343	s85	if a == 130178082824801 then	false	gate0 1381
+344	s85	if a == 126943989692517 then	false	gate0 680
+345	s85	if a == 128034844735589 then	false	gate0 637
+346	s85	if a == 119212747157350 then	false	gate0 147
+347	s85	if a == 113723912251752 then	false	gate0 1127
+348	s85	if a == 128034844732777 then	false	gate0 1890
+349	s85	if a == 119264420195945 then	false	gate0 348
+350	s85	if a == 125861489962601 then	false	gate0 389
+351	s85	if a == 119165838194029 then	false	gate0 1040
+352	s85	if a == 109287362686830 then	false	gate0 323
+353	s85	if a == 111555087790191 then	false	gate0 230
+354	s85	if a == 132394084823664 then	false	gate0 134
+355	s85	if a == 109304441107824 then	false	gate0 49
+356	s85	if a == 119212746171762 then	false	new 6173
+357	s85	if a == 127961662514546 then	false	gate0 160
+358	s85	if a == 121437875889522 then	false	gate0 209
+359	s85	if a == 110386840822643 then	false	gate0 719
+360	s85	if a == 132359960557939 then	false	gate0 1121
+361	s85	if a == 126939460038261 then	false	gate0 226
+362	s85	if a == 111490396024437 then	false	gate0 97
+363	s85	if a == 119165569691253 then	false	gate0 1052
+364	s85	if a == 104953690419807 then	false	wrong 1721
+365	s85	if d == 7 then	true	new 1
+365	s85	if d == 7 then	false	new 39
+366	s85	if a == 27691665902762338 then	false	gate0 471
+367	s85	if a == 28548202775017573 then	false	gate0 222
+368	s85	if a == 32480047633037413 then	false	gate0 359
+369	s85	if a == 34177684928883046 then	false	gate0 1756
+370	s85	if a == 28539428140183145 then	false	gate0 148
+371	s85	if a == 31091329986749804 then	false	gate0 1645
+372	s85	if a == 31645543976691052 then	false	gate0 879
+373	s85	if a == 32481121341301101 then	false	gate0 911
+374	s85	if a == 32767011477283182 then	false	gate0 465
+375	s85	if a == 29382749079826286 then	false	gate0 199
+376	s85	if a == 30506403037864304 then	false	gate0 1412
+377	s85	if a == 33892885966581616 then	false	gate0 207
+378	s85	if a == 28267771241330034 then	false	gate0 639
+379	s85	if a == 27988559997528435 then	false	gate0 1001
+380	s85	if a == 30792314631055476 then	false	gate0 418
+381	s85	if a == 32481164592901733 then	false	gate0 1424
+385	s86	if d == 8 then	true	new 1
+385	s86	if d == 8 then	false	new 135
+386	s86	if a == 7809653406602519139 then	false	gate0 1860
+387	s86	if a == 7310870969309884259 then	false	gate0 184
+388	s86	if a == 7165071359367279460 then	false	gate0 79
+389	s86	if a == 7305804385369681513 then	false	wrong 2568
+390	s86	if a == 8246223294503871852 then	false	gate0 591
+391	s86	if a == 7162256609366270317 then	false	gate0 224
+392	s86	if a == 8391157610151440237 then	false	gate0 246
+393	s86	if a == 8675450682576170862 then	false	gate0 128
+394	s86	if a == 7957695015159099246 then	false	gate0 2166
+395	s86	if a == 7453010351851726194 then	false	gate0 244
+396	s86	if a == 7089066471106442610 then	false	gate0 145
+397	s86	if a == 7022349239404361074 then	false	gate0 952
+398	s86	if a == 8315161591350195571 then	false	gate0 1122
+399	s86	if a == 7310312400256331381 then	false	gate0 300
+400	s86	if a == 7308324465835925878 then	false	gate0 1257
+401	s86	if a == 8315178084276987250 then	false	gate0 572
+402	s86	if d == 9 then	true	new 1
+402	s86	if d == 9 then	false	new 247
+403	s86	if a == 7378394160214144083 then	true	new 247
+403	s86	if a == 7378394160214144083 then	false	gate0 1064
+403	s86	if b == 84 then	true	never
+403	s86	if b == 84 then	false	gate0 1064
+404	s86	if a == 8391721685706110049 then	false	gate0 1595
+404	s86	if b == 101 then	true	never
+404	s86	if b == 101 then	false	gate0 1595
+405	s86	if a == 7161130726638183012 then	false	gate0 1917
+405	s86	if b == 101 then	true	never
+405	s86	if b == 101 then	false	gate0 1917
+406	s86	if a == 7310028700318266981 then	true	new 247
+406	s86	if a == 7310028700318266981 then	false	gate0 1797
+406	s86	if b == 99 then	true	never
+406	s86	if b == 99 then	false	gate0 1797
+407	s86	if a == 7598259076469978725 then	true	new 247
+407	s86	if a == 7598259076469978725 then	false	gate0 449
+407	s86	if b == 111 then	true	never
+407	s86	if b == 111 then	false	gate0 449
+408	s86	if a == 8031450165274046057 then	false	gate0 412
+408	s86	if b == 116 then	true	never
+408	s86	if b == 116 then	false	gate0 412
+409	s86	if a == 7310577382525465200 then	true	new 247
+409	s86	if a == 7310577382525465200 then	false	gate0 618
+409	s86	if b == 100 then	true	never
+409	s86	if b == 100 then	false	gate0 618
+410	s86	if a == 8243122646346066035 then	true	new 247
+410	s86	if a == 8243122646346066035 then	false	gate0 765
+410	s86	if b == 109 then	true	never
+410	s86	if b == 109 then	false	gate0 765
+411	s86	if a == 7956004975676059253 then	false	gate0 189
+411	s86	if b == 116 then	true	never
+411	s86	if b == 116 then	false	gate0 189
+412	s86	if d == 10 then	true	new 1
+412	s86	if d == 10 then	false	new 32
+413	s86	if a == 7815278482369375333 then	true	new 32
+413	s86	if a == 7815278482369375333 then	false	gate0 346
+413	s86	if b == 29541 then	true	never
+413	s86	if b == 29541 then	false	gate0 346
+414	s86	if a == 7596553777019711081 then	false	gate0 846
+414	s86	if b == 25978 then	true	never
+414	s86	if b == 25978 then	false	gate0 846
+415	s86	if a == 8675445159148937581 then	true	new 32
+415	s86	if a == 8675445159148937581 then	false	gate0 438
+415	s86	if b == 29296 then	true	never
+415	s86	if b == 29296 then	false	gate0 438
+416	s86	if a == 7598822094926013811 then	true	new 32
+416	s86	if a == 7598822094926013811 then	false	gate0 457
+416	s86	if b == 28271 then	true	never
+416	s86	if b == 28271 then	false	gate0 457
+417	s86	if a == 7016436049041908084 then	true	new 32
+417	s86	if a == 7016436049041908084 then	false	gate0 263
+417	s86	if b == 29804 then	true	never
+417	s86	if b == 29804 then	false	gate0 263
+418	s86	if a == 8385530335762538868 then	true	new 32
+418	s86	if a == 8385530335762538868 then	false	gate0 913
+418	s86	if b == 26465 then	true	never
+418	s86	if b == 26465 then	false	gate0 913
+419	s86	if d == 11 then	true	new 1
+419	s86	if d == 11 then	false	new 39
+420	s86	if a == 8101247248953139811 then	true	new 39
+420	s86	if a == 8101247248953139811 then	false	gate0 13
+420	s86	if b == 6516594 then	true	never
+420	s86	if b == 6516594 then	false	gate0 13
+421	s86	if a == 8386676005303578467 then	true	new 39
+421	s86	if a == 8386676005303578467 then	false	gate0 1012
+421	s86	if b == 6649449 then	true	never
+421	s86	if b == 6649449 then	false	gate0 1012
+422	s86	if a == 6874010861743337065 then	true	new 39
+422	s86	if a == 6874010861743337065 then	false	gate0 491
+422	s86	if b == 7500915 then	true	never
+422	s86	if b == 7500915 then	false	gate0 491
+423	s86	if a == 7020097400936359276 then	true	new 39
+423	s86	if a == 7020097400936359276 then	false	gate0 377
+423	s86	if b == 6579577 then	true	never
+423	s86	if b == 6579577 then	false	gate0 377
+424	s86	if a == 8462931582047707501 then	true	new 39
+424	s86	if a == 8462931582047707501 then	false	gate0 167
+424	s86	if b == 7562604 then	true	never
+424	s86	if b == 7562604 then	false	gate0 167
+425	s86	if a == 7953184771534971252 then	true	new 39
+425	s86	if a == 7953184771534971252 then	false	gate0 2156
+425	s86	if b == 6647137 then	true	never
+425	s86	if b == 6647137 then	false	gate0 2156
+426	s86	if a == 6874012974985409887 then	true	new 39
+426	s86	if a == 6874012974985409887 then	false	gate0 1103
+426	s86	if b == 6514034 then	true	never
+426	s86	if b == 6514034 then	false	gate0 1103
+427	s86	if d == 12 then	true	new 1
+427	s86	if d == 12 then	false	new 99
+428	s86	if a == 7810197660562121825 then	true	new 99
+428	s86	if a == 7810197660562121825 then	false	gate0 88
+428	s86	if b == 1668244575 then	true	never
+428	s86	if b == 1668244575 then	false	gate0 88
+429	s86	if a == 7596553815423083879 then	true	new 99
+429	s86	if a == 7596553815423083879 then	false	gate0 923
+429	s86	if b == 1735289210 then	true	never
+429	s86	if b == 1735289210 then	false	gate0 923
+430	s86	if a == 6873459993600682355 then	true	new 99
+430	s86	if a == 6873459993600682355 then	false	gate0 1724
+430	s86	if b == 1818453348 then	true	never
+430	s86	if b == 1818453348 then	false	gate0 1724
+431	s86	if a == 7584747130849685093 then	true	new 99
+431	s86	if a == 7584747130849685093 then	false	gate0 506
+431	s86	if b == 1667585652 then	true	never
+431	s86	if b == 1667585652 then	false	gate0 506
+432	s86	if d == 13 then	true	new 1
+432	s86	if d == 13 then	false	new 717
+433	s86	if a == 7598524084642866532 then	true	new 717
+433	s86	if a == 7598524084642866532 then	false	gate0 452
+433	s86	if b == 521341462382 then	true	never
+433	s86	if b == 521341462382 then	false	gate0 452
+434	s86	if a == 6876843109324648292 then	true	new 717
+434	s86	if a == 6876843109324648292 then	false	gate0 387
+434	s86	if b == 478678246774 then	true	never
+434	s86	if b == 478678246774 then	false	gate0 387
+435	s86	if a == 7165071359367279460 then	true	new 717
+435	s86	if a == 7165071359367279460 then	false	gate0 891
+435	s86	if b == 465524057183 then	true	never
+435	s86	if b == 465524057183 then	false	gate0 891
+436	s86	if a == 7021216704024375911 then	true	new 717
+436	s86	if a == 7021216704024375911 then	false	gate0 807
+436	s86	if b == 474365654132 then	true	never
+436	s86	if b == 474365654132 then	false	gate0 807
+437	s86	if a == 7234308641135226732 then	true	new 717
+437	s86	if a == 7234308641135226732 then	false	gate0 543
+437	s86	if b == 491496043077 then	true	never
+437	s86	if b == 491496043077 then	false	gate0 543
+438	s86	if a == 8462384025006141294 then	true	new 717
+438	s86	if a == 8462384025006141294 then	false	gate0 1564
+438	s86	if b == 435610083700 then	true	never
+438	s86	if b == 435610083700 then	false	gate0 1564
+439	s86	if a == 7809078353699040885 then	true	new 717
+439	s86	if a == 7809078353699040885 then	false	gate0 1998
+439	s86	if b == 495874305385 then	true	never
+439	s86	if b == 495874305385 then	false	gate0 1998
+443	s87	if d == 14 then	true	new 1
+443	s87	if d == 14 then	false	new 140
+444	s87	if a == 6874584755139077484 then	true	new 140
+444	s87	if a == 6874584755139077484 then	false	gate0 524
+444	s87	if b == 125780054139248 then	true	never
+444	s87	if b == 125780054139248 then	false	gate0 524
+445	s87	if a == 8243122646346066035 then	true	new 140
+445	s87	if a == 8243122646346066035 then	false	gate0 525
+445	s87	if b == 108170569932653 then	true	never
+445	s87	if b == 108170569932653 then	false	gate0 525
+446	s87	if a == 8386105380227409268 then	true	new 140
+446	s87	if a == 8386105380227409268 then	false	new 685
+446	s87	if b == 133463414828905 then	true	never
+446	s87	if b == 133463414828905 then	false	new 685
+447	s87	if d == 15 then	true	new 1
+447	s87	if d == 15 then	false	new 877
+448	s87	if a == 6876549629797299554 then	true	new 877
+448	s87	if a == 6876549629797299554 then	false	gate0 1180
+448	s87	if b == 27988559997528435 then	true	never
+448	s87	if b == 27988559997528435 then	false	gate0 1180
+449	s87	if a == 7953743301866779239 then	true	new 877
+449	s87	if a == 7953743301866779239 then	false	gate0 853
+449	s87	if b == 28259048196697966 then	true	never
+449	s87	if b == 28259048196697966 then	false	gate0 853
+450	s87	if a == 8317666317476195945 then	true	new 877
+450	s87	if a == 8317666317476195945 then	false	gate0 239
+450	s87	if b == 32441526037406068 then	true	never
+450	s87	if b == 32441526037406068 then	false	gate0 239
+451	s87	if a == 7598249181000068713 then	true	new 877
+451	s87	if a == 7598249181000068713 then	false	gate0 690
+451	s87	if b == 30806595380143214 then	true	never
+451	s87	if b == 30806595380143214 then	false	gate0 690
+452	s87	if a == 7234308641135226732 then	true	new 877
+452	s87	if a == 7234308641135226732 then	false	gate0 397
+452	s87	if b == 32723057050284613 then	true	gate0 1519
+452	s87	if b == 32723057050284613 then	false	gate0 397
+453	s87	if a == 7234308641135226732 then	true	new 877
+453	s87	if a == 7234308641135226732 then	false	gate0 397
+453	s87	if b == 29113321704808791 then	true	gate0 397
+453	s87	if b == 29113321704808791 then	false	gate0 1519
+454	s87	if a == 7597132167297003373 then	true	new 877
+454	s87	if a == 7597132167297003373 then	false	gate0 1699
+454	s87	if b == 34166634381076835 then	true	never
+454	s87	if b == 34166634381076835 then	false	gate0 1699
+455	s87	if a == 7881667097752922228 then	true	new 877
+455	s87	if a == 7881667097752922228 then	false	gate0 1325
+455	s87	if b == 32210684679119973 then	true	never
+455	s87	if b == 32210684679119973 then	false	gate0 1325
+456	s87	if a == 7453010347690127988 then	true	new 877
+456	s87	if a == 7453010347690127988 then	false	gate0 894
+456	s87	if b == 32199693859647583 then	true	never
+456	s87	if b == 32199693859647583 then	false	gate0 894
+457	s87	if a == 7584747130849685093 then	true	new 877
+457	s87	if a == 7584747130849685093 then	false	gate0 432
+457	s87	if b == 28548129593054836 then	true	never
+457	s87	if b == 28548129593054836 then	false	gate0 432
+458	s87	if d == 16 then	true	new 1
+458	s87	if d == 16 then	false	gate_right 2895
+459	s87	if a == 8097316434837662050 then	true	gate_right 2895
+459	s87	if a == 8097316434837662050 then	false	gate0 999
+459	s87	if b == 7310575174727001458 then	true	never
+459	s87	if b == 7310575174727001458 then	false	gate0 999
+460	s87	if a == 6876549629797299554 then	true	gate_right 2895
+460	s87	if a == 6876549629797299554 then	false	gate0 1373
+460	s87	if b == 7165071359367279460 then	true	never
+460	s87	if b == 7165071359367279460 then	false	gate0 1373
+461	s87	if a == 8101247248953139811 then	true	gate_right 2895
+461	s87	if a == 8101247248953139811 then	false	gate0 540
+461	s87	if b == 7810197660562059122 then	true	never
+461	s87	if b == 7810197660562059122 then	false	gate0 540
+462	s87	if a == 8246195802669150823 then	true	gate_right 2895
+462	s87	if a == 8246195802669150823 then	false	gate0 2092
+462	s87	if b == 8245937404433756271 then	true	never
+462	s87	if b == 8245937404433756271 then	false	gate0 2092
+463	s87	if a == 6875977836641018224 then	true	gate_right 2895
+463	s87	if a == 6875977836641018224 then	false	gate0 252
+463	s87	if b == 8389759083187038566 then	true	never
+463	s87	if b == 8389759083187038566 then	false	gate0 252
+464	s87	if a == 7304666425193619828 then	true	gate_right 2895
+464	s87	if a == 7304666425193619828 then	false	gate0 264
+464	s87	if b == 7957695011081254008 then	true	never
+464	s87	if b == 7957695011081254008 then	false	gate0 264
+465	s87	if d == 17 then	true	new 1
+465	s87	if d == 17 then	false	new 2736
+466	s87	if a == 7953203501636744033 then	true	new 2736
+466	s87	if a == 7953203501636744033 then	false	gate0 269
+466	s87	if b == 8391166496539112559 then	true	never
+466	s87	if b == 8391166496539112559 then	false	gate0 269
+466	s87	if c == 115 then	true	never
+466	s87	if c == 115 then	false	gate0 269
+467	s87	if a == 8386093268503389540 then	true	new 2736
+467	s87	if a == 8386093268503389540 then	false	gate0 247
+467	s87	if b == 7815263158110479461 then	true	gate0 740
+467	s87	if b == 7815263158110479461 then	false	gate0 247
+467	s87	if c == 101 then	true	never
+467	s87	if c == 101 then	false	gate0 247
+468	s87	if a == 8386093268503389540 then	true	new 2736
+468	s87	if a == 8386093268503389540 then	false	gate0 247
+468	s87	if b == 7022359186883175525 then	true	gate0 247
+468	s87	if b == 7022359186883175525 then	false	gate0 740
+468	s87	if c == 120 then	true	never
+468	s87	if c == 120 then	false	gate0 740
+469	s87	if a == 7234308641135226732 then	true	new 2736
+469	s87	if a == 7234308641135226732 then	false	gate0 784
+469	s87	if b == 4712856934170124631 then	true	never
+469	s87	if b == 4712856934170124631 then	false	gate0 784
+469	s87	if c == 116 then	true	never
+469	s87	if c == 116 then	false	gate0 784
+470	s87	if a == 8243122732010005874 then	true	new 2736
+470	s87	if a == 8243122732010005874 then	false	gate0 277
+470	s87	if b == 7883959476384527199 then	true	never
+470	s87	if b == 7883959476384527199 then	false	gate0 277
+470	s87	if c == 112 then	true	never
+470	s87	if c == 112 then	false	gate0 277
+471	s87	if a == 7881667097752922228 then	true	new 2736
+471	s87	if a == 7881667097752922228 then	false	gate0 752
+471	s87	if b == 4715954297144435813 then	true	never
+471	s87	if b == 4715954297144435813 then	false	gate0 752
+471	s87	if c == 116 then	true	never
+471	s87	if c == 116 then	false	gate0 752
+472	s87	if d == 18 then	true	new 1
+472	s87	if d == 18 then	false	new 3263
+473	s87	if a == 6876549629797299554 then	true	new 3263
+473	s87	if a == 6876549629797299554 then	false	gate0 2201
+473	s87	if b == 7596553777019711081 then	true	never
+473	s87	if b == 7596553777019711081 then	false	gate0 2201
+473	s87	if c == 25978 then	true	never
+473	s87	if c == 25978 then	false	gate0 2201
+474	s87	if a == 6874026169006777700 then	true	new 3263
+474	s87	if a == 6874026169006777700 then	false	gate0 849
+474	s87	if b == 7160574292502935923 then	true	never
+474	s87	if b == 7160574292502935923 then	false	gate0 849
+474	s87	if c == 29793 then	true	never
+474	s87	if c == 29793 then	false	gate0 849
+475	s87	if a == 8532478939550215785 then	true	new 3263
+475	s87	if a == 8532478939550215785 then	false	gate0 1435
+475	s87	if b == 7597414758864019301 then	true	never
+475	s87	if b == 7597414758864019301 then	false	gate0 1435
+475	s87	if c == 29806 then	true	never
+475	s87	if c == 29806 then	false	gate0 1435
+476	s87	if a == 8314035648611905390 then	true	new 3263
+476	s87	if a == 8314035648611905390 then	false	gate0 467
+476	s87	if b == 7810754013529464692 then	true	never
+476	s87	if b == 7810754013529464692 then	false	gate0 467
+476	s87	if c == 28009 then	true	never
+476	s87	if c == 28009 then	false	gate0 467
+477	s87	if a == 8243122732010005874 then	true	new 3263
+477	s87	if a == 8243122732010005874 then	false	gate0 878
+477	s87	if b == 7598527357325505375 then	true	never
+477	s87	if b == 7598527357325505375 then	false	gate0 878
+477	s87	if c == 28781 then	true	never
+477	s87	if c == 28781 then	false	gate0 878
+478	s87	if d == 19 then	true	new 1
+478	s87	if d == 19 then	false	new 1565
+479	s87	if a == 7953203501636744033 then	true	new 1565
+479	s87	if a == 7953203501636744033 then	false	gate0 276
+479	s87	if b == 8245933057960277103 then	true	never
+479	s87	if b == 8245933057960277103 then	false	gate0 276
+479	s87	if c == 6579572 then	true	never
+479	s87	if c == 6579572 then	false	gate0 276
+480	s87	if a == 6876549629797299554 then	true	new 1565
+480	s87	if a == 6876549629797299554 then	false	gate0 1181
+480	s87	if b == 8101247248953139811 then	true	never
+480	s87	if b == 8101247248953139811 then	false	gate0 1181
+480	s87	if c == 6516594 then	true	never
+480	s87	if c == 6516594 then	false	gate0 1181
+481	s87	if a == 8243122732010005874 then	true	new 1565
+481	s87	if a == 8243122732010005874 then	false	gate0 1305
+481	s87	if b == 6873453404901962847 then	true	never
+481	s87	if b == 6873453404901962847 then	false	gate0 1305
+481	s87	if c == 6775156 then	true	never
+481	s87	if c == 6775156 then	false	gate0 1305
+482	s87	if a == 7018146845984844151 then	true	new 1565
+482	s87	if a == 7018146845984844151 then	false	gate0 1294
+482	s87	if b == 8102931675030118251 then	true	never
+482	s87	if b == 8102931675030118251 then	false	gate0 1294
+482	s87	if c == 6644577 then	true	never
+482	s87	if c == 6644577 then	false	gate0 1294
+486	s88	if d == 20 then	true	new 1
+486	s88	if d == 20 then	false	new 507
+487	s88	if a == 6876549629797299554 then	true	new 507
+487	s88	if a == 6876549629797299554 then	false	gate0 1358
+487	s88	if b == 6873459993600682355 then	true	never
+487	s88	if b == 6873459993600682355 then	false	gate0 1358
+487	s88	if c == 1818453348 then	true	never
+487	s88	if c == 1818453348 then	false	gate0 1358
+488	s88	if a == 8386676005303578467 then	true	new 507
+488	s88	if a == 8386676005303578467 then	false	gate0 902
+488	s88	if b == 8104343417861273193 then	true	never
+488	s88	if b == 8104343417861273193 then	false	gate0 902
+488	s88	if c == 1953393007 then	true	never
+488	s88	if c == 1953393007 then	false	gate0 902
+489	s88	if a == 6874026169006777700 then	true	new 507
+489	s88	if a == 6874026169006777700 then	false	gate0 1143
+489	s88	if b == 8026936759884738153 then	true	never
+489	s88	if b == 8026936759884738153 then	false	gate0 1143
+489	s88	if c == 1936549234 then	true	never
+489	s88	if c == 1936549234 then	false	gate0 1143
+490	s88	if a == 7954884633607497074 then	true	new 507
+490	s88	if a == 7954884633607497074 then	false	gate0 1312
+490	s88	if b == 7810772769567958372 then	true	never
+490	s88	if b == 7810772769567958372 then	false	gate0 1312
+490	s88	if c == 1735289196 then	true	never
+490	s88	if c == 1735289196 then	false	gate0 1312
+491	s88	if d == 21 then	true	new 1
+491	s88	if d == 21 then	false	new 175
+492	s88	if a == 6876549629797299554 then	true	new 175
+492	s88	if a == 6876549629797299554 then	false	gate0 149
+492	s88	if b == 7165071359367279460 then	true	never
+492	s88	if b == 7165071359367279460 then	false	gate0 149
+492	s88	if c == 465524057183 then	true	never
+492	s88	if c == 465524057183 then	false	gate0 149
+493	s88	if a == 6874026169006777700 then	true	new 175
+493	s88	if a == 6874026169006777700 then	false	gate0 123
+493	s88	if b == 7307218348732737909 then	true	never
+493	s88	if b == 7307218348732737909 then	false	gate0 123
+493	s88	if c == 495756604015 then	true	never
+493	s88	if c == 495756604015 then	false	gate0 123
+494	s88	if a == 6878251652255869303 then	true	new 175
+494	s88	if a == 6878251652255869303 then	false	gate0 887
+494	s88	if b == 7234316346693023845 then	true	never
+494	s88	if b == 7234316346693023845 then	false	gate0 887
+494	s88	if c == 435678704735 then	true	never
+494	s88	if c == 435678704735 then	false	gate0 887
+495	s88	if d == 22 then	true	new 1
+495	s88	if d == 22 then	false	new 14
+496	s88	if a == 7304669710658793829 then	true	new 14
+496	s88	if a == 7304669710658793829 then	false	gate0 594
+496	s88	if b == 8388308826879522158 then	true	never
+496	s88	if b == 8388308826879522158 then	false	gate0 594
+496	s88	if c == 124680205985110 then	true	never
+496	s88	if c == 124680205985110 then	false	gate0 594
+497	s88	if d == 23 then	true	new 1
+497	s88	if d == 23 then	false	new 20907
+498	s88	if a == 8242266182220277107 then	true	new 20907
+498	s88	if a == 8242266182220277107 then	false	gate0 93
+498	s88	if b == 7451053246891258465 then	true	never
+498	s88	if b == 7451053246891258465 then	false	gate0 93
+498	s88	if c == 32491047111390053 then	true	never
+498	s88	if c == 32491047111390053 then	false	gate0 93
+499	s88	if d == 24 then	true	new 1
+499	s88	if d == 24 then	false	new 278
+500	s88	if a == 6876549629797299554 then	true	new 278
+500	s88	if a == 6876549629797299554 then	false	gate0 81
+500	s88	if b == 8101247248953139811 then	true	gate0 876
+500	s88	if b == 8101247248953139811 then	false	gate0 81
+500	s88	if c == 7810197660562059122 then	true	never
+500	s88	if c == 7810197660562059122 then	false	gate0 81
+501	s88	if a == 6876549629797299554 then	true	new 278
+501	s88	if a == 6876549629797299554 then	false	gate0 81
+501	s88	if b == 8246195802669150823 then	true	gate0 81
+501	s88	if b == 8246195802669150823 then	false	gate0 876
+501	s88	if c == 8245937404433756271 then	true	never
+501	s88	if c == 8245937404433756271 then	false	gate0 876
+502	s88	if a == 6874026169006777700 then	true	new 278
+502	s88	if a == 6874026169006777700 then	false	gate0 284
+502	s88	if b == 7739836591776819571 then	true	never
+502	s88	if b == 7739836591776819571 then	false	gate0 284
+502	s88	if c == 7163384652495085413 then	true	never
+502	s88	if c == 7163384652495085413 then	false	gate0 284
+503	s88	if d == 26 then	true	new 1
+503	s88	if d == 26 then	false	new 5834
+504	s88	if a == 8243122732010005874 then	true	new 5834
+504	s88	if a == 8243122732010005874 then	false	gate0 1182
+504	s88	if b == 7304682943605269855 then	true	never
+504	s88	if b == 7304682943605269855 then	false	gate0 1182
+504	s88	if c == 7598805597989662840 then	true	never
+504	s88	if c == 7598805597989662840 then	false	gate0 1182
+504	s88	if f == 28271 then	true	never
+504	s88	if f == 28271 then	false	gate0 1182
+505	s88	if d == 28 then	true	new 1
+505	s88	if d == 28 then	false	new 3094
+506	s88	if a == 6874026169006777700 then	true	new 3094
+506	s88	if a == 6874026169006777700 then	false	gate0 780
+506	s88	if b == 6874027303063808354 then	true	never
+506	s88	if b == 6874027303063808354 then	false	gate0 780
+506	s88	if c == 8026936759884738153 then	true	never
+506	s88	if c == 8026936759884738153 then	false	gate0 780
+506	s88	if f == 1936549234 then	true	never
+506	s88	if f == 1936549234 then	false	gate0 780
+507	s88	if d == 29 then	true	new 1
+507	s88	if d == 29 then	false	gate0 444
+508	s88	if a == 6874026169006777700 then	true	never
+508	s88	if a == 6874026169006777700 then	false	gate0 444
+508	s88	if b == 6874027303063808354 then	true	never
+508	s88	if b == 6874027303063808354 then	false	gate0 444
+508	s88	if c == 7307218348732737909 then	true	never
+508	s88	if c == 7307218348732737909 then	false	gate0 444
+508	s88	if f == 495756604015 then	true	never
+508	s88	if f == 495756604015 then	false	gate0 444
+514	s84	if rd x p == 39 then	false	new 402
+527	s9	if b == 0 then	false	new 1
+528	s9	if s34 (len' x) x q e 0 b 1 == 1 then	true	new 5
+531	s9	if s28 (len' x) x p (s5 x p k) 0 == 1 then	true	wrong 362
+532	s9	if rd x (s5 x p k) == 33 then	false	new 182
+532	s9	if s84 x p (s5 x p k) == 0 then	true	new 402
+542	s9	if s22 x q a b e k == 1 then	true	new 18
+543	s9	if a == b then	true	new 24099
+545	s9	if s17 x (s5 x p k) 0 == 1 then	true	new 50
+547	s9	if rd x (p + 2) == 45 then	true	new 11
+547	s9	if rd x (p + 2) == 45 then	false	new 13
+547	s9	if rd x (p + 2) == 33 then	true	new 49
+547	s9	if rd x (p + 2) == 33 then	false	new 11
+548	s9	if b == 0 then	false	never
+548	s9	if s11 (len' x) x b 0 == 0 then	false	new 11
+549	s9	if rd x (p + 2) == 45 then	false	new 13
+550	s9	if rd x (p + 2) == 33 then	false	new 158
+552	s9	if s14 (len' x) x (p + 2) 0 0 == 0 then	false	new 2
+555	s9	if rd x (s5 x p k) == 33 then	false	new 244
+555	s9	if s0 (rd x p) == 1 then	false	new 8717
+560	l2	if 127 < c then	true	new 0
+560	l2	if 127 < c then	false	new 1
+560	l2	if c < 192 then	true	new 1
+560	l2	if c < 192 then	false	new 1
+565	l3	if i < len x then	true	new 11
+566	l3	if rd x i == 45 then	true	new 2
+567	l3	if rd x (i + 1) == 47 then	true	new 2
+567	l3	if d == 0 then	true	new 137
+569	l3	if rd x i == 47 then	false	new 82
+570	l3	if rd x (i + 1) == 45 then	true	new 82
+570	l3	if rd x (i + 1) == 45 then	false	new 137
+571	l3	if rd x i == 10 then	false	new 11
+578	l4	if i < len x then	true	new 1362
+578	l4	if i < len x then	false	new 11
+579	l4	if rd x i == 32 then	true	new 11
+579	l4	if rd x i == 32 then	false	new 11
+580	l4	if rd x i == 13 then	true	new 11
+580	l4	if rd x i == 13 then	false	new 12270
+581	l4	if rd x i == 10 then	true	new 11
+581	l4	if rd x i == 10 then	false	new 107
+582	l4	if rd x i == 45 then	true	new 11
+582	l4	if rd x i == 45 then	false	new 107
+582	l4	if rd x (i + 1) == 45 then	true	new 141
+582	l4	if rd x (i + 1) == 45 then	false	new 107
+583	l4	if rd x i == 47 then	true	new 11
+583	l4	if rd x i == 47 then	false	new 82
+584	l4	if rd x (i + 1) == 45 then	true	new 82
+584	l4	if rd x (i + 1) == 45 then	false	new 141
+585	l4	if rd x (i + 2) == 45 then	true	new 141
+585	l4	if rd x (i + 2) == 45 then	false	new 9959
+586	l4	if rd x (i + 2) == 33 then	true	new 141
+586	l4	if rd x (i + 2) == 33 then	false	new 12163
+597	l5	if s == 0 then	true	new 1
+597	l5	if s == 0 then	false	new 0
+597	l5	if bget h (5 + 4 * s) == d then	true	new 1
+597	l5	if bget h (5 + 4 * s) == d then	false	new 3
+602	l6	if k == 0 then	true	new 1
+602	l6	if k == 0 then	false	new 9
+603	l6	if b < o then	true	new 9
+603	l6	if b < o then	false	new 1
+617	l8	if s == 0 then	false	new 0
+618	l8	if bget h (5 + 4 * s) == d then	true	new 1
+623	l11	if (if p == 4 then bget h 1 else 0) == 1 then	false	new 6665
+625	l11	if bget h 0 < l5 h 0 then	false	new 174
+626	l11	if bget h 0 < l5 h (bget h 6) then	false	new 535
+630	l12	if bget h 2 == 2 then	false	new 9
+632	l12	if s == 0 then	true	new 9
+632	l12	if s == 0 then	false	new 36
+633	l12	if bget h (6 + 4 * s) == 1 then	true	new 516
+633	l12	if bget h (6 + 4 * s) == 1 then	false	new 9
+634	l12	if bget h (5 + 4 * s) == bget h 6 then	true	new 4654
+634	l12	if bget h (5 + 4 * s) == bget h 6 then	false	new 9
+634	l12	if bget h 0 < bget h (7 + 4 * s) then	false	new 1512
+639	l13	if l12 h == 0 then	false	new 1512
+651	l16	if l12 h == 0 then	false	new 6321
+654	l37	if a < 48 then	true	new 1
+654	l37	if a < 48 then	false	new 1367
+654	l37	if a < 58 then	false	new 238
+654	l37	if a == 48 then	false	new 238
+654	l37	if s0 b == 0 then	true	new 504
+659	l25	if r == 0 then	true	wrong 809
+659	l25	if bget h 2 == 1 then	false	new 249
+660	l25	if a == 1 then	true	new 1
+671	l17	if s == 0 then	true	new 1
+671	l17	if s == 0 then	false	new 1
+672	l17	if e == d then	true	new 222
+672	l17	if e == d then	false	new 1
+673	l17	if k == 0 then	true	new 1
+673	l17	if k == 0 then	false	new 9
+674	l17	if k == 1 then	true	new 6
+674	l17	if k == 1 then	false	new 1
+674	l17	if c < b then	false	new 730
+680	l18	if rd x i == 109 then	true	new 0
+680	l18	if rd x i == 109 then	false	new 9
+680	l18	if rd x (i + 1) == 97 then	true	new 2042
+680	l18	if rd x (i + 1) == 97 then	false	new 9
+680	l18	if rd x (i + 2) == 116 then	true	new 11916
+680	l18	if rd x (i + 2) == 116 then	false	new 9
+680	l18	if rd x (i + 3) == 99 then	true	new 13686
+680	l18	if rd x (i + 3) == 99 then	false	new 9
+680	l18	if rd x (i + 4) == 104 then	true	new 5567
+680	l18	if rd x (i + 4) == 104 then	false	new 9
+682	l18	if rd x i == 119 then	true	new 0
+682	l18	if rd x (i + 1) == 105 then	true	new 4435
+682	l18	if rd x (i + 2) == 116 then	true	new 3650
+682	l18	if rd x (i + 3) == 104 then	true	new 13428
+687	l29	if s == 0 then	false	new 0
+702	l31	if d == 0 then	true	new 6
+702	l31	if d == 0 then	false	new 1
+702	l31	if a < bget h 5 then	false	new 79
+709	l20	if q == 1 then	false	new 9
+711	l20	if k == 32 then	false	new 1
+712	l20	if l29 h == 1 then	true	new 9
+720	l19	if k == 14 then	true	new 0
+721	l19	if bget h 1 == 1 then	true	new 0
+721	l19	if k == 92 then	false	new 86
+728	l21	if q == 0 then	false	new 1
+730	l21	if bget h (6 + 4 * s) == 0 then	false	never
+738	l22	if k == 1 then	false	new 0
+738	l22	if k == 93 then	false	new 13
+738	l22	if k == 97 then	false	new 9
+738	l22	if k == 92 then	false	new 63
+738	l22	if k == 98 then	false	new 9
+739	l22	if w == 1 then	false	new 9
+740	l22	if k == 33 then	false	new 1
+740	l22	if k == 34 then	false	new 1
+740	l22	if w == 2 then	false	new 6
+752	l26	if c == 226 then	true	new 0
+753	l26	if rd x (i + 2) == 169 then	true	new 832
+757	l9	if i < len x then	true	never
+757	l9	if i < len x then	false	never
+759	l9	if i < len x then	true	new 0
+764	l9	if c == 13 then	false	new 132
+769	l9	if rd x (i + 1) == 45 then	true	new 28
+776	l9	if rd x (i + 2) == 33 then	true	new 2
+776	l9	if rd x (i + 2) == 33 then	false	new 11
+781	l9	if w2 == 1 then	true	new 158
+781	l9	if w2 == 1 then	false	new 11
+786	l9	if w2 == 1 then	true	new 2
+786	l9	if w2 == 1 then	false	new 105
+790	l9	if rd x (i + 1) == 124 then	false	new 6
+791	l9	if rd x (i + 2) == 124 then	true	new 6
+791	l9	if rd x (i + 2) == 124 then	false	new 10
+795	l9	if rd x (i + 1) == 60 then	false	new 12
+796	l9	if rd x (i + 2) == 60 then	true	new 41
+796	l9	if rd x (i + 2) == 60 then	false	new 12
+797	l9	if rd x (i + 1) == 124 then	true	new 1
+800	l9	if rd x (i + 1) == 91 then	true	new 322
+811	l9	if d == 0 then	false	new 18
+814	l9	if c == 91 then	false	new 0
+817	l9	if c == 93 then	false	new 0
+822	l9	if r == 0 then	false	new 25
+823	l9	if c == 61 then	false	new 0
+824	l9	if rd x (i + 1) == 62 then	false	new 9
+827	l9	if i == 0 then	false	new 1785
+827	l9	if rd x (i - 1) == 32 then	true	new 4
+828	l9	if i == 0 then	false	new 1785
+849	l27	if m == 1 then	false	new 4
+849	l27	if k == 0 then	true	new 4
+850	l27	if k == 5 then	false	new 4
+851	l27	if k == 14 then	false	new 4
+852	l27	if k == 2 then	true	new 4
+853	l27	if k == 13 then	true	new 4
+853	l27	if k == 13 then	false	new 6
+855	l27	if a == b then	false	new 1
+859	s10	if l27 16777216 t 0 0 0 0 == 1 then	false	new 1
+862	j5	if g == (k &&& 2097151) then	false	new 13241
+862	j5	if g == (k >>> 42) then	false	wrong 18
+869	j9	if g < 1024534 then	true	new 14
+870	j9	if g < 548043 then	true	new 32
+871	j9	if g < 314534 then	true	new 62
+872	j9	if g < 144190 then	false	new 39
+873	j9	if g < 79421 then	true	new 39
+873	j9	if g < 79421 then	false	new 180
+876	j9	if g < 235777 then	true	new 890
+879	j9	if g < 433089 then	true	new 1262
+879	j9	if g < 433089 then	false	new 62
+880	j9	if g < 368001 then	true	new 62
+880	j9	if g < 368001 then	false	new 2116
+883	j9	if g < 495103 then	true	new 1262
+883	j9	if g < 495103 then	false	new 13336
+886	j9	if g < 849237 then	true	new 80
+886	j9	if g < 849237 then	false	new 32
+887	j9	if g < 675560 then	true	new 126
+887	j9	if g < 675560 then	false	new 32
+888	j9	if g < 604314 then	true	new 32
+888	j9	if g < 604314 then	false	new 62
+891	j9	if g < 775459 then	true	new 126
+891	j9	if g < 775459 then	false	new 126
+894	j9	if g < 967250 then	true	new 125
+894	j9	if g < 967250 then	false	new 80
+895	j9	if g < 898395 then	true	new 80
+895	j9	if g < 898395 then	false	new 278
+899	j9	if g < 1557645 then	true	new 14
+899	j9	if g < 1557645 then	false	new 14
+900	j9	if g < 1306409 then	true	new 22
+900	j9	if g < 1306409 then	false	new 14
+901	j9	if g < 1169594 then	true	new 14
+901	j9	if g < 1169594 then	false	new 125
+902	j9	if g < 1096784 then	true	new 125
+902	j9	if g < 1096784 then	false	new 29162
+905	j9	if g < 1244397 then	true	new 14
+905	j9	if g < 1244397 then	false	new 30
+908	j9	if g < 1438962 then	true	new 78
+908	j9	if g < 1438962 then	false	new 22
+909	j9	if g < 1379937 then	true	new 125
+909	j9	if g < 1379937 then	false	new 22
+912	j9	if g < 1507385 then	true	new 1581
+912	j9	if g < 1507385 then	false	new 78
+915	j9	if g < 1917921 then	true	new 173
+915	j9	if g < 1917921 then	false	new 14
+916	j9	if g < 1730864 then	true	new 39
+916	j9	if g < 1730864 then	false	new 14
+917	j9	if g < 1651504 then	true	new 14
+917	j9	if g < 1651504 then	false	new 39
+920	j9	if g < 1827554 then	true	new 125
+920	j9	if g < 1827554 then	false	new 39
+923	j9	if g < 2041860 then	true	new 1087
+923	j9	if g < 2041860 then	false	new 173
+924	j9	if g < 1975221 then	true	new 173
+924	j9	if g < 1975221 then	false	new 529
+937	j2	if bget x i == 1 then	true	new 14
+937	j2	if bget x i == 1 then	false	new 14
+940	j4	if bget x i == 1 then	true	never
+940	j4	if bget x i == 1 then	false	new 14
+940	j4	if bget x (i + 1) == 105 then	true	new 14
+940	j4	if bget x (i + 1) == 105 then	false	new 39
+940	j4	if bget x (i + 2) == 1 then	true	right 273
+940	j4	if bget x (i + 2) == 1 then	false	new 39
+940	j4	if bget x (i + 3) == 110 then	true	new 39
+940	j4	if bget x (i + 3) == 110 then	false	wrong 18
+941	j4	if bget x (i + 4) == 1 then	true	never
+941	j4	if bget x (i + 4) == 1 then	false	wrong 18
+941	j4	if bget x (i + 5) == 115 then	true	wrong 18
+941	j4	if bget x (i + 5) == 115 then	false	wrong 2981
+941	j4	if bget x (i + 6) == 1 then	true	gate_right 679
+941	j4	if bget x (i + 6) == 1 then	false	wrong 2981
+941	j4	if bget x (i + 7) == 116 then	true	never
+941	j4	if bget x (i + 7) == 116 then	false	wrong 2981
+942	j4	if bget x (i + 8) == 1 then	true	never
+942	j4	if bget x (i + 8) == 1 then	false	wrong 2981
+942	j4	if 64 < bget x (i + 9) then	true	never
+942	j4	if 64 < bget x (i + 9) then	false	wrong 2981
+942	j4	if bget x (i + 9) < 91 then	false	wrong 2981
+948	j3	if i < bsize x then	false	new 14
+949	j3	if bget x i == 5 then	true	new 14
+949	j3	if bget x i == 5 then	false	new 14
+950	j3	if bget x i == 14 then	true	new 14
+950	j3	if bget x i == 14 then	false	new 14
+951	j3	if bget x i == 1 then	false	new 14
+952	j3	if bget x (i + 1) == 14 then	true	new 78
+952	j3	if bget x (i + 1) == 14 then	false	new 14
+952	j3	if j4 x (i + 2) == 1 then	false	wrong 2981
+957	j10	if bsize x < 16777216 then	true	never
+963	t1	if j < bsize t then	true	never
+963	t1	if bget t j == 1 then	true	never
+971	t2	if bget t i == 14 then	true	never
+971	t2	if bget t (i + 1) == 1 then	true	never
+971	t2	if bget t (i + 2) == 109 then	true	new 35
+971	t2	if bget t (i + 3) == 1 then	true	never
+971	t2	if bget t (i + 4) == 97 then	true	new 2042
+971	t2	if bget t (i + 5) == 1 then	true	never
+971	t2	if bget t (i + 6) == 116 then	true	new 11916
+971	t2	if bget t (i + 7) == 1 then	true	never
+971	t2	if bget t (i + 8) == 99 then	true	new 13686
+971	t2	if bget t (i + 9) == 1 then	true	never
+971	t2	if bget t (i + 10) == 104 then	true	new 5567
+971	t2	if bget t (i + 11) == 0 then	true	never
+974	t3	if bget t i == 14 then	true	never
+974	t3	if bget t (i + 1) == 1 then	true	never
+974	t3	if bget t (i + 2) == 119 then	true	new 6
+974	t3	if bget t (i + 3) == 1 then	true	never
+974	t3	if bget t (i + 4) == 105 then	true	new 4435
+974	t3	if bget t (i + 5) == 1 then	true	never
+974	t3	if bget t (i + 6) == 116 then	true	new 3650
+974	t3	if bget t (i + 7) == 1 then	true	never
+974	t3	if bget t (i + 8) == 104 then	true	new 13428
+974	t3	if bget t (i + 9) == 0 then	true	never
+977	t4	if bget t i == 14 then	true	never
+977	t4	if bget t (i + 1) == 1 then	true	never
+977	t4	if bget t (i + 3) == 0 then	true	never
+987	t8	if bget t (j + 1) == 14 then	true	new 2485
+987	t8	if x == 0 then	false	never
+987	t8	if bget t x == 15 then	true	new 1725
+987	t8	if bget t (x + 1) == 14 then	true	never
+989	t8	if y == 0 then	false	never
+989	t8	if bget t y == 7 then	true	never
+989	t8	if bget t (y + 1) == 19 then	true	gate0 790
+990	t8	if t2 t (j + 1) x == 1 then	false	gate0 1454
+990	t8	if t3 t (j + 1) x == 1 then	false	gate0 319
+991	t8	if t2 t (x + 1) y == 1 then	false	never
+991	t8	if t3 t (x + 1) y == 1 then	false	gate0 1753
+999	t60	if j < bsize t then	true	never
+1001	t60	if e == 0 then	false	never
+1002	t60	if bget t j == 5 then	true	never
+1004	t60	if bget t e == 18 then	true	gate0 900
+1019	t64	if j < bsize t then	true	never
+1020	t64	if e == 0 then	false	never
+1021	t64	if bget t e == 15 then	true	gate0 27
+1024	t64	if g == 0 then	false	never
+1025	t64	if bget t g == 19 then	true	never
+1029	t64	if t4 t (e + 1) g == 1 then	true	never
+1032	t64	if t4 t j e == 1 then	true	never
+1035	t64	if t4 t (e + 1) g == 1 then	true	never
+1046	t329	if bget t j == 14 then	true	new 149
+1053	t369	if (if bget t j == 14 then if e == 0 then 0 else if t329 t j == 1 then 0 else if k < 10 then 1 else 0 else 0) == 1 then	true	new 3989
+1071	t348	if (if e == 0 then 0 else t329 t j) == 1 then	true	wrong 2950
+1073	t348	if bget t e == 18 then	true	new 1802
+1079	t7	if j < bsize t then	true	never
+1080	t7	if e == 0 then	false	never
+1081	t7	if bget t e == 19 then	false	new 149
+1084	t7	if bget t e == 19 then	true	new 7256
+1085	t7	if bget t e == 19 then	true	new 35
+1086	t7	if t2 t j e == 1 then	false	gate0 1304
+1086	t7	if t3 t j e == 1 then	false	gate0 1974
+1086	t7	if t329 t j == 1 then	false	gate0 404
+1089	t7	if bget t j == 6 then	true	new 658
+1089	t7	if f == 1 then	true	wrong 2403
+1099	t327	if q == 0 then	false	new 3989
+1104	t327	if (q &&& 3) == 2 then	true	new 1190
+1113	t9	if e == 0 then	false	never
+1116	t9	if bget t e == 18 then	true	never
+1119	t9	if q == 0 then	false	gate0 615
+1120	t9	if bget s d == 5 then	true	never
+1122	t9	if q == 0 then	false	gate0 1088
+1125	t9	if t2 t i e == 1 then	false	new 7457
+1126	t9	if k == 18 then	false	new 1324
+1127	t9	if k == 19 then	false	new 4737
+1130	t9	if bget s d == 5 then	false	new 14785
+1134	t9	if bget s d == 0 then	true	new 144
+1134	t9	if d == 0 then	false	never
+1137	t9	if bget s d == 1 then	false	new 20022
+1137	t9	if bget s d == 3 then	false	never
+1138	t9	if t3 t i e == 1 then	false	new 319
+1142	t9	if q == 0 then	false	gate0 631
+1145	t9	if q == 0 then	false	gate0 27
+1146	t9	if bget s d == 2 then	false	new 24
+1149	t9	if q == 0 then	false	new 1190
+1153	t9	if bget s d == 1 then	false	never
+1153	t9	if bget s d == 3 then	false	never
+1153	t9	if d == 0 then	false	never
+1155	t9	if d == 0 then	true	never
+1155	t9	if bget s 0 == 1 then	false	new 17072
+1155	t9	if bget s 0 == 3 then	false	gate0 72
+1157	t9	if c == 1 then	false	new 1089
+1157	t9	if d == 0 then	true	never
+1157	t9	if bget s 0 == 1 then	false	never
+1157	t9	if bget s 0 == 3 then	false	never
+1160	t14	if bget u (k + 1) == bget t (j + 1) then	false	gate0 34
+1160	t14	if bget u (k + 2) == bget t (j + 2) then	true	never
+1160	t14	if bget u (k + 2) == bget t (j + 2) then	false	gate0 34
+1160	t14	if bget u (k + 3) == bget t (j + 3) then	true	never
+1160	t14	if bget u (k + 3) == bget t (j + 3) then	false	gate0 34
+1160	t14	if bget u (k + 4) == bget t (j + 4) then	true	never
+1160	t14	if bget u (k + 4) == bget t (j + 4) then	false	gate0 34
+1160	t14	if bget u (k + 5) == bget t (j + 5) then	true	never
+1160	t14	if bget u (k + 5) == bget t (j + 5) then	false	gate0 34
+1160	t14	if bget u (k + 6) == bget t (j + 6) then	true	never
+1160	t14	if bget u (k + 6) == bget t (j + 6) then	false	gate0 34
+1160	t14	if bget u (k + 7) == bget t (j + 7) then	true	never
+1160	t14	if bget u (k + 7) == bget t (j + 7) then	false	gate0 34
+1160	t14	if bget u (k + 8) == bget t (j + 8) then	true	never
+1160	t14	if bget u (k + 8) == bget t (j + 8) then	false	gate0 34
+1166	t13	if bget u k == id then	false	new 149
+1166	t13	if t14 u k t j == 1 then	false	gate0 34
+1176	t61	if bget t j == 5 then	true	new 1941
+1177	t61	if t13 16777216 u 0 id t j == 1 then	false	gate0 101
+1178	t61	if bget t (j + 9) == 19 then	true	new 568
+1179	t61	if bget t (j + 9) == 18 then	true	new 851
+1188	t67	if j < bsize t then	true	never
+1188	t67	if t0 t j == 0 then	false	never
+1192	t62	if j < bsize t then	true	never
+1193	t62	if e == 0 then	false	never
+1194	t62	if bget t e == 15 then	true	never
+1197	t62	if g == 0 then	false	never
+1198	t62	if bget t g == 19 then	true	new 6708
+1199	t62	if bget t j == 5 then	true	new 427
+1200	t62	if t13 16777216 u 0 k t j == 1 then	false	gate0 34
+1201	t62	if bget t (e + 1) == 5 then	true	new 9378
+1202	t62	if t13 16777216 u 0 (k + 1) t (e + 1) == 1 then	false	gate0 756
+1203	t62	if t13 16777216 u 0 (t63 t j k) t (e + 1) == 1 then	false	gate0 593
+1205	t62	if t4 t (e + 1) g == 1 then	true	new 9378
+1207	t62	if t4 t j e == 1 then	true	gate0 65
+1208	t62	if bget t (e + 1) == 5 then	true	new 427
+1209	t62	if t13 16777216 u 0 (k + 1) t (e + 1) == 1 then	false	gate0 76
+1210	t62	if t4 t (e + 1) g == 1 then	true	wrong 33
+1221	t12	if i < bsize t then	false	new 24
+1223	t12	if e == 0 then	false	never
+1224	t12	if c == 1 then	true	new 24
+1224	t12	if c == 1 then	false	new 24
+1225	t12	if t3 t i e == 1 then	false	new 24
+1226	t12	if bget t e == 18 then	true	new 516
+1229	t12	if q == 0 then	false	new 6708
+1229	t12	if (q &&& 3) == 2 then	true	new 427
+1229	t12	if (q &&& 3) == 2 then	false	gate_right 428
+1230	t12	if bget t (e + 1) == 5 then	false	new 35
+1231	t12	if bget t (e + 10) == 19 then	true	new 568
+1231	t12	if bget t (e + 10) == 19 then	false	new 35
+1235	t12	if q == 0 then	false	new 851
+1239	t12	if q == 0 then	false	new 443
+1242	t12	if t2 t i e == 1 then	true	new 24
+1242	t12	if t2 t i e == 1 then	false	new 24
+1243	t12	if bget t i == 18 then	false	new 24
+1244	t12	if bget s d == 0 then	true	new 35
+1247	t12	if q == 0 then	false	new 21495
+1247	t12	if (q &&& 3) == 2 then	true	gate_right 46
+1247	t12	if (q &&& 3) == 2 then	false	new 427
+1248	t12	if bget t e == 5 then	false	new 149
+1249	t12	if bget t (e + 9) == 19 then	true	new 682
+1249	t12	if bget t (e + 9) == 19 then	false	new 149
+1250	t12	if t13 16777216 u 0 (bget s d) t e == 1 then	false	gate0 125
+1254	t12	if q == 0 then	false	new 19792
+1258	t12	if q == 0 then	false	new 35
+1259	t12	if bget t i == 6 then	true	new 24
+1260	t12	if bget t i == 7 then	false	new 24
+1260	t12	if d == 0 then	false	new 3656
+1261	t12	if bget t i == 1 then	false	new 24
+1267	t11	if t0 t i == 0 then	false	never
+1267	t11	if t2 t i (t0 t i) == 1 then	false	new 24
+1268	t11	if t3 t i (t0 t i) == 1 then	false	new 319
+1271	t22	if bget t j == 9 then	true	new 32
+1271	t22	if bget t j == 9 then	false	new 14
+1271	t22	if bget t (j + 1) == 30 then	true	new 14
+1271	t22	if bget t (j + 1) == 30 then	false	new 2074
+1271	t22	if bget t (j + 2) == 31 then	true	new 2074
+1271	t22	if bget t (j + 2) == 31 then	false	gate0 2851
+1272	t22	if bget t (j + 1) == 6 then	true	new 14
+1272	t22	if bget t (j + 1) == 6 then	false	new 571
+1272	t22	if bget t (j + 2) == 30 then	true	new 571
+1272	t22	if bget t (j + 2) == 30 then	false	never
+1272	t22	if bget t (j + 3) == 31 then	true	never
+1272	t22	if bget t (j + 3) == 31 then	false	never
+1272	t22	if bget t (j + 4) == 7 then	true	never
+1272	t22	if bget t (j + 4) == 7 then	false	never
+1277	t21	if i < bsize t then	false	new 14
+1277	t21	if t0 t i == 0 then	false	never
+1278	t21	if bget t i == 2 then	true	new 14
+1278	t21	if bget t i == 2 then	false	new 14
+1279	t21	if t0 t i < bsize t then	true	gate0 983
+1279	t21	if t0 t i < bsize t then	false	new 14
+1279	t21	if bget t (t0 t i) == 14 then	true	new 247
+1279	t21	if bget t (t0 t i) == 14 then	false	new 14
+1279	t21	if t0 t (t0 t i) == 0 then	false	never
+1286	t20	if t21 16777216 t 0 == 0 then	false	gate0 2851
+1287	t20	if bsize t < 16777216 then	true	never
+1288	t20	if t11 16777216 t 0 == 1 then	false	new 1
+1289	t20	if t12 16777216 t 0 0 (t26 bnew 0) bnew 0 0 == 0 then	false	new 35
+1291	t20	if bsize o < 16777216 then	true	never
+1291	t20	if t11 16777216 o 0 == 1 then	true	never
+1296	t19	if t0 t i == 0 then	false	never
+1296	t19	if 47 < bget t i then	true	new 4
+1296	t19	if bget t i < 52 then	true	new 4
+1300	t17	if b < bsize t then	true	never
+1302	t18	if d < bsize s then	false	new 437
+1310	t16	if 47 < w then	true	new 9
+1310	t16	if w < 52 then	true	new 166
+1312	t16	if ph == 0 then	true	gate0 62
+1312	t16	if t0 t (i + 1) == 0 then	false	never
+1316	t16	if ph == 1 then	true	never
+1316	t16	if b == 1 then	true	new 983
+1319	t16	if t0 t (i + 1) == 0 then	false	never
+1319	t16	if 0 < d then	true	gate0 963
+1321	t16	if 0 < a then	true	gate0 1757
+1323	t16	if t17 16777216 t a (t0 t a) (i + 1) == 1 then	true	gate0 1610
+1327	t16	if 0 < d then	true	new 758
+1327	t16	if bget s (d - 1) == 0 then	true	gate0 2950
+1328	t16	if ph == 1 then	true	new 237
+1328	t16	if b == 1 then	true	new 9
+1331	t16	if ph == 2 then	false	new 237
+1332	t16	if t0 t i == 0 then	false	never
+1345	t31	if k == 39 then	false	new 2001
+1347	t31	if k == 41 then	false	new 4000
+1349	t31	if k == 43 then	false	new 364
+1350	t31	if k == 44 then	false	new 13125
+1351	t31	if k == 45 then	false	new 4064
+1352	t31	if k == 46 then	false	new 602
+1353	t31	if k == 47 then	false	new 859
+1360	t31	if k == 26 then	false	new 643
+1363	t31	if k == 29 then	false	new 17
+1364	t31	if k == 13 then	true	new 7
+1365	t31	if k == 15 then	true	new 7
+1366	t31	if k == 18 then	true	new 7
+1367	t31	if k == 34 then	true	new 7
+1368	t31	if k == 1 then	true	new 7
+1369	t31	if k == 9 then	true	new 7
+1370	t31	if k == 19 then	true	new 7
+1371	t31	if k == 32 then	true	new 7
+1371	t31	if k == 32 then	false	new 17
+1372	t31	if k == 2 then	true	new 7
+1372	t31	if k == 2 then	false	new 213
+1373	t31	if k == 33 then	true	new 7
+1392	t37	if q == 4 then	true	new 21
+1392	t37	if q == 4 then	false	new 130
+1392	t37	if q == 3 then	false	new 2707
+1392	t37	if c == 0 then	true	new 21
+1392	t37	if q == 1 then	true	new 21
+1392	t37	if q == 2 then	true	new 9040
+1406	t34	if e == 0 then	false	never
+1409	t34	if q == 3 then	false	never
+1409	t34	if q == 4 then	false	new 6072
+1410	t34	if q == 5 then	false	new 342
+1416	t34	if p == 0 then	false	new 370
+1417	t34	if t37 c q == 1 then	true	new 10234
+1421	t34	if q == 1 then	true	new 52
+1423	t34	if c == 0 then	true	new 4307
+1427	t34	if q == 1 then	true	new 7
+1430	t34	if q == 2 then	true	new 7
+1435	t34	if k == 6 then	true	new 7
+1436	t34	if t37 c q == 1 then	true	new 2707
+1441	t34	if c == 0 then	true	new 1534
+1442	t34	if q == 3 then	false	new 4378
+1442	t34	if q == 4 then	false	new 6038
+1443	t34	if k == 7 then	true	new 7
+1449	t34	if p == 0 then	true	new 4578
+1449	t34	if t37 c q == 1 then	true	gate0 1806
+1453	t40	if t0 t i == 0 then	false	never
+1453	t40	if bget t i == 52 then	true	new 6
+1453	t40	if bget t i == 53 then	true	new 6
+1457	t30	if t40 16777216 t 0 == 2 then	true	never
+1459	t30	if bsize o < 16777216 then	true	never
+1463	t24	if 1 < n then	false	new 41
+1472	t25	if k < 64 then	true	never
+1474	t25	if j == 5 then	true	new 32
+1474	t25	if k == 64 then	true	new 32
+1474	t25	if k == 65 then	true	new 32
+1474	t25	if k == 7 then	true	new 32
+1474	t25	if k == 33 then	true	new 41
+1475	t25	if k == 7 then	true	new 32
+1475	t25	if k == 33 then	true	new 5290
+1480	t23	if i < bsize t then	true	never
+1483	t23	if e == 0 then	false	never
+1501	t27	if t0 t i == 0 then	true	new 6
+1501	t27	if t0 t i == 0 then	false	never
+1502	t27	if bget t i == 32 then	true	new 6
+1502	t27	if t23 16777216 t (t0 t i) 0 0 0 0 0 0 == 1 then	false	new 32
+1503	t27	if 60 < bget t i then	true	new 6
+1503	t27	if 60 < bget t i then	false	new 6
+1503	t27	if bget t i < 67 then	true	new 6
+1503	t27	if bget t i < 67 then	false	new 6
+1523	t72	if k == 33 then	true	never
+1524	t72	if bget s d == 15 then	true	never
+1525	t72	if k == 7 then	true	never
+1527	t72	if bget s (d - 1) == 11 then	true	never
+1549	t71	if e == 0 then	false	never
+1552	t71	if d == 0 then	false	never
+1559	t71	if 60 < k then	false	new 6
+1559	t71	if k < 67 then	false	new 6
+1569	t71	if t25 1 k == 1 then	true	new 8
+1571	t71	if c < 4 then	false	never
+1577	t71	if t25 5 k == 1 then	true	new 481
+1584	t71	if t25 5 k == 1 then	true	new 41
+1591	t71	if bget s d1 == 12 then	true	never
+1593	t71	if t25 6 k == 1 then	true	new 5290
+1595	t71	if q == 0 then	false	never
+1597	t71	if c == 16 then	true	never
+1600	t71	if k == 33 then	true	new 1319
+1603	t71	if d == 0 then	true	never
+1603	t71	if bget s 0 == 0 then	true	never
+1606	t41	if t27 16777216 t 0 == 1 then	false	new 1
+1609	t41	if bsize o < 16777216 then	true	never
+1615	t93	if q == 1 then	false	new 379
+1615	t93	if q == 5 then	false	never
+1617	t93	if a == 55 then	false	never
+1622	t94	if bget s d == 0 then	false	new 17
+1624	t94	if bget s d == 2 then	true	never
+1631	t98	if bget t (i + 1) < 65 then	false	new 6
+1631	t98	if 127 < bget t (i + 1) then	false	never
+1636	t100	if bget t i == 14 then	true	new 6
+1649	t99	if h == 930176310446553652 then	true	new 6167
+1655	t101	if e < bsize t then	true	never
+1657	t101	if g == 0 then	false	never
+1658	t101	if g < bsize t then	true	never
+1660	t101	if h == 0 then	false	never
+1661	t101	if bget t h == 55 then	false	never
+1684	t95	if e == 0 then	false	never
+1686	t95	if (q &&& 3) == 1 then	false	never
+1690	t95	if g == 0 then	false	never
+1690	t95	if m == 0 then	false	new 6167
+1691	t95	if bget t i == 3 then	true	never
+1700	t95	if h < 2 then	false	new 33
+1701	t95	if (q &&& 3) == 1 then	false	gate0 699
+1704	t95	if u == 4 then	false	new 379
+1706	t95	if 1 < q then	false	new 55
+1709	t95	if d1 == 0 then	false	new 269
+1711	t95	if u == 3 then	false	new 17
+1712	t95	if 1 < q then	false	never
+1715	t95	if d1 == 0 then	true	new 257
+1721	t96	if t0 t i == 0 then	false	never
+1725	t96	if t31 t p i == 3 then	false	new 180
+1728	t96	if h == 0 then	false	never
+1734	t97	if r == 2 then	true	never
+1736	t97	if bsize o < 16777216 then	true	never
+1739	t112	if k < 64 then	true	new 6
+1743	t113	if p < bsize t then	true	new 669
+1748	t114	if p < bsize t then	true	never
+1753	t157	if p < bsize t then	true	never
+1754	t157	if t112 (bget t p) == 1 then	true	new 226
+1755	t157	if s == 1 then	true	new 96
+1755	t157	if bget t (p + 1) == 17 then	true	gate0 280
+1756	t157	if bget t p == 17 then	true	new 96
+1768	t116	if i < bsize t then	true	never
+1769	t116	if t0 t i == 0 then	false	never
+1769	t116	if bget t i == 8 then	true	new 4262
+1776	t117	if t0 t i == 0 then	false	never
+1777	t117	if bget t (t0 t i) == 15 then	true	new 653
+1783	t131	if i < bsize t then	false	new 368
+1786	t131	if e == 0 then	false	never
+1787	t131	if k == 1 then	true	new 368
+1787	t131	if k == 1 then	false	new 368
+1788	t131	if c == 0 then	true	new 368
+1788	t131	if k == 9 then	false	new 653
+1788	t131	if k == 6 then	false	new 368
+1789	t131	if k == 2 then	false	new 6903
+1790	t131	if t2 t i e == 1 then	false	gate0 932
+1791	t131	if k == 9 then	false	never
+1791	t131	if k == 6 then	false	new 368
+1791	t131	if k == 13 then	true	new 368
+1791	t131	if k == 7 then	true	new 368
+1791	t131	if k == 7 then	false	new 368
+1809	t121	if q == 0 then	false	new 1121
+1810	t121	if t114 16777216 t r == 0 then	true	gate0 288
+1820	t122	if j < bsize t then	true	new 1168
+1821	t122	if t0 t j == 0 then	false	never
+1828	t124	if bget t i == 1 then	true	new 16
+1828	t124	if bget t i == 1 then	false	new 16
+1832	t125	if v == 1852796517 then	false	gate1 3379
+1832	t125	if v == 1936682341 then	false	gate1 518
+1832	t125	if v == 1953658213 then	false	never
+1832	t125	if v == 439721161573 then	false	never
+1833	t125	if v == 115944058942821 then	false	gate0 80
+1833	t125	if v == 29681618674021221 then	false	gate0 194
+1841	t123	if e == 0 then	false	never
+1842	t123	if t125 t i == 1 then	false	gate0 80
+1844	t123	if k == 2 then	false	new 6
+1845	t123	if k == 6 then	true	new 6
+1845	t123	if k == 6 then	false	new 6
+1845	t123	if z == 1 then	false	new 115
+1846	t123	if k == 8 then	true	new 6
+1846	t123	if t115 t e == 1 then	true	new 6
+1850	t130	if u == 0 then	false	new 16576
+1850	t130	if t17 16777216 t p q u == 1 then	true	new 32027
+1858	t126	if j == 0 then	false	never
+1868	t126	if v == 19 then	true	never
+1869	t126	if q == 0 then	false	new 446
+1870	t126	if c == 0 then	false	new 17862
+1871	t126	if m == 4 then	true	new 46
+1872	t126	if m == 3 then	true	new 46
+1874	t126	if k == 8 then	true	new 9287
+1874	t126	if e == 0 then	false	never
+1875	t126	if m == 4 then	false	never
+1878	t126	if (if k == 71 then 19 else k) == 19 then	true	new 281
+1880	t126	if t114 16777216 t p == 0 then	true	new 509
+1882	t126	if k == 18 then	true	new 64
+1883	t126	if t131 16777216 t j 0 == 0 then	false	new 6903
+1887	t126	if c == 0 then	false	new 1121
+1889	t126	if m == 0 then	true	gate0 361
+1893	t127	if k == 1 then	false	new 1
+1896	t127	if bsize o < 16777216 then	true	never
+1901	t140	if i < bsize t then	true	new 601
+1904	t140	if j == 0 then	false	never
+1905	t140	if k == 1 then	false	new 326
+1907	t140	if d == 0 then	true	new 24
+1907	t140	if d == 0 then	false	new 135
+1910	t147	if i < bsize t then	true	wrong 890
+1914	t141	if j == 0 then	false	never
+1914	t141	if bget t i == 14 then	true	new 35
+1917	t153	if bget t p == 7 then	true	new 345
+1922	t142	if p < bsize t then	true	never
+1924	t142	if t112 (bget t p) == 1 then	true	new 1074
+1931	t154	if j == 0 then	false	never
+1931	t154	if bget t j == 7 then	true	never
+1933	t154	if bget t q == 3 then	true	never
+1933	t154	if bget t (q + 1) == 7 then	true	never
+1937	t155	if t0 t q == 0 then	false	never
+1944	t143	if i < e then	false	new 81
+1946	t143	if j == 0 then	false	never
+1946	t143	if bget t i == 1 then	true	new 81
+1946	t143	if t150 t i j x y == 1 then	false	new 81
+1950	t145	if t17 16777216 t x y p == 1 then	true	new 81
+1951	t145	if t143 16777216 t x y b e == 0 then	true	new 81
+1956	t144	if i < bsize t then	true	never
+1959	t144	if j == 0 then	false	never
+1961	t144	if bget t j == 14 then	true	new 4288
+1962	t144	if k == 8 then	true	new 2889
+1964	t144	if bget t s == 9 then	true	new 1105
+1969	t144	if u == 0 then	false	new 4262
+1972	t144	if v == 0 then	false	new 1074
+1977	t144	if k == 8 then	true	never
+1979	t144	if v == 0 then	false	never
+1988	t156	if j == 0 then	false	never
+1992	t149	if (if bget t x == 14 then t4 t x y else 1) == 1 then	false	new 14587
+1994	t149	if t145 t x y p (e + 1) u == 0 then	false	new 31859
+1995	t149	if t145 t x y (u + 1) (v + 1) (bsize t) == 0 then	false	new 81
+1998	t149	if bsize o == 0 then	false	new 1074
+2000	t149	if bsize o == 0 then	false	never
+2002	t149	if bsize o == 0 then	false	never
+2006	t148	if e == 0 then	false	never
+2007	t148	if bget t e == 19 then	true	new 443
+2009	t148	if u == 0 then	false	never
+2010	t148	if bget t u == 18 then	true	new 465
+2012	t148	if v == 0 then	false	never
+2013	t148	if bget t v == 19 then	true	new 13515
+2020	t146	if e == 0 then	false	never
+2021	t146	if bget t e == 9 then	true	new 326
+2023	t146	if x == 0 then	false	wrong 890
+2027	t146	if y == 0 then	false	never
+2028	t146	if w == 0 then	false	never
+2029	t146	if (if t3 t y w == 1 then bget t w else 0) == 18 then	true	new 421
+2037	t151	if bsize o < 16777216 then	true	never
+2040	t151	if j == 0 then	false	never
+2043	t151	if r == 0 then	false	never
+2046	t151	if b == 0 then	false	new 81
+2051	t152	if t11 16777216 t 0 == 1 then	false	new 1
+2058	t335	if k < 83 then	true	new 6
+2060	t337	if k == 23 then	true	new 8
+2060	t337	if 62 < k then	true	new 8
+2060	t337	if k < 67 then	true	new 39
+2063	t338	if k == 14 then	false	new 6
+2064	t338	if k == 15 then	false	new 6
+2066	t338	if k == 107 then	false	new 2077
+2067	t339	if k == 14 then	true	new 8
+2067	t339	if 38 < k then	true	new 125
+2067	t339	if 38 < k then	false	new 8
+2067	t339	if k < 48 then	true	new 8
+2067	t339	if k < 48 then	false	new 929
+2072	t341	if i < bsize t then	true	new 6
+2076	t341	if e == 0 then	false	never
+2081	t341	if v == p then	false	new 41
+2081	t341	if 2 < p then	true	new 41
+2081	t341	if 2 < p then	false	right 132
+2081	t341	if t337 k == b then	true	never
+2082	t341	if p < v then	true	new 8
+2082	t341	if v < p then	false	never
+2084	t341	if p == 0 then	true	new 186
+2085	t341	if d == 0 then	true	new 117
+2096	t343	if (v &&& 7) == 1 then	false	new 117
+2097	t343	if v < 8 then	false	new 17
+2099	t343	if e == 0 then	false	never
+2101	t343	if q == 2 then	true	new 6
+2101	t343	if q == 2 then	false	new 17
+2102	t343	if (if c == 7 then k1 else if c == 8 then 1 else 0) == 1 then	true	new 29
+2104	t343	if c == 1 then	true	new 17
+2111	t343	if k < 84 then	true	new 6
+2112	t343	if y == 1 then	false	new 653
+2113	t343	if d == 0 then	true	new 92
+2116	t353	if (if bsize o < 16777216 then bsize o else 0) == 0 then	false	new 17
+2118	t353	if bsize t < bsize o then	true	new 6
+2118	t353	if bget t 0 == 107 then	true	new 8
+2119	t353	if bsize p < 16777216 then	true	never
+2126	t350	if e == 0 then	true	new 6
+2126	t350	if e == 0 then	false	never
+2127	t350	if k == 14 then	false	new 14
+2128	t350	if k == 6 then	true	new 6
+2128	t350	if k == 6 then	false	new 14
+2128	t350	if z < 1152921504606846976 then	true	never
+2128	t350	if z < 1152921504606846976 then	false	new 14
+2128	t350	if q == 2 then	true	new 14
+2128	t350	if q == 2 then	false	new 17
+2128	t350	if q == 2 then	true	new 14
+2128	t350	if q == 2 then	false	new 17
+2129	t350	if k == 7 then	true	new 6
+2129	t350	if k == 7 then	false	new 14
+2129	t350	if 1 < (z &&& 3) then	true	new 29
+2129	t350	if 1 < (z &&& 3) then	false	new 14
+2130	t350	if k == 32 then	true	new 6
+2130	t350	if k == 32 then	false	new 17
+2130	t350	if z < 1152921504606846976 then	true	never
+2130	t350	if z < 1152921504606846976 then	false	new 17
+2131	t350	if k == 33 then	true	new 6
+2131	t350	if k == 33 then	false	new 17
+2132	t350	if (z &&& 3) == 1 then	true	new 944
+2132	t350	if (z &&& 3) == 1 then	false	new 17
+2135	t350	if c == 1 then	true	new 17
+2135	t350	if c == 1 then	false	never
+2135	t350	if c == 3 then	true	new 17
+2135	t350	if c == 3 then	false	gate_right 83
+2137	t350	if k == 20 then	true	new 6
+2137	t350	if k == 20 then	false	new 17
+2137	t350	if k == 23 then	true	new 6
+2137	t350	if 59 < k then	true	new 14
+2137	t350	if 59 < k then	false	new 6
+2137	t350	if k < 67 then	false	new 17
+2138	t350	if (z &&& 1) == 1 then	false	new 17
+2138	t350	if 63 < k then	true	new 17
+2138	t350	if 63 < k then	false	new 17
+2139	t350	if 76 < k then	true	new 14
+2140	t350	if (if k == 9 then k1 else if k == 13 then 1 else if k == 15 then 1 else if k == 19 then 1 else if k == 34 then 1 else 0) == 1 then	true	new 14
+2140	t350	if (if k == 9 then k1 else if k == 13 then 1 else if k == 15 then 1 else if k == 19 then 1 else if k == 34 then 1 else 0) == 1 then	false	new 14
+2140	t350	if (z &&& 1) == 1 then	true	new 14
+2140	t350	if (z &&& 1) == 1 then	false	new 92
+2142	t350	if z == 0 then	true	new 376
+2142	t350	if z == 0 then	false	new 1
+2143	t344	if t350 16777216 t 0 0 0 == 1 then	false	new 1
+2151	t160	if bget t i == 14 then	true	new 969
+2152	t160	if e == 0 then	false	never
+2176	t362	if k == 14 then	true	new 278
+2176	t362	if e == 0 then	false	never
+2176	t362	if t360 t i e == 1 then	false	never
+2177	t362	if k == 3 then	true	new 2771
+2177	t362	if k == 113 then	true	new 2771
+2177	t362	if k == 113 then	false	gate1 1631
+2179	t363	if bget t i == 14 then	true	new 278
+2186	t364	if (if bget t i == 14 then if j == 0 then 0 else if k < 10 then 1 - t4 t i j else 0 else 0) == 1 then	true	new 2771
+2204	t326	if e == 0 then	false	never
+2206	t326	if j == 0 then	false	new 2771
+2214	t333	if t0 t i == 0 then	false	never
+2220	t367	if i < bsize t then	true	new 6
+2222	t367	if e == 0 then	false	never
+2222	t367	if (if bget t i == 14 then t360 t i e else 0) == 0 then	false	new 6
+2233	t346	if 116 < k then	true	new 233
+2233	t346	if k < 121 then	true	never
+2240	t347	if (if bget t e == 14 then a else 0) == 0 then	false	new 350
+2245	t347	if bsize r0 < 16777216 then	true	never
+2257	t161	if e == 0 then	false	never
+2261	t161	if a == i then	true	new 4
+2262	t161	if q == 0 then	true	new 3728
+2265	t161	if j == 0 then	false	new 233
+2268	t161	if bget t e == 55 then	false	new 249
+2268	t161	if k == 5 then	false	new 362
+2268	t161	if k == 31 then	false	new 8239
+2268	t161	if k == 101 then	false	wrong 4
+2269	t161	if k == 103 then	false	never
+2269	t161	if 110 < k then	false	wrong 505
+2270	t161	if 115 < k then	false	new 4
+2271	t161	if k < 114 then	true	never
+2280	t161	if q == 0 then	true	never
+2286	t200	if bget t i == 0 then	false	new 76
+2292	t274	if s < i then	false	new 789
+2292	t274	if t17 16777216 t s (t0 t s) i == 1 then	false	never
+2299	t275	if bget t i == 14 then	true	new 8917
+2299	t275	if j == 0 then	false	never
+2299	t275	if k < 10 then	true	gate1 336
+2299	t275	if q == 103 then	true	never
+2310	t163	if e == 0 then	false	never
+2313	t163	if t0 t e == 0 then	false	never
+2313	t163	if b == 0 then	false	never
+2313	t163	if b < 10 then	true	never
+2318	t163	if j == 0 then	false	new 8917
+2324	t162	if bsize a < 16777216 then	true	never
+2326	t162	if (if bsize o < 16777216 then bsize o else 0) == 0 then	false	new 4
+2329	t162	if (if q == 1 then 1 else t333 16777216 a 0 110 114) == 1 then	true	new 6
+2329	t162	if q == 1 then	true	new 32
+2330	t162	if bsize p < 16777216 then	true	never
+2352	t164	if i < bsize t then	true	new 651
+2353	t164	if j == 0 then	false	never
+2361	t165	if i < bsize t then	true	new 651
+2362	t165	if j == 0 then	false	never
+2363	t165	if bget t i == 1 then	true	new 96
+2363	t165	if bget t j == 14 then	true	new 9187
+2363	t165	if t0 t j == 0 then	false	never
+2372	t166	if i < bsize t then	true	never
+2372	t166	if j == 0 then	false	never
+2372	t166	if q == 18 then	false	never
+2375	t167	if bget t i == 14 then	true	new 1536
+2376	t167	if t0 t i == 0 then	false	never
+2379	t167	if j == 0 then	false	new 651
+2380	t167	if l == 0 then	false	new 651
+2380	t167	if bget t l == 14 then	true	new 5074
+2388	t368	if j < bsize t then	true	never
+2396	t270	if k == 0 then	false	never
+2416	t169	if j == 0 then	false	never
+2419	t169	if bget t (j + 1) == 14 then	true	never
+2419	t169	if k == 0 then	false	never
+2423	t169	if bget t (e + 1) == 14 then	true	never
+2425	t169	if x == 0 then	false	never
+2425	t169	if p == 0 then	false	new 651
+2429	t169	if (if bget t j == 14 then if k == 0 then 0 else bget t k else 0) == 106 then	true	new 12932
+2440	t272	if j == 0 then	false	never
+2446	t273	if bsize o < 16777216 then	true	never
+2453	t351	if k == 55 then	true	new 4
+2453	t351	if k == 55 then	false	new 269
+2453	t351	if 98 < k then	true	new 12
+2456	t351	if e == 0 then	true	new 12
+2456	t351	if e == 0 then	false	never
+2456	t351	if (if k == 14 then t360 t i e else 0) == 0 then	false	new 12
+2458	t352	if t351 16777216 t 0 == 1 then	false	new 1
+2461	t50	if bsize t < 16777216 then	true	never
+2463	t50	if t19 16777216 t 0 == 2 then	true	never
+2469	t51	if t0 t i == 0 then	true	new 14
+2469	t51	if t0 t i == 0 then	false	never
+2469	t51	if t4 t i (t0 t i) == 1 then	true	new 14
+2481	t53	if e == 0 then	false	never
+2483	t53	if k == 19 then	false	new 39
+2491	t54	if t51 16777216 t 0 == 1 then	false	new 1
+2493	t54	if bsize o < 16777216 then	true	never
+2498	t158	if i < bsize t then	true	never
+2499	t158	if t0 t i == 0 then	false	never
+2506	t55	if t0 t i == 0 then	true	new 14
+2506	t55	if t0 t i == 0 then	false	never
+2508	t55	if a == 1 then	true	new 39
+2508	t55	if t158 16777216 t (t0 t i) == 1 then	true	new 39
+2509	t55	if bget t i == 17 then	true	new 14
+2516	t56	if i < bsize t then	true	never
+2517	t56	if t0 t i == 0 then	false	never
+2526	t57	if e == 0 then	false	never
+2528	t57	if a == 1 then	true	wrong 877
+2529	t57	if t158 16777216 t e == 1 then	true	new 26276
+2531	t57	if b == 0 then	false	never
+2531	t57	if b < bsize t then	true	never
+2531	t57	if bget t b == 18 then	true	new 5209
+2533	t57	if c == 0 then	false	never
+2542	t58	if t55 16777216 t 0 0 == 1 then	false	new 1
+2550	t80	if e == 0 then	false	never
+2552	t80	if k == 18 then	false	new 39
+2553	t80	if k == 19 then	false	new 39
+2559	t132	if bget t j == 8 then	true	new 14
+2559	t132	if bget t (j + 2) == 9 then	true	new 32
+2559	t132	if bget t (j + 1) == 35 then	true	new 6126
+2563	t133	if t0 t i == 0 then	false	never
+2565	t133	if t0 t i < bsize t then	true	gate0 983
+2565	t133	if bget t (t0 t i) == 14 then	true	new 247
+2565	t133	if t0 t (t0 t i) == 0 then	false	never
+2578	t135	if e == 0 then	false	never
+2580	t135	if s < 4611686018427387904 then	true	never
+2581	t135	if e < bsize t then	true	never
+2583	t135	if g == 0 then	false	never
+2584	t135	if bget t e == 14 then	true	new 10429
+2592	t135	if s == 1 then	false	never
+2607	t137	if g == 1 then	true	new 751
+2608	t137	if bsize o < 16777216 then	true	never
+2610	t139	if k == 64 then	true	new 6
+2610	t139	if k == 64 then	false	new 8
+2610	t139	if k == 65 then	true	new 7
+2610	t139	if k == 65 then	false	new 6
+2610	t139	if k == 80 then	false	new 74
+2610	t139	if k == 81 then	false	new 46
+2613	t345	if k == 9 then	true	new 4
+2613	t345	if k == 9 then	false	new 4
+2613	t345	if k == 13 then	true	new 4
+2613	t345	if k == 13 then	false	new 6
+2613	t345	if k == 18 then	true	new 4
+2613	t345	if k == 18 then	false	new 9
+2613	t345	if k == 19 then	true	new 4
+2613	t345	if k == 19 then	false	new 9
+2613	t345	if k == 33 then	true	new 4
+2613	t345	if k == 33 then	false	new 4
+2613	t345	if k == 34 then	true	new 4
+2613	t345	if k == 34 then	false	new 4
+2617	t138	if i < bsize t then	false	new 4
+2620	t138	if e == 0 then	false	never
+2621	t138	if k == 6 then	true	new 4
+2621	t138	if k == 6 then	false	new 4
+2622	t138	if k == 7 then	true	new 4
+2622	t138	if d == 0 then	true	new 4
+2622	t138	if d == 0 then	false	new 29
+2623	t138	if k == 1 then	true	new 4
+2623	t138	if k == 1 then	false	new 4
+2624	t138	if k == 32 then	true	new 4
+2624	t138	if k == 32 then	false	new 4
+2624	t138	if d == 0 then	true	new 89
+2624	t138	if d == 0 then	false	new 4
+2625	t138	if k < 64 then	true	new 4
+2625	t138	if k < 64 then	false	new 4
+2625	t138	if (if d == 0 then t345 k else 0) == 1 then	true	new 4
+2625	t138	if (if d == 0 then t345 k else 0) == 1 then	false	new 4
+2626	t138	if 84 < k then	true	new 6
+2626	t138	if 84 < k then	false	new 4
+2628	t138	if k == 84 then	false	new 150
+2629	t138	if t139 k == 0 then	true	new 6
+2629	t138	if t139 k == 0 then	false	new 7
+2646	t267	if d < 49 then	false	never
+2653	t264	if bget t (i + 3) == 36 then	true	gate0 2252
+2663	t206	if r == 0 then	false	new 6257
+2672	t265	if r == 0 then	false	never
+2726	t373	if w == 35 then	false	never
+2726	t373	if w == 7 then	true	wrong 43
+2746	t211	if t201 16777216 t i == 0 then	false	new 488
+2746	t211	if r == 0 then	false	new 30
+2765	t213	if bget t i == 14 then	true	new 15607
+2765	t213	if bget t (t0 t i) == 9 then	true	new 724
+2765	t213	if t201 16777216 t (i + 1) == 1 then	true	new 32617
+2781	t231	if q == 7 then	false	new 30
+2781	t231	if d == 0 then	true	new 5047
+2782	t231	if q == 6 then	false	new 1166
+2784	t231	if q < 39 then	true	new 80
+2787	t377	if h == 0 then	false	new 22474
+2787	t377	if bget u (h + 2) == 2 then	true	never
+2787	t377	if t311 u h == 2 then	true	never
+2792	t232	if t201 16777216 t (p + 1) == 0 then	false	new 3276
+2792	t232	if c == 0 then	false	new 30
+2792	t232	if bget u (c + 2) == 2 then	true	right 529
+2799	t232	if j == i then	false	new 76
+2805	t312	if bget t i == 1 then	true	never
+2806	t312	if g == 0 then	true	new 76
+2807	t312	if r == 0 then	false	new 32
+2807	t312	if bget u (r + 2) == 2 then	true	new 30
+2808	t312	if d == 0 then	false	new 30
+2809	t312	if t311 u d == 0 then	false	new 30
+2809	t312	if bget t x == 0 then	false	new 62
+2824	t313	if bget t i == 14 then	true	never
+2824	t313	if d == 0 then	false	new 249
+2839	t317	if bget t (t382 t i) == 18 then	true	new 249
+2851	t318	if p == 0 then	true	new 363
+2860	t319	if y == 5 then	false	right 160
+2865	t320	if h == 0 then	false	never
+2865	t320	if bget u (h + 2) == 0 then	true	never
+2873	t385	if t311 u c == 2 then	true	new 125
+2873	t385	if t311 u c == 2 then	false	new 4565
+2874	t385	if z == 1 then	true	new 125
+2874	t385	if z == 1 then	false	new 4565
+2876	t385	if d == 0 then	false	new 4565
+2876	t385	if z == 1 then	true	new 125
+2876	t385	if z == 1 then	false	new 4565
+2884	t215	if bget t g == 14 then	true	new 1480
+2887	t215	if k == 15 then	true	new 8792
+2887	t215	if bget t (x + 1) == 14 then	true	new 14016
+2887	t215	if bget t y == 7 then	true	never
+2887	t215	if bget t (y + 1) == 9 then	true	new 5774
+2889	t215	if z == 1 then	true	new 5774
+2893	t215	if c == 0 then	false	new 122
+2894	t215	if c == 0 then	true	new 76
+2894	t215	if c == 0 then	false	new 122
+2894	t215	if bget t (g + 2) == 36 then	false	new 173
+2902	t216	if l == 0 then	false	new 32
+2910	t217	if bget u (r + 1) == 8 then	true	new 62
+2910	t217	if bget u (r + 4) == 0 then	false	new 62
+2912	t217	if (if w < 48 then 1 else t311 u w) == 0 then	true	new 3160
+2914	t217	if q == 104 then	true	new 30
+2916	t217	if f == bget u (w + 5) then	false	never
+2917	t217	if v == 0 then	false	new 724
+2917	t217	if bget t (i + 2) == 14 then	true	never
+2918	t217	if v == f then	true	wrong 1583
+2918	t217	if q == 103 then	false	never
+2918	t217	if q == 101 then	false	never
+2918	t217	if 104 < q then	false	never
+2923	t217	if q == 100 then	false	new 173
+2923	t217	if z == 1 then	false	new 724
+2926	t218	if t258 4 t i 0 == 3042667 then	true	new 2634
+2932	t220	if c == 0 then	true	new 30
+2936	t220	if ia == 1 then	false	wrong 481
+2940	t220	if d == 0 then	false	new 32
+2940	t220	if y == 2 then	false	new 62
+2940	t220	if t311 u d == 0 then	true	new 62
+2942	t220	if k == 0 then	false	new 32
+2943	t220	if f == bget u (d + 5) then	true	new 32
+2943	t220	if f == bget u (d + 5) then	false	new 62
+2943	t220	if bget u (d + 3) < 48 then	true	new 62
+2943	t220	if bget u (d + 3) < 48 then	false	new 380
+2945	t220	if z == 1 then	true	new 62
+2946	t220	if ia == 1 then	false	new 76
+2946	t220	if z == 1 then	true	new 32
+2951	t220	if c == 1 then	false	new 6257
+2954	t221	if q == 43 then	false	never
+2955	t221	if q < 40 then	false	new 328
+2955	t221	if q < 48 then	true	new 3292
+2961	t322	if t311 u c == 0 then	false	new 32
+2964	t322	if bget t x == 1 then	true	never
+2964	t322	if bget t (x + 1) == 37 then	true	new 299
+2964	t322	if bget t (x + 2) == 0 then	true	new 5386
+2970	t224	if y == 8 then	true	new 30
+2970	t224	if bget u (r + 4) == 0 then	false	new 30
+2970	t224	if w == 47 then	false	never
+2972	t224	if y == 8 then	false	new 62
+2974	t224	if bget t j == 31 then	true	new 13278
+2976	t224	if t322 t u w == 1 then	true	new 273
+2977	t224	if y == 8 then	false	new 30
+2978	t224	if bget u (r + 7) == 2 then	false	wrong 607
+2983	t224	if k == 9 then	false	new 328
+2989	t226	if f < e then	true	new 22673
+2990	t226	if y == 11 then	true	new 30
+2990	t226	if y == 11 then	false	new 790
+2990	t226	if b < v then	true	new 15607
+2990	t226	if v == f then	true	new 4054
+2995	t226	if z == 0 then	false	new 4054
+2997	t226	if q == (if y == 9 then 103 else 101) then	true	new 907
+2997	t226	if y == 11 then	true	new 80
+2997	t226	if f == e then	true	wrong 209
+2999	t226	if z == 7 then	true	new 907
+3004	t323	if q == 23 then	true	new 32
+3004	t323	if q == 20 then	true	new 65
+3004	t323	if q == 60 then	true	new 65
+3009	t228	if e == 0 then	false	new 62
+3014	t228	if b == 2 then	false	right 73
+3015	t228	if q == 13 then	true	new 1025
+3015	t228	if k == 0 then	true	wrong 100
+3016	t228	if q == 13 then	true	new 17538
+3018	t228	if y == 4 then	false	new 39
+3021	t228	if y == 7 then	true	never
+3021	t228	if y == 7 then	true	never
+3022	t228	if y == 7 then	true	new 231
+3022	t228	if q == 15 then	true	new 421
+3022	t228	if cu < 48 then	true	gate1 66
+3022	t228	if bget u (r + 6) < 11 then	true	never
+3025	t228	if q == 110 then	true	new 14336
+3025	t228	if p == 0 then	true	new 1131
+3031	t229	if i < bsize t then	false	new 39
+3031	t229	if q == 18 then	true	new 39
+3031	t229	if q == 1 then	true	new 231
+3031	t229	if q == 105 then	true	new 231
+3031	t229	if q == 107 then	true	new 231
+3043	t230	if i == 0 then	false	new 30
+3044	t230	if 16777216 < r then	false	never
+3049	t230	if c == 10 then	true	new 413
+3049	t230	if bget u (r + 6) < 11 then	true	new 33151
+3056	t234	if t0 t i == 0 then	false	never
+3067	t236	if bget t j == 8 then	true	new 80
+3067	t236	if r == 0 then	false	new 278
+3077	t237	if r == 0 then	false	new 553
+3085	t238	if a == b then	true	never
+3086	t238	if bget t i == 15 then	true	new 39
+3086	t238	if a < b then	true	never
+3120	t241	if bget t i == 18 then	true	new 39
+3120	t241	if j == 0 then	false	never
+3120	t241	if (if z == 1 then bget t j else 10) == 10 then	true	new 6905
+3121	t241	if bget t e == (if z == 1 then 14 else 5) then	true	new 9142
+3121	t241	if bget t w == 5 then	true	new 32571
+3129	t245	if v == 7497059 then	false	never
+3129	t245	if v == 491327278958 then	false	never
+3130	t245	if v == 427155223113 then	false	never
+3130	t245	if v == 474313092974 then	false	never
+3130	t245	if v == 409958185573 then	false	never
+3135	t278	if bget t (i + 1) == 38 then	true	gate1 3154
+3135	t278	if k == 3 then	true	new 1541
+3143	t246	if r == 0 then	false	new 292
+3158	t248	if j == 0 then	true	new 278
+3195	t378	if bget t j == 14 then	true	new 1575
+3195	t378	if t201 16777216 t (j + 1) == 0 then	false	never
+3209	t380	if bget t j == 8 then	true	new 1575
+3209	t380	if r == 0 then	false	new 26582
+3209	t380	if c == 27 then	false	never
+3209	t380	if c == 37 then	false	never
+3209	t380	if c == 47 then	false	never
+3219	t310	if j == 0 then	false	new 1575
+3233	t386	if bget t i == 8 then	true	new 30
+3234	t386	if j == 0 then	false	never
+3235	t386	if r == 0 then	false	new 30
+3235	t386	if bget t r == 9 then	true	new 80
+3276	t262	if bget t r == 8 then	true	new 80
+3276	t262	if bget t s == 9 then	true	new 224
+3287	t253	if i == 0 then	false	new 30
+3289	t253	if j == 0 then	false	never
+3289	t253	if 16777216 < a then	false	never
+3295	t253	if bget t j == 106 then	true	new 129
+3295	t253	if j4 t (i + 2) == 1 then	false	gate1 1429
+3296	t253	if a == b then	false	new 292
+3305	t253	if (if w == 106 then k1 else if w == 116 then 1 else if w == 118 then 1 else 0) == 1 then	true	never
+3305	t253	if j4 t (i + 2) == 1 then	false	gate1 2255
+3306	t253	if bsize z == 2 then	false	new 4780
+3306	t253	if 126 < bsize z then	false	never
+3310	t253	if q == 1 then	true	new 216
+3328	t254	if t0 t i == 0 then	true	new 14
+3328	t254	if t0 t i == 0 then	false	never
+3328	t254	if 99 < bget t i then	true	new 14
+3329	t254	if bget t i == 14 then	true	new 14
+3329	t254	if bget t i == 14 then	false	new 14
+3337	t256	if j == 0 then	false	never
+3338	t256	if bget t i == 14 then	true	never
+3338	t256	if m == 4 then	false	new 30
+3353	t255	if t254 16777216 t 0 == 1 then	false	new 1
+3358	t255	if g == 1 then	true	new 30
+3359	t255	if g == 1 then	true	new 30
+3361	t255	if g == 1 then	true	new 30
+3363	t255	if (if bsize t < 16777215 then bsize r else 16777216) < 16777216 then	true	never
+3367	t10	if j10 a == 1 then	true	new 13241
+3393	y0	if q < bget h 7 then	true	never
+3398	y1	if bget h (d11 + p) == 5 then	false	never
+3398	y1	if bget h (d11 + p) == 14 then	true	never
+3403	y2	if bget h (d11 + a) == bget h (d11 + b) then	true	never
+3403	y2	if bget h (d11 + a) == bget h (d11 + b) then	false	never
+3404	y2	if bget h (d11 + a) == 0 then	true	never
+3404	y2	if bget h (d11 + a) == 0 then	false	never
+3416	y10	if t == 27 then	false	new 190
+3417	y10	if t == 22 then	false	new 368
+3417	y10	if t == 24 then	true	new 22
+3417	y10	if t == 25 then	true	new 22
+3429	v85	if a < z then	true	never
+3430	v85	if b < z then	true	never
+3443	v86	if a < bget h 7 then	true	never
+3457	v0	if 38 < t then	true	new 14
+3457	v0	if t < 48 then	true	never
+3461	v94	if t == 35 then	true	new 247
+3481	v210	if i == c then	true	new 247
+3486	v210	if ip == ia then	true	gate1 2705
+3498	v209	if c == 0 then	false	new 22
+3500	v209	if t == 8 then	true	new 190
+3501	v209	if w == 0 then	true	wrong 336
+3502	v209	if t == 9 then	true	gate0 1843
+3502	v209	if a < 4 then	true	gate0 766
+3502	v209	if m == 1 then	true	never
+3505	v209	if t == 8 then	false	new 247
+3505	v209	if bget h (d7 + 8*a + 6) == c then	true	never
+3506	v209	if t == 6 then	false	new 247
+3506	v209	if w == 0 then	false	new 637
+3506	v209	if bget h 12 == 0 then	false	never
+3507	v209	if t == 11 then	false	new 438
+3508	v209	if c == 0 then	false	never
+3508	v209	if bget h 12 == 0 then	true	never
+3508	v209	if bget h 12 == 0 then	false	never
+3509	v209	if bget h 12 == 0 then	false	never
+3510	v209	if bget h 12 == 0 then	false	never
+3512	v209	if r2 == 1 then	true	gate1 2705
+3516	v1	if (bget h 5) < d12 then	true	never
+3537	v5	if (bget h 9) < d13 then	true	never
+3540	v5	if j < d4 then	true	never
+3564	v6	if (bget h 4) < d14 then	true	never
+3588	v84	if bget h (d11 + a) == 1 then	false	new 14
+3595	v83	if j < c then	false	new 22201
+3611	v10	if j < d15 then	true	never
+3617	v10	if 1048575 < w then	false	never
+3622	v10	if 1048575 < bget h (b + 2) then	false	never
+3637	v93	if j == 0 then	false	new 287
+3654	v216	if b == 4 then	true	new 7887
+3655	v216	if b == 0 then	true	new 110
+3655	v216	if a == 4 then	true	new 14750
+3730	v104b	if (bget h 22) == 0 then	false	new 14
+3731	v104b	if u == 0 then	true	never
+3731	v104b	if u == 0 then	false	new 14
+3741	v104b	if (bget h 30) == 1 then	true	new 5782
+3760	v104b	if w == 0 then	false	right 364
+3776	v104	if b == 2 then	false	new 40
+3777	v104	if t == 32 then	false	gate0 812
+3777	v104	if t == 2 then	false	new 5625
+3821	v108	if t == 60 then	true	new 2635
+3822	v108	if c == 0 then	false	new 2635
+3853	v111	if c == 1 then	true	new 190
+3853	v111	if c == 2 then	true	new 264
+3853	v111	if c == 5 then	true	new 17146
+3854	v111	if c == 1 then	true	new 17146
+3856	v111	if w == 0 then	false	new 14750
+3931	v116	if w == 0 then	false	new 882
+3956	v117	if 4 < w then	true	wrong 854
+4013	v120	if w == 0 then	false	gate_right 2197
+4033	v215	if bget h q == 1 then	true	gate_right 402
+4033	v215	if bget h q == 2 then	true	gate_right 402
+4033	v215	if bget h q == 2 then	false	never
+4033	v215	if bget h q == 9 then	true	gate0 1545
+4033	v215	if bget h (q + 1) == 1 then	true	never
+4069	v207	if bget h (d11 + p) == 14 then	true	new 2938
+4071	v207	if bget h 21 == 0 then	false	new 2861
+4088	v208	if p < bget h 7 then	true	wrong 1722
+4090	v208	if t == 7 then	false	gate_right 436
+4090	v208	if t == k40 then	false	never
+4096	v125	if b == 0 then	false	never
+4100	v125	if v205 16777216 h x b 0 == b then	false	never
+4106	v125	if b == 1 then	false	new 438
+4116	v126	if j == 0 then	false	new 185
+4123	v126	if bget h (d11 + p + 1) == 31 then	true	new 1347
+4129	v126	if bget h 31 == 5 then	true	new 190
+4148	v127	if (bget h 12) < d2 then	true	never
+4198	v128	if w == 0 then	false	new 247
+4261	v132	if a < (bget h 4) then	true	new 6115
+4281	v211	if j < d8 then	true	never
+4297	v133	if w == 3 then	false	new 110
+4297	v133	if b == 1 then	true	new 7873
+4297	v133	if v201 16777216 h a == 0 then	true	never
+4297	v133	if v201 16777216 h a == 0 then	false	new 7873
+4298	v133	if g == 1 then	false	new 7873
+4299	v133	if b == 1 then	true	never
+4308	v133	if 1048575 < z40 then	false	never
+4344	v200	if j < d8 then	true	never
+4374	v135	if bget h (d11+p) == k42 then	true	new 3533
+4384	v217	if bget h (d11 + q) == k40 then	true	new 522
+4401	v137	if 1 < bget h (f+6) then	true	new 1985
+4402	v137	if j < bget h (f+6) then	true	never
+4403	v137	if bget h (s + j) == 4 then	true	new 522
+4415	v213	if t == k40 then	true	new 914
+4416	v213	if t == k44 then	true	new 5834
+4429	v212	if bget h (d11+p) == 5 then	true	new 1106
+4431	v212	if bget h 31 == 0 then	true	gate0 472
+4434	v212	if bget h (d11+p) == 14 then	true	new 21459
+4437	v212	if bget h 21 == 0 then	true	gate0 2464
+4440	v212	if bget h (d11+q) == 10 then	true	new 1287
+4441	v212	if bget h (d11+q+1) == 5 then	true	new 347
+4443	v212	if bget h 31 == 1 then	true	gate0 1776
+4457	v138	if bget h (d11+p) == 14 then	true	new 2457
+4460	v138	if bget h 21 == 0 then	true	gate0 2114
+4469	v138	if bget h (d11+x) == k40 then	true	gate0 550
+4491	v141	if (bget h 8) == 1 then	true	never
+4495	v141	if zi == 1 then	false	gate0 2446
+4524	v142	if t == 9 then	false	new 43
+4524	v142	if x < 4 then	false	new 190
+4526	v142	if t == 8 then	true	new 22
+4527	v142	if t == 6 then	true	new 22
+4529	v142	if t == 6 then	false	new 247
+4529	v142	if n6 == 1 then	false	right 478
+4530	v142	if e2 == 1 then	false	right 478
+4614	v96	if c == 90 then	true	never
+4621	v97	if g == 0 then	false	never
+4648	v99	if 0 < (bget h 12) then	true	new 1
+4649	v99	if b == 0 then	true	new 7339
+4649	v99	if b == 0 then	false	never
+4653	v99	if bget h (d11+x+2) == 109 then	true	new 16439
+4654	v99	if bget h (d11+x+3) == 0 then	true	never
+4655	v99	if bget h (j+2) == 0 then	true	wrong 117
+4656	v99	if bget h (j+6) == 1 then	true	never
+4657	v99	if bget h (d6+u) == 3 then	true	never
+4658	v99	if bget h (j+3) == 3 then	true	wrong 269
+4684	o3	if q < 1073741824 then	true	never
+4692	o6	if u < 16777216 then	true	never
+4696	o7	if q < n then	true	never
+4699	o10	if o == 0 then	true	never
+4700	o10	if o == 1 then	true	never
+4701	o10	if o == 0 then	true	never
+4702	o10	if o == 1 then	true	never
+4703	o10	if p == 8 then	true	right 5
+4703	o10	if o < 3 then	true	never
+4704	o10	if p == 9 then	true	never
+4704	o10	if o == 1 then	true	never
+4714	o9	if o < 2 then	true	never
+4719	o9	if o < p then	true	never
+4720	o9	if o < bget s 2 then	true	never
+4721	o9	if k == 2 then	false	right 18
+4725	o12	if e == 0 then	true	right 0
+4725	o12	if d < 4 then	true	never
+4725	o12	if e == 1 then	true	never
+4725	o12	if d == 1 then	true	right 5
+4725	o12	if d == 2 then	true	right 5
+4729	o12	if d < 4 then	true	never
+4730	o12	if o7 s f q == 0 then	true	wrong 13
+4730	o12	if o7 s f q == 0 then	true	wrong 50
+4731	o12	if k == 2 then	true	never
+4731	o12	if d == 2 then	true	right 18
+4731	o12	if d == 3 then	true	never
+4736	o49	if c == 3 then	true	right 0
+4742	o13	if c == 5 then	false	right 19
+4744	o13	if e < 4 then	false	right 0
+4746	o13	if d < 4 then	true	never
+4747	o13	if bget f oq == 1 then	false	right 26
+4753	o13	if d == 2 then	false	right 5
+4754	o13	if c == 3 then	false	right 0
+4754	o13	if d == 1 then	false	right 5
+4754	o13	if d == 2 then	false	right 18
+4754	o13	if bget t (a + 2 + o) == 1 then	true	right 18
+4755	o13	if cs == 1 then	false	right 18
+4755	o13	if d == 1 then	false	right 26
+4757	o13	if k == 2 then	false	right 18
+4757	o13	if d == 1 then	false	wrong 219
+4758	o13	if k == 1 then	false	right 105
+4760	o13	if c == 0 then	false	right 8
+4761	o13	if g == 0 then	false	right 18
+4762	o13	if k == 3 then	false	right 0
+4762	o13	if g == 0 then	true	right 5
+4763	o13	if u == k then	true	right 0
+4764	o13	if u == k then	false	right 0
+4766	o13	if d < 4 then	true	never
+4768	o13	if u == 2 then	false	right 18
+4768	o13	if q == 0 then	true	right 18
+4768	o13	if q == 0 then	false	never
+4768	o13	if q == 3 then	true	right 18
+4768	o13	if q == 3 then	false	right 18
+4769	o13	if r == q then	false	right 18
+4798	o15	if e < 2 then	true	never
+4798	o15	if m == 0 then	true	never
+4798	o15	if m == 0 then	false	never
+4802	o15	if m == 0 then	true	right 183
+4803	o15	if m == 0 then	false	never
+4804	o15	if k == 2 then	false	wrong 219
+4805	o15	if x < bget s 2 then	true	never
+4805	o15	if x < bget s 2 then	false	wrong 219
+4813	o45	if q < b then	false	right 6
+4818	o45	if e < 4 then	true	right 18
+4818	o45	if e < 4 then	false	right 6
+4819	o45	if k == 0 then	true	right 18
+4819	o45	if k == 0 then	false	right 18
+4820	o45	if k == 1 then	true	right 18
+4820	o45	if k == 1 then	false	right 183
+4821	o45	if o7 s f x == 0 then	true	never
+4821	o45	if o7 s f x == 0 then	false	right 183
+4822	o45	if k == 2 then	false	never
+4823	o45	if x < bget s 2 then	true	never
+4823	o45	if x < bget s 2 then	false	never
+4824	o45	if x < bget s 2 then	true	never
+4824	o45	if x < bget s 2 then	false	right 18
+4846	o18	if q < b then	false	right 0
+4850	o18	if e < 4 then	true	right 0
+4851	o18	if (e &&& 3) == 1 then	true	right 0
+4851	o18	if (e &&& 3) == 1 then	false	right 5
+4852	o18	if d == 2 then	false	right 5
+4852	o18	if o7 s f x == 0 then	true	wrong 425
+4862	o19	if e < 4 then	false	right 0
+4884	o22	if c == 2 then	false	right 0
+4885	o22	if c == 3 then	true	right 0
+4886	o22	if c == 4 then	true	never
+4886	o22	if c == 4 then	false	right 0
+4887	o22	if x < 2 then	true	never
+4887	o22	if x < 2 then	false	never
+4893	o25	if j < w then	false	right 0
+4896	o25	if x < y then	true	right 0
+4896	o25	if x < y then	false	right 139
+4903	o28	if bget s 8 == 0 then	true	never
+4903	o28	if bget s 8 == 0 then	false	never
+4916	o44	if j < w then	false	right 19
+4916	o44	if bget v (a + j) == bget v (m + j) then	true	never
+4923	o26	if bget s 8 == 0 then	false	right 0
+4924	o26	if e == bget f (x + j) then	true	wrong 42
+4924	o26	if o7 s f (x + j) == 0 then	true	never
+4932	o16	if j < w then	false	right 0
+4935	o16	if e < 4 then	true	right 0
+4957	o29	if c == 0 then	true	right 0
+4974	o31	if 1048575 < e then	false	never
+4974	o31	if 1048575 < w then	false	never
+4979	o31	if 1048575 < e then	false	never
+4979	o31	if 1048575 < w then	false	never
+4984	o31	if e == bget s 13 then	true	never
+4985	o31	if 0 < n then	true	never
+4985	o31	if bget s 16 == 10 then	true	never
+4985	o31	if bget s 18 == 1 then	true	never
+4989	o31	if 0 < e then	true	never
+4989	o31	if e < 10 then	true	never
+4992	o31	if n == 0 then	true	never
+4993	o31	if c == 11 then	true	never
+5027	o32	if bget s 8 == 1 then	false	right 0
+5030	o32	if y < p then	false	never
+5031	o32	if k == 1 then	true	never
+5034	o32	if bget s1 8 == 0 then	true	never
+5034	o32	if bget s1 8 == 0 then	false	never
+5042	o32	if bget s 8 == 0 then	true	right 6
+5054	o32	if bget s1 8 == 0 then	true	right 6
+5054	o32	if bget s1 8 == 0 then	false	right 6
+5054	o32	if b == m then	true	right 19
+5055	o32	if o44 16777216 v1 u m 0 (m - u) == 1 then	true	never
+5073	o33	if j < 1073741824 then	true	never
+5085	o33	if g == 6 then	false	right 0
+5093	o33	if o1 s1 3 == 5 then	false	right 19
+5106	o33	if p == 5 then	false	right 0
+5122	o34	if bget s 1 == 1 then	false	right 5
+5135	o35	if bget s2 1 == 1 then	false	right 5
+5142	o36	if bget s1 1 == 1 then	false	never
+5151	o37	if e == 3 then	true	right 0
+5156	o40	if bsize b < k then	true	right 0
+5163	o42	if j < n then	true	right 0
+5171	o46	if q < p then	true	right 5
+5185	o38	if 1048575 < p then	false	never
+5185	o38	if 1048575 < n then	false	never
+5185	o38	if 1048575 < r then	false	never
+5185	o38	if n < p then	false	never
+5186	o38	if k == 1 then	false	never
+5187	o38	if d < 4096 then	true	never
+5199	o38	if bget s3 1 == 1 then	false	right 5
+5200	o38	if bget x j == 21 then	true	never
+5201	o38	if bget s3 7 == r then	true	never
+5211	o39	if k == 1 then	false	never
+5213	o39	if bget x i == 20 then	true	never
+5234	o41	if bget x 0 == 2 then	true	new 1
+5234	o41	if bsize x < 1099511627776 then	true	never
+5291	g19	if g14 h b == 1 then	true	never
+5295	g20	if g14 p h == 1 then	true	never
+5312	g79	if v < 36028797018963968 then	false	never
+5331	g26	if w == 0 then	false	never
+5337	g27	if c == 0 then	false	right 0
+5342	g28	if c == 0 then	false	right 0
+5423	g43	if w == 0 then	false	never
+5423	g43	if s < 251 then	true	never
+5423	g43	if w < 251 then	true	never
+5428	g71	if bget x (i + 2) == 1 then	true	never
+5472	g57	if bget x (i + 1) == 2 then	true	right 0
+5472	g57	if bget x (i + 2) == 3 then	true	right 0
+5472	g57	if bget x (i + 3) == 1 then	true	right 53
+5472	g57	if bget x (i + 4) == 2 then	true	right 121
+5473	g57	if bget x (i + 6) == 1 then	true	never
+5473	g57	if bget x (i + 7) == 1 then	true	gate_right 900
+5473	g57	if bget x (i + 9) == 3 then	true	never
+5474	g57	if bget x (i + 10) == 1 then	true	never
+5474	g57	if bget x (i + 11) == 2 then	true	never
+5474	g57	if bget x (i + 13) == 1 then	true	never
+5474	g57	if bget x (i + 14) == 1 then	true	never
+5483	g58	if e == 1 then	false	never
+5484	g58	if f == 1 then	false	never
+5494	g36	if c0 == 7 then	false	never
+5494	g36	if c0 < 12 then	true	never
+5497	g36	if c == 3 then	false	right 0
+5497	g36	if c == 4 then	false	right 0
+5498	g36	if c == 8 then	false	right 0
+5499	g36	if a == 0 then	false	never
+5503	g36	if g57 x i == 1 then	false	never
+5508	g36	if e == 1 then	false	never
+5515	g36	if e == 1 then	false	never
+5524	g36	if e == 1 then	false	never
+5529	g36	if q < 251 then	true	never
+5533	g36	if q < 251 then	true	never
+5541	g36	if c == 9 then	true	never
+5542	g36	if n == 1 then	true	never
+5575	g37	if z < bsize t then	true	never
+5583	g37	if 65535 < q then	false	never
+5603	g37	if bget x i == 21 then	true	never
+5618	g38	if bget x i == 20 then	true	never
+5619	g38	if s < 251 then	true	never
+5621	g38	if q < 251 then	true	never
+5622	g38	if d == bsize t then	true	never
+5623	g38	if v == 1 then	true	never
+5624	g38	if z4 == 0 then	false	never
+5645	g55	if bget r 5 == 1 then	false	never
+5645	g55	if bget r 4 == 1 then	false	never
+5645	g55	if 16777215 < bsize o then	false	never
+5646	g55	if bget r 6 == 0 then	true	right 0
+5649	g56	if bget r 5 == 1 then	false	never
+5650	g56	if bget r 4 == 1 then	false	never
+5651	g56	if 16777215 < bsize o then	false	never
+5653	g56	if w == 0 then	false	never
+5654	g56	if bget r 1 == 0 then	true	never
+5654	g56	if bget r 2 == 1 then	true	never
+5655	g56	if m == 0 then	false	never
+5696	g49	if t == 3 then	false	right 0
+5696	g49	if c == 1 then	true	never
+5697	g49	if t == 4 then	false	right 0
+5697	g49	if c == 1 then	true	never
+5697	g49	if r == 2 then	true	right 0
+5697	g49	if c == a then	true	never
+5698	g49	if t == 5 then	false	right 0
+5698	g49	if r == 2 then	false	right 0
+5698	g49	if c == e then	true	never
+5699	g49	if t == 9 then	false	right 0
+5699	g49	if c == 1 then	true	never
+5700	g49	if t == 10 then	false	right 6
+5700	g49	if c == q then	true	never
+5701	g49	if t < 12 then	true	right 0
+5701	g49	if t == 100 then	true	never
+5703	g49	if z == 1 then	false	never
+5713	g50	if a == q then	true	never
+5713	g50	if bget x i == 21 then	true	never
+5714	g50	if t == 3 then	false	right 0
+5714	g50	if t == 10 then	false	right 6
+5715	g50	if t == 8 then	false	right 0
+5715	g50	if a == u then	true	never
+5715	g50	if t == 11 then	false	right 6
+5716	g50	if z == 1 then	false	never
+5725	g51	if bget s 4 == 0 then	false	right 0
+5729	g51	if i < bsize x then	false	right 0
+5730	g51	if c == 20 then	true	never
+5740	g51	if e < h then	true	never
+5742	g51	if bget s 4 == 1 then	true	never
+5743	g51	if c == 11 then	true	never
+5751	g52	if bget s 1 == 1 then	true	right 0
+5751	g52	if bget s 1 == 1 then	false	never
+5752	g52	if bget s 5 == 1 then	true	right 0
+5760	g53	if bget s1 1 == 1 then	false	never
+5763	g42	if 2147483647 < bsize x then	false	never
+5764	g42	if bget x 0 == 2 then	true	new 1
+5766	g42	if w == 0 then	false	never
+5769	g42	if bget r1 4 == 1 then	false	never
+5769	g42	if 16777215 < bsize o then	false	never
+5769	g42	if 262143 < bsize o then	false	never
+5792	u12	if t == 11 then	true	never
+5795	u15	if i == 0 then	false	never
+5798	u34	if bget x q == 3 then	true	never
+5804	u77	if t == 1 then	false	new 31119
+5806	u77	if t == 3 then	false	new 31119
+5807	u77	if t == 4 then	false	right 0
+5809	u77	if t == 6 then	false	right 0
+5811	u77	if t == 9 then	true	right 6
+5811	u77	if t == 9 then	false	right 0
+5812	u77	if t == 10 then	false	right 6
+5813	u77	if t == 11 then	true	never
+5813	u77	if t == 11 then	false	right 6
+5817	u97	if bget x i == 9 then	false	right 10
+5817	u97	if bget x (i + 1) == 5 then	false	never
+5822	u95	if k == 0 then	true	right 0
+5823	u95	if bget x i == 4 then	false	right 9
+5823	u95	if q == 0 then	false	never
+5824	u95	if bget x i == 5 then	false	never
+5824	u95	if q == 0 then	true	never
+5824	u95	if q == 0 then	false	never
+5825	u95	if bget x i == 6 then	false	right 0
+5826	u95	if u97 x i == 1 then	false	never
+5827	u95	if q == 0 then	false	never
+5830	u116	if bget x i == 9 then	true	never
+5830	u116	if bget x i == 9 then	false	never
+5831	u116	if 5 < bget x (i + 1) then	true	never
+5831	u116	if 5 < bget x (i + 1) then	false	never
+5832	u116	if bget x (i + 1) < 10 then	true	never
+5832	u116	if bget x (i + 1) < 10 then	false	never
+5833	u116	if bget x (i + 2) == 2 then	true	never
+5833	u116	if bget x (i + 2) == 2 then	false	never
+5833	u116	if bget x (i + 3) == s then	true	never
+5833	u116	if bget x (i + 3) == s then	false	never
+5841	u115	if k == 0 then	true	never
+5841	u115	if k == 0 then	false	never
+5842	u115	if u116 x i s == 1 then	true	never
+5842	u115	if u116 x i s == 1 then	false	never
+5846	u117	if u95 16777216 x (i + 3) 1 == 0 then	true	never
+5847	u117	if u97 x (i + 3) == 1 then	true	never
+5847	u117	if u97 x (i + 3) == 1 then	false	never
+5849	u117	if q == 0 then	true	never
+5849	u117	if q == 0 then	false	never
+5855	u96	if k == 0 then	true	new 31119
+5856	u96	if bget x i == 5 then	false	right 0
+5857	u96	if u117 x i == 1 then	true	never
+5862	u121	if u34 x i == 1 then	false	never
+5863	u121	if bget x (i + 2) == 1 then	true	right 39
+5863	u121	if bget x (i + 2) == 1 then	false	gate_right 2242
+5864	u121	if q == 0 then	true	right 39
+5864	u121	if q == 0 then	false	never
+5864	u121	if bget x q == 1 then	true	gate_right 2242
+5865	u121	if bget x i == 4 then	false	gate_right 2355
+5867	u121	if q == 0 then	true	gate_right 2355
+5867	u121	if q == 0 then	false	never
+5868	u121	if bget x q == 1 then	true	gate_right 2363
+5868	u121	if bget x q == 1 then	false	gate_right 2355
+5869	u121	if r == 0 then	true	gate_right 2363
+5869	u121	if r == 0 then	false	never
+5869	u121	if bget x r == 1 then	true	gate_right 2363
+5869	u121	if bget x r == 1 then	false	gate_right 2385
+5883	u123	if q == 0 then	false	never
+5889	u128	if i < bsize x then	true	never
+5891	u128	if e == 0 then	false	never
+5895	u124	if bget x i == 5 then	true	right 0
+5897	u124	if bget x (i + 5) == 1 then	true	right 5
+5914	u126	if e == 0 then	false	never
+5949	k8	if g == 11 then	true	never
+5966	k9	if v < 3 then	false	wrong 172
+5971	k10	if bsize t < 1099511627776 then	true	never
+5998	k12	if bget x e == 21 then	true	never
+5998	k12	if u96 16777216 x (i + 6) 1 == 1 then	true	never
+6003	u11	if bget x 0 == 2 then	true	new 1
+6003	u11	if bsize x < 8388608 then	true	never
