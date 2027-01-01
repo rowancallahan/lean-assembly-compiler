@@ -276,3 +276,36 @@ theorem sort_correct : ∀ args fs inp, Fine args fs inp → fs.length = 0 →
 example : spec [[45, 99]] [] ("apple\nbanana\n".toUTF8.toList) = (0, [], []) := by decide +kernel
 example : spec [[45, 99]] [] ("banana\napple\n".toUTF8.toList) = (1, [], "sort: disorder at line 2\n".toUTF8.toList) := by decide +kernel
 example : spec [[45, 122]] [] ("x\n".toUTF8.toList) = (2, [], []) := by decide +kernel
+/-- the real `mergeSort`, without unfolding it: a sorted permutation is unique (`SortedAs.eq`,
+`Sort.lean:662`) -/
+theorem sort_example_ms :
+    (lines "b\na\nc\n".toUTF8.toList).mergeSort
+        (lineOrder ⟨optsOf [(98, [])], keysOf (optsOf [(98, [])]) [(98, [])], lastT none [(98, [])]⟩) =
+      ["a".toUTF8.toList, "b".toUTF8.toList, "c".toUTF8.toList] :=
+  (SortedAs.eq (c := ⟨optsOf [(98, [])], keysOf (optsOf [(98, [])]) [(98, [])], lastT none [(98, [])]⟩)
+    (S := ["a".toUTF8.toList, "b".toUTF8.toList, "c".toUTF8.toList])
+    (l := lines "b\na\nc\n".toUTF8.toList)
+    ⟨by decide +kernel, by decide +kernel⟩).symm
+example : spec [[45, 98]] [] ("b\na\nc\n".toUTF8.toList) = (0, "a\nb\nc\n".toUTF8.toList, []) := by
+  unfold spec
+  rw [show only (options [114, 117, 98, 100, 102, 105, 110, 109, 99, 67] [107, 116] [] [[45, 98]]) =
+      some [(98, [])] from by decide +kernel]
+  simp only [sort_example_ms]
+  rw [if_neg (show ¬ has 117 [(98, [])] = true from by decide)]
+  decide +kernel
+/-- same idea with `-n` (numeric order): `SortedAs.eq` again, no unfolding of `mergeSort` -/
+theorem sort_example_ms_n :
+    (lines "10\n2\n1\n".toUTF8.toList).mergeSort
+        (lineOrder ⟨optsOf [(110, [])], keysOf (optsOf [(110, [])]) [(110, [])], lastT none [(110, [])]⟩) =
+      ["1".toUTF8.toList, "2".toUTF8.toList, "10".toUTF8.toList] :=
+  (SortedAs.eq (c := ⟨optsOf [(110, [])], keysOf (optsOf [(110, [])]) [(110, [])], lastT none [(110, [])]⟩)
+    (S := ["1".toUTF8.toList, "2".toUTF8.toList, "10".toUTF8.toList])
+    (l := lines "10\n2\n1\n".toUTF8.toList)
+    ⟨by decide +kernel, by decide +kernel⟩).symm
+example : spec [[45, 110]] [] ("10\n2\n1\n".toUTF8.toList) = (0, "1\n2\n10\n".toUTF8.toList, []) := by
+  unfold spec
+  rw [show only (options [114, 117, 98, 100, 102, 105, 110, 109, 99, 67] [107, 116] [] [[45, 110]]) =
+      some [(110, [])] from by decide +kernel]
+  simp only [sort_example_ms_n]
+  rw [if_neg (show ¬ has 117 [(110, [])] = true from by decide)]
+  decide +kernel
