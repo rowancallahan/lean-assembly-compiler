@@ -35,6 +35,7 @@ def session(k, program, dump):
         tmux(s, "new-session", "-d", "-x", str(cols), "-y", str(rows), f"sleep 0.4; cd {t} && LC_ALL=C TERM=screen {D}/busybox {program} f; sleep 100")
         try:
             tmux(s, "pipe-pane", "-o", f"cat >> {raw}"); settle(raw); typed = []
+            if program == "vi": tmux(s, "send-keys", "-l", "yy")      # busybox 1.36.1: `P` with nothing yanked, then `.`, never ends
             for step in range(R.randrange(5, 40)):
                 key = R.choice(KEYS if program == "vi" else LESS); typed.append(key)
                 for piece in re.split(r"([\x00-\x1f])", key):

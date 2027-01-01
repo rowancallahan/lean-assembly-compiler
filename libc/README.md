@@ -35,6 +35,6 @@ musl 1.2.6 with Alpine's patches (aports `ee525bf`), then `musl.patch` (MIT, as 
 
 ## `term/`: the terminal in the library (for `vi`; not yet used in the box)
 `term.c` turns what busybox `vi` and `less` write into a grid of letters. `term/build.sh DIR; term/test.py DIR`: under tmux on Linux, the grid is what tmux shows (scripted and random keys, sessions of seed 1).
-Known: with seed 4, 48 sessions, in session 34 `vi` writes more than 13 MB and does not stop (`3dd` after `?line 3`: the file grows to thousands of lines); the test fails there. Cause not looked for.
+A bug of busybox 1.36.1 `vi`: `p` or `P` with nothing yanked goes on recording for `.`, so a later `.` repeats itself without end (keys `P .`; seen in `vi.c` and run). The test yanks a line first. Seeds 1 to 5, 48 sessions each, pass.
 Not compared yet: the saved file (keys and saving do not go through the library until `vi` runs in the box).
 `table.c` keeps `termios` for the screen (1 and 2); it changes nothing yet. Standard input is not a terminal.
