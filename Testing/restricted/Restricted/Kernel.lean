@@ -38,6 +38,8 @@ structure Returns (s s' : St) : Prop where
   csr : ∀ r, r ∉ Proven.xregs → r ≠ .PC → r ≠ .nextPC → r ≠ .minstret →
     r ≠ .minstret_increment →
     s'.regs.get? r = s.regs.get? r
+  /-- no register goes away -/
+  there : ∀ r, s.regs.contains r = true → s'.regs.contains r = true
 
 /- The three contracts of the drivers. ASSUMED. -/
 
@@ -49,6 +51,7 @@ structure InitDoes (I : Image) (blocks : UInt64) (x y : Mc) : Prop where
   csr : ∀ r, r ∉ Proven.xregs → r ≠ .PC → r ≠ .nextPC → r ≠ .minstret →
     r ≠ .minstret_increment →
     y.s.regs.get? r = x.s.regs.get? r
+  there : ∀ r, x.s.regs.contains r = true → y.s.regs.contains r = true
   blocks : (reg y.s 27).toNat = blocks.toNat
   mem : SameOutside x.s y.s [(I.queue.toNat, I.queueEnd.toNat)]
   rest : y.disk = x.disk ∧ y.out = x.out ∧ y.round = x.round

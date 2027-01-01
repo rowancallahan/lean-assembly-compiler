@@ -267,4 +267,211 @@ theorem start_init {v blocks u program} {x : Mc} (b : Boot image u program x) :
   · rw [a11.mem, a10.mem, a9.mem, a8.mem, a7.mem, a6.mem, a5.mem, a4.mem, a3.mem, a2.mem, a1.mem]
   · exact (a11.x 1).trans (set_same _ _ _ (by decide))
 
+theorem free_next {s : St} (own : Own s) (pc a : BitVec 64) (w : Nat)
+    (acc : MemoryAccessType mem_payload) (hw : w < 2 ^ 64) : PmpFree (next s pc) a w acc := by
+  have keeps : ∀ q : Register, q ≠ .minstret_increment → q ≠ .nextPC →
+      (next s pc).regs.get? q = s.regs.get? q := fun q h1 h2 => by
+    unfold next
+    rw [show ∀ (r : Proven.Regs), (r.insert .nextPC (BitVec.addInt pc 4)).get? q = r.get? q from
+      fun r => get_put r _ _ _ (fun e => h2 e.symm)]
+    exact get_put _ _ _ _ (fun e => h1 e.symm)
+  intro t hc ha
+  exact own.free a w acc hw t (hc.trans (keeps _ (by decide) (by decide)))
+    (ha.trans (keeps _ (by decide) (by decide)))
+
+/-- after a driver's call the kernel's state is in order again -/
+theorem own_after {s t : St} (own : Own s) (csr : ∀ r, r ∉ Proven.xregs → r ≠ .PC → r ≠ .nextPC →
+      r ≠ .minstret → r ≠ .minstret_increment → t.regs.get? r = s.regs.get? r)
+    (there : ∀ r, s.regs.contains r = true → t.regs.contains r = true) : Own t := by
+  obtain ⟨m, h⟩ := own.mach
+  have f := fun q (a : q ∉ Proven.xregs ∧ q ≠ .PC ∧ q ≠ .nextPC ∧ q ≠ .minstret ∧
+      q ≠ .minstret_increment) => csr q a.1 a.2.1 a.2.2.1 a.2.2.2.1 a.2.2.2.2
+  have has : ∀ q : Register, (∃ v, s.regs.get? q = some v) → ∃ v, t.regs.get? q = some v := by
+    intro q ⟨v, e⟩
+    have c : s.regs.contains q = true := by
+      rw [Std.ExtDHashMap.contains_eq_isSome_get?, e]; rfl
+    have := there q c
+    rw [Std.ExtDHashMap.contains_eq_isSome_get?] at this
+    exact Option.isSome_iff_exists.1 this
+  refine ⟨⟨m, ?_⟩, ?_, has _ own.pa, has _ own.npc⟩
+  · exact
+      { priv := (f .cur_privilege (by decide)).trans h.priv
+        hart := (f .hart_state (by decide)).trans h.hart
+        misa := (f .misa (by decide)).trans h.misa
+        mstatus := (f .mstatus (by decide)).trans h.mstatus
+        mie0 := h.mie0, mprv := h.mprv, sxl := h.sxl
+        mcountinhibit := (f .mcountinhibit (by decide)).trans h.mcountinhibit
+        minstretcfg := (f .minstretcfg (by decide)).trans h.minstretcfg
+        minstret := has _ h.minstret
+        mideleg := has _ h.mideleg
+        mip := has _ h.mip
+        mie := has _ h.mie
+        sig_meip := has _ h.sig_meip
+        sig_seip := has _ h.sig_seip
+        elp := (f .elp (by decide)).trans h.elp
+        mseccfg := (f .mseccfg (by decide)).trans h.mseccfg
+        htif := (f .htif_tohost_base (by decide)).trans h.htif
+        pma := (f .pma_regions (by decide)).trans h.pma
+        xs := fun r hr => there r (h.xs r hr) }
+  · obtain ⟨c, hc, z⟩ := own.off
+    exact ⟨c, (f .pmpcfg_n (by decide)).trans hc, z⟩
+
+/-- the state at the top of the loop, as the start code leaves it -/
+structure AtRun (s0 s : St) : Prop where
+  own : Own s
+  here : atM s image.run
+  p : xval s.regs 8 = at_P
+  mtvec : s.regs.get? .mtvec = some at_panic
+  mem : ∀ a, ¬ (at_queue.toNat ≤ a ∧ a < at_queueEnd.toNat) → ¬ (0x80100010 ≤ a ∧ a < 0x80100018) →
+    s.mem[a]? = s0.mem[a]?
+  frame : ∀ r, r ∉ Proven.xregs → r ≠ .PC → r ≠ .nextPC → r ≠ .minstret → r ≠ .minstret_increment →
+    r ≠ .mtvec → s.regs.get? r = s0.regs.get? r
+
+/-- the number of blocks is where `decide` reads it -/
+def Blocks (blocks : UInt64) (s : St) : Prop := Word s.mem 0x80100010 (BitVec.ofNat 64 blocks.toNat)
+
+theorem start_run {v : Driver} {blocks : UInt64} {u program} {x : Mc} (b : Boot image u program x) :
+    Until image v blocks (fun c => c.disk = x.disk ∧ ¬ atM c.s image.panic)
+      (fun c => (AtRun x.s c.s ∧ Blocks blocks c.s) ∧ c.disk = x.disk ∧ c.out = x.out ∧
+        c.round = x.round) x := by
+  refine (start_init b).then_ fun c s0 hc => ?_
+  obtain ⟨at_, dk, ou, rn⟩ := hc
+  have nat_ : ∀ d, d ≠ image.blkInit → ¬ atM c.s d := fun d ne h =>
+    ne (Option.some.inj (h.1.symm.trans at_.here.1))
+  refine .step c s0 fun y h => ?_
+  cases h with
+  | cpu s' _ nd => exact absurd at_.here (nd _ (by simp))
+  | io _ h' _ => exact absurd h' (nat_ _ (by decide +kernel))
+  | put _ h' _ => exact absurd h' (nat_ _ (by decide +kernel))
+  | init _ _ d =>
+    obtain ⟨dk', ou', rn'⟩ := d.rest
+    have own := own_after at_.own d.csr d.there
+    have h11 : y.s.regs.get? .PC = some (ip 11) := d.back.trans (by
+      show some (xval c.s.regs 1) = _
+      rw [at_.ra])
+    have above : ∀ a, a < 0x80100000 → y.s.mem[a]? = c.s.mem[a]? := fun a ha =>
+      d.mem a (fun r hr => by
+        simp only [List.mem_singleton] at hr
+        subst hr
+        exact .inl (Nat.lt_of_lt_of_le ha (by decide +kernel)))
+    have low : ∀ p ∈ image.code, p.1 < 0x80100000 := fun p hp => by
+      obtain ⟨k, hk, e⟩ := List.mem_mapIdx.1 hp
+      have := text_small
+      subst e; show 0x80000000 + k < _; omega
+    have l11 : Loaded y.s := fun p hp => by
+      rw [above _ (low p hp), at_.mem]; exact b.code p hp
+    have safe : ∀ (s : St) (k : Nat), s.regs.get? .PC = some (ip k) → ip k ≠ image.panic →
+        (fun c : Mc => c.disk = x.disk ∧ ¬ atM c.s image.panic) { y with s := s } :=
+      fun s k h ne => ⟨dk'.trans dk, fun q => ne (Option.some.inj (h.symm.trans q.1))⟩
+    have count : (xval y.s.regs 27).toNat = blocks.toNat := d.blocks
+    -- 11, 12: la t0, blocks
+    obtain ⟨s12, st12, a12⟩ := step_reg own
+      (atk own l11 11 h11 0x00100297#32 (by decide +kernel) _ dec_00100297 rfl (by decide))
+      5 0x8010002c#64 (fun u m h e => by
+        have hpc : u.regs.get? .PC = some (ip 11) := by rw [e, next_pc]; exact h11
+        have := exec_auipc h 256#20 5#5 (ip 11) hpc
+        have v : ip 11 + sign_extend (m := 64) ((256#20 : BitVec 20) ++ (0#12 : BitVec 12)) =
+            0x8010002c#64 := by decide +kernel
+        rw [v] at this; exact this)
+    refine adv own h11 st12 (by decide +kernel) (safe y.s 11 h11 (by decide +kernel)) ?_
+    have h12 : s12.regs.get? .PC = some (ip 12) := a12.pc.trans (by rw [pc_plus 11 (by decide)])
+    have l12 : Loaded s12 := fun p hp => by rw [a12.mem]; exact l11 p hp
+    have r12 : xval s12.regs 5 = 0x8010002c#64 := (a12.x 5).trans (set_same _ _ _ (by decide))
+    obtain ⟨s13, st13, a13⟩ := step_reg a12.own
+      (atk a12.own l12 12 h12 0xfe428293#32 (by decide +kernel) _ dec_fe428293 rfl (by decide))
+      5 0x80100010#64 (fun u m h e => by
+        have w : xval u.regs (5#5 : BitVec 5).toFin + sign_extend (m := 64) (4068#12) =
+            0x80100010#64 := by
+          show xval u.regs 5 + _ = _
+          rw [e, next_x, r12]; decide +kernel
+        have := exec_addi h 4068#12 5#5 5#5
+        rw [w] at this; exact this)
+    refine adv a12.own h12 st13 (by decide +kernel) (safe _ 12 h12 (by decide +kernel)) ?_
+    have h13 : s13.regs.get? .PC = some (ip 13) := a13.pc.trans (by rw [pc_plus 12 (by decide)])
+    have l13 : Loaded s13 := fun p hp => by rw [a13.mem]; exact l12 p hp
+    have r13 : xval s13.regs 5 = 0x80100010#64 := (a13.x 5).trans (set_same _ _ _ (by decide))
+    have n13 : xval s13.regs 27 = xval y.s.regs 27 :=
+      (a13.x 27).trans ((set_other _ _ _ _ (by decide)).trans
+        ((a12.x 27).trans (set_other _ _ _ _ (by decide))))
+    -- 13: sd s11, 0(t0)
+    obtain ⟨s14, st14, a14⟩ := step_mem a13.own
+      (atk a13.own l13 13 h13 0x01b2b023#32 (by decide +kernel) _ dec_01b2b023 rfl (by decide))
+      (put8 s13.mem 0x80100010 (xval y.s.regs 27)) (fun u m h e => by
+        have pmp : PmpFree u 0x80100010#64 8 (.Store .Data) := by
+          rw [e]; exact free_next a13.own _ _ _ _ (by decide)
+        have adr : xval u.regs (5#5 : BitVec 5).toFin + (0#12 : BitVec 12).signExtend 64 =
+            0x80100010#64 := by
+          show xval u.regs 5 + _ = _
+          rw [e, next_x, r13]; decide +kernel
+        have := exec_sd h 0#12 27#5 5#5 0x80100010#64 adr
+          ⟨by decide, by decide, by decide, pmp⟩
+        have v : xval u.regs (27#5 : BitVec 5).toFin = xval y.s.regs 27 := by
+          show xval u.regs 27 = _
+          rw [e, next_x, n13]
+        have um : u.mem = s13.mem := by rw [e]; rfl
+        rw [v, um] at this
+        unfold put8
+        simpa using this)
+    refine adv a13.own h13 st14 (by decide +kernel) (safe _ 13 h13 (by decide +kernel)) ?_
+    have h14 : s14.regs.get? .PC = some (ip 14) := a14.pc.trans (by rw [pc_plus 13 (by decide)])
+    have far : ∀ a, ¬ (0x80100010 ≤ a ∧ a < 0x80100018) → s14.mem[a]? = s13.mem[a]? := fun a ha => by
+      rw [a14.mem, get_put8, if_neg ha]
+    have l14 : Loaded s14 := fun p hp => by
+      have := low p hp
+      rw [far _ (by omega)]; exact l13 p hp
+    -- 14, 15: la s0, P
+    obtain ⟨s15, st15, a15⟩ := step_reg a14.own
+      (atk a14.own l14 14 h14 0x00100417#32 (by decide +kernel) _ dec_00100417 rfl (by decide))
+      8 0x80100038#64 (fun u m h e => by
+        have hpc : u.regs.get? .PC = some (ip 14) := by rw [e, next_pc]; exact h14
+        have := exec_auipc h 256#20 8#5 (ip 14) hpc
+        have v : ip 14 + sign_extend (m := 64) ((256#20 : BitVec 20) ++ (0#12 : BitVec 12)) =
+            0x80100038#64 := by decide +kernel
+        rw [v] at this; exact this)
+    refine adv a14.own h14 st15 (by decide +kernel) (safe _ 14 h14 (by decide +kernel)) ?_
+    have h15 : s15.regs.get? .PC = some (ip 15) := a15.pc.trans (by rw [pc_plus 14 (by decide)])
+    have l15 : Loaded s15 := fun p hp => by rw [a15.mem]; exact l14 p hp
+    have r15 : xval s15.regs 8 = 0x80100038#64 := (a15.x 8).trans (set_same _ _ _ (by decide))
+    obtain ⟨s16, st16, a16⟩ := step_reg a15.own
+      (atk a15.own l15 15 h15 0xff040413#32 (by decide +kernel) _ dec_ff040413 rfl (by decide))
+      8 at_P (fun u m h e => by
+        have w : xval u.regs (8#5 : BitVec 5).toFin + sign_extend (m := 64) (4080#12) = at_P := by
+          show xval u.regs 8 + _ = _
+          rw [e, next_x, r15]; decide +kernel
+        have := exec_addi h 4080#12 8#5 8#5
+        rw [w] at this; exact this)
+    refine adv a15.own h15 st16 (by decide +kernel) (safe _ 15 h15 (by decide +kernel)) ?_
+    have h16 : s16.regs.get? .PC = some (ip 16) := a16.pc.trans (by rw [pc_plus 15 (by decide)])
+    have priv : s16.regs.get? .cur_privilege = some .Machine := by
+      obtain ⟨m, h⟩ := a16.own.mach; exact h.priv
+    have frame : ∀ r, r ∉ Proven.xregs → r ≠ .PC → r ≠ .nextPC → r ≠ .minstret →
+        r ≠ .minstret_increment → s16.regs.get? r = y.s.regs.get? r := fun q c1 c2 c3 c4 c5 =>
+      (a16.frame q c1 c2 c3 c4 c5 c2).trans ((a15.frame q c1 c2 c3 c4 c5 c2).trans
+        ((a14.frame q c1 c2 c3 c4 c5 c2).trans ((a13.frame q c1 c2 c3 c4 c5 c2).trans
+          (a12.frame q c1 c2 c3 c4 c5 c2))))
+    have mem16 : s16.mem = s14.mem := a16.mem.trans a15.mem
+    refine .here _ (safe _ 16 h16 (by decide +kernel)) ⟨⟨⟨a16.own, ⟨h16, priv⟩, ?_, ?_, ?_, ?_⟩,
+      ?_⟩, dk'.trans dk, ou'.trans ou, rn'.trans rn⟩
+    · exact (a16.x 8).trans (set_same _ _ _ (by decide))
+    · exact (frame _ (by decide) (by decide) (by decide) (by decide) (by decide)).trans
+        ((d.csr _ (by decide) (by decide) (by decide) (by decide) (by decide)).trans at_.mtvec)
+    · intro a q w
+      show s16.mem[a]? = _
+      rw [mem16, far a w, a13.mem, a12.mem, d.mem a (fun r hr => by
+        simp only [List.mem_singleton] at hr
+        subst hr
+        show a < at_queue.toNat ∨ at_queueEnd.toNat ≤ a
+        omega), at_.mem]
+    · intro r c1 c2 c3 c4 c5 c6
+      exact (frame r c1 c2 c3 c4 c5).trans ((d.csr r c1 c2 c3 c4 c5).trans
+        (at_.frame r c1 c2 c3 c4 c5 c6))
+    · intro i hi
+      show s16.mem[0x80100010 + i]? = _
+      rw [mem16, a14.mem, get_put8, if_pos (by omega)]
+      have e : xval y.s.regs 27 = BitVec.ofNat 64 blocks.toNat := by
+        apply BitVec.eq_of_toNat_eq
+        rw [BitVec.toNat_ofNat, count]
+        exact (Nat.mod_eq_of_lt blocks.toNat_lt).symm
+      rw [e, Nat.add_sub_cancel_left]
+
 end Restricted.Kernel
