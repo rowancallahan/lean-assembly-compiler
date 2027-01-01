@@ -482,6 +482,52 @@ void lb_table_init(const struct table_setup *s) {
   opens[0].n = (struct node){ S.in, 0, S.in_size, 0, 98 }; if (!S.in) { must(!S.in_size); if (S.nread) opens[0].n.ino = 97; }      /* the text of /r0: its length is not known */
 }
 
+/* ---- waiting: files never keep anybody waiting; a pipe, a socket and the keyboard may */
+struct waited { int fd; short events, revents; };
+static long poll_now(struct waited *f, long n) {
+  long ready = 0;
+  for (long i = 0; i < n; i++) {
+    f[i].revents = 0; if (f[i].fd < 0) continue;
+    struct open *o = get(f[i].fd);
+    if (!o) f[i].revents = 0x20;                                                                /* POLLNVAL */
+    else { f[i].revents = f[i].events & 5;                                                       /* POLLIN, POLLOUT */
+      if (o->kind == KEYS && pending < 0) f[i].revents &= ~1;
+      if (o->kind == SOCKET) f[i].revents = S.net(7, o->at, f[i].events, 0, 0, 0, 0);
+      if (o->kind == PIPE_OUT && pipes[o->at].taken == pipes[o->at].put) { f[i].revents &= ~1; if (!ends(o->at, PIPE_IN)) f[i].revents |= 0x10; }      /* POLLHUP */ }
+    if (f[i].revents) ready++;
+  }
+  return ready;
+}
+static long do_poll(struct waited *f, long n, long ms, long number) {      /* ms < 0: for ever */
+  for (;;) {
+    long ready = poll_now(f, n); if (ready || !ms) return ready;
+    long nsock = 0; int keys = 0; struct waited *first = 0; struct open *sock = 0;
+    for (long i = 0; i < n; i++) { struct open *o = f[i].fd < 0 ? 0 : get(f[i].fd); if (!o) continue;
+      if (o->kind == SOCKET) { if (!nsock++) { first = &f[i]; sock = o; } }
+      if (o->kind == KEYS && (f[i].events & 1)) keys = 1; }
+    if (!nsock && !keys) { if (ms < 0 && n) { say("table: waiting for what only this program could bring, call ", number); return -EAGAIN; } return 0; }
+    long slice = (nsock > 1 || (nsock && keys)) && (ms < 0 || ms > 50) ? 50 : ms;      /* more than one thing: in turns of 50 ms */
+    if (nsock) { S.net(7, sock->at, first->events, slice, 0, 0, 0); if (keys && pending < 0) pending = S.key(0); }
+    else pending = S.key(slice);
+    if (ms >= 0) { ms -= slice; if (ms <= 0) return poll_now(f, n); }
+  }
+}
+static long do_select(long n, u64 *in, u64 *out, u64 *other, long ms) {
+  struct waited f[NFD]; long k = 0; if (n < 0) return -EINVAL;
+  for (long d = 0; d < n; d++) {
+    int r = in && in[d / 64] >> d % 64 & 1, w = out && out[d / 64] >> d % 64 & 1, x = other && other[d / 64] >> d % 64 & 1; if (!r && !w && !x) continue;
+    if (d >= NFD || !get(d)) return -EBADF;
+    f[k++] = (struct waited){ d, (r ? 1 : 0) | (w ? 4 : 0), 0 };
+  }
+  long r = do_poll(f, k, ms, 23); if (r < 0) return r;
+  for (long i = 0; i < (n + 63) / 64; i++) { if (in) in[i] = 0; if (out) out[i] = 0; if (other) other[i] = 0; }
+  long bits = 0;
+  for (long i = 0; i < k; i++) { long d = f[i].fd; u64 bit = 1ull << d % 64;
+    if ((f[i].events & 1) && (f[i].revents & 0x19)) { in[d / 64] |= bit; bits++; }
+    if ((f[i].events & 4) && (f[i].revents & 0x0c)) { out[d / 64] |= bit; bits++; } }
+  return bits;
+}
+
 long lb_answer(long number, long a, long b, long c, long d, long e, long f) {
   switch (S.net ? number : -1) {      /* with a network: sockets, a clock that counts the waits, the alarm */
   case 41: {                                                                                    /* socket */
@@ -588,30 +634,10 @@ long lb_answer(long number, long a, long b, long c, long d, long e, long f) {
   case 74: case 75: case 90: case 91: case 280: if (!S.mem) { say("table: unknown call ", number); return -ENOSYS; } return 0;      /* fsync, chmod, times: nothing to keep */
                                   /* rename, mkdir, rmdir, unlink, unlinkat */
   case 22: case 293: return do_pipe((int *)a);                                                   /* pipe, pipe2 */
-  case 7: case 271: {                                                                          /* poll, ppoll: files never keep anybody waiting; a pipe may */
-    struct { int fd; short events, revents; } *f = (void *)a; long ready = 0;
-    for (long i = 0; i < b; i++) {
-      struct open *o = f[i].fd < 0 ? 0 : get(f[i].fd); f[i].revents = 0; if (f[i].fd < 0) continue;
-      if (!o) f[i].revents = 0x20;                                                                /* POLLNVAL */
-      else { f[i].revents = f[i].events & 5;                                                       /* POLLIN, POLLOUT */
-        if (o->kind == KEYS && pending < 0) f[i].revents &= ~1;
-        if (o->kind == SOCKET) f[i].revents = S.net(7, o->at, f[i].events, 0, 0, 0, 0);
-        if (o->kind == PIPE_OUT && pipes[o->at].taken == pipes[o->at].put) { f[i].revents &= ~1; if (!ends(o->at, PIPE_IN)) f[i].revents |= 0x10; }      /* POLLHUP */ }
-      if (f[i].revents) ready++;
-    }
-    for (long i = 0; !ready && i < b; i++) {                                                   /* or for a socket */
-      struct open *o = f[i].fd < 0 ? 0 : get(f[i].fd); if (!o || o->kind != SOCKET) continue;
-      const long *t = (const long *)c; long ms = number == 7 ? (int)c : t ? t[0] * 1000 + t[1] / 1000000 : -1;
-      f[i].revents = S.net(7, o->at, f[i].events, ms, 0, 0, 0); if (f[i].revents) ready = 1;
-    }
-    long forever = number == 7 ? (int)c < 0 : !c;
-    for (long i = 0; !ready && i < b; i++) {                                                   /* nothing else is there: wait for the keyboard */
-      struct open *o = f[i].fd < 0 ? 0 : get(f[i].fd); if (!o || o->kind != KEYS || !(f[i].events & 1)) continue;
-      const long *t = (const long *)c; long ms = number == 7 ? (int)c : t ? t[0] * 1000 + t[1] / 1000000 : -1;
-      pending = S.key(ms); if (pending >= 0) { f[i].revents = 1; ready = 1; }
-    }
-    if (!ready && b && forever) { say("table: waiting for what only this program could bring, call ", number); return -EAGAIN; }
-    return ready; }
+  case 7: case 271: {                                                                          /* poll, ppoll */
+    const long *t = (const long *)c; return do_poll((struct waited *)a, b, number == 7 ? (int)c : t ? t[0] * 1000 + t[1] / 1000000 : -1, number); }
+  case 23: {                                                                                   /* select: the same wait, the sets as a list */
+    const long *t = (const long *)e; return do_select(a, (u64 *)b, (u64 *)c, (u64 *)d, t ? t[0] * 1000 + t[1] / 1000 : -1); }
   case 25:                                                                                     /* mremap: refused, a C library then copies */
     if (!d) return (u8 *)a >= S.stack && (u8 *)a < S.stack + S.stack_len ? -ENOMEM : -14;      /* musl's question for the size of its stack: ENOMEM while there is stack, then EFAULT. Always ENOMEM: it asks for ever */
     return -ENOMEM;
