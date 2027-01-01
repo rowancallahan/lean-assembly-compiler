@@ -280,7 +280,7 @@ structure InUser (u : Setup) (d0 : Disk) (c : Mc) : Prop where
   way : ∃ t lo hi, Ran lo hi t c.s ∧ ∀ x w, Ran lo hi t x → StepTo x w →
     w.regs.get? .cur_privilege ≠ some .User →
     ∃ z, Via at_decideEnd.toNat 58 w z ∧ Trapped u z ∧
-      ∀ r, Kept r → z.regs.get? r = w.regs.get? r
+      ∀ r, r ∉ upWrites → z.regs.get? r = w.regs.get? r
   disk : ∀ b, ¬ may u.write b → c.disk b = d0 b
 
 /-- where every path leads safely: the top of the loop, or the program running -/

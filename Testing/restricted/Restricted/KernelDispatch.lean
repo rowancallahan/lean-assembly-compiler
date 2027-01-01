@@ -31,10 +31,18 @@ structure Now where
   N : Nat
 
 /-- a state reached from `z` by instructions of ours has the registers of `z` that we never write -/
-theorem At_.kept {z s k x m} (h : At_ z s k x m) (r : Register) (kr : Kept r) :
+theorem At_.kept {z s k x m} (h : At_ z s k x m) (r : Register) (kr : r ∉ roundWrites) :
     s.regs.get? r = z.regs.get? r :=
-  h.same r kr.not_x (kr.ne .PC (by decide)) (kr.ne .nextPC (by decide)) (kr.ne .minstret (by decide))
-    (kr.ne .minstret_increment (by decide))
+  h.same r (fun e => kr (List.mem_append_left _ e))
+    (fun e => kr (e ▸ by decide)) (fun e => kr (e ▸ by decide)) (fun e => kr (e ▸ by decide))
+    (fun e => kr (e ▸ by decide))
+
+/-- and its `mstatus` is the one the kernel set -/
+theorem At_.status {z s k x m} (h : At_ z s k x m) (b : Base_ z) :
+    s.regs.get? .mstatus = some 0x0000000A00000000#64 := by
+  obtain ⟨a, r, _, am⟩ := b.rep
+  rw [h.same .mstatus (by decide) (by decide) (by decide) (by decide) (by decide),
+    r.1.mach.mstatus, am]
 
 /-- the kernel at work on a request -/
 structure Mid (u : Setup) (d0 : Disk) (z : St) (c : Mc) (k : Nat) (x : Fin 32 → BitVec 64)
@@ -59,8 +67,9 @@ theorem Mid.good {u d0 z c k x m n} (h : Mid u d0 z c k x m n) :
 
 /-- a run that ends: at `stop` or at `killed` -/
 structure Ending (u : Setup) (d0 : Disk) (z0 : St) (c : Mc) (k : Nat) : Prop where
-  /-- the registers that the system never writes are as at `z0` -/
-  kept : ∀ r, Kept r → c.s.regs.get? r = z0.regs.get? r
+  /-- the registers that the round does not write are as at `z0` -/
+  kept : ∀ r, r ∉ roundWrites → c.s.regs.get? r = z0.regs.get? r
+  mstatus : c.s.regs.get? .mstatus = some 0x0000000A00000000#64
   disk : ∀ b, ¬ may u.write b → c.disk b = d0 b
   /-- 117 is `stop`, 119 is `killed` -/
   which : k = 117 ∨ k = 119
@@ -70,8 +79,9 @@ structure Ending (u : Setup) (d0 : Disk) (z0 : St) (c : Mc) (k : Nat) : Prop whe
 or at the end -/
 structure Reached (u : Setup) (d0 : Disk) (z0 : St) (c : Mc) (R : World (List UInt64))
     (N k : Nat) : Prop where
-  /-- the registers that the system never writes are as at `z0` -/
-  kept : ∀ r, Kept r → c.s.regs.get? r = z0.regs.get? r
+  /-- the registers that the round does not write are as at `z0` -/
+  kept : ∀ r, r ∉ roundWrites → c.s.regs.get? r = z0.regs.get? r
+  mstatus : c.s.regs.get? .mstatus = some 0x0000000A00000000#64
   rlen : R.regs.length = 50
   regs : HoldsM c.s.mem 0x80100000 (encode u R.regs)
   wlen : R.memory.length = 65536
@@ -243,7 +253,7 @@ theorem answer {z c x m n} (h : Mid u d0 z c 66 x m n) (fit : Fits image u) {r :
         input := input2, even := even2, wlen := h.wlen, win := win2, ram := ram2, disk := h.disk,
         safe := h.safe, out := h.out, round := h.round }
   refine next _
-    { kept := fun r kr => h5.kept r kr, rlen := len, regs := fun i hi => ?_, wlen := h.wlen, window := fun i hi => ?_, disk := h.disk,
+    { kept := fun r kr => h5.kept r kr, mstatus := h5.status h.base, rlen := len, regs := fun i hi => ?_, wlen := h.wlen, window := fun i hi => ?_, disk := h.disk,
       out := h.out, round := h.round, phase := .inl ⟨rfl, top⟩ }
   · show s5.mem[0x80100000 + i]? = _
     rw [h5.mem]; exact input2 i hi
@@ -1334,14 +1344,14 @@ theorem table {S : Type} {ad : Adapter (List UInt64) S} (ha : ∀ r y, ad.answer
       simp only [actOf, k4, if_neg t1, if_neg t2_, if_neg t3_, if_true, perform]
     rw [e] at next
     exact next _
-      { kept := fun r kr => mid.at_.kept r kr, rlen := mid.plen, regs := fun i hi => by
+      { kept := fun r kr => mid.at_.kept r kr, mstatus := mid.at_.status mid.base, rlen := mid.plen, regs := fun i hi => by
           show t4.mem[_]? = _
           rw [mid.at_.mem]; exact mid.input i hi
         wlen := mid.wlen, window := fun i hi => by
           show t4.mem[_]? = _
           rw [mid.at_.mem]; exact mid.win i hi
         disk := mid.disk, out := mid.out, round := mid.round
-        phase := .inr ⟨rfl, ⟨fun r kr => mid.at_.kept r kr, mid.good, .inl rfl, z, y4, m, mid.at_, mid.code, mid.s0, mid.ram⟩⟩ }
+        phase := .inr ⟨rfl, ⟨fun r kr => mid.at_.kept r kr, mid.at_.status mid.base, mid.good, .inl rfl, z, y4, m, mid.at_, mid.code, mid.s0, mid.ram⟩⟩ }
   · exact absurd (by rw [k4]; rfl) n4
 
 set_option maxHeartbeats 2000000 in
@@ -1613,18 +1623,16 @@ theorem after_trap {S : Type} {ad : Adapter (List UInt64) S} (ha : ∀ r y, ad.a
            obtain ⟨v, e⟩ := r.1.mcounteren
            exact ⟨v, k _ (by decide) _ e⟩
          nextPC := a4.own.npc }, here4⟩, cfg, rfl⟩
-  /- up to here, the registers that we never write are those of the trapped state -/
+  /- up to here, only what the round writes has changed -/
+  have back : ∀ q, q ∉ roundWrites → s4.regs.get? q = z.regs.get? q := fun q kq =>
+    keep4 q (fun e => kq (List.mem_append_left _ e)) (fun e => kq (e ▸ by decide))
+      (fun e => kq (e ▸ by decide)) (fun e => kq (e ▸ by decide)) (fun e => kq (e ▸ by decide))
+      (fun e => kq (e ▸ by decide)) (fun e => kq (e ▸ by decide))
   replace next := fun c' (r : Reached u d0 s4 c' _ c.round _) => next c'
     { r with
-      kept := fun q kq => (r.kept q kq).trans <| keep4 q kq.not_x (kq.ne .PC (by decide))
-        (kq.ne .nextPC (by decide)) (kq.ne .minstret (by decide))
-        (kq.ne .minstret_increment (by decide)) (kq.ne .mtvec (by decide))
-        (kq.ne .mstatus (by decide))
+      kept := fun q kq => (r.kept q kq).trans (back q kq)
       phase := r.phase.imp id fun e => ⟨e.1, { e.2 with
-        kept := fun q kq => (e.2.kept q kq).trans <| keep4 q kq.not_x (kq.ne .PC (by decide))
-          (kq.ne .nextPC (by decide)) (kq.ne .minstret (by decide))
-          (kq.ne .minstret_increment (by decide)) (kq.ne .mtvec (by decide))
-          (kq.ne .mstatus (by decide)) }⟩ }
+        kept := fun q kq => (e.2.kept q kq).trans (back q kq) }⟩ }
   have x4 : ∀ j, xval s4.regs j = Kernel.set (Kernel.set (xval z.regs) 6 (ip 27)) 6 at_panic j :=
     fun j => by
       rw [a4.x, a3.x, h2.x]
@@ -1667,14 +1675,14 @@ theorem after_trap {S : Type} {ad : Adapter (List UInt64) S} (ha : ∀ r y, ad.a
     simp only [if_neg call] at next
     have m6 := mid s6 119 _ h6 s8
     exact next _
-      { kept := fun r kr => h6.kept r kr, rlen := hp, regs := fun i hi => by
+      { kept := fun r kr => h6.kept r kr, mstatus := h6.status base, rlen := hp, regs := fun i hi => by
           show s6.mem[_]? = _
           rw [h6.mem]; exact input i hi
         wlen := wlen, window := fun i hi => by
           show s6.mem[_]? = _
           rw [h6.mem]; exact win i hi
         disk := rfl, out := rfl, round := rfl
-        phase := .inr ⟨rfl, ⟨fun r kr => h6.kept r kr, disk, .inr rfl, s4, _, z.mem, h6, loaded, s8, ram⟩⟩ }
+        phase := .inr ⟨rfl, ⟨fun r kr => h6.kept r kr, h6.status base, disk, .inr rfl, s4, _, z.mem, h6, loaded, s8, ram⟩⟩ }
 
 end
 
