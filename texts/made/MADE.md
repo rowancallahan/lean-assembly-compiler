@@ -25,5 +25,20 @@ Each of the compiler's stages is one theorem by `decide +kernel`, with its resul
 
 About 2 GB of each figure is what Lean has loaded before it starts.
 
+## Where it ends, on 15 GB
+`boxgates` (2148 bytes) fails at the first stage: `l10` is killed above 13.5 GB. The lexer on prefixes of `boxgates.lean`:
+
+| bytes | `l10`: s, GB | `s10`: s, GB |
+|--:|--:|--:|
+| 256 | 2, 2.3 | 2, 2.3 |
+| 512 | 6, 3.2 | 6, 3.2 |
+| 768 | 14, 4.9 | 16, 5.2 |
+| 1024 | 26, 7.1 | 32, 8.1 |
+| 1280 | 40, 9.9 | 58, 12.6 |
+
+Above the 2.1 GB that Lean loads first, both grow with the square of the length. By that (an extrapolation, not measured): `boxgates` needs about 25-30 GB, `boxtables` (3429) 60-80 GB, `fat` (5613) 150-220 GB, `show` (8489) 350-500 GB, `sys` (26727) some TB. So in this form only `words` of the six can be done here.
+
+To go on, the lexer needs what the parser has: a copy over a tree, proved equal. Then `o41` and the others have to be measured again; for texts over 1 KB nothing is known about them.
+
 ## Not yet
-Not tied into `Use.lean`: `Made.made` and `Texts.programs` are built in different files from the same files on disk. The other five texts: see below.
+`Made.made` is not used in `Use.lean`: it and `Texts.programs` are built in different files, from the same files on disk.
