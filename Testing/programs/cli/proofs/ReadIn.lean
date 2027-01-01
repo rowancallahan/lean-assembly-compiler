@@ -24,7 +24,8 @@ variable {h : Buf} (hl : h.length = 2000000)
 include hl
 theorem fuel_eq : 2000000 = len' (bytesOf h) := by rw [len', bytesOf, List.length_map, hl]
 theorem timesIn_eq (k i e : UInt64) : timesIn h k i e = times (bytesOf h) k i e := by simp only [timesIn, times, timesEndIn, timesEnd, low8_eq, digitsIn_eq, ← fuel_eq hl]
-theorem signIn_eq (k w d s i e : UInt64) : signIn h k w d s i e = sign (bytesOf h) k w d s i e := by simp only [signIn, sign, low8_eq, timesIn_eq hl]
+theorem oneSignIn_eq (k w d s i e : UInt64) : oneSignIn h k w d s i e = oneSign (bytesOf h) k w d s i e := by simp only [oneSignIn, oneSign, low8_eq, timesIn_eq hl]
+theorem signIn_eq (k w d s i e : UInt64) : signIn h k w d s i e = sign (bytesOf h) k w d s i e := by simp only [signIn, sign, low8_eq, oneSignIn_eq hl]
 theorem atomIn_eq (w f t a c to e : UInt64) (b : Buf) : atomIn h w f t a c to e b = atom (bytesOf h) w f t a c to e b := by simp only [atomIn, atom, itemsIn_eq, ← fuel_eq hl]
 theorem readsIn_eq (k w f z e : UInt64) (n : Nat) : ∀ d s p q i b, readsIn n h k w f z d s p q i e b = reads n (bytesOf h) k w f z d s p q i e b := by
   induction n with

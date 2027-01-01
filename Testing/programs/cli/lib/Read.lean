@@ -79,7 +79,7 @@ def times (x : List UInt8) (k i e : UInt64) : Sign :=
     timesEnd x k i e p.c (if q.to == p.to + 1 then 2199023255552 else q.c) q.to 0
   else timesEnd x k i e p.c p.c p.to (if p.to == i then 1 else 0)
 -- k: 0 basic, 1 extended, 2 plain text; w: 1 for the backslashes of sed and awk (`letter`); d: how many ( are open; s: 2 at the start, 1 behind a ^ there
-def sign (x : List UInt8) (k w d s i e : UInt64) : Sign :=
+def oneSign (x : List UInt8) (k w d s i e : UInt64) : Sign :=
   if !(i < e) then { t := if d == 0 then 1 else 0, a := 0, c := 0, to := i } else
   let c : UInt64 := rd x i
   let j : UInt64 := i + 1
@@ -122,6 +122,10 @@ def sign (x : List UInt8) (k w d s i e : UInt64) : Sign :=
   if c == 43 then { t := 6, a := 1, c := 2199023255552, to := j } else
   if c == 63 then { t := 6, a := 0, c := 1, to := j } else
   { t := 7, a := c, c := 0, to := j }
+-- in an extended pattern a `?` behind `*`, `+`, `?` or `{ }` asks for the shortest match; that is refused (t is 0)
+def sign (x : List UInt8) (k w d s i e : UInt64) : Sign :=
+  let g := oneSign x k w d s i e
+  if k == 1 && (g.t == 5 || g.t == 6) && g.to < e && rd x g.to == 63 then { t := 0, a := 0, c := 0, to := 0 } else g
 -- append what the sign t at a, c, to stands for: one character, a set, a place
 def small (a t : UInt64) (b : Buf) : Buf := bpush (bpush (bpush (bpush (bpush b 0) 0) 0) a) t
 def atom (x : List UInt8) (w f t a c to e : UInt64) (b : Buf) : Cur :=

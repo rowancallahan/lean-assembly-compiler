@@ -63,7 +63,8 @@ def pat(k, A, n):  # a pattern of about n characters over the letters A
         if R.random() < .06: return R.choice(["\\<", "\\>", "\\b", "\\B"])
         p = atom(n)
         while R.random() < .3:
-            lo = R.choice([0, 1, 2, 3, 5]); p += R.choice(["*", "*", e + "+", e + "?", e + "{%d" % lo + R.choice(["", ",", ",%d" % (lo + R.randint(0, 3))]) + e + "}", e + "{,2" + e + "}"])
+            lo = R.choice([0, 1, 2, 3, 5]); q = R.choice(["*", "*", e + "+", e + "?", e + "{%d" % lo + R.choice(["", ",", ",%d" % (lo + R.randint(0, 3))]) + e + "}", e + "{,2" + e + "}"])
+            p += "" if k and q == "?" and p[-1:] in "*+?}" else q  # ours refuses the signs for the shortest match, GNU's does not
         return p
     def seq(n): return (R.choice(["^", ""]) if R.random() < .2 else "") + "".join(rep(n // 2) for _ in range(R.randint(1, max(1, min(n, 4))))) + "$" * (R.random() < .1)
     def alt(n): return (e + "|").join(seq(n) if R.random() < .95 else "" for _ in range(R.choice([1, 1, 1, 2, 3])))
@@ -71,7 +72,7 @@ def pat(k, A, n):  # a pattern of about n characters over the letters A
 def soup(k):  # anything, but nothing where GNU is alone; what is refused must be refused by both
     w = "".join(R.choice(["a", "b", "ab", "A", "1", " ", "_", ".", "*", "[", "]", "[a", "[^", "-", "^", "$", "\\(", "\\)", "(", ")", "|", "\\|", "{", "}", "\\{", "\\}", "{1}", "{1,2}", "\\{1,2\\}", "1,", "+", "?", "\\+", "\\?", "[:alpha:]", "[[:digit:]", "[[:foo:]]", ":]", "[.", ".]", "\\", "\\.", "\\*", "\\w", "\\<"]) for _ in range(R.randint(1, 7)))
     if re.search(r"\\[1-9]|[ab]-[\\\]\[^_]", w): return soup(k)  # [a-\]: backwards, but with -i GNU takes it as A-\
-    if k == 1 and re.search(r"(^|[(|^$]|\\[<>bB])[*+?{]", re.sub(r"\\[^<>bB]", "x", w)): return soup(k)
+    if k == 1 and re.search(r"(^|[(|^$]|\\[<>bB])[*+?{]|[*+?}]\?", re.sub(r"\\[^<>bB]", "x", w)): return soup(k)
     return w
 def gtext(A): return "\n".join("".join(R.choices(A, k=R.choice([0, 1, 2, 3, 5, 8, 20]))) for _ in range(R.choice([0, 1, 2, 5, 12]))).encode() + b"\n" * (R.random() < .8)
 # the corners: (kind, pattern, pieces of lines that tell a right reading from a wrong one)
