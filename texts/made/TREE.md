@@ -35,10 +35,15 @@ So: `words` takes about 17 s and 3 GB instead of 85 s and 6.2 GB; **`boxgates` f
 For them `e70` needs a tree copy as the parser has (`gen_sparse.py` on `Nano/Codegen/Gen.lean`; effort not looked at). `e124` grows by about 0.5 GB per 1000 bytes of code: by that (extrapolated) `fat` is at the limit and `show`, `sys` need the translator cut into pieces too.
 
 ## 3. Proposal to SANDBOX: `Programs.made`
-    made : ∀ k < 6, ∃ p, pOf (src k) = some p ∧ LinearK p ∧ (src k).length ≤ 2 ^ 20 ∧ C.e126 [] (serialize p) ≠ [] ∧
-      comp k = ⟨C.e126 [] (serialize p), 1, fun inp => [.alloc (spaceC (src k) inp)]⟩
-and `code/Calls86.lean` uses the restated `C_outcome` in place of `C_outcome_release_x86K`. `sem` stays.
-What it says less: not that `compileNanoX86` gives these bytes, but that the code is nano's generator and translator on the tree of the text. The safety theorems use only what the code does.
+`MadeTree` is in `FromTree.lean`. The change:
+
+| file | today | then |
+|---|---|---|
+| `code/Calls86.lean`, field `made` (through `sand86.py`) | `compileNanoX86 (SrcC.mk (src k)) = some (comp k)` | `X86K.MadeTree (src k) (comp k)`; `import FromTree` |
+| `code/Sand86.lean`, `called` | `C_outcome_release_x86K (src k)` | `X86K.C_outcome_tree (src k)` |
+| the same | `obtain ⟨p, hp⟩ := parsed (hP.made k hk)` | `obtain ⟨p, hp, -⟩ := hP.made k hk` |
+
+Tried in a scratch copy of `OUT/sand86`: `SandCalls.lean` and `Sand86.lean` (41 theorems) check with these edits. **Not tried:** `Loaded86`, `Claims86`, `Press86` and the others that state `made` as a hypothesis of their own. Their statements change the same way. `sem` stays.
 
 ## Choice
 Tree way: `boxgates` now fits, and no tree copy of lexer, parser or ownership stage; but ~200 lines in nano and a changed `made`. Lexer way: `made` stays, but lexer, `o41` and the generator all need tree copies before `boxgates` fits. I would take the tree way.
