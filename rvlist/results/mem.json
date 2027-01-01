@@ -1,0 +1,130 @@
+{
+ "control_amow_ok": [
+  8,
+  0
+ ],
+ "control_lw_ok": [
+  8,
+  0
+ ],
+ "forbidden_amow": [
+  5,
+  2151809024
+ ],
+ "forbidden_amow_below": [
+  5,
+  2151673856
+ ],
+ "forbidden_lrw": [
+  5,
+  2151809024
+ ],
+ "forbidden_lw": [
+  5,
+  2151809024
+ ],
+ "forbidden_lw_below": [
+  5,
+  2151673856
+ ],
+ "forbidden_scw": [
+  8,
+  0
+ ],
+ "forbidden_sw": [
+  7,
+  2151809184
+ ],
+ "misalign_amow+3": [
+  4,
+  2151686147
+ ],
+ "misalign_ld+1": [
+  8,
+  0
+ ],
+ "misalign_ld+2": [
+  8,
+  0
+ ],
+ "misalign_ld+3": [
+  8,
+  0
+ ],
+ "misalign_ld+4": [
+  8,
+  0
+ ],
+ "misalign_ld+5": [
+  8,
+  0
+ ],
+ "misalign_ld+6": [
+  8,
+  0
+ ],
+ "misalign_ld+7": [
+  8,
+  0
+ ],
+ "misalign_lrw+1": [
+  4,
+  2151686145
+ ],
+ "misalign_lw+1": [
+  8,
+  0
+ ],
+ "misalign_lw+2": [
+  8,
+  0
+ ],
+ "misalign_lw+3": [
+  8,
+  0
+ ],
+ "misalign_scw+2": [
+  8,
+  0
+ ],
+ "misalign_sd+1": [
+  8,
+  0
+ ],
+ "misalign_sd+2": [
+  8,
+  0
+ ],
+ "misalign_sd+3": [
+  8,
+  0
+ ],
+ "misalign_sd+4": [
+  8,
+  0
+ ],
+ "misalign_sd+5": [
+  8,
+  0
+ ],
+ "misalign_sd+6": [
+  8,
+  0
+ ],
+ "misalign_sd+7": [
+  8,
+  0
+ ],
+ "misalign_ssw+1": [
+  8,
+  0
+ ],
+ "misalign_ssw+2": [
+  8,
+  0
+ ],
+ "misalign_ssw+3": [
+  8,
+  0
+ ]
+}
