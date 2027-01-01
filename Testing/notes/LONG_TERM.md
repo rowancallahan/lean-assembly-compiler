@@ -34,3 +34,5 @@ Nothing here is being built now unless it says so. More on single points: `OS_ID
     * *Saving.* Into a space of `w:` today; into a file by the proved file commands, or a file manager program with rights for one file.
     The three change what LeanBox promises: the new sentences go to the owner before anything is built.
     **SSH as a client** adds: packets, a card driver behind the IOMMU, a clock, randomness, key files for one program only, waiting for the first of several things. **With a login shell on our side** it adds processes, pipes and the shell itself (branch keep_round1_musl, `libc/NETWORK.md`).
+
+**MUST FIX before shipping:** `MUST_FIX_RANDOMNESS.md` (one source of random numbers today), `MUST_FIX_TYPE_ENCODING.md`, `MUST_FIX_NAT_64BIT.md`.
