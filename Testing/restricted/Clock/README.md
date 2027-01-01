@@ -19,7 +19,8 @@ For `decide` the whole call is done: `Link.nanoDoesClocked` (Link/Clocked.lean; 
 `NanoDoesClocked` in Link/Runs.lean) is `NanoDoes` with `mtime`, `mcycle`, `mip` taking any values
 before any step. It gives an invariant `Inv j` of the states after `j` steps: closed under Safety's
 `clocked`, one next state while `j < k`, the answer of `NanoDoes` at `k` (the three registers aside),
-and `mstatus.MIE = 0` at every state, so no interrupt is taken. Link/ClockedCheck.lean: the premises
+`mstatus.MIE = 0` at every state, so no interrupt is taken, and at each state the word at the pc
+is one of `decide`'s and has `Ready`. Link/ClockedCheck.lean: the premises
 are met, and "`mtime` is still the start's at the end" is false.
 
 NOT proved, for box.S and the kernel words:

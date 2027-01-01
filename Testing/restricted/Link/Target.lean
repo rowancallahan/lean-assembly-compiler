@@ -189,7 +189,9 @@ theorem kstep {K : SimW.LayW} {C : List J} {s0 q : Q} {pc : Nat} {st : CallProbe
     refine ⟨⟨_, here, ?_, ?_⟩, hR.cfg.mach.priv, did_.step, did_.keeps,
       byte'.trans byte.symm, fun a ha => (high' a ha).trans (high_ a ha).symm,
       moves_of q.s t (word j) _ hR.cfg mem_ here (by rw [at_]; omega) (by rw [at_]; omega)
-        (by rw [at_]; omega) bytes acc did_.step⟩
+        (by rw [at_]; omega) bytes acc did_.step,
+      known_of q.s (word j) _ hR.cfg mem_ here (by rw [at_]; omega) (by rw [at_]; omega)
+        (by rw [at_]; omega) bytes acc⟩
     · rw [at_, lo_]; omega
     · rw [at_, hi_]; omega
   exact ⟨q', .step (qStep_of goes) .stop, R, rfl⟩
@@ -406,7 +408,9 @@ theorem kLaws : kTarget.Laws where
       refine ⟨⟨_, here, ?_, ?_⟩, hR.cfg.mach.priv, did_.step, did_.keeps, by rw [tm],
         fun _ _ => by rw [tm],
         moves_of q.s t (word (.jalr 0 1)) _ hR.cfg mem_ here (by rw [at_]; omega) (by rw [at_]; omega)
-          (by rw [at_]; omega) bytes (acc_ret hx1) did_.step⟩
+          (by rw [at_]; omega) bytes (acc_ret hx1) did_.step,
+        known_of q.s (word (.jalr 0 1)) _ hR.cfg mem_ here (by rw [at_]; omega) (by rw [at_]; omega)
+          (by rw [at_]; omega) bytes (acc_ret hx1)⟩
       · rw [at_, lo_]; omega
       · rw [at_, hi_]; omega
     have tx : ∀ j, xval t.regs j = xval q.s.regs j := fun j => by

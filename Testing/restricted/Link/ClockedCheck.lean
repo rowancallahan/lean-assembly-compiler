@@ -25,7 +25,7 @@ theorem clocked_met (x : BitVec 64) : ∃ (k : Nat) (t : St), 0 < k ∧ reg t 11
   obtain ⟨k, Inv, h0, time, step, done_⟩ :=
     nanoDoesClocked s u p h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 h16 h17 h18 h19
   obtain ⟨t, i⟩ := inv_all h0 (fun j t lt i => by
-    obtain ⟨-, -, t', -, i'⟩ := step j t lt i
+    obtain ⟨-, -, -, t', -, i'⟩ := step j t lt i
     exact ⟨t', i'⟩) k (Nat.le_refl _)
   obtain ⟨ret, -, a1, -⟩ := done_ _ (time k t i x 0 0)
   have mtime : (clocked t x 0 0).regs.get? .mtime = some x := by
@@ -52,7 +52,7 @@ theorem not_clockStands : ¬ ClockStands image := by
   obtain ⟨k, Inv, h0, time, step, -⟩ :=
     nanoDoesClocked s u p h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 h16 h17 h18 h19
   have more : ∀ j t, j < k → Inv j t → ∃ t', Inv (j + 1) t' := fun j t lt i => by
-    obtain ⟨-, -, t', -, i'⟩ := step j t lt i
+    obtain ⟨-, -, -, t', -, i'⟩ := step j t lt i
     exact ⟨t', i'⟩
   obtain ⟨t, i⟩ := inv_all h0 more k (Nat.le_refl _)
   have two := fun x => wrong s h3 h12 k Inv h0 time more _ (time k t i x 0 0)

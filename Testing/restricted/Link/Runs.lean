@@ -24,7 +24,7 @@ def NanoRuns (I : Image) : Prop :=
       (∀ j t, j ≤ k → Steps j s t → (j = k → t = s') ∧ Link.Keeps s t ∧
         (j < k → (∃ c, pc t = some c ∧ I.decide.toNat ≤ c.toNat ∧ c.toNat < I.decideEnd.toNat) ∧
           t.regs.get? .cur_privilege = some .Machine ∧
-          ∃ t', (∀ n w, try_step n w t = .ok false t') ∧ Link.Moves t t' ∧ Steps 1 t t')) ∧
+          ∃ t', (∀ n w, try_step n w t = .ok false t') ∧ Link.Moves t t' ∧ Steps 1 t t' ∧ Link.Known t)) ∧
       Returns s s' ∧ reg s' 10 = 0 ∧ reg s' 11 = 24 ∧
       Holds s' I.outbuf.toNat (_root_.m (encode u p)) ∧
       SameOutside s s' [(I.outbuf.toNat, I.outbuf.toNat + 64), (I.work.toNat, I.workTop.toNat)]
@@ -57,6 +57,9 @@ def NanoDoesClocked (I : Image) : Prop :=
       (∀ j t, j < k → Inv j t →
         (∃ c, pc t = some c ∧ I.decide.toNat ≤ c.toNat ∧ c.toNat < I.decideEnd.toNat) ∧
         Mach t 0x0000000A00000000#64 ∧
+        /- the word at the pc has what it needs -/
+        (∃ pc w, t.regs.get? .PC = some pc ∧ w ∈ Link.decWords ∧ Code t pc w ∧
+          ClockSteps.Ready Link.moving (next t pc) 0x0000000A00000000#64 (Link.decodeW w) Link.moving) ∧
         ∃ t', (∀ n w, try_step n w t = .ok false t') ∧ Inv (j + 1) t') ∧
       (∀ t, Inv k t → ReturnsBut s t ∧ reg t 10 = 0 ∧ reg t 11 = 24 ∧
         Holds t I.outbuf.toNat (_root_.m (encode u p)) ∧

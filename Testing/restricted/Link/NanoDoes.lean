@@ -132,7 +132,7 @@ def Path (q f : Q) : Prop :=
     (∀ j t, j ≤ k → Steps j q.s t → (j = k → t = f.s) ∧ Keeps q.s t ∧ (j < k →
       (∃ c, t.regs.get? .PC = some c ∧ q.lo ≤ c.toNat ∧ c.toNat < q.hi) ∧
       t.regs.get? .cur_privilege = some .Machine ∧
-      ∃ t', (∀ n w, try_step n w t = .ok false t') ∧ Moves t t' ∧ Steps 1 t t')) ∧
+      ∃ t', (∀ n w, try_step n w t = .ok false t') ∧ Moves t t' ∧ Steps 1 t t' ∧ Known t)) ∧
     f = { q with s := f.s } ∧ Keeps q.s f.s ∧ f.s.mem[q.ra]? = q.s.mem[q.ra]? ∧
     (∀ a, 2 ^ 64 ≤ a → f.s.mem[a]? = q.s.mem[a]?)
 
@@ -148,7 +148,7 @@ theorem path : ∀ q f : kMachine.State, Runs kMachine q f → Path q f := by
     exact ⟨fun _ => rfl, Keeps.refl _, fun h => absurd h (Nat.lt_irrefl _)⟩
   | @step q q1 f one _ ih =>
     change Q at q q1 f
-    obtain ⟨e1, inside, machine, next, keeps, atRa, high_, moves⟩ := of_qStep (show qStep q = some q1 from one)
+    obtain ⟨e1, inside, machine, next, keeps, atRa, high_, moves, known⟩ := of_qStep (show qStep q = some q1 from one)
     obtain ⟨k, steps, before, e2, keeps2, atRa2, high2⟩ := ih
     have lo : q1.lo = q.lo := by rw [e1]
     have hi : q1.hi = q.hi := by rw [e1]
@@ -158,7 +158,7 @@ theorem path : ∀ q f : kMachine.State, Runs kMachine q f → Path q f := by
       (ra ▸ atRa2).trans atRa, fun a ha => (high2 a ha).trans (high_ a ha)⟩
     · cases st with
       | nil =>
-        exact ⟨fun h => by omega, Keeps.refl _, fun _ => ⟨inside, machine, _, next, moves, .cons first (.nil _)⟩⟩
+        exact ⟨fun h => by omega, Keeps.refl _, fun _ => ⟨inside, machine, _, next, moves, .cons first (.nil _), known⟩⟩
       | @cons j _ u _ one' rest =>
         have same : u = q1.s := by
           obtain ⟨n, w, b, h⟩ := one'

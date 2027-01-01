@@ -4,7 +4,7 @@
 no register or byte goes away. So every run of this machine has these at every state. -/
 import Restricted.KernelStep
 import Nano.Main.RvTop
-import Clock.Step
+import Clock.Words
 
 namespace Link
 open LeanRV64D LeanRV64D.Functions Sail Restricted Proven.Top
@@ -57,9 +57,15 @@ def moving : List Register := [.mtime, .mcycle, .mip]
 def Moves (s t : St) : Prop := ∀ u, ClockSteps.Agree moving s u →
   ∃ u', (∀ n w, try_step n w u = .ok false u') ∧ ClockSteps.Agree moving t u'
 
+/-- at `s` and every state that is `s` but for the clocks: the pc is at a word of `decide`, the word
+is in memory, and it has what it needs (`ClockSteps.Ready`) -/
+def Known (s : St) : Prop := ∀ t, ClockSteps.Agree moving s t → ∃ pc w,
+  t.regs.get? .PC = some pc ∧ w ∈ decWords ∧ Code t pc w ∧
+  ClockSteps.Ready moving (next t pc) 0x0000000A00000000#64 (decodeW w) moving
+
 def Goes (q : Q) (t : St) : Prop := Inside q ∧ q.s.regs.get? .cur_privilege = some .Machine ∧
   (∀ n w, try_step n w q.s = .ok false t) ∧ Keeps q.s t ∧
-  t.mem[q.ra]? = q.s.mem[q.ra]? ∧ (∀ a, 2 ^ 64 ≤ a → t.mem[a]? = q.s.mem[a]?) ∧ Moves q.s t
+  t.mem[q.ra]? = q.s.mem[q.ra]? ∧ (∀ a, 2 ^ 64 ≤ a → t.mem[a]? = q.s.mem[a]?) ∧ Moves q.s t ∧ Known q.s
 
 open Classical in
 noncomputable def qStep (q : Q) : Option Q :=

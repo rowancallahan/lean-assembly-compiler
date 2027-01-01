@@ -152,6 +152,37 @@ theorem ready_of (s : St) (w : BitVec 32) (pc : BitVec 64) (c : Conf s) (hw : w 
   rw [if_neg h67] at sh
   exact absurd sh (by decide)
 
+theorem moving_sub : moving ⊆ ClockSteps.loose := by
+  intro r h
+  simp only [moving, List.mem_cons, List.not_mem_nil, or_false] at h
+  rcases h with rfl | rfl | rfl <;> decide
+
+theorem known_of (s : St) (w : BitVec 32) (pc : BitVec 64) (c : Conf s) (hw : w ∈ decWords)
+    (here : s.regs.get? .PC = some pc) (al : pc.toNat % 4 = 0) (lo : 0x80000000 ≤ pc.toNat)
+    (hi : pc.toNat + 4 ≤ 0x100000000) (bytes : Proven.instrAt s pc w) (acc : Acc s w) : Known s := by
+  intro u a
+  have sh := shapes w hw
+  unfold shape at sh
+  rw [Bool.and_eq_true, beq_iff_eq] at sh
+  have code : Code s pc w :=
+    ⟨al, lo, hi, bytes.1, bytes.2.1, bytes.2.2.1, bytes.2.2.2, free s c _ _ _ (by decide), sh.1⟩
+  have fixed : ∀ r : Register, r ∉ moving → u.regs.get? r = s.regs.get? r := a.regs.same
+  have pc' : u.regs.get? .PC = some pc := (fixed _ (by decide)).trans here
+  have cu : Conf u :=
+    { mach := a.mach moving_sub c.mach
+      off := (fixed _ (by decide)).trans c.off
+      pa := c.pa.imp fun _ e => (fixed _ (by decide)).trans e
+      pc := ⟨pc, pc'⟩ }
+  have x : ∀ j, xval u.regs j = xval s.regs j := fun j => a.x moving_sub j (.inr (by decide))
+  have au : Acc u w :=
+    { ld := fun h => by
+        have r := acc.ld h
+        rw [x]
+        exact ⟨r.al, r.low, r.top, fun k hk => a.mem ▸ r.there k hk⟩
+      st := fun h => by rw [x]; exact acc.st h
+      jr := fun h => by rw [x]; exact acc.jr h }
+  exact ⟨pc, w, pc', hw, a.code moving_sub code, ready_of u w pc cu hw pc' al au⟩
+
 theorem moves_of (s t : St) (w : BitVec 32) (pc : BitVec 64) (c : Conf s) (hw : w ∈ decWords)
     (here : s.regs.get? .PC = some pc) (al : pc.toNat % 4 = 0) (lo : 0x80000000 ≤ pc.toNat)
     (hi : pc.toNat + 4 ≤ 0x100000000) (bytes : Proven.instrAt s pc w) (acc : Acc s w)
@@ -167,10 +198,7 @@ theorem moves_of (s t : St) (w : BitVec 32) (pc : BitVec 64) (c : Conf s) (hw : 
     all_goals rfl
   have code : Code s pc w :=
     ⟨al, lo, hi, bytes.1, bytes.2.1, bytes.2.2.1, bytes.2.2.2, free s c _ _ _ (by decide), sh.1⟩
-  have sub : moving ⊆ ClockSteps.loose := by
-    intro r h
-    simp only [moving, List.mem_cons, List.not_mem_nil, or_false] at h
-    rcases h with rfl | rfl | rfl <;> decide
+  have sub := moving_sub
   obtain ⟨t0, u', s1, s2, after, -⟩ := ClockSteps.decide_step hw (ready_of s w pc c hw here al acc) a sub
     c.mach code here plain c.mach.minstret
   have e : t0 = t := by

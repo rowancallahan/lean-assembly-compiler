@@ -11,11 +11,6 @@ open Restricted.Kernel (pc reg)
 open Box (Setup encode)
 open ClockSteps (Agree)
 
-theorem moving_loose : moving ⊆ ClockSteps.loose := by
-  intro r h
-  simp only [moving, List.mem_cons, List.not_mem_nil, or_false] at h
-  rcases h with rfl | rfl | rfl <;> decide
-
 theorem agree_refl (s : St) : Agree moving s s := ⟨⟨fun _ _ => rfl, fun _ h => h⟩, rfl⟩
 
 /-- Safety's time step keeps the agreement -/
@@ -78,15 +73,15 @@ theorem clocked_of_runs (I : Image) (h : NanoRuns I) : NanoDoesClocked I := by
     fun j t ⟨le, v, st, a⟩ x y z => ⟨le, v, st, agree_time a x y z⟩, ?_, ?_⟩
   · intro j t lt ⟨le, v, st, a⟩
     obtain ⟨-, kept, go⟩ := before j v le st
-    obtain ⟨⟨c, hc, lo, hi⟩, -, v', -, moves, one⟩ := go lt
+    obtain ⟨⟨c, hc, lo, hi⟩, -, v', -, moves, one, known⟩ := go lt
     obtain ⟨t', next, a'⟩ := moves t a
     have fixed : ∀ r : Register, r ∉ moving → t.regs.get? r = v.regs.get? r := fun r hr => a.regs.same r hr
     exact ⟨⟨c, (fixed .PC (by decide)).trans hc, lo, hi⟩,
-      a.mach moving_loose (mach_keeps mach kept), t', next, lt, v', steps_append st one, a'⟩
+      a.mach moving_sub (mach_keeps mach kept), known t a, t', next, lt, v', steps_append st one, a'⟩
   · intro t ⟨_, v, st, a⟩
     have e : v = f := (before k v (Nat.le_refl _) st).1 rfl
     subst e
-    have x : ∀ j, reg t j = reg v j := fun j => a.x moving_loose j (.inr (by decide))
+    have x : ∀ j, reg t j = reg v j := fun j => a.x moving_sub j (.inr (by decide))
     have mem : t.mem = v.mem := a.mem
     refine ⟨⟨(a.regs.same .PC (by decide)).trans ret.back, fun j hj => (x j).trans (ret.saved j hj),
       fun r q1 q2 q3 q4 q5 q6 => (a.regs.same r q6).trans (ret.csr r q1 q2 q3 q4 q5),
