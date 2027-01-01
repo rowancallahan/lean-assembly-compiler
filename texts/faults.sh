@@ -9,6 +9,6 @@ for p in ${ONLY:-words boxgates boxtables fat show sys}; do
   mkdir -p "$O/$p.src"; m=$O/$p.src/$p.lean
   python3 -I -c 'import sys; f, m, a, b = sys.argv[1:]; s = open(f, encoding="utf-8").read(); assert s.count(a) == 1 and len(a) == len(b) and sum(x != y for x, y in zip(a, b)) == 1, (a, s.count(a)); open(m, "w", encoding="utf-8").write(s.replace(a, b))' "$f" "$m" "$a" "$b"
   ! ONLY=$p SRC=$m bash "$H/run.sh" "$O/$p" "$2" "$3" > "$O/$p.out" 2>&1 || { echo "NOT NOTICED  $p"; exit 1; }
-  grep -qx "BAD  End_$p" "$O/$p.out" && grep -qF "Txt.$p" "$O/$p/End_$p.log" || { tail -20 "$O/$p.out"; echo "BAD  $p: failed, but not where it should"; exit 1; }
+  grep -qx "BAD  End_$p" "$O/$p.out" && grep -qE "End_$p.lean:[0-9:]+ error: \(kernel\)" "$O/$p/End_$p.log" || { tail -20 "$O/$p.out"; echo "BAD  $p: failed, but not where it should"; exit 1; }
   echo "ok   $p: '$a' -> '$b' is noticed"
 done
