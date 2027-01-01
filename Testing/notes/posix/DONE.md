@@ -64,9 +64,9 @@ third column: the theorem allows nothing but the one answer its `spec` gives, re
 | tsort † | complete | any order that keeps the pairs; which loops are reported | only tested |
 | unexpand † | complete | - | only tested |
 | uniq † | system: `output_file` operand | - | only tested |
-| uudecode † | open: base64 with stray characters, diagnostics | says only that `uuencode` output comes back | after rewriting |
+| uudecode † | system: writing the file named in the data or by `-o`, with its mode | of wrong input in the old format: nothing is said | after rewriting |
 | uuencode † | open: file operand, diagnostics, unreadable stdin | - | only tested |
 | wc | complete | - | only tested |
 
-Complete: 20. Complete but for the system: 9. Open: 15. Not POSIX utilities and without a sheet: bytesrev, glob, rot13, tr1,
+Complete: 20. Complete but for the system: 10. Open: 14. Not POSIX utilities and without a sheet: bytesrev, glob, rot13, tr1,
 upper.

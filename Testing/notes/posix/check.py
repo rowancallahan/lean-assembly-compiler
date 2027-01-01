@@ -2,7 +2,7 @@
 """check.py OUT: the tools in OUT (made by Testing/programs/cli/build.sh, branch keep_round1_tools) against the real ones
 of this machine, POSIXLY_CORRECT=1 LC_ALL=C. Compared: exit status, stdout, and whether anything is on stderr.
 Prints every case that differs, as a command. /dev/full and a closed stdout are among the cases."""
-import os, re, shutil, subprocess, sys, tempfile
+import base64, os, re, shutil, subprocess, sys, tempfile
 
 out = os.path.abspath(sys.argv[1])
 ENV = {"POSIXLY_CORRECT": "1", "LC_ALL": "C", "PATH": "/usr/bin:/bin", "TZ": "UTC0"}
@@ -59,6 +59,8 @@ for a in ([], [""], ["x"], ["-n"], ["1", "=", "1"], ["1", "-eq", "x"], ["x", "-e
     c("test", *a)
 for a in (["a", "<", "b"], ["b", "<", "a"], ["a", "<", "a"], ["ab", ">", "a"], ["", "<", "a"], ["B", "<", "a"], ["!", "a", ">", "b"], ["-2", "<", "-1"]):
     c("test", *a)
+for b in (b"YWJjY\nWJj\n", b"YW Jj\n", b"YWJj\n\nZA==\n"):
+    c("uudecode", i=b"begin-base64 644 -\n" + b + b"====\n")
 for a in ([], ["1"], ["0"], [""], ["a"], ["1", "+"], ["1", "+", "a"], ["1", "/", "0"], ["1", "%", "0"], ["abc", ":", "a.*"], ["1", "+", "2", "+", "3"], ["9223372036854775807", "+", "1"], ["1099511627776", "+", "1"], ["0", "|", "0"], ["1", "&", "0"], ["--", "1"], ["-1", "+", "1"], ["a", "<", "b"], ["(", "1", ")"], ["01", "=", "1"]):
     c("expr", *a)
 for a in (("abc", ":", "a.*"), ("abc", ":", "\\(a.\\)"), ("abc", ":", "x"), ("abc", ":", "\\(x\\)"), ("a1", ":", "[a-z]*\\([0-9]\\)"), ("1", "+", "1", ":", "2"), ("11a", ":", "[0-9]\\(1*\\)\\{1,2\\}a"), ("x", ":", "\\(")):
@@ -176,6 +178,10 @@ SYSTEM = [r"sort -o .*", r".*\| sort -o .*", r"(.*\| )?tee [^-|>].*", r"dd of=.*
 MODEL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../programs/cli/nlmodel.py")
 # test: "s1 > s2: True if s1 collates after s2". GNU's /usr/bin/test has neither < nor >; ours must answer as bash's test
 def by_the_text(tool, args, i, ours):
+    # uudecode: characters outside the base64 table are ignored; GNU (sharutils) gives up on blanks and empty lines
+    if tool == "uudecode" and not args and i.startswith(b"begin-base64 "):
+        body = i.split(b"\n", 1)[1].split(b"====\n")[0]
+        return ours == (0, base64.b64decode(re.sub(rb"[^A-Za-z0-9+/=]", b"", body), validate=True))
     if tool == "test" and ("<" in args or ">" in args):
         return ours == (subprocess.run(["/bin/bash", "-c", 'test "$@"', "bash", *args], env=ENV, timeout=20).returncode, b"")
     if tool != "nl" or not i or "|>" in args:      # the model reads stdin: only cases that give it

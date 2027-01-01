@@ -347,7 +347,13 @@ def _():
     return (["--"] if R.random() < .1 else []) + a, [], b""
 @tool("iconv")
 def _(): return ["-f", "LATIN1", "-t", "UTF-8"] if R.random() < .5 else ["-tUTF-8", "-fLATIN1"], [], data()
-def packed(i): return b"".join(R.choice([b"", b"text\n", b"\n\n", b"begi\n"]) for _ in range(2)) + sh(["uuencode"] + some("-m") + ["name"], i)[0] + R.choice([b"", b"more\n"])
+def packed(i):
+    u = sh(["uuencode"] + some("-m") + ["name"], i)[0]
+    if u.startswith(b"begin-base64") and R.random() < .5:  # base64 lines broken elsewhere
+        head, body = u.split(b"\n", 1); body = body[:-len(b"====\n")].replace(b"\n", b""); w = R.choice([4, 8, 40, 76]);  # whole groups: GNU fails on many lines that cut one
+         pad = body[len(body.rstrip(b"=")):]; body = body.rstrip(b"=")
+        u = head + b"\n" + b"\n".join(body[k:k + w] for k in range(0, len(body), w)) + pad + b"\n" * bool(body) + b"====\n"  # GNU wants the `=` on the line of its group
+    return b"".join(R.choice([b"", b"text\n", b"\n\n", b"begi\n"]) for _ in range(2)) + u + R.choice([b"", b"more\n"])
 @tool("uudecode", lambda a, f: ["uudecode", "-o", "/dev/stdout"])
 def _(): return [], [], packed(data())
 
