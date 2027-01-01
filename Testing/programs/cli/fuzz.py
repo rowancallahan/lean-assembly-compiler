@@ -136,7 +136,7 @@ def _():
     pats = ["pa", "p^a", "pb$", "p.", "pa*b", "p^*", "p[ab]c", "p", "p x", "p+", "pa|b"]
     for c, values in (("b", "atnx"), ("h", "atn"), ("f", "atn")): a += val("-" + c, R.choice(values if R.random() < .6 else pats)) if R.random() < .45 else []
     for o, values in (("-d", ["ab", "a", "\\:", "", "abc", "::"]), ("-l", ["1", "2", "3", "0", "x"]), ("-n", ["ln", "rn", "rz", "rz", "xx", "r"]), ("-w", ["1", "2", "6", "11", "0"]),
-                      ("-s", [":", "", " ab "]), ("-v", ["0", "5", "98", "99999"]), ("-i", ["1", "0", "7"])):
+                      ("-s", [":", "", " ab "]), ("-v", ["0", "5", "98", "99999", "-1", "-7", "-100", "-0", "-", "--1"]), ("-i", ["1", "0", "7"])):
         if R.random() < .25: a += val(o, R.choice(values))
     a += ["-p"] * (R.random() < .15)
     d = "\\:"
@@ -162,7 +162,7 @@ def _():
     s = R.choice(["", "", "-", "+"]); return (R.choice([[], val("-n", s + count()), val("-c", s + count())]) or ["-n", "2"]) if R.random() < .9 else R.choice([["-Q"], ["-n", "x"], ["-c", ""], ["-n"], ["x"], ["-n", "1", "-n", "2"]]), [], data()
 @tool("tee")
 def _(): return some("-a", "-i", "-ia") + ["/nonexistent/x"] * (R.random() < .3), [], data()
-def tablist(): return R.choice(["2,4", "4 8", "3,6,9", "1,2,3", "2, 4,", ",5", "1 10 11", "7,20,4096", "2,2", "4,2", "0,3", "3,x", "4x"])
+def tablist(): return R.choice(["2,4", "4 8", "3,6,9", "1,2,3", "2, 4,", ",5", "1 10 11", "7,20,4096", "5000", "3,65536", "65537", "2,2", "4,2", "0,3", "3,x", "4x"])
 def tabs(): return data([b"a \t\n", b"  \tab\b\n", b"a  \n", bytes(range(256)), b" a\r\t\b"])
 @tool("expand")
 def _(): return bad(val("-t", R.choice(["1", "2", "4", "8", "13", "0", "x", tablist(), tablist(), tablist()])) if R.random() < .6 else []), [], tabs()
@@ -808,6 +808,7 @@ def one_spec(t):
         return f"{t}: spec, {alike(N) if t == 'awk' else len(C)} runs equal, {sum(c[3] != b'' for c in C)} with output, {sum(c[4] == 0 for c in C)} with status 0" + (f"; the others: {({k: n for k, n in AWK.items() if ' ' in k and k != 'one of them differs'})}; one of the three differs in {AWK['one of them differs']}" if t == "awk" else "") + (f"; {N - len(C)} not compared" if SMALL and t != "awk" and N > len(C) else "")
 if __name__ == "__main__":
     A = sys.argv[1:]; SMALL = A[0] == "--spec"; D = A.pop(0); N = int(A.pop(0)) if A and A[0].isdigit() else 300 if SMALL else 500; SEED = A.pop(0) if A and A[0].isdigit() else "1"
+    lost = sorted(set(f[:-5] for f in os.listdir(os.path.join(H, "tools")) if f.endswith(".lean")) - set(T)); assert not lost, f"tools without a generator: {lost}"
     with multiprocessing.Pool(os.cpu_count()) as p:
         L = [(t, p.apply_async(one_spec if SMALL else one_tool, (t,))) for t in A or have]; bad_ones = 0
         for t, r in L:

@@ -14,7 +14,7 @@ def spec (args _files : List (List UInt8)) (inp : List UInt8) : UInt8 × List UI
   | some l => match (match valueOf 116 l with | none => some [8] | some a => tabsOf a) with
     | none => (1, [])
     | some s => (0, expanded s 0 inp)
-theorem go_eq (x : List UInt8) (t p : UInt64) (s : List Nat) (h : Stops x t p s) (l : List UInt8) : ∀ (n : Nat) (i e c : UInt64) (o : List UInt8), Seg x i e l → l.length ≤ n → c.toNat + l.length * 4096 < 2 ^ 50 →
+theorem go_eq (x : List UInt8) (t p : UInt64) (s : List Nat) (h : Stops x t p s) (l : List UInt8) : ∀ (n : Nat) (i e c : UInt64) (o : List UInt8), Seg x i e l → l.length ≤ n → c.toNat + l.length * 65536 < 2 ^ 50 →
     go n x t p i e c o = o ++ expanded s c.toNat l := by
   induction l with
   | nil => intro n i e c o h _ _; cases n <;> simp [go, h.nil, expanded]

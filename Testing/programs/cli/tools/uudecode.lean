@@ -1,5 +1,6 @@
--- uudecode < FILE: the file that uuencode packed, on stdout and not in a file. Lines in front of `begin` are left out.
--- lib: Text Args Skip Lit
+-- uudecode [-o -|/dev/stdout] < FILE: the file that uuencode packed, on stdout and not in a file. Lines in front of `begin`
+-- are left out. Another name behind -o is refused (no files are written).
+-- lib: Text Args Opts Skip Lit
 -- stdin: yes
 -- args: count
 -- status: first
@@ -34,4 +35,13 @@ def start : Nat → List UInt8 → UInt64 → UInt64 → List UInt8
     let j : UInt64 := nextLine (lineEnd (len' x) x i e) e
     if i + 13 < e && lit 8 x i 0x61622d6e69676562 == 1 && lit 8 x (i + 8) 0x2034366573 == 1 then go (len' x) x 1 j e (put [] 0) else
     if i + 6 < e && lit 8 x i 0x206e69676562 == 1 then go (len' x) x 0 j e (put [] 0) else start n x j e
-def m (x : List UInt8) : List UInt8 := if rd x 0 != 0 then put [] 1 else start (len' x) x 1 (len x)
+-- 1 if the argument at p is `-` or `/dev/stdout`
+def isStdout (x : List UInt8) (p : UInt64) : UInt64 :=
+  if rd x p == 45 && rd x (p + 1) == 0 then 1 else
+  if lit 4 x p 0x7665642f == 1 && isArg 8 x (p + 4) 0x74756f6474732f == 1 then 1 else 0
+def m (x : List UInt8) : List UInt8 :=
+  let e : UInt64 := argsEnd x
+  let g := optOf x 0 0x6f 111
+  if g.ops != e then put [] 1 else
+  let v : UInt64 := g.val
+  if v != 0 && isStdout x v == 0 then put [] 1 else start (len' x) x e (len x)

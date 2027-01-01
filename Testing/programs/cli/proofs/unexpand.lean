@@ -61,7 +61,7 @@ def code : Place → UInt64 | .no => 0 | .inside => 1 | .start => 2
 /-- the next stop as a number of the program -/
 theorem stop_eq {x t p s} (h : Stops x t p s) (c : UInt64) (hc : c.toNat < 2 ^ 60) :
     match stopOf s c.toNat with
-    | some n => stopAfter x t p c ≠ 0 ∧ (stopAfter x t p c).toNat = n ∧ c.toNat < n ∧ n ≤ c.toNat + 4096
+    | some n => stopAfter x t p c ≠ 0 ∧ (stopAfter x t p c).toNat = n ∧ c.toNat < n ∧ n ≤ c.toNat + 65536
     | none => stopAfter x t p c = 0 := by
   obtain ⟨s1, s2⟩ := stopAfter_eq h c hc
   cases q : stopOf s c.toNat with
@@ -71,9 +71,9 @@ theorem stop_eq {x t p s} (h : Stops x t p s) (c : UInt64) (hc : c.toNat < 2 ^ 6
     obtain ⟨d1, d2⟩ := s2 n q
     exact ⟨fun z => by rw [z] at s1; simp at s1; omega, s1, d1, d2⟩
 /-- the two loops over a run of blanks -/
-theorem blank_run {x t p s} (h : Stops x t p s) (l : List UInt8) : ∀ (n m : Nat) (i e c : UInt64), Seg x i e l → l.length ≤ n → l.length ≤ m → c.toNat + l.length * 4096 < 2 ^ 50 →
+theorem blank_run {x t p s} (h : Stops x t p s) (l : List UInt8) : ∀ (n m : Nat) (i e c : UInt64), Seg x i e l → l.length ≤ n → l.length ≤ m → c.toNat + l.length * 65536 < 2 ^ 50 →
     ∃ j, blankEnd n x t p i e c = j ∧ Seg x i j (run s c.toNat l).1 ∧ Seg x j e (run s c.toNat l).2.2 ∧
-      (blankCol m x t p i j c).toNat = (run s c.toNat l).2.1 ∧ c.toNat ≤ (run s c.toNat l).2.1 ∧ (run s c.toNat l).2.1 ≤ c.toNat + (run s c.toNat l).1.length * 4096 := by
+      (blankCol m x t p i j c).toNat = (run s c.toNat l).2.1 ∧ c.toNat ≤ (run s c.toNat l).2.1 ∧ (run s c.toNat l).2.1 ≤ c.toNat + (run s c.toNat l).1.length * 65536 := by
   induction l with
   | nil =>
     intro n m i e c g _ _ _
@@ -134,17 +134,17 @@ theorem blank_run {x t p s} (h : Stops x t p s) (l : List UInt8) : ∀ (n m : Na
             rw [e0, if_neg (by simp [bl])]
             exact ⟨i, rfl, se, g, by rw [stay], Nat.le_refl _, by simp⟩
 theorem tabsTo_eq {x t p s} (h : Stops x t p s) (n : Nat) : ∀ (c d : UInt64) (o : List UInt8), c.toNat ≤ d.toNat → d.toNat - c.toNat < n → d.toNat < 2 ^ 59 →
-    (∀ v : UInt64, c.toNat ≤ v.toNat → v.toNat ≤ d.toNat → d.toNat - v.toNat ≤ 4096 ∨ ∃ k, stopOf s v.toNat = some k ∧ k ≤ d.toNat) →
+    (∀ v : UInt64, c.toNat ≤ v.toNat → v.toNat ≤ d.toNat → d.toNat - v.toNat ≤ 65536 ∨ ∃ k, stopOf s v.toNat = some k ∧ k ≤ d.toNat) →
     tabsTo n x t p c d o = o ++ tabbed s c.toNat d.toNat := by
   induction n with
   | zero => intro c d o _ h; omega
   | succ n ih =>
     intro c d o hcd hn hd near
     have st := stop_eq h c (by omega)
-    have rest : (∀ k, stopOf s c.toNat = some k → ¬ k ≤ d.toNat) → fill 4096 x (d - c) 32 o = o ++ List.replicate (d.toNat - c.toNat) 32 := by
+    have rest : (∀ k, stopOf s c.toNat = some k → ¬ k ≤ d.toNat) → fill 65536 x (d - c) 32 o = o ++ List.replicate (d.toNat - c.toNat) 32 := by
       intro no
       have sub : (d - c).toNat = d.toNat - c.toNat := UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.2 hcd)
-      have : d.toNat - c.toNat ≤ 4096 := by
+      have : d.toNat - c.toNat ≤ 65536 := by
         rcases near c (Nat.le_refl _) hcd with q | ⟨k, q1, q2⟩
         · exact q
         · exact absurd q2 (no k q1)
@@ -174,9 +174,9 @@ theorem stop_last (s : List Nat) (v u n : Nat) (h : stopOf s v = none) (q : stop
     split at q
     · rename_i m; exact absurd rfl (ne m)
     · have := List.find?_eq_none.1 h n (List.mem_of_find?_eq_some q); simpa using this
-/-- in a run of blanks, from every column on the way the end is less than 4096 away, or a stop lies before it -/
-theorem near_run (s : List Nat) (good : ∀ v k, stopOf s v = some k → v < k ∧ k ≤ v + 4096) (l : List UInt8) : ∀ c v, c ≤ v → v ≤ (run s c l).2.1 →
-    (run s c l).2.1 - v ≤ 4096 ∨ ∃ k, stopOf s v = some k ∧ k ≤ (run s c l).2.1 := by
+/-- in a run of blanks, from every column on the way the end is less than 65536 away, or a stop lies before it -/
+theorem near_run (s : List Nat) (good : ∀ v k, stopOf s v = some k → v < k ∧ k ≤ v + 65536) (l : List UInt8) : ∀ c v, c ≤ v → v ≤ (run s c l).2.1 →
+    (run s c l).2.1 - v ≤ 65536 ∨ ∃ k, stopOf s v = some k ∧ k ≤ (run s c l).2.1 := by
   have last : ∀ (l : List UInt8) (c v : Nat), stopOf s v = none → c ≤ v → (run s c l).2.1 ≤ v := by
     intro l
     induction l with
@@ -201,7 +201,7 @@ theorem near_run (s : List Nat) (good : ∀ v k, stopOf s v = some k → v < k �
     by_cases w : k ≤ (run s c l).2.1
     · exact .inr ⟨k, rfl, w⟩
     · exact .inl (by omega)
-theorem go_eq (a : Bool) {x t p s} (h : Stops x t p s) (N : Nat) : ∀ (l : List UInt8), l.length ≤ N → ∀ (n : Nat) (i e c : UInt64) (q : Place) (o : List UInt8), Seg x i e l → l.length ≤ n → c.toNat + l.length * 4096 < 2 ^ 50 →
+theorem go_eq (a : Bool) {x t p s} (h : Stops x t p s) (N : Nat) : ∀ (l : List UInt8), l.length ≤ N → ∀ (n : Nat) (i e c : UInt64) (q : Place) (o : List UInt8), Seg x i e l → l.length ≤ n → c.toNat + l.length * 65536 < 2 ^ 50 →
     go n x t p (if a then 1 else 0) i e c (code q) o = o ++ unexpanded a s c.toNat q l := by
   have hcode : (if a then 1 else 0 : UInt64) = code (if a then .inside else .no) := by cases a <;> rfl
   induction N with
@@ -256,12 +256,12 @@ theorem go_eq (a : Bool) {x t p s} (h : Stops x t p s) (N : Nat) : ∀ (l : List
             have e0 : run s c.toNat (b :: l) = (b :: (run s (if b = 9 then k else c.toNat + 1) l).1, (run s (if b = 9 then k else c.toNat + 1) l).2.1, (run s (if b = 9 then k else c.toNat + 1) l).2.2) := by
               rw [run, qs]; simp only [w.2, if_true]
             obtain ⟨j, j1, j2, j3, j4, j5, j6⟩ := blank_run h (b :: l) (len' x) (len' x) i e c g g.fuel g.fuel (by simp only [List.length_cons]; omega)
-            have good : ∀ v k, stopOf s v = some k → v < 2 ^ 59 → v < k ∧ k ≤ v + 4096 := by
+            have good : ∀ v k, stopOf s v = some k → v < 2 ^ 59 → v < k ∧ k ≤ v + 65536 := by
               intro v k q hv
               have e1 : (UInt64.ofNat v).toNat = v := by rw [UInt64.toNat_ofNat']; omega
               have := stop_eq h (UInt64.ofNat v) (by rw [e1]; omega)
               rw [e1, q] at this; exact ⟨this.2.2.1, this.2.2.2⟩
-            have good' : ∀ v k, stopOf s v = some k → v < k ∧ k ≤ v + 4096 := by
+            have good' : ∀ v k, stopOf s v = some k → v < k ∧ k ≤ v + 65536 := by
               intro v k q
               rcases h with ⟨m, rfl, _, m0, m1⟩ | ⟨_, _, one, le, _⟩
               · simp only [stopOf, Option.some.injEq] at q

@@ -1,4 +1,4 @@
--- uses: Text Args Uu
+-- uses: Text Args Uu Chars Lit OptSpec Opts
 /-! Partial: nothing is said about wrong input. What is proved: uudecode gives back every input of uuencode (`uu` is proved to be its output). -/
 theorem six_back : ∀ (m : Bool) (k : Fin 64), sixOf (if m then 1 else 0) (sixChar m k.val).toUInt64 = UInt64.ofNat k.val ∧ sixChar m k.val ≠ 10 ∧ (m = true → sixChar m k.val ≠ 61) := by decide
 theorem six_nat (m : Bool) (k : Nat) (h : k < 64) : (sixOf (if m then 1 else 0) (sixChar m k).toUInt64).toNat = k ∧ sixChar m k ≠ 10 ∧ (m = true → sixChar m k ≠ 61) := by
@@ -189,38 +189,101 @@ theorem lit_long (n : Nat) : ∀ (x : List UInt8) (i j s : UInt64) (l : List UIn
         · rw [if_pos r, List.isPrefixOf, r]; simp
         · have r' : ((s &&& 255).toUInt8 == b) = false := by rw [Bool.eq_false_iff]; simpa using Ne.symm r
           rw [if_neg r, List.isPrefixOf, r']; rfl
-/-- uudecode undoes uuencode -/
-theorem uudecode_correct (b64 : Bool) (name inp : List UInt8) (hn : 10 ∉ name) (hs : (block [] [] (uu b64 name inp)).length < 2 ^ 32) : m (block [] [] (uu b64 name inp)) = 0 :: inp := by
-  generalize hx : block [] [] (uu b64 name inp) = x at *
-  have x1 : x = 0 :: uu b64 name inp := hx.symm
-  have h : Seg x 1 (len x) (uu b64 name inp) := by have := Seg.all x hs; exact (this.of_eq x1).cons.2.2.1
-  have r0 : rd x 0 = 0 := (Seg.of_eq (Seg.all x hs) x1).cons.2.1
-  rw [m, if_neg (by simp [r0])]
-  obtain ⟨n, hnx⟩ : ∃ n, len' x = n + 1 := ⟨(uu b64 name inp).length, by rw [x1]; rfl⟩
-  have hx' : x.length = (uu b64 name inp).length + 1 := by rw [x1]; rfl
+/-- `-` or `/dev/stdout`: the two names for standard output -/
+def toStdout (v : List UInt8) : Prop := v = text "-" ∨ v = text "/dev/stdout"
+theorem isStdout_eq {x p j a} (h : Seg x p j a) (h0 : 0 ∉ a) (hz : rd x j = 0) : isStdout x p = 1 ↔ a = text "-" ∨ a = text "/dev/stdout" := by
+  have dash : (rd x p == 45 && rd x (p + 1) == 0) = true ↔ a = text "-" := by
+    cases a with
+    | nil => cases h.nil_eq; simp [hz, text]
+    | cons c r =>
+      obtain ⟨_, g1, g2, _⟩ := h.cons
+      have c0 : c ≠ 0 := fun q => h0 (by simp [q])
+      have e45 : (c.toUInt64 = 45) = (c = 45) := propext ⟨fun h => UInt8.toNat_inj.1 (by simpa using congrArg UInt64.toNat h), fun h => by rw [h]; rfl⟩
+      cases r with
+      | nil => rw [g1, show p + 1 = j from g2.nil_eq, hz]; simp [e45, text]
+      | cons d r =>
+        obtain ⟨_, k1, _, _⟩ := g2.cons
+        have d0 : d ≠ 0 := fun q => h0 (by simp [q])
+        rw [g1, k1]; simp [e45, zero8, d0, text]
+  have dev : (lit 4 x p 0x7665642f == 1 && isArg 8 x (p + 4) 0x74756f6474732f == 1) = true ↔ a = text "/dev/stdout" := by
+    have u : unpack 4 0x7665642f = text "/dev" := by decide
+    rw [lit_eq 4 x p j _ a h0 (by rw [u]; decide) h hz, u]
+    by_cases q : (text "/dev").isPrefixOf a = true
+    · obtain ⟨r, rfl⟩ := List.isPrefixOf_iff_prefix.1 q
+      obtain ⟨m, m1, m2⟩ := Seg.append h
+      have e4 : p + 4 = m := UInt64.toNat_inj.1 (by
+        have l1 := m1.size; have := m1.le; have := m2.le; have := h.size
+        have n4 : (text "/dev").length = 4 := by decide
+        rw [UInt64.toNat_add]; simp only [UInt64.reduceToNat]; omega)
+      have r0 : 0 ∉ r := fun w => h0 (List.mem_append_right _ w)
+      rw [if_pos q, e4, word_eq _ (text "/stdout") (by decide) r0 m2 hz]
+      have split : text "/dev/stdout" = text "/dev" ++ text "/stdout" := by decide
+      rw [split]; simp [List.append_cancel_left_eq]
+    · rw [if_neg q]
+      simp only [show ((0 : UInt64) == 1) = false from rfl, Bool.false_and, Bool.false_eq_true, false_iff]
+      intro w; exact q (by rw [w]; decide)
+  unfold isStdout
+  by_cases c : (rd x p == 45 && rd x (p + 1) == 0) = true
+  · rw [if_pos c]; exact ⟨fun _ => .inl (dash.1 c), fun _ => rfl⟩
+  rw [if_neg c]
+  by_cases d : (lit 4 x p 0x7665642f == 1 && isArg 8 x (p + 4) 0x74756f6474732f == 1) = true
+  · rw [if_pos d]; exact ⟨fun _ => .inr (dev.1 d), fun _ => rfl⟩
+  rw [if_neg d]
+  refine ⟨fun w => absurd w (by decide), fun w => ?_⟩
+  rcases w with w | w
+  · exact absurd (dash.2 w) c
+  · exact absurd (dev.2 w) d
+/-- what `uuencode` wrote comes back, from the place `a` of the block on -/
+theorem start_back (b64 : Bool) (name inp : List UInt8) (hn : 10 ∉ name) {x : List UInt8} {a : UInt64} (hs : x.length < 2 ^ 32) (h : Seg x a (len x) (uu b64 name inp)) :
+    start (len' x) x a (len x) = 0 :: inp := by
+  obtain ⟨n, hnx⟩ : ∃ n, len' x = n + 1 := by
+    have := h.le; have := h.2.1; have : 0 < (uu b64 name inp).length := by cases b64 <;> simp [uu, text]
+    exact ⟨len' x - 1, by unfold len'; omega⟩
+  have hx' : (uu b64 name inp).length ≤ x.length := by have := h.le; omega
   have hle := h.le
-  have st : start (len' x) x 1 (len x) = start (n + 1) x 1 (len x) := by rw [hnx]
+  have st : start (len' x) x a (len x) = start (n + 1) x a (len x) := by rw [hnx]
   have hne : uu b64 name inp ≠ [] := by cases b64 <;> simp [uu, text]
   rw [st, start, if_neg (by simp [h.pos hne])]
   cases b64
   · obtain ⟨j, e1, e2, e3⟩ := line_known (a := text "begin 644 " ++ name) (b := coded false inp.length inp ++ ([96] ++ 10 :: text "end\n")) (h.of_eq (by simp [uu, text])) (by simp [text, hn])
-    have big : 1 + 6 < len x := by rw [lt64]; simp [uu, text] at hle ⊢; omega
-    have l1 := lit_long 8 x 1 j 0x61622d6e69676562 _ e2 (by simp [text])
-    have l2 := lit_long 8 x 1 j 0x206e69676562 _ e2 (by simp [text])
+    have big : a + 6 < len x := by rw [lt64]; simp [uu, text] at hle ⊢; omega
+    have l1 := lit_long 8 x a j 0x61622d6e69676562 _ e2 (by simp [text])
+    have l2 := lit_long 8 x a j 0x206e69676562 _ e2 (by simp [text])
     rw [if_neg (Bool.eq_false_iff.1 (rfl : (unpack 8 0x61622d6e69676562).isPrefixOf (text "begin 644 " ++ name) = false))] at l1
     rw [if_pos (show (unpack 8 0x206e69676562).isPrefixOf (text "begin 644 " ++ name) = true from rfl)] at l2
     simp only [e1, l1, l2, big, show ((0 : UInt64) == 1) = false from rfl, decide_true, Bool.and_false, Bool.false_and, Bool.false_eq_true, if_false, beq_self_eq_true, Bool.and_self, if_true]
     have e3l := e3.le; simp only [List.length_append] at e3l
     exact go_back false _ (len' x) x _ _ inp [0] _ _ (Nat.le_refl _) (by unfold len'; simp only [List.length_append, List.length_cons, List.length_nil] at e3l; omega) e3 rfl
   · obtain ⟨j, e1, e2, e3⟩ := line_known (a := text "begin-base64 644 " ++ name) (b := coded true inp.length inp ++ ([61, 61, 61, 61] ++ 10 :: [])) (h.of_eq (by simp [uu, text])) (by simp [text, hn])
-    have big : 1 + 13 < len x := by rw [lt64]; simp [uu, text] at hle ⊢; omega
+    have big : a + 13 < len x := by rw [lt64]; simp [uu, text] at hle ⊢; omega
     obtain ⟨p, q1, q2⟩ := Seg.append (a := text "begin-ba") (b := text "se64 644 " ++ name) (e2.of_eq (by simp [text]))
-    have hp : 1 + 8 = p := UInt64.toNat_inj.1 (by have := q1.le; simp [text] at this ⊢; omega)
+    have hp : a + 8 = p := UInt64.toNat_inj.1 (by have := q1.le; simp [text] at this ⊢; omega)
     rw [← hp] at q2
-    have l1 := lit_long 8 x 1 j 0x61622d6e69676562 _ e2 (by simp [text])
-    have l2 := lit_long 8 x (1 + 8) j 0x2034366573 _ q2 (by simp [text])
+    have l1 := lit_long 8 x a j 0x61622d6e69676562 _ e2 (by simp [text])
+    have l2 := lit_long 8 x (a + 8) j 0x2034366573 _ q2 (by simp [text])
     rw [if_pos (show (unpack 8 0x61622d6e69676562).isPrefixOf (text "begin-base64 644 " ++ name) = true from rfl)] at l1
     rw [if_pos (show (unpack 8 0x2034366573).isPrefixOf (text "se64 644 " ++ name) = true from rfl)] at l2
     simp only [e1, l1, l2, big, decide_true, beq_self_eq_true, Bool.and_self, if_true]
     have e3l := e3.le; simp only [List.length_append] at e3l
     exact go_back true _ (len' x) x _ _ inp [0] _ _ (Nat.le_refl _) (by unfold len'; simp only [List.length_append, List.length_cons, List.length_nil] at e3l; omega) e3 rfl
+
+/-- without options or operands, or with `-o -` or `-o /dev/stdout`, the output of `uuencode` comes back -/
+theorem uudecode_correct (args : List (List UInt8)) (l : List (UInt8 × List UInt8)) (ha : options [] [111] [] args = some (l, [])) (hv : ∀ v, valueOf 111 l = some v → toStdout v)
+    (b64 : Bool) (name inp : List UInt8) (hn : 10 ∉ name) (hf : Fine args [] (uu b64 name inp)) : m (block args [] (uu b64 name inp)) = 0 :: inp := by
+  have op := opt_eq (f := 0) (w := 0x6f) (F := []) (W := [111]) hf (packed _ _ (by decide)) (packed _ _ (by decide)) 111
+  have hi := stdin_at (show ([] : List (List UInt8)).length = 0 from rfl) hf
+  have hb := (block_at hf).1
+  have hs := hf.size
+  generalize block args [] (uu b64 name inp) = x at *
+  simp only [ha, show UInt8.toUInt64 111 = 111 from rfl] at op
+  have e : (optOf x 0 0x6f 111).ops = argsEnd x := (op.bad hb (by decide)).2 ⟨l, rfl⟩
+  rw [m]
+  simp only [e, bne_self_eq_false, Bool.false_eq_true, if_false]
+  have ok : ((optOf x 0 0x6f 111).val != 0 && isStdout x (optOf x 0 0x6f 111).val == 0) = false := by
+    cases v : valueOf 111 l with
+    | none => rw [(op.given).2 v]; rfl
+    | some a =>
+      obtain ⟨_, a0, j, sj, z⟩ := op.value v (by simp)
+      rw [(isStdout_eq sj a0 z).2 (hv a v)]; simp
+  rw [ok]
+  exact start_back b64 name inp hn hs hi

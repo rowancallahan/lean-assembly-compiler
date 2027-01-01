@@ -50,7 +50,7 @@ static int die(const char *what, const char *why) { say(what, why); return faile
 static const struct take { const char *name, *opts; int how, most; } takes[] = {
     {"asa", "", 1, 255}, {"cut", "b:c:d:f:s", 1, 255}, {"expand", "t:", 0, 255}, {"fold", "bsw:", 2, 255}, {"iconv", "f:t:", 0, 255},
     {"nl", "pb:h:f:d:l:n:w:s:v:i:", 1, 255}, {"od", "A:t:j:N:bcdosxv", 0, 255}, {"sort", "rubdfinmcCk:t:", 1, 255}, {"strings", "an:t:", 1, 255}, {"tail", "n:c:rf", 0, 1}, {"tsort", "w", 0, 1},
-    {"unexpand", "at:", 0, 255}, {"uniq", "cdu", 0, 1}, {"uudecode", "", 0, 1}, {"uuencode", "m", 0, 1}};
+    {"unexpand", "at:", 0, 255}, {"uniq", "cdu", 0, 1}, {"uudecode", "o:", 0, 1}, {"uuencode", "m", 0, 1}};
 // how many of the last arguments are files; -1 for a wrong option: the program sees it too
 static int after(int argc, char **argv, const char *rest, char *seen) {
     const char *list = strchr(rest, ' ') + 1; char order[80] = "+"; int c, skip = rest[0] != '=';   // `=`: every operand is a file

@@ -5,7 +5,7 @@ Theorem: `expand_correct`. Page read in full; XCU 1.4 only its general rules; XB
 - DONE backspace is copied and takes one column back, not below 0. `expand_correct`
 - DONE `-t N` with one positive number. `expand_correct`
 - DONE `-t` with a list of ascending stops, commas or blanks; a tab behind the last stop is one space. `expand_correct`, fuzz.py
-- DONE XBD 12: a number we cannot do (above 4096) is refused with one line (launcher; check.py `expand -t 5000`). PURPOSE limit.
+- DONE XBD 12: a number we cannot do (above 65536) is refused with one line. PURPOSE limit.
 - DONE file operands (launcher, not proved; check.py `expand a`, fuzz_launcher.py).
 - DONE 1.4 STDERR: one line for a refusal (launcher; check.py `expand -Z`). It does not say why.
 - DONE unreadable stdin: message, >0 (launcher; check.py `expand <&-`).
