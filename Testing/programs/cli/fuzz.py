@@ -358,10 +358,17 @@ def packed(i):
 def _(): return [], [], packed(data())
 
 def msg(): return R.choice(["one", "two words", "", "%d", "x"])
+def emsg(): return msg() if R.random() < .6 else "".join(R.choices(["a", " ", "\\", "\\\\", "n", "t", "\\n", "\\t", "\\a", "\\v", "\\1", "\\101", "\\7777", "8", "\\q", "-"], k=R.randint(0, 6)))
+def gopts(*more): return some(*more) + R.choice([[], [], ["-d", "dom"], ["-ddom"]]) + ["--"] * (R.random() < .2)
 @tool("gettext")
-def _(): return [msg() for _ in range(R.choice([1, 1, 2, 3] if R.random() < .3 else [1, 2]))], [], b""
+def _():
+    s = R.random() < .4; o = (["-s"] + some("-n") if s else []) + R.choice([[], [], ["-e"], ["-E"]]) + gopts()
+    a = [emsg() for _ in range(R.choice([1, 2, 3] if s else [1, 1, 2, 2, 3]))]
+    return o + [w if w[:1] != "-" or o[-1:] == ["--"] else "_" + w for w in a], [], b""
 @tool("ngettext")
-def _(): return ["dom"] * (R.random() < .3) + [msg(), msg(), R.choice(["1", "2", "0", "01", "x", "", "99999999999"])], [], b""
+def _():
+    o = R.choice([[], [], ["-e"], ["-E"]]) + gopts()
+    return o + ["dom"] * (R.random() < .3) + ["x" + emsg(), emsg(), R.choice(["1", "2", "0", "01", "x", "", "99999999999", " 1", "+1", "\t+01", "1 ", "++1", "1x", "+", "-1", "2 "])], [], b""
 @tool("more", lambda a, f: ["cat"] + ["-s"] * any(w[:1] == "-" and "s" in w.split("n")[0] for w in a) + f)  # not to a terminal
 def _():
     o = some("-s", "-c", "-e", "-i", "-u", "-ceiu", "-n5")

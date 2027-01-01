@@ -40,7 +40,7 @@ Each of them equals the real program in the fuzzing (`tsort` and `diff`: as righ
 | `expr` | `[--] EXPRESSION`: `\| &`, comparisons, `+ -`, `* / %`, `:`, `( )` | full | `:` takes no calculated number as pattern, nor as string with `\( \)`; numbers of 64 bits, beyond them status 3; `+ WORD` is not GNU's quoting |
 | `false`, `true` | | full | |
 | `fold` | `-b -s -w` | full | |
-| `gettext`, `ngettext` | with or without a domain | full | always as if there were no catalogue: the text itself, or one of the two by the number |
+| `gettext`, `ngettext` | `[-eE] [-d DOMAIN]`, with or without a domain; `gettext -s [-n]` | full | always as if there were no catalogue: the text itself, or one of the two by the number |
 | `grep` | `PATTERN [FILE ..]`, `-e PATTERN ..`, `-E -F -G -c -l -q -i -n -s -v -x -w -h -H` | full: exactly the lines with a piece that the pattern fits | patterns: see below. No `-f`, `-o`, `-r`; `-h` wins over `-H`, `-q` over `-l` over `-c`; a missing file: status 2 and no output at all; at most 255 arguments |
 | `head` | `-n -c`, `FILE ..` | full | both at once: status 1 |
 | `iconv` | `-f LATIN1 -t UTF-8` | full | only this pair of names |
