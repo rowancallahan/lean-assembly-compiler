@@ -127,8 +127,8 @@ def Ran (m m9 : Sys.Mem) (j : Nat) (l : List (Nat × Nat)) : Prop := (kept m9 j 
   (∀ (i : Nat), i < 16 → i ≠ 4 → kept m9 j i = (moved l (fun i => UInt64.ofNat (kept m j i)) i).toNat) ∧ (∀ (i : Nat), i < 0x4000000 → m9 (MEM j + i) = m (MEM j + i)) ∧ (kept m9 j 22 = 1)
 /-- where the memory of `sys` and BOSS are in the example -/
 def Put (m : Sys.Mem) : Prop := (Sys.real m = 0x100000000) ∧ (Sys.n8 m (CEL + 56) = 0x10000000)
-/-- **the relation `ring` of the example**: a way through ring 3 as `Rides` says, and where moves and an `int 0x80` lie, the processor does these -/
-def Goes3 (a b : Nat) (m m9 : Sys.Mem) : Prop := (Rides mover 36 a b m m9) ∧ (∀ (j : Nat) (l : List (Nat × Nat)), j < 4 → a = PRC j → Moving m j l → Ran m m9 j l)
+/-- **the relation `ring` of the example**: a way through ring 3 as `Rides` says, and where moves and an `int 0x80` lie, the processor does these; and only from a memory that is as `sys` leaves it -/
+def Goes3 (a b : Nat) (m m9 : Sys.Mem) : Prop := (Rides mover 36 a b m m9) ∧ (∀ (j : Nat) (l : List (Nat × Nat)), j < 4 → a = PRC j → Moving m j l → Ran m m9 j l) ∧ (∀ (j : Nat), j < 4 → a = PRC j → Sys.Right m j)
 /-- where no more moves may follow, the list is the only one -/
 theorem lies_one {m : Sys.Mem} {j : Nat} : ∀ {l l' : List (Nat × Nat)}, Moving m j l → Moving m j l' → l = l' := by
   have get : ∀ {l : List (Nat × Nat)} {d x : Nat} {t : List UInt8}, ∀ (k : Nat), k < 5 → (movBytes ((d, x) :: l) ++ t).getD k 0 = [UInt8.ofNat (0xB8 + d), UInt8.ofNat x, UInt8.ofNat (x / 256), UInt8.ofNat (x / 65536), UInt8.ofNat (x / 16777216)].getD k 0 := fun {l d x t} k hk => by
@@ -181,6 +181,7 @@ theorem rides_clock {j : Nat} {m m9 : Sys.Mem} (hj : j < 4) (h : Rides mover 36 
   exact ⟨fun i hi ne => (clocked_kept (by omega)).trans (c1 i hi ne), (clocked_kept (by decide)).trans c2, (clocked_kept (by decide)).trans c3, (clocked_kept (by decide)).trans c4, (clocked_kept (by decide)).trans c5, (clocked_kept (by decide)).trans c6, (clocked_kept (by decide)).trans c7⟩
 /-- **there is such a way whenever `sys` lets process `j` go on** -/
 theorem goes3_there {m : Sys.Mem} {j : Nat} (hj : j < 4) (Rt : Sys.Right m j) (pu : Put m) : ∃ (m9 : Sys.Mem), Goes3 (PRC j) (TAB j) m m9 := by
+  have Rt0 := Rt
   obtain ⟨e1, e2⟩ := pu
   have one : ∀ {i : Nat}, i < 4 → PRC j = PRC i → i = j := fun hi h => by unfold PRC at h; omega
   by_cases have' : ∃ (l : List (Nat × Nat)), Moving m j l
@@ -194,7 +195,7 @@ theorem goes3_there {m : Sys.Mem} {j : Nat} (hj : j < 4) (Rt : Sys.Right m j) (p
       rw [show Sys.real m + MEM j + o + i = Sys.real m + MEM j + (o + i) by omega, v6 _ (by omega), ← Nat.add_assoc, bs _ (by omega), getD_left _ _ _ (by rw [movBytes_len]; exact hi)]
     obtain ⟨m9, k1, k2, k3, k4, k5⟩ := v7 (by rw [w2]; omega)
     have pm : PRC j + 1024 ≤ MEM j := by unfold PRC MEM; omega
-    refine ⟨clocked j m9, rides_clock hj k1, fun i l' hi ei L' => ?_⟩
+    refine ⟨clocked j m9, rides_clock hj k1, fun i l' hi ei L' => ?_, fun i hi ei => one hi ei ▸ Rt0⟩
     obtain rfl := one hi ei; obtain rfl := lies_one L L'
     refine ⟨(clocked_kept (by decide)).trans k2, ((clocked_kept (by decide)).trans k3).trans (by rw [w2, eo]), fun i hi ne => ((clocked_kept (by omega)).trans (k4 i hi ne)).trans (congrArg _ ((w3 i hi).trans ?_)), fun i hi => ((clocked_off (by omega)).trans (k5 i hi)).trans (by rw [w1]; exact v6 i hi), clocked_one⟩
     exact moved_congr i l (v3 i hi ne)
@@ -203,5 +204,5 @@ theorem goes3_there {m : Sys.Mem} {j : Nat} (hj : j < 4) (Rt : Sys.Right m j) (p
       show v.at'.rip < _; rw [v1]; unfold frameOf; dsimp only; split
       · exact Sys.n8_lt _ _
       · decide)
-    exact ⟨m9, k1, fun i l hi ei L => absurd ⟨l, by rw [← one hi ei]; exact L⟩ have'⟩
+    exact ⟨m9, k1, fun i l hi ei L => absurd ⟨l, by rw [← one hi ei]; exact L⟩ have', fun i hi ei => one hi ei ▸ Rt0⟩
 end Level
