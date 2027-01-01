@@ -240,4 +240,35 @@ theorem exec_sw_exit {u : St} {m} (h : Mach u m) (imm : BitVec 12) (r2 r1 : BitV
   all_goals (simp only [b _ 0 (by decide), b _ 8 (by decide), b _ 16 (by decide),
     b _ 24 (by decide)]; rfl)
 
+/-- the write also stops this instruction from counting itself -/
+theorem exec_csrw_minstret {u : St} {m} (h : Mach u m) :
+    execute (csrw 0xB02#12 0#5) u = .ok (.Retire_Success ())
+      { u with regs := (u.regs.insert .minstret 0#64).insert .minstret_increment false } := by
+  have := h.priv; have := h.misa; have := h.mstatus
+  have hx := h.xs
+  obtain ⟨r, hr⟩ := h.minstret
+  csr_eval
+  refine congrArg (fun v => EStateM.Result.ok RETIRE_SUCCESS
+    { u with regs := (u.regs.insert .minstret v).insert .minstret_increment false }) ?_
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  have x0 : xval u.regs 0 = 0#64 := rfl
+  rw [x0]
+  show (Sail.BitVec.updateSubrange' r 0 64 (0#64)).getLsbD i = (0#64 : BitVec 64).getLsbD i
+  simp [Sail.BitVec.updateSubrange', hi]
+
+theorem exec_csrw_mcause {u : St} {m} (h : Mach u m) :
+    execute (csrw 0x342#12 0#5) u = .ok (.Retire_Success ())
+      { u with regs := u.regs.insert .mcause 0#64 } := by
+  have := h.priv; have := h.misa; have := h.mstatus
+  have hx := h.xs
+  csr_run
+
+theorem exec_csrw_mtval {u : St} {m} (h : Mach u m) :
+    execute (csrw 0x343#12 0#5) u = .ok (.Retire_Success ())
+      { u with regs := u.regs.insert .mtval 0#64 } := by
+  have := h.priv; have := h.misa; have := h.mstatus
+  have hx := h.xs
+  csr_run
+
 end Restricted

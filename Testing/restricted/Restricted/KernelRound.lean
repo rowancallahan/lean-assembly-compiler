@@ -205,8 +205,11 @@ structure AtDown (s s' : St) : Prop where
   a2 : xval s'.regs 12 = 0x80410000#64
   s0 : xval s'.regs 8 = at_P
   mem : s'.mem = s.mem
+  /-- the history that `predown` takes away (the third, minstret, the next instructions count up) -/
+  mcause : s'.regs.get? .mcause = some 0#64
+  mtval : s'.regs.get? .mtval = some 0#64
   frame : ∀ r, r ∉ Proven.xregs → r ≠ .PC → r ≠ .nextPC → r ≠ .minstret → r ≠ .minstret_increment →
-    s'.regs.get? r = s.regs.get? r
+    r ≠ .mcause → r ≠ .mtval → s'.regs.get? r = s.regs.get? r
 
 /-- the first instruction of a round: the counter goes up -/
 theorem adv_run {v blocks u d0} {P : Mc → Prop} {x : Mc} {t : St} {b : Bool} (own : Own x.s)
@@ -228,7 +231,8 @@ theorem adv_run {v blocks u d0} {P : Mc → Prop} {x : Mc} {t : St} {b : Bool} (
   subst e
   exact k
 
-/-- from the top of the loop into box.S: eleven instructions -/
+set_option maxHeartbeats 2000000 in
+/-- from the top of the loop into box.S: fifteen instructions, four of them in `predown` -/
 theorem to_down {v blocks u d0} {P : Mc → Prop} {c : Mc} (t : Top u d0 c)
     (next_ : ∀ s', AtDown c.s s' → Until image v blocks (Good image v blocks u d0) P
       { c with s := s', round := c.round + 1 }) :
@@ -367,45 +371,94 @@ theorem to_down {v blocks u d0} {P : Mc → Prop} {c : Mc} (t : Top u d0 c)
   have x9_11 : xval s9.regs 11 = 0x80400000#64 := (a9.x 11).trans ((set_other _ _ _ _ (by decide)).trans x8_11)
   have x9_12 : xval s9.regs 12 = 0x80410000#64 := (a9.x 12).trans ((set_other _ _ _ _ (by decide)).trans x8_12)
   obtain ⟨s10, st10, a10⟩ := step_reg a9.own
-    (atk a9.own l9 25 h9 0x00001097#32 (by decide +kernel) _ dec_00001097 rfl (by decide))
-    1 0x80001064#64 (fun u m h e => by
+    (atk a9.own l9 25 h9 0x00002097#32 (by decide +kernel) _ dec_00002097 rfl (by decide))
+    1 0x80002064#64 (fun u m h e => by
       have hpc : u.regs.get? .PC = some (ip 25) := by rw [e, next_pc]; exact h9
-      have w : ip 25 + sign_extend (m := 64) ((1#20 : BitVec 20) ++ (0#12 : BitVec 12)) =
-          0x80001064#64 := by decide +kernel
-      have := exec_auipc h 1#20 1#5 (ip 25) hpc
+      have w : ip 25 + sign_extend (m := 64) ((2#20 : BitVec 20) ++ (0#12 : BitVec 12)) =
+          0x80002064#64 := by decide +kernel
+      have := exec_auipc h 2#20 1#5 (ip 25) hpc
       rw [w] at this; exact this)
   refine adv a9.own h9 st10 (by decide +kernel) (k9) ?_
   have h10 : s10.regs.get? .PC = some (ip 26) := a10.pc.trans (by rw [pc_plus 25 (by decide)])
   have l10 : Loaded s10 := fun p hp => by rw [a10.mem]; exact l9 p hp
   have k10 : ∀ b, ¬ may u.write b → c.disk b = d0 b := k9
-  have x10 : xval s10.regs 1 = 0x80001064#64 := (a10.x 1).trans (set_same _ _ _ (by decide))
+  have x10 : xval s10.regs 1 = 0x80002064#64 := (a10.x 1).trans (set_same _ _ _ (by decide))
   have x10_10 : xval s10.regs 10 = at_P := (a10.x 10).trans ((set_other _ _ _ _ (by decide)).trans x9_10)
   have x10_11 : xval s10.regs 11 = 0x80400000#64 := (a10.x 11).trans ((set_other _ _ _ _ (by decide)).trans x9_11)
   have x10_12 : xval s10.regs 12 = 0x80410000#64 := (a10.x 12).trans ((set_other _ _ _ _ (by decide)).trans x9_12)
   have x10_13 : xval s10.regs 13 = 10000000#64 := (a10.x 13).trans ((set_other _ _ _ _ (by decide)).trans x9)
   obtain ⟨s11, st11, a11⟩ := step_jump a10.own
-    (atk a10.own l10 26 h10 0x51c080e7#32 (by decide +kernel) _ dec_51c080e7 rfl (by decide))
-    at_decideEnd 1 (ip 27) (fun u m h e => by
-      have v : xval u.regs (1#5 : BitVec 5).toFin + sign_extend (m := 64) (1308#12) =
-          at_decideEnd := by
+    (atk a10.own l10 26 h10 0x948080e7#32 (by decide +kernel) _ dec_948080e7 rfl (by decide))
+    (ip 1643) 1 (ip 27) (fun u m h e => by
+      have v : xval u.regs (1#5 : BitVec 5).toFin + sign_extend (m := 64) (2376#12) =
+          ip 1643 := by
         show xval u.regs 1 + _ = _
         rw [e, next_x, x10]; decide +kernel
       have np : u.regs.get? .nextPC = some (ip 27) := by rw [e, next_npc, pc_plus 26 (by decide)]
-      exact exec_jalr_link h 1308#12 1#5 1#5 at_decideEnd (ip 27) v (by decide +kernel) np)
+      exact exec_jalr_link h 2376#12 1#5 1#5 (ip 1643) (ip 27) v (by decide +kernel) np)
   refine adv a10.own h10 st11 (by decide +kernel) (k10) ?_
   have frame : ∀ r, r ∉ Proven.xregs → r ≠ .PC → r ≠ .nextPC → r ≠ .minstret → r ≠ .minstret_increment →
       s11.regs.get? r = c.s.regs.get? r := fun q c1 c2 c3 c4 c5 =>
     (a11.frame q c1 c2 c3 c4 c5 c2).trans ((a10.frame q c1 c2 c3 c4 c5 c2).trans ((a9.frame q c1 c2 c3 c4 c5 c2).trans ((a8.frame q c1 c2 c3 c4 c5 c2).trans ((a7.frame q c1 c2 c3 c4 c5 c2).trans ((a6.frame q c1 c2 c3 c4 c5 c2).trans ((a5.frame q c1 c2 c3 c4 c5 c2).trans ((a4.frame q c1 c2 c3 c4 c5 c2).trans ((a3.frame q c1 c2 c3 c4 c5 c2).trans ((a2.frame q c1 c2 c3 c4 c5 c2).trans (a1.frame q c1 c2 c3 c4 c5 c2))))))))))
   have mem : s11.mem = c.s.mem := by
     rw [a11.mem, a10.mem, a9.mem, a8.mem, a7.mem, a6.mem, a5.mem, a4.mem, a3.mem, a2.mem, a1.mem]
-  refine next_ s11 { own := a11.own, here := ?_, ra := ?_, a0 := ?_, a1 := ?_, a2 := ?_, s0 := ?_,
-                     mem := mem, frame := frame }
-  · obtain ⟨m, h⟩ := a11.own.mach; exact ⟨a11.pc, h.priv⟩
-  · exact (a11.x 1).trans (set_same _ _ _ (by decide))
-  · exact (a11.x 10).trans ((set_other _ _ _ _ (by decide)).trans x10_10)
-  · exact (a11.x 11).trans ((set_other _ _ _ _ (by decide)).trans x10_11)
-  · exact (a11.x 12).trans ((set_other _ _ _ _ (by decide)).trans x10_12)
-  · refine (a11.x 8).trans ((set_other _ _ _ _ (by decide)).trans ?_)
+  /- predown: the history goes -/
+  have h11 : s11.regs.get? .PC = some (ip 1643) := a11.pc
+  have l11 : Loaded s11 := fun p hp => by rw [a11.mem]; exact l10 p hp
+  have k11 : ∀ b, ¬ may u.write b → c.disk b = d0 b := k10
+  obtain ⟨s12, st12, a12⟩ := step_minstret a11.own
+    (atk a11.own l11 1643 h11 0xb0201073#32 (by decide +kernel) _ dec_b0201073 rfl (by decide))
+  refine adv a11.own h11 st12 (by decide +kernel) k11 ?_
+  have h12 : s12.regs.get? .PC = some (ip 1644) := a12.pc.trans (by rw [pc_plus 1643 (by decide)])
+  have l12 : Loaded s12 := fun p hp => by rw [a12.mem]; exact l11 p hp
+  obtain ⟨s13, st13, a13, cause⟩ := step_csr a12.own
+    (atk a12.own l12 1644 h12 0x34201073#32 (by decide +kernel) _ dec_34201073 rfl (by decide))
+    .mcause 0#64 (.inl rfl) (fun _ _ h => exec_csrw_mcause h)
+  refine adv a12.own h12 st13 (by decide +kernel) k11 ?_
+  have h13 : s13.regs.get? .PC = some (ip 1645) := a13.pc.trans (by rw [pc_plus 1644 (by decide)])
+  have l13 : Loaded s13 := fun p hp => by rw [a13.mem]; exact l12 p hp
+  obtain ⟨s14, st14, a14, val⟩ := step_csr a13.own
+    (atk a13.own l13 1645 h13 0x34301073#32 (by decide +kernel) _ dec_34301073 rfl (by decide))
+    .mtval 0#64 (.inr rfl) (fun _ _ h => exec_csrw_mtval h)
+  refine adv a13.own h13 st14 (by decide +kernel) k11 ?_
+  have h14 : s14.regs.get? .PC = some (ip 1646) := a14.pc.trans (by rw [pc_plus 1645 (by decide)])
+  have l14 : Loaded s14 := fun p hp => by rw [a14.mem]; exact l13 p hp
+  obtain ⟨s15, st15, a15⟩ := step_jump a14.own
+    (atk a14.own l14 1646 h14 0xbc9ff06f#32 (by decide +kernel) _ dec_bc9ff06f rfl (by decide))
+    at_decideEnd 0 (ip 1647) (fun uu m h e => by
+      have hpc : uu.regs.get? .PC = some (ip 1646) := by rw [e, next_pc]; exact h14
+      have np : uu.regs.get? .nextPC = some (ip 1647) := by
+        rw [e, next_npc, pc_plus 1646 (by decide)]
+      have t : ip 1646 + sign_extend (m := 64) (2096072#21) = at_decideEnd := by decide +kernel
+      have := exec_jal h 2096072#21 0#5 (ip 1646) (ip 1647) hpc np (by rw [t]; decide +kernel)
+      rwa [t] at this)
+  refine adv a14.own h14 st15 (by decide +kernel) k11 ?_
+  have x15 : ∀ j, xval s15.regs j = xval s11.regs j := fun j => by
+    have e : Kernel.set (xval s14.regs) 0 (ip 1647) j = xval s14.regs j := by
+      unfold Kernel.set; rw [if_neg (by rintro ⟨a, b⟩; exact b a)]
+    rw [a15.x j, e, a14.x j, a13.x j, a12.x j]
+  have frame15 : ∀ r, r ∉ Proven.xregs → r ≠ .PC → r ≠ .nextPC → r ≠ .minstret →
+      r ≠ .minstret_increment → r ≠ .mcause → r ≠ .mtval →
+      s15.regs.get? r = c.s.regs.get? r := fun q c1 c2 c3 c4 c5 c6 c7 =>
+    (a15.frame q c1 c2 c3 c4 c5 c2).trans ((a14.frame q c1 c2 c3 c4 c5 c7).trans
+      ((a13.frame q c1 c2 c3 c4 c5 c6).trans ((a12.frame q c1 c2 c3 c4 c5 c2).trans
+        (frame q c1 c2 c3 c4 c5))))
+  have cause15 : s15.regs.get? .mcause = some 0#64 :=
+    (a15.frame .mcause (by decide) (by decide) (by decide) (by decide) (by decide)
+      (by decide)).trans ((a14.frame .mcause (by decide) (by decide) (by decide) (by decide)
+      (by decide) (by decide)).trans cause)
+  have val15 : s15.regs.get? .mtval = some 0#64 :=
+    (a15.frame .mtval (by decide) (by decide) (by decide) (by decide) (by decide)
+      (by decide)).trans val
+  have mem15 : s15.mem = c.s.mem := by rw [a15.mem, a14.mem, a13.mem, a12.mem]; exact mem
+  refine next_ s15 { own := a15.own, here := ?_, ra := ?_, a0 := ?_, a1 := ?_, a2 := ?_, s0 := ?_,
+                     mem := mem15, mcause := cause15, mtval := val15, frame := frame15 }
+  · obtain ⟨m, h⟩ := a15.own.mach; exact ⟨a15.pc, h.priv⟩
+  · exact (x15 1).trans ((a11.x 1).trans (set_same _ _ _ (by decide)))
+  · exact (x15 10).trans ((a11.x 10).trans ((set_other _ _ _ _ (by decide)).trans x10_10))
+  · exact (x15 11).trans ((a11.x 11).trans ((set_other _ _ _ _ (by decide)).trans x10_11))
+  · exact (x15 12).trans ((a11.x 12).trans ((set_other _ _ _ _ (by decide)).trans x10_12))
+  · refine (x15 8).trans ((a11.x 8).trans ((set_other _ _ _ _ (by decide)).trans ?_))
     rw [a10.x 8, set_other _ _ _ _ (by decide), a9.x 8, set_other _ _ _ _ (by decide),
       a8.x 8, set_other _ _ _ _ (by decide), a7.x 8, set_other _ _ _ _ (by decide),
       a6.x 8, set_other _ _ _ _ (by decide), a5.x 8, set_other _ _ _ _ (by decide),

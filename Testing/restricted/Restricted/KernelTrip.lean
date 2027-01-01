@@ -45,17 +45,20 @@ theorem at_start_of_box {u : Setup} {d0 : Disk} {c : Mc} (t : Top u d0 c) {s' : 
   obtain ⟨p, hp, input, even⟩ := t.input
   obtain ⟨m, mh⟩ := d.own.mach
   have keep : ∀ q : Register, q ∉ Proven.xregs → q ≠ .PC → q ≠ .nextPC → q ≠ .minstret →
-      q ≠ .minstret_increment → ∀ v, c.s.regs.get? q = v → s'.regs.get? q = v :=
-    fun q c1 c2 c3 c4 c5 v e => (d.frame q c1 c2 c3 c4 c5).trans e
+      q ≠ .minstret_increment → q ≠ .mcause → q ≠ .mtval → ∀ v, c.s.regs.get? q = v →
+      s'.regs.get? q = v :=
+    fun q c1 c2 c3 c4 c5 c6 c7 v e => (d.frame q c1 c2 c3 c4 c5 c6 c7).trans e
   have me : m = a.m := by
     have e := keep .mstatus (by decide) (by decide) (by decide) (by decide) (by decide)
-      _ r.1.mach.mstatus
+      (by decide) (by decide) _ r.1.mach.mstatus
     rw [mh.mstatus] at e
     exact Option.some.inj e
   subst me
-  let a' : A := { a with pc := at_decideEnd, x := xval s'.regs, mem := c.s.mem }
+  let a' : A := { a with pc := at_decideEnd, x := xval s'.regs, mem := c.s.mem, mcause := 0#64,
+                         mtval := 0#64 }
   have k := fun q (c1 : q ∉ Proven.xregs ∧ q ≠ .PC ∧ q ≠ .nextPC ∧ q ≠ .minstret ∧
-      q ≠ .minstret_increment) => keep q c1.1 c1.2.1 c1.2.2.1 c1.2.2.2.1 c1.2.2.2.2
+      q ≠ .minstret_increment ∧ q ≠ .mcause ∧ q ≠ .mtval) =>
+    keep q c1.1 c1.2.1 c1.2.2.1 c1.2.2.2.1 c1.2.2.2.2.1 c1.2.2.2.2.2.1 c1.2.2.2.2.2.2
   have rep : Rep s' a' :=
     ⟨{ mach := mh, x := fun _ => rfl, mem := d.mem
        mscratch := k _ (by decide) _ r.1.mscratch
@@ -65,8 +68,8 @@ theorem at_start_of_box {u : Setup} {d0 : Disk} {c : Mc} (t : Top u d0 c) {s' : 
        satp := k _ (by decide) _ r.1.satp
        senvcfg := k _ (by decide) _ r.1.senvcfg
        mepc := k _ (by decide) _ r.1.mepc
-       mcause := k _ (by decide) _ r.1.mcause
-       mtval := k _ (by decide) _ r.1.mtval
+       mcause := d.mcause
+       mtval := d.mtval
        mtime := k _ (by decide) _ r.1.mtime
        mtimecmp := k _ (by decide) _ r.1.mtimecmp
        cfg := k _ (by decide) _ r.1.cfg

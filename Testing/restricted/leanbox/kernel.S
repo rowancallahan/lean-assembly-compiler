@@ -28,7 +28,7 @@ run:
     li a1, WINDOW
     li a2, WINDOW + WINSIZE
     li a3, SLICE
-    call down
+    call predown                   /* three words of history to 0, then `down` */
     la t1, panic
     csrw mtvec, t1
     csrw mstatus, zero             /* as nano's theorem wants it (0xA00000000) */
@@ -154,3 +154,12 @@ blockbuf: .skip 512
     .skip 4096
     .section .window, "ax"
     .incbin GUEST
+/* Before the program runs: the three registers that remember what ran before. Last in the code, so
+   that nothing else moves. `ra` is the caller's, for `down`. */
+    .section .last, "ax"
+    .balign 4
+predown:
+    csrw minstret, zero
+    csrw mcause, zero
+    csrw mtval, zero
+    j down

@@ -3,7 +3,7 @@ OUTPUT_ARCH(riscv)
 ENTRY(_start)
 SECTIONS {
   . = 0x80000000;
-  .text : { *(.text.start) *(.text*) *(.rodata*) }
+  .text : { *(.text.start) *(.text*) *(.rodata*) *(.last) }
   . = 0x80100000;
   .data : { *(.data*) }
   .bss (NOLOAD) : { *(.bss*) }

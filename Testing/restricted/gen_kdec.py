@@ -6,7 +6,7 @@ src = open('Restricted/KernelImage.lean').read()
 text = [int(x, 16) for x in re.findall(r'0x([0-9a-f]{8})#32', src.split('def kernelData')[0])]
 at = {n: int(v, 16) for n, v in re.findall(r'def at_(\w+) : BitVec 64 := 0x([0-9a-f]+)', src)}
 def span(a, b): return text[(a - 0x80000000) // 4:(b - 0x80000000) // 4]
-words = span(at['start'], at['decide'])
+words = span(at['start'], at['decide']) + text[-4:]          # and predown, at the end
 
 def term(w):
     op, rd, f3 = w & 0x7f, (w >> 7) & 31, (w >> 12) & 7

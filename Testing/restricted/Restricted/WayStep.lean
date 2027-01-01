@@ -125,4 +125,38 @@ theorem step_way {s t : St} {m pc w i} {n r : BitVec 64} (h : Mach s m) (c : Cod
     [*]
   all_goals rfl
 
+/-- the same for an instruction that switches the count of instructions off for itself -/
+theorem step_quiet {s t : St} {m pc w i} {n : BitVec 64} (h : Mach s m) (c : Code s pc w)
+    (hpc : s.regs.get? .PC = some pc)
+    (decode : ∀ u, Mach u m → ext_decode w u = .ok i u) (plain : is_lpad_instruction i = false)
+    (exec : execute i (next s pc) = .ok (.Retire_Success ()) t)
+    (hh : t.regs.get? .hart_state = some (.HART_ACTIVE ()))
+    (hn : t.regs.get? .nextPC = some n)
+    (hi : t.regs.get? .minstret_increment = some false) :
+    try_step 0 false s = .ok false { t with regs := t.regs.insert .PC n } := by
+  have h1 : Mach { s with regs := s.regs.insert .minstret_increment true } m := by
+    constructor <;> (try simp [Std.ExtDHashMap.get?_insert]) <;>
+      first
+        | exact h.priv | exact h.hart | exact h.misa | exact h.mstatus | exact h.mie0 | exact h.mprv | exact h.sxl
+        | exact h.mcountinhibit | exact h.minstretcfg | exact h.minstret | exact h.mideleg
+        | exact h.mip | exact h.mie | exact h.sig_meip | exact h.sig_seip | exact h.elp
+        | exact h.mseccfg | exact h.htif | exact h.pma
+        | exact fun r hr => by simp [Std.ExtDHashMap.contains_insert, h.xs r hr]
+  have pc1 : (s.regs.insert .minstret_increment true).get? .PC = some pc := by
+    simp [Std.ExtDHashMap.get?_insert, hpc]
+  have c1 : Code { s with regs := s.regs.insert .minstret_increment true } pc w :=
+    ⟨c.align, c.low, c.top, c.b0, c.b1, c.b2, c.b3,
+      fun u a b => c.pmp u (a.trans (by simp [Std.ExtDHashMap.get?_insert]))
+        (b.trans (by simp [Std.ExtDHashMap.get?_insert])), c.long⟩
+  have hf := fetch_way h1 c1 pc1
+  have hd := no_interrupt h1
+  have hdec := decode _ h1
+  have := h1.priv; have := h1.hart; have := h1.elp
+  have := h.priv; have := h.hart; have := h.mcountinhibit; have := h.minstretcfg
+  unfold next at exec
+  sail_eval frozen[LeanRV64D.Functions.fetch, LeanRV64D.Functions.dispatchInterrupt,
+      LeanRV64D.Functions.ext_decode, LeanRV64D.Functions.execute]
+    [*]
+  all_goals rfl
+
 end Restricted
