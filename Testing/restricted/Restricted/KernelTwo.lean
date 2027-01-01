@@ -50,12 +50,13 @@ theorem perform_alike (v : Driver) (good : v.Good) (u : Setup) (c : Call) (t : N
     · rw [good.write_only t a.disk blk _ n h, good.write_only t b.disk blk _ n h]
       exact disk n r
 
-/-- the machine holds the world `R`, at the top of the loop or where a run ends -/
-def Shows (R : World (List UInt64)) (z : Mc) : Prop :=
+/-- the machine holds the world `R`, after round `n`: at the top of the loop, or at `halt` where the
+run ends -/
+def Shows (halt : BitVec 64) (n : Nat) (R : World (List UInt64)) (z : Mc) : Prop :=
   R.regs.length = 50 ∧ Holds z.s image.P.toNat (words R.regs) ∧ R.memory.length = winSize ∧
     Holds z.s window R.memory ∧ z.disk = R.disk ∧ z.out = R.out ∧
     (R.stopped = false ∧ atM z.s image.run ∨
-      R.stopped = true ∧ (atM z.s image.stop ∨ atM z.s image.killed))
+      R.stopped = true ∧ atM z.s halt) ∧ z.round = n
 
 theorem First.mono {v blocks} {P Q : Mc → Prop} {y : Mc} (h : First v blocks P y)
     (k : ∀ z, P z → Q z) : First v blocks Q y := by
@@ -65,7 +66,8 @@ theorem First.mono {v blocks} {P Q : Mc → Prop} {y : Mc} (h : First v blocks P
 
 /-- ONE ROUND, TWO MACHINES. Same driver, same rights, same saved registers `q` and window `w`,
 same cause (`a0`), same output so far, same count of rounds, disks alike where readable. Then every
-run of each ends in a world, and the two worlds are alike. -/
+run of each ends in a world, and the two worlds are alike; they have the same count of rounds, and a
+run that ends, ends at the same place in both (`stop` or `killed`). -/
 theorem round_alike [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
     (v : Driver) (good : v.Good) (u : Setup) (fit : Fits image u) (nano : NanoDoes image)
     (program program' : List UInt8) (x y x' y' : Mc)
@@ -78,22 +80,28 @@ theorem round_alike [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
     (win : Holds y.s window w) (win' : Holds y'.s window w)
     (cause : reg y.s 10 = reg y'.s 10) (out : y.out = y'.out) (round : y.round = y'.round)
     (disk : ∀ n, may u.read n → y.disk n = y'.disk n) :
-    ∃ R R', SameSeen u R R' ∧ First v u.blocks (Shows R) y ∧ First v u.blocks (Shows R') y' := by
+    ∃ R R', SameSeen u R R' ∧
+      First v u.blocks (Shows (if reg y.s 10 = 8 then image.stop else image.killed) y.round R) y ∧
+      First v u.blocks
+        (Shows (if reg y.s 10 = 8 then image.stop else image.killed) y.round R') y' := by
   let world : Mc → World (List UInt64) := fun m =>
     if reg m.s 10 = 8
       then perform answers v (m.round - 1) ⟨q, w, m.disk, m.out, false⟩ (decideCall u (callIn q))
       else ⟨q, w, m.disk, m.out, true⟩
   have half : ∀ (program : List UInt8) (x y : Mc), Boot image u program x →
       Reach image v u.blocks x y → atM y.s afterDown → Holds y.s image.P.toNat (words q) →
-      Holds y.s window w → First v u.blocks (Shows (world y)) y := by
+      Holds y.s window w → First v u.blocks
+        (Shows (if reg y.s 10 = 8 then image.stop else image.killed) y.round (world y)) y := by
     intro program x y b r at_ regs win
     refine (one_round v good u program x y fit nano b r at_ answers rfl rfl q hq regs w wl
       win).mono (fun z h => ?_)
-    obtain ⟨q', w', ended, l1, h1, l2, h2, phase, e⟩ := h
+    obtain ⟨q', w', ended, l1, h1, l2, h2, phase, n, e⟩ := h
     have e' : world y = ⟨q', w', z.disk, z.out, ended⟩ := e
     rw [e']
-    exact ⟨l1, h1, l2, h2, rfl, rfl, phase⟩
-  refine ⟨world y, world y', ?_, half _ _ _ b r at_ regs win, half _ _ _ b' r' at' regs' win'⟩
+    exact ⟨l1, h1, l2, h2, rfl, rfl, phase, n⟩
+  have second := half _ _ _ b' r' at' regs' win'
+  rw [← cause, ← round] at second
+  refine ⟨world y, world y', ?_, half _ _ _ b r at_ regs win, second⟩
   have same : SameSeen u ⟨q, w, y.disk, y.out, false⟩ ⟨q, w, y'.disk, y'.out, false⟩ :=
     ⟨rfl, rfl, out, rfl, disk⟩
   show SameSeen u (ite _ _ _) (ite _ _ _)

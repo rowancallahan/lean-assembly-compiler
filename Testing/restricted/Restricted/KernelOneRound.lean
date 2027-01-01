@@ -54,7 +54,8 @@ theorem one_round [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
     First v u.blocks (fun z => ∃ q' w' ended, q'.length = 50 ∧ Holds z.s image.P.toNat (words q') ∧
       w'.length = winSize ∧ Holds z.s window w' ∧
       (ended = false ∧ atM z.s image.run ∨
-        ended = true ∧ (atM z.s image.stop ∨ atM z.s image.killed)) ∧
+        ended = true ∧ atM z.s (if reg y.s 10 = 8 then image.stop else image.killed)) ∧
+      z.round = y.round ∧
       (if reg y.s 10 = 8
         then perform a v (y.round - 1) ⟨q, w, y.disk, y.out, false⟩ (decideCall u (a.call q))
         else ⟨q, w, y.disk, y.out, true⟩) = ⟨q', w', z.disk, z.out, ended⟩) y := by
@@ -80,22 +81,27 @@ theorem one_round [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
       then perform a v (y.round - 1) ⟨p, w, y.disk, y.out, false⟩ (decideCall u (callIn p))
       else ⟨p, w, y.disk, y.out, true⟩ : World (List UInt64)) = R at done ⊢
   have phase : R.stopped = false ∧ atM z.s image.run ∨
-      R.stopped = true ∧ (atM z.s image.stop ∨ atM z.s image.killed) := by
+      R.stopped = true ∧ atM z.s (if reg y.s 10 = 8 then image.stop else image.killed) := by
     rcases done.phase with ⟨e, top⟩ | ⟨e, ending⟩
     · exact .inl ⟨e, top.here⟩
-    · obtain ⟨z0, k, xs, m, which, h, _⟩ := ending.at_
+    · obtain ⟨z0, xs, m, h, _⟩ := ending.at_
       obtain ⟨m', mh⟩ := h.own.mach
       have ends : image.stop = ip 117 ∧ image.killed = ip 119 := by decide +kernel
-      refine .inr ⟨e, ?_⟩
-      rcases which with rfl | rfl
-      · exact .inl ⟨by rw [ends.1]; exact h.here, mh.priv⟩
-      · exact .inr ⟨by rw [ends.2]; exact h.here, mh.priv⟩
+      have at_ : (if reg y.s 10 = 8 then image.stop else image.killed) =
+          ip (if Proven.xval y.s.regs 10 = 8#64 then 117 else 119) := by
+        show _ = ip (if reg y.s 10 = 8 then 117 else 119)
+        by_cases c : reg y.s 10 = 8
+        · rw [if_pos c, if_pos c]; exact ends.1
+        · rw [if_neg c, if_neg c]; exact ends.2
+      exact .inr ⟨e, by rw [at_]; exact h.here, mh.priv⟩
   have there : Arrived image z.s := by
-    rcases phase with ⟨_, h⟩ | ⟨_, h | h⟩
+    rcases phase with ⟨_, h⟩ | ⟨_, h⟩
     · exact .inl h
-    · exact .inr (.inl h)
-    · exact .inr (.inr h)
-  refine .here _ there ⟨R.regs, R.memory, R.stopped, done.rlen, ?_, done.wlen, done.window, phase, ?_⟩
+    · split at h
+      · exact .inr (.inl h)
+      · exact .inr (.inr h)
+  refine .here _ there ⟨R.regs, R.memory, R.stopped, done.rlen, ?_, done.wlen, done.window, phase,
+    done.round, ?_⟩
   · rw [eP]; exact holds_regs done.rlen done.regs
   · rw [done.disk, done.out]
 
