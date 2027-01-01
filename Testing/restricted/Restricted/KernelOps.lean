@@ -1,5 +1,6 @@
 /- SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only -/
 /- What the instructions of the kernel do, that box.S does not use. -/
+import Restricted.WayMem
 import Restricted.WayOps
 open LeanRV64D LeanRV64D.Functions Sail Sail.ConcurrencyInterfaceV1
 
@@ -85,5 +86,94 @@ theorem exec_branch {u : St} {m} (h : Mach u m) (i : BitVec 13) (r2 r1 : BitVec 
       sail_eval frozen[LeanRV64D.Functions.rX_bits, LeanRV64D.Functions.wX_bits]
         [*, Proven.rX_bits_ok, Proven.wX_bits_ok, hartSupports, Functions.not]
     all_goals rfl
+
+/-- a byte the kernel may reach: in RAM, free of the PMP -/
+structure Byte1 (s : St) (a : BitVec 64) (acc : MemoryAccessType mem_payload) : Prop where
+  low : 0x80000000 ≤ a.toNat
+  top : a.toNat + 1 ≤ 0x100000000
+  pmp : PmpFree s a 1 acc
+
+theorem load8 (b : BitVec 8) :
+    extend_value true (Sail.BitVec.updateSubrange (0#8) 7 0 (BitVec.setWidth 8 b)) = b.setWidth 64 := by
+  have e : Sail.BitVec.updateSubrange (0#8) 7 0 (BitVec.setWidth 8 b) = b := by
+    ext i hi; simp [Sail.BitVec.updateSubrange, Sail.BitVec.updateSubrange']
+  rw [e]
+  simp [extend_value, zero_extend, Sail.BitVec.zeroExtend]
+
+theorem exec_lbu {u : St} {m} (h : Mach u m) (imm : BitVec 12) (r1 rd : BitVec 5) (a : BitVec 64)
+    (b : BitVec 8) (ha : xval u.regs r1.toFin + imm.signExtend 64 = a) (d : Byte1 u a (.Load .Data))
+    (b0 : u.mem[a.toNat]? = some b) :
+    execute (.Make_instruction_L (.LOAD (imm, reg r1, reg rd, true, 1))) u = .ok (.Retire_Success ())
+      { u with regs := xset u.regs rd.toFin (b.setWidth 64) } := by
+  have rs : range_subset a 1#64 0#64 0x100000000#64 = true := in_low (by decide) d.top
+  have addr : xval u.regs r1.toFin + sign_extend (m := 64) imm = a := ha
+  have al : a.toNat % 1 = 0 := Nat.mod_one _
+  have pg : split_on_page_boundary (bits_of_virtaddr (pm_transform_PA (.Virtaddr a) 0)) 1 u =
+      .ok ((1 : Int), (0 : Int)) u := Proven.page1 u _
+  have av : is_aligned_vaddr (.Virtaddr a) 1 = true := by
+    simp [is_aligned_vaddr, Nat.mod_one]
+  have ap : is_aligned_paddr (.Physaddr a) 1 = true := by
+    simp [is_aligned_paddr, Nat.mod_one]
+  have := d.low; have := d.top
+  have pm : pmpCheck (.Physaddr (BitVec.addInt (bits_of_physaddr (.Physaddr (zero_extend
+      (bits_of_virtaddr (pm_transform_PA (.Virtaddr a) 0))))) 0)) 1 (.Load .Data) .Machine u =
+      .ok none u := by
+    simp only [Proven.pm_transform_PA_0, Proven.bits_of_virtaddr_mk, Proven.zero_extend_64,
+      Proven.bits_of_physaddr_mk, Proven.addInt_zero]
+    exact d.pmp u rfl rfl
+  have := h.priv; have := h.misa; have := h.mstatus; have := h.mprv; have := h.pma
+  have := h.htif; have := h.mseccfg
+  have hx := h.xs
+  unfold reg
+  sail_eval frozen[LeanRV64D.Functions.pmpCheck, LeanRV64D.Functions.range_subset,
+      LeanRV64D.Functions.rX_bits, LeanRV64D.Functions.wX_bits,
+      LeanRV64D.Functions.split_on_page_boundary]
+    [*, addr, Proven.rX_bits_ok, Proven.wX_bits_ok, av, ap, pg, rs, pm, ram, hartSupports,
+      matching_pma_region, matching_pma_region_bits_range, override_PMA, Functions.not]
+  all_goals (simp only [load8]; rfl)
+
+theorem exec_sb {u : St} {m} (h : Mach u m) (imm : BitVec 12) (r2 r1 : BitVec 5) (a : BitVec 64)
+    (ha : xval u.regs r1.toFin + imm.signExtend 64 = a) (d : Byte1 u a (.Store .Data)) :
+    execute (.Make_instruction_S (.STORE (imm, reg r2, reg r1, 1))) u = .ok (.Retire_Success ())
+      { u with mem := u.mem.insert a.toNat ((xval u.regs r2.toFin).setWidth 8) } := by
+  have rs : range_subset a 1#64 0#64 0x100000000#64 = true := in_low (by decide) d.top
+  have addr : xval u.regs r1.toFin + sign_extend (m := 64) imm = a := ha
+  have pg : split_on_page_boundary (bits_of_virtaddr (pm_transform_PA (.Virtaddr a) 0)) 1 u =
+      .ok ((1 : Int), (0 : Int)) u := Proven.page1 u _
+  have av : is_aligned_vaddr (.Virtaddr a) 1 = true := by
+    simp [is_aligned_vaddr, Nat.mod_one]
+  have ap : is_aligned_paddr (.Physaddr a) 1 = true := by
+    simp [is_aligned_paddr, Nat.mod_one]
+  have := d.low; have := d.top
+  have pm : pmpCheck (.Physaddr (BitVec.addInt (bits_of_physaddr (.Physaddr (zero_extend
+      (bits_of_virtaddr (pm_transform_PA (.Virtaddr a) 0))))) 0)) 1 (.Store .Data) .Machine u =
+      .ok none u := by
+    simp only [Proven.pm_transform_PA_0, Proven.bits_of_virtaddr_mk, Proven.zero_extend_64,
+      Proven.bits_of_physaddr_mk, Proven.addInt_zero]
+    exact d.pmp u rfl rfl
+  have := h.priv; have := h.misa; have := h.mstatus; have := h.mprv; have := h.pma
+  have := h.htif; have := h.mseccfg
+  have hx := h.xs
+  unfold reg
+  sail_eval frozen[LeanRV64D.Functions.pmpCheck, LeanRV64D.Functions.range_subset,
+      LeanRV64D.Functions.rX_bits, LeanRV64D.Functions.split_on_page_boundary]
+    [*, addr, Proven.rX_bits_ok, av, ap, pg, rs, pm, ram, hartSupports, matching_pma_region,
+      matching_pma_region_bits_range, override_PMA, Functions.not]
+  all_goals rfl
+
+/-- `csrr rd, mhartid / pmpcfg0 / pmpcfg2` and `fence.i` -/
+theorem exec_csrr_mhartid {u : St} {m} (h : Mach u m) (rd : BitVec 5) (v : BitVec 64)
+    (hv : u.regs.get? .mhartid = some v) :
+    execute (.Make_instruction_C (.CSRReg (0xF14#12, reg 0#5, reg rd, .CSRRS))) u =
+      .ok (.Retire_Success ()) { u with regs := xset u.regs rd.toFin v } := by
+  have := h.priv; have := h.misa; have := h.mstatus
+  have hx := h.xs
+  unfold reg; op_eval
+
+theorem exec_fencei {u : St} {m} (h : Mach u m) (i : BitVec 12) (r1 rd : BitVec 5) :
+    execute (.Make_instruction_F (.FENCEI (i, reg r1, reg rd))) u = .ok (.Retire_Success ()) u := by
+  have := h.priv; have := h.misa; have := h.mstatus
+  have hx := h.xs
+  unfold reg; op_eval
 
 end Restricted
