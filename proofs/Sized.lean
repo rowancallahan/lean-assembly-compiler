@@ -10,61 +10,68 @@ def Fits (x : List UInt8) (r : Rec) : Prop := let a := r.2.1.toNat % 4294967296;
   ((0 < r.1.toNat) ∧ (r.1.toNat ≤ 16) ∧ (r.1 ≠ 7) ∧ (r.1 ≠ 13)) ∧
   (r.1 = 1 → (a + n ≤ 0x12000000) ∧ (b + n ≤ 0x12000000) ∧ (a + n ≤ b ∨ b + n ≤ a)) ∧ (r.1 = 2 → a + 8 ≤ 0x12000000) ∧ (r.1 = 11 → a + n ≤ 0x12000000) ∧
   (r.1 = 3 → (a < 4) ∧ (b ≤ 1048576)) ∧ ((r.1 = 4 ∨ r.1 = 15 ∨ r.1 = 6 ∨ r.1 = 14) → r.2.1 = g x 9) ∧ (r.1 = 8 → a < 0x2000000) ∧ (r.1 = 10 → a < 256)
-/-- all records of an output -/
-def Sized (x o : List UInt8) : Prop := ∃ (l : List Rec), (o = l.flatMap enc) ∧ (∀ r ∈ l, Fits x r)
+/-- all records of an output; `n`: a process runs in at most so many of them -/
+def Sized (x : List UInt8) (n : Nat) (o : List UInt8) : Prop := ∃ (l : List Rec), (o = l.flatMap enc) ∧ (∀ r ∈ l, Fits x r) ∧ (l.countP (fun r => r.1 == 9) ≤ n)
 macro "zn_" : term => `(fun e => by simp at e)
 section
-variable {x o : List UInt8}
-theorem nil_z : Sized x [] := ⟨[], rfl, by simp⟩
-theorem rcd_z {k a b c : UInt64} (hf : Fits x (k, a, b, c)) (h : Sized x o) : Sized x (rcd x k a b c o) := by
-  obtain ⟨l, rfl, hl⟩ := h; refine ⟨l ++ [(k, a, b, c)], by simp [rcd_eq], fun r hr => ?_⟩
+variable {x o : List UInt8} {z : Nat}
+theorem nil_z : Sized x 0 [] := ⟨[], rfl, by simp, by simp⟩
+theorem Sized.more (h : Sized x z o) : Sized x (z + 1) o := by obtain ⟨l, a, b, c⟩ := h; exact ⟨l, a, b, by omega⟩
+theorem rcd_z {k a b c : UInt64} (hf : Fits x (k, a, b, c)) (h : Sized x z o) (n9 : k ≠ 9 := by decide) : Sized x z (rcd x k a b c o) := by
+  obtain ⟨l, rfl, hl, hc⟩ := h; refine ⟨l ++ [(k, a, b, c)], by simp [rcd_eq], fun r hr => ?_, by rw [List.countP_append]; simp [n9]; exact hc⟩
   rcases List.mem_append.mp hr with q | q
   · exact hl r q
   · rw [List.mem_singleton.mp q]; exact hf
+/-- a process runs -/
+theorem ring_z {a b c : UInt64} (h : Sized x z o) : Sized x (z + 1) (rcd x 9 a b c o) := by
+  obtain ⟨l, rfl, hl, hc⟩ := h; refine ⟨l ++ [(9, a, b, c)], by simp [rcd_eq], fun r hr => ?_, by rw [List.countP_append]; simp; exact hc⟩
+  rcases List.mem_append.mp hr with q | q
+  · exact hl r q
+  · rw [List.mem_singleton.mp q]; exact ⟨by dsimp only; decide, zn_, zn_, zn_, zn_, by simp, zn_, zn_⟩
 /-- a copy, with the numbers as they are -/
 def Copies (a b n : Nat) : Prop := (a + n ≤ 0x12000000) ∧ (b + n ≤ 0x12000000) ∧ (a + n ≤ b ∨ b + n ≤ a)
-theorem cp_z {a b n : UInt64} (f : Copies a.toNat b.toNat n.toNat) (h : Sized x o) : Sized x (cp x a b n o) :=
+theorem cp_z {a b n : UInt64} (f : Copies a.toNat b.toNat n.toNat) (h : Sized x z o) : Sized x z (cp x a b n o) :=
   rcd_z ⟨by dsimp only; decide, fun _ => by dsimp only; unfold Copies at f; rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]; exact f, zn_, zn_, zn_, zn_, zn_, zn_⟩ h
-theorem pk_z {a : UInt64} (s : UInt64) (f : a.toNat + 8 ≤ 0x12000000) (h : Sized x o) : Sized x (pk x a s o) :=
+theorem pk_z {a : UInt64} (s : UInt64) (f : a.toNat + 8 ≤ 0x12000000) (h : Sized x z o) : Sized x z (pk x a s o) :=
   rcd_z ⟨by dsimp only; decide, zn_, fun _ => by dsimp only; omega, zn_, zn_, zn_, zn_, zn_⟩ h
-theorem zer_z {a n : UInt64} (f : a.toNat + n.toNat ≤ 0x12000000) (h : Sized x o) : Sized x (zer x a n o) :=
+theorem zer_z {a n : UInt64} (f : a.toNat + n.toNat ≤ 0x12000000) (h : Sized x z o) : Sized x z (zer x a n o) :=
   rcd_z ⟨by dsimp only; decide, zn_, zn_, fun _ => by dsimp only; omega, zn_, zn_, zn_, zn_⟩ h
-theorem ce_z {i : UInt64} (s : UInt64) (f : i.toNat ≤ 31) (h : Sized x o) : Sized x (ce x i s o) := pk_z _ (by num_) h
-theorem run_z {k n : UInt64} (hk : k.toNat < 4) (hn : n.toNat ≤ 1048576) (h : Sized x o) : Sized x (run x k n o) :=
+theorem ce_z {i : UInt64} (s : UInt64) (f : i.toNat ≤ 31) (h : Sized x z o) : Sized x z (ce x i s o) := pk_z _ (by num_) h
+theorem run_z {k n : UInt64} (hk : k.toNat < 4) (hn : n.toNat ≤ 1048576) (h : Sized x z o) : Sized x z (run x k n o) :=
   rcd_z ⟨by dsimp only; decide, zn_, zn_, zn_, fun _ => ⟨by dsimp only; omega, by dsimp only; omega⟩, zn_, zn_, zn_⟩ h
-theorem own_z {k b c : UInt64} (hk : k = 4 ∨ k = 15 ∨ k = 6 ∨ k = 14) (h : Sized x o) : Sized x (rcd x k (g x 9) b c o) := by
-  refine rcd_z ?_ h; rcases hk with rfl | rfl | rfl | rfl <;> exact ⟨by dsimp only; decide, zn_, zn_, zn_, zn_, fun _ => rfl, zn_, zn_⟩
+theorem own_z {k b c : UInt64} (hk : k = 4 ∨ k = 15 ∨ k = 6 ∨ k = 14) (h : Sized x z o) : Sized x z (rcd x k (g x 9) b c o) := by
+  rcases hk with rfl | rfl | rfl | rfl <;> exact rcd_z ⟨by dsimp only; decide, zn_, zn_, zn_, zn_, fun _ => rfl, zn_, zn_⟩ h
 /-- records without a number that the base looks at -/
-theorem free_z {k a b c : UInt64} (hk : k = 5 ∨ k = 9 ∨ k = 12 ∨ k = 16) (h : Sized x o) : Sized x (rcd x k a b c o) := by
-  refine rcd_z ?_ h; rcases hk with rfl | rfl | rfl | rfl <;> exact ⟨by dsimp only; decide, zn_, zn_, zn_, zn_, by simp, zn_, zn_⟩
-theorem text_z {a b c : UInt64} (ha : a.toNat < 0x2000000) (h : Sized x o) : Sized x (rcd x 8 a b c o) := rcd_z ⟨by dsimp only; decide, zn_, zn_, zn_, zn_, by simp, fun _ => by dsimp only; omega, zn_⟩ h
-theorem trap_z {a b c : UInt64} (ha : a.toNat < 256) (h : Sized x o) : Sized x (rcd x 10 a b c o) := rcd_z ⟨by dsimp only; decide, zn_, zn_, zn_, zn_, by simp, zn_, fun _ => by dsimp only; omega⟩ h
-theorem nxt_z (f : UInt64) {a n : UInt64} (ha : (1024 + n.toNat ≤ a.toNat) ∧ (a.toNat + n.toNat ≤ 0x12000000)) (hn : n.toNat ≤ 4096) (h : Sized x o) : Sized x (nxt x f a n o) :=
+theorem free_z {k a b c : UInt64} (hk : k = 5 ∨ k = 12 ∨ k = 16) (h : Sized x z o) : Sized x z (rcd x k a b c o) := by
+  rcases hk with rfl | rfl | rfl <;> exact rcd_z ⟨by dsimp only; decide, zn_, zn_, zn_, zn_, by simp, zn_, zn_⟩ h
+theorem text_z {a b c : UInt64} (ha : a.toNat < 0x2000000) (h : Sized x z o) : Sized x z (rcd x 8 a b c o) := rcd_z ⟨by dsimp only; decide, zn_, zn_, zn_, zn_, by simp, fun _ => by dsimp only; omega, zn_⟩ h
+theorem trap_z {a b c : UInt64} (ha : a.toNat < 256) (h : Sized x z o) : Sized x z (rcd x 10 a b c o) := rcd_z ⟨by dsimp only; decide, zn_, zn_, zn_, zn_, by simp, zn_, fun _ => by dsimp only; omega⟩ h
+theorem nxt_z (f : UInt64) {a n : UInt64} (ha : (1024 + n.toNat ≤ a.toNat) ∧ (a.toNat + n.toNat ≤ 0x12000000)) (hn : n.toNat ≤ 4096) (h : Sized x z o) : Sized x z (nxt x f a n o) :=
   run_z (by decide) (by num_) (cp_z (by unfold Copies; simp only [UInt64.reduceToNat]; omega) (cp_z (by unfold Copies cEL; decide) (ce_z _ (by decide) h)))
 /-- the same without bytes to see -/
-theorem nxt0_z (f : UInt64) (h : Sized x o) : Sized x (nxt x f 0 0 o) :=
+theorem nxt0_z (f : UInt64) (h : Sized x z o) : Sized x z (nxt x f 0 0 o) :=
   run_z (by decide) (by decide) (cp_z (by unfold Copies; decide) (cp_z (by unfold Copies cEL; decide) (ce_z _ (by decide) h)))
-theorem say_z (k a c : UInt64) (h : Sized x o) : Sized x (say x k a c o) := text_z (by num_) (run_z (by decide) (by decide) (pk_z _ (by decide) (pk_z _ (by decide) h)))
-theorem raw_z (c : UInt64) {a n : UInt64} (ha : (8192 ≤ a.toNat) ∧ (a.toNat + n.toNat ≤ 0x12000000)) (hn : n.toNat ≤ 4096) (h : Sized x o) : Sized x (raw x a n c o) :=
+theorem say_z (k a c : UInt64) (h : Sized x z o) : Sized x z (say x k a c o) := text_z (by num_) (run_z (by decide) (by decide) (pk_z _ (by decide) (pk_z _ (by decide) h)))
+theorem raw_z (c : UInt64) {a n : UInt64} (ha : (8192 ≤ a.toNat) ∧ (a.toNat + n.toNat ≤ 0x12000000)) (hn : n.toNat ≤ 4096) (h : Sized x z o) : Sized x z (raw x a n c o) :=
   text_z (by num_) (run_z (by decide) (by num_) (cp_z (by unfold Copies; simp only [UInt64.reduceToNat]; omega) (pk_z _ (by decide) h)))
-theorem clean_z (h : Sized x o) : Sized x (clean x o) :=
-  free_z (.inr (.inr (.inr rfl))) (zer_z (show (0x1400000 : UInt64).toNat + _ ≤ _ by decide) (zer_z (by decide) (zer_z (show (0x1200000 + 224 : UInt64).toNat + _ ≤ _ by decide) (zer_z (show (0x1200000 + 88 : UInt64).toNat + _ ≤ _ by decide) (zer_z (show (0x1200000 + 24 : UInt64).toNat + _ ≤ _ by decide) (zer_z (by decide) h))))))
-theorem prompt_z (h : Sized x o) : Sized x (prompt x o) := nxt0_z _ (free_z (.inl rfl) (ce_z _ (by decide) (say_z _ _ _ (clean_z h))))
-theorem leave_z (h : Sized x o) : Sized x (leave x o) := nxt0_z _ (own_z (.inr (.inr (.inr rfl))) h)
-theorem quit_z (k : UInt64) (h : Sized x o) : Sized x (quit x k o) := leave_z (say_z _ _ _ h)
-theorem settled_z (h : Sized x o) : Sized x (settled x o) := by
+theorem clean_z (h : Sized x z o) : Sized x z (clean x o) :=
+  free_z (.inr (.inr rfl)) (zer_z (show (0x1400000 : UInt64).toNat + _ ≤ _ by decide) (zer_z (by decide) (zer_z (show (0x1200000 + 224 : UInt64).toNat + _ ≤ _ by decide) (zer_z (show (0x1200000 + 88 : UInt64).toNat + _ ≤ _ by decide) (zer_z (show (0x1200000 + 24 : UInt64).toNat + _ ≤ _ by decide) (zer_z (by decide) h))))))
+theorem prompt_z (h : Sized x z o) : Sized x z (prompt x o) := nxt0_z _ (free_z (.inl rfl) (ce_z _ (by decide) (say_z _ _ _ (clean_z h))))
+theorem leave_z (h : Sized x z o) : Sized x z (leave x o) := nxt0_z _ (own_z (.inr (.inr (.inr rfl))) h)
+theorem quit_z (k : UInt64) (h : Sized x z o) : Sized x z (quit x k o) := leave_z (say_z _ _ _ h)
+theorem settled_z (h : Sized x z o) : Sized x z (settled x o) := by
   unfold settled; split
   · exact prompt_z h
   · exact prompt_z (say_z _ _ _ h)
-theorem go_z {i : UInt64} (hi : i.toNat ≤ 3) (h : Sized x o) : Sized x (go x i o) := nxt_z _ (by num_) (by decide) (free_z (.inr (.inl rfl)) h)
-theorem reg_z {i r : UInt64} (s : UInt64) (hi : i.toNat ≤ 3) (hr : r.toNat ≤ 23) (h : Sized x o) : Sized x (reg x i r s o) := pk_z _ (by num_) h
-theorem answer_z (r : UInt64) (h14 : (g x 14).toNat ≤ 3) (h : Sized x o) : Sized x (answer x r o) := go_z h14 (reg_z _ h14 (by decide) h)
-theorem told_z (h14 : (g x 14).toNat ≤ 3) (h : Sized x o) : Sized x (told x o) := go_z h14 (cp_z (by unfold Copies; num_) h)
-theorem over_z (r : UInt64) (h14 : (g x 14).toNat ≤ 3) (h : Sized x o) : Sized x (over x r o) := by
+theorem go_z {i : UInt64} (hi : i.toNat ≤ 3) (h : Sized x z o) : Sized x (z + 1) (go x i o) := nxt_z _ (by num_) (by decide) (ring_z h)
+theorem reg_z {i r : UInt64} (s : UInt64) (hi : i.toNat ≤ 3) (hr : r.toNat ≤ 23) (h : Sized x z o) : Sized x z (reg x i r s o) := pk_z _ (by num_) h
+theorem answer_z (r : UInt64) (h14 : (g x 14).toNat ≤ 3) (h : Sized x z o) : Sized x (z + 1) (answer x r o) := go_z h14 (reg_z _ h14 (by decide) h)
+theorem told_z (h14 : (g x 14).toNat ≤ 3) (h : Sized x z o) : Sized x (z + 1) (told x o) := go_z h14 (cp_z (by unfold Copies; num_) h)
+theorem over_z (r : UInt64) (h14 : (g x 14).toNat ≤ 3) (h : Sized x z o) : Sized x (z + 1) (over x r o) := by
   unfold over; dsimp only; split
   · split
-    · exact leave_z h
-    · exact leave_z (say_z _ _ _ h)
+    · exact (leave_z h).more
+    · exact (leave_z (say_z _ _ _ h)).more
   · rename_i q; have q' : (g x 14).toNat ≠ 0 := fun e => q (by rw [beq_iff_eq]; exact UInt64.toNat_inj.1 e)
     have hi : (g x 14 - 1).toNat ≤ 3 := by num_
     exact go_z hi (ce_z _ (by decide) (reg_z _ hi (by decide) (reg_z _ hi (by decide) h)))
@@ -87,11 +94,11 @@ theorem spot_own {i a n w : UInt64} (hi : i.toNat ≤ 3) (h : spot x i a n w ≠
   split
   · rename_i c; have := l _ _ c; num_
   · rename_i c1 c2 c3 c4 c5; rw [if_neg c1, if_neg c2, if_neg c3, if_neg c4, if_neg c5] at h; exact absurd rfl h
-theorem begin_z {i : UInt64} (n : UInt64) (hi : i.toNat ≤ 3) (h : Sized x o) : Sized x (begin' x i n o) := by
+theorem begin_z {i : UInt64} (n : UInt64) (hi : i.toNat ≤ 3) (h : Sized x z o) : Sized x (z + 1) (begin' x i n o) := by
   unfold begin'; refine go_z hi (ce_z _ (by decide) ?_)
   refine reg_z _ hi (by decide) (reg_z _ hi (by decide) (reg_z _ hi (by decide) (reg_z _ hi (by decide) (reg_z _ hi (by decide) (reg_z _ hi (by decide) (reg_z _ hi (by decide) (reg_z _ hi (by decide) ?_)))))))
   exact pk_z _ (by num_) (zer_z (by num_) (cp_z (by unfold Copies; num_) (cp_z (by unfold Copies; num_) h)))
-theorem child_z (h14 : (g x 14).toNat ≤ 3) (h : Sized x o) : Sized x (child x o) := by
+theorem child_z (h14 : (g x 14).toNat ≤ 3) (h : Sized x z o) : Sized x (z + 1) (child x o) := by
   delta child; extract_lets i c n p q; split
   · rename_i e; simp only [Bool.and_eq_true, decide_eq_true_eq, bne_iff_ne] at e
     obtain ⟨⟨⟨⟨⟨⟨⟨⟨e1, e2⟩, e3⟩, e4⟩, e5⟩, _⟩, _⟩, _⟩, _⟩ := e
@@ -109,7 +116,7 @@ theorem child_z (h14 : (g x 14).toNat ≤ 3) (h : Sized x o) : Sized x (child x 
     · unfold Copies; rw [m1]; omega
     · rw [m1]; simp only [UInt64.reduceToNat]; omega
   · exact answer_z _ h14 h
-theorem asks_z (h14 : (g x 14).toNat ≤ 3) (h : Sized x o) : Sized x (asks x o) := by
+theorem asks_z (h14 : (g x 14).toNat ≤ 3) (h : Sized x z o) : Sized x (z + 1) (asks x o) := by
   unfold asks; dsimp only; split
   · exact over_z _ h14 h
   split
@@ -130,7 +137,7 @@ theorem asks_z (h14 : (g x 14).toNat ≤ 3) (h : Sized x o) : Sized x (asks x o)
   split
   · split
     · rename_i c; simp only [Bool.and_eq_true, decide_eq_true_eq, bne_iff_ne] at c; have p := spot_own h14 c.1
-      refine nxt_z _ (by num_) (by decide) (cp_z ?_ h); unfold Copies
+      refine Sized.more (nxt_z _ (by num_) (by decide) (cp_z ?_ h)); unfold Copies
       have b0 : (pRC x (g x 14) + 1296).toNat = 0x1330510 + 2048 * (g x 14).toNat := by unfold pRC; rw [UInt64.toNat_add, UInt64.toNat_add, UInt64.toNat_mul]; simp only [UInt64.reduceToNat]; omega
       rw [b0]; simp only [UInt64.reduceToNat] at p ⊢; omega
     · exact answer_z _ h14 h
@@ -141,8 +148,8 @@ theorem asks_z (h14 : (g x 14).toNat ≤ 3) (h : Sized x o) : Sized x (asks x o)
   · exact answer_z _ h14 h
 /-- what came back is a trap out of ring 3, and none of those after which the machine stands still -/
 def Came (x : List UInt8) : Prop := ((rg x 21).toNat % 4 = 3) ∧ ((rg x 18).toNat < 256) ∧ ((rg x 18).toNat ≠ 2) ∧ ((rg x 18).toNat ≠ 8) ∧ ((rg x 18).toNat ≠ 18)
-theorem left_z (h14 : (g x 14).toNat ≤ 3) (came : Came x) (h : Sized x o) : Sized x (left x o) := by
-  have q : Sized x (if g x 15 == 0 then ce x 15 (rg x 22) (ce x 16 (rg x 22) o) else o) := by
+theorem left_z (h14 : (g x 14).toNat ≤ 3) (came : Came x) (h : Sized x z o) : Sized x (z + 1) (left x o) := by
+  have q : Sized x z (if g x 15 == 0 then ce x 15 (rg x 22) (ce x 16 (rg x 22) o) else o) := by
     split
     · exact ce_z _ (by decide) (ce_z _ (by decide) h)
     · exact h
@@ -159,28 +166,28 @@ theorem left_z (h14 : (g x 14).toNat ≤ 3) (came : Came x) (h : Sized x o) : Si
   split
   · exact over_z _ h14 (say_z _ _ _ h)
   split
-  · apply quit_z; split
+  · apply Sized.more; apply quit_z; split
     · exact q
     · exact trap_z c2 q
   split
-  · exact nxt0_z _ (free_z (.inr (.inr (.inl rfl))) (trap_z c2 q))
+  · exact Sized.more (nxt0_z _ (free_z (.inr (.inl rfl)) (trap_z c2 q)))
   split
-  · exact nxt_z _ (by num_) (by decide) (free_z (.inr (.inr (.inl rfl))) (ce_z _ (by decide) q))
+  · exact Sized.more (nxt_z _ (by num_) (by decide) (free_z (.inr (.inl rfl)) (ce_z _ (by decide) q)))
   · exact asks_z h14 q
-theorem resume_z (h14 : (g x 14).toNat ≤ 3) (h : Sized x o) : Sized x (resume x o) := by
+theorem resume_z (h14 : (g x 14).toNat ≤ 3) (h : Sized x z o) : Sized x (z + 1) (resume x o) := by
   unfold resume; split
-  · exact quit_z _ h
+  · exact (quit_z _ h).more
   · exact go_z h14 h
-/-- **while a command runs, each record of `sys` is one that the base takes** -/
-theorem run_sized (h14 : (g x 14).toNat ≤ 3) (f : running (g x 4).toNat) (came : (g x 4).toNat = 8 → Came x) : Sized x (m x) := by
+/-- **while a command runs, each record of `sys` is one that the base takes, and at most one process goes on in a round** -/
+theorem run_sized (h14 : (g x 14).toNat ≤ 3) (f : running (g x 4).toNat) (came : (g x 4).toNat = 8 → Came x) : Sized x 1 (m x) := by
   rcases f with f | f | f | f | f
   · rw [m_8 f]; exact left_z h14 (came f) nil_z
   · rw [m_10 f]; exact child_z h14 nil_z
   · rw [m_11 f]; exact resume_z h14 nil_z
   · rw [m_12 f]; split
-    · exact quit_z _ nil_z
+    · exact (quit_z _ nil_z).more
     · exact asks_z h14 nil_z
-  · rw [m_19 f]; exact settled_z nil_z
+  · rw [m_19 f]; exact (settled_z nil_z).more
 end
 end Takes
 end Sys
