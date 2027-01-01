@@ -23,12 +23,16 @@ def named (z : Nat) (cs : List UInt8) : List (List UInt8) → List (List UInt8) 
 /-- the numbers of all files together -/
 def totals (cs : List UInt8) (files : List (List UInt8)) : List Nat := cs.map fun c => (files.map (countOf · c)).sum
 def total : List UInt8 := [116, 111, 116, 97, 108]
-/-- an empty name stands for a file that could not be read (the launcher, not proved): it has no line, and the total is
+/-- `files` are the operands' files; without operands the one file, or `inp` if there is none (a step, `steps/`).
+An empty name stands for a file that could not be read (the launcher, not proved): it has no line, and the total is
 still written. Without an operand the one file is stdin (the launcher puts it there) and no name is written -/
-def spec (args files : List (List UInt8)) (_inp : List UInt8) : UInt8 × List UInt8 :=
+def spec (args files : List (List UInt8)) (inp : List UInt8) : UInt8 × List UInt8 :=
   match options [108, 119, 99, 109] [] [] args with
-  | some (l, []) => (0, nums (width (asked l) [] files) ((asked l).map (countOf (files.headD []))) ++ [10])
+  | some (l, []) =>
+    let f := files.headD inp
+    (0, nums (width (asked l) [] [f]) ((asked l).map (countOf f)) ++ [10])
   | some (l, ops) =>
+    if files.length < ops.length then (1, []) else
     let z := width (asked l) ops files
     (0, named z (asked l) ops files ++ if 1 < ops.length then nums z (totals (asked l) files) ++ [32] ++ total ++ [10] else [])
   | none => (1, [])
@@ -317,6 +321,7 @@ theorem wc_correct : ∀ args fs inp, Fine args fs inp → (∀ l ops, options [
       have w := width_eq _ _ _ ht hb' hv
       have e2 : ((optOf x 0x6d63776c 0 0).ops == argsEnd x) = false := by simpa using q
       simp only [if_pos lt, e2, Bool.false_eq_true, if_false]
+      rw [if_neg (show ¬ fs.length < (k :: rest).length by omega)]
       rw [each_eq _ (by rw [w.1]; exact w.2) ba bb bd be ne _ (k :: rest) fs _ _ _ _ _ _ _ len pz pw hfs fuel (by simpa using small) (by simpa using small) (by simpa using small), w.1]
       have e3 : (columns ba bb bd be).map (pick (fs.map (·.count 10)).sum (fs.map (wordsIn false)).sum (bytes fs)) = totals (columns ba bb bd be) fs := by
         unfold totals; refine List.map_congr_left fun c _ => ?_

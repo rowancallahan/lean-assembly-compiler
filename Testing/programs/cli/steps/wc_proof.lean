@@ -3,28 +3,17 @@
 /-- are we in a word behind `l`? `w`: before it -/
 def goes (w : Bool) : List UInt8 → Bool
   | [] => w
-  | b :: t => if isBlank b then goes false t else if isVisible b then goes true t else goes w t
+  | b :: t => if isBlank b then goes false t else goes true t
 theorem wordsIn_append (a b : List UInt8) : ∀ w, wordsIn w (a ++ b) = wordsIn w a + wordsIn (goes w a) b := by
   induction a with
   | nil => intro w; simp [wordsIn, goes]
   | cons c a ih => intro w; rw [List.cons_append, wordsIn, wordsIn, goes]; split; · exact ih false
-                   · split
-                     · rw [ih true]; omega
-                     · exact ih w
+                   · rw [ih true]; omega
 theorem goes_append (a b : List UInt8) : ∀ w, goes w (a ++ b) = goes (goes w a) b := by
   induction a with
   | nil => intro w; rfl
   | cons c a ih => intro w; rw [List.cons_append, goes, goes]; split; · exact ih false
-                   · split
-                     · exact ih true
-                     · exact ih w
-theorem wordsIn_le (l : List UInt8) : ∀ w, wordsIn w l ≤ l.length := by
-  induction l with
-  | nil => intro w; simp [wordsIn]
-  | cons c l ih => intro w; rw [wordsIn, List.length_cons]; have h1 := ih false; have h2 := ih true; have h3 := ih w; split; · omega
-                   · split
-                     · split <;> omega
-                     · omega
+                   · exact ih true
 theorem inWord_eq (l : List UInt8) : ∀ (n : Nat) (x : List UInt8) (i e : UInt64) (w : Bool), Seg x i e l → l.length ≤ n → inWord n x i e (if w then 1 else 0) = if goes w l then 1 else 0 := by
   induction l with
   | nil => intro n x i e w h _; cases n <;> simp only [inWord, h.nil, goes, if_false] <;> rfl
@@ -35,13 +24,10 @@ theorem inWord_eq (l : List UInt8) : ∀ (n : Nat) (x : List UInt8) (i e : UInt6
     | zero => simp at hn
     | succ n =>
       simp only [List.length_cons] at hn
-      rw [inWord, if_pos h1, h2, blank_eq, visible_eq, goes]
+      rw [inWord, if_pos h1, h2, blank_eq, goes]
       by_cases hb : isBlank b
       · rw [if_pos hb, if_pos hb]; exact ih n x _ e false h3 (by omega)
-      · rw [if_neg hb, if_neg hb]
-        by_cases hv : isVisible b
-        · rw [if_pos hv, if_pos hv]; exact ih n x _ e true h3 (by omega)
-        · rw [if_neg hv, if_neg hv]; exact ih n x _ e w h3 (by omega)
+      · rw [if_neg hb, if_neg hb]; exact ih n x _ e true h3 (by omega)
 /-! ## The state -/
 /-- a number in n bytes, low one first -/
 def le : Nat → UInt64 → List UInt8
@@ -102,8 +88,7 @@ theorem state_at {x : List UInt8} {e p : UInt64} (s : Option St) (h : Seg x (e +
 /-! ## One step -/
 /-- the answer for these options and numbers -/
 def rowOf (l : List (UInt8 × List UInt8)) (a b d : Nat) : List UInt8 :=
-  let asked := [108, 119, 109, 99].filter fun c => (valueOf c l).isSome
-  row ((if asked = [] then [108, 119, 99] else asked).map fun c => if c = 108 then a else if c = 119 then b else d) ++ [10]
+  nums (if (asked l).length = 1 then 1 else max (digits d).length 7) ((asked l).map (pick a b d)) ++ [10]
 /-- the options, if the arguments are right -/
 def cfg (args : List (List UInt8)) : Option (List (UInt8 × List UInt8)) := match options [108, 119, 99, 109] [] [] args with
   | some (l, []) => some l
@@ -112,8 +97,12 @@ theorem spec_cfg (args : List (List UInt8)) (inp : List UInt8) : spec args [] in
   unfold spec cfg
   match options [108, 119, 99, 109] [] [] args with
   | none => rfl
-  | some (_, _ :: _) => rfl
-  | some (_, []) => rfl
+  | some (_, _ :: _) => simp
+  | some (l, []) =>
+    have e : (asked l).map (countOf inp) = (asked l).map (pick (inp.count 10) (wordsIn false inp) inp.length) := rfl
+    have z : width (asked l) [] [inp] = if (asked l).length = 1 then 1 else max (digits inp.length).length 7 := by
+      simp [width]
+    simp only [List.headD_nil, e, z, rowOf]
 theorem step_out (args : List (List UInt8)) (ended : Bool) (s : Option St) (inp : List UInt8) (hf : Fine args [] (tailIn ended (bytesOf s) inp))
     (ha : (valOf s).a.toNat + inp.length < 2 ^ 32) (hb : (valOf s).b.toNat + inp.length < 2 ^ 32) (hd : (valOf s).d.toNat + inp.length < 2 ^ 32) :
     match cfg args with
@@ -148,12 +137,44 @@ theorem step_out (args : List (List UInt8)) (ended : Bool) (s : Option St) (inp 
       simp only [if_true, beq_self_eq_true]
       have gl := (op 108).given; have gw := (op 119).given; have gc := (op 99).given; have gm := (op 109).given
       simp only [show UInt8.toUInt64 108 = 108 from rfl, show UInt8.toUInt64 119 = 119 from rfl, show UInt8.toUInt64 99 = 99 from rfl, show UInt8.toUInt64 109 = 109 from rfl] at gl gw gc gm
-      have : answer x (valOf s).a (valOf s).b (valOf s).d = rowOf l (valOf s).a.toNat (valOf s).b.toNat (valOf s).d.toNat := by
+      have flag : ∀ (p : UInt64) (q : UInt8) (k : UInt64), (p = 0 ↔ valueOf q l = none) → (if p == 0 then 0 else k) = if (valueOf q l).isSome then k else 0 := by
+        intro p q k g
+        cases v : valueOf q l with
+        | none => rw [if_pos (by simpa using g.2 v)]; rfl
+        | some a => rw [if_neg (by simpa using fun z => by simpa [v] using g.1 z)]; rfl
+      have this : answer x (valOf s).a (valOf s).b (valOf s).d = rowOf l (valOf s).a.toNat (valOf s).b.toNat (valOf s).d.toNat := by
         rw [answer, rowOf]
-        cases v1 : valueOf 108 l <;> cases v2 : valueOf 119 l <;> cases v3 : valueOf 99 l <;> cases v4 : valueOf 109 l <;>
-          simp only [v1, v2, v3, v4, reduceCtorEq, iff_true, iff_false] at gl gw gc gm <;>
-          simp [gl, gw, gc, gm, v1, v2, v3, v4, row, List.intercalate] <;>
-          simp [col_eq _ _ _ 7 _ _ (by decide), col_eq _ _ _ 1 _ _ (by decide), put]
+        rw [flag _ 108 1 gl, flag _ 119 2 gw, flag _ 109 4 gm, flag _ 99 8 gc]
+        have hq := asked_eq l _ _ _ _ rfl rfl rfl rfl
+        generalize (valueOf 108 l).isSome = a at *
+        generalize (valueOf 119 l).isSome = b at *
+        generalize (valueOf 109 l).isSome = d at *
+        generalize (valueOf 99 l).isSome = e at *
+        obtain ⟨ba, bb, bd, be, ne, hm, hcol⟩ : ∃ ba bb bd be : Bool, (ba || bb || bd || be) = true ∧
+            (if ((if a then 1 else 0 : UInt64) + (if b then 2 else 0) + (if d then 4 else 0) + (if e then 8 else 0)) == 0 then 11
+              else (if a then 1 else 0) + (if b then 2 else 0) + (if d then 4 else 0) + (if e then 8 else 0)) = mask ba bb bd be ∧ asked l = columns ba bb bd be := by
+          rw [hq]
+          cases a <;> cases b <;> cases d <;> cases e
+          case false.false.false.false => exact ⟨true, true, false, true, rfl, by decide, rfl⟩
+          all_goals exact ⟨_, _, _, _, rfl, by decide, rfl⟩
+        have one : (mask ba bb bd be == 1 || mask ba bb bd be == 2 || mask ba bb bd be == 4 || mask ba bb bd be == 8) = decide ((columns ba bb bd be).length = 1) := by
+          clear hm hcol
+          cases ba <;> cases bb <;> cases bd <;> cases be <;> simp (decide := true) at ne ⊢
+        have hdg := digitCount_eq 20 (valOf s).d (Nat.lt_trans (UInt64.toNat_lt _) (by decide)) (by decide) (by decide)
+        have hlen := digits_len 19 (valOf s).d.toNat (by omega)
+        have zz : (if (mask ba bb bd be == 1 || mask ba bb bd be == 2 || mask ba bb bd be == 4 || mask ba bb bd be == 8) = true then 1
+              else if digitCount 20 (valOf s).d < 7 then 7 else digitCount 20 (valOf s).d : UInt64).toNat
+            = if (columns ba bb bd be).length = 1 then 1 else max (digits (valOf s).d.toNat).length 7 := by
+          rw [one]
+          by_cases q : (columns ba bb bd be).length = 1
+          · rw [if_pos (decide_eq_true q), if_pos q]; rfl
+          · rw [if_neg (fun h => q (of_decide_eq_true h)), if_neg q]
+            by_cases r : digitCount 20 (valOf s).d < 7
+            · rw [if_pos r]; rw [lt64, hdg] at r; simp only [UInt64.reduceToNat] at r ⊢; omega
+            · rw [if_neg r, hdg]; rw [lt64, hdg] at r; simp only [UInt64.reduceToNat] at r; omega
+        simp only [hm, hcol]
+        rw [row_eq x _ _ _ _ (by rw [zz]; split <;> omega) ba bb bd be ne, zz]
+        simp [put]
       rw [this]
       have := stepOut_eq (rowOf l (valOf s).a.toNat (valOf s).b.toNat (valOf s).d.toNat) [] 0 (by decide) 0 rfl
       simpa [close, put] using this

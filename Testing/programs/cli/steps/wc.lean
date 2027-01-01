@@ -3,19 +3,17 @@
 def inWord : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64
   | 0, x, i, e, w => w
   | n + 1, x, i, e, w =>
-    if i < e then (if rd x i == 32 || 9 ≤ rd x i && rd x i ≤ 13 then inWord n x (i + 1) e 0 else if 32 < rd x i && rd x i < 127 then inWord n x (i + 1) e 1 else inWord n x (i + 1) e w) else w
+    if i < e then (if rd x i == 32 || 9 ≤ rd x i && rd x i ≤ 13 then inWord n x (i + 1) e 0 else inWord n x (i + 1) e 1) else w
+-- the row of the whole tool: d is also the number of all bytes
 def answer (x : List UInt8) (a b d : UInt64) : List UInt8 :=
   let l : UInt64 := if (optOf x 0x6d63776c 0 108).val == 0 then 0 else 1
-  let w : UInt64 := if (optOf x 0x6d63776c 0 119).val == 0 then 0 else 1
-  let c : UInt64 := if (optOf x 0x6d63776c 0 99).val == 0 then 0 else 1
-  let k : UInt64 := if (optOf x 0x6d63776c 0 109).val == 0 then 0 else 1
-  let q : UInt64 := l + w + c + k
-  let n : UInt64 := if q == 0 then 1 else 0
-  let z : UInt64 := if q == 1 then 1 else 7
-  let o1 := col x (l + n) 1 z a []
-  let o2 := col x (w + n) (if l + n == 0 then 1 else 0) z b o1
-  let o3 := col x k (if l + w == 0 then 1 else 0) z d o2
-  put (col x (c + n) (if l + w + k + n == 0 then 1 else 0) z d o3) 10
+  let w : UInt64 := if (optOf x 0x6d63776c 0 119).val == 0 then 0 else 2
+  let h : UInt64 := if (optOf x 0x6d63776c 0 109).val == 0 then 0 else 4
+  let c : UInt64 := if (optOf x 0x6d63776c 0 99).val == 0 then 0 else 8
+  let f : UInt64 := if l + w + h + c == 0 then 11 else l + w + h + c
+  let y : UInt64 := digitCount 20 d
+  let z : UInt64 := if f == 1 || f == 2 || f == 4 || f == 8 then 1 else if y < 7 then 7 else y
+  put (row x f z a b d []) 10
 def m (x : List UInt8) : List UInt8 :=
   let e : UInt64 := argsEnd x
   let g := optOf x 0x6d63776c 0 0
