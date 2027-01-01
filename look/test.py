@@ -6,7 +6,7 @@ import os, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image
 H = os.path.dirname(os.path.abspath(__file__)); O, N = map(os.path.abspath, sys.argv[1:3]); S = O + "/s"; V = N + "/Testing/nano/v2self"
-FONTS = "jetbrains", "plex", "cascadia", "hack"; SIZES = {"normal": (10, 22), "large": (14, 32), "huge": (20, 44)}; LOOKS = "dark", "light", "contrast"
+FONTS = "jetbrains", "slab", "hack"; SIZES = {"normal": (10, 22), "large": (14, 32), "huge": (20, 44)}; LOOKS = "dark", "light", "contrast"
 # kind -> ink, ground; written a second time, from the table of Solarized
 B = dict(b03="002b36", b02="073642", b01="586e75", b00="657b83", b0="839496", b1="93a1a1", b2="eee8d5", b3="fdf6e3", yellow="b58900", red="dc322f", blue="268bd2")
 def pairs(ink, ground, panel, cursor): return [(c, ground) for c in ink[:6]] + [(ink[6], panel), (ground, cursor)]
@@ -62,8 +62,8 @@ print(n, "rows of 95 letters equal to the second drawing; 4 wrong inputs give no
 if len(sys.argv) > 3:
     os.makedirs(sys.argv[3], exist_ok=True)
     for l in LOOKS: screen("jetbrains", "large", l).save(f"{sys.argv[3]}/{l}.png")
-    sheet = [[screen(f, s, "dark", 56) for f in FONTS] for s in SIZES]; w = [max(r[i].width for r in sheet) for i in range(4)]; h = [r[0].height for r in sheet]
-    img = Image.new("RGB", (sum(w) + 24, sum(h) + 16), (128, 128, 128))
+    sheet = [[screen(f, s, "dark", 56) for f in FONTS] for s in SIZES]; w = [max(r[i].width for r in sheet) for i in range(len(FONTS))]; h = [r[0].height for r in sheet]
+    img = Image.new("RGB", (sum(w) + 8 * len(FONTS) - 8, sum(h) + 16), (128, 128, 128))
     for j, r in enumerate(sheet):
         for i, s in enumerate(r): img.paste(s, (sum(w[:i]) + 8 * i, sum(h[:j]) + 8 * j))
     img.save(sys.argv[3] + "/fonts.png")

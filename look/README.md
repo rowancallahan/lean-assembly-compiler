@@ -3,7 +3,7 @@
 **Not yet on the screen:** `paint` is tested alone; `sys` and the base do not call it.
 
 `paint.lean`, an ordinary program, makes the pixels of one row of cells. The system chooses each cell's kind (output, typed, prompt, status, `stopped`, reason, title, cursor), and with it the colour; a program's letters are kind 0.
-Looks: `dark` (default) and `light`, Solarized by Ethan Schoonover (MIT) unchanged, and `contrast`. Fonts: `jetbrains` (default), `plex`, `cascadia`, `hack`. Cells: 10x22, 14x32, 20x44, each also twice as large. The four fonts are 574 KB.
+Looks: `dark` (default) and `light`, Solarized by Ethan Schoonover (MIT) unchanged, and `contrast`. Fonts: `jetbrains` (default), `slab` (made from IBM Plex Mono, under another name, as its licence asks), `hack`. Cells: 10x22, 14x32, 20x44, each also twice as large. The three fonts are 431 KB.
 
     python3 look/test.py OUT ../nano look/pictures    # after sandbox/build.sh OUT ../nano; half a minute: every pixel against a second drawing, and the pictures
 
