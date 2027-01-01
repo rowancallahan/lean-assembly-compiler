@@ -182,8 +182,12 @@ def _():
     if a[0][:2] == "-f" or r < .05: a += some("-s") + ([] if R.random() < .3 else val("-d", R.choice([":", " ", "a", "", "xy"] if r < .1 else [":", " ", "a"])))
     if r > .97: a += R.choice([["-Q"], ["-c1" if a[0][1] in "fb" else "-f1"], ["x"], ["-d"]])
     return a, [], data([b"ab:\n", b"a: \t\n", b"abcdefgh ::\n", bytes(range(256))])
-@tool("sort")
-def _(): return bad(some("-r", "-u", "-ur"), ["-Q"]), [], data() if R.random() < .7 else data([b"ab\n\n", bytes(range(256)) + b"\n" * 60])
+@tool("sort", lambda a, f: ["python3", os.path.join(H, "sortmodel.py")] + a)
+def _():
+    letters = [c for c in "rubdfinm" if R.random() < .2] + ([R.choice("cC")] if R.random() < .15 else [])
+    if "n" in letters: letters = [c for c in letters if c not in "di"]  # undefined
+    a = ["-" + c for c in letters] if R.random() < .5 else ["-" + "".join(letters)] if letters else []
+    return bad(a, ["-Q"]), [], data() if R.random() < .6 else data([b"ab\n\n", b"aAbB 1\n\t-.\x01", b"0123456789-. \n", b"-0.5 12\n", bytes(range(256)) + b"\n" * 60])
 CL = ["alpha", "digit", "alnum", "upper", "lower", "space", "blank", "punct", "print", "graph", "cntrl", "xdigit"]
 def trset(two=False, eq=True, rep=False):
     w = "[:"  # GNU refuses `[:` without a class name; this one takes it as two characters
