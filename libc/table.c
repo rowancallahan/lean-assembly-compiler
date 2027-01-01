@@ -1,21 +1,22 @@
 // SPDX-License-Identifier: GPL-2.0-only
-/* See table.h. The FAT32 reader knows short names (8.3) only, not case; long names are passed over. A damaged volume stops the program. */
+/* See table.h. The FAT32 reader knows long and short names, and does not tell capitals from small letters (ASCII). A damaged volume stops the program. */
 #include "table.h"
 typedef unsigned char u8; typedef unsigned int u32; typedef unsigned long long u64;
-enum { EPERM = 1, ENOENT = 2, EIO = 5, EBADF = 9, ENOMEM = 12, EACCES = 13, ENOSPC = 28, ENOTDIR = 20, EISDIR = 21, EINVAL = 22, EMFILE = 24, ENOTTY = 25, ESPIPE = 29, EROFS = 30, ENOSYS = 38 };
+enum { EPERM = 1, ENOENT = 2, EIO = 5, EBADF = 9, ENOMEM = 12, EACCES = 13, ENOSPC = 28, ERANGE = 34, ENAMETOOLONG = 36, ENOTDIR = 20, EISDIR = 21, EINVAL = 22, EMFILE = 24, ENOTTY = 25, ESPIPE = 29, EROFS = 30, ENOSYS = 38 };
 #define NFD 32
-enum { FREE, IN, OUT, ERR, FIL, TEXT, WRITE };      /* TEXT: blocks read in order; WRITE: blocks written in order */
+enum { FREE, IN, OUT, ERR, FIL, TEXT, WRITE, DIR };      /* TEXT: blocks read in order; WRITE: blocks written in order */
 unsigned long lb_tp;                              /* the thread pointer of a rebuilt C library: ring 3 cannot set FS */
 struct node { const u8 *mem; u32 cluster; long size; int dir, ino; };
 struct open { int refs, kind; struct node n; long pos; u32 at, at_index;      /* at: the cluster number at_index of the file, as last found */
-  u64 next, end; int zero, ended; long have, from; u8 b[512]; };            /* TEXT and WRITE: the blocks next .. end; zero: a byte 0 ends the text */
+  u64 next, end; int zero, ended; long have, from; u8 b[512];               /* TEXT and WRITE: the blocks next .. end; zero: a byte 0 ends the text */
+  char path[256]; };                                                            /* DIR: its name from the root, for openat and fchdir; at and pos: the next entry */
 struct iovec { u8 *base; long len; };
 struct stat { u64 dev, ino, nlink; u32 mode, uid, gid, pad; u64 rdev; long size, blksize, blocks, times[6], unused[3]; };
 _Static_assert(sizeof(struct stat) == 144, "as Linux on x86-64");
 static struct table_setup S;
 static struct open opens[NFD]; static struct open *fds[NFD];
 #define PAGES (1L << 16)                          /* of at most 256 MiB for mmap */
-static long brk_used; static u8 page_used[PAGES];
+static int told_no_clock; static long brk_used; static u8 page_used[PAGES];
 static struct { u32 spc, reserved, data, clusters, root; int ready; } V;
 static u8 fat_block[512], data_block[512], copy_buf[4096]; static u64 fat_tag, data_tag;
 
@@ -53,33 +54,75 @@ static long next_cluster(u32 c, u32 *next) {          /* 0 in *next: the chain e
   u32 n = le4(fat_block + 4 * (c % 128)) & 0x0FFFFFFF; *next = n >= 0x0FFFFFF8 ? 0 : n; return 0;
 }
 static u8 upper(u8 c) { return c >= 'a' && c <= 'z' ? c - 32 : c; }
-static int named(const u8 *entry, const char *p, long n) {   /* is the name of n letters at p the entry's? */
-  u8 want[11]; long i = 0, k = 0; for (int j = 0; j < 11; j++) want[j] = ' ';
-  if (p[0] == '.') { if (n > 2 || (n == 2 && p[1] != '.')) return 0; for (; i < n; i++) want[i] = '.'; }
-  else {
-    for (; i < n && p[i] != '.'; i++) { if (k == 8) return 0; want[k++] = upper(p[i]); }
-    if (i < n) { i++; for (k = 8; i < n; i++) { if (k == 11 || p[i] == '.') return 0; want[k++] = upper(p[i]); } }
+#define NAME_MAX_BYTES 766                         /* 255 units of UTF-16 as UTF-8, and a 0 */
+#define DIR_INO 0x40000000
+static char entry_name[NAME_MAX_BYTES]; static u8 entry_short[13];
+static void short_name(const u8 *e, char *to, int as_stored) {      /* 8.3 as text; byte 12 of the entry says which half is small */
+  int n = 0;
+  for (int i = 0; i < 11; i++) {
+    if (e[i] == ' ') continue;
+    if (i >= 8 && (i == 8 || e[i - 1] == ' ')) to[n++] = '.';
+    u8 c = i == 0 && e[0] == 0x05 ? 0xE5 : e[i];
+    if (!as_stored && (e[12] & (i < 8 ? 0x08 : 0x10)) && c >= 'A' && c <= 'Z') c += 32;
+    must(c >= 32 && c != '/'); to[n++] = c;
   }
-  for (int j = 0; j < 11; j++) if (entry[j] != want[j]) return 0;
-  return 1;
+  to[n] = 0;
+}
+static void utf8(const unsigned short *u, int n, char *to) {
+  for (int i = 0; i < n; i++) {
+    u32 c = u[i];
+    if (c >= 0xD800 && c < 0xE000) { must(c < 0xDC00 && i + 1 < n && u[i + 1] >= 0xDC00 && u[i + 1] < 0xE000); c = 0x10000 + ((c - 0xD800) << 10) + (u[++i] - 0xDC00); }
+    must(c >= 32 && c != '/');
+    if (c < 0x80) *to++ = c;
+    else if (c < 0x800) { *to++ = 0xC0 | c >> 6; *to++ = 0x80 | (c & 63); }
+    else if (c < 0x10000) { *to++ = 0xE0 | c >> 12; *to++ = 0x80 | (c >> 6 & 63); *to++ = 0x80 | (c & 63); }
+    else { *to++ = 0xF0 | c >> 18; *to++ = 0x80 | (c >> 12 & 63); *to++ = 0x80 | (c >> 6 & 63); *to++ = 0x80 | (c & 63); }
+  }
+  *to = 0;
+}
+/* the next entry of a directory from (cluster, slot) on, which move past it: its name in entry_name (the long one if it has a sound one), the short one in entry_short.
+   1: found; 0: the end; negative: errno */
+static long next_entry(u32 *cluster, long *slot, struct node *out) {
+  static unsigned short units[20 * 13]; int expect = 0, have = 0; u8 sum = 0;
+  static const u8 place[13] = { 1, 3, 5, 7, 9, 14, 16, 18, 20, 22, 24, 28, 30 };
+  for (u32 hops = 0; *cluster; hops++) {
+    must(hops <= V.clusters && *cluster >= 2 && *cluster < V.clusters + 2);
+    while (*slot < 16L * V.spc) {
+      u64 b = V.data + (u64)(*cluster - 2) * V.spc + *slot / 16; long r = block(b, data_block, &data_tag); if (r) return r;
+      const u8 *e = data_block + 32 * (*slot % 16); long here = (*slot)++;
+      if (!e[0]) { *cluster = 0; return 0; }
+      if (e[0] == 0xE5) { expect = have = 0; continue; }
+      if ((e[11] & 0x3F) == 0x0F) {                  /* a piece of a long name, the last piece first */
+        int k = e[0] & 0x1F;
+        if (e[0] & 0x40) { must(k >= 1 && k <= 20); expect = k; have = 13 * k; sum = e[13]; }
+        if (!expect || k != expect || e[13] != sum) { expect = have = 0; continue; }     /* left over from another system: not a name */
+        for (int i = 0; i < 13; i++) units[13 * (k - 1) + i] = le2(e + place[i]);
+        expect--; continue;
+      }
+      if (e[11] & 0x08) { expect = have = 0; continue; }          /* the volume's name */
+      u8 s = 0; for (int i = 0; i < 11; i++) s = (u8)(((s & 1) << 7) + (s >> 1) + e[i]);
+      short_name(e, (char *)entry_short, 1);
+      if (have && !expect && s == sum) { int n = 0; while (n < have && units[n]) n++; must(n >= 1 && n <= 255); utf8(units, n, entry_name); }
+      else short_name(e, entry_name, 0);
+      out->mem = 0; out->dir = !!(e[11] & 0x10); out->size = out->dir ? 0 : le4(e + 28); out->cluster = le2(e + 26) | le2(e + 20) << 16;
+      if (out->dir && !out->cluster) out->cluster = V.root;
+      out->ino = out->dir ? DIR_INO + out->cluster : b * 16 + here % 16 + 100; return 1;
+    }
+    long r = next_cluster(*cluster, cluster); if (r) return r;
+    *slot = 0;
+  }
+  return 0;
+}
+static int same_name(const char *a, const char *p, long n) {          /* FAT does not tell capitals from small letters; here only for ASCII */
+  long i = 0; while (i < n && a[i] && upper(a[i]) == upper(p[i])) i++;
+  return i == n && !a[i];
 }
 static long in_dir(u32 cluster, const char *p, long n, struct node *out) {
-  for (u32 hops = 0; cluster; hops++) {
-    must(hops <= V.clusters && cluster >= 2 && cluster < V.clusters + 2);
-    for (u32 s = 0; s < V.spc; s++) {
-      u64 b = V.data + (u64)(cluster - 2) * V.spc + s; long r = block(b, data_block, &data_tag); if (r) return r;
-      for (int i = 0; i < 512; i += 32) {
-        const u8 *e = data_block + i;
-        if (!e[0]) return -ENOENT;
-        if (e[0] == 0xE5 || (e[11] & 0x08) || !named(e, p, n)) continue;     /* 0x08: the volume's name, and every piece of a long name */
-        out->mem = 0; out->dir = !!(e[11] & 0x10); out->size = out->dir ? 0 : le4(e + 28); out->cluster = le2(e + 26) | le2(e + 20) << 16;
-        if (out->dir && !out->cluster) out->cluster = V.root;
-        out->ino = b * 16 + i / 32 + 100; return 0;
-      }
-    }
-    long r = next_cluster(cluster, &cluster); if (r) return r;
+  long slot = 0;
+  for (;;) {
+    long r = next_entry(&cluster, &slot, out); if (r < 0) return r; if (!r) return -ENOENT;
+    if (same_name(entry_name, p, n) || same_name((char *)entry_short, p, n)) return 0;
   }
-  return -ENOENT;
 }
 static long lookup(const char *path, struct node *out) {
   if (!path[0]) return -ENOENT;
@@ -90,12 +133,13 @@ static long lookup(const char *path, struct node *out) {
   }
   if (!S.disk_count) return S.nfiles ? -ENOENT : -EACCES;
   long r = mount(); if (r) return r;
-  *out = (struct node){ 0, V.root, 0, 1, 99 };
+  *out = (struct node){ 0, V.root, 0, 1, DIR_INO + V.root };
   while (*p) {
     long n = 0; while (p[n] && p[n] != '/') n++;
     if (!out->dir) return -ENOTDIR;
-    if (!(n == 1 && p[0] == '.')) { r = in_dir(out->cluster, p, n, out); if (r) return r; }
-    p += n; while (*p == '/') p++;
+    int dots = (n == 1 && p[0] == '.') || (n == 2 && p[0] == '.' && p[1] == '.' && out->cluster == V.root);      /* the root has no such entries */
+    if (!dots) { r = in_dir(out->cluster, p, n, out); if (r) return r; }
+    p += n; while (*p == '/') { p++; if (!*p && !out->dir) return -ENOTDIR; }
   }
   return 0;
 }
@@ -166,7 +210,49 @@ static struct open *fresh(long d, int kind) {        /* there are as many as des
   struct open *o = opens; while (o->refs) o++;
   zero(o, sizeof *o); o->refs = 1; o->kind = kind; fds[d] = o; return o;
 }
-static long do_open(const char *path, long flags) {
+static char cwd[256];                             /* from the root, without a / in front; empty: the root */
+static char joined[1024];
+/* the name to look up: `path` as seen from the directory `dirfd` (-100: where we are) */
+static long from_dir(int dirfd, const char *path, const char **out) {
+  const char *base = cwd;
+  if (path[0] == '/' || !path[0]) { *out = path; return 0; }
+  if (dirfd != -100) { struct open *o = get(dirfd); if (!o) return -EBADF; if (o->kind != DIR) return -ENOTDIR; base = o->path; }
+  if (!base[0]) { *out = path; return 0; }
+  long a = length(base), b = length(path); if (a + b + 2 > (long)sizeof joined) return -ENAMETOOLONG;
+  copy(joined, base, a); joined[a] = '/'; copy(joined + a + 1, path, b + 1); *out = joined; return 0;
+}
+/* `path` from the root with no `.`, `..` or empty part, in `to` */
+static long tidy(const char *p, char *to) {
+  long n = 0;
+  while (*p) {
+    long k = 0; while (p[k] && p[k] != '/') k++;
+    if (k == 2 && p[0] == '.' && p[1] == '.') { while (n && to[--n] != '/') ; }
+    else if (k && !(k == 1 && p[0] == '.')) { if (n + k + 2 > 256) return -ENAMETOOLONG; if (n) to[n++] = '/'; copy(to + n, p, k); n += k; }
+    p += k; while (*p == '/') p++;
+  }
+  to[n] = 0; return 0;
+}
+static long find(int dirfd, const char *path, struct node *out) { const char *p; long r = from_dir(dirfd, path, &p); return r ? r : lookup(p, out); }
+static long do_getdents(long d, u8 *to, long room) {
+  struct open *o = get(d); if (!o) return -EBADF; if (o->kind != DIR) return -ENOTDIR;
+  long done = 0;
+  while (o->at) {
+    u32 cluster = o->at; long slot = o->pos; struct node n; const char *name; int dots = 0;
+    if (o->n.cluster == V.root && o->at_index < 2) { n = o->n; name = o->at_index ? ".." : "."; dots = 1; }      /* the root has none on the disk */
+    else { long r = next_entry(&cluster, &slot, &n); if (r < 0) return done ? done : r; if (!r) { o->at = 0; break; } name = entry_name; }
+    long len = length(name), size = (19 + len + 1 + 7) & ~7L;
+    if (done + size > room) return done ? done : -EINVAL;
+    zero(to + done, size); *(u64 *)(to + done) = n.ino; *(u64 *)(to + done + 8) = done + size; *(unsigned short *)(to + done + 16) = size; to[done + 18] = n.dir ? 4 : 8; copy(to + done + 19, name, len);
+    done += size; if (dots) o->at_index++; else { o->at = cluster; o->pos = slot; }
+  }
+  return done;
+}
+static long do_chdir(const char *path) {
+  struct node n; long r = find(-100, path, &n); if (r) return r; if (!n.dir) return -ENOTDIR;
+  const char *p; r = from_dir(-100, path, &p); if (r) return r;
+  char to[256]; r = tidy(p, to); if (r) return r; copy(cwd, to, 256); return 0;
+}
+static long do_open(int dirfd, const char *path, long flags) {
   int writing = !!(flags & 3), text; u64 first, count;
   if ((flags & 3) == 2 || (!writing && (flags & 01100))) return -EROFS;          /* both ways; O_CREAT, O_TRUNC without writing */
   long d = free_fd(0); if (d < 0) return d;
@@ -176,10 +262,12 @@ static long do_open(const char *path, long flags) {
     struct open *o = fresh(d, writing ? WRITE : TEXT); o->next = first; o->end = first + count; o->zero = text; o->n.ino = 97;
     if (!writing) { long r = load(o); if (r < 0) { shut(d); return r; } }        /* no right: seen at once */
     return d; }
-  if (writing) return -EROFS;
-  struct node n; long r = lookup(path, &n); if (r) return r;
-  if (n.dir) return -EISDIR;
-  fresh(d, FIL)->n = n; return d;
+  const char *full; long r = from_dir(dirfd, path, &full); if (r) return r;
+  struct node n; r = lookup(full, &n); if (writing) return -EROFS; if (r) return r;
+  if ((flags & 0200000) && !n.dir) return -ENOTDIR;                              /* O_DIRECTORY */
+  if (!n.dir) { fresh(d, FIL)->n = n; return d; }
+  char own[256]; r = tidy(full, own); if (r) return r;
+  struct open *o = fresh(d, DIR); o->n = n; o->at = n.cluster; copy(o->path, own, 256); return d;
 }
 static long stdin_r0(struct open *o) {               /* standard input with no list: the text of /r0 */
   long r = block(0, data_block, &data_tag); if (r) return r;
@@ -189,6 +277,7 @@ static long stdin_r0(struct open *o) {               /* standard input with no l
 static long do_read(long d, u8 *to, long n, long at) {               /* at -1: at the position, which moves */
   struct open *o = get(d); if (!o || o->kind == OUT || o->kind == ERR || o->kind == WRITE) return -EBADF;
   if (n < 0) return -EINVAL;
+  if (o->kind == DIR) return -EISDIR;
   if (o->kind == IN && !S.in && S.nread) { long r = stdin_r0(o); if (r) return r; }
   if (o->kind == TEXT) return at >= 0 ? -ESPIPE : text_read(o, to, n);
   long r = file_read(o, to, n, at < 0 ? o->pos : at); if (at < 0 && r > 0) o->pos += r; return r;
@@ -230,7 +319,7 @@ static long do_munmap(long at, long len) {                           /* the page
 }
 
 void lb_table_init(const struct table_setup *s) {
-  S = *s; brk_used = 0; lb_tp = 0; zero(page_used, sizeof page_used); V.ready = 0; fat_tag = data_tag = 0;
+  S = *s; brk_used = 0; cwd[0] = 0; told_no_clock = 0; lb_tp = 0; zero(page_used, sizeof page_used); V.ready = 0; fat_tag = data_tag = 0;
   for (int d = 0; d < NFD; d++) { fds[d] = 0; opens[d].refs = 0; }
   for (int d = 0; d < 3; d++) { zero(&opens[d], sizeof opens[d]); opens[d].refs = 1; opens[d].kind = d + IN; opens[d].n.ino = 1; fds[d] = &opens[d]; }
   opens[0].n = (struct node){ S.in, 0, S.in_size, 0, 98 }; if (!S.in) { must(!S.in_size); if (S.nread) opens[0].n.ino = 97; }      /* the text of /r0: its length is not known */
@@ -258,8 +347,8 @@ long lb_answer(long number, long a, long b, long c, long d, long e, long f) {
     }
     if (off) *off = at + all; else o->pos = at + all;
     return all; }
-  case 2: return do_open((char *)a, b);                                                         /* open */
-  case 257: if ((int)a != -100 && ((char *)b)[0] != '/') return -ENOTDIR; return do_open((char *)b, c);   /* openat */
+  case 2: return do_open(-100, (char *)a, b);                                                         /* open */
+  case 257: return do_open(a, (char *)b, c);   /* openat */
   case 3: if (!get(a)) return -EBADF; return shut(a);                                        /* close */
   case 32: case 33: case 292: {                                                                 /* dup, dup2, dup3 */
     if (!get(a)) return -EBADF;
@@ -267,14 +356,24 @@ long lb_answer(long number, long a, long b, long c, long d, long e, long f) {
     if (to == a) return number == 292 ? -EINVAL : to;
     struct open *o = get(a); o->refs++; if (fds[to]) { long r = shut(to); if (r) { o->refs--; return r; } } fds[to] = o; return to; }
   case 8: {                                                                                     /* lseek */
-    struct open *o = get(a); if (!o) return -EBADF; if (o->kind != FIL) return -ESPIPE;
+    struct open *o = get(a); if (!o) return -EBADF;
+    if (o->kind == DIR) { if (b || c) return -EINVAL; o->at = o->n.cluster; o->at_index = 0; o->pos = 0; return 0; }      /* only back to the start */
+    if (o->kind != FIL) return -ESPIPE;
     long p = c == 0 ? b : c == 1 ? o->pos + b : c == 2 ? o->n.size + b : -1;
     return p < 0 ? -EINVAL : (o->pos = p); }
   case 5: return stat_fd(a, (void *)b);                                                         /* fstat */
   case 4: case 6: case 262: {                                                                   /* stat, lstat, newfstatat */
     const char *p = (char *)(number == 262 ? b : a); struct stat *s = (void *)(number == 262 ? c : b);
-    if (number == 262) { if (!p[0] && (d & 0x1000)) return stat_fd(a, s); if ((int)a != -100 && p[0] != '/') return -ENOTDIR; }
-    struct node n; long r = lookup(p, &n); return r ? r : do_stat(&n, 0, s); }
+    if (number == 262 && !p[0] && (d & 0x1000)) return stat_fd(a, s);
+    struct node n; long r = find(number == 262 ? (int)a : -100, p, &n); return r ? r : do_stat(&n, 0, s); }
+  case 217: return do_getdents(a, (u8 *)b, c);                                                  /* getdents64 */
+  case 80: return do_chdir((char *)a);                                                          /* chdir */
+  case 81: { struct open *o = get(a); if (!o) return -EBADF; if (o->kind != DIR) return -ENOTDIR; copy(cwd, o->path, 256); return 0; }      /* fchdir */
+  case 79: { long n = length(cwd); if (n + 2 > b) return -ERANGE; *(char *)a = '/'; copy((char *)a + 1, cwd, n + 1); return n + 2; }        /* getcwd */
+  case 228: case 96: case 201:                                                                  /* clock_gettime, gettimeofday, time: there is no clock */
+    if (!told_no_clock) { say("table: there is no clock, call ", number); told_no_clock = 1; }
+    { long *t = (long *)(number == 228 ? b : a); if (t) { t[0] = 0; if (number != 201) t[1] = 0; } }      /* a C library's time() does not look at the answer: 0, not what lay there */
+    return -EPERM;
   case 72: {                                                                                    /* fcntl */
     struct open *o = get(a); if (!o) return -EBADF;
     if (b == 0 || b == 1030) { long to = free_fd(c); if (to < 0) return to; o->refs++; fds[to] = o; return to; }     /* F_DUPFD */
@@ -299,14 +398,16 @@ long lb_answer(long number, long a, long b, long c, long d, long e, long f) {
   case 25: return -ENOMEM;                                                                      /* mremap: a C library then copies */
   case 13: case 14: return 0;                                                                   /* rt_sigaction, rt_sigprocmask: no signal ever comes */
   case 205: lb_tp = a; return 0;                                                                /* set_thread_area, only from a rebuilt C library */
-  case 21: { struct node n; long r = lookup((char *)a, &n); return r ? r : b & 2 ? -EROFS : 0; }   /* access */
+  case 269: case 439: { struct node n; long r = find(a, (char *)b, &n); return r ? r : c & 2 ? -EROFS : 0; }   /* faccessat */
+  case 89: { struct node n; long r = lookup((char *)a, &n); return r ? r : -EINVAL; }             /* readlink: there are no links */
+  case 21: { struct node n; long r = find(-100, (char *)a, &n); return r ? r : b & 2 ? -EROFS : 0; }   /* access */
   case 10: return c & 4 ? -EACCES : 0;                                                          /* mprotect: a pretence, nothing becomes read only */
   case 158: return a == 0x1002 ? lb_host_set_fs(b) : -EINVAL;                                      /* arch_prctl: ARCH_SET_FS */
   case 218: case 39: case 186: return 1;                                                        /* set_tid_address, getpid, gettid */
   case 273: return 0;                                                                           /* set_robust_list */
   case 102: case 104: case 107: case 108: return 0;                                             /* getuid .. getegid */
   case 302: if (a || c || b != 3) return -EPERM; if (d) ((long *)d)[0] = ((long *)d)[1] = 1 << 20; return 0;   /* prlimit64: the stack's size */
-  case 267: return -ENOENT;                                                                     /* readlinkat */
+  case 267: { struct node n; long r = find(a, (char *)b, &n); return r ? r : -EINVAL; }          /* readlinkat */
   case 318: return lb_host_random((void *)a, b);                                                   /* getrandom */
   case 157: return -EINVAL;                                                                     /* prctl */
   case 334: return -ENOSYS;                                                                     /* rseq: refused, libc goes on */

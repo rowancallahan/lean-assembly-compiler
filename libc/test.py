@@ -28,12 +28,19 @@ select a, b, c from t where b = 'name3' order by a desc limit 5;
 begin; delete from t where a % 2 = 0; rollback; select count(*) from t;
 select json_object('x', 1, 'y', json_array(2, 3)), upper('abc'), 1.5e10, -7 / 2, -7 % 3;
 """}
+DEEP = {"sub/c.txt": text(["c"]), "sub/deeper/x.txt": text(["deep x"]), "sub/deeper/Long-name-of-a-file.txt": text(["one two", "three"]), "sub/deeper/ünï-with-a-long-name.txt": text(["u"]), "Notes-of-2026.text": text(["a long name"]), "sub/UPPER.TXT": text(["u"])}
+def tree(dir):      # the same files for Linux
+    for n, b in {**FILES, **DEEP}.items(): os.makedirs(os.path.dirname(f"{dir}/{n}") or dir, exist_ok=True); open(f"{dir}/{n}", "wb").write(b); os.chmod(f"{dir}/{n}", 0o444)
+def volume(img):
+    disk.volume(img, 2, H + "/../files/workspace.py", FILES); at = f"{img}@@{V[0] * 512}"
+    subprocess.run(["mmd", "-i", at, "::/sub", "::/sub/deeper"], check=True)
+    for n, b in DEEP.items(): subprocess.run(["mcopy", "-i", at, "-", "::/" + n], input=b, check=True, env={**os.environ, "LC_ALL": "C.UTF-8"})
 STDIN = "".join(f"line {i}: the quick brown fox\n" for i in range(60)).encode() + "the last line, ü, has no end".encode()
 # (NAME, words.., or a file's name) : the same on both sides. Each word without blanks: the sandbox's line knows no quotes
 ON_FILES = """HELLO a bc|ECHO hello from linux source|ECHO -n x|CAT a.txt|CAT a.txt b.txt|WC a.txt|WC -l -w nums long.txt|GREP apple a.txt|GREP -n -v a a.txt b.txt|GREP zebra a.txt|HEAD -n 3 long.txt|TAIL -n 2 long.txt|TAIL -c 70 long.txt
 SORT a.txt|SORT -u a.txt|SORT -n nums|UNIQ -c s.txt|CUT -d : -f 1 a.txt|CUT -c 1-4 a.txt|SED -n 2,3p a.txt|SED s/apple/APPLE/g a.txt|SEQ 1 3 20|EXPR 6 * 7|EXPR 1 = 2|PRINTF %05d|%s\\n 42 x|CKSUM long.txt|SHA256 long.txt a.txt|SHA1SUM long.txt|MD5SUM long.txt
 NL a.txt|FOLD -w 20 wide|PASTE a.txt b.txt|COMM s.txt u.txt|JOIN b.txt b.txt|TSORT pairs|OD -c tabs|OD -A d -t x1 -j 600 -N 40 long.txt|REV a.txt|CMP a.txt b.txt|CMP a.txt a.txt|EXPAND tabs|UNEXPAND -a wide|BASENAME /x/y.c .c|DIRNAME /x/y.c|STRINGS tabs|UUENCODE a.txt a.txt|TRUE|FALSE|EDGE long.txt
-CAT nothing|GREP x nothing|LUA t.lua|CJSON|SQLITE -init t.sql :memory: .quit""".replace("\n", "|").replace("%05d|%s", "%05d:%s").split("|")
+LS|LS sub|LS -a sub|FIND sub|FIND . -name x.txt|CAT sub/deeper/x.txt sub/../a.txt|CAT Notes-of-2026.text|WC sub/deeper/Long-name-of-a-file.txt|CAT sub|CAT a.txt/x|CAT nothing|GREP x nothing|LUA t.lua|CJSON|SQLITE -init t.sql :memory: .quit""".replace("\n", "|").replace("%05d|%s", "%05d:%s").split("|")
 # the same with standard input: the text of partition 3
 ON_STDIN = "CAT|WC|WC -w -m|TR a-z A-Z|TR -d aeiou|GREP quick|SORT -r|HEAD -n 2|TAIL -n 1|SHA256|OD -c|REV|UNIQ|SED 3q|CAT /r0|HEAD -n 1 /r0".split("|")
 def shown(b): return "".join("\\\\" if c == 92 else chr(c) if c == 10 or 32 <= c < 127 else f"\\x{c:02x}" for c in b)
@@ -46,7 +53,7 @@ def right(dir, words, inp):      # what the screen must show; argv[0] is the pro
 def lines(s): return sorted(s.rstrip("\n").split("\n"))      # only where standard output and error come in another order through a pipe
 class Box:
     def __init__(self, t, name, progs):
-        self.img = f"{t}/{name}"; disk.make(self.img, O + "/sandbox.efi", {n: open(f"{D}/box/{n}", "rb").read() for n in progs}); disk.volume(self.img, 2, H + "/../files/workspace.py", FILES)
+        self.img = f"{t}/{name}"; disk.make(self.img, O + "/sandbox.efi", {n: open(f"{D}/box/{n}", "rb").read() for n in progs}); volume(self.img)
         with open(self.img, "r+b") as f: f.seek(T[0] * 512); f.write(STDIN + b"\0")
         self.want = bytearray(open(self.img, "rb").read()); self.m = Machine(self.img); self.m.until("\n$ ", 120); self.bad = 0
     def do(self, line, want, same=lambda a, b: a.rstrip("\n") == b.rstrip("\n")):
@@ -60,14 +67,15 @@ def on_files(t, dir, k, n):
     try:
         for c in mine:
             w = c.replace("%05d:%s", "%05d|%s").split(" "); want = right(dir, w, b"")
-            if w[0] == "LUA": want = "table: unknown call 228\ntable: unknown call 96\n" + want      # Lua asks for the time, and there is none: it must be seen
-            b.do("r:2 " + " ".join(w), want, (lambda a, b: lines(a) == lines(b)) if w[0] == "EDGE" else (lambda a, b: a.rstrip("\n") == b.rstrip("\n")))
+            if w[0] == "FIND": want = "table: there is no clock, call 228\nfind: clock_gettime() failed: Operation not permitted\n" + want      # sbase find wants the time even if no test asks for it
+            if w[0] == "LUA": want = "table: there is no clock, call 228\n" + want      # Lua asks for the time, and there is none: it must be seen, once
+            b.do("r:2 " + " ".join(w), want, (lambda a, b: lines(a) == lines(b)) if w[0] in ("EDGE", "FIND") else (lambda a, b: a.rstrip("\n") == b.rstrip("\n")))
     finally: b.m.stop()
     return b.bad, len(mine)
 def on_stdin(t, dir):
     b = Box(t, "in", {named(c) for c in ON_STDIN})
     try:
-        open(dir + "/r0", "wb").write(STDIN)
+        dir = t + "/stdin"; os.mkdir(dir); open(dir + "/r0", "wb").write(STDIN)
         for c in ON_STDIN: w = c.split(" "); b.do("r:3 " + c, right(dir, [x.replace("/r0", "r0") for x in w], STDIN).replace("==> r0", "==> /r0"))
     finally: b.m.stop()
     return b.bad, len(ON_STDIN)
@@ -76,6 +84,7 @@ def on_rights(t, dir):      # what no right is given for, what is not there, and
     def do(line, want): nonlocal n; n += 1; b.do(line, want)
     try:
         do(f"r:2 cat /block/{T[0]}", f"cat: open /block/{T[0]}: Permission denied\nstatus 1\n"); do("cat /block/0", "cat: open /block/0: Permission denied\nstatus 1\n"); do("cat a.txt", "cat: open a.txt: Permission denied\nstatus 1\n")
+        do("r:2 cat NOTES-of-2026.TEXT", "a long name\n")      # FAT does not tell capitals from small letters; Linux does
         do("r:3 cat /etc/passwd", "cat: open /etc/passwd: No such file or directory\nstatus 1\n")
         out = STDIN + b"\0"; out = out.ljust(-(-len(out) // 512) * 512, b"\0"); assert len(out) <= W[1] * 512
         b.want[W[0] * 512:W[0] * 512 + len(out)] = out; do("r:3 w:4 tee /w0", shown(STDIN))
@@ -106,7 +115,7 @@ def planted(t, dir):      # a table with one wrong answer: the comparison must s
     return 2 - seen, 2
 with tempfile.TemporaryDirectory() as t:
     dir = t + "/linux"; os.mkdir(dir)
-    for n, b in FILES.items(): open(f"{dir}/{n}", "wb").write(b); os.chmod(f"{dir}/{n}", 0o444)      # read only, as in the box
+    tree(dir)      # read only, as in the box
     with ThreadPoolExecutor(os.cpu_count()) as pool:
         jobs = [pool.submit(on_files, t, dir, k, 3) for k in range(3)] + [pool.submit(on_stdin, t, dir), pool.submit(on_rights, t, dir), pool.submit(planted, t, dir), pool.submit(folder, t, dir)]
         bad, n = map(sum, zip(*(j.result() for j in jobs)))

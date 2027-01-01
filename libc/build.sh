@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-2.0-only
 # build.sh DIR: the sources, each pinned and unchanged but for musl.patch, are fetched into DIR; then DIR/box/NAME for the sandbox and DIR/linux/NAME from the same sources for Linux.
-# Needs gcc, make, curl, git, tclsh (for sqlite3.c).
+# What it needs is checked first.
 set -euo pipefail
+trap 'echo "build.sh: failed at line $LINENO; see musl.log, sqlite.log in DIR/src" >&2' ERR
+for p in gcc make ld ar objcopy objdump patch sha256sum tar xz curl git tclsh; do command -v "$p" > /dev/null || { echo "build.sh: $p is not there" >&2; exit 1; }; done
 H=$(cd "$(dirname "$0")" && pwd); mkdir -p "$1"/{box,linux,src}; D=$(cd "$1" && pwd); cd "$D/src"
 get() {      # get FOLDER PATH-IN-THE-UBUNTU-ARCHIVE SHA256
   [ -s "$1/.done" ] && return
@@ -21,7 +23,7 @@ both() {      # both NAME-IN-THE-BOX OPTIONS-AND-FILES..
   local n=$1; shift; "$CC" -o "$D/box/$n" "$@"; gcc -w -O2 -o "$D/linux/$n" "$@" -lm; }
 both HELLO "$H/hello.c"; both EDGE "$H/edge.c"
 (cd sbase; U=(libutil/*.c libutf/*.c -I.); mkdir -p ../obj; for f in libutil/*.c libutf/*.c; do "$CC" -c -I. "$f" -o "../obj/$(basename "$f" .c).o"; done; ar rcs ../libutil.a ../obj/*.o
- for p in basename cat cksum cmp comm cut dirname echo expand expr false find fold grep head join md5sum nl od paste printf rev sed seq sha1sum sha256sum sort strings tail tee tr true tsort unexpand uniq uuencode wc; do
+ for p in basename cat cksum cmp comm cut dirname echo expand expr false find fold grep head join md5sum nl ls od paste printf rev sed seq sha1sum sha256sum sort strings tail tee tr true tsort unexpand uniq uuencode wc; do
    n=${p^^}; [ $p = sha256sum ] && n=SHA256
    "$CC" -o "$D/box/$n" -I. $p.c ../libutil.a; gcc -w -O2 -o "$D/linux/$n" $p.c "${U[@]}"; done)
 both LUA '-Dluai_makeseed(L)=0' -I lua/src $(ls lua/src/*.c | grep -v '/luac\.c')
