@@ -395,7 +395,7 @@ theorem again_k (good : v.Good) (fit : Fits image u) (nano : NanoDoes image)
     exact ran.user
   exact ⟨⟨ry, iu, ready v good u program x c y fit starts.boot E.reach sy (user _ _ iu)⟩,
     ⟨ry', iu', ready v good u program x' c' y' fit starts.boot' E.reach' sy' (user _ _ iu')⟩,
-    next v good u program x x' c c' y y' fit starts E.reach E.reach' ready2 sy (user _ _ iu) sy'
+    next v good u program x x' c c' y y' fit starts E.reach E.reach' ready2 top top' sy (user _ _ iu) sy'
       (user _ _ iu')⟩
 
 /-- the first round end: the top of the loop, before the program has run -/

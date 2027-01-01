@@ -137,6 +137,7 @@ structure Entered (t : St) (a : A) (B : Nat) (P lo hi pc0 : BitVec 64) : Prop wh
   mcause : ∃ c, t.regs.get? .mcause = some c
   pc : t.regs.get? .PC = some pc0
   mtvec : t.regs.get? .mtvec = some (BitVec.ofNat 64 (B + 4 * 78))
+  mscratch : t.regs.get? .mscratch = some P
   satp : t.regs.get? .satp = some 0#64
   senvcfg : ∃ v, t.regs.get? .senvcfg = some v
   menvcfg : t.regs.get? .menvcfg = some 0#64
@@ -243,7 +244,7 @@ theorem box_trip_via [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s
       mstatus := ⟨mt, mstat, box.noMPRV mt mstat, sxlt, fs, vs⟩, mideleg := mideleg,
       medeleg := medeleg, mip := ⟨ip, hip, mtip⟩, mie := ⟨mi, hmi, mtie⟩, here := here,
       mcountinhibit := mci, minstretcfg := mic, elp := elpt,
-      mcause := Option.ne_none_iff_exists'.1 hcau, pc := pc, mtvec := tvec, satp := satp,
+      mcause := Option.ne_none_iff_exists'.1 hcau, pc := pc, mtvec := tvec, mscratch := scratch, satp := satp,
       senvcfg := ⟨sv, senv⟩, menvcfg := menv, mseccfg := msec, htif := htif, pma := pmar,
       cfg := cfg, pa := pa, mem := mem, timecmp := cmp }
   refine ⟨t, down, box, pc, regs, entered, ⟨box.away, box.noMPRV, box.region⟩,
