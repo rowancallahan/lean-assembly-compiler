@@ -137,23 +137,32 @@ def main(program, out):
     open(out + "/text.nano", "wb").write(text)
     open(out + "/user.lean", "w").write("import Nano.Main.Prelude\nset_option autoImplicit false\n" + text.decode())
     code = code_of(out + "/text.nano", out)
+    assert code_of(out + "/text.nano", out) == code, "two runs of nano give different code"
     proof = prove_rfl(files, out + "/rfl") or prove_export(out + "/text.nano", out + "/export")
     top = processor(proof, out) if proof and code else None
     ok = bool(proof and code and top)
     version = sha(open(B2, "rb").read())
-    page = [f"PROGRAM  {name}", f"text     sha256 {sha(text)}  ({len(text)} bytes: {', '.join(os.path.relpath(f, R) for f in files)})",
-            f"code     riscv sha256 {sha(code)}  ({len(code)} bytes, B2.bin {version[:12]})" if code else "code     NOT CHECKED: nano refuses the text",
-            "", text.decode().rstrip(), "", "DEFS: nano's = Lean's"]
+    label = proof[0] if ok else "ONLY TESTED" if code else "NOT CHECKED"
+    page = [f"PROGRAM  {name}", f"LABEL    {label}" + ("" if ok else "  (NOT CHECKED: no theorem)"),
+            f"text     sha256 {sha(text)}  ({len(text)} bytes: {', '.join(os.path.relpath(f, R) for f in files)})",
+            f"code     riscv sha256 {sha(code)}  ({len(code)} bytes; nano: B2.bin {version[:12]})" if code else "code     NOT CHECKED: nano refuses the text",
+            "", "THE TEXT", text.decode().rstrip(), "", "PROVED, in Lean's kernel", "", "1. nano reads each def of the text as Lean does:"]
     page += proof[1] if proof else ["  NOT CHECKED: neither rfl, nor rfl after rewriting, nor Testing/trialexport proves the text (see the logs)"]
-    page += ["", "THEOREM, in Lean's kernel, for the text above"]
+    page += ["", "2. Every run of the code ends with the answer or a named error:"]
     if top:
-        page += [top[0].rstrip(), "", "axioms: " + ", ".join(top[1]), "", "TO TRUST (the statement's definitions)", *top[2], "", test_run(proof[5].removeprefix("User.").removeprefix("NanoUser."), out)]
+        page += [top[0].rstrip(), "", "axioms: " + ", ".join(top[1]), "",
+                 "To trust what it says, read the definitions of the statement (closure of the finished theorem, mC not opened):", *top[2]]
     else:
         page += ["  NOT CHECKED: no theorem on the processor" + ("" if proof and code else " (see above)")]
         if proof and code:
             page += ["  (no build in Testing/trialexport/join/riscv)"]
-    page += ["", "NOT PROVED here: that the code file is `mC` of the text (it was made by running nano; the self-compilation theorem is about that)."]
-    page += ["", "RESULT: " + (proof[0] if ok else "NOT CHECKED")]
+    page += ["", "BELIEVED, not proved here",
+             "* the processor model (Sail's RISC-V model, as Spec/Riscv uses it) is the processor;",
+             "* the file's bytes are `mC` of the text. Checked only by running nano (B2.bin on the C interpreter nanorun) twice and",
+             "  comparing, which catches a run that is not deterministic, not a wrong compiler. The self-compilation theorem is about B2.",
+             "  On x86-64 this link is proved in the kernel for two programs (branch keep_round1_sixtexts, texts/made/TREE.md; not rerun here)."]
+    if code and proof:
+        page += ["", test_run(proof[5].removeprefix("User.").removeprefix("NanoUser."), out)]
     page = "\n".join(page) + "\n"
     open(out + "/page.txt", "w").write(page)
     print(page)
