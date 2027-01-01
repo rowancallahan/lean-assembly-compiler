@@ -25,6 +25,12 @@ theorem known_sure {A N : Nat} {w : List UInt8} {ws : List (List UInt8)} {f : Li
   · obtain ⟨_, _, _, _, b, _⟩ := known_list hD ha hr few H hf; omega
   · rw [cell G 18 (by decide), show CEL + 8 * (18 : UInt64).toNat = CEL + 144 from rfl, rest _ (by unfold CEL; omega) (by unfold CEL; omega)]; omega
   · rw [cell G 19 (by decide), show CEL + 8 * (19 : UInt64).toNat = CEL + 152 from rfl, rest _ (by unfold CEL; omega) (by unfold CEL; omega), R.much]; omega
+/-- process 0 has got the typed rights: nothing that the search needs has changed -/
+theorem ready_given {A N : Nat} {w : List UInt8} {ws : List (List UInt8)} {m : Mem} (R : Ready' A N w ws m) : Ready' A N w ws (given m) := by
+  have off : ∀ (a : Nat), a + 8 ≤ 0x1330400 → n8 (given m) a = n8 m a := fun a ha => n8_congr fun j hj => given_off _ _ (by omega)
+  have e18 := off (CEL + 144) (by unfold CEL; omega)
+  exact ⟨(off (CEL + 136) (by unfold CEL; omega)).trans R.start, (off (CEL + 176) (by unfold CEL; omega)).trans R.count, fun i hi => (given_off _ _ (by unfold ASK; omega)).trans (R.ask i hi), (off (CEL + 152) (by unfold CEL; omega)).trans R.much, by rw [e18]; exact R.room, fun i hi => by
+    have := R.room; rw [e18, given_off _ _ (by unfold WRD; omega)]; exact R.input i hi⟩
 /-- **while `sys` looks for the file** -/
 theorem sought_sure {n : Nat} (G : Good E Z L D0 d t) (hD : ∀ (q : Nat), (D q).length = 512) (ha : a.length = 11) (H : Sought r D a n t) (p : phase t = 5 ∨ phase t = 7) : Sized True t.next 0 (m t.next) := by
   cases H with

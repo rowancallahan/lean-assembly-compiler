@@ -465,7 +465,7 @@ theorem Believed.serves (A : Believed P phys src comp N s) (DR : Deal.Rounds) (f
     rcases Nat.lt_or_eq_of_le l1 with l | l
     · exact l
     · subst l; obtain ⟨c, _, I⟩ := T; exact (not_both h.1 I).elim
-/-- **all five promises, from the thirteen statements about `sys` and from `starts`**: what stands here behind `st` is the line `starts` of `Promises`, and it is still open -/
+/-- **all five promises, from the thirteen statements about `sys` and from `starts`**: what stands here behind `st` is the line `starts` of `Promises`, proved in Begins.lean -/
 theorem promises_from (A : Believed P phys src comp N s) (DR : Deal.Rounds)
     (st : ∀ (d : Disks) (p : Nat → Real), (∀ (i q : Nat), (d i q).length = 512) → Unending N s d p → ∀ (m : Nat) (b t : Sys.State) (k : Sandbox.Rights) (name : List UInt8) (ws : List (List UInt8)) (f : List UInt8), Typed p m b t k name ws → Deal.Given t k → Sandbox.program (Sys.blocks1 t) (Sys.part1 t) name = some f →
     ∃ (e : Nat), (m < e) ∧ (let d' := n8 t.mem (CEL + 72) % 4294967296; (Started (Failed p m e) (Gone p d' m e) (Full src comp (p e)) (Long (Sys.part1 t) name) b f k ws t (p e)) ∧ (Later src comp p d' b e))) : Promises src comp N s :=

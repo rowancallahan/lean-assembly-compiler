@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import Sure
 import Deal
+import Emptied
 /-! # Rights within the limits are given
 In state 17 `sys` looks whether the typed rights lie within the limits of the disk and are whole physical sectors. proofs/Typed.lean says: if not, the prompt comes back. Here the other way round: if they do (`Deal.Given`), it goes on and looks for the file. -/
 set_option autoImplicit false
@@ -71,6 +72,10 @@ theorem given_goes {E : Mem → Prop} {Z : Prop} {L : Rights} {D : Nat → Nat �
     obtain ⟨_, a, b, c⟩ := w.2 v hv; rw [c26, c27]; exact ⟨a, b, c⟩
   rw [m_17 ((cell G 4 (by decide)).trans f), grants _ _ n1 n2, if_pos ⟨UInt64.le_iff_toNat_le.2 m1, UInt64.le_iff_toNat_le.2 m2, by rw [li]; exact w.1⟩, if_pos (by rw [wh]; rfl)]
   unfold ask; exact after_mono (nxt_st (Q := fun _ => True) (by decide) (.inr (by simp only [oUT]; decide)) (yes _ s)) fun t ⟨_, _, v, _⟩ => v
+/-- a table that means few spaces says so -/
+theorem few_table {m : Mem} {a : Nat} {k : Rights} (e : table m a = k) (h : (k.read.length ≤ 8) ∧ (k.write.length ≤ 8)) : Few m a := by
+  have sl : ∀ (n : Nat) (a : Nat), (sp n m a).length = n := fun n => by induction n with | zero => intro a; rfl | succ n ih => intro a; unfold sp; rw [List.length_cons, ih]
+  subst e; unfold table at h; dsimp only at h; rw [sl, sl] at h; exact h
 /-- what the file is, while `sys` looks for it: nothing is lost if `Sandbox.program` names one. Either the prompt is not back, or 1938 sectors were asked for, and that was too much -/
 theorem back_why {r : Mem} {D : Nat → List UInt8} {w f : List UInt8} {n : Nat} {t : State} (S : Sought r D (Sandbox.entry w) n t) (e : Sandbox.program (n8 r (CEL + 176)) D w = some f) (p : phase t = 3) (n1 : n ≠ 1) : ∃ (read : List Nat), (Way D (Sandbox.entry w) read) ∧ (1938 ≤ read.length) := by
   cases S with
@@ -82,4 +87,13 @@ theorem back_why {r : Mem} {D : Nat → List UInt8} {w f : List UInt8} {n : Nat}
   | asked _ _ _ _ _ _ H => have := H.phase; omega
   | wanted _ _ _ _ _ _ _ _ H => have := H.phase; omega
   | known _ _ _ _ _ _ _ _ H => have := H.phase; omega
+theorem Seeks.rounds {b v t : State} {n : Nat} (r : Rounds b v) (h : Seeks n v t) : Rounds b t := by
+  induction h with
+  | first g => exact .more r g
+  | more _ _ g ih => exact .more (ih r) g
+/-- where the search ends with the prompt, it is a new one: nothing is typed yet -/
+theorem Seeks.waits {b v t : State} {n : Nat} (B : Start b) (r : Rounds b v) (h : Seeks n v t) (n1 : n ≠ 1) (p : phase t = 3) : Waits t := by
+  cases h with
+  | first _ => exact absurd rfl n1
+  | more q f g => exact round_waits B (q.rounds r) (.inl (by omega)) g p
 end Sys

@@ -108,7 +108,7 @@ structure Promises (src : Nat → List UInt8) (comp : Nat → CompiledA) (N : Na
   /-- STARTS: if partition 1 has the program that was typed (`Sandbox.program`, spec/Program.lean: a file in its first directory, 1 byte to 1 MiB) and the rights may be given, then it begins -/
   starts : ∀ (d : Disks) (p : Nat → Real), (∀ (i q : Nat), (d i q).length = 512) → Unending N s d p → ∀ (m : Nat) (b t : Sys.State) (k : Sandbox.Rights) (name : List UInt8) (ws : List (List UInt8)) (f : List UInt8), Typed p m b t k name ws → Given t k → Sandbox.program (Sys.blocks1 t) (Sys.part1 t) name = some f →
     ∃ (e : Nat), (m < e) ∧ (let d' := n8 t.mem (CEL + 72) % 4294967296; (Started (Failed p m e) (Gone p d' m e) (Full src comp (p e)) (Long (Sys.part1 t) name) b f k ws t (p e)) ∧ (Later src comp p d' b e))
-/-! ## Three of the five, from what is proved. The fourth, `serves`, is in Serves.lean, from statements about `sys` alone; `starts` is still open -/
+/-! ## Three of the five, from what is proved. The fourth, `serves`, is in Serves.lean, from statements about `sys` alone; `starts` in Begins.lean -/
 variable {P : X → State MachineData → State MachineData} {phys : Nat} {src : Nat → List UInt8} {comp : Nat → CompiledA} {N : Nat → Real → Real → Prop} {s : X86KState}
 theorem Believed.next (A : Believed P phys src comp N s) {k : Nat} {r r' : Real} (h : N k r r') : Next r r' := by
   obtain ⟨c, d⟩ := r; obtain ⟨c', d'⟩ := r'
