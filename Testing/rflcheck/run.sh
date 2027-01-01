@@ -7,7 +7,7 @@ P=$H/../programs
 one() { set -uo pipefail; kind=$1; t=$2; files=()
   if [ $kind = cli ]; then for l in $(sed -n 's/^-- lib: //p' $P/cli/tools/$t.lean); do files+=($P/cli/lib/$l.lean); done; files+=($P/cli/tools/$t.lean)
   else files=($P/kernels/$t.lean); grep -q '^-- lib: math' $files && files=($H/../../Nano/Lib/Math.lean "${files[@]}"); fi
-  s=$(date +%s); "$H/rflcheck.py" $O/$kind-$t "${files[@]}" > $O/$kind-$t.log 2>&1; e=$(date +%s)
+  s=$(date +%s); "$H/rflcheck.py" ${RFL_ARGS:-} $O/$kind-$t "${files[@]}" > $O/$kind-$t.log 2>&1; e=$(date +%s)
   echo "$kind $t $(grep '^RESULT' $O/$kind-$t.log || echo 'RESULT crash') total_seconds $((e - s))"; }
 export -f one; export P
 { if [ -n "$list" ]; then cat "$list"; else ls $P/kernels/*.lean | sed 's/.*\//kernel /; s/\.lean$//'; ls $P/cli/tools/*.lean | sed 's/.*\//cli /; s/\.lean$//'; fi; } |

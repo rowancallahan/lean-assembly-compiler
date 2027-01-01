@@ -106,3 +106,24 @@ theorem same_2 (a0) (_ : a0.length < 2 ^ 64) : d_2.den F_2 (a0, ()) = m a0 := by
 
 So, by `Rfl.correct` and the kernel's proof of "nano reads the text as this table" (`--text-in-kernel`):
 `theorem full : Trial.CodeComputes src m`.
+
+## Box/Program.lean (branch keep_round1_restricted, a52dca7)
+
+PROVED, by `Testing/trialexport`, not by this check: `oracle.py --text-in-kernel` and `prove.sh check` give `nano.reads`,
+`nano.computes`, `nano.correct` for the file's own bytes (2208 bytes, 8 defs, text step 23.5 s), Lean's 3 axioms. Plain `rfl`
+fails on it (Lean runs out of memory). `m` is the re-elaborated copy; equality with the Box package's own `m` was not tried.
+
+## One command (`check.sh FILE [OUT]`)
+
+Proof tried in this order, and the label says which: plain `rfl` (PROVED BY RFL); `rfl` after rewriting, then
+`trialexport`'s proof (PROVED AFTER REWRITING). Writes `OUT/page.txt`; on success a line in `CHECKED.md`; `checked.py`
+(gate, no Lean) rewrites a line to ONLY TESTED when a hash no longer fits. Anything missing: NOT CHECKED, status 1.
+Only RISC-V so far. Needs the Sail model.
+
+## What a reader of the last theorem trusts
+
+With `NoCap` or `compileC` in the statement, nano's reading rules (Nano/Lexer, Nano/Parser: about 5,800 lines,
+`trust_closure` on `ExprSpec.NoCap`) are part of it; "Spec/ only" is wrong for `m_on_<T>` of `trialexport`. The page has
+two theorems: `exact` (no `NoCap`; `compileC` still uses the rules for the amount of memory) and `safe`, whose statement
+has `mC src` for the code and no reading rule: every correctly started run stops with "out of memory" or finishes with
+`m input`. `safe` does not say how much memory is enough.
