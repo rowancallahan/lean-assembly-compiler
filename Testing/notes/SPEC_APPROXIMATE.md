@@ -13,3 +13,6 @@ The owner, 2027-01-01: they will write the specification anew later and join it 
 | order of bytes in types (`MUST_FIX_TYPE_ENCODING.md`) | an encoding for now | the owner decides |
 | `Spec/Implements1.lean`, `Code`, `ArrCode`, `Encode`, `Ty`, `Tree` | not needed by the main theorem | may be left out (SPEC_IN_ENGLISH.md) |
 | `Spec/ARM/README.md` | out of date | write anew |
+| `Main/Side/NatWitness.lean` (`noBig_iff`, `answers`, `stops`; on nat4) | an example for one named program: its numbers stay below 2^64 on exactly the inputs of at most 64 bytes | may be left out, or a program of the owner's choice |
+
+**Two remarks for the new spec** (exact places, nothing to change now): `UsesNat` is a convenience: a program without `+` or `*` on `Nat` satisfies `NoBig` by itself, so `NoBig src input` alone is enough. And `NoBig`, `UsesNat` and the status -75 go away with larger numbers (BIG_NAT.md).
