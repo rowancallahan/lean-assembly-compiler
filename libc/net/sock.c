@@ -13,13 +13,13 @@
 #include "netif/ethernet.h"
 #include "sock.h"
 #include "../../guest/guest.h"
-enum { EINTR = 4, EBADF = 9, EAGAIN_ = 11, ENOMEM_ = 12, EINVAL_ = 22, EPIPE_ = 32, ENOTCONN_ = 107, ETIMEDOUT_ = 110, ECONNREFUSED_ = 111, ENOPROTOOPT_ = 92, EPROTONOSUPPORT_ = 93, AFNOSUPPORT_ = 97 };
+enum { EINTR = 4, EBADF = 9, EAGAIN_ = 11, EINPROGRESS_ = 115, EALREADY_ = 114, EISCONN_ = 106, ENOMEM_ = 12, EINVAL_ = 22, EPIPE_ = 32, ENOTCONN_ = 107, ETIMEDOUT_ = 110, ECONNREFUSED_ = 111, ENOPROTOOPT_ = 92, EPROTONOSUPPORT_ = 93, AFNOSUPPORT_ = 97 };
 struct from { unsigned short family, port; unsigned char ip[4], zero[8]; };      /* sockaddr_in */
 enum { PACKETS = 32 };
 static struct sock {
   int used; struct raw_pcb *raw; struct tcp_pcb *tcp;
   struct pbuf *queue[PACKETS]; int first, count, offset;      /* what has come and not been read */
-  int connected, ended, error;
+  int connected, ended, error, connecting, nowait;
 } socks[8];
 static const struct lb_wire *wire; static struct netif card; static u32_t now; u32_t sys_now(void) { return now; }
 static long long alarm_at, alarm_every; static struct { void (*handler)(int); unsigned long flags; void *restorer; unsigned long mask; } on_alarm; static int interrupted;
@@ -66,7 +66,7 @@ static long do_socket(long domain, long type, long protocol) {
   if ((type & 15) == 3 && protocol == 1) { s->raw = raw_new(IP_PROTO_ICMP); assert(s->raw); raw_recv(s->raw, raw_got, s); }
   else if ((type & 15) == 1) { s->tcp = tcp_new(); assert(s->tcp); tcp_arg(s->tcp, s); tcp_recv(s->tcp, tcp_got); tcp_err(s->tcp, tcp_broke); }
   else return -EPROTONOSUPPORT_;
-  s->used = 1; return s - socks;
+  s->nowait = !!(type & 04000); s->used = 1; return s - socks;
 }
 static long shut(struct sock *s) {
   while (s->count) drop_first(s);
@@ -76,8 +76,11 @@ static long shut(struct sock *s) {
 }
 static long do_connect(struct sock *s, const struct from *to) {
   if (!s->tcp) return s->error ? -s->error : -EINVAL_;
+  if (s->connected) return -EISCONN_;
+  if (s->connecting) return -EALREADY_;
   ip_addr_t ip; IP4_ADDR(ip_2_ip4(&ip), to->ip[0], to->ip[1], to->ip[2], to->ip[3]);
   if (tcp_connect(s->tcp, &ip, lwip_ntohs(to->port), tcp_done) != ERR_OK) return -ETIMEDOUT_;
+  s->connecting = 1; if (s->nowait) return -EINPROGRESS_;
   while (!s->connected && !s->ended) { step(-1); if (interrupted) { interrupted = 0; return -EINTR; } }
   return s->error ? -s->error : 0;
 }
@@ -96,8 +99,9 @@ static long do_send(struct sock *s, const unsigned char *b, long n, const struct
   }
   return done;
 }
-static long do_receive(struct sock *s, unsigned char *to, long n, struct from *from) {
+static long do_receive(struct sock *s, unsigned char *to, long n, struct from *from, int nowait) {
   if (!s->raw && !s->connected) return s->error ? -s->error : -ENOTCONN_;
+  if (nowait && !s->count && !s->ended) { step(0); if (!s->count && !s->ended) return -EAGAIN_; }
   while (!s->count && !s->ended) { step(-1); if (interrupted) { interrupted = 0; return -EINTR; } }
   if (!s->count) return s->error ? -s->error : 0;
   if (s->raw) {
@@ -116,7 +120,7 @@ static long do_receive(struct sock *s, unsigned char *to, long n, struct from *f
 static long ready(struct sock *s, long events) {
   long r = 0;
   if ((events & 1) && (s->count || s->ended)) r |= 1;
-  if ((events & 4) && (s->raw || (s->connected && s->tcp && tcp_sndbuf(s->tcp)))) r |= 4;
+  if ((events & 4) && (s->raw || (s->connected && s->tcp && tcp_sndbuf(s->tcp)) || (s->connecting && s->error))) r |= 4;
   if (s->error) r |= 8;
   return r;
 }
@@ -139,11 +143,15 @@ static long call(long number, long a, long b, long c, long d, long e, long f) {
   }
   assert(a >= 0 && a < 8 && socks[a].used); struct sock *s = &socks[a];
   switch (number) {
-  case 0: case 45: return do_receive(s, (void *)b, c, number == 45 ? (void *)e : 0);
+  case 0: case 45: return do_receive(s, (void *)b, c, number == 45 ? (void *)e : 0, s->nowait || (number == 45 && (d & 0x40)));      /* MSG_DONTWAIT */
   case 1: return do_send(s, (const void *)b, c, 0);
   case 44: return do_send(s, (const void *)b, c, (const void *)e);
   case 3: return shut(s);
   case 42: return do_connect(s, (const void *)b);
+  case 72: if (b == 3) return 2 | (s->nowait ? 04000 : 0); s->nowait = !!(c & 04000); return 0;      /* F_GETFL, F_SETFL */
+  case 51: {                                          /* getsockname */
+    struct from me = { 2, s->tcp ? lwip_htons(s->tcp->local_port) : 0, { 10, 0, 2, 15 }, { 0 } }; int *room = (int *)c; memcpy((void *)b, &me, *room < 16 ? *room : 16); *room = 16; return 0; }
+  case 55: if (b != 1 || c != 4) return -ENOPROTOOPT_; *(int *)d = s->error; *(int *)e = 4; return 0;      /* SO_ERROR */
   case 54: return 0;                                  /* setsockopt: broadcast, buffers, times: nothing of it changes anything here */
   case 7: { if (c) for (long long end = now + c; !ready(s, b) && (c < 0 || now < end);) { step(c < 0 ? -1 : end - now); if (interrupted) break; } else step(0); return ready(s, b); }
   default: return -ENOPROTOOPT_;

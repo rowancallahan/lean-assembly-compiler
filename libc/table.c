@@ -436,6 +436,7 @@ long lb_answer(long number, long a, long b, long c, long d, long e, long f) {
     return -EPERM;
   case 72: {                                                                                    /* fcntl */
     struct open *o = get(a); if (!o) return -EBADF;
+    if (o->kind == SOCKET && (b == 3 || b == 4)) return S.net(72, o->at, b, c, 0, 0, 0);      /* not waiting */
     if (b == 0 || b == 1030) { long to = free_fd(c); if (to < 0) return to; o->refs++; fds[to] = o; return to; }     /* F_DUPFD */
     if (b == 1 || b == 2) return 0;
     if (b == 3) return o->kind == SINK ? 2 : o->kind == OUT || o->kind == ERR || o->kind == WRITE || o->kind == PIPE_IN;
