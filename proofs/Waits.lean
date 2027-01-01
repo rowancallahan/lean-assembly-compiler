@@ -84,7 +84,7 @@ theorem wait_round : WaitRound := fun b s j B r f e k6 n3 few => by
   · rw [if_pos (w2.2 h4)] at mm
     exact .inr (.inl ⟨z2, h4, says_at j3 c14 mm (rcd_q nil_q) (pk_k nil_k fun i h => by rw [c15]; have := (fixed_noted i h).2; omega)⟩)
   rw [if_neg fun h => h4 (w2.1 h)] at mm
-  refine .inr (.inr ⟨by omega, by show Quiets _; rw [mm]; exact nxt_q (rcd_q (rcd_q nil_q)), fun t ht => ?_⟩)
+  refine .inr (.inr ⟨by omega, by show Quiets _; rw [mm]; exact nxt_q (rcd_q (rcd_q nil_q)), ⟨_, _, _, _, by decide, mm⟩, fun t ht => ?_⟩)
   unfold Sys.Round at ht; rw [mm] at ht
   have gs : ∀ (i : Nat), (Sys.Fixed i) ∨ ((CEL + 224 ≤ i) ∧ (i < CEL + 320)) → (¬ Scrap i) ∧ (CEL + 24 ≤ i) ∧ (i < CEL + 320 ∨ CEL + 328 ≤ i) := fun i h => by
     rcases h with h | h

@@ -67,17 +67,17 @@ theorem Believed.lap_on (A : Believed P phys src comp N s) (R : ∀ (n : Nat), R
   obtain ⟨few, wh⟩ := H.ours set
   have low : Firm.disks ≤ 600 := H.home.few
   refine ⟨by omega, ?_⟩
-  letI Z : Hist := ⟨False, fun _ => False, fun _ => False, fun _ => False⟩
+  letI Z : Hist := ⟨False, fun _ => False, fun _ => False, fun _ => False, False⟩
   have ne : Sys.m t.next ≠ [] := by
     rcases sys_long S H.rounds with l | ⟨q, l⟩
     · intro e; rw [e] at l; simp at l
     · rw [l]; unfold Sys.halt; rw [Sys.rcd_eq]; intro e; have := congrArg List.length e; rw [List.length_append, Sys.enc_length] at this; simp at this
   have here : (⟨view c.mem, (p m).disks, t.next⟩ : Sys.State) = t := (Sys.after_nil (Q := fun v => v = t) rfl) _ H.done
   have F := lap (L := L) (o0 := []) (u := t) S A.box c9 few wh (Sys.m t.next).length (by omega) ne sz H (by rw [here]; exact .nil t)
-  obtain ⟨e, Z', l', c', h1, le, h2, h3⟩ := flow_hits A.programs A.away E m F m (Nat.le_refl m) ⟨False.elim, fun _ => False.elim, fun _ => False.elim, fun _ => False.elim⟩ I rfl
+  obtain ⟨e, Z', l', c', h1, le, h2, h3⟩ := flow_hits A.programs A.away E m F m (Nat.le_refl m) ⟨False.elim, fun _ => False.elim, fun _ => False.elim, fun _ => False.elim, False.elim⟩ I rfl
   rcases h2 with ⟨i, o, w, l, a, c0, hi, ⟨r0, r1, r2, r3, r4⟩, h4, h5, ⟨k9, ka, kb⟩, h6, H0, P0⟩ | ⟨y, o, l, rfl, h4, h0, h5, h6⟩ | ⟨_, _, h4, h5, h6⟩
   · -- one step more: the jump to around.S
-    have back := flow_hits A.programs A.away E e (Z := ⟨False, fun _ => False, fun _ => False, fun _ => False⟩) (returns (Z := ⟨False, fun _ => False, fun _ => False, fun _ => False⟩) S A.box sz go c9 few wh H0 hi k9 ka kb P0) e (Nat.le_refl e) ⟨False.elim, fun _ => False.elim, fun _ => False.elim, fun _ => False.elim⟩ h3 rfl
+    have back := flow_hits A.programs A.away E e (Z := ⟨False, fun _ => False, fun _ => False, fun _ => False, False⟩) (returns (Z := ⟨False, fun _ => False, fun _ => False, fun _ => False, False⟩) S A.box sz go c9 few wh H0 hi k9 ka kb P0) e (Nat.le_refl e) ⟨False.elim, fun _ => False.elim, fun _ => False.elim, fun _ => False.elim, False.elim⟩ h3 rfl
     subst r0
     obtain ⟨s', q1, q2, L, _⟩ := to_far h3 (E.code e) r2 (by decide +kernel)
     obtain ⟨g2, g3, g4⟩ := one_step A.away E q1

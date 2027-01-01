@@ -240,9 +240,9 @@ theorem round_goes (hP : Programs P src comp C) (aw : Away C) (R : Runs1 K p) (h
     ∃ (e : Nat), (m < e) ∧ (Goes1 Puts K p m e) ∧ ((p e).cpu.code = C) ∧
       ((∃ (t' : Sys.State), (Sys.Round t t') ∧ (Stands b t' (p e)) ∧ (phase t' = 3 → Pressed p m e (Sys.Keyed.keyOf t'))) ∨ (∃ (Z : Hist) (l : List Ins) (c : Cpu), (Z.le (so p m e)) ∧ (Over l c) ∧ (Is (p e).cpu l c) ∧ (Because (Z := Z) t c.mem))) := by
   obtain ⟨c, H, I⟩ := T
-  letI Z : Hist := ⟨False, fun _ => False, fun _ => False, fun _ => False⟩
+  letI Z : Hist := ⟨False, fun _ => False, fun _ => False, fun _ => False, False⟩
   have op := opened_mine S pu
-  obtain ⟨e, Z1, l1, c1, h1, le, h2, h3, hc1, G1⟩ := flow_plays hP aw R hk m (round_first (S := mine) op S box H) m (Nat.le_refl m) ⟨False.elim, fun _ => False.elim, fun _ => False.elim, fun _ => False.elim⟩ I rfl hc
+  obtain ⟨e, Z1, l1, c1, h1, le, h2, h3, hc1, G1⟩ := flow_plays hP aw R hk m (round_first (S := mine) op S box H) m (Nat.le_refl m) ⟨False.elim, fun _ => False.elim, fun _ => False.elim, fun _ => False.elim, False.elim⟩ I rfl hc
   have on : ∀ {e' : Nat} {l' : List Ins} {c' : Cpu}, m ≤ e' → (Over l' c') → (Is (p e').cpu l' c') → m < e' := fun {e' l' c'} h o I' => by
     rcases Nat.lt_or_eq_of_le h with q | q
     · exact q
@@ -273,8 +273,8 @@ theorem round_plays (hP : Programs P src comp C) (aw : Away C) (R : Runs1 K p) (
 def On (K : Nat → Option Nat) (p : Nat → Real) (m : Nat) : Prop := ∀ (e : Nat), Goes1 Puts K p m e
 /-- the machine has stopped: it writes its word, and then it jumps on the spot -/
 theorem stopped_on (hP : Programs P src comp C) (aw : Away C) (R : Runs1 K p) (hk : ∀ (k : Nat), ∀ x ∈ K k, x < 65536) {l : List Ins} {c : Cpu} (o : Over l c) (I : Is (p m).cpu l c) (hc : (p m).cpu.code = C) : On K p m := by
-  letI Z : Hist := ⟨False, fun _ => False, fun _ => False, fun _ => False⟩
-  obtain ⟨e, _, l', c', h1, _, ⟨rfl, _⟩, I', hc', G⟩ := flow_plays hP aw R hk m (stops_flow (S := mine) (d := (p m).disks) o) m (Nat.le_refl m) ⟨False.elim, fun _ => False.elim, fun _ => False.elim, fun _ => False.elim⟩ I rfl hc
+  letI Z : Hist := ⟨False, fun _ => False, fun _ => False, fun _ => False, False⟩
+  obtain ⟨e, _, l', c', h1, _, ⟨rfl, _⟩, I', hc', G⟩ := flow_plays hP aw R hk m (stops_flow (S := mine) (d := (p m).disks) o) m (Nat.le_refl m) ⟨False.elim, fun _ => False.elim, fun _ => False.elim, fun _ => False.elim, False.elim⟩ I rfl hc
   have r : ∀ (j : Nat), (Is (p (e + j)).cpu (behind 223) c') ∧ ((p (e + j)).cpu.code = C) ∧ (Goes1 Puts K p (e + j) (e + j + 1)) := by
     have one : ∀ (i : Nat), Is (p i).cpu (behind 223) c' → (p i).cpu.code = C → (Is (p (i + 1)).cpu (behind 223) c') ∧ ((p (i + 1)).cpu.code = C) ∧ (Goes1 Puts K p i (i + 1)) := fun i I hc => by
       obtain ⟨s', a, b⟩ := jumps_on I; obtain ⟨n, g⟩ := one1 (W := Puts) aw R hc a

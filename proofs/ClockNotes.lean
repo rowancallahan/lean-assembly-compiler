@@ -11,15 +11,15 @@ section
 variable {b s : State} {j c : Nat}
 theorem Begun.keep {m m' : Mem} {a n : Nat} (q : Begun c m) (w : ∀ (i : Nat), (i < a ∨ a + n ≤ i) → m' i = m i) (o : CEL + 136 ≤ a ∨ a + n ≤ CEL + 120) : Begun c m' :=
   ⟨(Sys.n8_congr fun i hi => w _ (by omega)).trans q.1, (Sys.n8_congr fun i hi => w _ (by omega)).trans q.2⟩
-/-- no time has gone by since: not late, and no need to look for a key -/
-theorem early (h : (Unmarked s.mem) ∨ (Begun (kept s.mem j 22) s.mem)) : (¬ Late s.mem j) ∧ (¬ Due s.mem j) := by
+/-- no time has gone by since: not late, and no need to look for a key, but for one that asks for a key -/
+theorem early (n6 : kept s.mem j 0 ≠ 6) (h : (Unmarked s.mem) ∨ (Begun (kept s.mem j 22) s.mem)) : (¬ Late s.mem j) ∧ (¬ Due s.mem j) := by
   rcases h with h | ⟨h1, h2⟩
   · have e : n8 s.mem (CEL + 8 * 15) = 0 := h
-    exact ⟨fun q => q.1 (by dsimp only; rw [e]; rfl), fun q => q.1 (by dsimp only; rw [e]; rfl)⟩
+    exact ⟨fun q => q.1 (by dsimp only; rw [e]; rfl), fun q => q.elim n6 fun q => q.1 (by dsimp only; rw [e]; rfl)⟩
   · have e1 : n8 s.mem (CEL + 8 * 15) = kept s.mem j 22 := h1
     have e2 : n8 s.mem (CEL + 8 * 16) = kept s.mem j 22 := h2
     have z : ∀ (x y : UInt64), ¬ (x < y - y) := fun x y q => by rw [UInt64.sub_self] at q; have := UInt64.lt_iff_toNat_lt.1 q; exact absurd this (Nat.not_lt_zero _)
-    exact ⟨fun q => by have q := q.2; dsimp only at q; rw [e1] at q; exact z _ _ q, fun q => by have q := q.2; dsimp only at q; rw [e2] at q; exact z _ _ q⟩
+    exact ⟨fun q => by have q := q.2; dsimp only at q; rw [e1] at q; exact z _ _ q, fun q => by have q := (q.resolve_left n6).2; dsimp only at q; rw [e2] at q; exact z _ _ q⟩
 theorem noted_mark {x : List UInt8} (k : (rg x 22).toNat = c) (h : (g x 15 = 0) ∨ (Begun c s.mem)) : After (noted x) s (fun t => Begun c t.mem) := by
   have a : (Sys.cEL x + 8 * 15).toNat % 4294967296 = CEL + 120 := by simp only [Sys.cEL]; decide
   have b : (Sys.cEL x + 8 * 16).toNat % 4294967296 = CEL + 128 := by simp only [Sys.cEL]; decide
@@ -34,7 +34,7 @@ theorem read_marks (a : Asks b s j) (f : phase s = 8) (k0 : kept s.mem j 0 = 1) 
   have j3 := S.j3
   obtain ⟨_, _, _, cg⟩ := who_at a.start a.rounds a.who
   have k22 := rg_at a.start a.rounds a.who (.inl f) 22 (by decide)
-  have mm := (left_at a.start a.rounds f a.who a.ring).asks a.why (early h).1 (early h).2
+  have mm := (left_at a.start a.rounds f a.who a.ring).asks a.why (early (by omega) h).1 (early (by omega) h).2
   have keep : After (noted s.next) s (fun t => Begun (kept s.mem j 22) t.mem) := noted_mark k22 (h.imp (fun q => by
     have e : n8 s.mem (CEL + 8 * 15) = 0 := q
     exact (cg 15 (by decide)).trans (by show UInt64.ofNat (n8 s.mem (CEL + 8 * 15)) = 0; rw [e]; rfl)) id)

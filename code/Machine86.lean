@@ -155,7 +155,7 @@ structure Mid (fetch : Fetch) (stop : UInt64) (X : Sys.Mem → Prop) (L0 Kr : Sa
   pos : p = Sand.Code.REC + o.length
 /-- an output of `sys` has more than one record, or it stops the machine -/
 theorem long_round {E : Sys.Mem → Prop} {Z : Prop} {L : Sandbox.Rights} {D : Nat → Nat → List UInt8} {d : Nat} {s : Sys.State} (G : Sys.Good E Z L D d s) (f : Sys.phase s ≠ 3) : (64 ≤ (Sys.m s.next).length) ∨ (∃ (o : List UInt8), Sys.m s.next = Sys.halt s.next o) := by
-  rcases Sys.Keyed.m_ends (x := s.next) (by rw [Sys.cell G 1 (by decide)]; exact G.inv.long) (.inl (by rw [Sys.cell G 4 (by decide)]; exact f)) with ⟨o, e⟩ | ⟨f', a, n, o, _, _, e⟩ | ⟨o, e⟩
+  rcases Sys.Keyed.m_ends (x := s.next) (by rw [Sys.cell G 1 (by decide)]; exact G.inv.long) (.inl (by rw [Sys.cell G 4 (by decide)]; exact f)) with ⟨o, e⟩ | ⟨f', a, n, o, _, _, _, e⟩ | ⟨o, e⟩
   · rw [e]; exact .inl Sand.prompt_long
   · rw [e]; exact .inl Sand.nxt_long
   · exact .inr ⟨o, e⟩

@@ -68,18 +68,19 @@ def Command (n : Nat) (m : Mem) : Prop := (n = 251 → m (Code.V + 12802) = 0xE7
 def Room (x n : Nat) : Prop := (Code.V + 12288 ≤ x) ∧ (x + n ≤ Code.V + 13824)
 /-- the firmware's answer to the question for disk `i`: yes, and it is where it was -/
 def Found [F : Firm] (i : Nat) (c : Cpu) : Prop := (c.reg 0 = 0) ∧ (ld8 c.mem (Code.V + 12288) = F.this i)
-/-- **what has gone wrong so far**: `sick`: an order to read or write a block has failed, or the disk is in the old IDE mode; `gone i`: disk `i` was not there any more, or another one in its place. And `press k`: the firmware has reported the key `k`, its letter only; `key k`: all 4 bytes, where record 12 asks -/
+/-- **what has gone wrong so far**: `sick`: an order to read or write a block has failed, or the disk is in the old IDE mode; `gone i`: disk `i` was not there any more, or another one in its place. And `press k`: the firmware has reported the key `k`, its letter only; `key k`: all 4 bytes, where record 12 asks. `rest`: it was told to let 50 ms pass, and has come back -/
 class Hist where
   sick : Prop
   gone : Nat → Prop
   press : Nat → Prop
   key : Nat → Prop
+  rest : Prop
 /-- time goes on: what has gone wrong, has gone wrong -/
-def Hist.le (Z Z' : Hist) : Prop := (Z.sick → Z'.sick) ∧ (∀ (i : Nat), Z.gone i → Z'.gone i) ∧ (∀ (k : Nat), Z.press k → Z'.press k) ∧ (∀ (k : Nat), Z.key k → Z'.key k)
+def Hist.le (Z Z' : Hist) : Prop := (Z.sick → Z'.sick) ∧ (∀ (i : Nat), Z.gone i → Z'.gone i) ∧ (∀ (k : Nat), Z.press k → Z'.press k) ∧ (∀ (k : Nat), Z.key k → Z'.key k) ∧ (Z.rest → Z'.rest)
 /-- if nothing is said: anything may have gone wrong -/
-@[reducible] def anything : Hist := ⟨True, fun _ => True, fun _ => True, fun _ => True⟩
+@[reducible] def anything : Hist := ⟨True, fun _ => True, fun _ => True, fun _ => True, True⟩
 instance (priority := low) : Hist := anything
-theorem Hist.le_any (Z : Hist) : Z.le anything := ⟨fun _ => trivial, fun _ _ => trivial, fun _ _ => trivial, fun _ _ => trivial⟩
+theorem Hist.le_any (Z : Hist) : Z.le anything := ⟨fun _ => trivial, fun _ _ => trivial, fun _ _ => trivial, fun _ _ => trivial, fun _ => trivial⟩
 /-- the letter that ReadKeyStroke has left (UEFI 2.10, 12.3): behind two bytes for keys without a letter, two with the letter; 0 if it did not say 0, for then there was no key -/
 def letterOf (c : Cpu) : Nat := if c.reg 0 = 0 then (c.mem (Code.V + 106)).toNat + 256 * (c.mem (Code.V + 107)).toNat else 0
 /-- all 4 bytes that it has left: the number of a key without a letter, and 65536 times the letter; 0 if it did not say 0 -/
@@ -118,6 +119,8 @@ structure Reply [F : Firm] [Z : Hist] (d : Disks) (c : Cpu) (d' : Disks) (c' : C
   press : c.reg 15 = place 211 → Z.press (letterOf c')
   /-- and at record 12 -/
   key : c.reg 15 = place 270 → Z.key (strokeOf c')
+  /-- 50 ms, as ordered -/
+  rest : c.reg 0 = F.stall → c.reg 1 = 50000 → Z.rest
 /-- which blocks the firmware may be asked for, and told to write, in the piece of the run that is looked at: disk, block. All of them, if nothing is said; proofs/Kin.lean says the first for a command with its rights, proofs/Moment.lean the second. `ring`: with which context, page tables and memory of `sys` around.S may be called -/
 class Scope where
   may : Nat → Nat → Prop

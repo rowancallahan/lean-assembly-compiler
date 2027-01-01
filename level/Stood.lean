@@ -23,8 +23,8 @@ theorem reason_so (A : Believed P phys src comp N s) {m e : Nat} {t : Sys.State}
 theorem Believed.follows (A : Believed P phys src comp N s) (R : Unending N s d p) {m : Nat} {b t : Sys.State} (S : Sys.Start b) (T : Stands b t (p m)) : Follows src comp p m b t := by
   obtain ⟨c, H, I⟩ := T
   have E := A.endless R
-  letI Z : Hist := ⟨False, fun _ => False, fun _ => False, fun _ => False⟩
-  obtain ⟨e, Z1, l1, c1, h1, le, h2, h3⟩ := flow_hits A.programs A.away E m (round_first (opened b) S A.box H) m (Nat.le_refl m) ⟨False.elim, fun _ => False.elim, fun _ => False.elim, fun _ => False.elim⟩ I rfl
+  letI Z : Hist := ⟨False, fun _ => False, fun _ => False, fun _ => False, False⟩
+  obtain ⟨e, Z1, l1, c1, h1, le, h2, h3⟩ := flow_hits A.programs A.away E m (round_first (opened b) S A.box H) m (Nat.le_refl m) ⟨False.elim, fun _ => False.elim, fun _ => False.elim, fun _ => False.elim, False.elim⟩ I rfl
   have on : ∀ {e' : Nat} {l' : List _root_.Code.Ins} {c' : Cpu}, m ≤ e' → (Over l' c') → (Is (p e').cpu l' c') → m < e' := fun {e' l' c'} h o I' => by
     rcases Nat.lt_or_eq_of_le h with q | q
     · exact q

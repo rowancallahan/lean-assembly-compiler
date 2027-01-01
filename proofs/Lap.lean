@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import Blame
 import Heeds
+import Hears
 /-! # One round of `sys`, as the machine does it
 `lap`: a command runs, and a round of `sys` begins. The machine does record after record, until a process is about to go on, or the round is over, or it has stopped, and then for one of the three reasons (`Why`). What the records did is `Heeds`. -/
 set_option autoImplicit false
@@ -23,11 +24,11 @@ inductive Comes [Z : Hist] (L : Prop) (D : Nat) (s t : Sys.State) (o0 : List UIn
   | ring (j : Nat) (o r : List UInt8) (l : List Files.Order) (p : Nat) (c0 : Cpu) : j < 4 → AtRing j l' c' → Sys.m t.next = (o0 ++ o) ++ r → (o0 ++ o).length % 16 = 0 → (nat4 r 12 = 9 ∧ nat4 r 0 = Sys.PRC j ∧ nat4 r 4 = Sys.TAB j) → Sys.Heeds Z.sick D o u ⟨view c'.mem, d', t.next⟩ l →
       Head s d' c0 t (o0 ++ o) r p → Poised r p c0.mem l' c' → Comes L D s t o0 u d' l' c'
   /-- the round is over, and no process ran in it -/
-  | turn (y o : List UInt8) (l : List Files.Order) : l' = behind Code.loop → Sys.Round t ⟨view c'.mem, d', y⟩ → Sys.m t.next = o0 ++ o → Sys.Heeds Z.sick D o u ⟨view c'.mem, d', y⟩ l → Turn s ⟨view c'.mem, d', y⟩ d' c' → Comes L D s t o0 u d' l' c'
+  | turn (y o : List UInt8) (l : List Files.Order) : l' = behind Code.loop → Sys.Round t ⟨view c'.mem, d', y⟩ → Sys.m t.next = o0 ++ o → Sys.Heeds Z.sick D o u ⟨view c'.mem, d', y⟩ l → Sys.Hears Z.press Z.key Z.rest o u ⟨view c'.mem, d', y⟩ → Turn s ⟨view c'.mem, d', y⟩ d' c' → Comes L D s t o0 u d' l' c'
   /-- .. or the machine has stopped in the middle of it -/
   | stop (m : Sys.Mem) (x : List UInt8) : Over l' c' → Why L D c'.mem → Sys.Part t ⟨m, d', x⟩ → Comes L D s t o0 u d' l' c'
-theorem Hist.le_refl (Z : Hist) : Z.le Z := ⟨id, fun _ => id, fun _ => id, fun _ => id⟩
-theorem Hist.le.trans {Z Z' Z2 : Hist} (a : Z.le Z') (b : Z'.le Z2) : Z.le Z2 := ⟨fun h => b.1 (a.1 h), fun i h => b.2.1 i (a.2.1 i h), fun k h => b.2.2.1 k (a.2.2.1 k h), fun k h => b.2.2.2 k (a.2.2.2 k h)⟩
+theorem Hist.le_refl (Z : Hist) : Z.le Z := ⟨id, fun _ => id, fun _ => id, fun _ => id, id⟩
+theorem Hist.le.trans {Z Z' Z2 : Hist} (a : Z.le Z') (b : Z'.le Z2) : Z.le Z2 := ⟨fun h => b.1 (a.1 h), fun i h => b.2.1 i (a.2.1 i h), fun k h => b.2.2.1 k (a.2.2.1 k h), fun k h => b.2.2.2.1 k (a.2.2.2.1 k h), fun h => b.2.2.2.2 (a.2.2.2.2 h)⟩
 /-- first `T`, and from there on `T'` -/
 theorem Flow.bind [S : Scope] {T T' : [Hist] → Disks → List Ins → Cpu → Prop} [Z : Hist] {d : Disks} {l : List Ins} {c : Cpu} (h : Flow T d l c) : (∀ (Z' : Hist), Z.le Z' → ∀ (d : Disks) (l : List Ins) (c : Cpu), T d l c → Flow T' d l c) → Flow T' d l c := by
   induction h with
@@ -50,7 +51,7 @@ theorem last_run {b t : Sys.State} (B : Sys.Start b) (r : Sys.Rounds b t) : (∃
   rcases Classical.em (Sys.phase t = 3) with f | f
   · rw [Sys.m_3 (l4.trans f)]; unfold Sys.key; dsimp only; repeat' split
     all_goals first | with_reducible exact .inl nx | with_reducible exact .inl pr | with_reducible exact .inr ha
-  · rcases Sys.Keyed.m_ends l1 (.inl (by rw [l4]; exact f)) with ⟨o, e⟩ | ⟨f', a, n, o, _, _, e⟩ | ⟨o, e⟩
+  · rcases Sys.Keyed.m_ends l1 (.inl (by rw [l4]; exact f)) with ⟨o, e⟩ | ⟨f', a, n, o, _, _, _, e⟩ | ⟨o, e⟩
     · rw [e]; exact .inl pr
     · rw [e]; exact .inl nx
     · rw [e]; exact .inr ha
@@ -77,13 +78,18 @@ theorem sized_drop {L : Prop} {x r : List UInt8} {n : Nat} (h : Sys.Takes.Sized 
     refine ⟨l, ?_, fun z m => h2 z (List.mem_cons_of_mem _ m), ?_⟩
     · rw [List.flatMap_cons, List.drop_append_of_le_length (by rw [Sys.enc_length]; omega), List.drop_of_length_le (by rw [Sys.enc_length]; omega), List.nil_append]
     · rw [List.countP_cons] at h3; omega
+/-- what one record adds to `Hears` -/
+theorem hears_on {t : Sys.State} {d : Disks} {c : Cpu} {o r : List UInt8} {Z Z' : Hist} (le : Z.le Z') {u : Sys.State} {m' : Mem} {d' : Disks} {y : List UInt8} (l16 : 16 ≤ r.length) (K : Sys.Hears Z.press Z.key Z.rest o u ⟨view c.mem, d, t.next⟩) (T : Tells (Z := Z') r c.mem d d' m') (g : Sys.Obey (nat4 r 12) (nat4 r 0) (nat4 r 4) (nat4 r 8) ⟨view c.mem, d, t.next⟩ ⟨view m', d', y⟩) :
+    Sys.Hears Z'.press Z'.key Z'.rest (o ++ r.take 16) u ⟨view m', d', y⟩ := by
+  have f3 := field_nat r 3 (by decide); have f0 := field_nat r 0 (by decide); have f1 := field_nat r 1 (by decide); have f2 := field_nat r 2 (by decide)
+  exact .snoc (K.later le.2.2.1 le.2.2.2.1 le.2.2.2.2) (by rw [List.length_take]; omega) (by rw [f0, f1, f2, f3]; exact g) (fun e => T.2.2.2.2.1 (by rw [f3] at e; exact e)) (fun e => T.2.2.2.2.2.1 (by rw [f3] at e; exact e)) fun e n => T.2.2.2.2.2.2 (by rw [f3] at e; exact e) (by rw [f0] at n; exact n)
 /-- **one round while a command runs**: `r`, what is still to be done of it, has only records that the base takes -/
 theorem lap {L : Prop} {s t u : Sys.State} {o0 : List UInt8} {D : Nat} (b : Sys.Start s) (box : Boxed F) (our : (Sys.g t.next 9).toNat = D) (few : D < F.disks) (wh : F.whole D) :
-    ∀ (n : Nat) [Z : Hist] {d : Disks} {c : Cpu} {o r : List UInt8} {p : Nat} {l : List Files.Order}, r.length ≤ 16 * n → r ≠ [] → Sys.Takes.Sized L t.next 1 r → Head s d c t (o0 ++ o) r p → Sys.Heeds Z.sick D o u ⟨view c.mem, d, t.next⟩ l → Flow (Comes L D s t o0 u) d (behind Code.loop) c := by
+    ∀ (n : Nat) [Z : Hist] {d : Disks} {c : Cpu} {o r : List UInt8} {p : Nat} {l : List Files.Order}, r.length ≤ 16 * n → r ≠ [] → Sys.Takes.Sized L t.next 1 r → Head s d c t (o0 ++ o) r p → Sys.Heeds Z.sick D o u ⟨view c.mem, d, t.next⟩ l → Sys.Hears Z.press Z.key Z.rest o u ⟨view c.mem, d, t.next⟩ → Flow (Comes L D s t o0 u) d (behind Code.loop) c := by
   intro n; induction n with
-  | zero => intro _ d c o r p l h ne _; exact absurd (List.eq_nil_of_length_eq_zero (by omega)) ne
+  | zero => intro _ d c o r p l h ne _ _ _ _; exact absurd (List.eq_nil_of_length_eq_zero (by omega)) ne
   | succ n ih =>
-    intro Z d c o r p l hn ne sz H K
+    intro Z d c o r p l hn ne sz H K K2
     have l16 : 16 ≤ r.length := by have := H.even'; have := List.length_pos_iff.2 ne; omega
     obtain ⟨xs, e1, e2, _⟩ := id sz
     obtain ⟨x, m, ex⟩ := record_at xs [] r e1.symm rfl ne
@@ -111,8 +117,8 @@ theorem lap {L : Prop} {s t u : Sys.State} {o0 : List UInt8} {D : Nat} (b : Sys.
     rintro Z' le d' l' c' (⟨u, rfl, e⟩ | ⟨rfl, _, T, ⟨n3, H', g⟩ | ⟨z, y, g, R, H'⟩⟩)
     · exact .now (.stop _ _ u (blame b H ne sz our few wh H.home.few e) ⟨_, _, H.whole, H.even, H.done⟩)
     · obtain ⟨l2, K'⟩ := on le T g
-      exact ih (by rw [List.length_drop]; omega) (not_last b H l16 sz n3) (sized_drop sz) (by rw [← List.append_assoc]; exact H') K'
+      exact ih (by rw [List.length_drop]; omega) (not_last b H l16 sz n3) (sized_drop sz) (by rw [← List.append_assoc]; exact H') K' (hears_on le l16 K2 T g)
     · obtain ⟨l2, K'⟩ := on le T g
-      refine .now (.turn y (o ++ r.take 16) l2 rfl R ?_ K' H')
+      refine .now (.turn y (o ++ r.take 16) l2 rfl R ?_ K' (hears_on le l16 K2 T g) H')
       rw [H.whole, ← List.append_assoc]; congr 1; exact (List.take_of_length_le (List.drop_eq_nil_iff.1 z)).symm
 end Sand

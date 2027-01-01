@@ -189,7 +189,7 @@ theorem look_round : LookRound := fun b s j B r f e ring big l du => by
   have c16 : (Sys.cEL s.next + 8 * 16).toNat % 4294967296 = CEL + 128 := by simp only [Sys.cEL]; decide
   by_cases h : Sys.kept s.mem j 18 = 128
   · have mm := H.due h l (du h)
-    refine ⟨by show Quiets _; rw [mm]; exact nxt_q (rcd_q (rcd_q (rcd_q (noted_q _)))), fun t ht => ?_⟩
+    refine ⟨by show Quiets _; rw [mm]; exact nxt_q (rcd_q (rcd_q (rcd_q (noted_q _)))), ⟨_, _, _, _, by decide, mm⟩, fun t ht => ?_⟩
     unfold Sys.Round at ht; rw [mm] at ht; rw [if_pos h]
     obtain ⟨k1, k2⟩ := nxt_k (by decide) (r12_k (pk_k (pk_k keep fun i h => by rw [c16]; rcases h with h | h; unfold Sys.Fixed at h; omega; omega) fun i h => by rw [c40]; rcases h with h | h; unfold Sys.Fixed at h; omega; omega) fun i h => by rcases h with h | h; unfold Sys.Fixed at h; omega; omega) gs t ht
     -- the count of the waits begins with 0
@@ -200,7 +200,7 @@ theorem look_round : LookRound := fun b s j B r f e ring big l du => by
     exact ⟨Sys.nxt_f (by decide) t ht, ⟨fun i hi => k1 i (.inl hi), k2⟩, fun i h1 h2 => k1 i (.inr ⟨h1, h2⟩), fun _ => z2⟩
   · have mm := H.look big h l
     have v10 : (10 : UInt64).toNat % 4294967296 ≠ 9 := by decide
-    refine ⟨by show Quiets _; rw [mm]; exact nxt_q (rcd_q (rcd_q (noted_q _))), fun t ht => ?_⟩
+    refine ⟨by show Quiets _; rw [mm]; exact nxt_q (rcd_q (rcd_q (noted_q _))), ⟨_, _, _, _, by decide, mm⟩, fun t ht => ?_⟩
     unfold Sys.Round at ht; rw [mm] at ht; rw [if_neg h]
     obtain ⟨k1, k2⟩ := nxt_k (by decide) (r12_k (r10_k keep) fun i h => by rcases h with h | h; unfold Sys.Fixed at h; omega; omega) gs t ht
     exact ⟨Sys.nxt_f (by decide) t ht, ⟨fun i hi => k1 i (.inl hi), k2⟩, fun i h1 h2 => k1 i (.inr ⟨h1, h2⟩), fun e => absurd e h⟩

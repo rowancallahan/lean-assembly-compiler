@@ -7,11 +7,12 @@ namespace Sys.Keyed
 open Sys
 open Sandbox (Space Rights Layout pressed)
 /-! ## Each new prompt has an empty line -/
-/-- how an output ends: with a prompt, with another state than 3, or the machine stops -/
-def Ends (x o : List UInt8) : Prop := (∃ (o' : List UInt8), o = prompt x o') ∨ (∃ (f a n : UInt64) (o' : List UInt8), (f ≠ 3) ∧ (n.toNat ≤ 16777216) ∧ (o = nxt x f a n o')) ∨ (∃ (o' : List UInt8), o = halt x o')
+/-- how an output ends: with a prompt, with another state than 3, or the machine stops; and before the states 11 and 12 there is a look for a key -/
+def Ends (x o : List UInt8) : Prop := (∃ (o' : List UInt8), o = prompt x o') ∨ (∃ (f a n : UInt64) (o' : List UInt8), (f ≠ 3) ∧ (n.toNat ≤ 16777216) ∧ (f = 11 ∨ f = 12 → ∃ (b : UInt64) (o2 : List UInt8), o' = rcd x 12 b 0 0 o2) ∧ (o = nxt x f a n o')) ∨ (∃ (o' : List UInt8), o = halt x o')
 section
 variable {x o : List UInt8}
-theorem nxt_e {f a n : UInt64} (h : f ≠ 3) (hn : n.toNat ≤ 16777216) : Ends x (nxt x f a n o) := .inr (.inl ⟨f, a, n, o, h, hn, rfl⟩)
+theorem nxt_e {f a n : UInt64} (h : f ≠ 3) (hn : n.toNat ≤ 16777216) (w : (f ≠ 11) ∧ (f ≠ 12) := by decide) : Ends x (nxt x f a n o) := .inr (.inl ⟨f, a, n, o, h, hn, fun e => e.elim (fun e => absurd e w.1) fun e => absurd e w.2, rfl⟩)
+theorem look_e {f a n b : UInt64} (h : f ≠ 3) (hn : n.toNat ≤ 16777216) : Ends x (nxt x f a n (rcd x 12 b 0 0 o)) := .inr (.inl ⟨f, a, n, _, h, hn, fun _ => ⟨b, o, rfl⟩, rfl⟩)
 theorem halt_e : Ends x (halt x o) := .inr (.inr ⟨o, rfl⟩)
 theorem prompt_e : Ends x (prompt x o) := .inl ⟨o, rfl⟩
 theorem bad_e {k : UInt64} : Ends x (bad x k o) := prompt_e
@@ -24,7 +25,7 @@ theorem told_e : Ends x (told x o) := go_e
 theorem begin_e {i n : UInt64} : Ends x (begin' x i n o) := go_e
 theorem tables_e {i : UInt64} : Ends x (tables x i o) := nxt_e (by decide) (by decide)
 syntax "lastly" : tactic
-macro_rules | `(tactic| lastly) => `(tactic| repeat' (first | with_reducible exact halt_e | with_reducible exact prompt_e | with_reducible exact bad_e | with_reducible exact leave_e | with_reducible exact quit_e | with_reducible exact ask_e | with_reducible exact go_e | with_reducible exact answer_e | with_reducible exact told_e | with_reducible exact begin_e | with_reducible exact tables_e | with_reducible exact nxt_e (by decide) (by decide) | split))
+macro_rules | `(tactic| lastly) => `(tactic| repeat' (first | with_reducible exact halt_e | with_reducible exact prompt_e | with_reducible exact bad_e | with_reducible exact leave_e | with_reducible exact quit_e | with_reducible exact ask_e | with_reducible exact go_e | with_reducible exact answer_e | with_reducible exact told_e | with_reducible exact begin_e | with_reducible exact tables_e | with_reducible exact nxt_e (by decide) (by decide) | with_reducible exact look_e (by decide) (by decide) | split))
 theorem over_e {s : UInt64} : Ends x (over x s o) := by unfold over; dsimp only; lastly
 theorem waits_e : Ends x (waits x o) := by unfold waits hand; dsimp only; lastly
 theorem asks_e : Ends x (asks x o) := by
@@ -215,7 +216,7 @@ theorem nxt_phase {x o : List UInt8} {s : State} {f a n : UInt64} (hn : n.toNat 
 /-- a new prompt: no letter of an earlier line is left in it -/
 theorem fresh_empty {b p : State} (B : Start b) (h : Fresh b p) : n8 p.mem (CEL + 96) = 0 := by
   obtain ⟨q, r, r1, f, fp⟩ := h; obtain ⟨l1, l4, l2⟩ := long B r; unfold Round at r1
-  rcases m_ends l1 (by rw [l4, l2]; exact f) with ⟨o', e⟩ | ⟨f', a, n, o', h3, hn, e⟩ | ⟨o', e⟩
+  rcases m_ends l1 (by rw [l4, l2]; exact f) with ⟨o', e⟩ | ⟨f', a, n, o', h3, hn, _, e⟩ | ⟨o', e⟩
   · rw [e] at r1; exact prompt_empty p r1
   · rw [e] at r1; exact absurd (UInt64.toNat_inj.1 ((nxt_phase hn p r1).symm.trans (fp.trans (show 3 = (3 : UInt64).toNat from rfl)))) h3
   · rw [e] at r1; exact (halt_a (Q := fun _ => True) (R := fun _ => False) (yes _ _) p r1).elim
