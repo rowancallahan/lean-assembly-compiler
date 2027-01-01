@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-2.0-only
-import Plays
+import Player
 import Stood
 import Stays
 /-! # There is always a next step
