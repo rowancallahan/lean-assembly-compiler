@@ -170,7 +170,7 @@ theorem Believed.story (A : Believed P phys src comp N s) (R : ∀ (n : Nat), Ru
   · exact .inl ⟨e5, by omega, q⟩
   have r30 : Sys.kept t3.mem 0 0 = 0 := G3.regs 0 (by decide) (by decide)
   have d3 : t3.disk = t.disk := G3.disk.trans (dk2.trans (G2.disk.trans dv1))
-  obtain ⟨e6, h6, Sv, _⟩ := A.serves full R e5 0 b t3 S T3 G3.phase G3.who
+  obtain ⟨e6, h6, Sv, _, _⟩ := A.serves full R e5 0 b t3 S T3 G3.phase G3.who
   have fin : (Ended b (p e6)) → ((p e6).disks = t3.disk) → (∃ (e : Nat), (m < e) ∧ (Quit src comp (p e))) ∨ (∃ (e0 e1 e2 e3 e4 e5 e6 : Nat) (v0 t1 v1 t2 v2 t3 : Sys.State), Whole b k (Sandbox.input ws) data t.disk p m e0 e1 e2 e3 e4 e5 e6 v0 t1 v1 t2 v2 t3) := fun a b =>
     .inr ⟨e0, e1, e2, e3, e4, e5, e6, v0, t1, v1, t2, v2, t3, ⟨⟨h0, h1, h2, h3, h4, h5, h6⟩, ⟨E0, Fr⟩, ⟨T1, G1.asks, r10, r17, r16⟩, ⟨E1, x1, z1⟩, ⟨T2, G2.asks, r20, r27, r26⟩, ⟨E2, x2, mem2⟩, ⟨T3, G3.asks, r30, a, b.trans d3⟩⟩⟩
   cases Sv with

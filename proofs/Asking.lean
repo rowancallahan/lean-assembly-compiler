@@ -124,7 +124,7 @@ theorem nxt_far {f a n : UInt64} (hn : n.toNat ≤ 4096) (h : Log N d (nxt x f a
   refine ⟨u4, h4, F.trans ⟨fun i a b => ?_, by rw [d1, d2, d3]⟩⟩
   rw [o1.2.1, o2.2.2.1 i (by omega), o3.2.2.1 i (by omega)]
 /-- the two cells in which `sys` notes the clock: 15, when the command began, and 16, when it last looked for a key -/
-def Mark (i : Nat) : Prop := CEL + 120 ≤ i ∧ i < CEL + 136
+def Mark (i : Nat) : Prop := (CEL + 120 ≤ i ∧ i < CEL + 136) ∨ (CEL + 48 ≤ i ∧ i < CEL + 56)
 /-- what brings the next round leaves them alone -/
 theorem nxt_marks {f a n : UInt64} (hn : n.toNat ≤ 4096) (h : Log N d (nxt x f a n []) s t l) (i : Nat) (hi : Mark i) : t.mem i = s.mem i := by
   unfold Mark CEL at hi; unfold nxt run cp at h

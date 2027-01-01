@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 import One
+import Counted
 /-! # `serves`: each process that comes back gets its answer
 What is left open are the rounds of `sys`, without any machine: `Deal.Rounds` (proofs/Deal.lean), a hypothesis here. From `lap` (proofs/Lap.lean) and `flow_hits` (Hits.lean) comes what the machine does in one round (`one_lap`); the cases of `Served` are then one to three rounds. -/
 set_option autoImplicit false
@@ -299,6 +300,26 @@ theorem right_from {f f' : Prop} (h : f → f') {D j : Nat} {t v : Sys.State} (g
   refine ⟨fun a b c => ?_, fun a b c => ?_, h3, h4, h5, h6⟩
   · obtain ⟨q, w⟩ := h1 a b c; exact ⟨q, w.imp id fun w => ⟨h w.1, w.2⟩⟩
   · obtain ⟨q, w⟩ := h2 a b c; exact ⟨q, w.imp id fun w => ⟨h w.1, w.2⟩⟩
+/-! ## When the time begins -/
+/-- `Later`, and what is noted of the time where a process goes on -/
+def Noted (src : Nat → List UInt8) (comp : Nat → CompiledA) (p : Nat → Real) (D : Nat) (b : Sys.State) (e c u : Nat) : Prop := (Later src comp p D b e) ∧ (∀ (i : Nat) (v : Sys.State), Enters i v (p e) → (Deal.since v.mem = c) ∧ (Deal.unit v.mem = u))
+/-- the rounds of a command up to where a process goes on or the prompt comes back -/
+def four (n : Nat) : Prop := n = 8 ∨ n = 10 ∨ n = 11 ∨ n = 12
+theorem four_run {n : Nat} (h : four n) : Sys.running n := by unfold four at h; unfold Sys.running; omega
+theorem Believed.counts (A : Believed P phys src comp N s) (S : Sys.Start b) (T : Stands b t (p m)) (f : four (phase t)) {j : Nat} (ej : n8 t.mem (CEL + 112) = j) : Deal.Says15 t (Deal.counted t j) := by
+  refine Deal.counts S T.same.2.2 ej f fun f8 => ?_
+  obtain ⟨c, H, _⟩ := id T; obtain ⟨h1, _, h3, h4, h5⟩ := A.came H f8; rw [ej] at h1 h3 h4 h5; exact ⟨h1, h3, h4, h5⟩
+theorem Believed.went_on (A : Believed P phys src comp N s) (R : ∀ (n : Nat), Run N s d n p) (S : Sys.Start b) (T : Stands b t (p m)) (f : four (phase t)) {j : Nat} (ej : n8 t.mem (CEL + 112) = j) {i : Nat} (hi : i < 4) {post : Prop → Sys.State → Prop} (g : GoesOn t i post) :
+    ∃ (e : Nat), (m < e) ∧ ((∃ (v : Sys.State), (Enters i v (p e)) ∧ (post (Failed p m e) v) ∧ (Noted src comp p (n8 t.mem (CEL + 72)) b e (Deal.counted t j) (Deal.unit t.mem))) ∨ ((Bytes.Stopped (p e)) ∧ (Gone p (n8 t.mem (CEL + 72)) m e ∨ Full src comp (p e)))) := by
+  obtain ⟨e, l, ⟨v, E1, ⟨h, q⟩, W⟩ | h⟩ := A.goes_on R S T (four_run f) hi ((A.counts S T f ej).goes hi (A.one_lap R S T (four_run f)).1 g)
+  · exact ⟨e, l, .inl ⟨v, E1, h, W, fun i' v' E2 => by rw [E2.2.2.1.trans E1.2.2.1.symm]; exact q⟩⟩
+  · exact ⟨e, l, .inr h⟩
+/-- a round in which no process goes on, between -/
+theorem Believed.noted_on (A : Believed P phys src comp N s) (S : Sys.Start b) (T : Stands b t (p m)) (f : four (phase t)) {j j' : Nat} (ej : n8 t.mem (CEL + 112) = j) (g : NoRing t) {t2 : Sys.State} (r : Sys.Round t t2) (f2 : phase t2 ≠ 8) {e : Nat}
+    (W : Noted src comp p (n8 t2.mem (CEL + 72)) b e (Deal.counted t2 j') (Deal.unit t2.mem)) : Noted src comp p (n8 t.mem (CEL + 72)) b e (Deal.counted t j) (Deal.unit t.mem) := by
+  obtain ⟨q1, q2⟩ := (A.counts S T f ej).next g r
+  have c : Deal.counted t2 j' = Deal.since t2.mem := by unfold Deal.counted; rw [if_neg fun q => f2 q.1]
+  rw [nine S T.same.2.2 (four_run f) r, c, q1, q2] at W; exact W
 /-! ## The cases -/
 /-- how a command can come back to the prompt -/
 def Back (src : Nat → List UInt8) (comp : Nat → CompiledA) (b t : Sys.State) (gone : Prop) (r : Real) : Prop := ((Ended b r) ∧ (r.disks = t.disk)) ∨ ((Bytes.Stopped r) ∧ (gone ∨ Full src comp r))
@@ -326,26 +347,26 @@ theorem Believed.over (A : Believed P phys src comp N s) (R : ∀ (n : Nat), Run
   · exact ⟨e1, strict l1 (.inr h1), .inr ⟨h1, h2⟩⟩
 /-- a request of process `j`, seen by `sys` in the state `t1`; before that, `sys` may have looked for a key -/
 theorem Believed.answer (A : Believed P phys src comp N s) (R : ∀ (n : Nat), Run N s d n p) (S : Sys.Start b) (r0 : Sys.Rounds b t) {t1 : Sys.State} {m0 j : Nat} (hm : m0 ≤ m) (T : Stands b t1 (p m)) (hj : j ≤ 3) (Q : Sys.Quiet t t1)
-    (as : Deal.Asks b t1 j) (k18 : Sys.kept t.mem j 18 = 128) (f : Sys.running (phase t1)) :
-    ∃ (e : Nat), (m < e) ∧ (Served (Failed p m0 e) (Gone p (n8 t1.mem (CEL + 72)) m0 e) (Full src comp (p e)) b (n8 t1.mem (CEL + 72)) j t (p e)) ∧ (Later src comp p (n8 t1.mem (CEL + 72)) b e) := by
-  have low := (A.one_lap R S T f).2.1
+    (as : Deal.Asks b t1 j) (k18 : Sys.kept t.mem j 18 = 128) (f : four (phase t1)) :
+    ∃ (e : Nat), (m < e) ∧ (Served (Failed p m0 e) (Gone p (n8 t1.mem (CEL + 72)) m0 e) (Full src comp (p e)) b (n8 t1.mem (CEL + 72)) j t (p e)) ∧ (Noted src comp p (n8 t1.mem (CEL + 72)) b e (Deal.counted t1 j) (Deal.unit t1.mem)) := by
+  have low := (A.one_lap R S T (four_run f)).2.1
   have mod : n8 t1.mem (CEL + 72) % 4294967296 = n8 t1.mem (CEL + 72) := Nat.mod_eq_of_lt (by omega)
   have k0 := kept_quiet Q hj (k := 0) (by decide); have k7 := kept_quiet Q hj (k := 7) (by decide); have k18' := kept_quiet Q hj (k := 18) (by decide)
   have E := A.endless R
-  have bad : ∀ {e : Nat} {D : Nat}, D = n8 t1.mem (CEL + 72) → m < e → Bytes.Stopped (p e) ∧ (Gone p D m e ∨ Full src comp (p e)) → ∃ (e : Nat), (m < e) ∧ (Served (Failed p m0 e) (Gone p (n8 t1.mem (CEL + 72)) m0 e) (Full src comp (p e)) b (n8 t1.mem (CEL + 72)) j t (p e)) ∧ (Later src comp p (n8 t1.mem (CEL + 72)) b e) := fun {e D} eD l h => by
-    subst eD; exact ⟨e, l, h.2.elim (fun g => .gone (gone_from hm g) h.1) fun g => .full g h.1, fun _ _ q => absurd h.1 (q.not_stopped (by rw [E.code]; exact A.away))⟩
+  have bad : ∀ {e : Nat} {D : Nat}, D = n8 t1.mem (CEL + 72) → m < e → Bytes.Stopped (p e) ∧ (Gone p D m e ∨ Full src comp (p e)) → ∃ (e : Nat), (m < e) ∧ (Served (Failed p m0 e) (Gone p (n8 t1.mem (CEL + 72)) m0 e) (Full src comp (p e)) b (n8 t1.mem (CEL + 72)) j t (p e)) ∧ (Noted src comp p (n8 t1.mem (CEL + 72)) b e (Deal.counted t1 j) (Deal.unit t1.mem)) := fun {e D} eD l h => by
+    subst eD; exact ⟨e, l, h.2.elim (fun g => .gone (gone_from hm g) h.1) fun g => .full g h.1, ⟨fun _ _ q => absurd h.1 (q.not_stopped (by rw [E.code]; exact A.away)), fun _ _ q => absurd h.1 (q.not_stopped (by rw [E.code]; exact A.away))⟩⟩
   -- an answer
   have says : ∀ {post : Prop → Sys.State → Prop}, Sys.kept t1.mem j 0 ≠ 0 → Sys.kept t1.mem j 0 ≠ 4 → GoesOn t1 j post → (∀ (bd : Prop) (v : Sys.State), post bd v → Deal.Right bd (n8 t1.mem (CEL + 72)) j t1 v) →
-      ∃ (e : Nat), (m < e) ∧ (Served (Failed p m0 e) (Gone p (n8 t1.mem (CEL + 72)) m0 e) (Full src comp (p e)) b (n8 t1.mem (CEL + 72)) j t (p e)) ∧ (Later src comp p (n8 t1.mem (CEL + 72)) b e) := fun n0 n4 g w => by
-    obtain ⟨e, l, ⟨v, E1, h, W⟩ | h⟩ := A.goes_on R S T f (by omega) g
+      ∃ (e : Nat), (m < e) ∧ (Served (Failed p m0 e) (Gone p (n8 t1.mem (CEL + 72)) m0 e) (Full src comp (p e)) b (n8 t1.mem (CEL + 72)) j t (p e)) ∧ (Noted src comp p (n8 t1.mem (CEL + 72)) b e (Deal.counted t1 j) (Deal.unit t1.mem)) := fun n0 n4 g w => by
+    obtain ⟨e, l, ⟨v, E1, h, W⟩ | h⟩ := A.went_on R S T f as.who (by omega) g
     · exact ⟨e, l, .answered v k18 (by rw [← k0]; exact n0) (by rw [← k0]; exact n4) E1 (right_from (failed_from hm) (right_quiet S r0 Q hj (w _ _ h))), W⟩
     · exact bad rfl l h
   by_cases c0 : Sys.kept t1.mem j 0 = 0
   · by_cases z : j = 0
-    · obtain ⟨e, l, h | h⟩ := A.over R S T f (Deal.rounds.over b t1 j S T.same.2.2 as.who (.inl ⟨z, .inl ⟨as, c0⟩⟩))
-      · exact ⟨e, l, .finished z (.inl ⟨k18, by rw [← k0]; exact c0⟩) h.1 (h.2.trans Q.disk), fun _ _ q => absurd h.1 (q.not_ended (by rw [E.code]; exact A.away))⟩
+    · obtain ⟨e, l, h | h⟩ := A.over R S T (four_run f) (Deal.rounds.over b t1 j S T.same.2.2 as.who (.inl ⟨z, .inl ⟨as, c0⟩⟩))
+      · exact ⟨e, l, .finished z (.inl ⟨k18, by rw [← k0]; exact c0⟩) h.1 (h.2.trans Q.disk), ⟨fun _ _ q => absurd h.1 (q.not_ended (by rw [E.code]; exact A.away)), fun _ _ q => absurd h.1 (q.not_ended (by rw [E.code]; exact A.away))⟩⟩
       · exact bad rfl l h
-    · obtain ⟨e, l, ⟨v, E1, ⟨h1, h2, h3, h4⟩, W⟩ | h⟩ := A.goes_on R S T f (by omega) (Deal.rounds.ended b t1 j S T.same.2.2 as.who (by omega) as.ring (.inl ⟨as, c0⟩))
+    · obtain ⟨e, l, ⟨v, E1, ⟨h1, h2, h3, h4⟩, W⟩ | h⟩ := A.went_on R S T f as.who (by omega) (Deal.rounds.ended b t1 j S T.same.2.2 as.who (by omega) as.ring (.inl ⟨as, c0⟩))
       · refine ⟨e, l, .ended v (by omega) (.inl ⟨k18, by rw [← k0]; exact c0⟩) E1 (h1.trans Q.disk) h2 (by rw [h3, k18', k7]) fun i a x y => (h4 i a x y).trans (Q.mem i ?_), W⟩
         unfold Sys.Fixed; unfold Sys.PRC Sys.MEM at a; omega
       · exact bad rfl l h
@@ -353,13 +374,13 @@ theorem Believed.answer (A : Believed P phys src comp N s) (R : ∀ (n : Nat), R
   · by_cases w : ∃ (code c input n : Nat) (q : Sandbox.Rights), Deal.Asked j t1.mem code c input n q ∧ Deal.Fine j t1.mem code c input n q
     · obtain ⟨code, c, input, n, q, w1, w2⟩ := w
       obtain ⟨g1, g2⟩ := Deal.rounds.start b t1 j code c input n q as c4 w1 w2
-      obtain ⟨e1, l1, ⟨t2, r2, T2, _⟩ | h⟩ := A.next_round R S T f g1
+      obtain ⟨e1, l1, ⟨t2, r2, T2, _⟩ | h⟩ := A.next_round R S T (four_run f) g1
       · obtain ⟨p2, g3⟩ := g2 _ r2
         have j3 : j < 3 := w2.1
-        obtain ⟨e, l, ⟨v, E1, ⟨h1, h2, h3⟩, W⟩ | h⟩ := A.goes_on R S T2 (by rw [p2]; exact running_of (by omega)) (by omega) g3
+        obtain ⟨e, l, ⟨v, E1, ⟨h1, h2, h3⟩, W⟩ | h⟩ := A.went_on R S T2 (by rw [p2]; unfold four; omega) rfl (by omega) g3
         · rw [slice_quiet Q hj w2.2.1, slice_quiet Q hj w2.2.2.1] at h2
-          exact ⟨e, by omega, .started v code c input n q k18 (by rw [← k0]; exact c4) ((asked_quiet Q hj).1 w1) ((fine_quiet S r0 Q hj).1 w2) E1 (h1.trans Q.disk) h2 (older_quiet Q j3 h3), by rw [← nine S T.same.2.2 f r2]; exact W⟩
-        · rw [nine S T.same.2.2 f r2] at h; exact bad rfl (by omega) ⟨h.1, h.2.imp (gone_from l1) id⟩
+          exact ⟨e, by omega, .started v code c input n q k18 (by rw [← k0]; exact c4) ((asked_quiet Q hj).1 w1) ((fine_quiet S r0 Q hj).1 w2) E1 (h1.trans Q.disk) h2 (older_quiet Q j3 h3), A.noted_on S T f as.who g1 r2 (by rw [p2]; decide) W⟩
+        · rw [nine S T.same.2.2 (four_run f) r2] at h; exact bad rfl (by omega) ⟨h.1, h.2.imp (gone_from l1) id⟩
       · refine bad rfl ?_ h
         rcases Nat.lt_or_eq_of_le l1 with l | l
         · exact l
@@ -369,14 +390,14 @@ theorem Believed.answer (A : Believed P phys src comp N s) (R : ∀ (n : Nat), R
       have fin : ∀ {e : Nat} {v : Sys.State}, Enters j v (p e) → (v.disk = t1.disk) ∧ (∃ (x : Nat), (0 < x) ∧ (x < 4096) ∧ Deal.Says j t1 v (Deal.err x) (Deal.note j)) → Served (Failed p m0 e) (Gone p (n8 t1.mem (CEL + 72)) m0 e) (Full src comp (p e)) b (n8 t1.mem (CEL + 72)) j t (p e) := fun {e v} E1 ⟨h1, x, h2, h3, h4⟩ =>
         .not_started v x k18 (by rw [← k0]; exact c4) no' E1 (h1.trans Q.disk) h2 h3 (says_quiet Q h4)
       rcases Deal.rounds.not_start b t1 j as c4 no with g | ⟨g1, g2⟩
-      · obtain ⟨e, l, ⟨v, E1, h, W⟩ | h⟩ := A.goes_on R S T f (by omega) g
+      · obtain ⟨e, l, ⟨v, E1, h, W⟩ | h⟩ := A.went_on R S T f as.who (by omega) g
         · exact ⟨e, l, fin E1 h, W⟩
         · exact bad rfl l h
-      · obtain ⟨e1, l1, ⟨t2, r2, T2, _⟩ | h⟩ := A.next_round R S T f g1
+      · obtain ⟨e1, l1, ⟨t2, r2, T2, _⟩ | h⟩ := A.next_round R S T (four_run f) g1
         · obtain ⟨p2, g3⟩ := g2 _ r2
-          obtain ⟨e, l, ⟨v, E1, h, W⟩ | h⟩ := A.goes_on R S T2 (by rw [p2]; exact running_of (by omega)) (by omega) g3
-          · exact ⟨e, by omega, fin E1 h, by rw [← nine S T.same.2.2 f r2]; exact W⟩
-          · rw [nine S T.same.2.2 f r2] at h; exact bad rfl (by omega) ⟨h.1, h.2.imp (gone_from l1) id⟩
+          obtain ⟨e, l, ⟨v, E1, h, W⟩ | h⟩ := A.went_on R S T2 (by rw [p2]; unfold four; omega) rfl (by omega) g3
+          · exact ⟨e, by omega, fin E1 h, A.noted_on S T f as.who g1 r2 (by rw [p2]; decide) W⟩
+          · rw [nine S T.same.2.2 (four_run f) r2] at h; exact bad rfl (by omega) ⟨h.1, h.2.imp (gone_from l1) id⟩
         · refine bad rfl ?_ h
           rcases Nat.lt_or_eq_of_le l1 with l | l
           · exact l
@@ -410,56 +431,63 @@ theorem Believed.answer (A : Believed P phys src comp N s) (R : ∀ (n : Nat), R
   · exact says c0 c4 (Deal.rounds.other b t1 j as (.inr (.inr (.inr (by omega))))) fun bd v h => ⟨fun e => by omega, fun e => by omega, fun e => by omega, fun e => by omega, fun e => by omega, fun _ => h⟩
 /-- **`serves`**, from the rounds of `sys` -/
 theorem Believed.serves (A : Believed P phys src comp N s) (full : Full512 d) (R : ∀ (n : Nat), Run N s d n p) (m j : Nat) (b t : Sys.State) (S : Sys.Start b) (T : Stands b t (p m)) (f8 : phase t = 8) (ej : n8 t.mem (CEL + 112) = j) :
-    ∃ (e : Nat), (m < e) ∧ (let d' := n8 t.mem (CEL + 72) % 4294967296; (Served (Failed p m e) (Gone p d' m e) (Full src comp (p e)) b d' j t (p e)) ∧ (Later src comp p d' b e)) := by
+    ∃ (e : Nat), (m < e) ∧ (let d' := n8 t.mem (CEL + 72) % 4294967296; (Served (Failed p m e) (Gone p d' m e) (Full src comp (p e)) b d' j t (p e)) ∧ (Later src comp p d' b e) ∧ (∀ (i : Nat) (v : Sys.State), Enters i v (p e) → Counted j t v)) := by
   have f : Sys.running (phase t) := .inl f8
   have E := A.endless R
   have r0 := T.same.2.2
   have low := (A.one_lap R S T f).2.1
   have hj : j ≤ 3 := by rw [← ej]; exact (cells_at S r0).2.1
   rw [Nat.mod_eq_of_lt (show n8 t.mem (CEL + 72) < 4294967296 by omega)]; dsimp only
+  suffices z : ∃ (e : Nat), (m < e) ∧ (Served (Failed p m e) (Gone p (n8 t.mem (CEL + 72)) m e) (Full src comp (p e)) b (n8 t.mem (CEL + 72)) j t (p e)) ∧ (Noted src comp p (n8 t.mem (CEL + 72)) b e (Deal.counted t j) (Deal.unit t.mem)) by
+    obtain ⟨e, l, h, W, q⟩ := z
+    have c : Deal.counted t j = if 32 ≤ Sys.kept t.mem j 18 ∧ n8 t.mem (CEL + 120) = 0 then Sys.kept t.mem j 22 else n8 t.mem (CEL + 120) := by unfold Deal.counted Deal.since; simp only [f8, true_and]
+    exact ⟨e, l, h, W, fun i v E1 => ⟨(q i v E1).1.trans c, (q i v E1).2⟩⟩
+  have f4 : four (phase t) := .inl f8
   obtain ⟨k21, k18, n2, n8', n18⟩ : (Sys.kept t.mem j 21 % 4 = 3) ∧ (Sys.kept t.mem j 18 < 256) ∧ (Sys.kept t.mem j 18 ≠ 2) ∧ (Sys.kept t.mem j 18 ≠ 8) ∧ (Sys.kept t.mem j 18 ≠ 18) := by obtain ⟨c, H, _⟩ := id T; have := A.came H f8; rw [ej] at this; exact this
-  have bad : ∀ {e m1 D : Nat}, D = n8 t.mem (CEL + 72) → m ≤ m1 → m < e → Bytes.Stopped (p e) ∧ (Gone p D m1 e ∨ Full src comp (p e)) → ∃ (e : Nat), (m < e) ∧ (Served (Failed p m e) (Gone p (n8 t.mem (CEL + 72)) m e) (Full src comp (p e)) b (n8 t.mem (CEL + 72)) j t (p e)) ∧ (Later src comp p (n8 t.mem (CEL + 72)) b e) := fun {e m1 D} eD l1 l h => by
-    subst eD; exact ⟨e, l, h.2.elim (fun g => .gone (gone_from l1 g) h.1) fun g => .full g h.1, fun _ _ q => absurd h.1 (q.not_stopped (by rw [E.code]; exact A.away))⟩
+  have bad : ∀ {e m1 D : Nat}, D = n8 t.mem (CEL + 72) → m ≤ m1 → m < e → Bytes.Stopped (p e) ∧ (Gone p D m1 e ∨ Full src comp (p e)) → ∃ (e : Nat), (m < e) ∧ (Served (Failed p m e) (Gone p (n8 t.mem (CEL + 72)) m e) (Full src comp (p e)) b (n8 t.mem (CEL + 72)) j t (p e)) ∧ (Noted src comp p (n8 t.mem (CEL + 72)) b e (Deal.counted t j) (Deal.unit t.mem)) := fun {e m1 D} eD l1 l h => by
+    subst eD; exact ⟨e, l, h.2.elim (fun g => .gone (gone_from l1 g) h.1) fun g => .full g h.1, ⟨fun _ _ q => absurd h.1 (q.not_stopped (by rw [E.code]; exact A.away)), fun _ _ q => absurd h.1 (q.not_stopped (by rw [E.code]; exact A.away))⟩⟩
   have len : ∀ {t1 : Sys.State} {m1 : Nat}, Stands b t1 (p m1) → ∀ (e : Nat), (t1.disk (n8 t1.mem (CEL + 72) % 4294967296) e).length = 512 := fun {t1 m1} T1 e => by rw [T1.same.2.1]; exact A.blocks R full m1 _ e
   by_cases c15 : Sys.kept t.mem j 18 = 15
-  · obtain ⟨e, l, ⟨v, E1, h, W⟩ | h⟩ := A.goes_on R S T f (by omega) (Deal.rounds.on b t j S r0 ej (.inl ⟨f8, k21, c15⟩))
+  · obtain ⟨e, l, ⟨v, E1, h, W⟩ | h⟩ := A.went_on R S T f4 ej (by omega) (Deal.rounds.on b t j S r0 ej (.inl ⟨f8, k21, c15⟩))
     · exact ⟨e, l, .on v (by omega) (.inr c15) E1 h, W⟩
     · exact bad rfl (Nat.le_refl m) l h
   by_cases c32 : Sys.kept t.mem j 18 < 32
   · have fa : Fault (Sys.kept t.mem j 18) := ⟨c32, c15, n2, n8', n18⟩
     by_cases z : j = 0
     · obtain ⟨e, l, h | h⟩ := A.over R S T f (Deal.rounds.over b t j S r0 ej (.inl ⟨z, .inr ⟨f8, k21, fa⟩⟩))
-      · exact ⟨e, l, .finished z (.inr fa) h.1 h.2, fun _ _ q => absurd h.1 (q.not_ended (by rw [E.code]; exact A.away))⟩
+      · exact ⟨e, l, .finished z (.inr fa) h.1 h.2, ⟨fun _ _ q => absurd h.1 (q.not_ended (by rw [E.code]; exact A.away)), fun _ _ q => absurd h.1 (q.not_ended (by rw [E.code]; exact A.away))⟩⟩
       · exact bad rfl (Nat.le_refl m) l h
-    · obtain ⟨e, l, ⟨v, E1, ⟨h1, h2, h3, h4⟩, W⟩ | h⟩ := A.goes_on R S T f (by omega) (Deal.rounds.ended b t j S r0 ej (by omega) k21 (.inr ⟨f8, fa⟩))
+    · obtain ⟨e, l, ⟨v, E1, ⟨h1, h2, h3, h4⟩, W⟩ | h⟩ := A.went_on R S T f4 ej (by omega) (Deal.rounds.ended b t j S r0 ej (by omega) k21 (.inr ⟨f8, fa⟩))
       · exact ⟨e, l, .ended v (by omega) (.inr fa) E1 h1 h2 h3 h4, W⟩
       · exact bad rfl (Nat.le_refl m) l h
   by_cases late : Late t.mem j
   · obtain ⟨e, l, h | h⟩ := A.over R S T f (Deal.rounds.over b t j S r0 ej (.inr (.inl ⟨f8, k21, by omega, late⟩)))
-    · exact ⟨e, l, .late (by omega) late h.1 h.2, fun _ _ q => absurd h.1 (q.not_ended (by rw [E.code]; exact A.away))⟩
+    · exact ⟨e, l, .late (by omega) late h.1 h.2, ⟨fun _ _ q => absurd h.1 (q.not_ended (by rw [E.code]; exact A.away)), fun _ _ q => absurd h.1 (q.not_ended (by rw [E.code]; exact A.away))⟩⟩
     · exact bad rfl (Nat.le_refl m) l h
   by_cases now : Sys.kept t.mem j 18 = 128 ∧ ¬ Due t.mem j
-  · obtain ⟨e, l, h⟩ := A.answer R S r0 (Nat.le_refl m) T hj ⟨fun _ _ => rfl, rfl⟩ ⟨S, r0, ej, now.1, k21, len T, .inl ⟨f8, late, now.2⟩⟩ now.1 f
+  · obtain ⟨e, l, h⟩ := A.answer R S r0 (Nat.le_refl m) T hj ⟨fun _ _ => rfl, rfl⟩ ⟨S, r0, ej, now.1, k21, len T, .inl ⟨f8, late, now.2⟩⟩ now.1 f4
     exact ⟨e, l, h⟩
   -- `sys` looks for a key first
   obtain ⟨g1, g2⟩ := Deal.rounds.look b t j S r0 f8 ej k21 (by omega) late fun h => Classical.not_not.1 fun x => now ⟨h, x⟩
   obtain ⟨e1, l1, ⟨t1, r1, T1, _⟩ | h⟩ := A.next_round R S T f g1
   · obtain ⟨p1, Q⟩ := g2 _ r1
     have D1 := nine S r0 f r1
+    have g4 : four (phase t1) := by rw [p1]; unfold four; split <;> omega
+    have n8' : phase t1 ≠ 8 := by rw [p1]; split <;> omega
     have f1 : Sys.running (phase t1) := by rw [p1]; split <;> exact running_of (by omega)
     have ph : phase t1 = 11 ∨ phase t1 = 12 := by rw [p1]; split <;> omega
     have e1j : n8 t1.mem (CEL + 112) = j := (Sys.n8_same fun i a b => Q.mem i (.inr (.inl ⟨a, b⟩))).trans ej
     by_cases c3 : n8 t1.mem (CEL + 16) = 3
     · obtain ⟨e, l, h | h⟩ := A.over R S T1 f1 (Deal.rounds.over b t1 j S T1.same.2.2 e1j (.inr (.inr ⟨ph, c3⟩)))
-      · exact ⟨e, by omega, .key t1 (by omega) T1.same.2.2 ph c3 Q.disk h.1 (h.2.trans Q.disk), fun _ _ q => absurd h.1 (q.not_ended (by rw [E.code]; exact A.away))⟩
+      · exact ⟨e, by omega, .key t1 (by omega) T1.same.2.2 ph c3 Q.disk h.1 (h.2.trans Q.disk), ⟨fun _ _ q => absurd h.1 (q.not_ended (by rw [E.code]; exact A.away)), fun _ _ q => absurd h.1 (q.not_ended (by rw [E.code]; exact A.away))⟩⟩
       · rw [D1] at h; exact bad rfl l1 (by omega) h
     by_cases c128 : Sys.kept t.mem j 18 = 128
     · rw [if_pos c128] at p1
-      obtain ⟨e, l, h⟩ := A.answer R S r0 l1 T1 hj Q ⟨S, T1.same.2.2, e1j, (kept_quiet Q hj (by decide)).trans c128, by rw [kept_quiet Q hj (by decide)]; exact k21, len T1, .inr ⟨p1, c3⟩⟩ c128 f1
-      rw [D1] at h; exact ⟨e, by omega, h⟩
+      obtain ⟨e, l, h⟩ := A.answer R S r0 l1 T1 hj Q ⟨S, T1.same.2.2, e1j, (kept_quiet Q hj (by decide)).trans c128, by rw [kept_quiet Q hj (by decide)]; exact k21, len T1, .inr ⟨p1, c3⟩⟩ c128 g4
+      have W := A.noted_on S T f4 ej g1 r1 n8' h.2; have h := h.1; rw [D1] at h; exact ⟨e, by omega, h, W⟩
     · rw [if_neg c128] at p1
-      obtain ⟨e, l, ⟨v, E1, h, W⟩ | h⟩ := A.goes_on R S T1 f1 (by omega) (Deal.rounds.on b t1 j S T1.same.2.2 e1j (.inr ⟨p1, c3⟩))
-      · exact ⟨e, by omega, .on v c128 (.inl (by omega)) E1 (quiet_trans Q h), by rw [← D1]; exact W⟩
+      obtain ⟨e, l, ⟨v, E1, h, W⟩ | h⟩ := A.went_on R S T1 g4 e1j (by omega) (Deal.rounds.on b t1 j S T1.same.2.2 e1j (.inr ⟨p1, c3⟩))
+      · exact ⟨e, by omega, .on v c128 (.inl (by omega)) E1 (quiet_trans Q h), A.noted_on S T f4 ej g1 r1 n8' W⟩
       · rw [D1] at h; exact bad rfl l1 (by omega) h
   · refine bad rfl (Nat.le_refl m) ?_ h
     rcases Nat.lt_or_eq_of_le l1 with l | l
@@ -493,6 +521,33 @@ theorem stops_bad {fails gone : Prop} {d j : Nat} {b t : Sys.State} {r : Real} (
   | key _ _ _ _ _ _ e => exact no e
   | gone n => exact there n
   | full n => obtain ⟨k, n, _, _, o, z⟩ := n; exact well k n o z
+/-- **one that says "the time is over" to everybody at once**: at the first request nothing is noted yet, no key came, and the prompt is back -/
+theorem at_once_bad {fails gone full : Prop} {d j : Nat} {b t : Sys.State} {r : Real} (q : Allowed j t) (A : Away r.cpu.code) (z : Sys.Unmarked t.mem) (h : Ended b r) (none : ∀ (t' : Sys.State), Sys.Rounds b t' → n8 t'.mem (CEL + 16) ≠ 3) : ¬ Served fails gone full b d j t r := by
+  have no : ¬ Bytes.Stopped r := fun q => by obtain ⟨_, I, _⟩ := h; exact not_both q I
+  obtain ⟨q1, q2, _, _⟩ := q; intro w
+  cases w with
+  | answered _ _ _ _ e => exact e.not_ended A h
+  | on _ n => exact n q1
+  | started _ _ _ _ _ _ _ n => rw [q2] at n; cases n
+  | not_started _ _ _ n => rw [q2] at n; cases n
+  | ended _ _ n => rcases n with ⟨_, n⟩ | n; rw [q2] at n; cases n; unfold Fault at n; omega
+  | finished _ n => rcases n with ⟨_, n⟩ | n; rw [q2] at n; cases n; unfold Fault at n; omega
+  | late _ n => exact n.1 (by show UInt64.ofNat (n8 t.mem (CEL + 120)) = 0; rw [show n8 t.mem (CEL + 120) = 0 from z]; rfl)
+  | key _ _ r1 _ n => exact none _ r1 n
+  | gone _ n => exact no n
+  | full _ n => exact no n
+/-- **one that says it to everybody at the second request**: at the first it answers well, but notes 1 as the begin, and not the clock -/
+theorem early_note_bad {j : Nat} {t v : Sys.State} (q : 32 ≤ Sys.kept t.mem j 18) (z : Sys.Unmarked t.mem) (c : Sys.kept t.mem j 22 ≠ 1) (w : n8 v.mem (CEL + 120) = 1) : ¬ Counted j t v := fun h => by
+  have h := h.1; rw [if_pos ⟨q, z⟩, w] at h; exact c h.symm
+/-- **one that makes the unit of time 0** -/
+theorem no_unit_bad {j : Nat} {t v : Sys.State} (c : n8 t.mem (CEL + 48) ≠ 0) (w : n8 v.mem (CEL + 48) = 0) : ¬ Counted j t v := fun h => c (h.2.symm.trans w)
+/-- **what it gives**: if the time is over at the next request or interrupt (`t'`), then more than 200 units have gone since the first (`t`) -/
+theorem since_first [F : Firm] {j j' : Nat} {t v t' : Sys.State} (q : 32 ≤ Sys.kept t.mem j 18) (z : Sys.Unmarked t.mem) (C : Counted j t v) (H : Home9 j' v.mem v.disk t') (L : Late t'.mem j') :
+    200 * UInt64.ofNat (n8 t.mem (CEL + 48)) < UInt64.ofNat (Sys.kept t'.mem j' 22) - UInt64.ofNat (Sys.kept t.mem j 22) := by
+  obtain ⟨_, _, _, _, M⟩ := H; obtain ⟨c1, c2⟩ := C; rw [if_pos ⟨q, z⟩] at c1
+  have e1 : n8 t'.mem (CEL + 120) = n8 v.mem (CEL + 120) := Sys.n8_same fun i a b => M i (by unfold Sys.Mark; omega)
+  have e2 : n8 t'.mem (CEL + 48) = n8 v.mem (CEL + 48) := Sys.n8_same fun i a b => M i (by unfold Sys.Mark; omega)
+  have l := L.2; dsimp only at l; rw [show CEL + 8 * 15 = CEL + 120 from rfl, show CEL + 8 * 6 = CEL + 48 from rfl, e1, e2, c1, c2] at l; exact l
 /-- the same where a program should start -/
 theorem stops_bad_start {fails gone long : Prop} {b t : Sys.State} {f : List UInt8} {k : Sandbox.Rights} {ws : List (List UInt8)} {r : Real} (A : Away r.cpu.code) (h : Bytes.Stopped r) (disk : ¬ fails) (there : ¬ gone)
     (well : ∀ (k n : Nat), Order (memOf r.cpu) k n → semOf (src k) (comp k) (Base.slice (view (memOf r.cpu)) 0 n) ≠ none) : ¬ Started fails gone (Full src comp r) long b f k ws t r := fun w => by

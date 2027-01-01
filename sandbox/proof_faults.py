@@ -71,6 +71,8 @@ L = [("base: another block (its two halves changed places)", (B, ".ld 8 11 184, 
   ("load: `fat` gets another block than the one it asked for", (S, "(load x (g x 17 + b4 x 513) (ce x 21", "(load x (g x 17 + b4 x 513 + 1) (ce x 21")),
   ("time: a new command goes on with the time of the last one", (S, "(ce x 16 0 (ce x 15 0 (cp", "(ce x 16 0 (ce x 16 0 (cp")),
   ("time: the first request notes another time", (S, "if s == 0 then ce x 15 t (ce x 16 t o)", "if s == 0 then ce x 15 (t + 1) (ce x 16 t o)")),
+  ("time: each request begins it anew", (S, "if s == 0 then ce x 15 t (ce x 16 t o)", "if s != t then ce x 15 t (ce x 16 t o)")),
+  ("time: the first request makes the unit 0", (S, "if s == 0 then ce x 15 t (ce x 16 t o)", "if s == 0 then ce x 6 0 (ce x 15 t (ce x 16 t o))")),
   ("keys: the base takes the code for keys without a letter", (B, ".ld 1 11 104, .shl 1 32, .shr 1 48", ".ld 1 11 104, .shl 1 48, .shr 1 48"), ("Pressed", ".ld 1 11 104, .shl 1 32, .shr 1 48", ".ld 1 11 104, .shl 1 48, .shr 1 48"))]
 def place(s, name, f, old, new):
     assert s.count(old) == 1, (name, f, s.count(old)); return s.replace(old, new)
