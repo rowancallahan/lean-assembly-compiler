@@ -24,7 +24,7 @@ A design with a first version that runs. No part of the sandbox uses it yet; `sa
 | `run.py`, `compare.lean`, `load.S` | runs `min.S` in QEMU on 10849 cases and compares each result with `Level.lean`; TEST |
 | `faults.py` | mistakes planted in `Level.lean`; the comparison must notice them; TEST |
 
-**Sources.** Places in the manual are those of its editions since 2023 (paging is chapter 5 of volume 3A, protection 6, traps 7, tasks 8). In this session I could not open the manual: the network refuses Intel's hosts. The rules are written from memory and checked by the runs in QEMU; **each place below is from memory and must still be looked up by somebody with the manual**. sail-x86 (github.com/shina-lab/sail-x86, MIT) was compared by reading, by the coordinator, not by me and not by a test; I was not allowed to fetch it. See 2.
+**Sources.** Places in the manual are those of its editions since 2023 (paging is chapter 5 of volume 3A, protection 6, traps 7, tasks 10 (8 before edition 093)). The rules were written from memory, without the manual, and checked by the runs in QEMU. Since then `iretq` and the trap are proved to be those of sail-x86 (`sail/README.md`), and the places for all that remains are looked up in edition 093: the short list at the top of `BYHAND.md`. **The other places below are still from memory.**
 
 ## 1. The smallest set
 It holds if our own drivers replace the firmware for good: then nobody else changes these registers, and nothing is put back.
@@ -36,12 +36,12 @@ It holds if our own drivers replace the firmware for good: then nobody else chan
 | `cli` | No interrupt from a device is taken any more in ring 0. `iretq` switches them on for ring 3, a trap switches them off. So it is needed once, and `sti` never. | 2A, CLI | no: after the firmware they may be on |
 | `lgdt` | Loads the address and length of the table of segments. The segments in use stay as they were until they are loaded anew. It is a fault in ring 3. | 2A, LGDT; 3A 3.5.1 | no: ring 3 needs its two segments |
 | `lidt` | Loads the address and length of the table of gates. From the next trap on the processor looks there. It is a fault in ring 3. | 2A, LIDT; 3A 7.10 | no: it says where every trap lands |
-| `ltr` | Loads the task state segment: address and length are read from the table of segments and kept. The line there is marked as busy. From then on a trap out of ring 3 takes its stack from it, and `in` and `out` look there whether they are allowed. | 2A, LTR; 3A 8.2.4, 8.7 | no: without it a trap out of ring 3 has no stack |
+| `ltr` | Loads the task state segment: address and length are read from the table of segments and kept. The line there is marked as busy. From then on a trap out of ring 3 takes its stack from it, and `in` and `out` look there whether they are allowed. | 2A, LTR; 3A 10.2.4, 8.7 | no: without it a trap out of ring 3 has no stack |
 | `lldt` with 0 | Says that there is no local table of segments. A segment number with bit 2 is then a fault. Nothing is read from memory. | 2A, LLDT | only if we believe the firmware has none |
 | `wrmsr`, twice | Writes a 64-bit register that is chosen by a number in ecx. EFER := 0xD00: 64-bit mode stays, "not executable" counts, `syscall` is no instruction. SYSENTER_CS := 0: `sysenter` is a fault. | 2D, WRMSR; 3A 2.2.1 | no: with `syscall` on, ring 3 enters ring 0 at an address of the firmware |
 | `mov cr0` | 0x80010035: protection and paging on, ring 0 may not write pages that are read only (WP), x87 and MMX are a fault (EM). It is a constant; the old value is not read. | 3A 2.5 | no: WP and EM |
 | `mov cr4` | 0x24: page tables of 8-byte entries (PAE), no clock for ring 3 (TSD); all else is off: SSE and AVX (no OSFXSR, OSXSAVE), global pages, PCID, `wrfsbase`, and machine checks, so that one is a certain reset. All old translations are forgotten. If the firmware uses five levels of tables this is a fault: the machine stops. | 3A 2.5 | no |
-| `mov dr7` | 0x400: no breakpoints. A breakpoint left by somebody else could make a trap in our own first instructions (CVE-2018-8897). Ring 3 cannot set one. | 3B 18.2.4 | only if we believe that they are off, as after a reset |
+| `mov dr7` | 0x400: no breakpoints. A breakpoint left by somebody else could make a trap in our own first instructions (CVE-2018-8897). Ring 3 cannot set one. | 3B 20.2.4 | only if we believe that they are off, as after a reset |
 
 **Each time**
 
@@ -100,7 +100,7 @@ Left out of the comparison: the flag RF in the numbers on the stack; TF.
 |---|---|---|
 | page tables | "accessed", bit 5, in each entry it uses; "dirty", bit 6, in the last one at a write (3A, 5.8) | `quiet` in `Level.lean`; `Good` asks that both are 1 before: then it writes nothing |
 | segments | "accessed", bit 40, when a line is loaded (3A, 3.4.5.1) | `marked`; `Good` asks that they are 1 |
-| task state | "busy", at `ltr` (3A, 8.2.2) | `loadTask`: once, at the start; `Good` says nothing of this line |
+| task state | "busy", at `ltr` (3A, 10.2.2) | `loadTask`: once, at the start; `Good` says nothing of this line |
 | our stack | five or six numbers at each trap (3A, 7.14.2) | `trap`; statement 3 names the 48 bytes |
 | shadow stack, and marks on it | if CET is on in cr4 | cr4 is a constant: off |
 | lists for debugging and tracing: BTS, PEBS, Processor Trace; the table of hardware feedback; user interrupts | where some MSR points, if it is switched on; user interrupts by cr4 | cr4: off. **The MSRs: we trust that the firmware has left them off** (section 4) |

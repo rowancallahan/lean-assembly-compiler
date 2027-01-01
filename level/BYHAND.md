@@ -1,6 +1,34 @@
 <!-- SPDX-License-Identifier: GPL-2.0-only -->
 # To check by hand
-All of `way.S`: our whole code around ring 3, in order, one instruction a line. For each: does the manual (Intel SDM) say what stands here? Then tick the box. **The places are from memory; please correct them.** 2A to 2D are listed by the name of the instruction. All five parts are proved, if `Level.lean` and Kraken are right about each instruction; what is assumed besides stands in README.md under "To be believed".
+## What is still to read: 17 places in the manual, and 22 lines of Lean
+Pages are those of Intel's manual, edition 093: I have looked up where each thing stands. Whether it says what stands here is for you to check. Everything else in the long list below is either proved against the model sail-x86, or an ordinary instruction (`mov`, `or`, `cmp`, `push`, `pop`, `lea`, a jump) that Kraken's model knows.
+
+| ☐ | what must be true | page |
+|---|---|---|
+| ☐ | cr4 = 0x24: PAE (bit 5) on; TSD (bit 2) on, so `rdtsc` is a fault in ring 3; all others off | 3A 2-19 to 2-21 |
+| ☐ | changing PGE (bit 7) in cr4, and loading cr3, makes the processor forget old page entries (proved for the model; the page is the source) | 3A 5-48, 5-49 |
+| ☐ | cr0 = 0x80010035: PG, WP, NE, ET, EM, PE | 3A 2-16 to 2-18 |
+| ☐ | `mov` to cr0, cr3, cr4: when it is a fault | 2B 4-32 to 4-34 |
+| ☐ | EFER = 0xD00: bits 8 and 10 long mode, 11 "not executable"; bit 0 off, so `syscall` is a fault | 3A 2-9; 2B 4-699 |
+| ☐ | IA32_SYSENTER_CS = 0: `sysenter` is a fault; its number is 0x174 | 2B 4-702 |
+| ☐ | `wrmsr`: number in ecx, value in edx and eax | 2D 6-8 |
+| ☐ | `lgdt`, `lidt`: 2 bytes for the last byte, then 8 for the address | 2A 3-553; 3A 3-14, 7-10 |
+| ☐ | `ltr`: marks the line as busy; the task state of 64 bits has rsp for ring 0 at byte 4 | 2A 3-576; 3A 10-6, 10-20 |
+| ☐ | `lldt 0`: there is no local table | 2A 3-558 |
+| ☐ | dr7 = 0x400: no breakpoint is on; it is the value after a reset | 3B 20-5; 3A 12-3 |
+| ☐ | `cli`, and `hlt` with interrupts off | 2A 3-148, 3-439 |
+| ☐ | `mov` to ds, es, fs, gs: takes base and rights from the line | 3A 3-9; 2B 4-28 |
+| ☐ | bit 40 of a line: "accessed"; the processor sets it if it is 0 | 3A 3-12 |
+| ☐ | bits 5 and 6 of a page entry: "accessed", "dirty"; the processor sets them if they are 0 | 3A 5-39 |
+| ☐ | which numbers put a code on the stack: 8, 10 to 14, 17, 21 | 3A 7-2, 7-3 |
+| ☐ | SMEP and SMAP, bits 20 and 21 of cr4: what ring 0 may no longer do. No model that we have knows them; `way.S` has them off | 3A 2-19, 5-33 |
+
+**And 22 lines of Lean:** `FlagsAre`, `SegIs` and `Shows` in `sail/Bridge.lean`. They say when a state of `Level.lean` and a state of the model are the same machine. If they were wrong, the proofs about the model would speak of another machine.
+
+**Not in any line:** that the model itself is right. How its authors have checked it we do not know; we have not compared it with a processor.
+
+## All of our code, line by line
+All of `way.S`: our whole code around ring 3, in order, one instruction a line. For each: does the manual (Intel SDM) say what stands here? Then tick the box. **The places in this long list are from memory, but for the task state and dr7; the short list above is looked up.** 2A to 2D are listed by the name of the instruction. All five parts are proved, if `Level.lean` and Kraken are right about each instruction; what is assumed besides stands in README.md under "To be believed".
 
 **"proved" instead of a box**: this line says the same as sail-x86, a model of the processor that others have written from the manual (`sail/README.md`, with what is assumed). Nobody needs to compare it by hand, if that model is believed.
 
@@ -32,9 +60,9 @@ S is the end of our stack. A stopped program lies in the 176 bytes below it.
 | ☐ | `mov cr4, 0x24` | page tables of 8-byte entries; `rdtsc` is a fault in ring 3; all else off; global translations are forgotten | 3A 2.5 |
 | ☐ | `mov cr0, 0x80010035` | protection, paging, WP on; x87 and MMX are a fault | 3A 2.5 |
 | ☐ | `lea rax, [rdi-0x4000]`; `mov cr3, rax` | addresses mean what our page tables say; old translations are forgotten | 3A 2.5, 5.10.4 |
-| ☐ | `ltr 0x28` | the task state is ours; the line is marked as busy | 2A LTR; 3A 8.2.4 |
+| ☐ | `ltr 0x28` | the task state is ours; the line is marked as busy | 2A LTR; 3A 10.2.4 |
 | ☐ | `lldt 0` | there is no local table of segments | 2A LLDT |
-| ☐ | `mov dr7, 0x400` | no breakpoints | 3B 18.2.4 |
+| ☐ | `mov dr7, 0x400` | no breakpoints | 3B 20.2.4 |
 | ☐ | `lea rdi, [r13]`; `jmp load` | on to the first program | |
 
 **3. Down** (`load`). rdi = S - 176
@@ -52,7 +80,7 @@ S is the end of our stack. A stopped program lies in the 176 bytes below it.
 | ☐ | step | place |
 |---|---|---|
 | proved | takes gate n; for `int n` it must be open to ring 3, else fault 13 with code 8 n + 2 | 3A 7.12.1.2, 7.13 |
-| proved | takes rsp from the task state, bytes 4 to 11, rounded down to a multiple of 16; out of ring 0 it stays on the stack that is there, rounded in the same way | 3A 7.14.2, 8.7 |
+| proved | takes rsp from the task state, bytes 4 to 11, rounded down to a multiple of 16; out of ring 0 it stays on the stack that is there, rounded in the same way | 3A 7.14.2, 10.7 |
 | proved | puts there ss, rsp, flags, cs, rip, and for 8, 10 to 14, 17, 21, 29, 30 a code | 3A 7.14.2, table 7-1 |
 | proved | TF, IF, NT, RF, VM become 0; ss becomes 0; ring 0; goes on at the address in the gate | 3A 7.12.1.3, 7.14 |
 

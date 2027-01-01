@@ -39,7 +39,7 @@ structure Rights where
   (cr0 cr3 cr4 efer sysenter : Nat)
   /-- the tables of segments and of gates: address, and the number of the last byte (3A, 3.5.1, 7.10) -/
   (gdt gdtLast idt idtLast : Nat)
-  /-- the task state segment, as `ltr` has loaded it (3A, 8.2.4) -/
+  /-- the task state segment, as `ltr` has loaded it (3A, 10.2.4) -/
   (tss tssLast : Nat)
   /-- the local table of segments (0: there is none), and the switches for breakpoints -/
   (ldt dr7 : Nat)
@@ -192,7 +192,7 @@ def writeMsr (n x : Nat) (s : State U) : Answer U :=
     else .goes { s with rights := { s.rights with efer := x } }
   else if n = 0x174 then .goes { s with rights := { s.rights with sysenter := x } }
   else .unsaid
-/-- **`ltr`** (volume 2A; 3A, 8.2.3): the line `sel` and the one after it, 16 bytes, must be a free task state of 64 bits (kind 9); the processor marks it as busy (bit 41). A size in pages (G) is not said -/
+/-- **`ltr`** (volume 2A; 3A, 10.2.3): the line `sel` and the one after it, 16 bytes, must be a free task state of 64 bits (kind 9); the processor marks it as busy (bit 41). A size in pages (G) is not said -/
 def loadTask (x : Nat) (s : State U) : Answer U :=
   let sel := x % 65536; let a := s.rights.gdt + sel / 8 * 8; let d := s.read a; let e := s.read (a + 8)
   if sel / 4 = 0 then .fault 13 0
@@ -206,7 +206,7 @@ def loadTask (x : Nat) (s : State U) : Answer U :=
   else .goes { s.write a (bytes (d + 2 ^ 41)) with rights := { s.rights with tss := baseOf d + bits 0 32 e * 2 ^ 32, tssLast := bits 0 16 d + bits 48 4 d * 2 ^ 16 } }
 /-- `lldt`: only "there is none" -/
 def loadLocal (x : Nat) (s : State U) : Answer U := if x % 65536 / 4 = 0 then .goes { s with rights := { s.rights with ldt := 0 } } else .unsaid
-/-- `mov` to dr7 (3B, 18.2.4): bit 10 is always 1; with GD (bit 13) switched on the instruction itself is a trap -/
+/-- `mov` to dr7 (3B, 20.2.4): bit 10 is always 1; with GD (bit 13) switched on the instruction itself is a trap -/
 def setDr7 (x : Nat) (s : State U) : Answer U :=
   if 2 ^ 32 ≤ x then .fault 13 0
   else if bit 13 s.rights.dr7 ∨ x &&& 0xDC00 ≠ 0x400 then .unsaid
@@ -241,7 +241,7 @@ def trap (s : State U) (why : Cause) (n rip : Nat) (code : Option Nat) : Answer 
   else if !long c then .fault 13 (about g.cs + ext)
   else if !canonical g.place ∨ conforming c ∨ !marked c ∨ g.kind = 15 ∨ new ≠ 0 then .unsaid           -- ours: interrupt gates to a code segment of ring 0
   else
-    -- the stack: by number from the task state, or its line for ring 0, or, if the ring stays, the one that is there (3A, 7.14.2, 7.14.5, 8.7)
+    -- the stack: by number from the task state, or its line for ring 0, or, if the ring stays, the one that is there (3A, 7.14.2, 7.14.5, 10.7)
     let k := if g.ist = 0 then 4 else 28 + 8 * g.ist
     let changed := g.ist ≠ 0 ∨ s.ring ≠ 0
     if changed ∧ (s.rights.tssLast < k + 7 ∨ !s.there (s.rights.tss + k) 8) then .unsaid
