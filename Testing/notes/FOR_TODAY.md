@@ -1,6 +1,10 @@
 # FOR.md against today's nano (2027-01-01)
 Read and run against keep_round1_nat4, Lean 4.37, B2.bin 722,044 bytes. **M** measured, **E** estimate. FOR.md is on keep_round1_attacks.
 
+## Loops are done only when both hold (agreed with the coordinator, 2027-01-01)
+1. **The step `terms` covers programs with structures**, the hidden ones of loops too. Structures are accepted today and `terms` leaves them out, so this comes first, without loops, with a planted wrong term that it must notice.
+2. **The theorem for a program is about the text with `for`**, as the user wrote it, not about nano's rewritten one.
+
 ## Still right
 * `Loop.lean` builds on Lean 4.37, three standard axioms (M): `for` is the loop with fuel, exactly.
 * The trial rules against Lean 4.37 (M): `trap` 19 programs and every 12th of `small`, 2,789 programs: 0 wrong. `rand` did not finish in 4 minutes beside the processor build: **not known on 4.37**.
@@ -34,7 +38,7 @@ value. One condition in `TypSpec.oper`, `s0.c = 1`; it belongs to step 1, becaus
 **What the main theorem says and does not say.** `nano_theorem` speaks of the term nano makes (`emitXs`), here as for `match` or structures today. That this term is Lean's is shown beside it, in two ways, and both need work for loops:
 | check | today | for loops |
 |---|---|---|
-| step `terms`: Lean's kernel compares the two terms of every test program | leaves out programs with structures (14 of 5,681, M) | must take a hidden structure, with a small proof per loop through `hidden_loop` |
+| step `terms`: Lean's kernel compares the two terms of every test program | leaves out programs with structures (14 of 5,681, M); the proof tool can prove them, `terms` does not ask it yet | must take a hidden structure, with a small proof per loop through `hidden_loop` |
 | the proof tool: a certificate for one program of the user | does not know `for` | the same small proof |
 
 Until both can do it, loops have only tests by value. I would not call them done before `terms` covers them.
