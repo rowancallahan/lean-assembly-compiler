@@ -104,7 +104,8 @@ theorem ld_t1_both {E u u' m} (a : Agree (.x6 :: E) u u') (sub : (.x6 :: E) ⊆ 
   have f := Write.xset (6#5).toFin v
   refine ⟨_, _, go u h hx d rfl, go u' (a.mach sub h) (by rw [a.x sub _ (.inl (ne6 o))]; exact hx)
     (data a sub h d) a.mem, ⟨⟨fun q hq => ?_, (f.agree _ _ _ a.regs).there⟩, a.mem, a.rest⟩,
-    fun q hq => f.kept _ q hq, fun r c => f.stays _ r c⟩
+    fun q hq => f.kept _ q (List.mem_append_left [Register.mtimecmp] hq), fun r c => f.stays _ r c,
+    fun _ => f.kept _ _ (by simp)⟩
   by_cases e : q = .x6
   · subst e
     show (u'.regs.insert .x6 v).get? .x6 = (u.regs.insert .x6 v).get? .x6

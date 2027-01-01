@@ -18,11 +18,16 @@ def Both (E' : List Register) (i : instruction) (u u' : St) : Prop :=
   ∃ t t', execute i u = .ok (.Retire_Success ()) t ∧ execute i u' = .ok (.Retire_Success ()) t' ∧
     Agree E' t t' ∧
     (∀ q, q ∈ [Register.hart_state, .minstret, .minstret_increment] → t.regs.get? q = u.regs.get? q) ∧
-    (∀ r, u.regs.contains r = true → t.regs.contains r = true)
+    (∀ r, u.regs.contains r = true → t.regs.contains r = true) ∧
+    /- only a store to the timer's address moves `mtimecmp` -/
+    ((∀ imm r2 r1, i = .Make_instruction_S (.STORE (imm, reg r2, reg r1, 8)) →
+        xval u'.regs r1.toFin + imm.signExtend 64 ≠ 0x2004000#64) →
+      t'.regs.get? .mtimecmp = u'.regs.get? .mtimecmp)
 
 theorem Same.both {E i u u'} (a : Agree E u u') (s : Same i u u') : Both E i u u' := by
   obtain ⟨F, M, f, e, e'⟩ := s
-  exact ⟨_, _, e, e', a.put f M, fun q hq => f.kept _ q hq, fun r h => f.stays _ r h⟩
+  exact ⟨_, _, e, e', a.put f M, fun q hq => f.kept _ q (List.mem_append_left [Register.mtimecmp] hq),
+    fun r h => f.stays _ r h, fun _ => f.kept _ _ (by simp)⟩
 
 /-- one step of our code, the loose set may change -/
 theorem step_both {E E' s s' m pc w i} (a : Agree E s s') (sub : E ⊆ loose) (sub' : E' ⊆ loose)
@@ -30,7 +35,7 @@ theorem step_both {E E' s s' m pc w i} (a : Agree E s s') (sub : E ⊆ loose) (s
     (decode : ∀ u, Mach u m → ext_decode w u = .ok i u) (plain : is_lpad_instruction i = false)
     (b : Both E' i (next s pc) (next s' pc)) (minstret : ∃ r, s.regs.get? .minstret = some r) :
     ∃ t t', try_step 0 false s = .ok false t ∧ try_step 0 false s' = .ok false t' ∧ Agree E' t t' := by
-  obtain ⟨t, t', e, e', after, k, np⟩ := b
+  obtain ⟨t, t', e, e', after, k, np, -⟩ := b
   exact step_of a sub sub' h code hpc decode plain e e' after k (np .nextPC (by unfold Restricted.next; simp))
     minstret
 
@@ -61,8 +66,9 @@ theorem t1_both {E u u' i} (a : Agree E u u') (t1 : Register.x6 ∈ E) (v w : Bi
     (e' : execute i u' = .ok (.Retire_Success ()) { u' with regs := xset u'.regs 6 w }) :
     Both E i u u' := by
   have f := Write.xset 6 v
-  exact ⟨_, _, e, e', ⟨a.regs.insert_loose .x6 t1 v w, a.mem, a.rest⟩, fun q hq => f.kept _ q hq,
-    fun r h => f.stays _ r h⟩
+  exact ⟨_, _, e, e', ⟨a.regs.insert_loose .x6 t1 v w, a.mem, a.rest⟩,
+    fun q hq => f.kept _ q (List.mem_append_left [Register.mtimecmp] hq), fun r h => f.stays _ r h,
+    fun _ => (Write.xset 6 w).kept _ _ (by simp)⟩
 
 variable {E : List Register} {u u' : St} {m : BitVec 64} (a : Agree E u u') (sub : E ⊆ loose)
   (h : Mach u m)
@@ -86,12 +92,20 @@ theorem sd_mtimecmp_both (imm : BitVec 12) (r2 r1 : BitVec 5)
     (old' : ∃ v, u'.regs.get? .mtimecmp = some v) (now' : ∃ v, u'.regs.get? .mtime = some v)
     (menv : u.regs.get? .menvcfg = some 0#64) :
     Both (.mtimecmp :: .mip :: E) (.Make_instruction_S (.STORE (imm, reg r2, reg r1, 8))) u u' := by
+  have hx' : xval u'.regs r1.toFin + imm.signExtend 64 = 0x2004000#64 := by
+    rw [a.x sub _ o]; exact hx
   obtain ⟨x, e, _⟩ := exec_sd_mtimecmp h imm r2 r1 hx pm old now menv
   obtain ⟨x', e', _⟩ := exec_sd_mtimecmp (a.mach sub h) imm r2 r1 (by rw [a.x sub _ o]; exact hx)
     (a.pmpFree sub pm) old' now' ((a.fixed sub _ (by decide)).trans menv)
-  have f : ∀ (v : BitVec 64) (y : BitVec 64), Write (fun r => (r.insert .mtimecmp v).insert .mip y) :=
-    fun v y => (Write.insert .mip y (by decide)).comp (Write.insert .mtimecmp v (by decide))
-  refine ⟨_, _, e, e', ⟨?_, a.mem, a.rest⟩, fun q hq => (f _ x).kept _ q hq, fun r c => (f _ x).stays _ r c⟩
+  refine ⟨_, _, e, e', ⟨?_, a.mem, a.rest⟩, fun q hq => ?_, fun r c => ?_,
+    fun no => absurd hx' (no imm r2 r1 rfl)⟩
+  rotate_left
+  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
+    rcases hq with rfl | rfl | rfl <;>
+      (show ((u.regs.insert .mtimecmp _).insert .mip _).get? _ = _
+       rw [get_put _ _ _ _ (by decide), get_put _ _ _ _ (by decide)])
+  · show ((u.regs.insert .mtimecmp _).insert .mip _).contains r = true
+    simp [Std.ExtDHashMap.contains_insert, c]
   have b : Agree (.mtimecmp :: .mip :: E) u u' :=
     a.more (fun r hr => List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hr))
   exact (b.regs.insert_loose .mtimecmp (List.mem_cons_self ..) _ _).insert_loose .mip
@@ -269,7 +283,12 @@ theorem mret_both [SilentCancel] (e : BitVec 64) (mpp : _get_Mstatus_MPP m = 0#2
     have := r1.symm.trans e0
     injection this
   subst same
-  refine ⟨t, t', r1, r2, ag, fun q hq => ?kept, fun r c => ?there⟩
+  obtain ⟨t1, e1, -, -, -, -, -, frame'⟩ := exec_mret h' e mpp he' al menv' sv senv' lpe
+  have same' : t' = t1 := by
+    have := r2.symm.trans e1
+    injection this
+  refine ⟨t, t', r1, r2, ag, fun q hq => ?kept, fun r c => ?there,
+    fun _ => same' ▸ frame' _ (by decide) (by decide) (by decide) (by decide)⟩
   case there =>
     have there : ∀ v, t.regs.get? r = some v → t.regs.contains r = true := fun v e => by
       rw [Std.ExtDHashMap.contains_eq_isSome_get?, e]; rfl
@@ -293,7 +312,8 @@ theorem step_minstret {s s' : St} {pc w} (a : Agree E s s') (sub : E ⊆ loose) 
     (code : Code s pc w) (hpc : s.regs.get? .PC = some pc)
     (decode : ∀ u, Mach u m → ext_decode w u = .ok (csrw 0xB02#12 0#5) u)
     (plain : is_lpad_instruction (csrw 0xB02#12 0#5) = false) :
-    ∃ t t', try_step 0 false s = .ok false t ∧ try_step 0 false s' = .ok false t' ∧ Agree E t t' := by
+    ∃ t t', try_step 0 false s = .ok false t ∧ try_step 0 false s' = .ok false t' ∧ Agree E t t' ∧
+      t'.regs.get? .mtimecmp = s'.regs.get? .mtimecmp := by
   have e := exec_csrw_minstret (mach_next h pc)
   have e' := exec_csrw_minstret (mach_next (a.mach sub h) pc)
   let two := fun x : St => { next x pc with regs :=
@@ -313,6 +333,11 @@ theorem step_minstret {s s' : St} {pc w} (a : Agree E s s') (sub : E ⊆ loose) 
   have st' := step_quiet (a.mach sub h) (a.code sub code) ((a.fixed sub _ (by decide)).trans hpc) decode
     plain e' ((after.fixed sub _ (by decide)).trans hh) ((after.fixed sub _ (by decide)).trans hn)
     ((after.fixed sub _ (by decide)).trans hi)
-  exact ⟨_, _, st, st', ⟨after.regs.insert _ _, after.mem, after.rest⟩⟩
+  refine ⟨_, _, st, st', ⟨after.regs.insert _ _, after.mem, after.rest⟩, ?_⟩
+  show ((((next s' pc).regs.insert .minstret 0#64).insert .minstret_increment false).insert
+    .PC _).get? .mtimecmp = _
+  rw [get_put _ _ _ _ (by decide), get_put _ _ _ _ (by decide), get_put _ _ _ _ (by decide)]
+  unfold Restricted.next
+  rw [get_put _ _ _ _ (by decide), get_put _ _ _ _ (by decide)]
 
 end ClockSteps

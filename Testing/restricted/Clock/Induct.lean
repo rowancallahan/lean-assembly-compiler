@@ -81,7 +81,7 @@ theorem mono {E E' s t pc_ w i m} (hpc : s.regs.get? .PC = some pc_) (mach : Mac
     (∀ q, s.regs.contains q = true → t.regs.contains q = true) ∧
       t.regs.contains .minstret_increment = true := by
   have mn := Restricted.Kernel.mach_next mach pc_
-  obtain ⟨⟨u, u', e, -, -, kept, there⟩, -⟩ := ready_both r (agree_refl _ _) sub mn
+  obtain ⟨⟨u, u', e, -, -, kept, there, -⟩, -⟩ := ready_both r (agree_refl _ _) sub mn
   have npc : (next s pc_).regs.contains .nextPC = true := by
     unfold next; simp
   have inc : (next s pc_).regs.contains .minstret_increment = true := by
@@ -309,7 +309,7 @@ theorem ours_step {m : Mc} {y y' : St} {a b c} (r : Reach image v u.blocks m0 m)
       have hi : (two m.s).regs.get? .minstret_increment = some false := by
         simp [two, Std.ExtDHashMap.get?_insert]
       have st := step_quiet mach code p dec plain ex hh hn hi
-      obtain ⟨t0, t', one, real', after⟩ :=
+      obtain ⟨t0, t', one, real', after, -⟩ :=
         ClockSteps.step_minstret ag' loose_sub_ mach code p dec plain
       have e : t' = y' := by
         obtain ⟨n, w', f, h⟩ := real
