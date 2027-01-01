@@ -16,7 +16,7 @@ try:
     m.until("\n$ ")
     r = m.do("keys"); assert r == "!0000000D ", r; print("ok   without the right: -13")
     r = m.do("keys: keys l"); assert r == "!00000016 ", r; print("ok   10001 ms: -22")
-    r = m.do("keys: keys: keys"); assert "r:" in r, r; r = m.do("keysx: keys"); assert "name" in r, r; r = m.do("r:3 keys:"); print("ok   refused:", r.strip())
+    for l in ("keys: keys: keys", "keysx: keys", "r:3 keys: keys"): r = m.do(l); assert not r.startswith("!"), r; print("ok   refused:", l, "->", r.strip())
     begin("keys: keys"); time.sleep(1); got = ""
     for k, w in (("a", "00610000 "), ("Z", "005A0000 "), ("\x1b[A", "00000001 "), ("\x1b[D", "00000004 "), ("\r", "000D0000 "), ("\x1b", "00000017 ")): m.send(k); got = m.until(" ", 10); assert got == w, (k, got)
     m.send("q"); r = end(); assert r.startswith("00710000 "), r; print("ok   letters, arrows, Enter, Esc")

@@ -1,5 +1,12 @@
 # Keys, screen, waiting: the plan for the system side (for `vi`, without any file)
-A plan. Nothing of it is built, proved or tried. The sentences for spec/Sandbox.lean come from MUSL (libc/VI.md on keep_round1_musl); `edit:` is left out.
+**Step 1, keys and waiting, is built and proved** (1 January; request 6, the word `keys:`), up to `whole_run`; the new words of the promises are not recorded yet. Step 2, the screen, is still a plan. What follows is the plan as it was; where the built system differs:
+* `keys:` is the **first word** of the line, before all `r:` and `w:`, and stands there once. Anywhere else the line is refused, with the sentence about names.
+* No record 18. Record 12, the look for Ctrl+C, got a number: 1 is "50 ms first", 0 is "only look". It hands over all 4 bytes now.
+* Each look takes one key, not up to 16. So Ctrl+C behind six letters comes at the seventh look.
+* What was typed ahead is not thrown away at the start or the end of a command: what the firmware still holds goes to whoever asks next, the prompt too. The up to 8 keys that `sys` itself keeps are made 0 at each prompt.
+* A key that no longer fits into the 8 places is lost.
+
+The plan said: nothing of it is built, proved or tried. The sentences for spec/Sandbox.lean come from MUSL (libc/VI.md on keep_round1_musl); `edit:` is left out.
 
 ## What is typed
 `keys: screen: NAME ..`, in any order with `r:` and `w:`. Today such a word is refused as a bad name, so no old line changes its meaning. Waiting is part of `keys:`; there is no third word. A child gets neither right: the 304 bytes of request 4 stay as they are. (So a shell cannot start `vi` yet.)
