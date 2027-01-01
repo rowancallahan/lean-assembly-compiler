@@ -1,10 +1,11 @@
 -- dd [bs=N|ibs=N|obs=N] [cbs=N] [skip=N] [seek=N] [count=N] [conv=WORD,..] < FILE: stdin in input blocks of ibs (512) bytes, without
 -- the first skip and at most count of them; conv: lcase ucase swab sync block unblock noerror notrunc; seek: obs * seek zero
--- bytes first. N: numbers with k or b behind, and products with x. iflags=fullblock is taken. No files and no report.
+-- bytes first. N: numbers with k or b behind, and products with x. iflags=fullblock is taken. No files. At the end stderr
+-- has the whole and partial blocks read and written, and with conv=block the number of lines that were cut.
 -- lib: Text Args Lit Skip Print
 -- stdin: yes
 -- args: count
--- status: first
+-- status: both
 -- where the value of the last operand that starts with s (z characters) is; 0: there is none
 def valueAt : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
   | 0, x, i, e, s, z, r => r
@@ -88,6 +89,30 @@ def toLines : Nat → List UInt8 → Bytes → UInt64 → UInt64 → UInt64 → 
       let o1 := if c == 32 then o else put (fill 16777216 x s 32 o) c
       if k + 1 == w then toLines n x y (i + 1) w 0 0 (put o1 10) else toLines n x y (i + 1) w (k + 1) u o1
     else if 0 < k then put o 10 else o
+-- the lines of y from i on that are longer than w; k bytes of the line are there, t were counted
+def cut : Nat → List UInt8 → Bytes → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, x, y, i, w, k, t => t
+  | n + 1, x, y, i, w, k, t =>
+    if i < len y then
+      (if rd y i == 10 then cut n x y (i + 1) w 0 t else cut n x y (i + 1) w (k + 1) (if k == w then t + 1 else t))
+    else t
+-- the up to 8 characters packed in s, the first one lowest
+def say : Nat → List UInt8 → UInt64 → List UInt8 → List UInt8
+  | 0, x, s, o => o
+  | n + 1, x, s, o => if s == 0 then o else say n x (s >>> 8) (put o (s &&& 255))
+-- `W+P records in` or out: a whole blocks and p partial ones
+def records (x : List UInt8) (a p s : UInt64) (o : List UInt8) : List UInt8 :=
+  let o := put (dec 20 x p (put (dec 20 x a o) 43)) 32
+  say 8 x s (say 8 x 0x207364726f636572 o)
+-- behind the output: a 0 byte, the report and the status. j bytes of input were read in blocks of b, h of output in blocks of w; t lines were cut
+def report (x : List UInt8) (j b h w t : UInt64) (o : List UInt8) : List UInt8 :=
+  let o := records x (j / b) (if j % b == 0 then 0 else 1) 0x0a6e69 (put o 0)
+  let o := records x (h / w) (if h % w == 0 then 0 else 1) 0x0a74756f o
+  if t == 0 then put o 0 else
+  let o := say 8 x 0x657461636e757274 (put (dec 20 x t o) 32)
+  let o := say 8 x 0x64726f6365722064 o
+  let o := if t == 1 then o else put o 115
+  put (put o 10) 0
 def m (x : List UInt8) : List UInt8 :=
   let e : UInt64 := argsEnd x
   let a : UInt64 := if 0 < rd x 0 && isArg 8 x 1 0x2d2d == 1 then 4 else 1
@@ -102,11 +127,20 @@ def m (x : List UInt8) : List UInt8 :=
   let f : UInt64 := if v == 0 then 0 else flags (len' x) x v v 0
   let b : UInt64 := numberAt x bs ib
   let w : UInt64 := numberAt x bs ob
-  if strange (len' x) x a e == 1 || ib == 0 || 16777216 < ib || ob == 0 || 16777216 < ob || b == 0 || 16777216 < b || w == 0 || 16777216 < w then put [] 1 else
-  if 16777216 < cb || 1099511627776 < s || 1099511627776 < k || 1099511627776 < c || 16777216 < times k w then put [] 1 else
-  if 255 < f || f &&& 3 == 3 || f &&& 192 == 192 || f &&& 192 != 0 && cb == 0 then put [] 1 else
+  if strange (len' x) x a e == 1 || ib == 0 || 16777216 < ib || ob == 0 || 16777216 < ob || b == 0 || 16777216 < b || w == 0 || 16777216 < w then put (put [] 0) 1 else
+  if 16777216 < cb || 1099511627776 < s || 1099511627776 < k || 1099511627776 < c || 16777216 < times k w then put (put [] 0) 1 else
+  if 255 < f || f &&& 3 == 3 || f &&& 192 == 192 || f &&& 192 != 0 && cb == 0 then put (put [] 0) 1 else
   let i : UInt64 := if len x - e < s then len x else skipBytes e (len x) (s * b)
-  let o := fill 16777216 x (times k w) 0 (put [] 0)
-  if f &&& 192 == 0 then blocks (len' x) x i (len x) b c f o else
+  let j : UInt64 := if (len x - i) / b < c then len x - i else c * b
+  let z : UInt64 := times k w
+  let o := fill 16777216 x z 0 []
+  if f &&& 192 == 0 then
+    let o := blocks (len' x) x i (len x) b c f o
+    let h : UInt64 := len o - z
+    report x j b h w 0 o
+  else
   let y := blocks (len' x) x i (len x) b c f []
-  if f &&& 64 != 0 then toBlocks 1099511627776 x y 0 cb 0 o else toLines 1099511627776 x y 0 cb 0 0 o
+  let t : UInt64 := if f &&& 64 != 0 then cut 1099511627776 x y 0 cb 0 0 else 0
+  let o := if f &&& 64 != 0 then toBlocks 1099511627776 x y 0 cb 0 o else toLines 1099511627776 x y 0 cb 0 0 o
+  let h : UInt64 := len o - z
+  report x j b h w t o
