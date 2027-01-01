@@ -39,7 +39,7 @@ third column: the theorem allows nothing but the one answer its `spec` gives, re
 | false | complete | - | proved* |
 | fold † | complete | - | tested |
 | gettext | open: `-d`, `-e`, `-E`, `-s`, `-n`, `--`, diagnostics | - | proved* |
-| grep | open: back-references, `-f`, `-s`; `*?` and the like are refused | a pattern that takes too much room is refused (in `spec`) | tested |
+| grep | open: back-references (waits; plan in BACKREF.md), `-f`, `-s`; `*?` and the like are refused | a pattern that takes too much room is refused (in `spec`) | tested |
 | head | system: a seekable stdin left behind the last byte used | - | tested |
 | iconv † | open: `-c`, `-s`, `-l`, default codeset, file operands, diagnostics, unreadable stdin | - | proved* |
 | join | complete | - | tested |
@@ -51,7 +51,7 @@ third column: the theorem allows nothing but the one answer its `spec` gives, re
 | patch | open: fuzzy placing, `-c`, `-e`, `-R`, `-N`, `-l`, `-D`, `-i`, several patches, indented patches, diagnostics | only the patch forms it names | tested |
 | pathchk | system: checks against the file system (without `-p`, and `-P` alone) | - | tested |
 | printf | complete | - | tested |
-| sed | open: empty expression, back-references, `-f`, `*?` and the like, text over two `-e` (waits for nano, LIMITS.md), escaped delimiter (needs the delimiter passed through the pattern reader), unreadable files | too much room for patterns: status 1; a line too long: status 4 (both in `spec`) | tested |
+| sed | open: back-references (waits; plan in BACKREF.md), `-f`, `*?` and the like, text over two `-e` (waits for nano, LIMITS.md), escaped delimiter (needs the delimiter passed through the pattern reader), unreadable files, a script in which no expression has the group of a `\N` after `s//` is not refused at the start | too much room for patterns: status 1; a line too long: status 4 (both in `spec`) | tested |
 | sort † | system: `-o` (writing a file) | - | tested |
 | strings † | complete | - | tested |
 | tail † | system: `-f` on a file or FIFO that grows | - | tested |
