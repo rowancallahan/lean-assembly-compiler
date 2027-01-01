@@ -9,7 +9,7 @@ H=$(cd "$(dirname "$0")" && pwd); mkdir -p "$1"/{box,linux,src}; D=$(cd "$1" && 
 get() {      # get FOLDER PATH-IN-THE-UBUNTU-ARCHIVE SHA256
   [ -s "$1/.done" ] && return
   curl -sfL -o t "https://archive.ubuntu.com/ubuntu/pool/$2"; echo "$3  t" | sha256sum -c --quiet; rm -rf "$1"; mkdir "$1"; tar xf t -C "$1" --strip-components 1; rm t; echo ok > "$1/.done"; }
-get musl universe/m/musl/musl_1.2.4.orig.tar.gz 7a35eae33d5372a7c0da1188de798726f68825513b7ae3ebe97aaaa52114f039
+get musl universe/m/musl/musl_1.2.6.orig.tar.gz d585fd3b613c66151fc3249e8ed44f77020cb5e6c1e635a616d3f9f82460512a
 get lua main/l/lua5.4/lua5.4_5.4.6.orig.tar.gz 7d5ea1b9cb6aa0b59ca3dde1c6adcb57ef83a1ba8e5432c0ecd06bf439b3ad88
 get cjson universe/c/cjson/cjson_1.7.18.orig.tar.gz 3aa806844a03442c00769b83e99970be70fbef03735ff898f4811dd03b9f5ee5
 get sqlite main/s/sqlite3/sqlite3_3.45.1.orig.tar.xz e32e817f7b4166a301f60b14a711871bfab7d35c1d7e29b585dfc479ae150aa4
