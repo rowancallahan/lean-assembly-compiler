@@ -33,6 +33,9 @@ At `$ ` type `r:2 count main.c`: `main.c: 8 lines`.
 ## Files
 musl 1.2.6 with Alpine's patches (aports `ee525bf`), then `musl.patch` (MIT, as musl): a request is a call of `lb_answer` instead of `syscall`; the thread pointer is a variable. `table.c`, `table.h`: the answers to Linux's calls, shared with the adapter for unchanged programs (`keep_round1_linuxmap`), which supplies its own `lb_host_*`; `box.c`: those for the sandbox; `start.c`, `libc.ld`: from the first instruction to musl's start.
 
+## Interpreters: Lua
+Lua 5.4.6 and 5.5.1, unchanged, with a script compiled in, run in the box (tried by hand, QEMU). What a script finds missing: a file it makes (`io.open` for writing, `io.tmpfile`: "Read-only file system"; only `/wN`, if `w:` is typed), `os.remove`, `os.rename`, `io.popen`, `os.execute`, the time (`os.time` is 0, `os.clock` meaningless), the environment. Memory: 20 MiB in one string fails, the library gives 16 MiB (`box.c`), although the box has 43. Reading files, `require` from the volume, standard input, coroutines and errors work.
+
 ## `term/`: the terminal in the library (for `vi`; not yet used in the box)
 `term.c` turns what busybox `vi` and `less` write into a grid of letters. `term/build.sh DIR; term/test.py DIR`: under tmux on Linux, the grid is what tmux shows (scripted and random keys, sessions of seed 1).
 A bug of busybox 1.36.1 `vi`: `p` or `P` with nothing yanked goes on recording for `.`, so a later `.` repeats itself without end (keys `P .`; seen in `vi.c` and run). The test yanks a line first. Seeds 1 to 5, 48 sessions each, pass.

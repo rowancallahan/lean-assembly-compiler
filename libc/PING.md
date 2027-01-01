@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-2.0-only -->
 # `ping`: what it needs
-**Built since (the library part only): `net/sock.c`, sockets on lwIP 2.2.0 over a wire of two calls, send and receive a frame; the clock that counts waits; the alarm.** busybox `ping` and `wget`, unchanged, as programs of Linux (`net/linux.c`) against the Linux kernel over a tap device: `net/sockets.sh DIR GNUDIR; net/sock_test.py DIR`, 7 runs pass. No names (DNS), no UDP, no listening. Nothing of it runs in the box: the system has no send and receive, and LeanBox was not changed.
+**Built since (the library part only): `net/sock.c`, sockets on lwIP 2.2.0 over a wire of two calls, send and receive a frame; the clock that counts waits; the alarm.** busybox `ping` and `wget`, unchanged, as programs of Linux (`net/linux.c`) against the Linux kernel over a tap device: `net/sockets.sh DIR GNUDIR; net/sock_test.py DIR`, 11 runs pass, curl 8.24.0 (HTTP only, 0.58 MB with the library and lwIP) among them. No names (DNS), no UDP, no listening. Nothing of it runs in the box: the system has no send and receive, and LeanBox was not changed.
 The study as written before:
 **For the owner first: a program that may send frames can pass on everything it may read.** No rule about addresses prevents that. With `r:` and the net right, the data can leave the machine.
 
@@ -60,9 +60,11 @@ Cheaper: build the first two only, in QEMU with virtio-net, unproved, before dec
 
 Names: musl asks the server in `/etc/resolv.conf` by UDP, with `poll` and the clock; the library must give both files. Not tried in the box, and the box build adds the library and lwIP to these sizes.
 
-**HTTPS adds**
+**HTTPS, later, nothing built.** The owner has chosen pyca/verified-garbage (proved assembly; we take it under BSD) for the encryption, with mbedTLS for the TLS talk and those functions put in through its ALT hooks. **busybox's TLS is out: it checks no certificates.** mbedTLS: we take it under GPL-2.0-or-later (not Apache-2.0), which we may use as GPL-2.0.
+Two things seen that stand against this as said: the ALT hooks are in mbedTLS 3.6 and gone in the current branch (there: PSA drivers); and verified-garbage is a Rust library (with Go assembly files), with no C package that I saw, so its assembly has to be linked or taken out first.
+
+**What else HTTPS adds**
 - A TLS library. `curl` no longer has BearSSL (no such file in its `lib/vtls`); mbedTLS (Apache-2.0 OR GPL-2.0-or-later; we may only take it as GPL-2.0) is there. Size not measured; with it `curl` may not fit in 1 MiB.
-- busybox `wget` has its own small TLS, which **does not check certificates** (its own help text). Anyone on the wire can then pretend to be the server.
 - Random numbers: `random.c`, one source, marked MUST FIX BEFORE SHIPPING.
 - The date: a certificate is valid between two days, and the box has no clock. A request for the firmware's time, or a date that is typed.
 - The roots: Mozilla's list (MPL-2.0), 115 certificates, 172 KB here: another file for the program to read, and whoever can change it decides whom it trusts.
