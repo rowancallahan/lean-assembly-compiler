@@ -80,3 +80,35 @@ No selector, in either form, ever reaches the epilogue. No escape.
 ## Not done this round
 
 `level/` (B): not repeated against this step's probes, for lack of time this round.
+
+## Correction, from the coordinator's question: why far `call`/`jmp` really fail
+
+Doubted, rightly: "the GDT page is supervisor-only" was the wrong explanation for `call far`'s
+failure. Patched a throwaway copy of `ring.S`'s trap path to also print `cr2` and the error code
+(reverted, not committed — debugging only), and separately ran the box once under QEMU's own
+`-d int` log (`machine.py`'s `extra=`) to read the real hardware fault, independent of the box's
+own classification:
+
+* **`call far`, any selector, any offset, even our own running code segment at a valid offset
+  inside it** (`0x23`, offset = a label right after the call, confirmed reachable — see below):
+  `v=0e e=0003 ... CR2=0000000088fefff8`. `0x88fefff8` is eight bytes below the program's own
+  `rsp` (`0x88ff0000`) — the return-frame push, not the GDT. `e=3` is `P=1,W=1,U=0`: the
+  processor classifies this push as a **supervisor-mode** write, even though `CPL` never
+  changes (`DPL` of the destination is the same `3`) — and this sandbox has **SMAP** on
+  (`SETUP_A.md`), which blocks a supervisor-classified write to an otherwise user-writable page
+  unless `AC` is set (`stac`, itself privileged, `#GP` at `CPL>0`). So `call far` cannot ever
+  push its return frame in ring 3 here, for any selector or offset at all — confirmed by
+  repeating the exact same call with our own valid code selector and a valid landing offset
+  inside our own code: **identical fault, identical `CR2`, identical error code**, which rules
+  out the selector or the offset as the cause.
+* **`jmp far`**, no return frame, nothing pushed: **succeeds**, when selector and offset are
+  both valid — confirmed by jumping to a label right after the instruction, in our own code
+  segment (`status 42`, execution genuinely resumed past the jump). The two failures reported
+  above (`forbidden instruction` for most selectors; `it jumped where there is no code` for
+  `0x20`–`0x23` at offset `0`) are exactly what they say: an invalid selector, or a valid
+  selector at an unmapped offset — nothing to do with the GDT.
+* **The GDT-accessed-bit question is moot for both, as it stands**: `call far` never gets far
+  enough to reach it (the stack push faults first), and every descriptor this box can ever load
+  (`0x1B`, `0x23`, the TSS) has been in continuous use since early boot, so its `Accessed` bit
+  has been `1` the whole time already — there is no GDT write left to make or to block. The same
+  applies to `mov ds`/`es`/`fs`/`gs` with the data selector.
