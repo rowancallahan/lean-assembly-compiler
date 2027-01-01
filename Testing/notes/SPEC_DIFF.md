@@ -442,6 +442,6 @@ The headline theorems keep their words. The words `StartCorrect`, `Finishes`, `S
 
 ## State when this was written (2027-01-01, 03:45 UTC)
 
-* Everything here stands complete in a local commit; no file under Spec is changed on a pushed branch.
+* Everything here stands complete in a local commit; no file under Spec is changed on a pushed branch. (`SPEC_WORK.patch` beside this file is older and still has other numbers.)
 * Proved with exactly these lines: the headline and the theorems about clean stops (`Main/`), x86-64, ARM.
 * Still running with exactly these lines: RISC-V, the root library, the start witnesses, and the theorems named above under "Can be met" and "Planted" that stand in `Testing/membound`.
