@@ -79,6 +79,11 @@ Each line: the claim | how you would notice if it were false.
    runs do not.
 
 ## "Learns nothing" with a moving clock (`Link/LearnsReal.lean`, in work)
+**What holds today.** With a running clock, of two machines that differ only in what the program may
+not read, what one prints begins what the other prints, and where both end a round they end it at
+the same place in the same way (`ClockReal.shows_same_real`). That the second one can always get
+there is proved only with the clock standing still (`Link.learns`).
+
 `shows_same_real` (proved): the two machines show the same bytes and end rounds alike. It does
 NOT say that the second machine can get there: a leak by stopping would pass. That needs `Second`,
 NOT PROVED. What it says less than one might think:
