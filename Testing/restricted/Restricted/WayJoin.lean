@@ -307,7 +307,8 @@ theorem box_trip_via [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s
       mscratch := P, mtvec := BitVec.ofNat 64 (B + 4 * 78), medeleg := 0#64, mideleg := 0#64,
       satp := 0#64, senvcfg := sv, mepc := mepc, mcause := cause, mtval := mtval,
       mtime := mtime, mtimecmp := a.mtime + a.x 13, cfg := openCfg8 a.cfg,
-      pa := openPa a.pa lo hi, tlb := tlb, mip := mip, mie := mie }
+      pa := openPa a.pa lo hi, tlb := tlb, mip := mip, mie := mie,
+      rest := fun r => w.regs.get? r }
   have rep : Rep w a' := by
     refine ⟨⟨⟨off.1.1, off.2, get _ (by simp [rightsRegs]) _ misa, hms, mie0, mprv0, sxl,
       get _ (by simp [rightsRegs]) _ mci, get _ (by simp [rightsRegs]) _ mic,
@@ -320,7 +321,7 @@ theorem box_trip_via [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s
       get _ (by simp [rightsRegs]) _ satp, get _ (by simp [rightsRegs]) _ senv, hmepc, hcause,
       hmtval, hmtime, cmpw, get _ (by simp [rightsRegs]) _ cfg,
       get _ (by simp [rightsRegs]) _ pa, get _ (by simp [rightsRegs]) _ menv, htlb, hmip, hmie,
-      held .mcounteren (by simp), held .nextPC (by simp)⟩, hpc⟩
+      held .mcounteren (by simp), held .nextPC (by simp), fun _ _ => rfl⟩, hpc⟩
   have off16 : ∀ i < 16, a.cfg[i]! = 0#8 := fun i h => m.off i (by omega)
   have lo4 := four m.lo4
   have hi4 := four m.hi4

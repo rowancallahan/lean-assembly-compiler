@@ -60,7 +60,8 @@ theorem at_start_of_box {u : Setup} {d0 : Disk} {c : Mc} (t : Top u d0 c) {s' : 
       q ≠ .minstret_increment ∧ q ≠ .mcause ∧ q ≠ .mtval) =>
     keep q c1.1 c1.2.1 c1.2.2.1 c1.2.2.2.1 c1.2.2.2.2.1 c1.2.2.2.2.2.1 c1.2.2.2.2.2.2
   have rep : Rep s' a' :=
-    ⟨{ mach := mh, x := fun _ => rfl, mem := d.mem
+    ⟨{ rest := fun q kq => k q ⟨kq.not_x, (kq.ne .PC (by decide)), (kq.ne .nextPC (by decide)), (kq.ne .minstret (by decide)), (kq.ne .minstret_increment (by decide)), (kq.ne .mcause (by decide)), (kq.ne .mtval (by decide))⟩ _ (r.1.rest q kq)
+       mach := mh, x := fun _ => rfl, mem := d.mem
        mscratch := k _ (by decide) _ r.1.mscratch
        mtvec := k _ (by decide) _ r.1.mtvec
        medeleg := k _ (by decide) _ r.1.medeleg

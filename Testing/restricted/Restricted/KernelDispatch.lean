@@ -84,6 +84,7 @@ theorem rep_of {z s k x m} (b : Base_ z) (h : At_ z s k x m) :
     exact Option.some.inj e
   subst me
   refine ⟨{ a with pc := ip k, x := xval s.regs, mem := s.mem }, ⟨{
+    rest := fun q kq => k_ q ⟨kq.not_x, (kq.ne .PC (by decide)), (kq.ne .nextPC (by decide)), (kq.ne .minstret (by decide)), (kq.ne .minstret_increment (by decide))⟩ _ (r.1.rest q kq)
     mach := mh, x := fun _ => rfl, mem := rfl
     mscratch := k_ _ (by decide) _ r.1.mscratch
     mtvec := ?_
@@ -1579,7 +1580,8 @@ theorem after_trap {S : Type} {ad : Adapter (List UInt64) S} (ha : ∀ r y, ad.a
         (by decide)).trans tv
     refine ⟨{ a with pc := ip 31, x := xval s4.regs, mem := s4.mem, m := 0x0000000A00000000#64,
                      mtvec := at_panic },
-      ⟨{ mach := mh4, x := fun _ => rfl, mem := rfl
+      ⟨{ rest := fun q kq => k q ⟨kq.not_x, (kq.ne .PC (by decide)), (kq.ne .nextPC (by decide)), (kq.ne .minstret (by decide)), (kq.ne .minstret_increment (by decide)), (kq.ne .mtvec (by decide)), (kq.ne .mstatus (by decide))⟩ _ (r.1.rest q kq)
+         mach := mh4, x := fun _ => rfl, mem := rfl
          mscratch := k _ (by decide) _ r.1.mscratch
          mtvec := tv4
          medeleg := k _ (by decide) _ r.1.medeleg
