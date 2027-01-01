@@ -3,7 +3,7 @@
 # build.sh DIR: busybox as Alpine ships it (its version, patches and config), with the applets that a box cannot serve switched off: DIR/box/BUSYBOX for the sandbox, DIR/linux/busybox from the same source and config for this Linux.
 # Nothing of busybox or Alpine goes into the repository, and no compiled program.
 set -euo pipefail
-H=$(cd "$(dirname "$0")" && pwd); mkdir -p "$1"/{src,box,linux}; D=$(cd "$1" && pwd)
+H=$(cd "$(dirname "$0")" && pwd); mkdir -p "$1"/{src,box,linux,test}; D=$(cd "$1" && pwd)
 APORTS=ee525bf2651af0cd5b7307cad1b6629f5cb60ee5      # Alpine 3.25-stable
 V=1.38.0 SUM=ba3866f0a9ceabafe8c4d43afaf031bc5554742903b3d08e59a8592351dc09c6e091bb0cd2852b3ed1e79e841de871bac4dc48d9bb1cef9309c3f8495aba0d00      # sha512, the same in Alpine's APKBUILD
 [ -s "$D/libc/src/musl/lib/libc.a" ] || "$H/../libc/build.sh" "$D/libc" > "$D/libc.log" 2>&1
@@ -42,3 +42,16 @@ make -C obj-linux -j"$(nproc)" CC=musl-gcc CONFIG_EXTRA_CFLAGS="-idirafter $D/sr
 make -C obj-box -j"$(nproc)" CC="$H/../libc/leanbox-cc" LD=ld CONFIG_EXTRA_CFLAGS="-idirafter $D/src/kernel" applets/built-in.o >> obj-box.log 2>&1
 ld -r --whole-archive $(find obj-box -name lib.a -o -name built-in.o | grep -v '^obj-box/scripts/') -o obj-box/all.o
 "$H/../libc/leanbox-cc" -o "$D/box/busybox" obj-box/all.o
+# for the tests: the same objects, and in front of main a reader of words from a file (args.c)
+objcopy --redefine-sym main=bb_main obj-box/all.o obj-box/renamed.o
+"$H/../libc/leanbox-cc" -o "$D/test/busybox" obj-box/renamed.o "$H/args.c"
+# the One True AWK (its own licence, src/LICENSE; second edition), at a fixed commit: a second awk beside busybox's
+NAWK=72e9b56caddb4a6f8d1405315a5183c26b8650a4
+if [ ! -s "$D/src/nawk/.done" ]; then
+  rm -rf "$D/src/nawk"; git init -q "$D/src/nawk"; git -C "$D/src/nawk" fetch -q --depth 1 https://github.com/onetrueawk/awk "$NAWK"; git -C "$D/src/nawk" checkout -q FETCH_HEAD; touch "$D/src/nawk/.done"
+fi
+cd "$D/src/nawk"
+bison -d -o awkgram.tab.c awkgram.y; gcc -o maketab maketab.c; ./maketab awkgram.tab.h > proctab.c
+N=(awkgram.tab.c proctab.c b.c main.c parse.c tran.c lib.c run.c lex.c math.c)
+musl-gcc -O2 -o "$D/linux/nawk" "${N[@]}" -lm
+"$H/../libc/leanbox-cc" -Os -o "$D/box/nawk" "${N[@]}" -lm

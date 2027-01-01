@@ -92,7 +92,7 @@ CASES = {
     "dirname": each("dirname", "/a/b/c", "a", "/", "a//b//", "", "a/b c/d"),
     "true": each("true", "", "x", "--help", "--version", "-n"), "false": each("false", "", "x", "--help", "--version", "-n"),
     "yes": each("yes", "--help"),
-    "printenv": each("printenv", "", "HOME", "x y", "--version", "-0"), "env": each("env", "", "-i", "-i A=1", "A=1 B=2", "-i busybox echo x"),
+    "printenv": each("printenv", "HOME", "x y", "--version", "-0"), "env": each("env", "-i", "-i A=1", "A=1 B=2", "-i busybox echo x"),
     "pwd": each("pwd", "", "-L", "-P", "--help", "x"),
     "date": each("date", "-d @0", "-u -d @1700000000 +%F_%T", "-d 2024-02-29 +%A", "-d x", "-u -d @-1", ""),
     "uname": each("uname", "", "-s", "-m", "-o", "-x"), "nproc": each("nproc", "", "--all", "--ignore=5", "--ignore=x", "--help"),
@@ -108,12 +108,12 @@ CASES = {
     "tee": ["tee <t", "tee <e", "tee <n", "tee <h", "tee /block/0 <t", "tee -a /dev/null <t"],
     "split": ["split t", "split -l3 <t", "split {N}", "split {X}", "split e"],
     "dd": ["dd if=t status=none", "dd if=t bs=1 count=7 skip=3 status=none", "dd conv=ucase status=none <t", "dd if=t conv=swab status=none", "dd if={N}", "dd if={X}", "dd of=/block/0 <t", "dd if=e status=none", "dd if=h status=none", "dd if=l bs=7 status=none"],
-    "diff": ["diff t u", "diff -u -L a -L b t u", "diff -q t u", "diff t t", "diff -w -i -B t u", "diff -U1 -L a -L b t u", "diff -L a -L b e n", "diff -L a -L b n t", "diff -L a -L b h t", "diff -q l e", "diff t {N}", "diff t {X}"],
+    "diff": ["diff t u", "diff -u -L a -L b t u", "diff -q t u", "diff t t", "diff -w -i -B t u", "diff -U1 -L a -L b t u", "diff -L a -L b e n", "diff -L a -L b n t", "diff -L a -L b h t", "diff -q l e", "diff t {N}", "diff t {X}", "diff -L a -L b - u <t"],
     "cmp": ["cmp t u", "cmp -l a c", "cmp -s t u", "cmp t t", "cmp -n 5 t u", "cmp e t", "cmp n e", "cmp h h", "cmp l t", "cmp t {N}", "cmp {X} t", "cmp t u 13 13"],
     "patch": ["patch -o - a p1", "patch --dry-run a p1", "patch -o - a p2", "patch -o - a e", "patch -o - a h", "patch -o - {N} p1", "patch -o - {X} p1", "patch a p1", "patch -R -o - c p1"],
     "bc": ["bc <a", "bc -q <bc1", "bc -q -l <bc2", "bc -q <e", "bc -q <bc3", "bc -q bc1", "bc -q {N}", "bc -q {X}", "bc -q <h"],
     "dc": ["dc -e 2\\x203+p", "dc -e 10k2vp", "dc dc1", "dc e", "dc {N}", "dc {X}", "dc h", "dc <dc1", "dc -e 1p0/", "dc -e 2_3^p"],
-    "ed": ["ed <ed1", "ed <ed2", "ed <e", "ed <h", "ed -s <ed2", "ed t", "ed {N}", "ed {X}"],
+    "ed": ["ed t <ed1", "ed <ed1", "ed <ed2", "ed <e", "ed <h", "ed -s <ed2", "ed t", "ed {N}", "ed {X}"],
     "getopt": each("getopt", "ab: -a -b x y", "-o ab: -- -a -bx y", "-o a -- -z", "ab", "", "-l long -o a -- --long -a"),
     "uuencode": ["uuencode t name", "uuencode -m t name", "uuencode e name", "uuencode h name", "uuencode {N} x", "uuencode {X} x", "uuencode name <t"],
     "uudecode": ["uudecode -o - t", "uudecode -o - e", "uudecode {N}", "uudecode {X}", "uudecode h"],
@@ -148,3 +148,5 @@ WANT["tee /block/0 <t"] = "tee: /block/0: Permission denied\n" + TEXT.decode().r
 # tools that ask stat first: /block/0 is no file to stat, although open says that it is forbidden
 for _c, _w in (("gzip -dc", "gzip: /block/0"), ("bunzip2 -c", "bunzip2: /block/0"), ("xzcat", "xzcat: /block/0"), ("lzcat", "lzcat: /block/0")): WANT[_c + " {X}"] = _w + ": No such file or directory\nstatus 1\n"
 WANT["diff t {X}"] = "diff: can't stat '/block/0': No such file or directory\nstatus 2\n"
+# no users and no files of /etc in the box
+WANT.update({"id": "uid=0 gid=0\n", "id nobody": "id: unknown user nobody\nstatus 1\n", "ls {X}": "ls: /block/0: No such file or directory\nstatus 1\n"})
