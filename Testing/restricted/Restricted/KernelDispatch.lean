@@ -443,7 +443,8 @@ theorem print_ {v blocks u d0 z c x m} (h : Mid u d0 z c 71 x m) (fit : Fits ima
       simp [l]
     rw [lv, e]
     unfold byteAt; rw [e]; rfl
-  refine .step _ ⟨h.disk, fun at_ => ?_, fun _ => ?_⟩ fun t st => ?_
+  refine .step _ ⟨h.disk, fun at_ => ?_, fun _ => ?_,
+    not_back here.1 (by decide +kernel)⟩ fun t st => ?_
   · have : image.panic = image.putn := Option.some.inj (at_.1.symm.trans here.1)
     exact absurd this (by decide +kernel)
   · obtain ⟨t, p⟩ := put
@@ -582,7 +583,8 @@ theorem read_ {v blocks u d0 z c x m} (good : v.Good) (bl : blocks = u.blocks)
       rw [r]
       show Kernel.reg (retS s4 (ip 83) (some 1#64) s4.mem) 10 ≠ 0
       rw [a0]; decide
-  refine .step _ ⟨h.disk, fun at_ => ?_, fun _ => ?_⟩ fun t st => ?_
+  refine .step _ ⟨h.disk, fun at_ => ?_, fun _ => ?_,
+    not_back here.1 (by decide +kernel)⟩ fun t st => ?_
   · have : image.panic = image.blkIo := Option.some.inj (at_.1.symm.trans here.1)
     exact absurd this (by decide +kernel)
   · obtain ⟨t, p⟩ := gives
@@ -801,7 +803,8 @@ theorem write_ {v blocks u d0 z c x m} (good : v.Good) (bl : blocks = u.blocks)
     rw [a0]
     show (if r.2 then 0#64 else 1#64) = 0#64 ↔ r.2 = true
     cases r.2 <;> simp
-  refine .step _ ⟨h.disk, fun at_ => ?_, fun _ => ?_⟩ fun t st => ?_
+  refine .step _ ⟨h.disk, fun at_ => ?_, fun _ => ?_,
+    not_back here.1 (by decide +kernel)⟩ fun t st => ?_
   · have : image.panic = image.blkIo := Option.some.inj (at_.1.symm.trans here.1)
     exact absurd this (by decide +kernel)
   · obtain ⟨t, p⟩ := gives
@@ -1146,13 +1149,15 @@ theorem after_trap {v blocks u d0} (good : v.Good) (bl : blocks = u.blocks) (fit
   obtain ⟨a, r, cfg, mpp, kept⟩ := t.rep
   obtain ⟨p, hp, input, even⟩ := t.input
   have loaded : Code_ z.mem := t.loaded
-  have ours : ∀ k, 27 ≤ k → k < 33 → Ours k := fun k a b => by unfold Ours; omega
+  have ours : ∀ k, 28 ≤ k → k < 33 → Ours k := fun k a b => by unfold Ours; omega
   have h0 : At_ z z 27 (xval z.regs) z.mem :=
     ⟨t.here.1, t.own, fun _ => rfl, rfl, fun _ _ _ _ _ _ => rfl⟩
   have dk : ∀ b, ¬ may u.write b → ({ c with s := z } : Mc).disk b = d0 b := disk
-  refine go (c := { c with s := z }) h0 (ours 27 (by omega) (by omega)) dk
-    (i_auipc h0 loaded (by decide) 6#5 0#20 (W 27 dec_00000317) (ip 27) (by decide +kernel))
-    (fun s1 h1 => ?_)
+  obtain ⟨s1, st1, h1⟩ := i_auipc h0 loaded (by decide) 6#5 0#20 (W 27 dec_00000317) (ip 27)
+    (by decide +kernel)
+  have n27 : ip 27 ≠ image.blkInit ∧ ip 27 ≠ image.blkIo ∧ ip 27 ≠ image.putn ∧
+      ip 27 ≠ image.run ∧ ip 27 ≠ image.panic := by decide +kernel
+  refine adv_mark (x := { c with s := z }) h0.own h0.here st1 n27 (fun _ => t) dk ?_
   refine go h1 (ours 28 (by omega) (by omega)) dk
     (i_addi h1 loaded (by decide) 6#5 6#5 376#12 (W 28 dec_17830313) at_panic
       (by simp [Kernel.set]; decide +kernel)) (fun s2 h2 => ?_)

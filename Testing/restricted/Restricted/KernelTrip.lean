@@ -146,7 +146,10 @@ theorem via_until {v blocks u d0} {P : Mc → Prop} {n : Nat} {s s'' : St}
     have e0 : try_step 0 false s = .ok b t :=
       (try_step_any s priv hart inh icfg n' w').symm.trans e
     refine .step _ ⟨disk, no _ (by decide +kernel), fun _ => ⟨_, Step.cpu { x with s := s } t
-      ⟨n', w', b, e⟩ nd x.round (fun h => absurd h notrun) (fun _ => rfl)⟩⟩ fun y h => ?_
+      ⟨n', w', b, e⟩ nd x.round (fun h => absurd h notrun) (fun _ => rfl)⟩,
+      not_back pc (fun e => by
+        have b : (ip 27).toNat = 0x8000006c := by decide +kernel
+        rw [e, b] at where_; omega)⟩ fun y h => ?_
     cases h with
     | cpu s2 h2 _ round _ keeps =>
       obtain ⟨n2, w2, b2, e2⟩ := h2
@@ -184,19 +187,6 @@ theorem wordAt_word {m : Bytes} {a : Nat} {v : BitVec 64} (h : Word m a v) :
   simp only [g 7 (by decide), g 6 (by decide), g 5 (by decide), g 4 (by decide), g 3 (by decide),
     g 2 (by decide), g 1 (by decide), z]
   exact bytes8 v
-
-/-- what is known of the kernel's state when the box has given it back -/
-structure Trapped (u : Setup) (z : St) : Prop where
-  own : Own z
-  here : atM z (ip 27)
-  s0 : xval z.regs 8 = at_P
-  rep : ∃ a, Rep z a ∧ (∀ i < 64, a.cfg[i]! = 0#8) ∧
-    _get_Mstatus_MPP (a.m &&& 18446744073709551607#64) ≠ 2#2 ∧
-    a.m &&& keptMask = 0x0000000A00000000#64
-  loaded : Loaded z
-  input : ∃ p : List UInt64, p.length = 50 ∧ Holds z 0x80100000 (encode u p) ∧
-    (p.getD 0 0).toNat % 2 = 0
-  ram : Present z 0x80000000 0x82000000
 
 theorem encode_split (u : Setup) (p : List UInt64) : encode u p =
     words [u.start, u.length, u.blocks, u.read.length.toUInt64, u.write.length.toUInt64] ++
@@ -360,7 +350,8 @@ theorem user_again {v blocks u d0} {P : Mc → Prop} (keeps_ : ∀ c, InUser u d
   have no : ∀ d, ¬ atM c.s d := fun d at_ => by
     have := at_.2.symm.trans user
     cases this
-  refine ⟨⟨h.disk, no _, fun m => absurd (m.symm.trans user) (by simp)⟩, fun y st => ?_⟩
+  refine ⟨⟨h.disk, no _, fun m => absurd (m.symm.trans user) (by simp),
+    fun a => absurd a (no _)⟩, fun y st => ?_⟩
   cases st with
   | cpu s2 one _ round _ keeps =>
     rw [keeps (no _)]

@@ -236,16 +236,17 @@ end
 theorem ip_toNat (k : Nat) (h : k < 0x100000) : (ip k).toNat = 0x80000000 + 4 * k := by
   unfold ip; rw [BitVec.toNat_ofNat]; omega
 
-def Ours (k : Nat) : Prop := 16 < k ∧ k < 132 ∧ k ≠ 121
+def Ours (k : Nat) : Prop := 16 < k ∧ k < 132 ∧ k ≠ 121 ∧ k ≠ 27
 
 theorem ours_ne {k : Nat} (h : Ours k) : ip k ≠ image.blkInit ∧ ip k ≠ image.blkIo ∧
-    ip k ≠ image.putn ∧ ip k ≠ image.run ∧ ip k ≠ image.panic := by
+    ip k ≠ image.putn ∧ ip k ≠ image.run ∧ ip k ≠ image.panic ∧ ip k ≠ ip 27 := by
   have e := ip_toNat k (by unfold Ours at h; omega)
   have a : image.blkInit.toNat = 0x800017cc ∧ image.blkIo.toNat = 0x800018a8 ∧
       image.putn.toNat = 0x800017a0 ∧ image.run.toNat = 0x80000040 ∧
       image.panic.toNat = 0x800001e4 := by decide +kernel
   unfold Ours at h
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> intro c <;> rw [c] at e <;> omega
+  have t := ip_toNat 27 (by omega)
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> intro c <;> rw [c] at e <;> omega
 
 /-- one instruction of ours, then the rest -/
 theorem go {v blocks u d0} {P : Mc → Prop} {c : Mc} {z : St} {k k' x m x' m'}

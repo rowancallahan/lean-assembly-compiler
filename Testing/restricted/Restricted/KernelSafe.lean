@@ -43,7 +43,7 @@ theorem safety [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] : Safety
   changes_nothing v good u program x y fit nano b r :=
     (good_for_ever v good u program x y fit nano b r).1
   no_panic v good u program x y fit nano b r := (good_for_ever v good u program x y fit nano b r).2.1
-  not_stuck v good u program x y fit nano b r := (good_for_ever v good u program x y fit nano b r).2.2
+  not_stuck v good u program x y fit nano b r := (good_for_ever v good u program x y fit nano b r).2.2.1
   boot_meetable := boot_meetable
 
 end Restricted.Kernel

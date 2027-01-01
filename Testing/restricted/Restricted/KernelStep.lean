@@ -8,6 +8,7 @@ open LeanRV64D LeanRV64D.Functions Sail Sail.ConcurrencyInterfaceV1
 set_option maxRecDepth 1000000
 
 namespace Restricted.Kernel
+open Box
 open Proven (xval xset xregs)
 
 theorem xpresent_xset {m : Proven.Regs} {rd : Fin 32} {v} (h : Proven.xpresent m) :
@@ -362,5 +363,23 @@ theorem code_at {s : St} (own : Own s) (loaded : ∀ c ∈ image.code, s.mem[c.1
       b3 := by rw [e]; exact byte 3 (by decide)
       pmp := own.free _ _ _ (by decide)
       long := long }
+
+def Loaded (s : St) : Prop := ∀ c ∈ image.code, s.mem[c.1]? = some c.2
+
+/-- the address of the `k`-th instruction word -/
+def ip (k : Nat) : BitVec 64 := BitVec.ofNat 64 (0x80000000 + 4 * k)
+
+/-- what is known of the kernel's state when the box has given it back -/
+structure Trapped (u : Setup) (z : St) : Prop where
+  own : Own z
+  here : atM z (ip 27)
+  s0 : xval z.regs 8 = at_P
+  rep : ∃ a, Rep z a ∧ (∀ i < 64, a.cfg[i]! = 0#8) ∧
+    _get_Mstatus_MPP (a.m &&& 18446744073709551607#64) ≠ 2#2 ∧
+    a.m &&& keptMask = 0x0000000A00000000#64
+  loaded : Loaded z
+  input : ∃ p : List UInt64, p.length = 50 ∧ Holds z 0x80100000 (encode u p) ∧
+    (p.getD 0 0).toNat % 2 = 0
+  ram : Present z 0x80000000 0x82000000
 
 end Restricted.Kernel

@@ -59,7 +59,14 @@ theorem only_next {I v blocks} {x y : Mc} {t : St} {b : Bool} (own : Own x.s)
 /-- what is to hold at every reachable moment (`Safety` without the start) -/
 def Good (I : Image) (v : Driver) (blocks : UInt64) (u : Setup) (d0 : Disk) (c : Mc) : Prop :=
   (∀ b, ¬ may u.write b → c.disk b = d0 b) ∧ ¬ atM c.s I.panic ∧
-    (c.s.regs.get? .cur_privilege = some .Machine → ∃ z, Step I v blocks c z)
+    (c.s.regs.get? .cur_privilege = some .Machine → ∃ z, Step I v blocks c z) ∧
+    /- whenever the box has just given the processor back -/
+    (atM c.s (ip 27) → Trapped u c.s)
+
+/-- nothing is to be shown of `Trapped` at another address -/
+theorem not_back {u : Setup} {s : St} {p : BitVec 64} (here : s.regs.get? .PC = some p)
+    (ne : p ≠ ip 27) : atM s (ip 27) → Trapped u s := fun a =>
+  absurd (Option.some.inj (here.symm.trans a.1)) ne
 
 /-- every path from `x` is safe, until one where `P` holds (there `P` has to give it) -/
 inductive Until (I : Image) (v : Driver) (blocks : UInt64) (Safe P : Mc → Prop) : Mc → Prop where

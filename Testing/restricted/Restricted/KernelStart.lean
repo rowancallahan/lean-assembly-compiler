@@ -10,11 +10,6 @@ namespace Restricted.Kernel
 open Proven (xval xset)
 open Box
 
-def Loaded (s : St) : Prop := ∀ c ∈ image.code, s.mem[c.1]? = some c.2
-
-/-- the address of the `k`-th instruction word -/
-def ip (k : Nat) : BitVec 64 := BitVec.ofNat 64 (0x80000000 + 4 * k)
-
 theorem atk {s : St} (own : Own s) (loaded : Loaded s) (k : Nat) (here : s.regs.get? .PC = some (ip k))
     (w : BitVec 32) (hw : kernelText[k]? = some w) (i : instruction)
     (decode : ∀ u m, Mach u m → ext_decode w u = .ok i u) (plain : is_lpad_instruction i = false)
@@ -25,10 +20,11 @@ theorem atk {s : St} (own : Own s) (loaded : Loaded s) (k : Nat) (here : s.regs.
   exact ⟨here, c, fun m u h => decode u m h, plain⟩
 
 /-- one instruction of ours, then the rest -/
-theorem adv {v blocks u d0} {P : Mc → Prop} {x : Mc} {t : St} {p : BitVec 64} {b : Bool}
+theorem adv_mark {v blocks u d0} {P : Mc → Prop} {x : Mc} {t : St} {p : BitVec 64} {b : Bool}
     (own : Own x.s) (here : x.s.regs.get? .PC = some p)
     (st : try_step 0 false x.s = .ok b t)
     (ne : p ≠ image.blkInit ∧ p ≠ image.blkIo ∧ p ≠ image.putn ∧ p ≠ image.run ∧ p ≠ image.panic)
+    (mark : atM x.s (ip 27) → Trapped u x.s)
     (disk : ∀ n, ¬ may u.write n → x.disk n = d0 n)
     (k : Until image v blocks (Good image v blocks u d0) P { x with s := t }) :
     Until image v blocks (Good image v blocks u d0) P x := by
@@ -42,11 +38,23 @@ theorem adv {v blocks u d0} {P : Mc → Prop} {x : Mc} {t : St} {p : BitVec 64} 
     · exact no _ ne.2.1
     · exact no _ ne.2.2.1
   refine .step x ⟨disk, no _ ne.2.2.2.2, fun _ => ⟨_, Step.cpu x t ⟨0, false, b, st⟩ nd x.round
-    (fun h => absurd h (no _ ne.2.2.2.1)) (fun _ => rfl)⟩⟩ fun y h => ?_
+    (fun h => absurd h (no _ ne.2.2.2.1)) (fun _ => rfl)⟩, mark⟩ fun y h => ?_
   obtain ⟨round, e, _, keeps⟩ := only_next own st nd h
   rw [keeps (no _ ne.2.2.2.1)] at e
   subst e
   exact k
+
+/-- one instruction of ours, then the rest -/
+theorem adv {v blocks u d0} {P : Mc → Prop} {x : Mc} {t : St} {p : BitVec 64} {b : Bool}
+    (own : Own x.s) (here : x.s.regs.get? .PC = some p)
+    (st : try_step 0 false x.s = .ok b t)
+    (ne : p ≠ image.blkInit ∧ p ≠ image.blkIo ∧ p ≠ image.putn ∧ p ≠ image.run ∧ p ≠ image.panic ∧
+      p ≠ ip 27)
+    (disk : ∀ n, ¬ may u.write n → x.disk n = d0 n)
+    (k : Until image v blocks (Good image v blocks u d0) P { x with s := t }) :
+    Until image v blocks (Good image v blocks u d0) P x :=
+  adv_mark own here st ⟨ne.1, ne.2.1, ne.2.2.1, ne.2.2.2.1, ne.2.2.2.2.1⟩
+    (not_back here ne.2.2.2.2.2) disk k
 
 theorem pc_plus (k : Nat) (h : k < 0x100000) : BitVec.addInt (ip k) 4 = ip (k + 1) := by
   apply BitVec.eq_of_toNat_eq
@@ -380,7 +388,8 @@ theorem start_run {v : Driver} {blocks : UInt64} {u program} {x : Mc} (b : Boot 
   have nat_ : ∀ d, d ≠ image.blkInit → ¬ atM c.s d := fun d ne h =>
     ne (Option.some.inj (h.1.symm.trans at_.here.1))
   have s0 : Good image v blocks u x.disk c := by
-    refine ⟨fun n _ => by rw [dk], nat_ _ (by decide +kernel), fun _ => ?_⟩
+    refine ⟨fun n _ => by rw [dk], nat_ _ (by decide +kernel), fun _ => ?_,
+      not_back at_.here.1 (by decide +kernel)⟩
     exact ⟨_, Step.init c _ at_.here (init_can blocks c at_.own)⟩
   refine .step c s0 fun y h => ?_
   cases h with

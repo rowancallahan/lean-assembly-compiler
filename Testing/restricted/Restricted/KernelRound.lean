@@ -222,7 +222,7 @@ theorem adv_run {v blocks u d0} {P : Mc → Prop} {x : Mc} {t : St} {b : Bool} (
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hd
     rcases hd with rfl | rfl | rfl <;> exact no _ (by decide +kernel)
   refine .step x ⟨disk, no _ (by decide +kernel), fun _ => ⟨_, Step.cpu x t ⟨0, false, b, st⟩ nd
-    (x.round + 1) (fun _ => rfl) (fun h => absurd at_ h)⟩⟩ fun y h => ?_
+    (x.round + 1) (fun _ => rfl) (fun h => absurd at_ h)⟩, not_back here (by decide +kernel)⟩ fun y h => ?_
   obtain ⟨round, e, counts, _⟩ := only_next own st nd h
   rw [counts at_] at e
   subst e

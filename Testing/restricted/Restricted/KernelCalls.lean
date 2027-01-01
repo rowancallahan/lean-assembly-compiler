@@ -109,7 +109,11 @@ theorem nano_until {v blocks u d0} {P : Mc → Prop} {x : Mc} {s s' : St} {k : N
       have notrun := no image.run (by decide +kernel)
       have one : StepTo t t' := ⟨0, false, false, step 0 false⟩
       refine .step _ ⟨disk, no _ (by decide +kernel), fun _ => ⟨_, Step.cpu { x with s := t } t'
-        one nd x.round (fun h => absurd h notrun) (fun _ => rfl)⟩⟩ fun y h => ?_
+        one nd x.round (fun h => absurd h notrun) (fun _ => rfl)⟩,
+        not_back here (fun e => by
+          have d : image.decide.toNat = 0x80000210 := by decide +kernel
+          have b : (ip 27).toNat = 0x8000006c := by decide +kernel
+          rw [e, b, d] at lo; omega)⟩ fun y h => ?_
       cases h with
       | cpu s2 h2 _ round _ keeps =>
         obtain ⟨n2, w2, b2, e2⟩ := h2
@@ -201,9 +205,9 @@ theorem spin_again {v blocks u d0} (c : Mc) (h : Spin u d0 c) :
   have notrun : ¬ atM c.s image.run := fun at_ =>
     ne.2.2.2.1 (Option.some.inj (h1.here.symm.trans at_.1))
   have nopanic : ¬ atM c.s image.panic := fun at_ =>
-    ne.2.2.2.2 (Option.some.inj (h1.here.symm.trans at_.1))
+    ne.2.2.2.2.1 (Option.some.inj (h1.here.symm.trans at_.1))
   refine ⟨⟨h.disk, nopanic, fun _ => ⟨_, Step.cpu c t ⟨0, false, false, st⟩ nd c.round
-    (fun h => absurd h notrun) (fun _ => rfl)⟩⟩, fun y hy => ?_⟩
+    (fun h => absurd h notrun) (fun _ => rfl)⟩, not_back h1.here ne.2.2.2.2.2⟩, fun y hy => ?_⟩
   obtain ⟨round, e, _, keeps⟩ := only_next h1.own st nd hy
   rw [keeps notrun] at e
   subst e
