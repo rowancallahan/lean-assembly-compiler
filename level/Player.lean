@@ -96,6 +96,7 @@ theorem plays_believed {src : Nat → List UInt8} {comp : Nat → CompiledA} (s0
           | give _ _ _ z' => exact no 0 (by decide) z'
           | wait z' => exact no 2 (by decide) z'
           | stroke z' => exact no 11 (by decide) z'
+          | stall z' => exact no 4 (by decide) z'
           | say z' => exact no 9 (by decide) z'
           | colour z' => exact no 10 (by decide) z'
           | flush n l h1 h2 _ => exact absurd ⟨(n, l), h1, h2⟩ ns

@@ -109,7 +109,7 @@ noncomputable local instance : Progs := six
 def out (x : List UInt8) : List UInt8 := Sys.m x
 /-- where the base has its numbers (`Home`, `At`), and what stands there -/
 noncomputable def base0 : List (Nat × UInt64) := [(Code.V, UInt64.ofNat Code.REC), (Code.V + 216, UInt64.ofNat (Code.REC + (out x).length)), (Code.V + 16, firm.add), (Code.V + 32, firm.gate), (Code.V + 48, firm.copy), (Code.V + 4248, firm.handle), (Code.V + 112, firm.boss), (Code.V + 72, firm.keys), (Code.V + 56, firm.stroke),
-  (Code.V + 4192, firm.wait), (Code.V + 88, firm.text), (Code.V + 80, firm.say), (Code.V + 120, firm.colour), (Code.V + 136, UInt64.ofNat 2),
+  (Code.V + 4192, firm.wait), (Code.V + 4344, firm.stall), (Code.V + 88, firm.text), (Code.V + 80, firm.say), (Code.V + 120, firm.colour), (Code.V + 136, UInt64.ofNat 2),
   (Code.DEV + 64 * 0, firm.this 0), (Code.DEV + 64 * 0 + 8, firm.id 0), (Code.DEV + 64 * 0 + 16, firm.read 0), (Code.DEV + 64 * 0 + 24, firm.write 0), (Code.DEV + 64 * 0 + 40, firm.about 0),
   (Code.DEV + 64 * 1, firm.this 1), (Code.DEV + 64 * 1 + 8, firm.id 1), (Code.DEV + 64 * 1 + 16, firm.read 1), (Code.DEV + 64 * 1 + 24, firm.write 1), (Code.DEV + 64 * 1 + 40, firm.about 1),
   (Code.TABLE + 8 * 0, UInt64.ofNat (spot 0)), (Code.TABLE + 8 * 1, UInt64.ofNat (spot 1)), (Code.TABLE + 8 * 2, UInt64.ofNat (spot 2)), (Code.TABLE + 8 * 3, UInt64.ofNat (spot 3)), (Code.TABLE + 8 * 4, UInt64.ofNat (spot 4)), (Code.TABLE + 8 * 5, UInt64.ofNat (spot 5))]
@@ -182,7 +182,7 @@ theorem pressed_met (s0 : X86KState) (made : ∀ k < 6, compileNanoX86 (SrcC.mk 
       · rw [if_neg o]; exact ⟨fun h => (by cases h), fun h => absurd h o⟩
   refine ⟨A.programs, A.away, A.box, ?_, ?_, rfl⟩
   · have n := fun {a : Nat} {v : UInt64} (h : (a, v) ∈ base0 x) => pressed_number comp M x s0 h
-    refine ⟨R, (List.nil_append _).symm, rfl, ?_, ⟨n (by simp [base0]), n (by simp [base0]), Nat.le_refl _, by have := out_len x; omega, pressed_records comp M x s0, fun k hk => ?_⟩, ⟨n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (v := UInt64.ofNat 2) (by simp [base0]), by decide, fun i hi => ?_⟩, rfl, fun e => absurd e f8, fun _ => by show (Sys.n8 M (Sys.CEL + 72) < _) ∧ _; rw [f9]; exact ⟨by decide +kernel, by unfold Firm.whole; decide +kernel⟩⟩
+    refine ⟨R, (List.nil_append _).symm, rfl, ?_, ⟨n (by simp [base0]), n (by simp [base0]), Nat.le_refl _, by have := out_len x; omega, pressed_records comp M x s0, fun k hk => ?_⟩, ⟨n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (v := UInt64.ofNat 2) (by simp [base0]), by decide, fun i hi => ?_⟩, rfl, fun e => absurd e f8, fun _ => by show (Sys.n8 M (Sys.CEL + 72) < _) ∧ _; rw [f9]; exact ⟨by decide +kernel, by unfold Firm.whole; decide +kernel⟩⟩
     · rw [show view (cpuOf (F := firm) (pressedOf comp M x s0)).mem = M from pressed_view comp M x out0 s0]; exact .nil _
     · have : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 := by omega
       rcases this with rfl | rfl | rfl | rfl | rfl | rfl

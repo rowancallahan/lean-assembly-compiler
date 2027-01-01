@@ -26,8 +26,8 @@ inductive Comes [Z : Hist] (L : Prop) (D : Nat) (s t : Sys.State) (o0 : List UIn
   | turn (y o : List UInt8) (l : List Files.Order) : l' = behind Code.loop → Sys.Round t ⟨view c'.mem, d', y⟩ → Sys.m t.next = o0 ++ o → Sys.Heeds Z.sick D o u ⟨view c'.mem, d', y⟩ l → Turn s ⟨view c'.mem, d', y⟩ d' c' → Comes L D s t o0 u d' l' c'
   /-- .. or the machine has stopped in the middle of it -/
   | stop (m : Sys.Mem) (x : List UInt8) : Over l' c' → Why L D c'.mem → Sys.Part t ⟨m, d', x⟩ → Comes L D s t o0 u d' l' c'
-theorem Hist.le_refl (Z : Hist) : Z.le Z := ⟨id, fun _ => id, fun _ => id⟩
-theorem Hist.le.trans {Z Z' Z2 : Hist} (a : Z.le Z') (b : Z'.le Z2) : Z.le Z2 := ⟨fun h => b.1 (a.1 h), fun i h => b.2.1 i (a.2.1 i h), fun k h => b.2.2 k (a.2.2 k h)⟩
+theorem Hist.le_refl (Z : Hist) : Z.le Z := ⟨id, fun _ => id, fun _ => id, fun _ => id⟩
+theorem Hist.le.trans {Z Z' Z2 : Hist} (a : Z.le Z') (b : Z'.le Z2) : Z.le Z2 := ⟨fun h => b.1 (a.1 h), fun i h => b.2.1 i (a.2.1 i h), fun k h => b.2.2.1 k (a.2.2.1 k h), fun k h => b.2.2.2 k (a.2.2.2 k h)⟩
 /-- first `T`, and from there on `T'` -/
 theorem Flow.bind [S : Scope] {T T' : [Hist] → Disks → List Ins → Cpu → Prop} [Z : Hist] {d : Disks} {l : List Ins} {c : Cpu} (h : Flow T d l c) : (∀ (Z' : Hist), Z.le Z' → ∀ (d : Disks) (l : List Ins) (c : Cpu), T d l c → Flow T' d l c) → Flow T' d l c := by
   induction h with

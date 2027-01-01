@@ -205,7 +205,7 @@ theorem machine_some (some_state : X86KState) (D : Nat → Nat → List UInt8) (
 def own [F : Sand.Firm] (z k : Nat) : Nat :=
   if 16384 ≤ k then (if (k - 16384) % 8 = 0 then F.this ((k - 16384) / 8) else if (k - 16384) % 8 = 1 then F.id ((k - 16384) / 8) else if (k - 16384) % 8 = 2 then F.read ((k - 16384) / 8) else if (k - 16384) % 8 = 3 then F.write ((k - 16384) / 8) else if (k - 16384) % 8 = 5 then F.about ((k - 16384) / 8) else (0 : UInt64)).toNat else
   if k = 0 then Sand.Code.REC else if k = 27 then Sand.Code.REC + z else
-  (if k = 2 then F.add else if k = 4 then F.gate else if k = 6 then F.copy else if k = 7 then F.stroke else if k = 9 then F.keys else if k = 10 then F.say else if k = 11 then F.text else if k = 14 then F.boss else if k = 15 then F.colour else if k = 17 then UInt64.ofNat F.disks else if k = 524 then F.wait else if k = 531 then F.handle else (0 : UInt64)).toNat
+  (if k = 2 then F.add else if k = 4 then F.gate else if k = 6 then F.copy else if k = 7 then F.stroke else if k = 9 then F.keys else if k = 10 then F.say else if k = 11 then F.text else if k = 14 then F.boss else if k = 15 then F.colour else if k = 17 then UInt64.ofNat F.disks else if k = 524 then F.wait else if k = 543 then F.stall else if k = 531 then F.handle else (0 : UInt64)).toNat
 /-- **the memory of the base around any memory `m` of `sys`**, with the records `r` -/
 def around [P : Sand.Progs] [F : Sand.Firm] (m : Sys.Mem) (r : List UInt8) : Nat → UInt8 := fun a =>
   if Sand.Code.W ≤ a then m (a - Sand.Code.W) else if Sand.Code.V ≤ a then byteOf (own r.length) (a - Sand.Code.V) else if Sand.Code.REC ≤ a then r.getD (a - Sand.Code.REC) 0 else if Sand.Code.TABLE ≤ a then byteOf (fun k => (P.at' k).toNat) (a - Sand.Code.TABLE) else 0
@@ -270,7 +270,7 @@ theorem around_ptr (short : r.length ≤ 2097152) : (Asm.ld8 (around m r) Sand.C
   rw [Nat.add_zero] at h0; exact ⟨h0, h27⟩
 theorem around_home (few : F.disks ≤ 600) (short : r.length ≤ 2097152) : Sand.Home (around m r) := by
   have o := fun k n x h => word_at (m := m) short k n x h
-  exact ⟨o 2 _ _ rfl (by decide) rfl, o 4 _ _ rfl (by decide) rfl, o 6 _ _ rfl (by decide) rfl, o 531 _ _ rfl (by decide) rfl, o 14 _ _ rfl (by decide) rfl, o 9 _ _ rfl (by decide) rfl, o 7 _ _ rfl (by decide) rfl, o 524 _ _ rfl (by decide) rfl, o 11 _ _ rfl (by decide) rfl,
+  exact ⟨o 2 _ _ rfl (by decide) rfl, o 4 _ _ rfl (by decide) rfl, o 6 _ _ rfl (by decide) rfl, o 531 _ _ rfl (by decide) rfl, o 14 _ _ rfl (by decide) rfl, o 9 _ _ rfl (by decide) rfl, o 7 _ _ rfl (by decide) rfl, o 524 _ _ rfl (by decide) rfl, o 543 _ _ rfl (by decide) rfl, o 11 _ _ rfl (by decide) rfl,
     o 10 _ _ rfl (by decide) rfl, o 15 _ _ rfl (by decide) rfl, o 17 _ _ rfl (by decide) rfl, few, fun i hi => have h := Nat.lt_of_lt_of_le hi few
     ⟨word_disk short i 0 _ _ (Nat.add_zero _).symm h (by decide) rfl, word_disk short i 1 _ _ rfl h (by decide) rfl, word_disk short i 2 _ _ rfl h (by decide) rfl, word_disk short i 3 _ _ rfl h (by decide) rfl, word_disk short i 5 _ _ rfl h (by decide) rfl⟩⟩
 /-- for every state of `sys` with a round of at most 2 MiB there is a base at the head of its loop -/
@@ -279,7 +279,7 @@ theorem fits_some (few : F.disks ≤ 600) (b : Sys.State) (short : (Sys.m b.next
 end
 /-- for each way in which the processor takes its instructions there is a firmware, with any number of disks, all whole, with an around.S that does what `Means` says -/
 theorem means_some (fetch : Box.X64.Fetch) (n : Nat) : ∃ (F : Sand.Firm), Box.X64.Means F fetch ∧ F.disks = n ∧ (∀ (i : Nat), F.whole i) := by
-  refine ⟨⟨0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, by decide, fun a _ m m9 => ∃ (j : Nat), (a = Sys.PRC j) ∧ ∃ (c : Nat → Box.X64.Choice) (n : Nat) (p q : Box.X64.Sys), ∀ (D : Nat → Nat → List UInt8) (x : List UInt8), Box.X64.Crossed j fetch c n p q ⟨m, D, x⟩ ⟨m9, D, x⟩, n, fun _ => 0, fun _ => 0, fun _ => 0, fun _ => 0, fun _ => 0⟩, fun j _ m m9 h => ?_, rfl, fun _ => by show ((0 : UInt64) <<< 8) >>> 56 = 0; decide +kernel⟩
+  refine ⟨⟨0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, by decide, fun a _ m m9 => ∃ (j : Nat), (a = Sys.PRC j) ∧ ∃ (c : Nat → Box.X64.Choice) (n : Nat) (p q : Box.X64.Sys), ∀ (D : Nat → Nat → List UInt8) (x : List UInt8), Box.X64.Crossed j fetch c n p q ⟨m, D, x⟩ ⟨m9, D, x⟩, n, fun _ => 0, fun _ => 0, fun _ => 0, fun _ => 0, fun _ => 0⟩, fun j _ m m9 h => ?_, rfl, fun _ => by show ((0 : UInt64) <<< 8) >>> 56 = 0; decide +kernel⟩
   obtain ⟨i, e, h⟩ := h; obtain rfl := ctx_one e; exact h
 /-- **There is a machine that meets all that `machine_files` assumes, all of it together**, for each disk with blocks of 512 bytes, each partition and typed line, and each firmware with at most 600 disks (`F`) and programs of nano (`P`), where only `Means` is asked of `F` (`means_some`): the clock has interrupted the process before its first instruction, `sys` has not run yet since then, and the base stands at the head of its loop. If nano's compiler takes the text of `change` and what it gives is not longer than 1 MiB -/
 theorem whole_some (some_state : X86KState) (D : Nat → Nat → List UInt8) (full : ∀ (b : Nat), (D 0 b).length = 512) (p : Sandbox.Space) (small' : p.first + p.count ≤ 2 ^ 64) (first : p.first < 2 ^ 64) (range : p.count < 2 ^ 32)

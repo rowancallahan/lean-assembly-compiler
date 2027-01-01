@@ -117,7 +117,7 @@ theorem went [S : Sand.Scope] {d : Sand.Disks} {c : Asm.Cpu} {r : List UInt8} {p
     · exact .inr ⟨u, H.own O', .inr ⟨o3 q3 a0, _, A', plainly (g d x) (by omega) (by omega)⟩⟩
   rcases Classical.em (k = 4 ∨ k = 15 ∨ k = 6) with q4 | q4
   · exact (Sand.does_disk A H (by rw [hk]; exact q4) may put).flows fun d' l c' u => asked (by omega) d' l c' u
-  rcases Classical.em (k = 5 ∨ k = 12 ∨ k = 8 ∨ k = 10) with q5 | q5
+  rcases Classical.em (k = 5 ∨ k = 12 ∨ k = 8 ∨ k = 10 ∨ k = 18) with q5 | q5
   · exact (Sand.does_keys A H (by rw [hk]; exact q5)).flows fun d' l c' u => asked (by omega) d' l c' u.1
   rcases Classical.em (k = 14) with q14 | q14
   · exact (Sand.does_flush A H (hk.trans q14)).flows fun d' l c' u => asked (by omega) d' l c' u

@@ -9,7 +9,7 @@ open Asm Base
 open _root_.Code (Ins)
 variable [P : Progs] [F : Firm]
 /-- **`sys` itself asks for something that the base does not do**: among the records of its round there is one that is no order (`sys` ends the machine with such a one, number 7), or one for a disk that is not there or is a partition, or for a place outside of its memory. This is a matter of `t` and of the list of disks alone -/
-def Refuses (t : Sys.State) : Prop := ∃ (o r : List UInt8), (Sys.m t.next = o ++ r) ∧ (o.length % 16 = 0) ∧ (r ≠ []) ∧ ((Odd r) ∨ (Ill (Z := ⟨False, fun _ => False, fun _ => False⟩) r) ∨ (∀ q ∈ Code.kinds, q.1 ≠ nat4 r 12))
+def Refuses (t : Sys.State) : Prop := ∃ (o r : List UInt8), (Sys.m t.next = o ++ r) ∧ (o.length % 16 = 0) ∧ (r ≠ []) ∧ ((Odd r) ∨ (Ill (Z := ⟨False, fun _ => False, fun _ => False, fun _ => False⟩) r) ∨ (∀ q ∈ Code.kinds, q.1 ≠ nat4 r 12))
 /-- in the round `t`, behind the records `o`, comes the one that runs program `k` on `n` bytes, and the memory is `m` then -/
 def Calls3 (t : Sys.State) (k n : Nat) (m : Sys.Mem) : Prop := ∃ (o r : List UInt8) (D : Disks), (Sys.m t.next = o ++ r) ∧ (o.length % 16 = 0) ∧ (nat4 r 12 = 3) ∧ (nat4 r 0 = k) ∧ (nat4 r 4 = n) ∧ (Sys.Exec o t ⟨m, D, t.next⟩)
 /-- why the machine has stopped in the round `t`; `m`: its memory then. The third: its last order was to run program `k` on `n` bytes, and the program gave up; or it gave nothing, which only the two that check the tables at the start can do -/
@@ -17,7 +17,7 @@ def Because [Z : Hist] (t : Sys.State) (m : Mem) : Prop := (Z.sick) ∨ (∃ (i 
 variable {s t : Sys.State} {d : Disks} {c : Cpu} {o r : List UInt8} {p : Nat}
 theorem because [Z : Hist] {m' : Mem} (b : Sys.Start s) (h : Head s d c t o r p) (ne : r ≠ []) (e : Ends r c.mem m') : Because t m' := by
   have l16 : 16 ≤ r.length := by have := h.even'; have := List.length_pos_iff.2 ne; omega
-  have no : (Odd r) ∨ (Ill (Z := ⟨False, fun _ => False, fun _ => False⟩) r) ∨ (∀ q ∈ Code.kinds, q.1 ≠ nat4 r 12) → Because t m' := fun q => .inr (.inr (.inr ⟨o, r, h.whole, h.even, ne, q⟩))
+  have no : (Odd r) ∨ (Ill (Z := ⟨False, fun _ => False, fun _ => False, fun _ => False⟩) r) ∨ (∀ q ∈ Code.kinds, q.1 ≠ nat4 r 12) → Because t m' := fun q => .inr (.inr (.inr ⟨o, r, h.whole, h.even, ne, q⟩))
   rcases e with e | ⟨⟨k3, e⟩, v, u⟩ | e | e | e
   · exact no (.inl e)
   · by_cases q : Odd r
@@ -58,7 +58,7 @@ theorem goes_more (b : Sys.Start s) (h : Head s d c t o r p) (l16 : 16 ≤ r.len
 theorem hears_on {Z Z' : Hist} (le : Z.le Z') {u : Sys.State} {m' : Mem} {d' : Disks} {y : List UInt8} (l16 : 16 ≤ r.length) (K : Sys.Hears Z.press o u ⟨view c.mem, d, t.next⟩) (T : Tells (Z := Z') r c.mem d d' m') (g : Sys.Obey (nat4 r 12) (nat4 r 0) (nat4 r 4) (nat4 r 8) ⟨view c.mem, d, t.next⟩ ⟨view m', d', y⟩) :
     Sys.Hears Z'.press (o ++ r.take 16) u ⟨view m', d', y⟩ := by
   have f3 := field_nat r 3 (by decide); have f0 := field_nat r 0 (by decide); have f1 := field_nat r 1 (by decide); have f2 := field_nat r 2 (by decide)
-  exact .snoc (K.later le.2.2) (by rw [List.length_take]; omega) (by rw [f0, f1, f2, f3]; exact g) fun e => T.2.2.2.2 (by rw [f3] at e; exact e)
+  exact .snoc (K.later le.2.2.1) (by rw [List.length_take]; omega) (by rw [f0, f1, f2, f3]; exact g) fun e => T.2.2.2.2.1 (by rw [f3] at e; exact e)
 /-- the piece of the run that is looked at leaves nothing out: every block may be asked for, and around.S may be called as `sys` calls it in the run from `s` on -/
 def Opened [S : Scope] (s : Sys.State) : Prop := (∀ (e q : Nat), S.may e q) ∧ (∀ (e q : Nat), S.put e q) ∧
   (∀ {d : Disks} {c : Cpu} {t : Sys.State} {o r : List UInt8} {p j : Nat}, Head s d c t o r p → j < 4 → nat4 r 12 = 9 → Sys.Right (view c.mem) j → S.ring (Sys.PRC j) (Sys.TAB j) (view c.mem))
@@ -89,7 +89,7 @@ theorem round_first [S : Scope] (op : Opened (F := F) s) (b : Sys.Start s) (box 
   refine (tread b box H (fun _ => op.1 _ _) (fun _ => op.2.1 _ _) fun j hj k9 Rt => op.2.2 H hj k9 Rt).mono ?_
   rintro Z' d' l' c' (⟨u, rfl, e⟩ | ⟨rfl, l16, T, ⟨n3, H', g⟩ | ⟨z, y, g, R, H'⟩⟩)
   · exact .inr ⟨u, because b H ne e⟩
-  · exact .inl ⟨rfl, _, _, goes_more b H l16 n3 g, H', hears_on (Z := ⟨False, fun _ => False, fun _ => False⟩) ⟨False.elim, fun _ => False.elim, fun _ => False.elim⟩ l16 K T g⟩
+  · exact .inl ⟨rfl, _, _, goes_more b H l16 n3 g, H', hears_on (Z := ⟨False, fun _ => False, fun _ => False, fun _ => False⟩) ⟨False.elim, fun _ => False.elim, fun _ => False.elim, fun _ => False.elim⟩ l16 K T g⟩
   · exfalso; have lr := List.drop_eq_nil_iff.1 z
     rcases big with l | ⟨q, l⟩
     · omega

@@ -48,6 +48,7 @@ def ata := 21
 def scsi := 22
 def usb := 23
 def look := 16      -- a key has been read, or not
+def nap := 26
 /-- call the gate; `l`: a new label -/
 def gate (l : Nat) : List Ins := [.adr 15 l, .ld 14 11 32, .jr 14, .lab l] ++ vars
 /-- register `d` gets the real address of `a` -/
@@ -138,7 +139,7 @@ def flushes : List Ins := List.flatten [
 /-- zeros, 32 bytes at a time, from rbx up to rdx, and up to 24 bytes behind it; rax is 0 -/
 def fill (l : Nat) : List Ins := [.lab l, .st 3 0 0, .st 3 8 0, .st 3 16 0, .st 3 24 0, .lea 3 3 32, .cmp 3 2, .jcc below l]
 def zeros (l a b : Nat) : List Ins := [.num 3 a, .num 2 b] ++ fill l
-def kinds : List (Nat × Nat) := [(1, copy), (2, poke), (3, run), (4, load), (5, key), (6, store), (8, print), (9, enter), (10, forward), (11, zero), (12, poll), (13, boss), (14, flush), (15, load), (16, wipe)]
+def kinds : List (Nat × Nat) := [(1, copy), (2, poke), (3, run), (4, load), (5, key), (6, store), (8, print), (9, enter), (10, forward), (11, zero), (12, poll), (13, boss), (14, flush), (15, load), (16, wipe), (18, nap)]
 def base : List Ins := List.flatten [
   -- the next record: r8 a, rcx b, rdx c, r9 k, rbx behind it
   [.lab loop], vars, [.ld 3 11 0, .lea 9 3 16, .ld 0 11 216, .cmp 0 9, .jcc below stop, .ld 8 3 0, .mov 1 8], low 8, [.shr 1 32, .ld 2 3 8, .mov 9 2], low 2, [.shr 9 32, .lea 3 3 16, .st 11 0 3],
@@ -161,6 +162,8 @@ def base : List Ins := List.flatten [
   -- 5: wait for a key; 12: look for one. 0 if there is none
   [.lab key], real 2 (V + 64), real 8 (V + 96), [.num 1 1, .ld 0 11 (0x1000 + 96)], gate 210, [.lab poll], real 2 (V + 104), [.ld 1 11 72, .ld 0 11 56], gate 211,
   [.ld 1 11 104, .shl 1 32, .shr 1 48, .cmpi 0 0, .jcc equal look, .num 1 0, .lab look, .num 3 (W + 0x1200010), .st 3 0 1, .jmp loop],
+  -- 18: if a is not 0, wait 50 ms (Stall); then look for a key, and hand over all 4 bytes: 2 the number of a key without a letter, 2 the letter. 0 if there is none. 17 is kept for a picture
+  [.lab nap, .cmpi 8 0, .jcc equal 271, .num 1 50000, .ld 0 11 (0x1000 + 248)], gate 269, [.lab 271], real 2 (V + 104), [.ld 1 11 72, .ld 0 11 56], gate 270, [.ld 1 11 104], low 1, [.cmpi 0 0, .jcc equal look, .num 1 0, .jmp look],
   -- 8: print the text at a, letters of 2 bytes with a 0 at the end, in colour b. An error of the output is ignored: no program may stop the machine by printing
   [.lab print, .cmpi 8 OWN, .jcc atLeast stop, .st 11 184 8, .mov 2 1, .ld 1 11 88, .ld 0 11 120], gate 212, [.ld 2 11 184, .num 0 W, .add 2 0, .ld 0 11 16, .add 2 0, .ld 1 11 88, .ld 0 11 80], gate 213, [.jmp loop],
   -- 9: into ring 3: context at a, page tables at b. The processor marks in the tables what it has used (bit 5) and written (bit 6, Intel SDM 3A, 4.8); then these two bits become 0 again, as `boxtables` has made them: the tables are the same after each run

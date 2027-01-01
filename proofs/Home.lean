@@ -307,7 +307,7 @@ theorem b110 {c : Cpu} (tab : ∀ (k : Nat), k < 6 → ld8 m0 (Code.TABLE + 8 * 
   have k : ∀ (x : Nat), (x + 8 ≤ 2155872256 ∨ (2155872272 ≤ x ∧ x + 8 ≤ 2159017984) ∨ (2159017992 ≤ x ∧ x + 8 ≤ 2159018200) ∨ 2159018208 ≤ x) → ld8 m4 x = ld8 c.mem x := fun x hx => by
     rw [← hm, ld_other' _ _ _ _ (by omega), ld_other' _ _ _ _ (by omega), ld_other' _ _ _ _ (by omega), ld_other' _ _ _ _ (by omega)]
   have g : ∀ {x : Nat} {v : UInt64}, (x, v) ∈ L7 → ld8 m4 x = v := fun hx => Olds.at' o4 (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hx))))
-  refine ⟨by decide +kernel, .now ⟨rfl, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, h.few, fun i hi => ?_⟩, ⟨?_, ?_, by decide, by decide, ?_, fun k hk => ?_⟩, o4.zero, ?_, ?_, ?_, fun i hi => ?_⟩⟩
+  refine ⟨by decide +kernel, .now ⟨rfl, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, h.few, fun i hi => ?_⟩, ⟨?_, ?_, by decide, by decide, ?_, fun k hk => ?_⟩, o4.zero, ?_, ?_, ?_, fun i hi => ?_⟩⟩
   · exact g (x := 2159018000) (v := B.add) (by lists'; simp only [List.mem_cons, true_or, or_true])
   · exact g (x := 2159018016) (v := B.gate) (by lists'; simp only [List.mem_cons, true_or, or_true])
   · exact g (x := 2159018032) (v := B.copy) (by lists'; simp only [List.mem_cons, true_or, or_true])
@@ -316,6 +316,7 @@ theorem b110 {c : Cpu} (tab : ∀ (k : Nat), k < 6 → ld8 m0 (Code.TABLE + 8 * 
   · exact g (x := 2159018056) (v := B.keys) (by lists'; simp only [List.mem_cons, true_or, or_true])
   · exact g (x := 2159018040) (v := B.w8 (B.keys + 8)) (by lists'; simp only [List.mem_cons, true_or, or_true])
   · exact g (x := 2159022176) (v := B.fn 96) (by lists'; simp only [List.mem_cons, true_or, or_true])
+  · exact g (x := 2159022328) (v := B.fn 248) (by lists'; simp only [List.mem_cons, true_or, or_true])
   · exact g (x := 2159018072) (v := B.text) (by lists'; simp only [List.mem_cons, true_or, or_true])
   · exact g (x := 2159018064) (v := B.w8 (B.text + 8)) (by lists'; simp only [List.mem_cons, true_or, or_true])
   · exact g (x := 2159018104) (v := B.w8 (B.text + 40)) (by lists'; simp only [List.mem_cons, true_or, or_true])

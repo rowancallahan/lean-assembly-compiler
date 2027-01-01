@@ -166,9 +166,9 @@ theorem carry_leads {src : Nat → List UInt8} {comp : Nat → CompiledA} {C : U
 /-- the calls, asked with a state that says the same -/
 theorem Like.reply [Z : Hist] {c c2 c' : Cpu} {d d' : Disks} (e : Like c c2) (h : Reply d c2 d' c') : Reply d c d' c' := by
   have r0 := e.reg 0 (by decide); have r1 := e.reg 1 (by decide); have r2 := e.reg 2 (by decide); have r8 := e.reg 8 (by decide); have r9 := e.reg 9 (by decide); have r10 := e.reg 10 (by decide); have r15 := e.reg 15 (by decide); have m := e.mem
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15⟩ := h
-  unfold Flushing at h5 h12; unfold Calls at h1 h2 h12; simp only [← r0, ← r1, ← r2, ← r8, ← r9, ← r10, ← r15, ← m] at h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15
-  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15⟩
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩ := h
+  unfold Flushing at h5 h13; unfold Calls at h1 h2 h13; simp only [← r0, ← r1, ← r2, ← r8, ← r9, ← r10, ← r15, ← m] at h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 h16 h17
+  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩
 theorem Like.asks {R W : Nat → Nat → Prop} {c c2 : Cpu} (e : Like c c2) (h : Asks R W c) : Asks R W c2 := by
   have r0 := e.reg 0 (by decide); have r1 := e.reg 1 (by decide); have r2 := e.reg 2 (by decide); have r8 := e.reg 8 (by decide); have r9 := e.reg 9 (by decide); have r10 := e.reg 10 (by decide); have r15 := e.reg 15 (by decide); have m := e.mem
   cases h with
@@ -179,6 +179,7 @@ theorem Like.asks {R W : Nat → Nat → Prop} {c c2 : Cpu} (e : Like c c2) (h :
   | give a b n h1 h2 h3 h4 h5 h6 h7 => rw [r0] at h1; rw [r1] at h2; rw [r2] at h3; rw [r8] at h4; exact .give a b n h1 h2 h3 h4 h5 h6 h7
   | wait h1 h2 h3 h4 => rw [r0] at h1; rw [r1] at h2; rw [r2] at h3; rw [r8] at h4; exact .wait h1 h2 h3 h4
   | stroke h1 h2 h3 => rw [r0] at h1; rw [r1] at h2; rw [r2] at h3; exact .stroke h1 h2 h3
+  | stall h1 h2 => rw [r0] at h1; rw [r1] at h2; exact .stall h1 h2
   | say h1 h2 => rw [r0] at h1; rw [r1] at h2; exact .say h1 h2
   | colour h1 h2 => rw [r0] at h1; rw [r1] at h2; exact .colour h1 h2
   | flush n l h1 h2 h3 => rw [r15] at h2; rw [m] at h3; exact .flush n l h1 h2 h3
@@ -304,6 +305,7 @@ theorem gate_touched {r r' : Real} (a : (Asks S.may S.put (cpuOf r.cpu)) ∨ (W 
     | give a b n h1 h2 h3 h4 h5 h6 h7 => exact same (R.give a b n h1 h2 h3 h4 h5 h6 h7).1
     | wait h1 _ _ h4 => exact same (R.wait h1 h4).1
     | stroke h1 h2 h3 => exact same (R.stroke h1 h2 h3).1
+    | stall h1 h2 => exact same (R.stall h1 h2).1
     | say h1 h2 => exact same (R.say h1 h2).1
     | colour h1 h2 => exact same (R.colour h1 h2).1
     | flush n l h1 h2 h3 => exact same (R.flush n l h1 h2 h3).1
@@ -439,6 +441,7 @@ theorem Alive.wider {S S' : Scope} {W W' : Prop} {r : Real} (h : Alive (S := S) 
     | give a b n h1 h2 h3 h4 h5 h6 h7 => exact .give a b n h1 h2 h3 h4 h5 h6 h7
     | wait h1 h2 h3 h4 => exact .wait h1 h2 h3 h4
     | stroke h1 h2 h3 => exact .stroke h1 h2 h3
+    | stall h1 h2 => exact .stall h1 h2
     | say h1 h2 => exact .say h1 h2
     | colour h1 h2 => exact .colour h1 h2
     | flush n l h1 h2 h3 => exact .flush n l h1 h2 h3

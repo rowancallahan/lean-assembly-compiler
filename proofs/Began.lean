@@ -94,6 +94,7 @@ instance firm [B : Boots] : Firm where
   keys := B.keys
   stroke := B.w8 (B.keys + 8)
   wait := B.fn 96
+  stall := B.fn 248
   text := B.text
   say := B.w8 (B.text + 8)
   colour := B.w8 (B.text + 40)

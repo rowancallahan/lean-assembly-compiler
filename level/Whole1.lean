@@ -48,8 +48,8 @@ theorem no_refuse [P : Progs] {t : Sys.State} {l : List Sys.Rec} (e : Sys.m t.ne
       · omega
       · omega
     · rw [g12] at h
-      have k : kd q = 1 ∨ kd q = 2 ∨ kd q = 3 ∨ kd q = 4 ∨ kd q = 5 ∨ kd q = 6 ∨ kd q = 8 ∨ kd q = 9 ∨ kd q = 10 ∨ kd q = 11 ∨ kd q = 12 ∨ kd q = 13 ∨ kd q = 14 ∨ kd q = 15 ∨ kd q = 16 := by omega
-      have all : ∀ k ∈ [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16], ∃ q ∈ Code.kinds, q.1 = k := by decide
+      have k : kd q = 1 ∨ kd q = 2 ∨ kd q = 3 ∨ kd q = 4 ∨ kd q = 5 ∨ kd q = 6 ∨ kd q = 8 ∨ kd q = 9 ∨ kd q = 10 ∨ kd q = 11 ∨ kd q = 12 ∨ kd q = 13 ∨ kd q = 14 ∨ kd q = 15 ∨ kd q = 16 ∨ kd q = 18 := by omega
+      have all : ∀ k ∈ [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18], ∃ q ∈ Code.kinds, q.1 = k := by decide
       obtain ⟨y, y1, y2⟩ := all (kd q) (by simp only [List.mem_cons, List.not_mem_nil, or_false]; exact k)
       exact h y y1 y2
 /-- only the rounds 1 to 5 run a program that checks, and these do not look for a key -/

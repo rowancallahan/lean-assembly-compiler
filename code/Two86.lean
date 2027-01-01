@@ -61,6 +61,7 @@ theorem Alive.alike {N : Nat → Real → Real → Prop} (T : Twins N) (aw : Awa
         | give a b n h1 h2 h3 h4 h5 h6 h7 => exact .give a b n h1 h2 h3 h4 h5 h6 h7
         | wait h1 h2 h3 h4 => exact .wait h1 h2 h3 h4
         | stroke h1 h2 h3 => exact .stroke h1 h2 h3
+        | stall h1 h2 => exact .stall h1 h2
         | say h1 h2 => exact .say h1 h2
         | colour h1 h2 => exact .colour h1 h2
         | flush n l h1 h2 h3 => exact .flush n l h1 h2 h3

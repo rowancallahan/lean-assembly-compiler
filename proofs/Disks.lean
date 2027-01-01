@@ -11,8 +11,8 @@ abbrev Disks := Nat → Nat → List UInt8
 /-- **the firmware, as the base has found it at the start**: the gate; `add` leads from an address here to the real one; how many disks there are, and for each: its protocol, its number (MediaId) and its two functions; `copy`: CopyMem, `handle`: HandleProtocol -/
 class Firm where
   (gate add copy handle : UInt64)
-  /-- the keyboard: its protocol, ReadKeyStroke; WaitForEvent; the text on the screen: its protocol, OutputString, SetAttribute -/
-  (keys stroke wait text say colour : UInt64)
+  /-- the keyboard: its protocol, ReadKeyStroke; WaitForEvent; Stall, which lets time pass; the text on the screen: its protocol, OutputString, SetAttribute -/
+  (keys stroke wait stall text say colour : UInt64)
   /-- where around.S lies for the firmware -/
   boss : UInt64
   /-- 2 MiB below 2 GiB, so outside of the window -/
@@ -35,6 +35,7 @@ structure Home [F : Firm] (m : Mem) : Prop where
   keys : ld8 m (Code.V + 72) = F.keys
   stroke : ld8 m (Code.V + 56) = F.stroke
   wait : ld8 m (Code.V + 4192) = F.wait
+  stall : ld8 m (Code.V + 4344) = F.stall
   text : ld8 m (Code.V + 88) = F.text
   say : ld8 m (Code.V + 80) = F.say
   colour : ld8 m (Code.V + 120) = F.colour
@@ -67,19 +68,22 @@ def Command (n : Nat) (m : Mem) : Prop := (n = 251 → m (Code.V + 12802) = 0xE7
 def Room (x n : Nat) : Prop := (Code.V + 12288 ≤ x) ∧ (x + n ≤ Code.V + 13824)
 /-- the firmware's answer to the question for disk `i`: yes, and it is where it was -/
 def Found [F : Firm] (i : Nat) (c : Cpu) : Prop := (c.reg 0 = 0) ∧ (ld8 c.mem (Code.V + 12288) = F.this i)
-/-- **what has gone wrong so far**: `sick`: an order to read or write a block has failed, or the disk is in the old IDE mode; `gone i`: disk `i` was not there any more, or another one in its place. And `press k`: the firmware has reported the key `k` -/
+/-- **what has gone wrong so far**: `sick`: an order to read or write a block has failed, or the disk is in the old IDE mode; `gone i`: disk `i` was not there any more, or another one in its place. And `press k`: the firmware has reported the key `k`, its letter only; `key k`: all 4 bytes, where record 18 asks -/
 class Hist where
   sick : Prop
   gone : Nat → Prop
   press : Nat → Prop
+  key : Nat → Prop
 /-- time goes on: what has gone wrong, has gone wrong -/
-def Hist.le (Z Z' : Hist) : Prop := (Z.sick → Z'.sick) ∧ (∀ (i : Nat), Z.gone i → Z'.gone i) ∧ (∀ (k : Nat), Z.press k → Z'.press k)
+def Hist.le (Z Z' : Hist) : Prop := (Z.sick → Z'.sick) ∧ (∀ (i : Nat), Z.gone i → Z'.gone i) ∧ (∀ (k : Nat), Z.press k → Z'.press k) ∧ (∀ (k : Nat), Z.key k → Z'.key k)
 /-- if nothing is said: anything may have gone wrong -/
-@[reducible] def anything : Hist := ⟨True, fun _ => True, fun _ => True⟩
+@[reducible] def anything : Hist := ⟨True, fun _ => True, fun _ => True, fun _ => True⟩
 instance (priority := low) : Hist := anything
-theorem Hist.le_any (Z : Hist) : Z.le anything := ⟨fun _ => trivial, fun _ _ => trivial, fun _ _ => trivial⟩
+theorem Hist.le_any (Z : Hist) : Z.le anything := ⟨fun _ => trivial, fun _ _ => trivial, fun _ _ => trivial, fun _ _ => trivial⟩
 /-- the letter that ReadKeyStroke has left (UEFI 2.10, 12.3): behind two bytes for keys without a letter, two with the letter; 0 if it did not say 0, for then there was no key -/
 def letterOf (c : Cpu) : Nat := if c.reg 0 = 0 then (c.mem (Code.V + 106)).toNat + 256 * (c.mem (Code.V + 107)).toNat else 0
+/-- all 4 bytes that it has left: the number of a key without a letter, and 65536 times the letter; 0 if it did not say 0 -/
+def strokeOf (c : Cpu) : Nat := if c.reg 0 = 0 then (c.mem (Code.V + 104)).toNat + 256 * (c.mem (Code.V + 105)).toNat + 65536 * ((c.mem (Code.V + 106)).toNat + 256 * (c.mem (Code.V + 107)).toNat) else 0
 /-- `Z`: what has gone wrong, this answer included. **What the firmware does then**: it reads: no disk changes, and nothing of our memory but the buffer; if it says 0, there lies the block; if not, anything -/
 structure Reply [F : Firm] [Z : Hist] (d : Disks) (c : Cpu) (d' : Disks) (c' : Cpu) : Prop where
   read : ∀ (i : Nat) (q : UInt64), Calls i q c → c.reg 0 = F.read i → (d' = d) ∧ (∀ (a : Nat), (a < Code.BUF ∨ Code.BUF + 512 ≤ a) → c'.mem a = c.mem a) ∧ (c'.reg 0 = 0 → ∀ (j : Nat), j < 512 → c'.mem (Code.BUF + j) = (d i q.toNat).getD j 0)
@@ -95,6 +99,8 @@ structure Reply [F : Firm] [Z : Hist] (d : Disks) (c : Cpu) (d' : Disks) (c' : C
   /-- WaitForEvent: the number of the event, 8 bytes; ReadKeyStroke: a key, 4 bytes; which, is not said -/
   wait : c.reg 0 = F.wait → c.reg 8 = UInt64.ofNat (Code.V + 96) + F.add → (d' = d) ∧ (∀ (a : Nat), (a < Code.V + 96 ∨ Code.V + 104 ≤ a) → c'.mem a = c.mem a)
   stroke : c.reg 0 = F.stroke → c.reg 1 = F.keys → c.reg 2 = UInt64.ofNat (Code.V + 104) + F.add → (d' = d) ∧ (∀ (a : Nat), (a < Code.V + 104 ∨ Code.V + 108 ≤ a) → c'.mem a = c.mem a)
+  /-- Stall with 50 ms, as the base asks for them: time passes; how much, is not said -/
+  stall : c.reg 0 = F.stall → c.reg 1 = 50000 → (d' = d) ∧ (c'.mem = c.mem)
   /-- OutputString and SetAttribute change the screen, of which nothing is said here -/
   say : c.reg 0 = F.say → c.reg 1 = F.text → (d' = d) ∧ (c'.mem = c.mem)
   colour : c.reg 0 = F.colour → c.reg 1 = F.text → (d' = d) ∧ (c'.mem = c.mem)
@@ -110,6 +116,8 @@ structure Reply [F : Firm] [Z : Hist] (d : Disks) (c : Cpu) (d' : Disks) (c' : C
   gone : ∀ (i : UInt64), (c.reg 15 = place 267 ∨ c.reg 15 = place 268) → ld8 c.mem (Code.V + 184) = i → ¬ Found i.toNat c' → Z.gone i.toNat
   /-- the firmware was asked for a key -/
   press : c.reg 15 = place 211 → Z.press (letterOf c')
+  /-- and at record 18 -/
+  key : c.reg 15 = place 270 → Z.key (strokeOf c')
 /-- which blocks the firmware may be asked for, and told to write, in the piece of the run that is looked at: disk, block. All of them, if nothing is said; proofs/Kin.lean says the first for a command with its rights, proofs/Moment.lean the second. `ring`: with which context, page tables and memory of `sys` around.S may be called -/
 class Scope where
   may : Nat → Nat → Prop
@@ -125,6 +133,7 @@ inductive Asks [F : Firm] (R W : Nat → Nat → Prop) (c : Cpu) : Prop
   | give (a b n : Nat) : c.reg 0 = F.copy → c.reg 1 = F.boss + UInt64.ofNat b → c.reg 2 = UInt64.ofNat (Code.W + a) + F.add → c.reg 8 = UInt64.ofNat n → a + n ≤ 0x12000000 → 0x8000 ≤ b → b + n ≤ 0xA000 → Asks R W c
   | wait : c.reg 0 = F.wait → c.reg 1 = 1 → c.reg 2 = UInt64.ofNat (Code.V + 64) + F.add → c.reg 8 = UInt64.ofNat (Code.V + 96) + F.add → Asks R W c
   | stroke : c.reg 0 = F.stroke → c.reg 1 = F.keys → c.reg 2 = UInt64.ofNat (Code.V + 104) + F.add → Asks R W c
+  | stall : c.reg 0 = F.stall → c.reg 1 = 50000 → Asks R W c
   | say : c.reg 0 = F.say → c.reg 1 = F.text → Asks R W c
   | colour : c.reg 0 = F.colour → c.reg 1 = F.text → Asks R W c
   | flush (n : Nat) (l : List (Nat × Nat)) : (n, l) ∈ Sites → c.reg 15 = place n → Command n c.mem → Asks R W c
@@ -315,7 +324,7 @@ def Spared (a : Nat) : Prop := (a < Code.BUF) ∨ (Code.V ≤ a ∧ a < Code.V +
 theorem Home.keep {m m' : Mem} (h : Home m) (e : ∀ (a : Nat), ((Code.V + 16 ≤ a ∧ a < Code.V + 96) ∨ (Code.V + 112 ≤ a ∧ a < Code.V + 184) ∨ (Code.V + 4096 ≤ a ∧ a < Code.V + 8192) ∨ (Code.DEV ≤ a ∧ a < Code.DEV + 38400)) → m' a = m a) : Home m' := by
   have f := h.few
   have w : ∀ (a : Nat), (Code.V + 16 ≤ a ∧ a + 8 ≤ Code.V + 96 ∨ Code.V + 112 ≤ a ∧ a + 8 ≤ Code.V + 184 ∨ Code.V + 4096 ≤ a ∧ a + 8 ≤ Code.V + 8192 ∨ Code.DEV ≤ a ∧ a + 8 ≤ Code.DEV + 38400) → ld8 m' a = ld8 m a := fun a ha => ld_congr fun i h1 h2 => e i (by omega)
-  refine ⟨by rw [w _ (by omega)]; exact h.add, by rw [w _ (by omega)]; exact h.gate, by rw [w _ (by omega)]; exact h.copy, by rw [w _ (by omega)]; exact h.handle, by rw [w _ (by omega)]; exact h.boss, by rw [w _ (by omega)]; exact h.keys, by rw [w _ (by omega)]; exact h.stroke, by rw [w _ (by omega)]; exact h.wait, by rw [w _ (by omega)]; exact h.text, by rw [w _ (by omega)]; exact h.say, by rw [w _ (by omega)]; exact h.colour, by rw [w _ (by omega)]; exact h.many, f, fun i hi => ?_⟩
+  refine ⟨by rw [w _ (by omega)]; exact h.add, by rw [w _ (by omega)]; exact h.gate, by rw [w _ (by omega)]; exact h.copy, by rw [w _ (by omega)]; exact h.handle, by rw [w _ (by omega)]; exact h.boss, by rw [w _ (by omega)]; exact h.keys, by rw [w _ (by omega)]; exact h.stroke, by rw [w _ (by omega)]; exact h.wait, by rw [w _ (by omega)]; exact h.stall, by rw [w _ (by omega)]; exact h.text, by rw [w _ (by omega)]; exact h.say, by rw [w _ (by omega)]; exact h.colour, by rw [w _ (by omega)]; exact h.many, f, fun i hi => ?_⟩
   rw [w _ (by omega), w _ (by omega), w _ (by omega), w _ (by omega), w _ (by omega)]; exact h.dev i hi
 theorem At.spared {r p c c'} (h : At r p c) (e : ∀ (a : Nat), Spared a → c'.mem a = c.mem a) : At r p c' := by
   obtain ⟨p1, p2, lo, hi, R, tb⟩ := h; unfold Spared at e; nums at p1 p2 lo hi e
