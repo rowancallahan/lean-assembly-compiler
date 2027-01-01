@@ -6,6 +6,9 @@ The log gets them before each of the program's steps, and with them the alarm (`
 our code sets from the clock: only runs with the same alarms are compared. Clock values of our own
 steps are not logged.
 
+HOW LONG A PROGRAM IDLES MAY DIFFER between the two machines: a log may hold clock values that no
+instruction saw (`skip`).
+
 CONDITIONAL on `Second` below. `Logged` is proved (Link/LearnsProved.lean, from Clock/Induct.lean).
 `ClockReal.Simulates` alone would not be enough: it does not keep the log. -/
 import Clock.Real
@@ -29,6 +32,12 @@ inductive RanReal (I : Image) (v : Driver) (blocks : UInt64) (x : Mc) : List (Op
       (∀ c, y.s.regs.get? .mtimecmp = some c → k.2.2.2 = c) →
       StepTo (ticked y.s k.1 k.2.1 k.2.2.1) (idle (ticked y.s k.1 k.2.1 k.2.2.1) w) →
       RanReal I v blocks x (l ++ [some k]) { y with s := idle (ticked y.s k.1 k.2.1 k.2.2.1) w }
+  /- a clock value that passed without an instruction: only the log grows. (The clock registers are
+  there on any processor.) -/
+  | skip {l y} (k : Tick) : RanReal I v blocks x l y → User y.s →
+      (∀ c, y.s.regs.get? .mtimecmp = some c → k.2.2.2 = c) →
+      (∀ q ∈ [Register.mtime, .mcycle, .mip], y.s.regs.contains q = true) →
+      RanReal I v blocks x (l ++ [some k]) y
   | system {l y z} : RanReal I v blocks x l y → ¬ User y.s → StepReal I v blocks y z →
       RanReal I v blocks x l z
 
@@ -72,46 +81,8 @@ theorem runs_iff_ran (I : Image) (v : Driver) (blocks : UInt64) (x y : Mc) :
     | here => exact .here
     | instr _ _ u _ h ih => exact .more _ _ ih (user_step u ⟨_, _, _, h⟩)
     | wait _ _ u _ h ih => exact .more _ _ ih (user_step u h)
+    | skip _ _ _ _ _ ih => exact ih
     | system _ _ st ih => exact .more _ _ ih st
-
-/-- today's time step makes the same state as the clock move of `StepReal` -/
-theorem tick_is_ticked {s : St} (k : Tick) (h : s.regs.get? .mtimecmp = some k.2.2.2) :
-    tick s k = ticked s k.1 k.2.1 k.2.2.1 := by
-  unfold tick clocked ticked
-  congr 1
-  refine Std.ExtDHashMap.ext_get? (fun q => ?_)
-  rw [Std.ExtDHashMap.get?_insert]
-  split
-  · rename_i e
-    have e := eq_of_beq e
-    subst e
-    simpa [Std.ExtDHashMap.get?_insert] using h.symm
-  · rfl
-
-/-- WITHOUT system steps the simulation is proved, log included: an execution in which the program
-never stops is one of today's machine with the same log and the same end. (Without the clock values
-in the log this is false: planted_clock.sh.) -/
-theorem program_down {I v blocks} {x y : Mc} {l : List (Option Tick)}
-    (never : ∀ l z, RanReal I v blocks x l z → User z.s)
-    (has : ∀ l z, RanReal I v blocks x l z → ∃ c, z.s.regs.get? .mtimecmp = some c)
-    (r : RanReal I v blocks x l y) : Ran (Step I v blocks) x l y := by
-  induction r with
-  | here => exact .here
-  | @instr l y s' b k before u alarm e ih =>
-    obtain ⟨c, hc⟩ := has _ _ before
-    have eq := tick_is_ticked k (alarm c hc ▸ hc)
-    have u' : User (tick y.s k) :=
-      (tick_get _ k _ (by decide) (by decide) (by decide) (by decide)).trans u
-    rw [show l ++ [some k, none] = (l ++ [some k]) ++ [none] by simp]
-    exact Ran.instr (y := { y with s := tick y.s k }) (.time k ih u) u' (by rw [eq]; exact e)
-  | @wait l y w k before u alarm e ih =>
-    obtain ⟨c, hc⟩ := has _ _ before
-    have eq := tick_is_ticked k (alarm c hc ▸ hc)
-    have u' : User (tick y.s k) :=
-      (tick_get _ k _ (by decide) (by decide) (by decide) (by decide)).trans u
-    rw [← eq] at e ⊢
-    exact Ran.wait (y := { y with s := tick y.s k }) (.time k ih u) u' e
-  | system before nu _ _ => exact absurd (never _ _ before) nu
 
 /-- `x` with the three clock registers at 0 -/
 def noClock (x : Mc) : Mc := { x with s := ticked x.s 0#64 0#64 0#64 }

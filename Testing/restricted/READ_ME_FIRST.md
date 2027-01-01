@@ -78,6 +78,13 @@ Each line: the claim | how you would notice if it were false.
 12. (learns nothing only) The two starts have equal registers, clocks and counters too. Two real
    runs do not.
 
+## "Learns nothing" with a moving clock (`Link/LearnsReal.lean`, in work)
+Assumes `Second` (the second run exists): NOT PROVED. What it says less than one might think:
+* The two runs see the same clock values and the same alarms before each program step. What a
+  program can learn from the clock is not covered.
+* How long a program idles may differ between the two machines.
+* `mcycle` is there at start, and `minstret` is equal in both.
+
 Also: `Restricted/KernelImage.lean` is the linked system; a script checks this, not Lean
 (`python3 gen_kernel.py --check`).
 
