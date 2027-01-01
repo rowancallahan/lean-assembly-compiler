@@ -35,11 +35,14 @@ value. One condition in `TypSpec.oper`, `s0.c = 1`; it belongs to step 1, becaus
 | set | Lean takes | the rules take | wrong | nano's term of the rewritten text proved (proof tool) | proved equal to the program with `for`, for ALL inputs |
 |---|--:|--:|--:|--:|--:|
 | `trap` | 19 | 16 | 0 | 16 of 16 | 16 of 16 |
-| `small`, every 4th | 4,670 | 2,003 | 0 | **2,003 of 2,003** (old shape: 32 of 778 accepted) | every 40th: **207 of 207** |
-| `rand`, every 100th | 366 | 333 | 0 | every 40th: 334 of 334 | 230 of 234; 99 with `for x in array` left out |
+| `small`, every 4th | 4,670 | 2,003 | 0 | **2,003 of 2,003** (old shape: 32 of 778 accepted) | every 40th and every 29th: **478 of 478** |
+| `rand`, every 100th | 366 | 333 | 0 | every 40th: 334 of 334 | every 100th and every 83rd: **527 of 527**; 202 with `for x in array` left out |
 
-* **The proof that the two programs are equal is automatic:** tactic `loops_eq` (LoopsEq.lean), `loops.py .. ` with PROVE=1. The 4 left: 1 runs out of time, 1 has a loop in a loop in a loop, 2 not looked at. None is known to be false; the values agree.
-* **What the rules refuse** is nearly all statements behind a `break`, `continue` or `return`, which never run.
+* **The proof that the two programs are equal is automatic:** tactic `loops_eq` (LoopsEq.lean), `loops.py` with PROVE=1. About 0.4 s a program, at most 23 s seen.
+  The first version left 4 of 234 random programs open. **The tactic was too weak, the two sides did not differ:** 840 runs of each of the 4 (n = 0 to 13, 15 values, 4 arrays), 0 different, and all 4 are proved now. The reasons: it went
+  back and tried everything again after a failure (3 ran out of time); it lost a decision made about a loop's result; and it paired a loop with the hidden def of another branch. The samples every 29th and 83rd were not looked at while it was repaired.
+* **Condition of the stage:** every program of `small`, `trap` and `rand` that the rules take has this proof, and nano's term has the proof tool's.
+* **What the rules refuse** is nearly all statements behind a `break`, `continue` or `return`, which never run. In the stage `why` must name the line: "nothing may stand behind `break`".
 * **nano has no `.toUInt64`, no arrays yet:** the first is a small def in these tests, programs with arrays are left out (298 of `rand`).
 * More rules found on the way: `⟨x, n + 1⟩` and `l (5 - 1) ..` are refused, a name in front works (`let k : Nat := n + 1; ⟨x, k⟩`); `Option (UInt64)` with brackets is refused, `Option UInt64` works.
 

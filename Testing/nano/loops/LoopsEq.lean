@@ -30,11 +30,17 @@ def hid (pre : String) (e : Expr) : Option Nat := do
 def isL (e : Expr) : Bool := (hid "l" e).isSome && e.getAppNumArgs ≥ 2
 def isLoop (e : Expr) : Bool := e.isAppOfArity ``loop 6
 /-- all closed subterms with `p`, outermost first, in the order of the text -/
-partial def subs (p : Expr → Bool) (e : Expr) (o : Array Expr) : Array Expr :=
-  let o := if p e && !e.hasLooseBVars then o.push e else o
+partial def subsM (p : Expr → Bool) (e : Expr) : StateM (Std.HashSet Expr × Array Expr) Unit := do
+  if (← get).1.contains e then return   -- a shared part once: the terms are small as graphs, not as trees
+  modify fun (h, o) => (h.insert e, if p e && !e.hasLooseBVars then o.push e else o)
   match e with
-  | .app .. => e.getAppArgs.foldl (fun o a => subs p a o) (if e.getAppFn.isLambda then subs p e.getAppFn o else o)
-  | .lam _ t b _ | .forallE _ t b _ => subs p b (subs p t o) | .letE _ t v b _ => subs p b (subs p v (subs p t o)) | .mdata _ b | .proj _ _ b => subs p b o | _ => o
+  | .app .. => if e.getAppFn.isLambda then subsM p e.getAppFn
+               for a in e.getAppArgs do subsM p a
+  | .lam _ t b _ | .forallE _ t b _ => subsM p t; subsM p b
+  | .letE _ t v b _ => subsM p t; subsM p v; subsM p b
+  | .mdata _ b | .proj _ _ b => subsM p b
+  | _ => pure ()
+def subs (p : Expr → Bool) (e : Expr) (o : Array Expr) : Array Expr := o ++ ((subsM p e).run ({}, #[])).2.2
 def inner (p : Expr → Bool) (e : Expr) : Bool := e.getAppArgs.any fun a => (a.find? p).isSome
 /-- one loop of Lean's side becomes nano's hidden def (`loop_is`); new goals: the end, a round, `none` stays, `none` at the start -/
 elab "loop_step" : tactic => withMainContext do
@@ -48,7 +54,10 @@ elab "loop_step" : tactic => withMainContext do
     if !(← isDefEq as[0]! (q.getArg! 3)) || !(← isDefEq as[1]! (q.getArg! 4)) then return none
     if let x :: r := st then if (← whnfR x).isAppOfArity ``Option.none 1 then if ← same r then return some (q, c, k - 1, k, true)
     if ← same st then return some (q, c, k, k, false) else return none
-  let some (q, c, m, ls, hasR) := ← (qs.toList.flatMap fun q => cs.toList.map fun c => (q, c)).findSomeM? (fun (q, c) => fit q c) | throwError "loop_step: no loop and hidden def that belong together"
+  let fs ← (qs.toList.flatMap fun q => cs.toList.map fun c => (q, c)).filterMapM fun (q, c) => fit q c
+  let some (q, c, m, ls, hasR) := fs.head? | throwError "loop_step: no loop and hidden def that belong together"
+  if fs.any fun (q', c', _) => (q' == q) != (c' == c) then throwError "loop_step: two branches have loops that look alike; a decision must come first"
+  if inner (·.isAppOf ``ite) c then throwError "loop_step: a parameter of the hidden def still waits for a decision"   -- Lean's loop may already stand in one of its branches
   let #[σ, f, _, n, i, s] := q.getAppArgs | throwError "loop_step: loop"
   let cn := c.getAppFn; let as := c.getAppArgs; let ps := as.extract 2 (as.size - m)
   let L ← withLocalDeclsD #[(`n, fun _ => pure (mkConst ``Nat)), (`i, fun _ => pure (mkConst ``Nat)), (`s, fun _ => pure σ)] fun xs => do
@@ -94,16 +103,38 @@ elab "dec_step" : tactic => withMainContext do
   else
     let ms := subs (fun e => dec e && !e.isAppOf ``ite) t #[]
     let some x := ms.findSome? (fun m => (subs (fun e => isL e || isLoop e) m #[]).find? (fun e => if isLoop e then ((e.getArg! 5).find? fun e => isLoop e || isL e || dec e).isNone else !inner (fun e => isL e || isLoop e || dec e) e)) | throwError "dec_step: nothing to decide"
-    let (q, g) ← g.generalize #[{ expr := x, xName? := `q }]
+    let hs := ((← getLCtx).foldl (fun o d => if d.isImplementationDetail then o else o.push d.fvarId) #[])
+    let hs ← hs.filterM fun h => do isProp (← h.getType)   -- a decision made before may speak of it
+    let (_, q, g) ← g.generalizeHyp #[{ expr := x, xName? := `q }] hs
     replaceMainGoal (← open_ g q[0]! 2)
     evalTactic (← `(tactic| all_goals try simp only [reduceCtorEq, false_implies]))
 syntax "loops_hP" : tactic
 syntax "loops_fin" : tactic
-macro_rules | `(tactic| loops_fin) => `(tactic| first | rfl | (dec_step <;> loops_fin) | (simp_all; done))
-syntax "loops_eq" : tactic
-macro_rules | `(tactic| loops_eq) => `(tactic| (repeat hid_simp) <;> (try simp only [Id.run, pure, bind]) <;> first
-  | (loop_step; loops_eq; (· intro _ s h; st_open s h; (repeat hid_simp) <;> loops_fin); (· intro _ _ s h; st_open s h; loops_eq)
-     (· intro _ s s' h; first | (intro _; trivial) | (st_open s h; loops_hP)); (· first | rfl | trivial))
-  | (dec_step <;> loops_eq)
-  | loops_fin)
+macro_rules | `(tactic| loops_fin) => `(tactic| first | with_reducible rfl | (dec_step <;> loops_fin) | rfl | (simp_all; done))
 macro_rules | `(tactic| loops_hP) => `(tactic| first | (intro g; cases g; rfl) | (intro g; cases g; done) | (dec_step <;> loops_hP) | trivial)
+/-- every loop gets a name: for "`none` stays" its value does not matter -/
+syntax "loops_gen" : tactic
+elab_rules : tactic | `(tactic| loops_gen) => withMainContext do
+  let g ← getMainGoal; let t ← instantiateMVars (← g.getType)
+  let some x := (subs isLoop t #[]).find? (fun e => ((e.getArg! 5).find? isLoop).isNone) | return
+  let (q, g) ← g.generalize #[{ expr := x, xName? := `q }]
+  replaceMainGoal (← open_ g q[0]! 2); evalTactic (← `(tactic| all_goals loops_gen))
+
+/-- the whole proof.  A step that fits is kept: a failure behind it is an error there, and nothing is tried again -/
+syntax "loops_eq" : tactic
+elab_rules : tactic | `(tactic| loops_eq) => do
+  evalTactic (← `(tactic| (repeat hid_simp) <;> (try simp only [Id.run, pure, bind])))
+  if (← getUnsolvedGoals).isEmpty then return
+  let fits (t : TSyntax `tactic) : TacticM Bool := do let s ← saveState; try evalTactic t; pure true catch _ => s.restore; pure false
+  if ← fits (← `(tactic| loop_step)) then
+    let [g, h0, h1, hP, hS] ← getGoals | throwError "loops_eq: goals"
+    let on (g : MVarId) (t : TSyntax `tactic) : TacticM Unit := do setGoals [g]; evalTactic t; unless (← getUnsolvedGoals).isEmpty do throwError "loops_eq: open goals {← getUnsolvedGoals}"
+    on g (← `(tactic| loops_eq))
+    on h0 (← `(tactic| (intro _ s h; st_open s h; (repeat hid_simp) <;> loops_fin)))
+    on h1 (← `(tactic| (intro _ _ s h; st_open s h; loops_eq)))
+    on hP (← `(tactic| (intro _ s s' h; first | (intro _; trivial) | (st_open s h; loops_gen <;> loops_hP))))
+    on hS (← `(tactic| first | rfl | trivial))
+    setGoals []
+  else if ← fits (← `(tactic| with_reducible rfl)) then return
+  else if ← fits (← `(tactic| dec_step)) then evalTactic (← `(tactic| all_goals loops_eq))
+  else evalTactic (← `(tactic| first | rfl | (simp_all; done)))
