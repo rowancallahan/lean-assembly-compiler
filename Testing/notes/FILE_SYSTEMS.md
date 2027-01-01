@@ -65,3 +65,6 @@ A path is looked up ONCE, when a program gets its rights; from then on the progr
 "lock certain folders to certain disk regions in "safe" mode"; "so the folder is a disk partition". Certain folders (system, private, downloads) are each a partition with a file system of its own. "May read this folder" is then "may read these blocks", which is what the core proves today: no file system has to be trusted for it, and each folder may have another kind.
 Price: fixed sizes; a move between two of them is a copy and a delete; the list of partitions is changed by nobody but the trusted part (today: the table that is written on another computer, `limit` in spec/Sandbox.lean).
 Open: how the list names them (a path → a partition, as mounting does on Linux), and who may make a new one.
+**Two levels** (the owner, same day): "other more granular permissions we can try other tricks for, but we need a nuclear option to allow for hardcore safety". So:
+* *Hard:* partitions, enforced by the core, proved. Chosen at the start, no exception at run time. It must never depend on the fine level, nor be switched off by it.
+* *Fine:* single files, users, `rwx`, by the file manager INSIDE a partition. May have mistakes; the worst is that a program gets another file of the same partition.
