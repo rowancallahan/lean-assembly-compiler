@@ -58,3 +58,4 @@ Nothing here is being built now unless it says so. More on single points: `OS_ID
     | starter | start the services named in a list, with the rights in that list, and again if one dies | give more than the list says |
     | file manager | one partition | others |
     Open: what the core itself needs from the clock (rights that expire): then the clock is trusted for that, too. Needs: several programs at once, messages.
+    **The clock, split** (the owner: "not full monolithic, ill decide about these later"): a counter in the core that only goes forward, for limits and rights that expire; the date as a service. Rule of thumb: in the core is only what the core needs to keep its own promises.
