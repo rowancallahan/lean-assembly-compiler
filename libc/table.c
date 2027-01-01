@@ -233,7 +233,7 @@ void lb_table_init(const struct table_setup *s) {
   S = *s; brk_used = 0; lb_tp = 0; zero(page_used, sizeof page_used); V.ready = 0; fat_tag = data_tag = 0;
   for (int d = 0; d < NFD; d++) { fds[d] = 0; opens[d].refs = 0; }
   for (int d = 0; d < 3; d++) { zero(&opens[d], sizeof opens[d]); opens[d].refs = 1; opens[d].kind = d + IN; opens[d].n.ino = 1; fds[d] = &opens[d]; }
-  opens[0].n = (struct node){ S.in, 0, S.in_size, 0, 98 }; if (!S.in) must(!S.in_size);
+  opens[0].n = (struct node){ S.in, 0, S.in_size, 0, 98 }; if (!S.in) { must(!S.in_size); if (S.nread) opens[0].n.ino = 97; }      /* the text of /r0: its length is not known */
 }
 
 long lb_answer(long number, long a, long b, long c, long d, long e, long f) {
@@ -291,6 +291,11 @@ long lb_answer(long number, long a, long b, long c, long d, long e, long f) {
   case 9: return do_mmap(a, b, c, d, e, f);                                                     /* mmap */
   case 11: return do_munmap(a, b);                                                              /* munmap */
   case 28: return 0;                                                                            /* madvise */
+  case 27: return -ENOSYS;                                                                      /* mincore: refused */
+  case 131: case 221: return 0;                                                                 /* sigaltstack, fadvise: no signal comes, nothing to advise */
+  case 63: {                                                                                    /* uname: six names of 65 bytes */
+    static const char *const name[6] = { "Linux", "leanbox", "0", "LeanBox", "x86_64", "" };
+    zero((void *)a, 6 * 65); for (int i = 0; i < 6; i++) copy((char *)a + 65 * i, name[i], length(name[i])); return 0; }
   case 25: return -ENOMEM;                                                                      /* mremap: a C library then copies */
   case 13: case 14: return 0;                                                                   /* rt_sigaction, rt_sigprocmask: no signal ever comes */
   case 205: lb_tp = a; return 0;                                                                /* set_thread_area, only from a rebuilt C library */

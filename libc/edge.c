@@ -15,6 +15,7 @@ int main(int argc, char **argv) {
   static char a[10000], b[10000], line[9001]; struct stat s;
   if (argc != 2) return 2;
   show(mine); mine++; show(mine);
+  show(fstat(0, &s)); show(S_ISREG(s.st_mode));      /* standard input has no length that can be known */
   int f = open(argv[1], O_RDONLY); show(f);
   show(read(f, a, 0)); show(read(f, a, 5000));                    /* more than one block in one read */
   show(lseek(f, 0, SEEK_CUR)); show(read(f, a + 5000, 5000)); show(lseek(f, 10, SEEK_SET)); show(read(f, b, 7)); show(memcmp(a + 10, b, 7));
