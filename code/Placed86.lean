@@ -206,7 +206,7 @@ theorem round_code (means : Box.X64.Means F fetch) {b t : Sys.State} (B : Sys.St
   | zero => intro d c o r p l h; omega
   | succ n ih =>
     intro d c o r p l h lg whole even A H pl
-    have dt : d = t.disk := Sand.quiet B (c := c) (o := o) (r := r) (p := p) ⟨R, whole, even, Sys.log_exec lg, A, H, pl⟩ f
+    have dt : d = t.disk := Sand.quiet_at B R ⟨o, r, whole, even, Sys.log_exec lg⟩ f
     rcases Classical.em (r.length < 16) with sh | l16
     · have even' : r.length % 16 = 0 := by
         obtain ⟨l, h, _⟩ := Sys.m_made t.next; have := congrArg List.length (h.symm.trans whole); rw [Sys.records_length, List.length_append] at this; omega
@@ -216,7 +216,7 @@ theorem round_code (means : Box.X64.Means F fetch) {b t : Sys.State} (B : Sys.St
       have lc : (r.take 16).length = 16 := by rw [List.length_take]; omega
       have rely := Sys.orders B.2.2.2 (show Sys.Real b = Sys.n8 b.mem 0x1300018 from rfl) B.2.2.1 (Sys.always R B) (show Sys.m t.next = o ++ (r.take 16 ++ r.drop 16) by rw [whole, List.take_append_drop]) even lc (Sys.log_exec lg)
       rw [Sand.field_nat r 3 (by decide), Sand.field_nat r 0 (by decide), Sand.field_nat r 1 (by decide), Sand.field_nat r 2 (by decide)] at rely
-      refine flows_on (went (x := t.next) means A H l16 rely (fun _ => trivial) fun k6 => no_order B R f _ _ (Sand.writes_order (c := c) (o := o) (r := r) (p := p) ⟨R, whole, even, Sys.log_exec lg, A, H, pl⟩ k6)) ?_
+      refine flows_on (went (x := t.next) means A H l16 rely (fun _ => trivial) fun k6 => no_order B R f _ _ (Sand.writes_at whole even k6)) ?_
       rintro d' l1 c' (u | ⟨rfl, H', ⟨A', g⟩ | ⟨e0, y, A', g⟩⟩)
       · exact .now (.inl ⟨u.1, u.2.trans dt⟩)
       · have lg := Sys.Log.snoc lg lc (by rw [Sand.field_nat r 3 (by decide), Sand.field_nat r 0 (by decide), Sand.field_nat r 1 (by decide), Sand.field_nat r 2 (by decide)]; exact g)
@@ -258,7 +258,7 @@ theorem stop_bare (cmd : Cmd) (comp : Proven.Top.Alloc.CompiledA) : codeOf cmd c
   have e : (UInt64.ofNat Rounds.STOP).toNat = 0x80000018 := by decide +kernel
   unfold codeOf; rw [e]; unfold Carry.coding; rw [if_neg (by decide), if_neg (by decide), if_pos (by decide)]; rfl
 /-- **A typed line on the machine code of the base, and the power is cut at any moment.** `s`: `sys` waits for a key, and it is Enter; the line names a program `w`, gives it the partition `p` to read and to write and nothing else, and has the words `words`; on partition 1 is a file with this name, the one that was built for `cmd`. The machine is at the head of the base's loop where the file is known (`t9`, state 9). Then the base's own machine code loads the program and starts it, and the disk stays as it was at Enter; and from then on, for any number `n` of records, as long as the command runs: whatever a cut leaves, at each head of the loop and in the middle of each record, the partition has the tree that it had at Enter, or the one after the operation that was typed, and all else on the disk is as it was. This ends with the record in which the process comes to the end of rounds.lean (`Passed`, `EndsAtOnce`), when the command is over, or if the machine has stopped.
-Nothing is assumed any more of what `sys` has loaded, given and started; `Now`, `Handed` and `Begins` are proved (`typed_files`). Still to believe: the firmware (`Sand.Reply`), ring.S and the processor (`Means`, `Reads`, `Ints`), the disk (`Stop`), nano's compiler for the programs of the base (`Progs`), and that the file on partition 1 is the one that was built (`Built`) -/
+Nothing is assumed any more of what `sys` has loaded, given and started; `Now`, `Handed` and `Begins` are proved (`typed_files`). Still to believe: the firmware (`Sand.Reply`), around.S and the processor (`Means`, `Reads`, `Ints`), the disk (`Stop`), nano's compiler for the programs of the base (`Progs`), and that the file on partition 1 is the one that was built (`Built`) -/
 theorem typed_machine (some_state : X86KState) {fetch : Fetch} {b s t u v t9 : Sys.State} {f w : List UInt8} {cmd : Cmd} {comp : Proven.Top.Alloc.CompiledA} {words : List _root_.Text} {p : Sandbox.Space} (B : Sys.Start b) (r : Sys.Rounds b s) (ph : Sys.phase s = 3) (key : Sys.n8 s.mem (Sys.CEL + 16) = 13) (n0 : 0 < Sys.n8 s.mem (Sys.CEL + 96)) (n2 : Sys.n8 s.mem (Sys.CEL + 96) ≤ 200) (no0 : 0 ∉ Sys.lineOf s) (big : Sys.n8 s.mem (Sys.CEL + 80) + 1 < 18446744073709551616)
     (hd : Sys.n8 s.mem (Sys.CEL + 72) < 4294967296) (full : ∀ (e : Nat), (s.disk (Sys.n8 s.mem (Sys.CEL + 72)) e).length = 512) (range : p.count < 2 ^ 32)
     (r1 : Sys.Round s t) (r2 : Sys.Round t u) (r3 : Sys.Round u v) (e : Sandbox.line (Sys.layoutOf s) (Sys.lineOf s) = .runs ⟨[p], [p]⟩ w words) (file : Fat.file (Sys.part1 s) [Sandbox.entry w] = some f) (built : Built f cmd comp)

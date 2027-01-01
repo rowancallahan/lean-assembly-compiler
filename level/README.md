@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-2.0-only -->
 # The step into ring 3 and back on x86-64: design
 
-A design with a first version that runs. No part of the sandbox uses it yet; `sandbox/ring.S` is as it was.
+A design with a first version that runs. `way.S` runs in LeanBox, with `sandbox/around.S` around it (`AROUND.md`).
 
 | file | |
 |---|---|
@@ -15,7 +15,7 @@ A design with a first version that runs. No part of the sandbox uses it yet; `sa
 | `way.S`, `Way.lean`, `way.py` | our own code: the pieces, saving, loading, and all that is done once, with the marks; the same bytes in Lean; do they agree? |
 | `Forms.lean`, `Slice.lean`, `Ring0.lean`, `Trip.lean`, `Marks86.lean`, `Ready.lean` | the proofs about it |
 | `Stop.lean` | an NMI stops the machine, whenever it comes |
-| `Once.lean`, `Begin.lean` | the whole start, from the firmware into ring 3; and a machine for which all of it holds |
+| `Launch.lean`, `Begin.lean` | the whole start, from the firmware into ring 3; and a machine for which all of it holds |
 | `runs.sh` | checks the last five lines |
 | `trip.S`, `trip.py`, `values.lean` | the bytes of `way.S` in QEMU, from the firmware on; an NMI; wrong values for the registers of the start; TEST |
 | `BETWEEN.md` | the plan for the code between up and down |
@@ -40,7 +40,7 @@ It holds if our own drivers replace the firmware for good: then nobody else chan
 | `ltr` | Loads the task state segment: address and length are read from the table of segments and kept. The line there is marked as busy. From then on a trap out of ring 3 takes its stack from it, and `in` and `out` look there whether they are allowed. | 2A, LTR; 3A 10.2.4, 8.7 | no: without it a trap out of ring 3 has no stack |
 | `lldt` with 0 | Says that there is no local table of segments. A segment number with bit 2 is then a fault. Nothing is read from memory. | 2A, LLDT | only if we believe the firmware has none |
 | `wrmsr`, twice | Writes a 64-bit register that is chosen by a number in ecx. EFER := 0xD00: 64-bit mode stays, "not executable" counts, `syscall` is no instruction. SYSENTER_CS := 0: `sysenter` is a fault. | 2D, WRMSR; 3A 2.2.1 | no: with `syscall` on, ring 3 enters ring 0 at an address of the firmware |
-| `mov cr0` | 0x80010035: protection and paging on, ring 0 may not write pages that are read only (WP), x87 and MMX are a fault (EM). It is a constant; the old value is not read. | 3A 2.5 | no: WP and EM |
+| `mov cr0` | 0x80010033: protection and paging on, ring 0 may not write pages that are read only (WP); x87, SSE and AVX run (EM and TS off). It is a constant; the old value is not read. | 3A 2.5 | no: WP |
 | `mov cr4` | 0x24: page tables of 8-byte entries (PAE), no clock for ring 3 (TSD); all else is off: SSE and AVX (no OSFXSR, OSXSAVE), global pages, PCID, `wrfsbase`, and machine checks, so that one is a certain reset. All old translations are forgotten. If the firmware uses five levels of tables this is a fault: the machine stops. | 3A 2.5 | no |
 | `mov dr7` | 0x400: no breakpoints. A breakpoint left by somebody else could make a trap in our own first instructions (CVE-2018-8897). Ring 3 cannot set one. | 3B 20.2.4 | only if we believe that they are off, as after a reset |
 
@@ -59,7 +59,8 @@ So: **10 kinds of instructions and one rule**; only three kinds and the rule are
 
 **Not needed:** `swapgs`: our code uses no gs. `invlpg`: tables change only for a program that does not run, and `mov cr3` comes after it.
 
-**SMEP and SMAP are on** (bits 20 and 21 of cr4): ring 0 may not run, read or write a page of ring 3. In a second `mov cr4`, behind `mov cr3`: the firmware may have marked its own pages so, and with the first one the next byte would be a fault. They are a second lock. `own_pages` (`Ready.lean`) proves that they never stop our own code: no page that it touches is open to ring 3. It does not ask for AC, which a program can set and a trap does not clear, so there is no `clac`. That a processor has them is not asked (`cpuid`): one without them gives fault 13 there, and the machine stops. Intel has both since 2014 (Broadwell); from memory.
+**The second `mov cr4`**, behind `mov cr3`, takes its number from r14. It may be one of 16 (`cr4s`, Down.lean): 0x40624 (PAE, no clock for ring 3, and what SSE and AVX need), and as the processor has them: machine checks as the firmware has them, UMIP, SMEP, SMAP. With the last two ring 0 may not run, read or write a page of ring 3; our code never does (`own_pages`). Why not at once: the firmware may have marked its own pages so, and the next byte would be a fault. `begin` in sandbox/around.S chooses the number.
+**This code runs in LeanBox**, byte for byte, at each way into ring 3 and back; what is around it: `AROUND.md`.
 
 **Put off.** The coordinator has decided for now: neither SSE nor UMIP at first; the owner may change it
 * **AVX for ring 0 cannot be put off** (found while planning `BETWEEN.md`): nano's compiled programs, `sys` among them, divide with `vmovq`; with the cr0 and cr4 above each one is a fault. See there.
@@ -162,7 +163,13 @@ Kraken's memory is flat; here every address goes through the page tables. How th
 | `stop_inside`, `stop_outside` (`Stop.lean`) | see "An NMI stops the machine" |
 | `marks_flat`, `marks_tables` (`Marks86.lean`) | the loop sets the marks, all of them, and nothing else; after it nano's tables are as `tool_good` asks |
 | `tool_ident`, `tool_ready` (`Ready.lean`) | nano's tables meet what `up_way` and `down_way` ask for |
-| `start_way` (`Once.lean`) | from our first instruction (`cli`) to the first program in ring 3, all of `once`, `load`, `iretq`. Then `Good` and `Ready` hold, and `up_way` can go on |
+| `start_way` (`Launch.lean`) | from our first instruction (`cli`) to the first program in ring 3, all of `once`, `load`, `iretq`. Then `Good` and `Ready` hold, and `up_way` can go on |
+| `ride` (`Ride.lean`) | a whole way into ring 3 and back in one run: our code, any number of the program's own instructions, a trap, our code. No byte differs but what the program may write, the marks in its page tables and our segments, and 176 bytes of our stack |
+| `boxed_ride` (`Joined.lean`) | so record 9 of `sys` changes only its process. Assumed: `Own`; that the five numbers have 64 bits; that around.S hands over and takes back as `Rides` says |
+| `rides_there` (`There.lean`) | for every memory that `sys` has ready, and every program, there is such a way; the program begins with the registers of its context, and they are there again afterwards |
+| `Believed`, `Promises` (`One.lean`) | **the sandbox in one statement** (in plain words: ONE.md). Three of the five promises are proved; `starts` and `serves` not yet |
+| `files_ok` (`Assumed.lean`), `real_assumed.sh` | what is assumed of around.S, computed on the memory of the running image; if all lines say yes, the assumption holds there |
+| `believed_met`, `process_writes` (`Busy.lean`) | a machine that meets all of `Believed`, and whose process does something |
 | `begins`, `round_there` (`Begin.lean`) | there is a machine, with nano's tables and page tables of a firmware, for which all this holds; so none of these theorems is empty |
 
 **To be believed:**

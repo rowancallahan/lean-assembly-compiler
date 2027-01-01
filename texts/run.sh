@@ -15,8 +15,6 @@ export -f lc
 axioms_ok() { local t; for t in "${@:2}"; do grep -qxF "'$t' depends on axioms: [propext, Classical.choice, Quot.sound]" "$O/$1.log" || { head -c 1500 "$O/$1.log"; echo "BAD  $1: axioms of $t"; exit 1; }; done; }
 export -f axioms_ok
 cp "$H"/../code/{Same,TextReads}.lean "$H/Use.lean" "$O/"; (cd "$O" && lc Same && lc TextReads)
-# sandbox/show.lean has no Lean function elsewhere: made here from the text, as check.sh does for words.lean
-{ echo "import Tools"; echo "namespace Show"; cat "$H/../sandbox/show.lean"; echo "end Show"; } > "$O/ProgramShow.lean"; (cd "$O" && lc ProgramShow)
 one() { set -euo pipefail; p=$1; s=$(date +%s); cd "$O"; D=$N/Testing/programs/drivers/nano
   case $p in sys) f=$H/../sandbox/sys.lean F=Sys I=ProgramSys;; show) f=$H/../sandbox/show.lean F=Show I=ProgramShow;; words) f=$H/../sandbox/words.lean F=Words I=ProgramWords;;
     fat) f=$D/fat.lean F=Fat I=ProgramFat;; boxtables) f=$D/boxtables.lean F=Box I=BoxTables;; boxgates) f=$D/boxgates.lean F=Gat I=BoxGates;; *) echo "BAD  $p"; exit 1;; esac

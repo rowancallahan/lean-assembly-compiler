@@ -15,7 +15,13 @@ one() { set -euo pipefail; t=$(basename "$1" .lean); s=$O/$t.lean
   "$O/nanorun" "$O/jx86.bin" "$O/$t.rv" "$O/$t.x86" 1024 2> "$O/$t.xlog"; [ -s "$O/$t.x86" ]; echo "$t: $(stat -c %s "$O/$t.x86") bytes of code"; }
 export -f one
 printf '%s\n' "$H"/{sys,show,words}.lean "$N"/Testing/programs/drivers/nano/{fat,boxtables,boxgates}.lean | xargs -P 4 -I{} bash -c 'one {}'
-gcc -c "$H/ring.S" -o "$O/ring.o"; ld -Ttext 0 -e 0 --oformat binary "$O/ring.o" -o "$O/ring.bin"
+gcc -c "$H/../level/way.S" -o "$O/way.o"; ld -Ttext 0 -e 0 --oformat binary "$O/way.o" -o "$O/way.bin"
+gcc -c -Wa,-I,"$O" "$H/around.S" -o "$O/ring.o"; ld -Ttext 0 -e 0 --oformat binary "$O/ring.o" -o "$O/ring.bin"
+python3 - "$O" << 'P'
+import sys
+w, r = (open(f"{sys.argv[1]}/{f}.bin", "rb").read() for f in ("way", "ring")); assert len(w) == 0x1200 and w[0x1017:0x101C] == bytes(5), "way.S: no room for our jump behind `save`"
+assert r[0x4000:0x5017] == w[:0x1017] and r[0x501C:0x5200] == w[0x101C:], "way.S is not in the image as it is proved"
+P
 { sed '/^\/-! ## Where things lie/,$d' "$H/../start/base.lean"; sed '/^-- PREP$/,$d' "$H/base.lean"; sed -n '/^namespace Prep$/,/^end Prep$/p' "$H/../start/base.lean"; sed -n '/^-- PREP$/,$p' "$H/base.lean"; } > "$O/base.lean"
 lean --run "$O/base.lean" "$O" "$O/ring.bin" "$O/prep" > "$O/image"
 x86_64-w64-mingw32-gcc -nostdlib -shared -Wl,--subsystem,10 -Wl,--no-insert-timestamp -Wl,--disable-auto-image-base -Wl,--disable-nxcompat -Wl,-e,efi_main -Wa,-I,"$O" "$H/../start/entry.S" -o "$O/../sandbox.efi"

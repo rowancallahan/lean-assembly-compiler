@@ -277,9 +277,9 @@ theorem around_home (few : F.disks ≤ 600) (short : r.length ≤ 2097152) : San
 theorem fits_some (few : F.disks ≤ 600) (b : Sys.State) (short : (Sys.m b.next).length ≤ 2097152) : ∃ (c : Asm.Cpu), Fits b b.disk c :=
   ⟨⟨fun _ => 0, none, around b.mem (Sys.m b.next)⟩, ⟨around_view, rfl, ⟨(around_ptr short).1, (around_ptr short).2, Nat.le_refl _, Nat.add_le_add_left short _, around_recs short, around_tab⟩, around_home few short⟩⟩
 end
-/-- for each way in which the processor takes its instructions there is a firmware, with any number of disks, with a ring.S that does what `Means` says -/
-theorem means_some (fetch : Box.X64.Fetch) (n : Nat) : ∃ (F : Sand.Firm), Box.X64.Means F fetch ∧ F.disks = n := by
-  refine ⟨⟨0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, by decide, fun a _ m m9 => ∃ (j : Nat), (a = Sys.PRC j) ∧ ∃ (c : Nat → Box.X64.Choice) (n : Nat) (p q : Box.X64.Sys), ∀ (D : Nat → Nat → List UInt8) (x : List UInt8), Box.X64.Crossed j fetch c n p q ⟨m, D, x⟩ ⟨m9, D, x⟩, n, fun _ => 0, fun _ => 0, fun _ => 0, fun _ => 0, fun _ => 0⟩, fun j _ m m9 h => ?_, rfl⟩
+/-- for each way in which the processor takes its instructions there is a firmware, with any number of disks, all whole, with an around.S that does what `Means` says -/
+theorem means_some (fetch : Box.X64.Fetch) (n : Nat) : ∃ (F : Sand.Firm), Box.X64.Means F fetch ∧ F.disks = n ∧ (∀ (i : Nat), F.whole i) := by
+  refine ⟨⟨0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, by decide, fun a _ m m9 => ∃ (j : Nat), (a = Sys.PRC j) ∧ ∃ (c : Nat → Box.X64.Choice) (n : Nat) (p q : Box.X64.Sys), ∀ (D : Nat → Nat → List UInt8) (x : List UInt8), Box.X64.Crossed j fetch c n p q ⟨m, D, x⟩ ⟨m9, D, x⟩, n, fun _ => 0, fun _ => 0, fun _ => 0, fun _ => 0, fun _ => 0⟩, fun j _ m m9 h => ?_, rfl, fun _ => by show ((0 : UInt64) <<< 8) >>> 56 = 0; decide +kernel⟩
   obtain ⟨i, e, h⟩ := h; obtain rfl := ctx_one e; exact h
 /-- **There is a machine that meets all that `machine_files` assumes, all of it together**, for each disk with blocks of 512 bytes, each partition and typed line, and each firmware with at most 600 disks (`F`) and programs of nano (`P`), where only `Means` is asked of `F` (`means_some`): the clock has interrupted the process before its first instruction, `sys` has not run yet since then, and the base stands at the head of its loop. If nano's compiler takes the text of `change` and what it gives is not longer than 1 MiB -/
 theorem whole_some (some_state : X86KState) (D : Nat → Nat → List UInt8) (full : ∀ (b : Nat), (D 0 b).length = 512) (p : Sandbox.Space) (small' : p.first + p.count ≤ 2 ^ 64) (first : p.first < 2 ^ 64) (range : p.count < 2 ^ 32)
@@ -287,5 +287,5 @@ theorem whole_some (some_state : X86KState) (D : Nat → Nat → List UInt8) (fu
     ∃ (X : Sys.Mem → Prop) (L Kr : Sandbox.Rights) (fetch : Box.X64.Fetch) (E : Carry.Env) (K : X86KState) (b : Sys.State), (b.disk = D) ∧ (∀ (m : Sys.Mem), X m → ∀ (j : Nat), j < 4 → Sys.Right m j) ∧ Now X L Kr D 0 p b ∧
       Flat.Reads fetch K.code ∧ Ints fetch ∧ Carry.Handed E comp (b.disk 0) p cmd words K ∧ Begins fetch E.stop K b ∧ (K.code E.stop = none) ∧ (∃ (F : Sand.Firm), Box.X64.Means F fetch ∧ F.disks ≤ 600) ∧ (∀ [P : Sand.Progs] [F : Sand.Firm], F.disks ≤ 600 → ∃ (c : Asm.Cpu), Fits b b.disk c) := by
   obtain ⟨X, L, Kr, fetch, E, K, b, h0, h1, h2, h3, h4, h5, h6, h7⟩ := machine_some some_state D full p small' first range small ends made short
-  exact ⟨X, L, Kr, fetch, E, K, b, h0, h1, h2, h3, h4, h5, h6, h7.2.2.2.2, (means_some fetch 0).imp fun _ h => ⟨h.1, by omega⟩, fun few => fits_some few b (h7.2.2.2.1)⟩
+  exact ⟨X, L, Kr, fetch, E, K, b, h0, h1, h2, h3, h4, h5, h6, h7.2.2.2.2, (means_some fetch 0).imp fun _ h => ⟨h.1, by have := h.2.1; omega⟩, fun few => fits_some few b (h7.2.2.2.1)⟩
 end Example

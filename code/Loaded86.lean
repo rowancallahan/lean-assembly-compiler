@@ -78,7 +78,7 @@ section
 variable (comp : Nat → CompiledA)
 /-- the program `k` lies `k` MiB behind the first one. (sandbox/base.lean packs them closer; the table says where they are) -/
 def spot (k : Nat) : Nat := Code.PROGRAMS + 0x100000 * k
-@[reducible] noncomputable def six : Progs := let q := Classical.choice progs_there; ⟨fun k => UInt64.ofNat (spot k), q.sem, q.sys, q.tables, q.gates, q.words, q.fat⟩
+@[reducible] def six : Progs := ⟨fun k => UInt64.ofNat (spot k), sixGive, fun x => (six_give x).1, fun x => (six_give x).2.1, fun x => (six_give x).2.2.2.2.1, fun x => (six_give x).2.2.2.2.2, fun x => (six_give x).2.2.1, fun x => (six_give x).2.2.2.1, fun _ _ => True⟩
 def codeOf (x : UInt64) : Option UInt8 :=
   if x.toNat < START then none else if x.toNat < Code.PROGRAMS then (bytesOf all)[x.toNat - START]? else
   if (x.toNat - Code.PROGRAMS) / 0x100000 < 6 then (comp ((x.toNat - Code.PROGRAMS) / 0x100000)).code[(x.toNat - Code.PROGRAMS) % 0x100000]? else none
@@ -135,7 +135,7 @@ theorem loaded_met {src : Nat → List UInt8} (s0 : X86KState) (made : ∀ k < 6
     rw [UInt64.toNat_add, UInt64.toNat_ofNat']; simp only [Nat.toUInt64, UInt64.toNat_ofNat', spot]; ns; omega
   have sp : ∀ (k : Nat), k < 6 → (UInt64.ofNat (spot k)).toNat = spot k := fun k hk => by rw [UInt64.toNat_ofNat']; unfold spot; ns; omega
   have bo : (Boots.boss (B := small)) = 0x10000000 := by decide +kernel
-  refine ⟨⟨fun x hx i hi => ?_, fun a ha => ?_⟩, rfl, ⟨made, sem, fun k hk => ?_, fun k hk => ?_, fun k hk i hi => ?_⟩, ⟨codeOf_low comp (show (0x30000 : UInt64).toNat < START by decide), ?_, ?_, ?_, ?_⟩, rfl, rfl, rfl, rfl, rfl, ?_, fun k hk => table_there comp s0 k hk, small_boxed⟩
+  refine ⟨⟨fun x hx i hi => ?_, fun a ha => ?_⟩, rfl, ⟨made, sem, fun _ _ _ _ _ => trivial, fun k hk => ?_, fun k hk => ?_, fun k hk i hi => ?_⟩, ⟨codeOf_low comp (show (0x30000 : UInt64).toNat < START by decide), ?_, ?_, ?_, ?_⟩, rfl, rfl, rfl, rfl, rfl, ?_, fun k hk => table_there comp s0 k hk, small_boxed⟩
   · obtain ⟨a, b⟩ := lies prog START x hx; have w := b i hi
     have lt := (List.getElem?_eq_some_iff.1 w).1; have sc : (bytesOf (places START prog)).length ≤ 0x4000 := small_code
     generalize hb : bytesOf (places START prog) = bytes at w lt sc; rw [n_START] at a w lt

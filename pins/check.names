@@ -30,3 +30,5 @@ CanFail Sand.each_start
 CanFail Sand.kin_start
 Pressing Sys.entered_met
 Given Sys.given_met
+March Sand.tread
+Gives Sand.gives

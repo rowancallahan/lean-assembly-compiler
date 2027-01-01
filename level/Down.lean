@@ -6,6 +6,8 @@ set_option autoImplicit false
 namespace Level
 variable {U : Type}
 /-! ## Our tables -/
+/-- **what cr4 may be while ring 3 runs**: PAE, TSD (no clock for ring 3), OSFXSR, OSXMMEXCPT and OSXSAVE (x87, SSE, AVX); and, as the processor has them: MCE, UMIP, SMEP, SMAP. 16 numbers; PGE, PCIDE, FSGSBASE, CET, PKE and all others are off in each -/
+def cr4s : List Nat := (List.range 16).map fun i => 0x40624 + 0x40 * (i % 2) + 0x800 * (i / 2 % 2) + 0x100000 * (i / 4 % 2) + 0x200000 * (i / 8)
 /-- where our things lie. As the processor names them: the 256 pieces of 16 bytes at which the gates point, and the end of the stack for the way up. In real memory: `lo` to `hi`, and the page tables, `tlo` to `thi`: both are ours, and ring 3 must not see them; between `lo` and `hi` the tables of segments and gates, the task state, the 48 bytes of the stack, and the 256 pieces. `phys`: how many bits a real address has on this processor -/
 structure Ours where
   (stubs stack lo hi tlo thi gdtAt idtAt tssAt stackAt stubsAt phys : Nat)
@@ -23,7 +25,7 @@ def closed (phys tlo thi : Nat) (free : Nat → Nat → Bool) (m : Mem) : Nat �
     let place := bits 0 52 e / size * size
     !bit 0 e || (if l = 0 ∨ (bit 7 e ∧ l ≤ 2) then quiet phys l true q.write e && (!q.user || free place size)
       else quiet phys l false q.write e && closed phys tlo thi free m l (bits 12 40 e * 4096) q)
-/-- **the tables as our code has made them.** Gate `n` leads to piece `n`, only 128 is open to ring 3; the segments 8, 0x18, 0x20 are code of ring 0, data and code of ring 3; the task state has our stack; the switches are as in README.md, 1 (so `syscall`, `sysenter`, x87, SSE and `wrfsbase` are faults); all of it lies where ring 3 sees nothing. (nano's `boxgates` and `boxtables` make such tables, but for the marks that the processor would write: Tool.lean) -/
+/-- **the tables as our code has made them.** Gate `n` leads to piece `n`, only 128 is open to ring 3; the segments 8, 0x18, 0x20 are code of ring 0, data and code of ring 3; the task state has our stack; the switches are as in README.md, 1 (so `syscall`, `sysenter` and `wrfsbase` are faults); all of it lies where ring 3 sees nothing. (nano's `boxgates` and `boxtables` make such tables, but for the marks that the processor would write: Tool.lean) -/
 structure Good (o : Ours) (s : State U) : Prop where
   closed : closed o.phys o.tlo o.thi o.free s.mem 4 (bits 12 40 s.rights.cr3 * 4096) ⟨0, true, true, true⟩ = true
   gdt : Flat s s.rights.gdt 56 o.gdtAt
@@ -37,7 +39,7 @@ structure Good (o : Ours) (s : State U) : Prop where
   code3 : line s 0x23 = 0x00AFFB000000FFFF
   task : s.read (s.rights.tss + 4) = o.stack
   ends : (s.rights.gdtLast = 55) ∧ (s.rights.idtLast = 4095) ∧ (s.rights.tssLast = 103)
-  switches : (s.rights.cr0 = 0x80010035) ∧ (s.rights.cr4 = 0x300024) ∧ (s.rights.efer = 0xD00) ∧ (s.rights.sysenter = 0) ∧ (s.rights.ldt = 0) ∧ (s.rights.dr7 = 0x400) ∧ (s.rights.phys = o.phys)
+  switches : (s.rights.cr0 = 0x80010033) ∧ (s.rights.cr4 ∈ cr4s) ∧ (s.rights.efer = 0xD00) ∧ (s.rights.sysenter = 0) ∧ (s.rights.ldt = 0) ∧ (s.rights.dr7 = 0x400) ∧ (s.rights.phys = o.phys)
   round : (o.stack % 16 = 0) ∧ (48 ≤ o.stack) ∧ (o.stack < 2 ^ 47) ∧ (o.stubs + 4096 ≤ 2 ^ 47)
   inside : (o.lo ≤ o.gdtAt) ∧ (o.gdtAt + 56 ≤ o.hi) ∧ (o.lo ≤ o.idtAt) ∧ (o.idtAt + 4096 ≤ o.hi) ∧ (o.lo ≤ o.tssAt) ∧ (o.tssAt + 104 ≤ o.hi) ∧ (o.lo ≤ o.stackAt) ∧ (o.stackAt + 48 ≤ o.hi) ∧ (o.lo ≤ o.stubsAt) ∧ (o.stubsAt + 4096 ≤ o.hi)
   apart : (o.stackAt + 48 ≤ o.tlo ∨ o.thi ≤ o.stackAt) ∧ (o.stackAt + 48 ≤ o.gdtAt ∨ o.gdtAt + 56 ≤ o.stackAt) ∧ (o.stackAt + 48 ≤ o.stubsAt ∨ o.stubsAt + 4096 ≤ o.stackAt)

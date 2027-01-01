@@ -106,13 +106,14 @@ structure Made' (f w : List UInt8) (e k : Nat → UInt8) (h : Nat → Nat) (m : 
   mx : n8 m 0x1330018 = 0x1F80
   low : ∀ (i : Nat), i < 832 → ¬ ((24 ≤ i) ∧ (i < 32)) → m (0x1330000 + i) = 0
   rights : ∀ (i : Nat), i < 272 → m (0x1330400 + i) = k i
+  page : ∀ (i : Nat), i < 64 → m (0x1370000 + i) = e i
 theorem reg_st {f w : List UInt8} {e k : Nat → UInt8} {h : Nat → Nat} {o : List UInt8} (j v : UInt64) (hj : j.toNat < 24) (q : After o s (fun t => Made' f w e k h t.mem)) : After (reg x 0 j v o) s (fun t => Made' f w e k (fun i => if i = j.toNat then v.toNat else h i) t.mem) := by
   have ea : (pRC x 0 + 832 + 8 * j).toNat % 4294967296 = 0x1330340 + 8 * j.toNat := by
     have : (pRC x 0 + 832).toNat = 0x1330340 := by simp only [pRC]; decide
     rw [UInt64.toNat_add, this, UInt64.toNat_mul]; simp only [UInt64.reduceToNat]; omega
   refine pk_st (Q := Made' f w e k h) (R := Made' f w e k (fun i => if i = j.toNat then v.toNat else h i)) q fun m m' H g hv => ?_
   rw [ea] at g hv
-  refine ⟨fun i hi => (g _ (by omega)).trans (H.mem i hi), fun i hi => ?_, (n8_congr fun a ha => g _ (by omega)).trans H.mx, fun i hi n => (g _ (by omega)).trans (H.low i hi n), fun i hi => (g _ (by omega)).trans (H.rights i hi)⟩
+  refine ⟨fun i hi => (g _ (by omega)).trans (H.mem i hi), fun i hi => ?_, (n8_congr fun a ha => g _ (by omega)).trans H.mx, fun i hi n => (g _ (by omega)).trans (H.low i hi n), fun i hi => (g _ (by omega)).trans (H.rights i hi), fun i hi => (g _ (by omega)).trans (H.page i hi)⟩
   split
   · rename_i c; rw [c]; exact hv
   · exact (n8_congr fun a ha => g _ (by omega)).trans (H.regs i hi)
@@ -132,40 +133,40 @@ theorem begin_st {f w : List UInt8} {o : List UInt8} {e k : Nat → UInt8} {n : 
     have h2 : After (zer x (pRC x 0) 1024 (cp x (pRC x 0 + 1024) (mEM x 0 + 0x1FF100) 272 (cp x (eND x) (mEM x 0 + 0x1FF000) 64 o))) s (I E L D d (under K 0)) := zo_ h1
     exact po_ h2
   let P : Mem → Prop := fun m => (∀ (i : Nat), i < 0x4000000 → m (0x2000000 + i) = if i < f.length then f.getD i 0 else if (0x200000 ≤ i) ∧ (i < 0x200000 + w.length) then w.getD (i - 0x200000) 0 else 0) ∧ (∀ (i : Nat), i < 64 → m (0x1370000 + i) = e i) ∧ (∀ (i : Nat), i < 272 → m (0x1330400 + i) = k i)
-  let P1 : Mem → Prop := fun m => (∀ (i : Nat), i < 0x4000000 → m (0x2000000 + i) = if i < f.length then f.getD i 0 else if (0x1FF000 ≤ i) ∧ (i < 0x1FF040) then e (i - 0x1FF000) else if (0x200000 ≤ i) ∧ (i < 0x200000 + w.length) then w.getD (i - 0x200000) 0 else 0) ∧ (∀ (i : Nat), i < 272 → m (0x1330400 + i) = k i)
-  let P2 : Mem → Prop := fun m => (∀ (i : Nat), i < 0x4000000 → m (0x2000000 + i) = image f w e k i) ∧ (∀ (i : Nat), i < 272 → m (0x1330400 + i) = k i)
+  let P1 : Mem → Prop := fun m => (∀ (i : Nat), i < 0x4000000 → m (0x2000000 + i) = if i < f.length then f.getD i 0 else if (0x1FF000 ≤ i) ∧ (i < 0x1FF040) then e (i - 0x1FF000) else if (0x200000 ≤ i) ∧ (i < 0x200000 + w.length) then w.getD (i - 0x200000) 0 else 0) ∧ (∀ (i : Nat), i < 272 → m (0x1330400 + i) = k i) ∧ (∀ (i : Nat), i < 64 → m (0x1370000 + i) = e i)
+  let P2 : Mem → Prop := fun m => (∀ (i : Nat), i < 0x4000000 → m (0x2000000 + i) = image f w e k i) ∧ (∀ (i : Nat), i < 272 → m (0x1330400 + i) = k i) ∧ (∀ (i : Nat), i < 64 → m (0x1370000 + i) = e i)
   have h1 := cp_st (x := x) (a := eND x) (b := mEM x 0 + 0x1FF000) (n := 64) (Q := P) (R := P1) h fun m m' ⟨a, b, c⟩ g g' => by
     have ea : (eND x).toNat % 4294967296 = 0x1370000 := by simp only [eND]; decide
     have eb : (mEM x 0 + 0x1FF000).toNat % 4294967296 = 0x21FF000 := by rw [mem0]; decide
     rw [ea, eb] at g'; rw [eb] at g; simp only [UInt64.reduceToNat, Nat.reduceMod] at g g'
-    refine ⟨fun i hi => ?_, fun i hi => (g _ (by omega)).trans (c i hi)⟩
+    refine ⟨fun i hi => ?_, fun i hi => (g _ (by omega)).trans (c i hi), fun i hi => (g _ (by omega)).trans (b i hi)⟩
     by_cases q : (0x1FF000 ≤ i) ∧ (i < 0x1FF040)
     · have := g' (i - 0x1FF000) (by omega); rw [show 0x21FF000 + (i - 0x1FF000) = 0x2000000 + i by omega] at this
       rw [this, b _ (by omega), if_neg (by omega), if_pos q]
     · rw [g _ (by omega), a i hi, if_neg q]
-  have h2 := cp_st (x := x) (a := pRC x 0 + 1024) (b := mEM x 0 + 0x1FF100) (n := 272) (Q := P1) (R := P2) h1 fun m m' ⟨a, c⟩ g g' => by
+  have h2 := cp_st (x := x) (a := pRC x 0 + 1024) (b := mEM x 0 + 0x1FF100) (n := 272) (Q := P1) (R := P2) h1 fun m m' ⟨a, c, b⟩ g g' => by
     have ea : (pRC x 0 + 1024).toNat % 4294967296 = 0x1330400 := by simp only [pRC]; decide
     have eb : (mEM x 0 + 0x1FF100).toNat % 4294967296 = 0x21FF100 := by rw [mem0]; decide
     rw [ea, eb] at g'; rw [eb] at g; simp only [UInt64.reduceToNat, Nat.reduceMod] at g g'
-    refine ⟨fun i hi => ?_, fun i hi => (g _ (by omega)).trans (c i hi)⟩; unfold image
+    refine ⟨fun i hi => ?_, fun i hi => (g _ (by omega)).trans (c i hi), fun i hi => (g _ (by omega)).trans (b i hi)⟩; unfold image
     by_cases q : (0x1FF100 ≤ i) ∧ (i < 0x1FF210)
     · have := g' (i - 0x1FF100) (by omega); rw [show 0x21FF100 + (i - 0x1FF100) = 0x2000000 + i by omega] at this
       rw [this, c _ (by omega), if_neg (by omega), if_neg (by omega), if_pos q]
     · rw [g _ (by omega), a i hi, if_neg q]
-  have h3 := zer_st (x := x) (a := pRC x 0) (n := 1024) (Q := P2) (R := fun m => (P2 m) ∧ (∀ (i : Nat), i < 1024 → m (0x1330000 + i) = 0)) h2 (by decide) fun m m' ⟨a, c⟩ g g' => by
+  have h3 := zer_st (x := x) (a := pRC x 0) (n := 1024) (Q := P2) (R := fun m => (P2 m) ∧ (∀ (i : Nat), i < 1024 → m (0x1330000 + i) = 0)) h2 (by decide) fun m m' ⟨a, c, b⟩ g g' => by
     have ea : (pRC x 0).toNat % 4294967296 = 0x1330000 := by simp only [pRC]; decide
     rw [ea] at g g'; simp only [UInt64.reduceToNat, Nat.reduceMod] at g g'
-    exact ⟨⟨fun i hi => (g _ (by omega)).trans (a i hi), fun i hi => (g _ (by omega)).trans (c i hi)⟩, g'⟩
-  have h4 := pk_st (x := x) (a := pRC x 0 + 24) (v := 0x1F80) (Q := fun m => (P2 m) ∧ (∀ (i : Nat), i < 1024 → m (0x1330000 + i) = 0)) (R := Made' f w e k (fun _ => 0)) h3 fun m m' ⟨⟨a, c⟩, z⟩ g hv => by
+    exact ⟨⟨fun i hi => (g _ (by omega)).trans (a i hi), fun i hi => (g _ (by omega)).trans (c i hi), fun i hi => (g _ (by omega)).trans (b i hi)⟩, g'⟩
+  have h4 := pk_st (x := x) (a := pRC x 0 + 24) (v := 0x1F80) (Q := fun m => (P2 m) ∧ (∀ (i : Nat), i < 1024 → m (0x1330000 + i) = 0)) (R := Made' f w e k (fun _ => 0)) h3 fun m m' ⟨⟨a, c, b⟩, z⟩ g hv => by
     have ea : (pRC x 0 + 24).toNat % 4294967296 = 0x1330018 := by simp only [pRC]; decide
     rw [ea] at g hv
-    refine ⟨fun i hi => (g _ (by omega)).trans (a i hi), fun j hj => ?_, hv, fun i hi n => (g _ (by omega)).trans (z i (by omega)), fun i hi => (g _ (by omega)).trans (c i hi)⟩
+    refine ⟨fun i hi => (g _ (by omega)).trans (a i hi), fun j hj => ?_, hv, fun i hi n => (g _ (by omega)).trans (z i (by omega)), fun i hi => (g _ (by omega)).trans (c i hi), fun i hi => (g _ (by omega)).trans (b i hi)⟩
     have zz : ∀ (i : Nat), i < 8 → m' (0x1330340 + 8 * j + i) = 0 := fun i hi => by rw [g _ (by omega), show 0x1330340 + 8 * j + i = 0x1330000 + (832 + 8 * j + i) by omega]; exact z _ (by omega)
     unfold n8; have z0 := zz 0 (by decide); rw [Nat.add_zero] at z0; rw [z0, zz 1 (by decide), zz 2 (by decide), zz 3 (by decide), zz 4 (by decide), zz 5 (by decide), zz 6 (by decide), zz 7 (by decide)]; rfl
   have h5 := reg_st (x := x) 16 0x80000000 (by decide) (reg_st (x := x) 15 0x801FF000 (by decide) (reg_st (x := x) 8 0x82000000 (by decide) (reg_st (x := x) 7 0x81000000 (by decide) (reg_st (x := x) 6 n (by decide) (reg_st (x := x) 4 0x8AC00000 (by decide) (reg_st (x := x) 2 0x88000000 (by decide) (reg_st (x := x) 0 0x8AC00000 (by decide) h4)))))))
-  refine pk_st (x := x) (a := cEL x + 8 * 14) (v := 0) (Q := Made' f w e k (first w.length)) (R := fun m => (Made' f w e k (first w.length) m) ∧ (n8 m 0x1200070 = 0)) (after_mono h5 fun t H => ⟨H.mem, fun j hj => (H.regs j hj).trans (by unfold first; simp only [UInt64.reduceToNat, hn]), H.mx, H.low, H.rights⟩) fun m m' H g v => ?_
+  refine pk_st (x := x) (a := cEL x + 8 * 14) (v := 0) (Q := Made' f w e k (first w.length)) (R := fun m => (Made' f w e k (first w.length) m) ∧ (n8 m 0x1200070 = 0)) (after_mono h5 fun t H => ⟨H.mem, fun j hj => (H.regs j hj).trans (by unfold first; simp only [UInt64.reduceToNat, hn]), H.mx, H.low, H.rights, H.page⟩) fun m m' H g v => ?_
   have ea : (cEL x + 8 * 14).toNat % 4294967296 = 0x1200070 := by simp only [cEL]; decide
-  rw [ea] at g v; exact ⟨⟨fun i hi => (g _ (by omega)).trans (H.mem i hi), fun i hi => (n8_congr fun a ha => g _ (by omega)).trans (H.regs i hi), (n8_congr fun a ha => g _ (by omega)).trans H.mx, fun i hi n => (g _ (by omega)).trans (H.low i hi n), fun i hi => (g _ (by omega)).trans (H.rights i hi)⟩, v⟩
+  rw [ea] at g v; exact ⟨⟨fun i hi => (g _ (by omega)).trans (H.mem i hi), fun i hi => (n8_congr fun a ha => g _ (by omega)).trans (H.regs i hi), (n8_congr fun a ha => g _ (by omega)).trans H.mx, fun i hi n => (g _ (by omega)).trans (H.low i hi n), fun i hi => (g _ (by omega)).trans (H.rights i hi), fun i hi => (g _ (by omega)).trans (H.page i hi)⟩, v⟩
 /-- number `i` of the list of clusters, as `sys` reads it -/
 theorem list_at {q : List UInt8} {per size : Nat} {l : List Nat} (e : Fat.m q = 2 :: UInt8.ofNat per :: (Fat.be4 size ++ l.flatMap Fat.be4)) (lt : ∀ c ∈ l, c < 4294967296) (small : l.length ≤ 65536) (seen : ∀ (i : Nat), i < (Fat.m q).length → look x (512 + i) = (Fat.m q).getD i 0) (i : Nat) (h : i < l.length) :
     (b4 x (518 + 4 * UInt64.ofNat i)).toNat = l[i] := by

@@ -14,7 +14,7 @@ variable [P : Progs] [B : Boots]
 def Machine := Nat → Real → Real → Prop
 /-- `p 0`, .. `p n` is a run of it -/
 def Machine.Runs (R : Machine) (n : Nat) (p : Nat → Real) : Prop := ∀ (k : Nat), k < n → R k (p k) (p (k + 1))
-/-- our machine: Kraken with the base's code, the firmware, ring.S and the processes -/
+/-- our machine: Kraken with the base's code, the firmware, around.S and the processes -/
 def ours : Machine := fun _ => Next
 /-! ## The wrong step (`spoil`, proofs/Claims.lean: a block is another one) -/
 theorem spoil_else {e q e' q' : Nat} (d : Disks) (h : ¬ (e' = e ∧ q' = q)) : spoil e q d e' q' = d e' q' := if_neg h

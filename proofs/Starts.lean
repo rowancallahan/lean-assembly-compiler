@@ -13,9 +13,9 @@ inductive Seeks : Nat → State → State → Prop
 /-- where `sys` stands after `n` rounds; `read`: the sectors that were read, all of them within the FAT volume -/
 inductive Sought (r : Mem) (D : Nat → List UInt8) (a : List UInt8) (n : Nat) (t : State) : Prop
   | rights : phase t = 3 → n = 1 → Sought r D a n t      -- the prompt: the rights are not within the limits
-  | none (read : List Nat) : phase t = 3 → (1000000 < 12 + 516 * read.length → n = 2 * read.length + 2) → Why' (n8 r (CEL + 176)) D a read → Sought r D a n t      -- the prompt: no such file, or none that may be started (`Why'`), or too much was read; `n` says how much that was
-  | asked (read : List Nat) : n = 2 * read.length + 1 → read.length ≤ 1938 → (∀ q ∈ read, q = 0 ∨ q < Fat.total D) → (read ≠ [] → Fat.total D ≤ n8 r (CEL + 176)) → Asked' r (Fat.ask D [a] read) t → Sought r D a n t
-  | wanted (read : List Nat) (w : Nat) : n = 2 * read.length + 2 → 12 + 516 * read.length ≤ 1000000 → (∀ q ∈ w :: read, q = 0 ∨ q < Fat.total D) → (read = [] → w = 0) → (read ≠ [] → Fat.total D ≤ n8 r (CEL + 176)) → Wanted r D (Fat.ask D [a] read) w t → Sought r D a n t
+  | none (read : List Nat) : Way D a read → phase t = 3 → (1000000 < 12 + 516 * read.length → n = 2 * read.length + 2) → Why' (n8 r (CEL + 176)) D a read → Sought r D a n t      -- the prompt: no such file, or none that may be started (`Why'`), or too much was read; `n` says how much that was
+  | asked (read : List Nat) : Way D a read → n = 2 * read.length + 1 → read.length ≤ 1938 → (∀ q ∈ read, q = 0 ∨ q < Fat.total D) → (read ≠ [] → Fat.total D ≤ n8 r (CEL + 176)) → Asked' r (Fat.ask D [a] read) t → Sought r D a n t
+  | wanted (read : List Nat) (w : Nat) : Way D a (read ++ [w]) → n = 2 * read.length + 2 → 12 + 516 * read.length ≤ 1000000 → (∀ q ∈ w :: read, q = 0 ∨ q < Fat.total D) → (read = [] → w = 0) → (read ≠ [] → Fat.total D ≤ n8 r (CEL + 176)) → Wanted r D (Fat.ask D [a] read) w t → Sought r D a n t
   | known (read : List Nat) (f : List UInt8) : read.length ≤ 1938 → (∀ q ∈ read, q = 0 ∨ q < Fat.total D) → Fat.file D [a] = some f → f.length ≤ 1048576 → 0 < f.length → Fat.total D ≤ n8 r (CEL + 176) → Known r (Fat.ask D [a] read) t → Sought r D a n t
 section
 variable {E : Mem → Prop} {L : Rights} {D0 : Nat → Nat → List UInt8} {d : Nat} {s t : State} {a : List UInt8}
@@ -31,7 +31,7 @@ theorem found (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j) (
     refine ⟨run_stage hE G _ h, quiet G (by rw [f]; decide) h, typed_rights G f _ h, ?_⟩
     rcases grant_round (D := D) G f ha hq _ h with q | q
     · exact .rights q rfl
-    · exact .asked [] rfl (by decide) (by simp) (fun h => absurd rfl h) q
+    · exact .asked [] .none rfl (by decide) (by simp) (fun h => absurd rfl h) q
   | @more n s t u h p h' ih =>
     obtain ⟨Gt, dt, T, S⟩ := ih G f hq part full hD'
     have e17 : n8 (given s.mem) (CEL + 136) = n8 s.mem (CEL + 136) := n8_congr fun j hj => given_off _ _ (by unfold CEL; omega)
@@ -41,19 +41,19 @@ theorem found (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j) (
     have small : ∀ (read : List Nat), (∀ q ∈ read, q = 0 ∨ q < Fat.total D) → ∀ q ∈ read, q < 4294967296 := fun read h q m => by have := h q m; omega
     cases S with
     | rights p => exact absurd p p3
-    | none _ p _ => exact absurd p p3
-    | asked read hn few hr tn H =>
-      rcases fat_round Gt hD dk (by rw [e17]; exact part) ha (small _ hr) (by omega) H _ h' with ⟨q, w⟩ | ⟨w, _, w2, _, w0, w3, H'⟩ | ⟨⟨f, h1, h0, h2⟩, ne, H'⟩
-      · exact .none read q (fun _ => by omega) w
-      · refine .wanted read w (by omega) w3 (fun q m => ?_) w0 tn H'
+    | none _ _ p _ => exact absurd p p3
+    | asked read y hn few hr tn H =>
+      rcases fat_round Gt hD dk (by rw [e17]; exact part) ha (small _ hr) (by omega) H _ h' with ⟨q, w⟩ | ⟨w, y', w2, _, w0, w3, H'⟩ | ⟨⟨f, h1, h0, h2⟩, ne, H'⟩
+      · exact .none read y q (fun _ => by omega) w
+      · refine .wanted read w (y' y) (by omega) w3 (fun q m => ?_) w0 tn H'
         rcases List.mem_cons.1 m with rfl | m
         · exact w2
         · exact hr q m
       · exact .known read f few hr h1 h2 h0 (tn ne) H'
-    | wanted read w hn few hr w0 tn H =>
+    | wanted read w y hn few hr w0 tn H =>
       rcases more_round Gt hD ha (small _ hr w (by simp)) few H _ h' with ⟨p, big⟩ | ⟨t0, H'⟩
-      · exact .none [] p (fun h => absurd h (by decide)) (.inr (.inr (.inl big)))
-      refine .asked (read ++ [w]) (by simp; omega) (by simp; omega) (fun q m => ?_) (fun _ => ?_) H'
+      · exact .none [] .none p (fun h => absurd h (by decide)) (.inr (.inr (.inl big)))
+      refine .asked (read ++ [w]) y (by simp; omega) (by simp; omega) (fun q m => ?_) (fun _ => ?_) H'
       rotate_left
       · by_cases e : read = []
         · exact t0 (w0 e)
@@ -66,9 +66,9 @@ theorem found (hE : ∀ (m : Mem), E m → ∀ (j : Nat), j < 4 → Right m j) (
 theorem found_ends {r : Mem} {D : Nat → List UInt8} {n : Nat} (h : Sought r D a n t) (p : phase t = 5 ∨ phase t = 7) : n ≤ 3877 := by
   cases h with
   | rights q => omega
-  | none _ q _ => omega
-  | asked read hn few => omega
-  | wanted read w hn few => omega
+  | none _ _ q _ => omega
+  | asked read _ hn few => omega
+  | wanted read w _ hn few => omega
   | known _ _ _ _ _ _ _ _ H => have := H.phase; omega
 end
 theorem image_congr {f w : List UInt8} {e e' k k' : Nat → UInt8} (h : ∀ (i : Nat), i < 64 → e i = e' i) (g : ∀ (i : Nat), i < 272 → k i = k' i) (i : Nat) : image f w e k i = image f w e' k' i := by
@@ -105,9 +105,9 @@ theorem typed_starts {b s t u v w' : State} (B : Start b) (r : Rounds b s) (f : 
   refine ⟨⟨L, dd ▸ Gt⟩, tk, tm, ez, by have := R.room; omega, fun e q => (dt e q).trans (dv e q), by rw [← tk]; exact T, S, (n8_congr fun j hj => given_off _ _ (by unfold CEL; omega)).trans R.count, fun p p9 hp => ?_⟩
   cases S with
   | rights q => omega
-  | none _ q _ => omega
-  | asked _ _ _ _ _ H => have := H.phase; omega
-  | wanted _ _ _ _ _ _ _ H => have := H.phase; omega
+  | none _ _ q _ => omega
+  | asked _ _ _ _ _ _ H => have := H.phase; omega
+  | wanted _ _ _ _ _ _ _ _ H => have := H.phase; omega
   | known read f few hr h1 h2 _ _ H =>
     rw [h1] at hp; injection hp with hp; subst hp
     have tot : Fat.total (part1 s) < 2 ^ 32 := Fat.le_lt _ 4 _
@@ -119,7 +119,7 @@ theorem typed_starts {b s t u v w' : State} (B : Start b) (r : Rounds b s) (f : 
     have kk : ∀ (i : Nat), i < 272 → w'.mem (0x1330400 + i) = v.mem (NEW + i) := fun i hi => by
       have eN : NEW = 0x1338000 := rfl
       rw [H.rest _ (by unfold Stay; omega)]; unfold given; rw [if_pos (by omega), Nat.add_sub_cancel_left, eN]
-    rw [dd] at o2; exact ⟨h2, o, o1, after_mono o2 fun q ⟨M, r⟩ => ⟨⟨fun i hi => (M.mem i hi).trans (image_congr (fun j hj => given_off _ _ (by omega)) kk i), M.regs, M.mx, M.low, fun i hi => (M.rights i hi).trans (kk i hi)⟩, r⟩⟩
+    rw [dd] at o2; exact ⟨h2, o, o1, after_mono o2 fun q ⟨M, r⟩ => ⟨⟨fun i hi => (M.mem i hi).trans (image_congr (fun j hj => given_off _ _ (by omega)) kk i), M.regs, M.mx, M.low, fun i hi => (M.rights i hi).trans (kk i hi), fun i hi => (M.page i hi).trans (given_off _ _ (by omega))⟩, r⟩⟩
 /-- why no file is started, in the words of spec/Program.lean -/
 theorem why_none {N : Nat} {D : Nat → List UInt8} {w : List UInt8} {read : List Nat} (h : Why' N D (Sandbox.entry w) read) : (Sandbox.program N D w = none) ∨ (1000000 < 12 + 516 * read.length) := by
   unfold Sandbox.program; rcases h with e | ⟨f, e, z | z⟩ | e | e
@@ -138,13 +138,13 @@ theorem typed_program {b s t u v w' : State} (B : Start b) (r : Rounds b s) (f :
   obtain ⟨_, _, _, _, _, _, _, S, ec, _⟩ := typed_starts B r f key n0 n2 z big full r1 r2 r3 e h
   cases S with
   | rights p n1 => exact ⟨fun _ => .inl n1, fun h => by omega⟩
-  | none read p hn y =>
+  | none read _ p hn y =>
     refine ⟨fun _ => .inr ?_, fun h => by omega⟩
     rw [ec] at y; rcases why_none y with q | q
     · exact .inl q
     · have := hn q; exact .inr (by omega)
-  | asked _ _ _ _ _ H => have := H.phase; exact ⟨fun h => by omega, fun h => by omega⟩
-  | wanted _ _ _ _ _ _ _ H => have := H.phase; exact ⟨fun h => by omega, fun h => by omega⟩
+  | asked _ _ _ _ _ _ H => have := H.phase; exact ⟨fun h => by omega, fun h => by omega⟩
+  | wanted _ _ _ _ _ _ _ _ H => have := H.phase; exact ⟨fun h => by omega, fun h => by omega⟩
   | known read f few hr h1 h2 h0 tn H =>
     have := H.phase; refine ⟨fun h => by omega, fun _ => ⟨f, ?_⟩⟩
     unfold Sandbox.program; rw [h1]; exact if_pos ⟨h0, h2, by rw [← ec]; exact tn⟩

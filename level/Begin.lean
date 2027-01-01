@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-2.0-only
-import Once
+import Launch
 /-! # There is such a machine
 Everything that `start_way` assumes holds for one state, `begin'`: real places, our bytes, nano's tables, and page tables of a firmware that lead the first GiB to itself. So `start_way` speaks of something; the state that it ends in meets `Good` and `Ready`; and from there `round_trip` goes there and back. -/
 set_option autoImplicit false
@@ -25,7 +25,7 @@ def mem' (q : Nat) : UInt8 :=
   else if 0x10080A0 ≤ q ∧ q < 0x10090A0 then (Gat.m wy.write).getD (160 + (q - 0x10080A0)) 0
   else 0
 /-- a firmware as UEFI leaves it: EFER with `syscall` on, cr4 with PGE and SSE, interrupts on -/
-def begin' : State MachineData := ⟨⟨0x100508F, 0x38, 0x202, 0x1007FD8, 0x30⟩, { regs := { rdi := 0x1340000, rsi := 0x1008000, rbx := 0x1009100, r13 := 0x1007F50 } },
+def begin' : State MachineData := ⟨⟨0x100508F, 0x38, 0x202, 0x1007FD8, 0x30⟩, { regs := { rdi := 0x1340000, rsi := 0x1008000, rbx := 0x1009100, r13 := 0x1007F50, r14 := 0x340624 } },
   ⟨0x80010033, 0x1500000, 0x668, 0xD01, 0x10, 0x1600000, 0x47, 0x1610000, 0xFFF, 0, 0, 0, 0x400, 36⟩, mem', ⟨⟨0x30, 0, 0⟩, ⟨0x30, 0, 0⟩, ⟨0x30, 0, 0⟩, ⟨0x30, 0, 0⟩⟩⟩
 /-! ## It meets what is assumed -/
 theorem fits' : Fits 36 pl wy where
@@ -101,7 +101,7 @@ theorem stopped' : Stopped wy.stack mem' first (fun _ => 0) 0 none where
     exact this ⟨i, hi⟩
 /-- **the start, for this machine**: our code brings it into ring 3, and there `Good` and `Ready` hold as a whole -/
 theorem begins : Comes (ours' wy.stubs) Low begin' fun u => ∃ (v : State MachineData), (∀ (c : Choice), step (ours' wy.stubs) c u = some v) ∧ (v.at' = first) ∧ (v.ring = 3) ∧ (Good (ours 36 pl wy) v) ∧ (Ready (small wy) (ours 36 pl wy) v) :=
-  (start_way fits' placed' firmware' laid' (by decide) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide) stopped' rfl rfl (by decide) (by decide)).wide (fun _ h => h) fun _ ⟨v, h1, h2, h3, _, _, _, h7, h8, _⟩ => ⟨v, h1, h2, h3, h7, h8⟩
+  (start_way fits' placed' firmware' laid' (by decide) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide) stopped' rfl rfl (by decide) (by decide)).wide (fun _ h => h) fun _ ⟨v, h1, h2, h3, _, _, _, h7, h8, _⟩ => ⟨v, h1, h2, h3, h7, h8⟩
 /-- what the code in between must do at least (it is not written yet): go to `load` with rdi at the program -/
 def turned (o : Ours) (u : State MachineData) : State MachineData := { u with at' := { u.at' with rip := o.stubs + 0x1040 }, others := { u.others with regs := u.others.regs.set (x86R64 7) (BitVec.ofNat 64 (o.stack - 176)) } }
 /-- from outside comes nothing but 0 -/

@@ -2,25 +2,33 @@
 import SandCode
 import Moves
 import Rounds
+import ProgramShow
 /-! # The machine code of the sandbox's base does what `Obey` says: how it reads a record, and the records 1, 2 and 11
-The processor is the short one of Machine.lean (`exec`), with the code of sandbox/base.lean. A piece of code that would read or write outside of its places has no meaning here (`bad`), so what is proved says also that it does not. Still to come: the records that call a program of nano, the firmware or ring.S. -/
+The processor is the short one of Machine.lean (`exec`), with the code of sandbox/base.lean. A piece of code that would read or write outside of its places has no meaning here (`bad`), so what is proved says also that it does not. Still to come: the records that call a program of nano, the firmware or around.S. -/
 namespace Sand
 open Asm Base
 open _root_.Code (Ins below atLeast equal unequal)
+/-- our functions in Lean, by the numbers of the programs in `names` of base.lean -/
+def sixGive (k : Nat) (x : List UInt8) : List UInt8 := if k = 0 then Sys.m x else if k = 1 then Show.m x else if k = 2 then Words.m x else if k = 3 then Fat.m x else if k = 4 then Box.m x else if k = 5 then Gat.m x else []
+theorem six_give (x : List UInt8) : (sixGive 0 x = Sys.m x) ∧ (sixGive 1 x = Show.m x) ∧ (sixGive 2 x = Words.m x) ∧ (sixGive 3 x = Fat.m x) ∧ (sixGive 4 x = Box.m x) ∧ (sixGive 5 x = Gat.m x) :=
+  ⟨if_pos rfl, (if_neg (by decide)).trans (if_pos rfl), (if_neg (by decide)).trans ((if_neg (by decide)).trans (if_pos rfl)), (if_neg (by decide)).trans ((if_neg (by decide)).trans ((if_neg (by decide)).trans (if_pos rfl))), (if_neg (by decide)).trans ((if_neg (by decide)).trans ((if_neg (by decide)).trans ((if_neg (by decide)).trans (if_pos rfl)))), (if_neg (by decide)).trans ((if_neg (by decide)).trans ((if_neg (by decide)).trans ((if_neg (by decide)).trans ((if_neg (by decide)).trans (if_pos rfl)))))⟩
 /-- the programs of nano, by their numbers in `names` of base.lean: where each begins, and what it gives for an input. That its code gives what its Lean text says is the claim of nano's compiler -/
 class Progs where
   at' : Nat → UInt64
   sem : Nat → List UInt8 → List UInt8
   sys : ∀ (x : List UInt8), sem 0 x = Sys.m x
+  shows : ∀ (x : List UInt8), sem 1 x = Show.m x
   tables : ∀ (x : List UInt8), sem 4 x = Box.m x
   gates : ∀ (x : List UInt8), sem 5 x = Gat.m x
   words : ∀ (x : List UInt8), sem 2 x = Words.m x
   fat : ∀ (x : List UInt8), sem 3 x = Fat.m x
+  /-- program `k` may fail on this input, for want of memory; if nothing is said: it always may -/
+  poor : Nat → List UInt8 → Prop := fun _ _ => True
 /-- there are such programs: nothing here contradicts itself -/
-theorem progs_there : Nonempty Progs := ⟨⟨fun _ => 0, fun k x => if k = 0 then Sys.m x else if k = 4 then Box.m x else if k = 5 then Gat.m x else if k = 2 then Words.m x else if k = 3 then Fat.m x else [], fun _ => if_pos rfl, fun _ => (if_neg (by decide)).trans (if_pos rfl), fun _ => (if_neg (by decide)).trans ((if_neg (by decide)).trans (if_pos rfl)), fun _ => (if_neg (by decide)).trans ((if_neg (by decide)).trans ((if_neg (by decide)).trans (if_pos rfl))), fun _ => (if_neg (by decide)).trans ((if_neg (by decide)).trans ((if_neg (by decide)).trans ((if_neg (by decide)).trans (if_pos rfl))))⟩⟩
+theorem progs_there : Nonempty Progs := ⟨⟨fun _ => 0, sixGive, fun x => (six_give x).1, fun x => (six_give x).2.1, fun x => (six_give x).2.2.2.2.1, fun x => (six_give x).2.2.2.2.2, fun x => (six_give x).2.2.1, fun x => (six_give x).2.2.2.1, fun _ _ => True⟩⟩
 def WORK : Nat := 2164260864
-/-- program `k` was started with `c`, on `n` bytes, its output goes to `o`; it is back with `c'`. If it says that all went well (0), then its output lies in its place, and that of the others than `sys` fits into theirs, 16 MiB (that the one of `sys` fits into its 2 MiB is proved: `m_short`), and nothing else has changed but its own place to work, from WORK up to the memory of `sys`. If not, nothing has changed but its place to work: the base stops then -/
-def Ran [P : Progs] (k n o : Nat) (c c' : Cpu) : Prop := (c'.reg 7 ≠ 0 → ∀ (i : Nat), (i < WORK ∨ Code.W ≤ i) → c'.mem i = c.mem i) ∧ (c'.reg 7 = 0 → (k ≠ 0 → (P.sem k (slice c.mem Code.W n)).length ≤ 16777216) ∧ (c'.reg 6 = UInt64.ofNat (P.sem k (slice c.mem Code.W n)).length) ∧ (∀ (i : Nat), (i < WORK ∨ Code.W ≤ i) → c'.mem i = write c.mem o (P.sem k (slice c.mem Code.W n)) i))
+/-- program `k` was started with `c`, on `n` bytes, its output goes to `o`; it is back with `c'`. If it says that all went well (0), then its output lies in its place, and that of the others than `sys` fits into theirs, 16 MiB (that the one of `sys` fits into its 2 MiB is proved: `m_short`), and nothing else has changed but its own place to work, from WORK up to the memory of `sys`. If not, nothing has changed but its place to work, and it is one that may fail on this input (`poor`), or its output is empty (nano's programs say 1 then): the base stops then -/
+def Ran [P : Progs] (k n o : Nat) (c c' : Cpu) : Prop := (c'.reg 7 ≠ 0 → (P.poor k (slice c.mem Code.W n) ∨ P.sem k (slice c.mem Code.W n) = []) ∧ (∀ (i : Nat), (i < WORK ∨ Code.W ≤ i) → c'.mem i = c.mem i)) ∧ (c'.reg 7 = 0 → (k ≠ 0 → (P.sem k (slice c.mem Code.W n)).length ≤ 16777216) ∧ (c'.reg 6 = UInt64.ofNat (P.sem k (slice c.mem Code.W n)).length) ∧ (∀ (i : Nat), (i < WORK ∨ Code.W ≤ i) → c'.mem i = write c.mem o (P.sem k (slice c.mem Code.W n)) i))
 /-- from here the code comes, some time, to a point where `T` holds -/
 inductive Leads [P : Progs] (T : List Ins → Cpu → Prop) : List Ins → Cpu → Prop
   | now {l c} : T l c → Leads T l c
@@ -166,8 +174,12 @@ theorem picks {rest c} (k n : Nat) (hk : (c.reg 9).toNat = k) (p : isPlace n) : 
     · have : k ≠ j := fun e2 => e (UInt64.toNat_inj.1 (by rw [hk, o, e2]))
       rw [List.lookup_cons, show (k == j) = false by simpa using this] at h
       exact ih hk (fun q hq => hl q (List.mem_cons_of_mem _ hq)) h (fun z => g z)
-/-- what is to show for one record: the base stops, and its own numbers are as before, or it is at the head of the loop again, with the rest of the records, and `Obey` holds; its own numbers are as before -/
-def Done [Progs] (r : List UInt8) (p : Nat) (m : Mem) (l : List Ins) (c : Cpu) : Prop := ((l = behind Code.stop) ∧ (Own m c.mem)) ∨
+/-- **a record at which the base stops**, whatever the firmware says: none is there, or a place or a length does not fit into the memory of `sys`, or the two pieces of a copy meet, or there is no such program -/
+def Odd (r : List UInt8) : Prop := (r.length < 16) ∨
+  (nat4 r 12 = 1 ∧ ¬ ((nat4 r 0 + nat4 r 8 ≤ Code.SIZE) ∧ (nat4 r 4 + nat4 r 8 ≤ Code.SIZE) ∧ (nat4 r 0 + nat4 r 8 ≤ nat4 r 4 ∨ nat4 r 4 + nat4 r 8 ≤ nat4 r 0))) ∨
+  (nat4 r 12 = 2 ∧ Code.SIZE < nat4 r 0 + 8) ∨ (nat4 r 12 = 11 ∧ Code.SIZE < nat4 r 0 + nat4 r 8) ∨ (nat4 r 12 = 3 ∧ (6 ≤ nat4 r 0 ∨ 1048576 < nat4 r 4))
+/-- what is to show for one record: the base stops, at a record that is `Odd`, and its own numbers are as before, or it is at the head of the loop again, with the rest of the records, and `Obey` holds; its own numbers are as before -/
+def Done [Progs] (r : List UInt8) (p : Nat) (m : Mem) (l : List Ins) (c : Cpu) : Prop := ((l = behind Code.stop) ∧ (Own m c.mem) ∧ (Odd r)) ∨
   ((l = behind Code.loop) ∧ (At (r.drop 16) (p + 16) c) ∧ (Own m c.mem) ∧ (∀ (d : Nat → Nat → List UInt8) (x : List UInt8), Sys.Obey (nat4 r 12) (nat4 r 0) (nat4 r 4) (nat4 r 8) ⟨view m, d, x⟩ ⟨view c.mem, d, x⟩))
 /-- a write into the memory of `sys` leaves the records and the base's numbers alone -/
 theorem At.move {r p c c'} (h : At r p c) (m : ∀ (i : Nat), i < Code.W → c'.mem i = c.mem i) : At r p c' := by
@@ -175,7 +187,7 @@ theorem At.move {r p c c'} (h : At r p c) (m : ∀ (i : Nat), i < Code.W → c'.
   exact ⟨by rw [← p1]; exact ld_congr fun i h1 h2 => m i (by nums at h1 h2 ⊢; omega), by rw [← p2]; exact ld_congr fun i h1 h2 => m i (by nums at h1 h2 ⊢; omega), lo, hi, by rw [← R]; simp only [R]; refine (slice_congr fun i h1 h2 => m i (by nums; omega)).trans R, fun k hk => by rw [← tb k hk]; exact ld_congr fun i h1 h2 => m i (by nums at h1 h2 ⊢; omega)⟩
 def pokeCode : List Ins := [.cmpi 8 (Code.SIZE - 8 + 1), .jcc atLeast Code.stop, .ld 0 3 (4294967296 - 12), .num 1 Code.W, .add 1 8, .st 1 0 0, .jmp Code.loop]
 theorem at_poke : behind Code.poke = pokeCode ++ (behind Code.poke).drop pokeCode.length := by decide +kernel
-theorem stops {r p m c} (o : Own m c.mem) : Leads (Done r p m) (behind Code.stop) c := .now (.inl ⟨rfl, o⟩)
+theorem stops {r p m c} (o : Own m c.mem) (w : Odd r) : Leads (Done r p m) (behind Code.stop) c := .now (.inl ⟨rfl, o, w⟩)
 theorem write_in (m : Mem) (a : Nat) (l : List UInt8) (i : Nat) (h : i < l.length) : write m a l (a + i) = l.getD i 0 := by unfold write; rw [if_pos (by omega), Nat.add_sub_cancel_left]
 /-- the bytes that record 2 writes are its numbers b and c -/
 theorem poke_bytes {m : Mem} {r : List UInt8} {p : Nat} (lr : 16 ≤ r.length) (h : slice m p 16 = r.take 16) (i : Nat) (hi : i < 8) : (word (ld8 m (p + 4))).getD i 0 = ((nat4 r 4 + 4294967296 * nat4 r 8) / 256 ^ i).toUInt8 := by
@@ -192,7 +204,7 @@ theorem poke_ok {r p m c} (h : Got r p m c) (lr : 16 ≤ r.length) (hr : slice c
   rw [at_poke]; apply does; unfold pokeCode; nums at lo hi hp
   have e : (p + 16 + 18446744073709551604) % 18446744073709551616 = p + 4 := by omega
   walk [nx, e]
-  refine ⟨fun _ => ⟨by decide +kernel, stops O⟩, fun le => ?_⟩
+  refine ⟨fun ge => ⟨by decide +kernel, stops O (.inr (.inr (.inl ⟨k, by have := UInt64.le_iff_toNat_le.1 ge; rw [a] at this; simp only [UInt64.reduceToNat] at this; rw [num_SIZE]; omega⟩)))⟩, fun le => ?_⟩
   have le' := UInt64.lt_iff_toNat_lt.1 le; simp only [UInt64.reduceToNat] at le'
   have e2 : (2382364672 + (c.reg 8).toNat) % 18446744073709551616 = Code.W + nat4 r 0 := by rw [a] at le' ⊢; nums; omega
   rw [a] at le'; rw [e2]
@@ -233,7 +245,7 @@ theorem zero_ok {r p m c} (h : Got r p m c) (k : nat4 r 12 = 11) (d8 : nat4 r 8 
   rw [at_zero]; apply does; unfold zeroCode
   have s1 : (c.reg 8 + c.reg 2).toNat = nat4 r 0 + nat4 r 8 := by rw [UInt64.toNat_add, a, n]; omega
   walk []
-  refine ⟨fun _ => ⟨by decide +kernel, stops O⟩, fun le => ?_⟩
+  refine ⟨fun ge => ⟨by decide +kernel, stops O (.inr (.inr (.inr (.inl ⟨k, by have := UInt64.le_iff_toNat_le.1 ge; rw [s1] at this; simp only [UInt64.reduceToNat] at this; rw [num_SIZE]; omega⟩))))⟩, fun le => ?_⟩
   have le' := UInt64.lt_iff_toNat_lt.1 le; rw [s1] at le'; simp only [UInt64.reduceToNat] at le'
   refine .through (l := [.lab 215]) rfl (fill_ok (n := nat4 r 8 / 8) (x := Code.W + nat4 r 0) rfl ?_ ?_ (by nums; omega) (by nums; omega) fun c' z o => ?_)
   · simp only [↓reduceIte, Nat.reduceEqDiff]; rw [UInt64.toNat_add, a]; nums; simp; omega
@@ -307,16 +319,20 @@ theorem copy_ok {r p m c} (h : Got r p m c) (k : nat4 r 12 = 1) : Leads (Done r 
   rw [at_copy]; apply does; unfold copyCode
   walk []
   have lt : ∀ {x y : UInt64}, x < y → x.toNat < y.toNat := UInt64.lt_iff_toNat_lt.1
-  refine ⟨fun _ => ⟨by decide +kernel, stops O⟩, fun l1 => ⟨fun _ => ⟨by decide +kernel, stops O⟩, fun l2 => ?_⟩⟩
+  have le : ∀ {x y : UInt64}, x ≤ y → x.toNat ≤ y.toNat := UInt64.le_iff_toNat_le.1
+  refine ⟨fun g => ⟨by decide +kernel, stops O (.inr (.inl ⟨k, fun q => by have := le g; rw [s1] at this; simp only [UInt64.reduceToNat] at this; rw [num_SIZE] at q; omega⟩))⟩, fun l1 => ⟨fun g => ⟨by decide +kernel, stops O (.inr (.inl ⟨k, fun q => by have := le g; rw [s2] at this; simp only [UInt64.reduceToNat] at this; rw [num_SIZE] at q; omega⟩))⟩, fun l2 => ?_⟩⟩
   have i1 := lt l1; have i2 := lt l2; rw [s1] at i1; rw [s2] at i2; simp only [UInt64.reduceToNat] at i1 i2
-  refine does_if.2 ⟨fun q => ?_, fun _ => does_if.2 ⟨fun q => ?_, fun _ => does_if.2 ⟨fun _ => ⟨by decide +kernel, stops O⟩, fun q => ?_⟩⟩⟩
+  refine does_if.2 ⟨fun q => ?_, fun n1 => does_if.2 ⟨fun q => ?_, fun n2 => does_if.2 ⟨fun q => ⟨by decide +kernel, stops O (.inr (.inl ⟨k, fun w => ?_⟩))⟩, fun q => ?_⟩⟩⟩
   · have q := lt q; rw [s1, b] at q; exact ⟨by decide +kernel, go _ rfl rfl rfl rfl (by omega) (by omega) (by omega)⟩
   · have q := congrArg UInt64.toNat q; rw [s1, b] at q; exact ⟨by decide +kernel, go _ rfl rfl rfl rfl (by omega) (by omega) (by omega)⟩
+  · have q := lt q; rw [s2, a] at q; have n1 := UInt64.le_iff_toNat_le.1 (UInt64.not_lt.1 n1); rw [s1, b] at n1
+    have n2 : nat4 r 0 + nat4 r 8 ≠ nat4 r 4 := fun e => n2 (UInt64.toNat_inj.1 (by rw [s1, b, e]))
+    omega
   · have q := UInt64.le_iff_toNat_le.1 (UInt64.not_lt.1 q); rw [s2, a] at q
     exact .through (l := [.lab 202]) rfl (go _ rfl rfl rfl rfl (by omega) (by omega) (by omega))
 /-- **the records 1, 2 and 11**: from the head of the loop the machine code comes to `stop`, or to the head again with the next record, and what it has done is what `Obey` says; a length for zeros must be a multiple of 8 -/
 theorem does_record {r p c} (h : At r p c) (k : nat4 r 12 = 1 ∨ nat4 r 12 = 2 ∨ (nat4 r 12 = 11 ∧ nat4 r 8 % 8 = 0)) : Leads (Done r p c.mem) (behind Code.loop) c := by
-  refine reads h (fun _ c' e => stops fun i _ => by rw [e]) fun c' lr g => ?_
+  refine reads h (fun _ c' e => stops (fun i _ => by rw [e]) (.inl (by assumption))) fun c' lr g => ?_
   have small : ∀ q ∈ Code.kinds, q.1 < 100 := by decide
   rcases k with k | k | ⟨k, d⟩
   · refine picks 1 Code.copy (g.k.trans k) (by decide +kernel) _ small rfl fun z => copy_ok ⟨g.at'.move fun _ _ => rfl, g.mem, g.own, g.a, g.b, g.n, g.k, g.next, g.base, g.here, g.keep⟩ k

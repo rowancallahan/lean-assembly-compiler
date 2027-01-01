@@ -169,7 +169,7 @@ theorem pressed_records (s0 : X86KState) : Base.slice (memOf (F := firm) (presse
   exact numbers_off _ i (base0 x) fun z hz => by have := all_places x z hz; rw [num_V, num_W] at this; ns at this h1 h2; omega
 variable {comp} {M} {x} {src : Nat → List UInt8} {d : Disks}
 /-- for every state of `sys` to which rounds lead: a state of Kraken at the head of the loop that has it. As in `loaded_met`, only nano's compiler is left open -/
-theorem pressed_met (s0 : X86KState) (made : ∀ k < 6, compileNanoX86 (SrcC.mk (src k)) = some (comp k)) (sem : ∀ k < 6, ∀ x l, semOf (src k) (comp k) x = some l → l = six.sem k x) (fit : ∀ k < 6, (comp k).code.length ≤ 0x100000) (out0 : ∀ (i : Nat), ¬ Inside i → M i = 0) (R : Sys.Rounds ⟨Sys.M0, d, Sys.x0⟩ ⟨M, d, x⟩) :
+theorem pressed_met (s0 : X86KState) (made : ∀ k < 6, compileNanoX86 (SrcC.mk (src k)) = some (comp k)) (sem : ∀ k < 6, ∀ x l, semOf (src k) (comp k) x = some l → l = six.sem k x) (fit : ∀ k < 6, (comp k).code.length ≤ 0x100000) (out0 : ∀ (i : Nat), ¬ Inside i → M i = 0) (R : Sys.Rounds ⟨Sys.M0, d, Sys.x0⟩ ⟨M, d, x⟩) (f8 : Sys.phase ⟨M, d, x⟩ ≠ 8) (f9 : Sys.n8 M (Sys.CEL + 72) = 0) :
     (Programs six src comp (codeOf comp)) ∧ (Away (codeOf comp)) ∧ (Boxed (Boots.firm (B := small))) ∧
       (Head ⟨Sys.M0, d, Sys.x0⟩ d (cpuOf (F := firm) (pressedOf comp M x s0)) ⟨M, d, x⟩ [] (out x) Code.REC) ∧ (Is (F := firm) (pressedOf comp M x s0) (behind Code.loop) (cpuOf (F := firm) (pressedOf comp M x s0))) ∧ ((pressedOf comp M x s0).code = codeOf comp) := by
   have A := loaded_met comp s0 made sem fit
@@ -182,7 +182,7 @@ theorem pressed_met (s0 : X86KState) (made : ∀ k < 6, compileNanoX86 (SrcC.mk 
       · rw [if_neg o]; exact ⟨fun h => (by cases h), fun h => absurd h o⟩
   refine ⟨A.programs, A.away, A.box, ?_, ?_, rfl⟩
   · have n := fun {a : Nat} {v : UInt64} (h : (a, v) ∈ base0 x) => pressed_number comp M x s0 h
-    refine ⟨R, (List.nil_append _).symm, rfl, ?_, ⟨n (by simp [base0]), n (by simp [base0]), Nat.le_refl _, by have := out_len x; omega, pressed_records comp M x s0, fun k hk => ?_⟩, ⟨n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (v := UInt64.ofNat 2) (by simp [base0]), by decide, fun i hi => ?_⟩, rfl⟩
+    refine ⟨R, (List.nil_append _).symm, rfl, ?_, ⟨n (by simp [base0]), n (by simp [base0]), Nat.le_refl _, by have := out_len x; omega, pressed_records comp M x s0, fun k hk => ?_⟩, ⟨n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (v := UInt64.ofNat 2) (by simp [base0]), by decide, fun i hi => ?_⟩, rfl, fun e => absurd e f8, fun _ => by show (Sys.n8 M (Sys.CEL + 72) < _) ∧ _; rw [f9]; exact ⟨by decide +kernel, by unfold Firm.whole; decide +kernel⟩⟩
     · rw [show view (cpuOf (F := firm) (pressedOf comp M x s0)).mem = M from pressed_view comp M x out0 s0]; exact .nil _
     · have : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 := by omega
       rcases this with rfl | rfl | rfl | rfl | rfl | rfl
@@ -202,12 +202,12 @@ include s0 made sem fit same full
 /-- **the assumptions of `kraken_typed_line` and `kraken_blind_line` hold together**: a machine, Kraken's state and the disks `d` in it, where Enter is pressed and the line `r:2 w:2 S a x` starts the program `S`. The disks may be any that have the mark, the partitions and the limits of Booted.lean in blocks 0 and 1 -/
 theorem enter_met : (Programs six src comp (codeOf comp)) ∧ (Away (codeOf comp)) ∧ (Boxed (Boots.firm (B := small))) ∧ (Sys.Entered ⟨Sys.M0, d, Sys.x0⟩ ⟨Sys.M25, d, Sys.x25⟩ ⟨[⟨2568, 8⟩], [⟨2568, 8⟩]⟩ [83] [[97], [120]]) ∧
     (Head ⟨Sys.M0, d, Sys.x0⟩ d (cpuOf (F := firm) (pressedOf comp Sys.M25 Sys.x25 s0)) ⟨Sys.M25, d, Sys.x25⟩ [] (out Sys.x25) Code.REC) ∧ (Is (F := firm) (pressedOf comp Sys.M25 Sys.x25 s0) (behind Code.loop) (cpuOf (F := firm) (pressedOf comp Sys.M25 Sys.x25 s0))) ∧ ((pressedOf comp Sys.M25 Sys.x25 s0).code = codeOf comp) := by
-  obtain ⟨a, b, c, e⟩ := pressed_met s0 made sem fit (fun i o => (outside i o).1) (Sys.reached same); exact ⟨a, b, c, Sys.entered_met same full, e⟩
+  obtain ⟨a, b, c, e⟩ := pressed_met s0 made sem fit (fun i o => (outside i o).1) (Sys.reached same) (show Sys.n8 Sys.M25 (Sys.CEL + 32) ≠ 8 by decide +kernel) (by decide +kernel); exact ⟨a, b, c, Sys.entered_met same full, e⟩
 /-- **those of `kraken_typed` too**: three rounds later the rights are given that the line means, and `sys` is in state 17 -/
 theorem typed_met : (Programs six src comp (codeOf comp)) ∧ (Away (codeOf comp)) ∧ (Boxed (Boots.firm (B := small))) ∧ (Sys.Start ⟨Sys.M0, d, Sys.x0⟩) ∧ (Sys.phase ⟨Sys.M28, d, Sys.x28⟩ = 17) ∧ (Sys.typed Sys.x28 = ⟨[⟨2568, 8⟩], [⟨2568, 8⟩]⟩) ∧
     (Turn (F := firm) ⟨Sys.M0, d, Sys.x0⟩ ⟨Sys.M28, d, Sys.x28⟩ d (cpuOf (F := firm) (pressedOf comp Sys.M28 Sys.x28 s0))) ∧ (Is (F := firm) (pressedOf comp Sys.M28 Sys.x28 s0) (behind Code.loop) (cpuOf (F := firm) (pressedOf comp Sys.M28 Sys.x28 s0))) ∧ ((pressedOf comp Sys.M28 Sys.x28 s0).code = codeOf comp) := by
   obtain ⟨b0, R, f, k⟩ := Sys.given_met same full
-  obtain ⟨a, b, c, H, I, e⟩ := pressed_met s0 made sem fit (fun i o => (outside i o).2) R; exact ⟨a, b, c, b0, f, k, H, I, e⟩
+  obtain ⟨a, b, c, H, I, e⟩ := pressed_met s0 made sem fit (fun i o => (outside i o).2) R (by rw [f]; decide) (by decide +kernel); exact ⟨a, b, c, b0, f, k, H, I, e⟩
 /-- so all three promises can be broken by a machine in a state that is there: in step `j`, whichever it is, block 0 is spoilt; or it looks at block 2999, which is neither on partition 1 nor allowed -/
 theorem small_line_bad (j : Nat) : (¬ ClaimTypedLine (P := six) (B := small) (codeOf comp) (still.writes j 0 0)) ∧ (¬ ClaimBlindLine (P := six) (B := small) (codeOf comp) (peeks j 0 2999 (d 0 2999))) ∧ (¬ ClaimTyped (P := six) (B := small) (codeOf comp) (still.writes j 0 0)) := by
   obtain ⟨_, _, _, T, H, I, hc⟩ := enter_met s0 made sem fit same full

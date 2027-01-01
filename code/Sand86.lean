@@ -58,31 +58,32 @@ theorem called {s : X86KState} {src : Nat → List UInt8} {comp : Nat → Compil
         exact ite_congr rfl (fun g => by nums at g; rw [bo] at g; rw [dm1, old _ (by nums; omega) (by nums; omega) (by nums; simp only [num_WORK]; omega)]) fun _ => rfl
     · show rg s'.core.data k = (if k < 16 then _ else _); rw [if_pos hk]; unfold rg; rw [g2.regs]
   -- it gave up: then rdi is not 0, and nothing has changed but its work memory
-  have none' : ∀ (s1 : X86KState) (st : UInt64), StopsWith x86K st s0 (callOf n o) s1 → (st = 0xFFFFFFFFFFFFFFFF ∨ st = 0xFFFFFFFFFFFFFFFE) → ∃ s', (Runs x86K s s') ∧ (s'.code = s.code) ∧ (Is s' (behind Code.back) (cpuOf s')) ∧ (Ran k n o c (cpuOf s')) := by
-    intro s1 st ⟨e1, e2, e3, e4, e5, _⟩ hst
+  have none' : ∀ (s1 : X86KState) (st : UInt64), StopsWith x86K st s0 (callOf n o) s1 → (st = 0xFFFFFFFFFFFFFFFF ∨ st = 0xFFFFFFFFFFFFFFFE) → (P.poor k (Base.slice c.mem Code.W n)) → ∃ s', (Runs x86K s s') ∧ (s'.code = s.code) ∧ (Is s' (behind Code.back) (cpuOf s')) ∧ (Ran k n o c (cpuOf s')) := by
+    intro s1 st ⟨e1, e2, e3, e4, e5, _⟩ hst po
     obtain ⟨s', a1, a2, a3, a4, a5⟩ := fin s1 [] (by simp) e1 e2 rfl (fun a _ w => e5 a w)
-    refine ⟨s', a1, a2, a3, fun _ i w => (a4 i w).trans (by rw [write_nil]), fun z => ?_⟩
+    refine ⟨s', a1, a2, a3, fun _ => ⟨.inl po, fun i w => (a4 i w).trans (by rw [write_nil])⟩, fun z => ?_⟩
     rw [a5 7 (by decide)] at z; change (x86K.observe s1).register 7 = _ at e3; rw [e3] at z; rcases hst with rfl | rfl <;> exact absurd z (by decide)
   have small : ¬ 2 ^ 20 < (Base.slice c.mem Code.W n).length := by have := C.small; simp [Base.slice]; omega
+  have po := hP.poor k hk (Base.slice c.mem Code.W n) (by omega)
   by_cases room : Code.TOP - WORK < memoryNeeded (comp k) (Base.slice c.mem Code.W n)
-  · obtain ⟨s1, e⟩ := O.1 room; exact none' s1 _ e (.inl rfl)
+  · obtain ⟨s1, e⟩ := O.1 room; exact none' s1 _ e (.inl rfl) (po (by unfold semOf; rw [if_pos (.inr room)]))
   · obtain ⟨p, hp⟩ := parsed (hP.made k hk)
     obtain ⟨O1, O2⟩ := O.2 (Nat.le_of_not_lt room) p hp
     rcases hs : Sem κC p (Base.slice c.mem Code.W n) with e | l
     · cases e with
-      | cap => obtain ⟨s1, e⟩ := O1 hs; exact none' s1 _ e (.inr rfl)
+      | cap => obtain ⟨s1, e⟩ := O1 hs; exact none' s1 _ e (.inr rfl) (po (by rw [semOf, if_neg (fun q => q.elim small room), hp]; simp only [hs]))
       | stuck => exact absurd hs (sem_not_stuck hp κC _)
     · obtain ⟨len, O3⟩ := O2 l hs
       obtain ⟨s1, e1, e2, e3, e4, e5, e6, _⟩ := O3 len
       obtain ⟨s', a1, a2, a3, a4, a5⟩ := fin s1 l len e1 e2 e4 e6
       have hl : l = P.sem k (Base.slice c.mem Code.W n) := hP.sem k hk _ l (by rw [semOf, if_neg (fun q => q.elim small room), hp]; simp only [hs])
-      subst hl; exact ⟨s', a1, a2, a3, fun z i w => (a4 i w).trans (by
+      subst hl; exact ⟨s', a1, a2, a3, fun z => by
         have r7 : (cpuOf s').reg 7 = if P.sem k (Base.slice c.mem Code.W n) = [] then 1 else 0 := (a5 7 (by decide)).trans e3
         by_cases y : P.sem k (Base.slice c.mem Code.W n) = []
-        · rw [y, write_nil]
-        · rw [if_neg y] at r7; exact absurd r7 z), fun _ => ⟨fun _ => by have : (callOf n o).outputLength = 2097152 := rfl; omega, (a5 6 (by decide)).trans (e5.trans (by simp)), a4⟩⟩
+        · exact ⟨.inr y, fun i w => (a4 i w).trans (by rw [y, write_nil])⟩
+        · rw [if_neg y] at r7; exact absurd r7 z, fun _ => ⟨fun _ => by have : (callOf n o).outputLength = 2097152 := rfl; omega, (a5 6 (by decide)).trans (e5.trans (by simp)), a4⟩⟩
 end
-/-! ## The whole machine: the processor with its memory, the disks, and behind two addresses the firmware and ring.S -/
+/-! ## The whole machine: the processor with its memory, the disks, and behind two addresses the firmware and around.S -/
 section
 variable [B : Boots]
 structure Real where
@@ -100,9 +101,9 @@ structure Gate (r r' : Real) : Prop where
   reply : Reply r.disks (cpuOf r.cpu) r'.disks (cpuOf r'.cpu)
   gives : Gives (cpuOf r.cpu) (cpuOf r'.cpu)
   still : Wants (cpuOf r.cpu) → r'.disks = r.disks
-/-- the question to `enter` of ring.S: the context in the window, the page tables at their real address -/
+/-- the question to `enter` of around.S: the context in the window, the page tables at their real address -/
 def Question (a b : Nat) (c : Cpu) : Prop := (c.reg 1 = UInt64.ofNat (Code.W + a)) ∧ (c.reg 2 = UInt64.ofNat (Code.W + b) + B.add) ∧ (a + 1024 ≤ Code.OWN) ∧ (b + 16384 ≤ Code.OWN)
-/-- **so are the two entries of ring.S**: at BOSS `enter`, which lets a process run (`Back`), at BOSS + 16 `begin`, which leaves our memory alone -/
+/-- **so are the two entries of around.S**: at BOSS `enter`, which lets a process run (`Back`), at BOSS + 16 `begin`, which leaves our memory alone. -/
 structure Enter (s s' : X86KState) : Prop where
   comes : Comes s s'
   done : ∀ (a b : Nat), Question a b (cpuOf s) → ∃ (m9 : Sys.Mem), Back a b (cpuOf s) (cpuOf s') m9
@@ -163,11 +164,11 @@ theorem carry_leads {src : Nat → List UInt8} {comp : Nat → CompiledA} {C : U
     obtain ⟨s2, g1, g2, g3, g4⟩ := called R (by rw [e2, hc]; exact hP) hk (c := c) (fun k hk => by rw [e3]; exact h.regs k hk) (by unfold memOf; rw [e3]; exact h.mem) (e4.trans e) ⟨hn, e7, e6, e2', e4', e8, by split at ho; exact .inr ho; exact .inl ho, e15⟩
     exact .instr e1 (.runs g1 (ih (cpuOf s2) g4 s2 d g3 (g2.trans (e2.trans hc)) kk))
 /-- the calls, asked with a state that says the same -/
-theorem Like.reply {c c2 c' : Cpu} {d d' : Disks} (e : Like c c2) (h : Reply d c2 d' c') : Reply d c d' c' := by
+theorem Like.reply [Z : Hist] {c c2 c' : Cpu} {d d' : Disks} (e : Like c c2) (h : Reply d c2 d' c') : Reply d c d' c' := by
   have r0 := e.reg 0 (by decide); have r1 := e.reg 1 (by decide); have r2 := e.reg 2 (by decide); have r8 := e.reg 8 (by decide); have r9 := e.reg 9 (by decide); have r10 := e.reg 10 (by decide); have r15 := e.reg 15 (by decide); have m := e.mem
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩ := h
-  unfold Flushing at h5; unfold Calls at h1 h2; simp only [← r0, ← r1, ← r2, ← r8, ← r9, ← r10, ← r15, ← m] at h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11
-  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14⟩ := h
+  unfold Flushing at h5; unfold Calls at h1 h2 h12; simp only [← r0, ← r1, ← r2, ← r8, ← r9, ← r10, ← r15, ← m] at h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14
+  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14⟩
 theorem Like.asks {R W : Nat → Nat → Prop} {c c2 : Cpu} (e : Like c c2) (h : Asks R W c) : Asks R W c2 := by
   have r0 := e.reg 0 (by decide); have r1 := e.reg 1 (by decide); have r2 := e.reg 2 (by decide); have r8 := e.reg 8 (by decide); have r9 := e.reg 9 (by decide); have r10 := e.reg 10 (by decide); have r15 := e.reg 15 (by decide); have m := e.mem
   cases h with
@@ -276,7 +277,7 @@ theorem no_step {s : X86KState} (h : s.code (pcOf s) = none) : x86K.step s = non
   show x86KStep s = none
   have : x86Fetch s.code (UInt64.ofBitVec s.core.pc.toBitVec) = [] := by unfold x86Fetch; unfold pcOf at h; rw [show List.range 16 = 0 :: List.range' 1 15 from rfl, List.map_cons, show (0 : Nat).toUInt64 = 0 from rfl, UInt64.add_zero, h]; rfl
   unfold x86KStep; dsimp only; rw [this]; rfl
-/-- none of our code lies at the three addresses, and the gate is not one of ring.S -/
+/-- none of our code lies at the three addresses, and the gate is not one of around.S -/
 structure Away (C : UInt64 → Option UInt8) : Prop where
   gate : C B.gate = none
   boss : C B.boss = none
@@ -463,7 +464,7 @@ theorem stopped_still (hP : Programs P src comp C) (aw : Away C) (n : Nat) (p : 
 theorem kept_touched {d0 d d' : Disks} (h : Kept d0 d) (t : Touched (S := allowed d0) d d') : Kept d0 d' := fun e q => (t e q).elim (fun x => (h e q).imp x.trans id) .inr
 theorem Between.mem {s : Sys.State} {d : Disks} {c c' : Cpu} (h : Between s d c) (e : c'.mem = c.mem) : Between s d c' := by
   obtain ⟨t, o, r, p, H⟩ := h
-  exact ⟨t, o, r, p, H.rounds, H.whole, H.even, by rw [e]; exact H.done, H.at'.move fun a _ => congrFun e a, H.home.keep fun a _ => congrFun e a, H.place⟩
+  exact ⟨t, o, r, p, H.rounds, H.whole, H.even, by rw [e]; exact H.tale, H.at'.move fun a _ => congrFun e a, H.home.keep fun a _ => congrFun e a, H.place, H.back, H.ours⟩
 /-- the loop, for any number of steps -/
 theorem loop_ok (hP : Programs P src comp C) (aw : Away C) (box : Boxed (Boots.firm)) {s0 : Sys.State} (b : Sys.Start s0) (n : Nat) (p : Nat → Real) (c : Cpu) (w : Between s0 (p 0).disks c) (I : Is (p 0).cpu (behind Code.loop) c) (hc : (p 0).cpu.code = C) (hp : Path n p) :
     Until n p (fun r => (Alive (S := allowed s0.disk) True r) ∧ (Kept s0.disk r.disks)) (fun r => (Stopped r) ∧ (Kept s0.disk r.disks)) := by
@@ -490,7 +491,7 @@ theorem loop_typed (hP : Programs P src comp C) (aw : Away C) (box : Boxed (Boot
     · rcases Classical.em (Sys.phase t' = 3) with q | q
       · exact .inl ⟨.inr ⟨c', I', t', H', Sys.round_waits b H.rounds (.inl f3) R q⟩, within_part b g0 f (.more u f3 R) H'⟩
       · exact .inr ⟨ne, c', ⟨_, _, _, _, .more u f3 R, q, H'⟩, I'⟩
-/-- **what is assumed of the start**: the bytes of the base lie at START, those of nano's programs where the table says, its memory is there; register 12 leads from an address here to the real one, 6, 13, 14 and 7 have the tables of the firmware, the gate and CopyMem; and `Boxed`: a process keeps to its box -/
+/-- **what is assumed of the start**: the bytes of the base lie at START, those of nano's programs where the table says, its memory is there; register 12 leads from an address here to the real one, 6, 13, 14 and 7 have the tables of the firmware, the gate and CopyMem; and `Boxed`: a process keeps to its box. -/
 structure Loaded (src : Nat → List UInt8) (comp : Nat → CompiledA) (s : X86KState) : Prop where
   room : Room s
   first : pcOf s = UInt64.ofNat _root_.Code.START
@@ -523,7 +524,7 @@ theorem never_until {s : X86KState} (A : Loaded src comp s) (d : Disks) (n : Nat
     rcases u with u | ⟨rfl, s0, b, e0, w⟩
     · exact .inr ⟨m, h1, ⟨⟨l', c', u, I'⟩, kept_touched k0 t⟩, bf⟩
     · subst e0; exact Until.join h1 bf (loop_ok A.programs A.away A.box b (n - m) (fun j => p (m + j)) c' (by show Between _ (p m).disks _; rw [e]; exact w) I' h4 fun j hj => hp (m + j) (by omega))
-/-- **The sandbox's base, byte for byte, on Kraken's x86-64.** `p`: any run of `n` steps from its first instruction on, whatever the firmware answers and whatever the processes do. In each of its states: each block of each disk is as it was at the start, or that disk itself allows to write it (`Sys.Allowed`: its first block says `SANDBOX DISK`, its table of limits allows the block, the block lies behind partition 1); and the machine has done nothing that it must not (`Alive`) -/
+/-- **The sandbox's base, byte for byte, on Kraken's x86-64.** `p`: any run of `n` steps from its first instruction on, whatever the firmware answers and whatever the processes do. In each of its states: each block of each disk is as it was at the start, or that disk itself allows to write it (`Sys.Allowed`: its first block says `SANDBOX DISK`, its table of limits allows the block, the block lies behind partition 1); and the machine has done nothing that it must not (`Alive`). -/
 theorem kraken_never {s : X86KState} (A : Loaded src comp s) (d : Disks) (n : Nat) (p : Nat → Real) (e0 : p 0 = ⟨s, d⟩) (hp : Path n p) (k : Nat) (hk : k ≤ n) : (Alive (S := allowed d) True (p k)) ∧ (Kept d (p k).disks) := by
   rcases never_until A d n p e0 hp with w | ⟨m, h1, ⟨st, kept⟩, before⟩
   · exact w k hk

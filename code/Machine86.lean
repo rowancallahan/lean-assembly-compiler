@@ -4,7 +4,7 @@ import March
 import Moment
 import Lone
 /-! # The machine code of the base, `sys`, ring 3 and a command on files, in one theorem
-`joined` (Joined86.lean) speaks of records that keep to `Obeys`. Here they are done by the machine code of the base: that each kind keeps to it, or the machine stops, is what `does_record`, `does_these`, `does_keys`, `does_disk`, `does_flush`, `does_boss`, `does_wipe` (proofs/) and `does_ring9` (Crossing.lean) say. So what is left to believe of the records is what the firmware does (`Sand.Reply` in proofs/Disks.lean) and what ring.S and the processor do (`Means`). -/
+`joined` (Joined86.lean) speaks of records that keep to `Obeys`. Here they are done by the machine code of the base: that each kind keeps to it, or the machine stops, is what `does_record`, `does_these`, `does_keys`, `does_disk`, `does_flush`, `does_boss`, `does_wipe` (proofs/) and `does_ring9` (Crossing.lean) say. So what is left to believe of the records is what the firmware does (`Sand.Reply` in proofs/Disks.lean) and what around.S and the processor do (`Means`). -/
 set_option autoImplicit false
 namespace Joined
 open Proven.Top X86K
@@ -93,10 +93,10 @@ theorem went [S : Sand.Scope] {d : Sand.Disks} {c : Asm.Cpu} {r : List UInt8} {p
     (may : (nat4 r 12 = 4 ∨ nat4 r 12 = 15) → S.may (nat4 r 0) (nat4 r 4 + 4294967296 * nat4 r 8)) (put : nat4 r 12 = 6 → S.put (nat4 r 0) (nat4 r 4 + 4294967296 * nat4 r 8)) :
     Sand.Flows (Went fetch r p c.mem d x) d (Sand.behind Sand.Code.loop) c := by
   obtain ⟨o11, o13, o3, o9⟩ := rely
-  have asked : nat4 r 12 ≠ 9 → ∀ (d' : Sand.Disks) (l : List Code.Ins) (c' : Asm.Cpu), Sand.Asked r p c.mem d d' l c' → Went fetch r p c.mem d x d' l c' := fun n9 d' l c' u => by
-    rcases u with u | u | ⟨u, A', H', g, g6⟩
-    · exact .inl ⟨⟨.inl u.1, u.2.2.speaks⟩, u.2.1⟩
-    · exact .inl ⟨⟨.inr u.1, u.2.2.speaks⟩, u.2.1⟩
+  have asked : nat4 r 12 ≠ 9 → ∀ [Sand.Hist] (d' : Sand.Disks) (l : List Code.Ins) (c' : Asm.Cpu), Sand.Asked r p c.mem d d' l c' → Went fetch r p c.mem d x d' l c' := fun n9 _ d' l c' u => by
+    rcases u with u | u | ⟨u, A', H', g, g6, _⟩
+    · exact .inl ⟨⟨.inl u.1, u.2.2.1.speaks⟩, u.2.1⟩
+    · exact .inl ⟨⟨.inr u.1, u.2.2.1.speaks⟩, u.2.1⟩
     · refine .inr ⟨u, H', .inl ⟨A', g _, fun z y => ?_, fun z => absurd z n9, fun z => (g6 z).2 _ _⟩⟩
       refine ((g6 z).1 ?_).trans ?_
       · have y : Sys.n8 (Sand.view c'.mem) (Sys.CEL + 24) = 0 := y
@@ -106,24 +106,25 @@ theorem went [S : Sand.Scope] {d : Sand.Disks} {c : Asm.Cpu} {r : List UInt8} {p
   rcases Classical.em (k = 1 ∨ k = 2 ∨ k = 11) with q | q
   · refine .code (Sand.does_record A (by rw [hk]; rcases q with q | q | q <;> simp [q]; exact o11 q)) fun l c1 u => .now ?_
     rcases u with u | ⟨u, A', O', g⟩
-    · exact .inl ⟨⟨.inl u.1, (H.own u.2).speaks⟩, rfl⟩
+    · exact .inl ⟨⟨.inl u.1, (H.own u.2.1).speaks⟩, rfl⟩
     · exact .inr ⟨u, H.own O', .inl ⟨A', plainly (g _ _) (by omega) (by omega)⟩⟩
   rcases Classical.em (k = 3) with q3 | q3
   · refine .code (Sand.does_these A (.inr (.inr (.inl (hk.trans q3))))) fun l c1 u => .now ?_
-    rcases u with (u | ⟨u, A', O', g⟩) | ⟨u, a0, A', O', g⟩
-    · exact .inl ⟨⟨.inl u.1, (H.own u.2).speaks⟩, rfl⟩
+    rcases u with (u | ⟨u, A', O', g⟩) | u | ⟨u, a0, A', O', g⟩
+    · exact .inl ⟨⟨.inl u.1, (H.own u.2.1).speaks⟩, rfl⟩
     · exact .inr ⟨u, H.own O', .inl ⟨A', plainly (g _ _) (by omega) (by omega)⟩⟩
+    · exact .inl ⟨⟨.inl u.1, (H.own u.2.1).speaks⟩, rfl⟩
     · exact .inr ⟨u, H.own O', .inr ⟨o3 q3 a0, _, A', plainly (g d x) (by omega) (by omega)⟩⟩
   rcases Classical.em (k = 4 ∨ k = 15 ∨ k = 6) with q4 | q4
-  · exact (Sand.does_disk A H (by rw [hk]; exact q4) may put).mono (asked (by omega))
+  · exact (Sand.does_disk A H (by rw [hk]; exact q4) may put).flows fun d' l c' u => asked (by omega) d' l c' u
   rcases Classical.em (k = 5 ∨ k = 12 ∨ k = 8 ∨ k = 10) with q5 | q5
-  · exact (Sand.does_keys A H (by rw [hk]; exact q5)).mono (asked (by omega))
+  · exact (Sand.does_keys A H (by rw [hk]; exact q5)).flows fun d' l c' u => asked (by omega) d' l c' u
   rcases Classical.em (k = 14) with q14 | q14
-  · exact (Sand.does_flush A H (hk.trans q14)).mono (asked (by omega))
+  · exact (Sand.does_flush A H (hk.trans q14)).flows fun d' l c' u => asked (by omega) d' l c' u
   rcases Classical.em (k = 13) with q13 | q13
-  · exact (Sand.does_boss A H (hk.trans q13) (o13 q13).1 (o13 q13).2).mono (asked (by omega))
+  · exact (Sand.does_boss A H (hk.trans q13) (o13 q13).1 (o13 q13).2).flows fun d' l c' u => asked (by omega) d' l c' u
   rcases Classical.em (k = 16) with q16 | q16
-  · exact (Sand.does_wipe A H (hk.trans q16)).mono fun d' l c' u => asked (by omega) d' l c' u.1
+  · exact (Sand.does_wipe A H (hk.trans q16)).flows fun d' l c' u => asked (by omega) d' l c' u.1
   rcases Classical.em (k = 9) with q9 | q9
   · obtain ⟨j, hj, ea, eb, R⟩ := o9 q9
     refine (does_ring9 means hj A H (hk.trans q9) ea eb R).mono ?_
@@ -261,7 +262,7 @@ theorem cuts {stop : UInt64} {S : Behind} (means : Means F fetch) (hX : ∀ (m :
         · exact .inr (ih _ _ _ _ _ [] _ _ _ [] ⟨L', g', R', .nil _, by rw [M.all, List.append_assoc, List.append_nil], (List.nil_append _).symm, rfl, A', H', rfl⟩)
         · exact .inl (.inl ⟨⟨Sand.view c'.mem, d', y⟩, ⟨rfl, rfl, A', H'⟩, g'⟩)
 /-- **A command on files on the machine code of the base, and the power is cut at any moment.** As `joined`, but no record is assumed any more: the machine is at the head of the base's loop (`Fits`), and does record after record, any number `n` of them, with the machine code of the base, as long as the command runs. At each head of the loop, and also in the middle of each record: whatever a cut leaves of the orders until then, the one under way included, the partition has the old tree, or the one after the operation that was typed, and all else on the disk is as it was. Each write is one into the partition, the firmware is told to write only the block of the order (`only`), and the disk changes by this block and no other (`Did`). It ends with the record in which the process comes to the end of the piece rounds.lean (`Passed`), and this record is still in it; whenever it comes there, what register 8 says is true on the disk (`Must`, `Settled`): for 0 the tree is the one after the operation, and the last order was a flush; or when the command is over, or the machine has stopped.
-Still to believe: the firmware (`Sand.Reply`), ring.S and the processor (`Means`, `Reads`, `Ints`), the disk (`Stop`), and that the machine comes to such a state (`now`, `handed`, `begins`). The programs of nano are functions here (`Progs`). A machine that meets all of it together: `whole_some` -/
+Still to believe: the firmware (`Sand.Reply`), around.S and the processor (`Means`, `Reads`, `Ints`), the disk (`Stop`), and that the machine comes to such a state (`now`, `handed`, `begins`). The programs of nano are functions here (`Progs`). A machine that meets all of it together: `whole_some` -/
 theorem machine_files {p : Sandbox.Space} {comp : Proven.Top.Alloc.CompiledA} {E : Carry.Env} {cmd : Cmd} {words : List _root_.Text} {K : X86KState} {c : Asm.Cpu}
     (means : Means F fetch) (he : e < 4294967296) (small : p.first + p.count ≤ 2 ^ 64) (range : p.count < 2 ^ 32) (hX : ∀ (m : Sys.Mem), X m → ∀ (j : Nat), j < 4 → Sys.Right m j) (now : Now X L0 Kr D e p b)
     (reads : Flat.Reads fetch K.code) (ints : Ints fetch) (handed : Carry.Handed E comp (b.disk e) p cmd words K) (begins : Begins fetch E.stop K b) (none' : K.code E.stop = none) (fits : Fits b b.disk c) (n : Nat) :

@@ -10,8 +10,10 @@
    After Intel's manual, volume 3: 3.4.5, 4.5, 6.12, 6.14, 7.7, 13; the pattern of nano's Testing/programs/drivers/box.c, see CREDITS.md. UNPROVEN. */
 .intel_syntax noprefix
 .text
-.set STUBS, 0x4000
-.set INTS, 0x5000
+.set WAY, 0x4000                    /* way.S: the 256 pieces, `save`, `load`, `once` */
+.set ONCE, 0x108F
+.set SAVED, 0x1017                  /* in way.S: behind `save` */
+.set INTS, 0x5800
 .set SIX, 0x5400
 .set SEGS, 0x8000                   /* made by boxgates: segments, task state, gates */
 .set TSS, 0x8100
@@ -156,18 +158,17 @@ enter:
   xor ecx, ecx
   xor edx, edx
   xsetbv                            /* x87, SSE, AVX and no more, also if the firmware has changed it: ring 3 has no registers that we do not keep */
-  mov rdx, r8
-  mov rcx, r9
   mov [rip + from], r15
-  mov [rip + home], rcx
+  mov [rip + home], r9
   cld                               /* forward: `rep movsq` goes up */
-  mov rsi, rcx
+  mov rsi, r9
   lea rdi, [rip + boss + CTX]
   mov ecx, 128
   rep movsq
-  lea rsp, [rip + boss + STACK]     /* empty again: all that the processor pushed is in the context now */
   mov rax, cr3
   mov [rip + cr3_old], rax
+  mov rax, [rip + cr3_theirs]
+  mov cr3, rax                      /* `once` wants tables that lead each address of ours to itself, and no other one there: the firmware's own do that, the base's show the window, too */
   mov rax, cr4
   mov [rip + cr4_old], rax
   mov rax, cr0
@@ -176,75 +177,54 @@ enter:
   sidt [rip + idt_old]
   mov [rip + cs_old], cs
   mov [rip + ss_old], ss
-  and eax, -13                      /* cr0: no trap at the first SSE instruction; pages that are not writable are so for ring 0, too */
-  or eax, 0x10022
-  mov cr0, rax                      /* before ring 3: MP, NE, WP on, EM, TS off, as above */
-  lea rax, [rip + boss + SEGS]
-  mov [rip + gdt_new + 2], rax
-  lea rax, [rip + boss + GATES]
-  mov [rip + idt_new + 2], rax
-  lgdt [rip + gdt_new]              /* segments and gates first, as long as the firmware's tables show both sets: an NMI after `mov cr3` must find gates that are there */
-  lidt [rip + idt_new]              /* up to here an NMI is a reset: entry.S has left an empty table of gates */
-  mov cr3, rdx                      /* the tables of the process; no global pages, so nothing of the old ones stays in the TLB */
-  mov rax, [rip + cr4_new]
-  mov cr4, rax                      /* cr4_new, see `begin`: no clock for ring 3; ring 0 neither runs nor touches its pages by mistake */
-  and byte ptr [rip + boss + SEGS + 45], 0xFD       /* the processor marks a task as busy */
-  mov eax, 0x28
-  ltr ax                            /* the task state: the stack for a trap out of ring 3, and no ports. Loaded each time: the firmware may have changed the register */
-  xor eax, eax
-  lldt ax                           /* no local segments: ring 3 cannot name one */
-  mov eax, 0x1B
-  mov ds, eax                       /* data segment of ring 3 */
-  mov es, eax                       /* data segment of ring 3 */
-  mov fs, eax                       /* data segment of ring 3 */
-  mov gs, eax                       /* the bases of fs and gs become 0, too */
+  mov eax, 0x80010033
+  mov cr0, rax                      /* no trap at the first x87 or SSE instruction */
+  mov eax, 0x40624
+  mov cr4, rax                      /* SMEP, SMAP and global pages off: if the firmware has them on, `once` could not run on its tables */
+  fninit                            /* AMD: xrstor may leave the place of the firmware's last x87 instruction */
+  mov eax, 7
+  xor edx, edx
+  xrstor [rip + boss + CTX]
+  /* the program as `load` of way.S wants it: 176 bytes at the end of the stack */
   lea rbx, [rip + boss + CTX + REGS]
-  push 0x1B
+  lea rsp, [rip + boss + STACK]
+  push 2
+  popfq                             /* nothing of older flags: NT would make `iretq` a fault */
+  push 0x1B                         /* code segment, stack segment and flags are ours, address and stack pointer those of the context */
   push [rbx + 8 * 4]
   mov rax, [rbx + 8 * 17]
   and eax, 0x254DD5                 /* only flags that ring 3 may have */
   or eax, 0x202                     /* interrupts on */
   push rax
   push 0x23
-  push [rbx + 8 * 16]
-  mov eax, 0x400                    /* no debug registers */
-  mov dr7, rax
-  fninit                            /* AMD: xrstor may leave the place of the firmware's last x87 instruction */
-  mov eax, 7
-  xor edx, edx
-  xrstor [rip + boss + CTX]
-  .irp r, 15, 14, 13, 12, 11, 10, 9, 8
-  mov r\r, [rbx + 8 * \r]
+  mov rax, [rbx + 8 * 16]
+  shl rax, 16                       /* bits 47 to 63 the same: always an address. `iretq` to a number that is none would be a fault in ring 0 (`plain`, Level.lean) */
+  sar rax, 16
+  push rax
+  push 0
+  push 0
+  .irp r, 0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15
+  push [rbx + 8 * \r]
   .endr
-  mov rdi, [rbx + 8 * 7]
-  mov rsi, [rbx + 8 * 6]
-  mov rbp, [rbx + 8 * 5]
-  mov rdx, [rbx + 8 * 2]
-  mov rcx, [rbx + 8 * 1]
-  mov rax, [rbx]
-  mov rbx, [rbx + 8 * 3]
-  verw [rip + data]                 /* clears the buffers of some processors; it changes a flag, but the flags come with iretq */
-  iretq                             /* ring 3: code segment, stack segment and flags are ours, address and stack pointer those of the context */
-trap:                               /* on the stack: number, error code, rip, cs, flags, rsp, ss */
-  push rbx
+  /* what `once` of way.S wants */
+  mov rdi, r8                       /* the page tables of the process */
+  lea rsi, [rip + boss + SEGS]
+  lea rbx, [rip + gdt_new]
+  mov [rbx + 2], rsi
+  lea rax, [rip + boss + GATES]
+  mov [rbx + 18], rax
+  mov r13, rsp
+  mov r14, [rip + cr4_new]
+  verw [rip + data]                 /* clears the buffers of some processors; behind it only the 176 bytes of this process, its page tables and our segments are read */
+  jmp boss + WAY + ONCE             /* from here on way.S, as it is proved, up to the end of its `save` */
+
+/* ring 3 has ended: the registers of the process lie on the stack as `save` has put them there; the page tables are still its own */
+leave:
   lea rbx, [rip + boss + CTX + REGS]
-  mov [rbx], rax
-  mov [rbx + 8 * 1], rcx
-  mov [rbx + 8 * 2], rdx
-  pop [rbx + 8 * 3]
-  mov [rbx + 8 * 5], rbp
-  mov [rbx + 8 * 6], rsi
-  mov [rbx + 8 * 7], rdi
-  .irp r, 8, 9, 10, 11, 12, 13, 14, 15
-  mov [rbx + 8 * \r], r\r
+  .irp r, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 3, 2, 1, 0, 18, 19, 16, 21, 17, 4
+  pop [rbx + 8 * \r]
   .endr
-  pop [rbx + 8 * 18]
-  pop [rbx + 8 * 19]
-  pop [rbx + 8 * 16]
-  pop [rbx + 8 * 21]
-  pop [rbx + 8 * 17]
-  pop [rbx + 8 * 4]
-  lea rsp, [rip + boss + STACK]     /* our stack: the firmware's is not in the tables of a process */
+  lea rsp, [rip + boss + STACK]
   push 2
   popfq                             /* flags of ring 3 (direction, alignment, nested task) must not reach our code */
   mov rax, cr2
@@ -259,6 +239,10 @@ trap:                               /* on the stack: number, error code, rip, cs
   xsave [rip + boss + CTX]
   fninit                            /* AMD: xrstor alone would leave the place of the last x87 instruction */
   xrstor [rip + clean]              /* the process may have changed how numbers are rounded */
+  .irp i, 1, 2, 3, 4
+  and byte ptr [rip + boss + SEGS + 8 * \i + 5], 0xFE      /* the marks "accessed" that `once` has made; and "busy": the segments are again as `sys` has written them */
+  .endr
+  and byte ptr [rip + boss + SEGS + 45], 0xFD
   mov rax, [rip + cr4_old]
   mov cr4, rax                      /* the firmware's cr4: its handlers may want what we have switched off */
   mov rax, [rip + cr3_theirs]
@@ -312,7 +296,7 @@ gdt_old: .quad 0, 0
 idt_old: .quad 0, 0
 gdt_new: .short 7 * 8 - 1
   .quad 0
-  .balign 8
+  .balign 8                         /* 16 bytes behind the other, as `once` wants it */
 idt_new: .short 4095
   .quad 0
 
@@ -333,26 +317,11 @@ stub:
   mov rdi, r12
   xor eax, eax
   int 0x80
-.org STUBS
-.set n, 0
-.rept 256                           /* 16 bytes for each number: an error code if the processor gives none */
-  .if n == 8 || (n >= 10 && n <= 14) || n == 17 || n == 21 || n == 29 || n == 30
-  .else
-  push 0
-  .endif
-  push n
-  jmp trap
-  .balign 16
-  .set n, n + 1
-.endr
-.org INTS
-.set n, 0
-.rept 256
-  .byte 0xCD, n
-  ret
-  nop
-  .set n, n + 1
-.endr
+.org WAY
+.incbin "way.bin", 0, SAVED         /* level/way.S; only here, where it is empty (build.sh looks), stands our jump */
+  .byte 0xE9
+  .long leave - (boss + WAY + SAVED + 5)
+.incbin "way.bin", SAVED + 5
 .org SIX
   sub rsp, 56
   mov rax, [r10 + 8]
@@ -362,4 +331,12 @@ stub:
   call [r10]
   add rsp, 56
   ret
-.org 0x5440
+.org INTS
+.set n, 0
+.rept 256
+  .byte 0xCD, n
+  ret
+  nop
+  .set n, n + 1
+.endr
+.org 0x5C00

@@ -173,11 +173,11 @@ def setCr0 (x : Nat) (s : State U) : Answer U :=
   else if !bit 31 x ∨ !bit 0 x ∨ (bit 29 x ∧ !bit 30 x) ∨ (!bit 16 x ∧ bit 23 s.rights.cr4) then .fault 13 0
   else if x &&& 0xE005003F ≠ x ∨ !bit 4 x then .unsaid
   else .goes { s with rights := { s.rights with cr0 := x } }
-/-- **cr4.** In 64-bit mode PAE must stay on, and the number of levels of the page tables (LA57, bit 12) must stay as it is. Bits from 11 on are not on every processor: not said, but for two. SMEP and SMAP, 20 and 21 (3A, 5.6): said for a processor that has them (CPUID, leaf 7, EBX, bits 7 and 20); on any other one this is fault 13. What they do is not in this file: they add faults where ring 0 runs, reads or writes a page that ring 3 may use, and our code never does that: `own_pages` in Ready.lean -/
+/-- **cr4.** In 64-bit mode PAE must stay on, and the number of levels of the page tables (LA57, bit 12) must stay as it is. Bits from 11 on are not on every processor: not said, but for four, and those for a processor that has them (`cpuid`); on any other one they are fault 13. UMIP, 11 (3A, 2.5): `sgdt`, `sidt`, `sldt`, `smsw`, `str` are faults in ring 3. OSXSAVE, 18: `xsave` and its like work. SMEP and SMAP, 20 and 21 (3A, 5.6): said for a processor that has them (CPUID, leaf 7, EBX, bits 7 and 20); on any other one this is fault 13. What they do is not in this file: they add faults where ring 0 runs, reads or writes a page that ring 3 may use, and our code never does that: `own_pages` in Ready.lean -/
 def setCr4 (x : Nat) (s : State U) : Answer U :=
   if 2 ^ 32 ≤ x then .fault 13 0
   else if !bit 5 x ∨ bit 12 x ≠ bit 12 s.rights.cr4 then .fault 13 0
-  else if 2 ^ 11 ≤ x % 2 ^ 20 ∨ 2 ^ 22 ≤ x then .unsaid
+  else if bits 12 6 x ≠ 0 ∨ bit 19 x ∨ 2 ^ 22 ≤ x then .unsaid
   else .goes { s with rights := { s.rights with cr4 := x } }
 /-- **cr3**: the place of the first page table; it must be one that this processor can name. The processor forgets what it has kept of the old tables, but not of global pages: so PGE (cr4, bit 7) must be off, and it has forgotten those when PGE was switched off (3A, 5.10.4.1). With PCIDE the low bits mean something else: not said -/
 def setCr3 (x : Nat) (s : State U) : Answer U :=

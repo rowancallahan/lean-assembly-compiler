@@ -14,6 +14,7 @@ start:                          /* a program that has never run is laid on the s
   lea rsi, [0x10000800]
   lea rbx, [rip + pointers]
   lea r13, [S - 176]
+  movabs r14, 0x340624          /* cr4 as it stays; trip.py puts other numbers here, too */
   lea rsp, [S - 40]
   mov rax, WAY + 0x108F
   jmp rax

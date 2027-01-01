@@ -106,16 +106,16 @@ variable (pfx : Prefixes)
 section
 variable (bare : Bare pfx)
 include bare
-/-- `mov cr4, rax` with 0x20, where 0x300024 was -/
+/-- `mov cr4, rax` with 0x20, where the number from r14 was -/
 theorem both_cr4 : ∃ l', (Level.setCr4 0x20 (before code) = .goes l') ∧ (l'.rights.cr4 = 0x20) ∧ Runs (dispatch_2byte_gpr 34 pfx) (fun _ u => ShowsBut u 0#64 l') (fun _ _ => False) (s.first 0x20 0 0 0x3000) := by
   obtain ⟨l', g, w⟩ := goes (a := Level.setCr4 0x20 (before code)) (fun t => t.rights.cr4 = 0x20) (by decide +kernel)
   have d := reads 4 pfx bare.1 bare.2.1 bare.2.2 (first_clean s _ _ _ _) (first_shown s _ _ _ _) (first_at s 0x20 0 0 0x3000 0xE0 (.inl ⟨rfl, rfl⟩)) (by decide) (by decide)
   exact ⟨l', g, w, mono (cr4_agrees pfx 0 0x20 (mono d (fun _ _ h => ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1, .inr h.2.2.2.2.2.2⟩) (fun _ _ h => h)) (by decide) (by decide) g) (fun _ _ h => h.1) (fun _ _ h => h)⟩
-/-- `mov cr0, rax` with 0x80010033, where 0x80010035 was -/
-theorem both_cr0 : ∃ l', (Level.setCr0 0x80010033 (before code) = .goes l') ∧ (l'.rights.cr0 = 0x80010033) ∧ Runs (dispatch_2byte_gpr 34 pfx) (fun _ u => ShowsBut u 0#64 l') (fun _ _ => False) (s.first 0x80010033 0 0 0x3003) := by
-  obtain ⟨l', g, w⟩ := goes (a := Level.setCr0 0x80010033 (before code)) (fun t => t.rights.cr0 = 0x80010033) (by decide +kernel)
-  have d := reads 0 pfx bare.1 bare.2.1 bare.2.2 (first_clean s _ _ _ _) (first_shown s _ _ _ _) (first_at s 0x80010033 0 0 0x3003 0xC0 (.inr (.inl ⟨rfl, rfl⟩))) (by decide) (by decide)
-  exact ⟨l', g, w, cr0_agrees pfx 0 0x80010033 _ d (by decide) g⟩
+/-- `mov cr0, rax` with 0x80010035, where 0x80010033 was -/
+theorem both_cr0 : ∃ l', (Level.setCr0 0x80010035 (before code) = .goes l') ∧ (l'.rights.cr0 = 0x80010035) ∧ Runs (dispatch_2byte_gpr 34 pfx) (fun _ u => ShowsBut u 0#64 l') (fun _ _ => False) (s.first 0x80010035 0 0 0x3003) := by
+  obtain ⟨l', g, w⟩ := goes (a := Level.setCr0 0x80010035 (before code)) (fun t => t.rights.cr0 = 0x80010035) (by decide +kernel)
+  have d := reads 0 pfx bare.1 bare.2.1 bare.2.2 (first_clean s _ _ _ _) (first_shown s _ _ _ _) (first_at s 0x80010035 0 0 0x3003 0xC0 (.inr (.inl ⟨rfl, rfl⟩))) (by decide) (by decide)
+  exact ⟨l', g, w, cr0_agrees pfx 0 0x80010035 _ d (by decide) g⟩
 /-- `mov cr3, rax` with 0x7000, where 0x6000 was -/
 theorem both_cr3 : ∃ l', (Level.setCr3 0x7000 (before code) = .goes l') ∧ (l'.rights.cr3 = 0x7000) ∧ Runs (dispatch_2byte_gpr 34 pfx) (fun _ u => (ShowsBut u 0#64 l') ∧ (∀ m, Known m (u.regs .ptc))) (fun _ _ => False) (s.first 0x7000 0 0 0x3006) := by
   obtain ⟨l', g, w⟩ := goes (a := Level.setCr3 0x7000 (before code)) (fun t => t.rights.cr3 = 0x7000) (by decide +kernel)
@@ -207,7 +207,7 @@ theorem toNext_at {w : St} (f : Steady (s.first 0x24 0 0 0x3000).tables (s.first
   · exact g.next 0x3005#64 0x3005#64 _ (leads_any s g _ (by decide) (by decide) (by decide)) (by rw [Runs.same]; decide) (by rw [other _ _ _ (by decide), Runs.same]; decide) (by decide) (by rw [mem]; decide +kernel)
   · exact g.next 0x3008#64 0x3008#64 _ (leads_any s g _ (by decide) (by decide) (by decide)) (by rw [Runs.same]; decide) (by rw [other _ _ _ (by decide), Runs.same]; decide) (by decide) (by rw [mem]; decide +kernel)
 /-- **`first_known` is not empty**: the three instructions, read from memory, run one behind the other from a machine with PGE on, and behind them nothing old is left -/
-theorem both_first (bare : Bare pfx) : Runs (do dispatch_2byte_gpr 34 pfx; toNext 0x80010035 0x3003; dispatch_2byte_gpr 34 pfx; toNext 0x7000 0x3006; dispatch_2byte_gpr 34 pfx) (fun _ u => (u.regs .CR3 = 0x7000) ∧ ∀ m, Known m (u.regs .ptc)) (fun _ _ => False) s.old := by
+theorem both_first (bare : Bare pfx) : Runs (do dispatch_2byte_gpr 34 pfx; toNext 0x80010033 0x3003; dispatch_2byte_gpr 34 pfx; toNext 0x7000 0x3006; dispatch_2byte_gpr 34 pfx) (fun _ u => (u.regs .CR3 = 0x7000) ∧ ∀ m, Known m (u.regs .ptc)) (fun _ _ => False) s.old := by
   have f := old_steady s
   have rax : gpr s.old 0 = 0x24 := by rw [gpr, St.old, other _ _ _ (by decide)]; exact (first_at s 0x24 0 0 0x3000 0xE0 (.inl ⟨rfl, rfl⟩)).rax
   have pos : (s.old.regs .decode_pos = 0x3002#64) ∧ (s.old.regs .insn_start = 0x3000#64) := by rw [St.old, other _ _ _ (by decide), other _ _ _ (by decide)]; simp [St.first]

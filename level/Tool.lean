@@ -23,7 +23,7 @@ structure Fits (phys : Nat) (p : Box.Places) (w : Gat.Ways) : Prop where
   stack : (w.stack % 16 = 0) ∧ (w.stack ≤ p.tables ∨ p.tables + 16384 + 48 ≤ w.stack) ∧ (w.stack ≤ w.gdt ∨ w.gdt + 56 + 48 ≤ w.stack) ∧ (w.stack ≤ w.stubs ∨ w.stubs + 4096 + 48 ≤ w.stack)
 def ours (phys : Nat) (p : Box.Places) (w : Gat.Ways) : Ours := ⟨w.stubs, w.stack, p.boss, p.boss + 2097152, p.tables, p.tables + 16384, w.gdt, w.idt, w.tss, w.stack - 48, w.stubs, phys⟩
 /-- the registers point there, and the switches are ours -/
-def Points (phys : Nat) (p : Box.Places) (w : Gat.Ways) (r : Rights) : Prop := (r.cr3 = p.tables) ∧ (r.gdt = w.gdt) ∧ (r.gdtLast = 55) ∧ (r.idt = w.idt) ∧ (r.idtLast = 4095) ∧ (r.tss = w.tss) ∧ (r.tssLast = 103) ∧ (r.cr0 = 0x80010035) ∧ (r.cr4 = 0x300024) ∧ (r.efer = 0xD00) ∧ (r.sysenter = 0) ∧ (r.ldt = 0) ∧ (r.dr7 = 0x400) ∧ (r.phys = phys)
+def Points (phys : Nat) (p : Box.Places) (w : Gat.Ways) (r : Rights) : Prop := (r.cr3 = p.tables) ∧ (r.gdt = w.gdt) ∧ (r.gdtLast = 55) ∧ (r.idt = w.idt) ∧ (r.idtLast = 4095) ∧ (r.tss = w.tss) ∧ (r.tssLast = 103) ∧ (r.cr0 = 0x80010033) ∧ (r.cr4 ∈ cr4s) ∧ (r.efer = 0xD00) ∧ (r.sysenter = 0) ∧ (r.ldt = 0) ∧ (r.dr7 = 0x400) ∧ (r.phys = phys)
 /-! ## Entries with marks -/
 theorem word_lt (m : Mem) (a : Nat) : word m a < 2 ^ 64 := by
   unfold word; simp only [show List.range 8 = [0, 1, 2, 3, 4, 5, 6, 7] from rfl, List.foldr_cons, List.foldr_nil]

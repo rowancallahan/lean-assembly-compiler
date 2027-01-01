@@ -5,12 +5,12 @@ import BoxGates
 import ProgramWords
 import ProgramFat
 /-! # Round after round: the tables of rights stay as they must be, and no block outside of the limits is written
-`Obey` says what one record does to the memory and to the disks. **It is an assumption**: about base.lean, ring.S, the firmware, the compiled programs, and about the processor (kind 9: a process whose page tables are the right ones changes its own memory and its context, nothing else; code/Ring3.lean has this from nano's `box_safe`). It says as little as possible: what a program or a process gives can be anything, only `boxtables`, `boxgates`, `words` and `fat` (programs 4, 5, 2 and 3) give what their Lean text says.
+`Obey` says what one record does to the memory and to the disks. **It is an assumption**: about base.lean, around.S, the firmware, the compiled programs, and about the processor (kind 9: a process whose page tables are the right ones changes its own memory and its context, nothing else; code/Ring3.lean has this from nano's `box_safe`). It says as little as possible: what a program or a process gives can be anything, only `boxtables`, `boxgates`, `words` and `fat` (programs 4, 5, 2 and 3) give what their Lean text says.
 What follows from it for the disks: `never` and `limits_hold` (Onward.lean). -/
 namespace Sys
 open Sandbox (Space Rights)
 abbrev Mem := Nat → UInt8
-/-- the memory of `sys` and of the processes (from W on in base.lean), and from `BOS` on (behind it) the segments, the task state and the gates in BOSS, bytes 0x8000 to 0x9FFF there: without the marks that the processor puts there itself: "busy" at the task state (byte 0x802D, bit 1) and "accessed" at the four segments (bytes 0x800D, 0x8015, 0x801D, 0x8025, bit 0); that these marks give no right is assumed (Intel SDM 3A, 3.4.5.1, 9.2.2); the disks: disk, block, its bytes (whole disks: a partition, which the firmware offers as one more disk, is none here, and `sys` asks nothing of it: `dev` in sys.lean); the input of the next round -/
+/-- the memory of `sys` and of the processes (from W on in base.lean), and from `BOS` on (behind it) the segments, the task state and the gates in BOSS, bytes 0x8000 to 0x9FFF there (the marks "busy" and "accessed" that the processor needs in them are made on the way into ring 3 and taken out on the way back, around.S); the disks: disk, block, its bytes (whole disks: a partition, which the firmware offers as one more disk, is none here, and `sys` asks nothing of it: `dev` in sys.lean); the input of the next round -/
 structure State where
   mem : Mem
   disk : Nat → Nat → List UInt8
@@ -74,6 +74,8 @@ def NEW : Nat := 0x1338000
 def ROW (j : Nat) : Nat := PRC j + 1024
 /-- the page tables, the cells 7, 8, 23, 26 and 27, what the base says about the disks, and what lies in BOSS -/
 def Extra (i : Nat) : Prop := (0x1340000 ≤ i ∧ i < 0x1350000) ∨ (0x1200038 ≤ i ∧ i < 0x1200048) ∨ (0x12000B8 ≤ i ∧ i < 0x12000C0) ∨ (0x12000D0 ≤ i ∧ i < 0x12000E0) ∨ (0x1300000 ≤ i ∧ i < 0x1308000) ∨ (0x20008000 ≤ i ∧ i < 0x2000A000)
+/-- and the limits, byte by byte: once they are in force, they stay, too -/
+def Lasting (i : Nat) : Prop := (Extra i) ∨ (LIM ≤ i ∧ i < LIM + 272)
 /-- `E`: what is known about these; `L`: the limits; `D`: the disks at the start; `d`: our disk -/
 structure Inv (E : Mem → Prop) (L : Rights) (D : Nat → Nat → List UInt8) (d : Nat) (s : State) : Prop where
   limit : (table s.mem LIM = L) ∧ (Few s.mem LIM)
@@ -82,7 +84,7 @@ structure Inv (E : Mem → Prop) (L : Rights) (D : Nat → Nat → List UInt8) (
   long : n8 s.mem (CEL + 8) ≤ 16777216
   ours : n8 s.mem (CEL + 72) = d
   more : E s.mem
-  last : ∀ (m m' : Mem), (∀ (i : Nat), Extra i → m' i = m i) → E m → E m'
+  last : ∀ (m m' : Mem), (∀ (i : Nat), Lasting i → m' i = m i) → E m → E m'
   disk : ∀ (e b : Nat), (e ≠ d % 4294967296 ∨ ¬ Sandbox.may L.write b) → s.disk e b = D e b
 def look (x : List UInt8) : Mem := fun i => x.getD i 0
 /-- what the input shows behind the cells, by phase `f` and process `i`: from where, how much -/

@@ -15,7 +15,7 @@ For each program: `Sand.Bytes.semOf src comp x = some l → l = F.m x`, for ever
 | program | text | `F` |
 |---|---|---|
 | 0 sys | `sandbox/sys.lean` | `Sys` |
-| 1 show | `sandbox/show.lean` | `Show`, made from the text by `run.sh` |
+| 1 show | `sandbox/show.lean` | `Show` |
 | 2 words | `sandbox/words.lean` | `Words` |
 | 3 fat | nano's `drivers/nano/fat.lean` | `Fat` |
 | 4 boxtables | nano's `boxtables.lean` | `Box` |
@@ -34,7 +34,6 @@ The proofs are nano's proof tool's (`Testing/trialexport`): it translates each t
 ## Things to know
 * `sys.lean` has `def over`. That is a keyword in the tool's Lean imports, so the Lean copy that `run.sh` makes says `«over»`: the same name. The bytes that nano reads are the file's.
 * The reading of `sys` is checked pass by pass (`code/TextReads.lean`); in one step the tool needs more than 15 GB.
-* `Progs` (`proofs/Does.lean`) asks nothing of program 1. So `six` in `code/Loaded86.lean` has an arbitrary function there, and the `sem` that `loaded_met`, `small_never`, `it_runs` ask for cannot be shown for `k = 1` with it. `Texts.ours` is a `Progs` for which it can. Changing `six` is not done here.
 
 ## The planted mistakes
 All six are refused by the kernel at `same`, and it names the function: `go` (words), `seg` (boxgates), `far` (boxtables), `en` (fat), `dec` (show), `no` (sys).

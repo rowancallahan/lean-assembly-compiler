@@ -2,7 +2,7 @@
 import Crossing
 import March
 /-! # The whole machine
-`machine_never` (proofs/March.lean) asks that ring 3 keeps to its box (`Boxed`). That follows from `obeys` (Ring3.lean). What is left to believe: of the processor `Keeps` (Any.lean), whatever its instructions are; of ring.S `MeansAny`. -/
+`machine_never` (proofs/March.lean) asks that ring 3 keeps to its box (`Boxed`). That follows from `obeys` (Ring3.lean). What is left to believe: of the processor `Keeps` (Any.lean), whatever its instructions are; of around.S `MeansAny`. -/
 set_option autoImplicit false
 namespace Box.X64
 variable {U X : Type _} {R : Processor U X}

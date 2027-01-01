@@ -165,8 +165,8 @@ theorem Only.clean {c : Register} {v u : St} (o : Only c v u) (hc : c = .CR0 ∨
 theorem first_known (pfx : Prefixes) (h1 : pfx.has_lock = false) (h2 : pfx.rex_r = 0#1) (h3 : pfx.rex_b = 0#1) (m1 m2 : SailM Unit) (k1 : Keeps m1) (k2 : Keeps m2) (x3 : BitVec 64) (small : x3.toNat < 2 ^ 39) (P Q : St → Prop) (p : Plain s)
     (before : BitVec.access (s.regs .CR4) 7 = 1#1 ∨ NoGlobal (s.regs .ptc))
     (a4 : At 0xE0 0x24 P s)
-    (a0 : ∀ v u, P v → Only .CR4 v u → u.regs .CR4 = 0x24 → Fewer v u → Runs m1 (fun _ w => At 0xC0 0x80010035 Q w) (fun _ _ => False) u)
-    (a3 : ∀ v u, Q v → Only .CR0 v u → u.regs .CR0 = 0x80010035 → u.regs .ptc = v.regs .ptc → Runs m2 (fun _ w => At 0xD8 x3 (fun _ => True) w) (fun _ _ => False) u) :
+    (a0 : ∀ v u, P v → Only .CR4 v u → u.regs .CR4 = 0x24 → Fewer v u → Runs m1 (fun _ w => At 0xC0 0x80010033 Q w) (fun _ _ => False) u)
+    (a3 : ∀ v u, Q v → Only .CR0 v u → u.regs .CR0 = 0x80010033 → u.regs .ptc = v.regs .ptc → Runs m2 (fun _ w => At 0xD8 x3 (fun _ => True) w) (fun _ _ => False) u) :
     Runs (do dispatch_2byte_gpr 34 pfx; m1; dispatch_2byte_gpr 34 pfx; m2; dispatch_2byte_gpr 34 pfx) (fun _ u => (u.regs .CR3 = x3) ∧ ∀ m, Known m (u.regs .ptc)) (fun _ _ => False) s := by
   have d4 : Runs (decode_mov_cr pfx) (fun a v => (a = (4, 0)) ∧ (Plain v) ∧ (gpr v 0 = 0x24) ∧ (v.regs .in_vmx_root = false) ∧ (BitVec.access (v.regs .CR4) 7 = 1#1 ∨ NoGlobal (v.regs .ptc)) ∧ ((P v) ∧ (Plain v))) (fun _ _ => False) s := by
     refine mono (decoded 0xE0 4 0 P pfx h1 h2 h3 a4.zero a4.next (by decide) (by decide)) (fun a v h => ?_) (fun _ _ h => h)
@@ -181,11 +181,11 @@ theorem first_known (pfx : Prefixes) (h1 : pfx.has_lock = false) (h2 : pfx.rex_r
   have c4 : Clean u := o4.clean (.inr rfl) pl (by rw [o4.2 _ rfl (by decide) (by decide)]; exact pl.paging) (by rw [e4]; decide) g4
   refine (bind' _ _ _).2 (mono (both (a0 v u pv o4 e4 f4) (k1 u c4)) (fun _ w h => ?_) (fun _ _ h => h.1))
   obtain ⟨a, c⟩ := h
-  have d0 : Runs (decode_mov_cr pfx) (fun a v => (a = (0, 0)) ∧ (Plain v) ∧ (gpr v 0 = 0x80010035) ∧ (v.regs .in_vmx_root = false) ∧ (BitVec.access (v.regs .EFER) 8 = 1#1) ∧ ((v.regs .SegCache)[1]!.seg_l = 1#1) ∧ ((Q v) ∧ (Clean v))) (fun _ _ => False) w := by
+  have d0 : Runs (decode_mov_cr pfx) (fun a v => (a = (0, 0)) ∧ (Plain v) ∧ (gpr v 0 = 0x80010033) ∧ (v.regs .in_vmx_root = false) ∧ (BitVec.access (v.regs .EFER) 8 = 1#1) ∧ ((v.regs .SegCache)[1]!.seg_l = 1#1) ∧ ((Q v) ∧ (Clean v))) (fun _ _ => False) w := by
     refine mono (decoded 0xC0 0 0 Q pfx h1 h2 h3 a.zero a.next (by decide) (by decide)) (fun a' v h => ?_) (fun _ _ h => h)
     obtain ⟨e, k, pv, cc⟩ := h
     exact ⟨e, (cc c).plain, by rw [gpr, k _ (by decide) (by decide)]; exact a.rax, by rw [k _ (by decide) (by decide)]; exact a.root, by rw [k _ (by decide) (by decide)]; exact a.lme, by rw [k _ (by decide) (by decide)]; exact a.code, pv, cc c⟩
-  refine (bind' _ _ _).2 (mono (cr0_sets pfx 0 0x80010035 (by decide) (by decide) (by decide) (by decide) (by decide) _ d0) (fun _ u h => ?_) (fun _ _ h => h))
+  refine (bind' _ _ _).2 (mono (cr0_sets pfx 0 0x80010033 (by decide) (by decide) (by decide) (by decide) (by decide) _ d0) (fun _ u h => ?_) (fun _ _ h => h))
   obtain ⟨e0, v, ⟨qv, cv⟩, o0, same⟩ := h
   have r4 : u.regs .CR4 = v.regs .CR4 := o0.2 _ rfl (by decide) (by decide)
   have c0 : Clean u := o0.clean (.inl rfl) cv.plain (by rw [e0]; decide) (by rw [r4]; exact ⟨cv.pge, cv.plain.four, cv.plain.pcid⟩) (by rw [same]; exact cv.none)

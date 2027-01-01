@@ -206,24 +206,26 @@ Level.start_way
                   (X86K.rg s.others 6).toNat = w.gdt →
                     (X86K.rg s.others 3).toNat = x →
                       (X86K.rg s.others 13).toNat = w.stack - 176 →
-                        w.stack - 176 ≤ s.at'.rsp ∧ s.at'.rsp ≤ w.stack - 40 ∧ (w.stack - 40 - s.at'.rsp) % 8 = 0 →
-                          ∀ {f : Level.Frame} {regs : Nat → UInt64} {n : Nat} {code : Option Nat},
-                            Level.Stopped w.stack s.mem f regs n code →
-                              f.cs = 35 →
-                                f.ss = 27 →
-                                  Level.plain f = Bool.true →
-                                    Level.loaded f.flags = f.flags →
-                                      Level.Comes (Level.ours' w.stubs) Level.Low s fun u =>
-                                        ∃ v,
-                                          (∀ (c : Box.X64.Choice), Level.step (Level.ours' w.stubs) c u = Option.some v) ∧
-                                            v.at' = f ∧
-                                              v.ring = 3 ∧
-                                                (∀ (i : Nat), i < 16 → i ≠ 4 → X86K.rg v.others i = regs i) ∧
-                                                  v.segs = { ds := Level.data3, es := Level.data3, fs := Level.data3, gs := Level.data3 } ∧
-                                                    v.others.zmms = s.others.zmms ∧
-                                                      Level.Good (Level.ours phys p w) v ∧
-                                                        Level.Ready (Level.small w) (Level.ours phys p w) v ∧
-                                                          ∀ (q : Nat), q < p.tables ∨ p.tables + 16384 ≤ q → q < w.gdt + 8 ∨ w.gdt + 48 ≤ q → v.mem q = s.mem q
+                        (X86K.rg s.others 14).toNat ∈ Level.cr4s →
+                          w.stack - 176 ≤ s.at'.rsp ∧ s.at'.rsp ≤ w.stack - 40 ∧ (w.stack - 40 - s.at'.rsp) % 8 = 0 →
+                            ∀ {f : Level.Frame} {regs : Nat → UInt64} {n : Nat} {code : Option Nat},
+                              Level.Stopped w.stack s.mem f regs n code →
+                                f.cs = 35 →
+                                  f.ss = 27 →
+                                    Level.plain f = Bool.true →
+                                      Level.loaded f.flags = f.flags →
+                                        Level.Comes (Level.ours' w.stubs) Level.Low s fun u =>
+                                          ∃ v,
+                                            (∀ (c : Box.X64.Choice), Level.step (Level.ours' w.stubs) c u = Option.some v) ∧
+                                              v.at' = f ∧
+                                                v.ring = 3 ∧
+                                                  (∀ (i : Nat), i < 16 → i ≠ 4 → X86K.rg v.others i = regs i) ∧
+                                                    v.segs = { ds := Level.data3, es := Level.data3, fs := Level.data3, gs := Level.data3 } ∧
+                                                      v.others.zmms = s.others.zmms ∧
+                                                        Level.Good (Level.ours phys p w) v ∧
+                                                          Level.Ready (Level.small w) (Level.ours phys p w) v ∧
+                                                            (∀ (q : Nat), q < p.tables ∨ p.tables + 16384 ≤ q → q < w.gdt + 8 ∨ w.gdt + 48 ≤ q → v.mem q = s.mem q) ∧
+                                                              Level.Tables p v.mem ∧ Level.Gates w v.mem ∧ v.rights = Level.once4 p w phys (X86K.rg s.others 14).toNat
 
 Level.begins
 Level.Comes (Level.ours' Level.wy.stubs) Level.Low Level.begin' fun u =>
@@ -245,4 +247,172 @@ Level.round_there
                       have __src := Level.first;
                       { rip := 2147483650, cs := __src.cs, flags := __src.flags, rsp := __src.rsp, ss := __src.ss }) ∧
                     ∀ (i : Nat), i < 16 → i ≠ 4 → X86K.rg v'.others i = X86K.rg v.others i
+
+Level.tool_writes
+∀ {phys : Nat} {p : Box.Places} {w : Gat.Ways},
+  Level.Fits phys p w →
+    ∀ {m : Level.Mem}, Level.Tables p m → ∀ {a : Nat} {r : Level.Page}, Level.translate m p.tables a = Option.some r → r.user = Bool.true → r.write = Bool.true → Level.Writable p r.place
+
+Level.ride
+∀ {X : Type u_1} {P : X → Level.State MachineData → Level.State MachineData} {phys : Nat} {p : Box.Places} {w : Gat.Ways},
+  Level.Fits phys p w →
+    ∀ {x : Nat},
+      Level.Placed p w x →
+        ∀ {s : Level.State MachineData},
+          Level.Firmware phys (Level.early p w x) s →
+            Level.Laid p w x s.mem →
+              s.at'.rip = w.stubs + 4239 →
+                (X86K.rg s.others 7).toNat = p.tables →
+                  (X86K.rg s.others 6).toNat = w.gdt →
+                    (X86K.rg s.others 3).toNat = x →
+                      (X86K.rg s.others 13).toNat = w.stack - 176 →
+                        (X86K.rg s.others 14).toNat ∈ Level.cr4s →
+                          w.stack - 176 ≤ s.at'.rsp ∧ s.at'.rsp ≤ w.stack - 40 ∧ (w.stack - 40 - s.at'.rsp) % 8 = 0 →
+                            ∀ {f : Level.Frame} {regs : Nat → UInt64} {n : Nat} {code : Option Nat},
+                              Level.Stopped w.stack s.mem f regs n code →
+                                f.cs = 35 →
+                                  f.ss = 27 →
+                                    Level.plain f = Bool.true →
+                                      Level.loaded f.flags = f.flags →
+                                        Level.Wide f →
+                                          Level.Own P →
+                                            (∀ (x : X) (s : Level.State MachineData), s.ring = 3 → Level.Wide s.at' → Level.Wide (P x s).at') →
+                                              ∀ {e : Level.State MachineData},
+                                                Level.Star P w.stubs s e →
+                                                  e.ring = 0 →
+                                                    e.at'.rip = w.stubs + 4119 →
+                                                      ∃ v z n rip code,
+                                                        v.at' = f ∧
+                                                          v.ring = 3 ∧
+                                                            (∀ (i : Nat), i < 16 → i ≠ 4 → X86K.rg v.others i = regs i) ∧
+                                                              v.others.zmms = s.others.zmms ∧
+                                                                v.rights = Level.once4 p w phys (X86K.rg s.others 14).toNat ∧
+                                                                  (∀ (q : Nat), q < p.tables ∨ p.tables + 16384 ≤ q → q < w.gdt + 8 ∨ w.gdt + 48 ≤ q → v.mem q = s.mem q) ∧
+                                                                    Level.Tables p v.mem ∧ Level.Gates w v.mem ∧ Level.Back P phys p w v e z n rip code
+
+Level.boxed_ride
+∀ {X : Type u_1} {phys : Nat} {P : X → Level.State MachineData → Level.State MachineData},
+  Level.Own P →
+    (∀ (x : X) (s : Level.State MachineData), s.ring = 3 → Level.Wide s.at' → Level.Wide (P x s).at') →
+      ∀ {F : Sand.Firm}, (∀ (a b : Nat) (m m9 : Sys.Mem), Sand.Firm.ring a b m m9 → Level.Rides P phys a b m m9) → Sand.Boxed F
+
+Sand.Bytes.one_never
+∀ [Pr : Sand.Progs] [B : Sand.Boots] {X : Type u_1} {P : X → Level.State MachineData → Level.State MachineData} {phys : Nat} {src : Nat → List UInt8} {comp : Nat → Proven.Top.Alloc.CompiledA}
+  {N : Nat → Sand.Bytes.Real → Sand.Bytes.Real → Prop} {s : Proven.Top.X86KState},
+  Sand.Bytes.Believed P phys src comp N s → ∀ (d : Sand.Disks) (n : Nat) (p : Nat → Sand.Bytes.Real), Sand.Bytes.Run N s d n p → Sand.Bytes.Alive True (p n) ∧ Sand.Kept d (p n).disks
+
+Sand.Bytes.one_typed
+∀ [Pr : Sand.Progs] [B : Sand.Boots] {X : Type u_1} {P : X → Level.State MachineData → Level.State MachineData} {phys : Nat} {src : Nat → List UInt8} {comp : Nat → Proven.Top.Alloc.CompiledA}
+  {N : Nat → Sand.Bytes.Real → Sand.Bytes.Real → Prop} {s : Proven.Top.X86KState},
+  Sand.Bytes.Believed P phys src comp N s →
+    ∀ (d : Sand.Disks) (n : Nat) (p : Nat → Sand.Bytes.Real),
+      Sand.Bytes.Run N s d n p →
+        ∀ (m : Nat) (b t : Sys.State) (k : Sandbox.Rights) (name : List UInt8) (ws : List (List UInt8)),
+          m ≤ n →
+            Sand.Bytes.Typed p m b t k name ws →
+              Sand.Bytes.Until (n - m) (fun i => p (m + i)) (fun r => Sand.Within b.disk k t.disk r.disks) fun r => Sand.Bytes.Ended b r ∧ Sand.Within b.disk k t.disk r.disks
+
+Sand.Bytes.one_blind
+∀ [Pr : Sand.Progs] [B : Sand.Boots] {X : Type u_1} {P : X → Level.State MachineData → Level.State MachineData} {phys : Nat} {src : Nat → List UInt8} {comp : Nat → Proven.Top.Alloc.CompiledA}
+  {N : Nat → Sand.Bytes.Real → Sand.Bytes.Real → Prop} {s : Proven.Top.X86KState},
+  Sand.Bytes.Believed P phys src comp N s →
+    ∀ (d : Sand.Disks) (n : Nat) (p : Nat → Sand.Bytes.Real),
+      Sand.Bytes.Run N s d n p →
+        ∀ (m : Nat) (b t : Sys.State) (k : Sandbox.Rights) (name : List UInt8) (ws : List (List UInt8)),
+          m ≤ n →
+            Sand.Bytes.Typed p m b t k name ws →
+              ∀ (q : Nat → Sand.Bytes.Real),
+                Sand.Bytes.Alike (Sys.shared t k) (Sys.n8 t.mem (Sys.CEL + 72)) (p m) (q m) →
+                  (∀ (i : Nat), m ≤ i → i < n → N i (q i) (q (i + 1))) →
+                    ∃ e, m ≤ e ∧ (e = n ∨ e ≤ n ∧ Sand.Bytes.Ended b (p e)) ∧ ∀ (i : Nat), m ≤ i → i ≤ e → Sand.Bytes.Alike (Sys.shared t k) (Sys.n8 t.mem (Sys.CEL + 72)) (p i) (q i)
+
+Sand.Bytes.refuses_bad
+∀ [Pr : Sand.Progs] [B : Sand.Boots] {gone full : Prop} {b : Sys.State} {d j : Nat} {s v : Sys.State} {r : Sand.Bytes.Real},
+  Sand.Bytes.Allowed j s → Sand.Bytes.Away r.cpu.code → Sand.Bytes.Enters j v r → Sys.kept v.mem j 0 ≠ 0 → ¬Sand.Bytes.Served False gone full b d j s r
+
+Sand.Bytes.ends_bad
+∀ [Pr : Sand.Progs] [B : Sand.Boots] {fails gone full : Prop} {b : Sys.State} {d j : Nat} {s : Sys.State} {r : Sand.Bytes.Real},
+  Sand.Bytes.Allowed j s →
+    Sand.Bytes.Away r.cpu.code →
+      Sand.Bytes.Ended b r → ¬Deal.Late s.mem j → (∀ (t : Sys.State), Sys.Rounds b t → Sys.n8 t.mem (Sys.CEL + 16) ≠ 3) → ¬gone → ¬full → ¬Sand.Bytes.Served fails gone full b d j s r
+
+Level.rides_there
+∀ {X : Type u_1} {P : X → Level.State MachineData → Level.State MachineData},
+  Level.Own P →
+    (∀ (x : X) (s : Level.State MachineData), s.ring = 3 → Level.Wide s.at' → Level.Wide (P x s).at') →
+      ∀ {m : Sys.Mem} {j : Nat},
+        j < 4 →
+          Sys.Right m j →
+            Sys.real m + 301989888 ≤ Sys.n8 m (Sys.CEL + 56) ∨ Sys.n8 m (Sys.CEL + 56) + 2097152 ≤ Sys.real m →
+              Sys.real m + 301989888 ≤ 2 ^ 36 ∧ Sys.n8 m (Sys.CEL + 56) + 2097152 ≤ 2 ^ 36 →
+                Level.FW + 8192 ≤ Sys.real m ∧ Level.FW + 8192 ≤ Sys.n8 m (Sys.CEL + 56) →
+                  ∀ (xs : List X) (why : Level.Cause) (num : Nat) (rip : Level.State MachineData → Nat),
+                    num < 256 →
+                      Level.stops num = Bool.false →
+                        Level.coded num = Bool.false →
+                          (why = Level.Cause.asked → num = 128 ∧ ∀ (z : Level.State MachineData), rip z = z.at'.rip + 2) →
+                            (why = Level.Cause.other → ∀ (z : Level.State MachineData), rip z = z.at'.rip) →
+                              ∃ v,
+                                v.at' = Level.frameOf m j ∧
+                                  v.ring = 3 ∧
+                                    (∀ (i : Nat), i < 16 → i ≠ 4 → X86K.rg v.others i = Level.regsOf m j i) ∧
+                                      Level.Tables (Sys.pl (Sys.real m) (Sys.n8 m (Sys.CEL + 56)) j) v.mem ∧
+                                        v.rights.cr3 = Sys.real m + Sys.TAB j ∧
+                                          (rip (Level.runs_on P xs v) < 2 ^ 64 →
+                                            ∃ m9,
+                                              Level.Rides P 36 (Sys.PRC j) (Sys.TAB j) m m9 ∧
+                                                Sys.kept m9 j 18 = num ∧
+                                                  (∀ (i : Nat), i < 16 → i ≠ 4 → Sys.kept m9 j i = (X86K.rg (Level.runs_on P xs v).others i).toNat) ∧
+                                                    ∀ (i : Nat), i < 67108864 → m9 (Sys.MEM j + i) = (Level.runs_on P xs v).mem (Sys.real m + Sys.MEM j + i))
+
+Level.letterA_own
+Level.Own Level.letterA
+
+Sand.Bytes.believed_met
+∀ {src : Nat → List UInt8} {comp : Nat → Proven.Top.Alloc.CompiledA} (s0 : Proven.Top.X86KState),
+  (∀ (k : Nat), k < 6 → X86K.compileNanoX86 { text := src k } = Option.some (comp k)) →
+    (∀ (k : Nat), k < 6 → ∀ (x l : List UInt8), Sand.Bytes.semOf (src k) (comp k) x = Option.some l → l = Sand.Progs.sem k x) →
+      (∀ (k : Nat), k < 6 → (comp k).code.length ≤ 1048576) → Sand.Bytes.Believed Level.letterA 36 src comp Sand.Bytes.Acts (Sand.Bytes.startOf comp s0)
+
+Sand.Bytes.process_writes
+∀ {s : Proven.Top.X86KState},
+  Sand.Bytes.Room s →
+    Sand.Bytes.pcOf s = Sand.Bytes.busy.boss →
+      ∀ {j : Nat},
+        Sand.Bytes.Begins j (Sand.Bytes.cpuOf s) →
+          ∀ (d : Sand.Disks) (k : Nat), ∃ s', Sand.Bytes.Acts k { cpu := s, disks := d } { cpu := s', disks := d } ∧ Sand.Bytes.Enter s s' ∧ Sand.Bytes.Wrote j (Sand.Bytes.cpuOf s')
+
+Sand.Bytes.process_begins
+∀ {s0 : Proven.Top.X86KState}, Sand.Bytes.Room s0 → ∃ s, Sand.Bytes.Room s ∧ Sand.Bytes.pcOf s = Sand.Bytes.busy.boss ∧ Sand.Bytes.Begins 0 (Sand.Bytes.cpuOf s)
+
+Level.files_ok
+∀ {phys R B j x : Nat} {r0 r1 r2 r3 : ByteArray} {s e : Level.State MachineData},
+  j < 4 →
+    s.mem = Level.memIn r1 →
+      e.mem = Level.memIn r2 →
+        (∀ (b : String × Bool), b ∈ Level.handed phys R B j x (Level.sysIn r0 R B) s (Level.equal r1 r0 R R fun x => Bool.false) → b.snd = Bool.true) →
+          (∀ (b : String × Bool), b ∈ Level.taken B j (Level.afterwards R B j r0 r3) e (Level.equal r3 r2 R R (Level.but j)) (Level.same4 R B j r3 r0) (Level.high4 B r3 r0) → b.snd = Bool.true) →
+            Level.Handed phys R B j x (Level.sysIn r0 R B) s (Level.frameIn s (B + 135168)) (Level.regsIn s (B + 135168)) ∧
+              Level.Taken R B j (Level.sysIn r0 R B) (Level.afterwards R B j r0 r3) e ∧
+                (∀ (i : Nat), i < Sys.TAB j ∨ Sys.TAB j + 16384 ≤ i → Level.sysIn r3 R B i = Level.afterwards R B j r0 r3 i) ∧
+                  ∀ (i : Nat), i < 16384 → Level.sysIn r3 R B (Sys.TAB j + i) &&& Sand.kept i = Level.afterwards R B j r0 r3 (Sys.TAB j + i) &&& Sand.kept i
+
+Level.rides_why
+∀ {X : Type u_1} {phys : Nat} {P : X → Level.State MachineData → Level.State MachineData},
+  Level.Own P →
+    (∀ (x : X) (s : Level.State MachineData), s.ring = 3 → Level.Wide s.at' → Level.Wide (P x s).at') →
+      ∀ {a b : Nat} {m m9 : Sys.Mem},
+        Level.Rides P phys a b m m9 → ∀ {j : Nat}, j < 4 → a = Sys.PRC j → Sys.Right m j → Sys.kept m9 j 21 % 4 = 3 ∧ Sys.kept m9 j 18 < 256 ∧ Level.stops (Sys.kept m9 j 18) = Bool.false
+
+Sand.Bytes.idle_bad
+∀ [Pr : Sand.Progs] [B : Sand.Boots] {fails gone full long : Prop} {b t : Sys.State} {f : List UInt8} {k : Sandbox.Rights} {ws : List (List UInt8)} {r : Sand.Bytes.Real},
+  Sand.Bytes.Away r.cpu.code → Sand.Bytes.Ended b r → ¬long → ¬(fails ∨ gone ∨ full) → ¬Sand.Bytes.Started fails gone full long b f k ws t r
+
+Sand.Bytes.left_bad
+∀ [Pr : Sand.Progs] [B : Sand.Boots] {j : Nat} {f w : List UInt8} {q : Sandbox.Rights} {v : Sys.State} {i : Nat},
+  i < 67108864 → f.length ≤ i → i < 2093056 ∨ 2093584 ≤ i → i < 2097152 ∨ 2097152 + w.length ≤ i → v.mem (Sys.MEM j + i) ≠ 0 → ¬Deal.Fresh j f w q v
+
+Sand.Bytes.left_reg_bad
+∀ [Pr : Sand.Progs] [B : Sand.Boots] {j : Nat} {f w : List UInt8} {q : Sandbox.Rights} {v : Sys.State} {k : Nat},
+  k < 24 → ¬k ∈ [0, 2, 4, 6, 7, 8, 15, 16] → Sys.kept v.mem j k ≠ 0 → ¬Deal.Fresh j f w q v
 

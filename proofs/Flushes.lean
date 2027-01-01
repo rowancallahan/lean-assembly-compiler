@@ -6,7 +6,7 @@ namespace Sand
 open Asm Base
 open _root_.Code (Ins below atLeast equal unequal low)
 open Code (vars real gate peek ask handle device sure kindOf bulk X NAMES)
-variable [P : Progs] [F : Firm] [S : Scope]
+variable [P : Progs] [F : Firm] [S : Scope] [Z : Hist]
 def part_flush : List Ins := List.flatten [[.st 11 184 8, .num 0 0, .num 3 (Code.V + X), .num 2 (Code.V + X + 1536), .lab 240]]
 theorem from_flush : behind Code.flush = part_flush ++ behind 240 := by decide +kernel
 def part_240 : List Ins := List.flatten [[.st 3 0 0, .lea 3 3 8, .cmp 3 2, .jcc below 240], handle, [.ld 1 11 (X + 8)], real 2 (NAMES + 16 * 0), real 8 (Code.V + X), [.ld 0 11 (0x1000 + 152)], [.adr 15 241, .ld 14 11 32]]
@@ -86,12 +86,12 @@ structure Told14 (r : List UInt8) (p : Nat) (m : Mem) (c : Cpu) : Prop where
 variable {r : List UInt8} {p : Nat} {m : Mem} {d : Disks} {c : Cpu}
 theorem Inv.home {m' : Mem} (h : Inv c m') (H : Home c.mem) : Home m' := H.keep fun a ha => h.same a (by nums at ha; rw [num_DEV] at ha; omega)
 theorem Told14.gate (T : Told14 r p m c) {m' : Mem} (h : Inv c m') : ld8 m' 2159018016 = F.gate := by have g := (h.home T.home).gate; nums at g; exact g
-theorem tell14 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Leads (Asked r p m d d) (behind 233) c1 := by
+theorem tell14 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) (z5 : c1.reg 0 = 0 ∨ c1.reg 0 = 0xFFFFFFFFFFFFFFFB) : Leads (Asked r p m d d) (behind 233) c1 := by
   refine tell_ok fun c2 m2 => ?_
   have fr : ∀ (a : Nat), (a < 2159018168 ∨ (2159018176 ≤ a ∧ a < 2159030272) ∨ (2159031808 ≤ a ∧ a < Code.W + 0x1200018) ∨ Code.W + 0x1200020 ≤ a) → c2.mem a = c.mem a := fun a ha => by
     nums at ha; rw [m2, write_off _ _ _ _ (by rw [word_len]; nums; omega)]; exact h.same a (by omega)
   have k := T.kind
-  refine .now (.inr (.inr ⟨rfl, T.at'.spared fun a ha => fr a (by unfold Spared at ha; nums at ha ⊢; omega), T.home.keep fun a ha => fr a (by nums at ha ⊢; rw [num_DEV] at ha; omega), fun x => .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨k, rfl, rfl, fun i hi => ?_⟩))))))))), fun e => by omega⟩))
+  refine .now (.inr (.inr ⟨rfl, T.at'.spared fun a ha => fr a (by unfold Spared at ha; nums at ha ⊢; omega), T.home.keep fun a ha => fr a (by nums at ha ⊢; rw [num_DEV] at ha; omega), fun x => .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨k, rfl, rfl, fun i hi => ?_⟩))))))))), fun e => by omega, fun e => by omega, fun e => by omega, fun _ => by rw [m2, ld_same]; exact z5⟩))
   show c2.mem (Code.W + i) = view m i; rw [← T.mem]; unfold Sys.CEL at hi; exact fr _ (by nums; omega)
 /-- how a piece ends: the record is done; a call of the firmware, at label `n`; or one of the pieces `ex` is next. `Y`, `Z`: what more is known of the memory then -/
 def Out (r : List UInt8) (p : Nat) (m : Mem) (d : Disks) (c : Cpu) (n : Option Nat) (ex : List Nat) (Y Z : Mem → Prop) (l : List Ins) (c2 : Cpu) : Prop := (Asked r p m d d l c2) ∨
@@ -101,28 +101,28 @@ section
 variable {n : Option Nat} {ex : List Nat} {Y Z : Mem → Prop} {c1 : Cpu}
 theorem out_sad (T : Told14 r p m c) (h : Inv c c1.mem) : Leads (Out r p m d c n ex Y Z) (behind Code.sad) c1 := by
   refine Leads.mono (T := Asked r p m d d) ?_ fun _ _ h => .inl h
-  rw [at_sad]; apply does; walk []; exact ⟨by decide +kernel, tell14 T (by exact h)⟩
+  rw [at_sad]; apply does; walk []; exact ⟨by decide +kernel, tell14 T (by exact h) (.inr rfl)⟩
 theorem out_glad (T : Told14 r p m c) (h : Inv c c1.mem) : Leads (Out r p m d c n ex Y Z) (behind Code.glad) c1 := by
   refine Leads.mono (T := Asked r p m d d) ?_ fun _ _ h => .inl h
-  rw [at_glad]; apply does; walk []; exact tell14 T (by exact h)
-theorem out_stop (T : Told14 r p m c) (h : Inv c c1.mem) : Leads (Out r p m d c n ex Y Z) (behind Code.stop) c1 := .now (.inl (.inl ⟨rfl, rfl, h.home T.home⟩))
+  rw [at_glad]; apply does; walk []; exact tell14 T (by exact h) (.inl rfl)
+theorem out_stop (T : Told14 r p m c) (h : Inv c c1.mem) (no : F.disks ≤ nat4 r 0) : Leads (Out r p m d c n ex Y Z) (behind Code.stop) c1 := .now (.inl (.inl ⟨rfl, rfl, h.home T.home, .inr (.inl ⟨.inr (.inr (.inr T.kind)), .inl no⟩)⟩))
 theorem out_exit {x : Nat} (hx : x ∈ ex) (g : c1.reg 11 = 2159017984) (h : Inv c c1.mem) (z : Z c1.mem) : Leads (Out r p m d c n ex Y Z) (behind x) c1 := .now (.inr (.inr ⟨x, hx, rfl, g, h, z⟩))
 theorem out_call {k : Nat} (g : c1.reg 14 = F.gate) (g' : c1.reg 15 = place k) (h : Inv c c1.mem) (q : Command k c1.mem) (y : Y c1.mem) : Leads (Out r p m d c (some k) ex Y Z) (.jr 14 :: (.lab k :: behind k)) c1 := .now (.inr (.inl ⟨k, rfl, rfl, g, g', h, q, y⟩))
 end
 def Away (ws : List (Nat × Nat)) (a : Nat) : Prop := ∀ q ∈ ws, a < 2159030272 + q.1 ∨ 2159030272 + q.1 + q.2 ≤ a
 /-- a piece, and what comes behind it -/
 theorem pass {l : List Ins} {c1 : Cpu} (n : Nat) (ws : List (Nat × Nat)) (ex : List Nat) (Y Z : Mem → Prop) (hs : (n, ws) ∈ Sites) (room : ∀ q ∈ ws, q.1 + q.2 ≤ 1536) (hp : isPlace n) (L : Leads (Out r p m d c (some n) ex Y Z) l c1)
-    (next : ∀ (c2 : Cpu) (m3 : Mem), Inv c c2.mem → Y m3 → (∀ (a : Nat), Away ws a → c2.mem a = m3 a) → Flows (Asked r p m d) d (behind n) c2) (E : ∀ x ∈ ex, ∀ (c2 : Cpu), c2.reg 11 = 2159017984 → Inv c c2.mem → Z c2.mem → Flows (Asked r p m d) d (behind x) c2) : Flows (Asked r p m d) d l c1 := by
+    (next : ∀ [Z : Hist] (c2 : Cpu) (m3 : Mem), Inv c c2.mem → Y m3 → (∀ (a : Nat), Away ws a → c2.mem a = m3 a) → Flow (Asked r p m d) d (behind n) c2) (E : ∀ x ∈ ex, ∀ (c2 : Cpu), c2.reg 11 = 2159017984 → Inv c c2.mem → Z c2.mem → Flow (Asked r p m d) d (behind x) c2) : Flow (Asked r p m d) d l c1 := by
   refine .code L ?_
   rintro l c2 (h | ⟨k, e, rfl, g, g', h, q, y⟩ | ⟨x, hx, rfl, g, h, z⟩)
   · exact .now h
-  · cases e; refine .call g g' hp (.flush n ws hs g' q) fun d' c3 R => ?_
+  · cases e; refine .call g g' hp (.flush n ws hs g' q) fun _ le d' c3 R => ?_
     obtain ⟨rfl, m3⟩ := R.flush n ws hs g' q
     have m3' : ∀ (a : Nat), Away ws a → c3.mem a = c2.mem a := fun a ha => m3 a fun q hq => by have := ha q hq; nums; omega
     exact next c3 c2.mem ⟨fun a ha => (m3' a fun q hq => by have := room q hq; omega).trans (h.same a ha), (ld_congr fun a h1 h2 => m3' a fun q hq => by omega).trans h.disk⟩ y m3'
   · exact E x hx c2 g h z
 theorem goes {l : List Ins} {c1 : Cpu} (ex : List Nat) (Z : Mem → Prop) (L : Leads (Out r p m d c none ex (fun _ => True) Z) l c1)
-    (E : ∀ x ∈ ex, ∀ (c2 : Cpu), c2.reg 11 = 2159017984 → Inv c c2.mem → Z c2.mem → Flows (Asked r p m d) d (behind x) c2) : Flows (Asked r p m d) d l c1 := by
+    (E : ∀ x ∈ ex, ∀ (c2 : Cpu), c2.reg 11 = 2159017984 → Inv c c2.mem → Z c2.mem → Flow (Asked r p m d) d (behind x) c2) : Flow (Asked r p m d) d l c1 := by
   refine .code L ?_
   rintro l c2 (h | ⟨k, e, _⟩ | ⟨x, hx, rfl, g, h, z⟩)
   · exact .now h
@@ -134,10 +134,10 @@ macro "inv" h:term : tactic => `(tactic| repeat first | exact $h | refine Inv.wo
 /-- the ends of a piece, after `walk`, but those at another piece; `leads`: these, too -/
 macro "ends" T:term "," h:term : tactic => `(tactic| repeat' first
   | exact trivial | (apply And.intro) | (intro _) | (show isPlace _; decide +kernel)
-  | (refine out_sad $T ?_; (try dsimp only); inv $h; done) | (refine out_glad $T ?_; (try dsimp only); inv $h; done) | (refine out_stop $T ?_; (try dsimp only); inv $h; done)
+  | (refine out_sad $T ?_; (try dsimp only); inv $h; done) | (refine out_glad $T ?_; (try dsimp only); inv $h; done) | (refine out_stop $T ?_ (by assumption); (try dsimp only); inv $h; done)
   | (refine out_call rfl rfl ?_ ?_ trivial; rotate_left; apply other; decide; (try dsimp only); inv $h; done))
 macro "leads" h:term "," g:term "," z:term : tactic => `(tactic| all_goals (refine out_exit (by decide) $g ?_ $z; (try dsimp only); inv $h))
-theorem ok_217 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flows (Asked r p m d) d (behind 217) c1 := by
+theorem ok_217 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flow (Asked r p m d) d (behind 217) c1 := by
   refine goes (c := c) [] (fun _ => True) ?_ (by simp)
   have g := T.gate h
   rw [from_217]; apply does; unfold part_217; try unfold sure
@@ -145,7 +145,7 @@ theorem ok_217 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flows (Asked
   try unfold real
   try unfold X
   walk [g]; ends T, h
-theorem ok_254 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flows (Asked r p m d) d (behind 254) c1 := by
+theorem ok_254 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flow (Asked r p m d) d (behind 254) c1 := by
   refine goes (c := c) [] (fun _ => True) ?_ (by simp)
   have g := T.gate h
   rw [from_254]; apply does; unfold part_254; try unfold sure
@@ -153,7 +153,7 @@ theorem ok_254 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flows (Asked
   try unfold real
   try unfold X
   walk [g]; ends T, h
-theorem ok_251 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flows (Asked r p m d) d (behind 251) c1 := by
+theorem ok_251 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flow (Asked r p m d) d (behind 251) c1 := by
   refine goes (c := c) [] (fun _ => True) ?_ (by simp)
   have g := T.gate h
   rw [from_251]; apply does; unfold part_251; try unfold sure
@@ -161,7 +161,7 @@ theorem ok_251 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flows (Asked
   try unfold real
   try unfold X
   walk [g]; ends T, h
-theorem ok_264 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flows (Asked r p m d) d (behind 264) c1 := by
+theorem ok_264 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flow (Asked r p m d) d (behind 264) c1 := by
   refine goes (c := c) [] (fun _ => True) ?_ (by simp)
   have g := T.gate h
   rw [from_264]; apply does; unfold part_264; try unfold sure
@@ -169,7 +169,7 @@ theorem ok_264 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flows (Asked
   try unfold real
   try unfold X
   walk [g]; ends T, h
-theorem ok_263 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flows (Asked r p m d) d (behind 263) c1 := by
+theorem ok_263 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flow (Asked r p m d) d (behind 263) c1 := by
   refine pass (c := c) 264 [(384, 128), (704, 16)] [] (fun _ => True) (fun _ => True) (by decide) (by decide) (by decide +kernel) ?_ (fun c2 _ h2 _ _ => ok_264 T h2) (by simp)
   have g := T.gate h
   rw [from_263]; apply does; unfold part_263; try unfold sure
@@ -190,7 +190,7 @@ theorem write_at (w : Mem) (x : Nat) (b : UInt8) : write w x [b] x = b := by sim
 theorem byte_word (w : Mem) (x a : Nat) (v : UInt64) (h : a < x ∨ x + 8 ≤ a) : write w x (word v) a = w a := write_off _ _ _ _ (by rw [word_len]; omega)
 theorem byte_byte (w : Mem) (x a : Nat) (b : UInt8) (h : a < x ∨ x + 1 ≤ a) : write w x [b] a = w a := write_off _ _ _ _ (by simp only [List.length_singleton]; omega)
 def Ata (m' : Mem) : Prop := m' 2159030786 = 231 ∨ m' 2159030786 = 234
-theorem ok_250 (T : Told14 r p m c) {c1 : Cpu} (g11 : c1.reg 11 = 2159017984) (h : Inv c c1.mem) (z : Ata c1.mem) : Flows (Asked r p m d) d (behind 250) c1 := by
+theorem ok_250 (T : Told14 r p m c) {c1 : Cpu} (g11 : c1.reg 11 = 2159017984) (h : Inv c c1.mem) (z : Ata c1.mem) : Flow (Asked r p m d) d (behind 250) c1 := by
   refine pass (c := c) 251 [(256, 256)] [] (fun _ => True) (fun _ => True) (by decide) (by decide) (by decide +kernel) ?_ (fun c2 _ h2 _ _ => ok_251 T h2) (by simp)
   have g := T.gate h
   rw [from_250]; apply does; unfold part_250; try unfold real
@@ -198,14 +198,14 @@ theorem ok_250 (T : Told14 r p m c) {c1 : Cpu} (g11 : c1.reg 11 = 2159017984) (h
   walk [g, g11, ld_byte]; refine out_call rfl rfl ?_ ⟨fun _ => ?_, fun e => absurd e (by decide), fun e => absurd e (by decide)⟩ trivial
   · inv h
   · dsimp only; nums; rw [byte_byte _ _ _ _ (by decide)]; exact z
-theorem ok_249 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flows (Asked r p m d) d (behind 249) c1 := by
+theorem ok_249 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flow (Asked r p m d) d (behind 249) c1 := by
   refine goes (c := c) [250] Ata ?_ (fun x hx c2 g2 h2 z => by simp only [List.mem_singleton] at hx; subst hx; exact ok_250 T g2 h2 z)
   have g := T.gate h
   rw [from_249]; apply does; unfold part_249; try unfold real
   unfold X
   walk [g, ld_byte]
   exact ⟨fun _ => out_exit (by decide) rfl (by inv h) (by dsimp only; unfold Ata; rw [write_at]; exact ata_command _), fun _ => ⟨by decide +kernel, out_exit (by decide) rfl (by inv h) (by dsimp only; unfold Ata; rw [write_at]; exact ata_command _)⟩⟩
-theorem ok_block (T : Told14 r p m c) {c1 : Cpu} (g11 : c1.reg 11 = 2159017984) (h : Inv c c1.mem) : Flows (Asked r p m d) d (behind Code.block) c1 := by
+theorem ok_block (T : Told14 r p m c) {c1 : Cpu} (g11 : c1.reg 11 = 2159017984) (h : Inv c c1.mem) : Flow (Asked r p m d) d (behind Code.block) c1 := by
   refine pass (c := c) 217 [] [] (fun _ => True) (fun _ => True) (by decide) (by decide) (by decide +kernel) ?_ (fun c2 _ h2 _ _ => ok_217 T h2) (by simp)
   have g := T.gate h; have hd := h.disk; have H := h.home T.home; have many := H.many; have few := H.few; have a := T.disk; have la := nat4_lt r 0; nums at many
   rw [from_block]; apply does; unfold part_block Code.device Code.real; simp only [num_DEV]
@@ -219,7 +219,7 @@ theorem ok_block (T : Told14 r p m c) {c1 : Cpu} (g11 : c1.reg 11 = 2159017984) 
   have m32 : (2159149056 + 64 * nat4 r 0 + 32) % 18446744073709551616 = 2159149056 + 64 * nat4 r 0 + 32 := by omega
   walk [g, g11, hd, many, cm, lt, hz, e8, m8, m32]
   exact ⟨fun _ => ⟨fun _ => ⟨fun _ => out_call rfl rfl h (other (by decide)) trivial, by omega⟩, by omega⟩, by omega⟩
-theorem ok_253 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flows (Asked r p m d) d (behind 253) c1 := by
+theorem ok_253 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flow (Asked r p m d) d (behind 253) c1 := by
   refine pass (c := c) 254 [(256, 256)] [] (fun _ => True) (fun _ => True) (by decide) (by decide) (by decide +kernel) ?_ (fun c2 _ h2 _ _ => ok_254 T h2) (by simp)
   have g := T.gate h
   rw [from_253]; apply does; unfold part_253; try unfold real
@@ -227,7 +227,7 @@ theorem ok_253 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flows (Asked
   walk [g, ld_byte]; refine out_call rfl rfl ?_ ⟨fun e => absurd e (by decide), fun _ => ?_, fun e => absurd e (by decide)⟩ trivial
   · inv h
   · dsimp only; nums; simp only [byte_word, write_at, Nat.reduceLT, Nat.reduceAdd, Nat.reduceLeDiff, or_true, true_or]
-theorem ok_262 (T : Told14 r p m c) {c1 : Cpu} (g11 : c1.reg 11 = 2159017984) (h : Inv c c1.mem) : Flows (Asked r p m d) d (behind 262) c1 := by
+theorem ok_262 (T : Told14 r p m c) {c1 : Cpu} (g11 : c1.reg 11 = 2159017984) (h : Inv c c1.mem) : Flow (Asked r p m d) d (behind 262) c1 := by
   refine pass (c := c) 263 [(704, 16)] [] (fun _ => True) (fun _ => True) (by decide) (by decide) (by decide +kernel) ?_ (fun c2 _ h2 _ _ => ok_263 T h2) (by simp)
   have g := T.gate h
   rw [from_262]; apply does; unfold part_262; try unfold real
@@ -238,22 +238,22 @@ theorem ok_262 (T : Told14 r p m c) {c1 : Cpu} (g11 : c1.reg 11 = 2159017984) (h
   · dsimp only; nums; simp only [byte_word, write_at, Nat.reduceLT, Nat.reduceAdd, Nat.reduceLeDiff, or_true, true_or]; rfl
 /-- of the USB interface's end points there are at most `N` still to look at -/
 def Rest (N : Nat) (m' : Mem) : Prop := (m' 2159031172).toNat ≤ (ld8 m' 2159031008).toNat + N
-theorem ok_260 (T : Told14 r p m c) (N : Nat) (next : ∀ (c1 : Cpu), c1.reg 11 = 2159017984 → Inv c c1.mem → Rest N c1.mem → Flows (Asked r p m d) d (behind 258) c1) {c1 : Cpu} (g11 : c1.reg 11 = 2159017984) (h : Inv c c1.mem) (z : Rest N c1.mem) : Flows (Asked r p m d) d (behind 260) c1 := by
+theorem ok_260 (T : Told14 r p m c) (N : Nat) (next : ∀ (c1 : Cpu), c1.reg 11 = 2159017984 → Inv c c1.mem → Rest N c1.mem → Flow (Asked r p m d) d (behind 258) c1) {c1 : Cpu} (g11 : c1.reg 11 = 2159017984) (h : Inv c c1.mem) (z : Rest N c1.mem) : Flow (Asked r p m d) d (behind 260) c1 := by
   refine goes (c := c) [258] (Rest N) ?_ (fun x hx c2 g2 h2 z => by simp only [List.mem_singleton] at hx; subst hx; exact next c2 g2 h2 z)
   rw [from_260]; apply does; unfold part_260 X
   walk [g11]
   refine ⟨fun _ => ⟨by decide +kernel, out_exit (by decide) g11 (by inv h) ?_⟩, fun _ => ⟨by decide +kernel, out_exit (by decide) g11 h z⟩⟩
   unfold Rest at z ⊢; dsimp only; rw [byte_word _ _ _ _ (by decide), ld_other' _ _ _ _ (by decide)]; exact z
-theorem ok_258 (T : Told14 r p m c) (N : Nat) : ∀ (c1 : Cpu), c1.reg 11 = 2159017984 → Inv c c1.mem → Rest N c1.mem → Flows (Asked r p m d) d (behind 258) c1 := by
+theorem ok_258 (T : Told14 r p m c) (N : Nat) : ∀ [Hist] (c1 : Cpu), c1.reg 11 = 2159017984 → Inv c c1.mem → Rest N c1.mem → Flow (Asked r p m d) d (behind 258) c1 := by
   induction N with
   | zero =>
-    intro c1 g11 h z; unfold Rest at z
+    intro _ c1 g11 h z; unfold Rest at z
     refine goes (c := c) [262] (fun _ => True) ?_ (fun x hx c2 g2 h2 _ => by simp only [List.mem_singleton] at hx; subst hx; exact ok_262 T g2 h2)
     have lt : (c1.mem 2159031172).toUInt64 ≤ ld8 c1.mem 2159031008 := UInt64.le_iff_toNat_le.2 (by simpa using z)
     rw [from_258]; apply does; unfold part_258 Code.real X
     walk [g11, lt]; ends T, h; leads h, g11, trivial
   | succ N ih =>
-    intro c1 g11 h z; unfold Rest at z
+    intro _ c1 g11 h z; unfold Rest at z
     have g := T.gate h
     rcases Classical.em ((c1.mem 2159031172).toUInt64 ≤ ld8 c1.mem 2159031008) with lt | lt
     · refine goes (c := c) [262] (fun _ => True) ?_ (fun x hx c2 g2 h2 _ => by simp only [List.mem_singleton] at hx; subst hx; exact ok_262 T g2 h2)
@@ -278,12 +278,12 @@ theorem ok_258 (T : Told14 r p m c) (N : Nat) : ∀ (c1 : Cpu), c1.reg 11 = 2159
       · simp only [List.mem_cons, List.not_mem_nil, or_false] at hx; rcases hx with rfl | rfl
         · exact ih c3 g3 h3 z
         · exact ok_260 T N ih g3 h3 z
-theorem ok_257 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flows (Asked r p m d) d (behind 257) c1 := by
+theorem ok_257 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flow (Asked r p m d) d (behind 257) c1 := by
   refine goes (c := c) [258] (Rest 256) ?_ (fun x hx c2 g2 h2 z => by simp only [List.mem_singleton] at hx; subst hx; exact ok_258 T 256 c2 g2 h2 z)
   have z : ∀ (m' : Mem), Rest 256 m' := fun m' => by unfold Rest; have := (m' 2159031172).toNat_lt; omega
   rw [from_257]; apply does; unfold part_257 sure X
   walk []; ends T, h; leads h, rfl, (z _)
-theorem ok_248 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flows (Asked r p m d) d (behind 248) c1 := by
+theorem ok_248 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flow (Asked r p m d) d (behind 248) c1 := by
   refine pass (c := c) 249 [(128, 16)] [] (fun _ => True) (fun _ => True) (by decide) (by decide) (by decide +kernel) ?_ (fun c2 _ h2 _ _ => ok_249 T h2) (by simp)
   have g := T.gate h
   rw [from_248]; apply does; unfold part_248; try unfold sure
@@ -291,7 +291,7 @@ theorem ok_248 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flows (Asked
   try unfold real
   try unfold X
   walk [g]; ends T, h
-theorem ok_247 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flows (Asked r p m d) d (behind 247) c1 := by
+theorem ok_247 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flow (Asked r p m d) d (behind 247) c1 := by
   refine pass (c := c) 248 [(0, 8)] [] (fun _ => True) (fun _ => True) (by decide) (by decide) (by decide +kernel) ?_ (fun c2 _ h2 _ _ => ok_248 T h2) (by simp)
   have g := T.gate h
   rw [from_247]; apply does; unfold part_247; try unfold sure
@@ -299,7 +299,7 @@ theorem ok_247 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flows (Asked
   try unfold real
   try unfold X
   walk [g]; ends T, h
-theorem ok_246 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flows (Asked r p m d) d (behind 246) c1 := by
+theorem ok_246 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flow (Asked r p m d) d (behind 246) c1 := by
   refine pass (c := c) 247 [(48, 8), (8, 8)] [] (fun _ => True) (fun _ => True) (by decide) (by decide) (by decide +kernel) ?_ (fun c2 _ h2 _ _ => ok_247 T h2) (by simp)
   have g := T.gate h
   rw [from_246]; apply does; unfold part_246; try unfold sure
@@ -307,7 +307,7 @@ theorem ok_246 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flows (Asked
   try unfold real
   try unfold X
   walk [g]; ends T, h
-theorem ok_245 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flows (Asked r p m d) d (behind 245) c1 := by
+theorem ok_245 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flow (Asked r p m d) d (behind 245) c1 := by
   refine pass (c := c) 246 [(0, 8)] [] (fun _ => True) (fun _ => True) (by decide) (by decide) (by decide +kernel) ?_ (fun c2 _ h2 _ _ => ok_246 T h2) (by simp)
   have g := T.gate h
   rw [from_245]; apply does; unfold part_245; try unfold sure
@@ -315,7 +315,7 @@ theorem ok_245 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flows (Asked
   try unfold real
   try unfold X
   walk [g]; ends T, h
-theorem ok_244 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flows (Asked r p m d) d (behind 244) c1 := by
+theorem ok_244 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flow (Asked r p m d) d (behind 244) c1 := by
   refine pass (c := c) 245 [(1024, 512), (40, 8)] [] (fun _ => True) (fun _ => True) (by decide) (by decide) (by decide +kernel) ?_ (fun c2 _ h2 _ _ => ok_245 T h2) (by simp)
   have g := T.gate h
   rw [from_244]; apply does; unfold part_244; try unfold sure
@@ -323,7 +323,7 @@ theorem ok_244 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flows (Asked
   try unfold real
   try unfold X
   walk [g]; ends T, h
-theorem ok_ata (T : Told14 r p m c) {c1 : Cpu} (g11 : c1.reg 11 = 2159017984) (h : Inv c c1.mem) : Flows (Asked r p m d) d (behind Code.ata) c1 := by
+theorem ok_ata (T : Told14 r p m c) {c1 : Cpu} (g11 : c1.reg 11 = 2159017984) (h : Inv c c1.mem) : Flow (Asked r p m d) d (behind Code.ata) c1 := by
   refine pass (c := c) 244 [(24, 16)] [] (fun _ => True) (fun _ => True) (by decide) (by decide) (by decide +kernel) ?_ (fun c2 _ h2 _ _ => ok_244 T h2) (by simp)
   have g := T.gate h
   rw [from_ata]; apply does; unfold part_ata; try unfold sure
@@ -331,7 +331,7 @@ theorem ok_ata (T : Told14 r p m c) {c1 : Cpu} (g11 : c1.reg 11 = 2159017984) (h
   try unfold real
   try unfold X
   walk [g, g11]; ends T, h
-theorem ok_252 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flows (Asked r p m d) d (behind 252) c1 := by
+theorem ok_252 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flow (Asked r p m d) d (behind 252) c1 := by
   refine pass (c := c) 253 [(128, 40)] [] (fun _ => True) (fun _ => True) (by decide) (by decide) (by decide +kernel) ?_ (fun c2 _ h2 _ _ => ok_253 T h2) (by simp)
   have g := T.gate h
   rw [from_252]; apply does; unfold part_252; try unfold sure
@@ -339,7 +339,7 @@ theorem ok_252 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flows (Asked
   try unfold real
   try unfold X
   walk [g]; ends T, h
-theorem ok_scsi (T : Told14 r p m c) {c1 : Cpu} (g11 : c1.reg 11 = 2159017984) (h : Inv c c1.mem) : Flows (Asked r p m d) d (behind Code.scsi) c1 := by
+theorem ok_scsi (T : Told14 r p m c) {c1 : Cpu} (g11 : c1.reg 11 = 2159017984) (h : Inv c c1.mem) : Flow (Asked r p m d) d (behind Code.scsi) c1 := by
   refine pass (c := c) 252 [(0, 8)] [] (fun _ => True) (fun _ => True) (by decide) (by decide) (by decide +kernel) ?_ (fun c2 _ h2 _ _ => ok_252 T h2) (by simp)
   have g := T.gate h
   rw [from_scsi]; apply does; unfold part_scsi; try unfold sure
@@ -347,7 +347,7 @@ theorem ok_scsi (T : Told14 r p m c) {c1 : Cpu} (g11 : c1.reg 11 = 2159017984) (
   try unfold real
   try unfold X
   walk [g, g11]; ends T, h
-theorem ok_256 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flows (Asked r p m d) d (behind 256) c1 := by
+theorem ok_256 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flow (Asked r p m d) d (behind 256) c1 := by
   refine pass (c := c) 257 [(896, 16)] [] (fun _ => True) (fun _ => True) (by decide) (by decide) (by decide +kernel) ?_ (fun c2 _ h2 _ _ => ok_257 T h2) (by simp)
   have g := T.gate h
   rw [from_256]; apply does; unfold part_256; try unfold sure
@@ -355,7 +355,7 @@ theorem ok_256 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flows (Asked
   try unfold real
   try unfold X
   walk [g]; ends T, h
-theorem ok_255 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flows (Asked r p m d) d (behind 255) c1 := by
+theorem ok_255 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flow (Asked r p m d) d (behind 255) c1 := by
   refine pass (c := c) 256 [(128, 104)] [] (fun _ => True) (fun _ => True) (by decide) (by decide) (by decide +kernel) ?_ (fun c2 _ h2 _ _ => ok_256 T h2) (by simp)
   have g := T.gate h
   rw [from_255]; apply does; unfold part_255; try unfold sure
@@ -363,7 +363,7 @@ theorem ok_255 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flows (Asked
   try unfold real
   try unfold X
   walk [g]; ends T, h
-theorem ok_usb (T : Told14 r p m c) {c1 : Cpu} (g11 : c1.reg 11 = 2159017984) (h : Inv c c1.mem) : Flows (Asked r p m d) d (behind Code.usb) c1 := by
+theorem ok_usb (T : Told14 r p m c) {c1 : Cpu} (g11 : c1.reg 11 = 2159017984) (h : Inv c c1.mem) : Flow (Asked r p m d) d (behind Code.usb) c1 := by
   refine pass (c := c) 255 [(0, 8)] [] (fun _ => True) (fun _ => True) (by decide) (by decide) (by decide +kernel) ?_ (fun c2 _ h2 _ _ => ok_255 T h2) (by simp)
   have g := T.gate h
   rw [from_usb]; apply does; unfold part_usb; try unfold sure
@@ -371,7 +371,7 @@ theorem ok_usb (T : Told14 r p m c) {c1 : Cpu} (g11 : c1.reg 11 = 2159017984) (h
   try unfold real
   try unfold X
   walk [g, g11]; ends T, h
-theorem ok_243 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flows (Asked r p m d) d (behind 243) c1 := by
+theorem ok_243 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flow (Asked r p m d) d (behind 243) c1 := by
   refine goes (c := c) [Code.block, Code.ata, Code.scsi, Code.usb] (fun _ => True) ?_ (fun x hx c2 g2 h2 _ => ?_)
   · rw [from_243]; apply does; unfold part_243 Code.kindOf X
     walk []; ends T, h; leads h, rfl, trivial
@@ -380,7 +380,7 @@ theorem ok_243 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flows (Asked
     · exact ok_ata T g2 h2
     · exact ok_scsi T g2 h2
     · exact ok_usb T g2 h2
-theorem ok_242 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flows (Asked r p m d) d (behind 242) c1 := by
+theorem ok_242 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flow (Asked r p m d) d (behind 242) c1 := by
   refine pass (c := c) 243 [(64, 48)] [] (fun _ => True) (fun _ => True) (by decide) (by decide) (by decide +kernel) ?_ (fun c2 _ h2 _ _ => ok_243 T h2) (by simp)
   have g := T.gate h
   rw [from_242]; apply does; unfold part_242; try unfold sure
@@ -388,7 +388,7 @@ theorem ok_242 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flows (Asked
   try unfold real
   try unfold X
   walk [g]; ends T, h
-theorem ok_241 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flows (Asked r p m d) d (behind 241) c1 := by
+theorem ok_241 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flow (Asked r p m d) d (behind 241) c1 := by
   refine pass (c := c) 242 [(0, 8)] [Code.block] (fun _ => True) (fun _ => True) (by decide) (by decide) (by decide +kernel) ?_ (fun c2 _ h2 _ _ => ok_242 T h2) fun x hx c2 g2 h2 _ => by simp only [List.mem_singleton] at hx; subst hx; exact ok_block T g2 h2
   have g := T.gate h
   rw [from_241]; apply does; unfold part_241; try unfold sure
@@ -397,7 +397,7 @@ theorem ok_241 (T : Told14 r p m c) {c1 : Cpu} (h : Inv c c1.mem) : Flows (Asked
   try unfold X
   walk [g]; ends T, h; leads h, rfl, trivial
 /-- the place for the answers becomes zeros, then the first question -/
-theorem ok_240 (T : Told14 r p m c) (N : Nat) : ∀ (c1 : Cpu) (x : Nat), c1.reg 11 = 2159017984 → c1.reg 8 = c.reg 8 → Inv c c1.mem → (c1.reg 3).toNat = x → c1.reg 2 = 2159031808 → 2159030272 ≤ x → x + 8 * (N + 1) = 2159031808 → Flows (Asked r p m d) d (behind 240) c1 := by
+theorem ok_240 (T : Told14 r p m c) (N : Nat) : ∀ (c1 : Cpu) (x : Nat), c1.reg 11 = 2159017984 → c1.reg 8 = c.reg 8 → Inv c c1.mem → (c1.reg 3).toNat = x → c1.reg 2 = 2159031808 → 2159030272 ≤ x → x + 8 * (N + 1) = 2159031808 → Flow (Asked r p m d) d (behind 240) c1 := by
   induction N with
   | zero =>
     intro c1 x g11 g8 h h3 h2 lo hi
@@ -413,7 +413,7 @@ theorem ok_240 (T : Told14 r p m c) (N : Nat) : ∀ (c1 : Cpu) (x : Nat), c1.reg
       rw [UInt64.toNat_add, UInt64.toNat_shiftLeft, a]; simp only [UInt64.reduceToNat, Nat.shiftLeft_eq, Nat.reduceMod, Nat.reducePow]; omega
     rw [from_240]; apply does; unfold part_240 Code.handle Code.real X
     rcases Classical.em (F.disks ≤ nat4 r 0) with lt | lt
-    · walk [h3, h2, ge, g11, g8, many, cm, lt]; exact ⟨fun _ _ => ⟨by decide +kernel, out_stop T h4⟩, by omega⟩
+    · walk [h3, h2, ge, g11, g8, many, cm, lt]; exact ⟨fun _ _ => ⟨by decide +kernel, out_stop T h4 lt⟩, by omega⟩
     have e8 := e8 (by omega)
     generalize hz : (2159083520 : UInt64) + c.reg 8 <<< 3 = z at e8
     walk [h3, h2, ge, g11, g8, nh, many, cm, lt, hz, e8, g]
@@ -426,7 +426,7 @@ theorem ok_240 (T : Told14 r p m c) (N : Nat) : ∀ (c1 : Cpu) (x : Nat), c1.reg
     · rw [from_240]; apply does; unfold part_240 Code.handle Code.real X
       walk [h3, h2, lt]; exact ⟨fun _ _ => ⟨by decide +kernel, .now ⟨rfl, g11, g8, h.word lo (by omega), p, h2⟩⟩, by omega⟩
     · rintro l c2 ⟨⟨y, rfl, rfl⟩, g, g', h', h3', h2'⟩; exact ih c2 (x + 8) g g' h' h3' h2' (by omega) (by omega)
-theorem flush_ok (h : Got r p m c) (H : Home c.mem) (k : nat4 r 12 = 14) : Flows (Asked r p m d) d (behind Code.flush) c := by
+theorem flush_ok (h : Got r p m c) (H : Home c.mem) (k : nat4 r 12 = 14) : Flow (Asked r p m d) d (behind Code.flush) c := by
   have ba : c.reg 11 = 2159017984 := h.base
   have T : Told14 r p m c := ⟨h.at', h.mem, H, k, h.a⟩
   refine .code (U := fun l c1 => (l = behind 240) ∧ (c1.reg 11 = 2159017984) ∧ (c1.reg 8 = c.reg 8) ∧ (Inv c c1.mem) ∧ ((c1.reg 3).toNat = 2159030272) ∧ (c1.reg 2 = 2159031808)) ?_ ?_
@@ -434,10 +434,10 @@ theorem flush_ok (h : Got r p m c) (H : Home c.mem) (k : nat4 r 12 = 14) : Flows
     exact .now ⟨rfl, ba, rfl, ⟨fun a ha => write_off _ _ _ _ (by rw [word_len]; omega), ld_same _ _ _⟩, rfl, rfl⟩
   · rintro l c1 ⟨rfl, g, g', h', h3, h2⟩; exact ok_240 T 191 c1 _ g g' h' h3 h2 (by decide) (by decide)
 /-- **record 14, from the head of the loop on**: it does what `Obey` says, or the machine stops -/
-theorem does_flush (h : At r p c) (H : Home c.mem) (k : nat4 r 12 = 14) : Flows (Asked r p c.mem d) d (behind Code.loop) c := by
+theorem does_flush (h : At r p c) (H : Home c.mem) (k : nat4 r 12 = 14) : Flow (Asked r p c.mem d) d (behind Code.loop) c := by
   have small : ∀ q ∈ Code.kinds, q.1 < 100 := by decide
-  refine .code (U := fun l c1 => ((l = behind Code.stop) ∧ (c1.mem = c.mem)) ∨ ((l = behind Code.flush) ∧ (Got r p c.mem c1))) (reads h (fun _ _ e => .now (.inl ⟨rfl, e⟩)) fun c1 lr g => picks 14 Code.flush (g.k.trans k) (by decide +kernel) _ small rfl fun z => .now (.inr ⟨rfl, ⟨g.at'.move fun _ _ => rfl, g.mem, g.own, g.a, g.b, g.n, g.k, g.next, g.base, g.here, g.keep⟩⟩)) ?_
-  intro l c1 u; rcases u with ⟨u, e⟩ | ⟨rfl, g⟩
-  · exact .now (.inl ⟨u, rfl, by rw [e]; exact H⟩)
+  refine .code (U := fun l c1 => ((l = behind Code.stop) ∧ (c1.mem = c.mem) ∧ (r.length < 16)) ∨ ((l = behind Code.flush) ∧ (Got r p c.mem c1))) (reads h (fun sh _ e => .now (.inl ⟨rfl, e, sh⟩)) fun c1 lr g => picks 14 Code.flush (g.k.trans k) (by decide +kernel) _ small rfl fun z => .now (.inr ⟨rfl, ⟨g.at'.move fun _ _ => rfl, g.mem, g.own, g.a, g.b, g.n, g.k, g.next, g.base, g.here, g.keep⟩⟩)) ?_
+  intro l c1 u; rcases u with ⟨u, e, sh⟩ | ⟨rfl, g⟩
+  · exact .now (.inl ⟨u, rfl, by rw [e]; exact H, .inl sh⟩)
   · exact flush_ok g (H.keep fun a ha => g.keep a (by rw [num_DEV] at ha; nums at ha ⊢; omega)) k
 end Sand

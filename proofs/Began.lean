@@ -134,7 +134,7 @@ structure Gives (c c' : Cpu) : Prop where
   look : ¬ Flushing c → ∀ (a n : Nat), c.reg 0 = B.copy → c.reg 1 = UInt64.ofNat a + B.add → c.reg 8 = UInt64.ofNat n → B.Fixed (c.reg 2) n → Shelf a n → c'.mem = Base.write c.mem a (B.rd (c.reg 2) n)
   /-- the same; what comes is not said -/
   peek : ∀ (x n : Nat), c.reg 0 = B.copy → c.reg 1 = UInt64.ofNat x + B.add → c.reg 8 = UInt64.ofNat n → Room x n → ∀ (a : Nat), (a < x ∨ x + n ≤ a) → c'.mem a = c.mem a
-  /-- SetWatchdogTimer; ClearScreen; Stall; SetMem and CopyMem to BOSS, of which a piece can be seen here (`Mem` in proofs/Disks.lean): it becomes 0, and the copy of ring.S lies before it; `note` of ring.S -/
+  /-- SetWatchdogTimer; ClearScreen; Stall; SetMem and CopyMem to BOSS, of which a piece can be seen here (`Mem` in proofs/Disks.lean): it becomes 0, and the copy of around.S lies before it; `note` of around.S -/
   dog : c.reg 0 = B.fn 256 → c.reg 1 = 0 → c.reg 2 = 0 → c.reg 8 = 0 → c.reg 9 = 0 → c'.mem = c.mem
   clear : c.reg 0 = B.w8 (B.text + 48) → c.reg 1 = B.text → c'.mem = c.mem
   zero : c.reg 0 = B.fn 360 → c.reg 1 = B.boss → c.reg 2 = 0x200000 → c.reg 8 = 0 → ∀ (a : Nat), (a < Code.W + Sys.BOS ∨ Code.W + Sys.BOS + 0x200000 ≤ a) → c'.mem a = c.mem a
@@ -151,7 +151,7 @@ structure Gives (c c' : Cpu) : Prop where
   open' : ∀ (i : Nat), i < B.devs → c.reg 0 = B.fn 152 → c.reg 1 = B.w8 (B.list + UInt64.ofNat (8 * i)) → c.reg 2 = UInt64.ofNat Code.BLOCKS + B.add → slice c.mem Code.BLOCKS 16 = BLOCK_GUID → c.reg 8 = UInt64.ofNat (Code.V + 160) + B.add →
     (∀ (a : Nat), (a < Code.V + 160 ∨ Code.V + 168 ≤ a) → c'.mem a = c.mem a) ∧ (c'.reg 0 = 0 → ld8 c'.mem (Code.V + 160) = B.block i)
   ask : ∀ (x : Nat), c.reg 0 = B.fn 152 → c.reg 8 = UInt64.ofNat x + B.add → Room x 8 → ∀ (a : Nat), (a < x ∨ x + 8 ≤ a) → c'.mem a = c.mem a
-/-- code, calls of the firmware, and `begin` of ring.S, which reads the clock and sets the switches of the processor -/
+/-- code, calls of the firmware, and `begin` of around.S, which reads the clock and sets the switches of the processor -/
 inductive Begins (T : List Ins → Cpu → Prop) : List Ins → Cpu → Prop
   | now {l c} : T l c → Begins T l c
   | code {U : List Ins → Cpu → Prop} {l c} : Leads U l c → (∀ (l : List Ins) (c : Cpu), U l c → Begins T l c) → Begins T l c
@@ -330,7 +330,7 @@ theorem b127 {c : Cpu} (h : Old m0 c.mem L5) (next : ∀ (c' : Cpu), Old m0 c'.m
   refine to_call (m0 := m0) 127 (by decide +kernel) L5 (fun c => c.reg 0 = B.boss + 8) (fun _ q => .note q) ?_ fun c2 c3 q o R => ?_
   · rw [open_121]; apply does; unfold first_121; walk [gt, bo]; exact .now ⟨rfl, rfl, rfl, rfl, h⟩
   · exact next c3 (by rw [R.note q]; exact o)
-/-- the clock is read: `begin` of ring.S -/
+/-- the clock is read: `begin` of around.S -/
 theorem to_clock {l : List Ins} {c : Cpu} (stop : ∀ (c : Cpu), Speaks c.mem → T (behind Code.stop) c) (n : Nat) (hp : isPlace n) (K : List (Nat × UInt64)) (L : Leads (fun l c2 => ((l = behind Code.stop) ∧ (Speaks c2.mem)) ∨ ((l = .jr 14 :: (.lab n :: behind n)) ∧ (c2.reg 14 = B.boss + 16) ∧ (c2.reg 15 = place n) ∧ (Old m0 c2.mem K))) l c)
     (next : ∀ (c' : Cpu), Old m0 c'.mem K → Begins T (behind n) c') : Begins T l c := by
   refine .code L ?_; rintro l c2 (⟨rfl, sp⟩ | ⟨rfl, g, g', o⟩)

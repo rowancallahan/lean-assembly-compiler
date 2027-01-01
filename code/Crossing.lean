@@ -2,9 +2,9 @@
 import Ring3
 import Rings
 /-! # Into ring 3 and back: record 9 says what the process has done
-`Obey` says of record 9 only what does not change. Here: the context of the process holds the registers that its code has made, and an interrupt does not disturb it. **`Crossed` is the assumption, and it is about ring.S**: Kraken has no words for what ring.S needs (iretq, xsave, xrstor, the control registers, lgdt, lidt, ltr, lldt, segment registers, popfq, fninit, verw, rdtsc, and the trap itself), so nothing of ring.S is proved on it. All else here is proved. -/
+`Obey` says of record 9 only what does not change. Here: the context of the process holds the registers that its code has made, and an interrupt does not disturb it. **`Crossed` is the assumption, and it is about around.S**: Kraken has no words for what around.S needs (iretq, xsave, xrstor, the control registers, lgdt, lidt, ltr, lldt, segment registers, popfq, fninit, verw, rdtsc, and the trap itself), so nothing of around.S is proved on it. All else here is proved. -/
 namespace Box.X64
-/-! ## The context, as ring.S writes it and reads it -/
+/-! ## The context, as around.S writes it and reads it -/
 /-- 0 to 15: the registers in Intel's order; 16 the next instruction, 17 the flags, 18 why it left ring 3 -/
 def reg (m : _root_.Sys.Mem) (a k : Nat) : UInt64 := UInt64.ofNat (_root_.Sys.n8 m (a + 832 + 8 * k))
 /-- wide register `i`: 16 bytes in the old part of what xsave writes, 16 behind it (Intel SDM 1, 13.4); the rest is 0: ring 3 has no AVX-512 (xcr0 is 7) -/
@@ -27,7 +27,7 @@ theorem cpuOf_congr {m m' : _root_.Sys.Mem} {a : Nat} (h : ∀ (i : Nat), i < 10
   exact ⟨by unfold cpuOf; simp only [f, g _ (by decide : 0 < 16), g _ (by decide : 1 < 16), g _ (by decide : 2 < 16), g _ (by decide : 3 < 16), g _ (by decide : 4 < 16), g _ (by decide : 5 < 16), g _ (by decide : 6 < 16), g _ (by decide : 7 < 16), g _ (by decide : 8 < 16), g _ (by decide : 9 < 16), g _ (by decide : 10 < 16), g _ (by decide : 11 < 16), g _ (by decide : 12 < 16), g _ (by decide : 13 < 16), g _ (by decide : 14 < 16), g _ (by decide : 15 < 16),
     z _ (by decide : 0 < 16), z _ (by decide : 1 < 16), z _ (by decide : 2 < 16), z _ (by decide : 3 < 16), z _ (by decide : 4 < 16), z _ (by decide : 5 < 16), z _ (by decide : 6 < 16), z _ (by decide : 7 < 16), z _ (by decide : 8 < 16), z _ (by decide : 9 < 16), z _ (by decide : 10 < 16), z _ (by decide : 11 < 16), z _ (by decide : 12 < 16), z _ (by decide : 13 < 16), z _ (by decide : 14 < 16), z _ (by decide : 15 < 16)], by unfold pcOf; rw [w 960 (by omega)]⟩
 /-! ## Record 9 -/
-/-- **what is assumed of ring.S and the processor, for one record 9 of process `j`**: a run in ring 3 from the machine `p` to `q`, of `n` whole steps, and then of any number of rounds of an instruction with `rep` (`part`): there an interrupt or a fault may leave it half done. It begins with the registers of the context; when it is over the context holds those of `q`; between, the memory changes as the run changes it. An `int 0x80` is no step of Kraken: the process stands at it, two bytes long, and the context says: behind it. If the number is 128, these two bytes stand there (`asks`): no device uses that number for an interrupt of its own, and there is no prefix in front (`66 CD 80` is an `int 0x80` of three bytes).
+/-- **what is assumed of around.S and the processor, for one record 9 of process `j`**: a run in ring 3 from the machine `p` to `q`, of `n` whole steps, and then of any number of rounds of an instruction with `rep` (`part`): there an interrupt or a fault may leave it half done. It begins with the registers of the context; when it is over the context holds those of `q`; between, the memory changes as the run changes it. An `int 0x80` is no step of Kraken: the process stands at it, two bytes long, and the context says: behind it. If the number is 128, these two bytes stand there (`asks`): no device uses that number for an interrupt of its own, and there is no prefix in front (`66 CD 80` is an `int 0x80` of three bytes).
 It speaks only of the instructions that Kraken knows: `fetch` gives one of them for each step. Not true if a process runs another one -/
 structure Crossed (j : Nat) (fetch : Fetch) (c : Nat → Choice) (n : Nat) (p q : Sys) (s t : _root_.Sys.State) : Prop where
   cpu : p.cpu = cpuOf s.mem (Sys.PRC j)
@@ -93,7 +93,7 @@ theorem does_ring9 [Sand.Progs] [F : Sand.Firm] [S : Sand.Scope] {fetch : Fetch}
       (∃ (f : Nat → Choice) (n : Nat) (p q : Sys), ∀ (x : List UInt8), Crossed j fetch f n p q ⟨Sand.view c.mem, d, x⟩ ⟨Sand.view c'.mem, d, x⟩) ∧
       (∀ (x : List UInt8), _root_.Sys.Obey 9 (Sys.PRC j) (Sys.TAB j) (Base.nat4 r 8) ⟨Sand.view c.mem, d, x⟩ ⟨Sand.view c'.mem, d', x⟩))) d (Sand.behind Sand.Code.loop) c := by
   have ow : Sand.Code.OWN = 33554432 := rfl
-  refine (Sand.does_ring (d := d) h H k (by rw [ha, ow]; unfold Sys.PRC; omega) (by rw [hb, ow]; unfold Sys.TAB; omega) ?_).mono ?_
+  refine (Sand.does_ring (d := d) h H k (by rw [ha, ow]; unfold Sys.PRC; omega) (by rw [hb, ow]; unfold Sys.TAB; omega) ?_).flows ?_
   · intro m9 q i hi; rw [ha, hb] at q; obtain ⟨f, n, p, q, w⟩ := means j hj _ _ q
     have w := w d []
     obtain ⟨r1, r2, r3, _⟩ := id R; obtain ⟨hs, hg⟩ := places_good hj r1 (_root_.Sys.n8_lt _ _) r2
@@ -103,8 +103,8 @@ theorem does_ring9 [Sand.Progs] [F : Sand.Firm] [S : Sand.Scope] {fetch : Fetch}
       all_goals first | (exfalso; revert e; decide) | skip
       exact o j hj rfl R _ (by unfold Sys.TAB Sys.PRC; omega) (by unfold Sys.TAB Sys.MEM; omega)
     rw [hb, same, r3 i hi, Sys.tb_eq]; exact Sand.tables_clean _ hs hg i hi
-  · rintro d' l c' (e | ⟨e, a, b, rfl, q⟩)
-    · exact .inl e
+  · rintro _ d' l c' (e | ⟨e, a, b, rfl, q⟩)
+    · exact .inl ⟨e.1, e.2.1, e.2.2.1⟩
     · rw [ha, hb] at q; obtain ⟨f, n, p, q, w⟩ := means j hj _ _ q
       exact .inr ⟨e, a, b, rfl, ⟨f, n, p, q, fun x => w d' x⟩, fun x => crossed_obeys hj (w d' x)⟩
 end Box.X64
