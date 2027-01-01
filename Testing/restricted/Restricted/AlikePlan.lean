@@ -1,5 +1,5 @@
 /- SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only -/
-/- The biggest lemma that `Alike` needs, STATED ONLY. Nothing here is proved. See ALIKE_PLAN.md. -/
+/- The biggest lemma that `Alike` needs. Proved in AlikeUser.lean (`userSame`). See ALIKE_PLAN.md. -/
 import Restricted.Reading
 open LeanRV64D LeanRV64D.Functions Sail
 

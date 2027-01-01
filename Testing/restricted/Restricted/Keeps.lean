@@ -61,13 +61,12 @@ theorem MemOk.write [Scope] (s : St) (r : Register) (v : RegisterType r)
 
 /- Two states a program confined to `[lo, hi)` cannot tell apart. -/
 
-/-- Everything is equal except memory outside the window. -/
+/-- Everything is equal except memory outside the window, and the model's cycle counter and printed
+debug text, which no instruction reads. -/
 structure Agree (lo hi : Nat) (s t : St) : Prop where
   regs : s.regs = t.regs
   choice : s.choiceState = t.choiceState
   tags : s.tags = t.tags
-  cycles : s.cycleCount = t.cycleCount
-  output : s.sailOutput = t.sailOutput
   mem : ∀ x, lo ≤ x → x < hi → s.mem[x]? = t.mem[x]?
 
 /-- Two runs end alike: the same value or the same model error, in states that agree. A trap is a
@@ -81,7 +80,7 @@ def Alike {α} (lo hi : Nat) :
 theorem Agree.insert {lo hi : Nat} {s t : St} (h : Agree lo hi s t) (r : Register)
     (v : RegisterType r) :
     Agree lo hi { s with regs := s.regs.insert r v } { t with regs := t.regs.insert r v } :=
-  ⟨congrArg (·.insert r v) h.regs, h.choice, h.tags, h.cycles, h.output, h.mem⟩
+  ⟨congrArg (·.insert r v) h.regs, h.choice, h.tags, h.mem⟩
 
 /-- Registers `execute` run in User mode may not write. -/
 def fixedRegs : List Register :=

@@ -13,7 +13,7 @@ theorem K_writeByte {s0 : St} (a : Nat) (v : BitVec 8)
     K s0 (PreSail.writeByte a v : SailM PUnit) := by
   refine ⟨fun s hs => ?_, fun _ s t _ ag => ?_⟩
   case refine_2 =>
-    refine ⟨rfl, ag.regs, ag.choice, ag.tags, ag.cycles, ag.output, fun x l u => ?_⟩
+    refine ⟨rfl, ag.regs, ag.choice, ag.tags, fun x l u => ?_⟩
     change (s.mem.insert a v)[x]? = (t.mem.insert a v)[x]?
     rw [Std.ExtHashMap.getElem?_insert, Std.ExtHashMap.getElem?_insert, ag.mem x l u]
   refine ⟨⟨hs.regs, hs.mstatus, fun x hx => ?_, fun d => hs.mem.2.1 d, hs.mem.2.2.1,
