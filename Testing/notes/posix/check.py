@@ -100,6 +100,32 @@ c("nl", "-h", "a", "-b", "a", i=b"\\\\:\\\\:\\\\:\nh\n\\\\:\\\\:\nb\n"); c("nl",
 c("join", "-a", "1", "-a", "2", "j1", "j2"); c("join", "-1", "2", "-2", "2", "j1", "j2"); c("join", "-a", "2", "-o", "0,1.2,2.2", "-e", "E", "j1", "j2")
 c("basename", "--", "a/b"); c("dirname", "--", "a/b"); c("echo", "--", "a")
 
+# found by suites.py (toybox's and busybox's tests), not seen by the cases above
+c("awk", "function f(a) { return a \"!\" } { print f($0) }", i=b"q\n")
+c("awk", "BEGIN { RS = \":\" } { print NR, $0 }", i=b"p:q")
+c("awk", "BEGIN { RS = \"\" } { print NR, NF }", i=b"k l\n\nm\n")
+c("awk", "{ getline next_one; print next_one, $0 }", i=b"u\nv\n")
+c("awk", "BEGIN { print ARGC, ARGV[1] }", "a")
+c("awk", "{ print; nextfile }", "a", "b")
+c("awk", "{ print sqrt($1) }", i=b"49\n")
+c("awk", "BEGIN { print int(1000 * atan2(1, 1)) }")
+c("awk", "BEGIN { srand(7); print srand(9) }")
+c("awk", "BEGIN { print \"only\" }", "nofile")
+c("awk", "BEGIN { printf \"%.2f\\n\", \"2.5\" }")
+c("sed", "N;P;D", i=b"1\n2\n3\n")
+c("sed", "$!n;p", i=b"1\n2\n3\n")
+c("sed", "-n", "l", i=b"t\tq\\\n")
+for t in ("a\\", "i\\", "c\\"): c("sed", "-e", t, "-e", "word", i=b"q\n")
+c("sed", "\\,x,s,,y,", i=b"axb\n")
+c("sed", "s x y ", i=b"axa\n")
+c("sed", "s9a9b9", i=b"banana\n")
+c("sed", "s+a\\++b+", i=b"a+aa\n")
+c("sed", "/o/s//0/g", i=b"foo\n")
+c("grep", "\\(ab\\)-\\1", i=b"ab-ab\nab-ba\n")
+c("uudecode", "-o", "-", i=b"begin 644 f\n#86)C\n`\nend\n")
+c("nl", "-b", "pz$", i=b"fizz\nbuzz\nfuse\n")
+c("nl", "-v", "-3", i=b"m\nn\n")
+
 # Most tools here read stdin only. The cases above that give such a tool one file are run a second way, with the file's
 # bytes on stdin, so that the options are tested and not only the missing file operand.
 STDIN_ONLY = "cksum cut dd expand fold head nl od sort strings tail uniq wc unexpand tsort tee iconv".split()
@@ -147,7 +173,7 @@ def by_the_text(tool, args, i, ours):
     if tool != "nl" or not i or "|>" in args:      # the model reads stdin: only cases that give it
         return False
     m = subprocess.run([sys.executable, MODEL, *args], input=i, capture_output=True, env=ENV, timeout=20)
-    return (m.returncode, m.stdout) == ours
+    return m.returncode == 0 and (m.returncode, m.stdout) == ours      # a refusal of both is no "by the text"
 
 assert os.path.isfile(os.path.join(out, "nanobox"))
 total, differ = 0, []
