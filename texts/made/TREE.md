@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: GPL-2.0-only -->
 # `made` without nano's lexer and parser
 
+**Done for `words` and `boxgates`** (section 4). The rest of this page is from before that and says why.
+
 **Idea.** Start the compiler at the program tree `p` of the text, not at the text.
 
 ## The tree is already proved to be the text's
@@ -18,7 +20,7 @@ Not for the whole result. The lower ones take `p`: `gen_HDM`, `host_ok`, `out_le
 | `run_cap`, `C_outcome_g` | `Nano/Main/CleanStop.lean` | 55 lines |
 
 In them `mC src` becomes `C.g41 c (serialize p)` and `gen src` becomes `C.e126 [] (serialize p)`. `LinearK p` is needed; today it comes from the ownership stage `o41`, but it is a check on the tree (`OwnSpec.progOk`) with the slot kinds given, which the kernel does in seconds. The kinds are found by a search outside.
-This is not done or tried. These are Apache-2.0 files: an adapted copy belongs in nano (a new commit to pin), not in this branch.
+Done: `FromTree.lean` (`Apache-2.0 OR GPL-2.0-only`, so it can move into nano). Nothing of nano is changed.
 
 ## 2. Measured in the kernel (seconds, peak GB; about 2.1 GB is Lean itself)
 | stage | words | boxgates | boxtables |
@@ -40,3 +42,22 @@ What it says less: not that `compileNanoX86` gives these bytes, but that the cod
 
 ## Choice
 Tree way: `boxgates` now fits, and no tree copy of lexer, parser or ownership stage; but ~200 lines in nano and a changed `made`. Lexer way: `made` stays, but lexer, `o41` and the generator all need tree copies before `boxgates` fits. I would take the tree way.
+
+## 4. The theorems
+
+    sandbox/build.sh OUT ../nano
+    texts/made/tree.sh OUT/tw sandbox/words.lean OUT/s/words.x86 ../nano ../membound
+    texts/made/tree.sh OUT/tg ../nano/Testing/programs/drivers/nano/boxgates.lean OUT/s/boxgates.x86 ../nano ../membound
+    RUN=tree.sh texts/made/faults.sh OUT/tf sandbox/words.lean OUT/s/words.x86 ../nano ../membound
+
+* `Made.made : MadeTree src program`, with `src` the bytes of the text and the code in `program` the bytes of `NAME.x86` (both compared with the files by the kernel).
+* `Made.outcome`: every correctly started run of these bytes on Kraken's model stops with status -1 if the work memory is too small, and else ends with `Txt.m input` (the text as Lean reads it) if that fits the output block, or stops with status -2 at a list limit.
+* Axioms: `propext`, `Classical.choice`, `Quot.sound`.
+
+| | time | peak memory |
+|---|--:|--:|
+| `words` | 30 s | 2.9 GB |
+| `boxgates` | 144 s | 10.3 GB |
+
+## What it says less than `made` did
+**Not** that `compileNanoX86` gives these bytes. Only: they are nano's generator and translator on the tree that nano's reference reader gives for the text. What the bytes do is proved (`C_outcome_tree`); that the compiler as a program would write them is not.

@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: GPL-2.0-only -->
 # `Programs.made`, proved for `words`
 
+**The way that goes further starts at the program tree: `TREE.md`** (`words`, `boxgates`; it says less).
+
 `made` (`code/Calls86.lean`) says that nano's compiler for x86-64, the Lean function, gives the program that is in the image. `sandbox/made.sh` only runs it.
 
     sandbox/build.sh OUT ../nano                 # writes OUT/s/words.x86 (needs the mingw compiler for its last step only)
