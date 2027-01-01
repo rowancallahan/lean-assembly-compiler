@@ -29,4 +29,4 @@ At `$ ` type `r:2 count main.c`: `main.c: 8 lines`.
 | does not work | writing files into the volume; time; threads, processes, signals; typing into a running program; quotes, `<` and `\|` on the command line; more than 1 MiB of program, 16 MiB from `malloc`, 200 typed letters, 10 seconds |
 
 ## Files
-`musl.patch` (MIT, as musl): a request is a call of `lb_answer` instead of `syscall`; the thread pointer is a variable. `table.c`, `table.h`: the answers to Linux's calls, shared with the adapter for unchanged programs (`keep_round1_linuxmap`), which supplies its own `lb_host_*`; `box.c`: those for the sandbox; `start.c`, `libc.ld`: from the first instruction to musl's start.
+musl 1.2.6 with Alpine's patches (aports `ee525bf`), then `musl.patch` (MIT, as musl): a request is a call of `lb_answer` instead of `syscall`; the thread pointer is a variable. `table.c`, `table.h`: the answers to Linux's calls, shared with the adapter for unchanged programs (`keep_round1_linuxmap`), which supplies its own `lb_host_*`; `box.c`: those for the sandbox; `start.c`, `libc.ld`: from the first instruction to musl's start.
