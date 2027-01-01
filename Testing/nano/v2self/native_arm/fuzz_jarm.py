@@ -50,8 +50,8 @@ def case(i, text, ins, want=None):
         if r1 != r3: return ('run_ja', i, text, x)
         stopped = RC.ga_stopped(r1, r2); ga += stopped
         if r1 != r2 and not stopped: return ('run_ga', i, text, x)
-        if not isinstance(r1[0], int): return ('hang_or_crash_both', i, text, x)
-        if want is not None and r1 != (0 if want(x) else 1, want(x)): return ('model', i, text, x)
+        if isinstance(r1[0], tuple): return ('hang_or_crash_both', i, text, x)
+        if want is not None and r1 != (0, want(x)): return ('model', i, text, x)
     shutil.rmtree(d)
     return ('ga_stopped' if ga else 'ok', i, len(ja) // 4, len(a64) // 4)
 
