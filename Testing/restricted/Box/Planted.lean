@@ -18,10 +18,10 @@ def setup : Setup := ⟨[⟨7, 1⟩], [⟨9, 1⟩], 100, 0x80400000, 4096⟩
 def asks (c : Call) : Adapter (Call × UInt64) UInt64 :=
   ⟨fun _ _ r m => (.call, r, m), (·.1), fun r x => (r.1, x)⟩
 
-theorem asks_good (c : Call) : (asks c).Good := fun _ _ _ _ _ => rfl
+theorem asks_good (c : Call) : (asks c).Good := ⟨fun _ _ _ _ _ => rfl, fun _ _ _ _ => rfl⟩
 
 def start (c : Call) : World (Call × UInt64) :=
-  ⟨(c, 99), List.replicate 4096 0, fun n => List.replicate 512 n.toUInt8, [], false⟩
+  ⟨(c, 99), List.replicate 4096 0, fun n => Vector.replicate 512 n.toUInt8, [], false⟩
 
 /-- WITNESS: it asks for an allowed block, and gets it: the answer is 0 and the bytes are there. -/
 theorem gets_its_block :
@@ -44,7 +44,7 @@ theorem planted_rights_ignored : ¬ Promise noRights := by
   have h := p.changes_nothing (asks ⟨0x10001, 8, 0x80400000, 0⟩) honest honest_good setup
     (fun _ => (0 : UInt64)) (start ⟨0x10001, 8, 0x80400000, 0⟩) 1 8
     (by simp [may, setup])
-  exact absurd (congrArg (·.head?) h) (by decide +kernel)
+  exact absurd (congrArg (·.toList.head?) h) (by decide +kernel)
 
 /-- WRONG decision: one block too many (`≤` for `<`). -/
 def allowedOff : List Range → UInt64 → Bool
@@ -60,7 +60,7 @@ theorem planted_off_by_one : ¬ Promise offByOne := by
   have h := p.changes_nothing (asks ⟨0x10001, 10, 0x80400000, 0⟩) honest honest_good setup
     (fun _ => (0 : UInt64)) (start ⟨0x10001, 10, 0x80400000, 0⟩) 1 10
     (by simp [may, setup])
-  exact absurd (congrArg (·.head?) h) (by decide +kernel)
+  exact absurd (congrArg (·.toList.head?) h) (by decide +kernel)
 
 /-- WRONG adapter: it hands the program one value of the system. -/
 def leaks : Adapter (Call × UInt64) UInt64 :=
@@ -68,7 +68,7 @@ def leaks : Adapter (Call × UInt64) UInt64 :=
 
 theorem planted_leak_not_good : ¬ leaks.Good := by
   intro g
-  have h := g 0 1 0 (⟨0, 0, 0, 0⟩, 0) []
+  have h := g.alike 0 1 0 (⟨0, 0, 0, 0⟩, 0) []
   exact absurd (congrArg (·.2.1.2) h) (by decide)
 
 /-- ... and without that assumption the promise would be false. -/
@@ -85,21 +85,38 @@ def spills : Driver :=
 
 theorem planted_spill_not_good : ¬ spills.Good := by
   intro g
-  have h := g.write_only 0 (fun _ => []) 9 [1] 10 (by decide)
-  exact absurd h (by decide)
+  have h := g.write_only 0 (fun _ => Vector.replicate 512 0) 9 (Vector.replicate 512 1) 10 (by decide)
+  exact absurd (congrArg (·.toList.head?) h) (by decide +kernel)
 
 /-- ... and with it the disk changes outside the rights. -/
 theorem planted_spill_changes :
     let c : Call := ⟨0x10001, 9, 0x80400000, 0⟩
     (play (asks c) spills decideCall setup (fun _ => 0) (start c) 1).disk 10 ≠ (start c).disk 10 := by
   intro c h
-  exact absurd (congrArg (·.head?) h) (by decide +kernel)
+  exact absurd (congrArg (·.toList.head?) h) (by decide +kernel)
+
+/-- WRONG decision: prints from any place (a program could see the system's memory). -/
+def leaky : Decide := fun _ c => .print c.a0 c.a1
+
+theorem planted_print_outside : ¬ Promise leaky := by
+  intro p
+  have h := p.stays_inside setup ⟨0, 5000, 1, 0⟩
+  exact absurd (UInt64.le_iff_toNat_le.1 h.2) (by decide)
+
+/-- WRONG decision: an allowed block, to any place (it would overwrite the system's memory). -/
+def wildRead : Decide := fun _ c => .read 7 c.a1
+
+theorem planted_read_outside : ¬ Promise wildRead := by
+  intro p
+  have h := p.stays_inside setup ⟨0x10000, 7, 4000, 0⟩
+  exact absurd (UInt64.le_iff_toNat_le.1 h.2) (by decide)
 
 /-- WRONG decision: everything is refused. It keeps the promise; it does not serve. -/
 def refuseAll : Decide := fun _ _ => .answer (errno 13)
 
 theorem planted_refuses_all_promises : Promise refuseAll :=
-  promise_of _ fun _ _ => ⟨fun _ _ h => by simp [refuseAll] at h, fun _ _ h => by simp [refuseAll] at h⟩
+  promise_of _ (fun _ _ => ⟨fun _ _ h => by simp [refuseAll] at h, fun _ _ h => by simp [refuseAll] at h⟩)
+    (fun _ _ => trivial)
 
 theorem planted_refuses_all_serves_not : ¬ Serves refuseAll := by
   intro p

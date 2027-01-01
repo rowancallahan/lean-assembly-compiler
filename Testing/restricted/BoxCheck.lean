@@ -17,3 +17,6 @@ open Box
 #print axioms planted_refuses_all_promises
 #print axioms planted_refuses_all_serves_not
 #print axioms program_decides
+#print axioms planted_print_outside
+#print axioms planted_read_outside
+#print axioms decide_inside

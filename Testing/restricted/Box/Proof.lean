@@ -49,8 +49,39 @@ theorem only_allowed (u : Setup) (c : Call) :
 /-- A decision that only ever reads and writes allowed blocks keeps the promise. -/
 theorem promise_of (dec : Decide)
     (ok : ∀ u c, (∀ b o, dec u c = .write b o → may u.write b) ∧
-      (∀ b o, dec u c = .read b o → may u.read b)) : Promise dec := by
-  constructor
+      (∀ b o, dec u c = .read b o → may u.read b))
+    (inw : ∀ u c, InWindow u (dec u c)) : Promise dec := by
+  refine ⟨inw, ?_, ?_, ?_⟩
+  · intro R S a v good u sys w n len
+    induction n with
+    | zero => exact len
+    | succ n ih =>
+      rw [play]
+      generalize play a v dec u sys w n = x at ih ⊢
+      split
+      · exact ih
+      have sz := good.sized (sys n) n x.regs x.memory
+      split
+      · rename_i r m e
+        rw [e] at sz
+        have hm : m.length = u.length.toNat := sz.trans ih
+        cases act : dec u (a.call r) with
+        | read bl o =>
+          have w_ := inw u (a.call r)
+          rw [act] at w_
+          obtain ⟨h1, h2⟩ := w_
+          have o_ : o.toNat + 512 ≤ u.length.toNat := by
+            rw [UInt64.le_iff_toNat_le, UInt64.toNat_sub_of_le _ _ h1] at h2
+            rw [UInt64.le_iff_toNat_le] at h1
+            simp only [UInt64.reduceToNat] at h1 h2; omega
+          simp only [perform]
+          split
+          · simp [store, hm]; omega
+          · exact hm
+        | _ => exact hm
+      · rename_i e
+        rw [e] at sz
+        exact sz.trans ih
   · intro R S a v good u sys w n b no
     induction n with
     | zero => rfl
@@ -80,7 +111,7 @@ theorem promise_of (dec : Decide)
         generalize play a v dec u sys w n = x at ih ⊢
         generalize play a v dec u sys' { w with disk := d } n = y at ih ⊢
         obtain ⟨hr, hm, ho, hs, hd⟩ := ih
-        rw [hr, hm, hs, own (sys' n) (sys n)]
+        rw [hr, hm, hs, own.alike (sys' n) (sys n)]
         split
         · exact ⟨hr, hm, ho, hs, hd⟩
         split
@@ -110,7 +141,44 @@ theorem promise_of (dec : Decide)
         · exact ⟨rfl, rfl, ho, rfl, hd⟩
     exact ⟨key.1, key.2.1, key.2.2.1, key.2.2.2.1⟩
 
-theorem box_promise : Promise decideCall := promise_of _ only_allowed
+theorem within_of (u : Setup) (a n : UInt64) (h : inside u a n = true) : Within u (a - u.start) n := by
+  unfold inside at h
+  split at h
+  · rename_i c; exact ⟨c.2.1, c.2.2⟩
+  · cases h
+
+theorem block_inside (u : Setup) (c : Call) (rights : List Range) (act : UInt64 → UInt64 → Act)
+    (h : ∀ b o, Within u o 512 → InWindow u (act b o)) : InWindow u (block u c rights act) := by
+  unfold block
+  split
+  · trivial
+  split
+  · trivial
+  split
+  · trivial
+  rename_i i
+  exact h _ _ (within_of u _ _ (by simpa using i))
+
+theorem decide_inside (u : Setup) (c : Call) : InWindow u (decideCall u c) := by
+  unfold decideCall
+  split
+  · trivial
+  split
+  · split
+    · trivial
+    split
+    · trivial
+    split
+    · trivial
+    rename_i i
+    exact within_of u _ _ (by simpa using i)
+  split
+  · exact block_inside _ _ _ _ (fun _ _ h => h)
+  split
+  · exact block_inside _ _ _ _ (fun _ _ h => h)
+  trivial
+
+theorem box_promise : Promise decideCall := promise_of _ only_allowed decide_inside
 
 theorem allowed_of_may (l : List Range) (b : UInt64) (h : may l b) : allowed l b = true := by
   induction l with

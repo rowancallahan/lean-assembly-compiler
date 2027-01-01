@@ -59,11 +59,11 @@ structure IoDoes (I : Image) (v : Driver) (x y : Mc) : Prop where
     SameOutside x.s y.s [(I.queue.toNat, I.queueEnd.toNat),
       (I.blockbuf.toNat, I.blockbuf.toNat + 512)] ∧
     match v.read (x.round - 1) x.disk (reg x.s 11).toNat.toUInt64 with
-    | some b => reg y.s 10 = 0 ∧ b.length = 512 ∧ Holds y.s I.blockbuf.toNat b
+    | some b => reg y.s 10 = 0 ∧ Holds y.s I.blockbuf.toNat b.toList
     | none => reg y.s 10 ≠ 0
   write : reg x.s 10 ≠ 0 →
     SameOutside x.s y.s [(I.queue.toNat, I.queueEnd.toNat)] ∧
-    ∀ b : Block, b.length = 512 → Holds x.s I.blockbuf.toNat b →
+    ∀ b : Block, Holds x.s I.blockbuf.toNat b.toList →
       let r := v.write (x.round - 1) x.disk (reg x.s 11).toNat.toUInt64 b
       y.disk = r.1 ∧ (reg y.s 10 = 0 ↔ r.2 = true)
   rest : y.out = x.out ∧ y.round = x.round
