@@ -3,13 +3,13 @@
 **Answer: build numbers first (`Nat` with `+ - * /`, then `Int`), then byte arrays, arrays of numbers and `for`.** After these five, 100 of the 200 functions on lean-svg's main path fit (today 10), and nearly all of the drawing: curves, filling, pixels, PNG.
 The other half reads the file and its styles. It needs nearly everything else too. For a viewer that is the part to write anew, small, by hand.
 
-Recount of TARGETS.md (branch keep_round1_targets) with the compiler of 197694670, lean-svg df8e6638b: the same 1,479 definitions, and all its numbers come out again. `Testing/targets_svg/run.sh` does everything here in about 6 minutes.
+Recount of TARGETS.md (branch keep_round1_targets) with the compiler of 197694670, lean-svg df8e6638b: the same 1,479 definitions, and the same feature counts and order for lean-svg. `Testing/targets_svg/run.sh` does everything here in about 6 minutes.
 
 ## Today
-**122 of 1,479 definitions compile unchanged (tried; December: 0): 103 constants and 19 small functions**, such as `isDigit`. None of them uses `Option` or a type with fields: these two came with `UInt8` and `Nat` constants. Where lean-svg has an `Option`, something else is missing as well.
+**122 of 1,479 definitions compile unchanged (tried; December: 0): 103 constants and 19 small functions**, such as `isDigit`. They fit because of `Nat` constants, comparisons and `UInt8`; none of them uses `Option` or a type with fields. Where lean-svg has an `Option`, something else is missing as well.
 
 ## The main path
-What runs when lean-svg draws eight plain pictures (filled paths, rectangles, circles, transforms; no text, lines or gradients): 200 functions, measured, with 74 constants. All are listed in `Testing/targets_svg/svg_path.txt`.
+What runs when lean-svg draws eight plain pictures (filled paths, rectangles, circles, transforms; no text, lines or gradients): 200 functions (those that ran, and the inline ones inside them) and 74 constants. All are listed in `Testing/targets_svg/svg_path.txt`.
 
 | part | functions | the first thing that stops them, in reading order | fit after the five |
 |---|--:|---|--:|
