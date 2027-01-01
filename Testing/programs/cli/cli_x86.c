@@ -49,7 +49,7 @@ static int die(const char *what, const char *why) { say(what, why); return faile
 // tools that read stdin only, and get file operands here: the files are their stdin, one after the other. opts: getopt's letters; how: 0 the files are one stream, 1 each ends with a newline, 2 one run of the tool for each file; most: how many files
 static const struct take { const char *name, *opts; int how, most; } takes[] = {
     {"asa", "", 1, 255}, {"cut", "b:c:d:f:s", 1, 255}, {"expand", "t:", 0, 255}, {"fold", "bsw:", 2, 255}, {"iconv", "f:t:", 0, 255},
-    {"nl", "b:w:s:v:i:", 1, 255}, {"od", "A:t:bcv", 0, 255}, {"sort", "ru", 1, 255}, {"strings", "an:t:", 1, 255}, {"tail", "n:c:rf", 0, 1}, {"tsort", "", 0, 1},
+    {"nl", "b:w:s:v:i:", 1, 255}, {"od", "A:t:bcv", 0, 255}, {"sort", "rubdfinmcC", 1, 255}, {"strings", "an:t:", 1, 255}, {"tail", "n:c:rf", 0, 1}, {"tsort", "", 0, 1},
     {"unexpand", "at:", 0, 255}, {"uniq", "cdu", 0, 1}, {"uudecode", "", 0, 1}, {"uuencode", "m", 0, 1}};
 // how many of the last arguments are files; -1 for a wrong option: the program sees it too
 static int after(int argc, char **argv, const char *rest, char *seen) {
@@ -78,12 +78,13 @@ int main(int argc, char **argv) {
     int joined = 0; const struct take *t = 0;
     for (int i = 0; i < (int)(sizeof takes / sizeof *takes); i++) if (!strcmp(tool, takes[i].name)) t = takes + i;
     if (t) {
-        char order[40] = "+"; int c, bad = 0, follow = 0; strcat(order, t->opts), opterr = 0, optind = 1;
-        while ((c = getopt(ac, av, order)) != -1) bad |= c == '?', follow |= c == 'f';
+        char order[40] = "+"; int c, bad = 0, follow = 0, checks = 0; strcat(order, t->opts), opterr = 0, optind = 1;
+        while ((c = getopt(ac, av, order)) != -1) bad |= c == '?', follow |= c == 'f', checks |= c == 'c' || c == 'C';
         int ops = ac - optind, keep = !strcmp(tool, "uuencode");   // uuencode [FILE] NAME: the last one is no file
         joined = bad ? 0 : ops - keep;
         struct stat s;   // `tail -f`: on a pipe there is nothing to wait for; anything else would grow, and we cannot wait
         if (follow && !strcmp(tool, "tail") && !bad && (joined || fstat(0, &s) || !S_ISFIFO(s.st_mode))) return die("-f", "cannot wait for more input");
+        if (checks && !strcmp(tool, "sort") && !bad && joined > 1) return die(av[optind + 1], "-c takes one file");
         if (joined > t->most) return die(av[optind + t->most], "one file operand too many");
         if (joined < 0) joined = 0;
         for (int i = 0; i < joined; i++) names[i] = av[optind + i];
