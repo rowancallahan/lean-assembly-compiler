@@ -133,7 +133,7 @@ structure Promises (comp : Nat → CompiledA) (N : Nat → Real → Real → Pro
   /-- TYPED: until the prompt is back only blocks change that were typed as `w:` -/
   typed : ∀ (d : Disks) (n : Nat) (p : Nat → Real), Run N s d n p → ∀ (m : Nat) (b t : Sys.State) (k : Sandbox.Rights) (name : List UInt8) (ws : List (List UInt8)), m ≤ n → Typed p m b t k name ws →
     Until (n - m) (fun i => p (m + i)) (fun r => Within b.disk k t.disk r.disks) (fun r => (Ended b r) ∧ (Within b.disk k t.disk r.disks))
-  /-- BLIND: two machines that differ only in blocks that were not typed, neither as `r:` nor as `w:`, are in the same state at each step until the prompt is back: a program learns nothing of those blocks -/
+  /-- BLIND: two machines that differ only in blocks that were not typed as `r:` (and not in blocks 0 and 1 and partition 1) are in the same state at each step until the prompt is back: a program learns nothing of those blocks -/
   blind : ∀ (d : Disks) (n : Nat) (p : Nat → Real), Run N s d n p → ∀ (m : Nat) (b t : Sys.State) (k : Sandbox.Rights) (name : List UInt8) (ws : List (List UInt8)), m ≤ n → Typed p m b t k name ws →
     ∀ (q : Nat → Real), Alike (Sys.shared t k) (n8 t.mem (CEL + 72)) (p m) (q m) → (∀ (i : Nat), m ≤ i → i < n → N i (q i) (q (i + 1))) →
     ∃ (e : Nat), (m ≤ e) ∧ ((e = n) ∨ ((e ≤ n) ∧ (Ended b (p e)))) ∧ (∀ (i : Nat), m ≤ i → i ≤ e → Alike (Sys.shared t k) (n8 t.mem (CEL + 72)) (p i) (q i))

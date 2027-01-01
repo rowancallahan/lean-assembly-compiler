@@ -6,7 +6,7 @@ A command is a line such as `r:100-199 w:200-299 program`. Whatever bytes the pr
 
 1. **Never.** No block of any disk changes that the limits on our disk do not allow, whoever asks. And our own code never does anything that is not foreseen. *Proved.*
 2. **Typed.** From Enter until the prompt is back, only blocks change that were typed as `w:`. *Proved.*
-3. **Blind.** A program learns nothing of a block that was not typed: if only such blocks were different, each step would be the same. Of the first partition, where the programs lie, it may learn. *Proved.*
+3. **Blind.** A program learns nothing of a block that was not typed as `r:`: if only such blocks were different, each step would be the same. Left out: blocks 0 and 1 and the first partition, where the programs lie. *Proved.*
 4. **Serves.** Each time a program comes back to us, it gets what it should. ***Not proved yet; the statement is there.***
    * read, allowed: the 512 bytes of the block are in its memory, and the answer is 0;
    * write, allowed: the block holds its bytes, no other block has changed, the answer is 0;
