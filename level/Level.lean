@@ -2,7 +2,7 @@
 /-! # The step into ring 3 and back, as the processor does it
 Only what is needed: `iretq` in ring 0, and what the processor does by itself at a trap. 64-bit mode, one processor. Written from Intel's manual, by the numbers of its editions since 2023; the place stands at each rule, so that it can be checked by hand. No other file is needed to read this one.
 Three answers: it goes on in a new state; a fault; or `unsaid`: a case that this file leaves out, because our tables never lead there. What we prove must show that `unsaid` does not come.
-Compared with QEMU: level/run.py. Compared with sail-x86 by reading: README.md. -/
+Compared with QEMU: level/run.py. Compared with sail-x86 by proofs: sail/README.md. -/
 set_option autoImplicit false
 namespace Level
 /-! ## Memory -/
@@ -158,7 +158,7 @@ def loadSeg (w : Which) (x : Nat) (s : State U) : Answer U :=
 /-- **`hlt`** in ring 0 (volume 2A, HLT): it waits. If something comes and returns, it goes on behind it -/
 def halt (s : State U) : State U := { s with at' := { s.at' with rip := s.at'.rip + 1 } }
 /-! ## Once, at the start: what each register must be given (3A, 2.5, 2.2.1, 5.1; volume 2B, MOV; 2D, WRMSR). All in ring 0 and 64-bit mode
-Each rule says which values are a fault, and says nothing (`.unsaid`) of a value whose meaning depends on the processor. -/
+After `mov` to cr0, cr3, cr4 and dr7 six flags may be anything (CF PF AF ZF SF OF; 2B, MOV). Here they stay as they were: so nothing behind such a `mov` may look at them, and our code does not. Each rule says which values are a fault, and says nothing (`.unsaid`) of a value whose meaning depends on the processor. -/
 /-- `cli` (volume 2A) -/
 def cli (s : State U) : State U := { s with at' := { s.at' with flags := s.at'.flags &&& 0x3FFDFF } }
 /-- `lgdt`, `lidt`: at the address `a` lie 2 bytes, the number of the last byte of the table, and 8 bytes, its address -/
@@ -202,7 +202,7 @@ def loadTask (x : Nat) (s : State U) : Answer U :=
   else if bits 40 5 d ≠ 9 then .fault 13 (about sel)
   else if !present d then (if bits 40 5 e ≠ 0 then .unsaid else .fault 11 (about sel))
   else if bits 40 5 e ≠ 0 then .fault 13 (about sel)
-  else if bit 55 d ∨ !canonical (baseOf d + bits 0 32 e * 2 ^ 32) then .unsaid
+  else if bit 55 d ∨ !canonical (baseOf d + bits 0 32 e * 2 ^ 32) ∨ !s.writable a 8 then .unsaid
   else .goes { s.write a (bytes (d + 2 ^ 41)) with rights := { s.rights with tss := baseOf d + bits 0 32 e * 2 ^ 32, tssLast := bits 0 16 d + bits 48 4 d * 2 ^ 16 } }
 /-- `lldt`: only "there is none" -/
 def loadLocal (x : Nat) (s : State U) : Answer U := if x % 65536 / 4 = 0 then .goes { s with rights := { s.rights with ldt := 0 } } else .unsaid

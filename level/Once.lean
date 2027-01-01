@@ -83,6 +83,8 @@ theorem Sit.special (S : Sit base m r o sp f z t) (E : Sees W base m r.cr3) {l :
   · obtain ⟨g1, g2⟩ := (E.code.next line).there i hi; obtain ⟨q, q1, q2, _, q4⟩ := E.ident.here _ g1; rw [S.rip, S.mem, S.rights]; exact ⟨q, q1, q4, by rw [q2]; exact g2⟩
   · subst hu; exact ⟨rfl, rfl, by show t.at'.rip + _ = _; rw [S.rip, Nat.add_assoc], S.rsp, S.regs, S.zmms, S.ring, S.off, S.nt⟩
 /-! ## What the bytes at an address are, if it leads to itself -/
+theorem ident_pen (I : Ident (translate t.mem t.rights.cr3) W) {a n : Nat} (h : ∀ (i : Nat), i < n → W (a + i) = true) : t.writable a n = true := by
+  unfold State.writable; refine List.all_eq_true.2 fun i hi => ?_; obtain ⟨p, p1, _, p3, _⟩ := I.here _ (h i (List.mem_range.1 hi)); rw [p1]; simpa using p3
 theorem ident_there (I : Ident (translate t.mem t.rights.cr3) W) {a n : Nat} (h : ∀ (i : Nat), i < n → W (a + i) = true) : t.there a n = true := by
   unfold State.there; refine List.all_eq_true.2 fun i hi => ?_; obtain ⟨p, p1, _⟩ := I.here _ (h i (List.mem_range.1 hi)); rw [p1]; rfl
 theorem ident_read (I : Ident (translate t.mem t.rights.cr3) W) {a : Nat} (h : ∀ (i : Nat), i < 8 → W (a + i) = true) : t.read a = word t.mem a := by
@@ -130,7 +132,7 @@ theorem act_task {a T : Nat} (I : Ident (translate t.mem t.rights.cr3) W) (h : �
   have b5 : bits 0 16 (0x890000000067 + T % 16777216 * 65536 + T / 16777216 % 256 * 72057594037927936) + bits 48 4 (0x890000000067 + T % 16777216 * 65536 + T / 16777216 % 256 * 72057594037927936) * 2 ^ 16 = 103 := by unfold bits; omega
   have b6 : canonical T = true := by unfold canonical; rw [decide_eq_true_eq]; omega
   show (loadTask _ t).state.map _ = _; rw [ax, show (0x28 : UInt64).toNat = 0x28 by decide]; unfold loadTask; dsimp only
-  rw [show 0x28 % 65536 / 8 * 8 = 40 by decide, g.1, g.2, ident_read I (fun i hi => h i (by omega)), ident_read I (fun i hi => by rw [Nat.add_assoc]; exact h _ (by omega)), d, e, b, b1, b2, b3, b4, b5, b6, ident_there I h, if_neg (by decide), if_neg (by decide)]; rfl
+  rw [show 0x28 % 65536 / 8 * 8 = 40 by decide, g.1, g.2, ident_read I (fun i hi => h i (by omega)), ident_read I (fun i hi => by rw [Nat.add_assoc]; exact h _ (by omega)), d, e, b, b1, b2, b3, b4, b5, b6, ident_there I h, ident_pen I (n := 8) (fun i hi => h i (by omega)), if_neg (by decide), if_neg (by decide)]; rfl
 /-! ## The whole -/
 theorem back4000 : x86Imm32 (.ofNat (4294967296 - 0x4000)) (.ofNat ((4294967296 - 0x4000) / 256)) (.ofNat ((4294967296 - 0x4000) / 65536)) (.ofNat ((4294967296 - 0x4000) / 16777216)) = -0x4000 := by decide +kernel
 /-- where things lie: our 0x1200 bytes, the 224 of the stack, the three tables and the 26 bytes at `x` are apart from each other, the page tables from the page of ring 0 -/
