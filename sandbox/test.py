@@ -61,6 +61,7 @@ def play(p, image, say):      # a list of requests -> its status; `say` collects
             if ax == 0: r = [(w[6 + 2 * j], w[7 + 2 * j]) for j in range(nr)]; s = [(w[22 + 2 * j], w[23 + 2 * j]) for j in range(nw)]; ax = 0 if part(r, p.read) and part(s, p.write) else -13
             if ax == 0: dx = play(Proc(p.get(ca, cn), p.get(ia, n), r, s, p.depth + 1, p.get(a + 32, 272)), image, say)
         elif k == 8 and a == 5: ax = 0 if p.write else -13      # flush
+        elif k == 8 and a == 6: ax = -13      # wait for a key: nobody here has `keys:` (keys_test.py has it)
         else: ax = -38      # 8: no such request; only those are in the lists
         say.append(f"{k:016x} {ax & 2 ** 64 - 1:016x} {dx:016x}")
     raise AssertionError("a list without an end")
