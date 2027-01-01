@@ -5,6 +5,13 @@
 #include <stdlib.h>
 #include <unistd.h>
 #define COMPILER_BYTES 500000   /* a code file longer than this is a compiler, or one of the two translators' inputs; a compiled program is far smaller */
+/* a compiler's only way to say no is success with an empty output (-12, -34 and -105 are errors of the run).  Then a runner prints this line, NO status line, and exits with 4: a script
+   that looks for a status cannot take a refusal for an answer */
+static int refused(long code_len, long status, long out_len) {
+    if (code_len <= COMPILER_BYTES || status != 0 || out_len != 0) return 0;
+    fprintf(stderr, "nano: program refused\n");
+    return 1;
+}
 static void accepted(long code_len, const unsigned char *in, long in_len, long out_len) {
     const char *dir = getenv("NANO_ACCEPTED");
     if (!dir || code_len <= COMPILER_BYTES || out_len <= 0) return;

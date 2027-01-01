@@ -2,7 +2,7 @@
 """test.py DIR: the compiler with routines written by hand (Nano/Main/ByHand.lean, Testing/notes/MEMORY_INTERFACE.md).  DIR has B2.bin.
 1. with the empty table the bytes are B2.bin's;  2. with routines the values are those without them, and those of this file, on x86-64 (native), ARM (qemu) and RISC-V (nanorun);
    the x86-64 code: nano's translator `C.e125` on the RISC-V bytes, as `codeWith C.e125` does it (Testing/x86/X86K/XByHand.lean); for the empty table it is the code of nano's x86-64 compiler;
-3. a list grows alike in both, to 4 million numbers, and both stop with -1 when the memory is full;  4. 100,000 rounds of a routine that takes and gives back a block;  5. every refusal, with its reason;
+3. a list grows alike in both, to 4 million numbers, and both stop with -12 when the memory is full;  4. 100,000 rounds of a routine that takes and gives back a block;  5. every refusal, with its reason;
 6. the parser's run that Nano/Tests/ByHand/Applies assumes."""
 import os, platform, random, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
@@ -16,7 +16,7 @@ assert platform.machine() == 'x86_64', 'the x86-64 code runs natively here'
 sh('gcc', '-O2', R + '/Testing/nano/v2self/run/shim/shim_x86.c', '-o', D + '/shim_x86')
 def nano(code, x, o):
     """a compiler or translator (RISC-V code) on the file x"""
-    e = subprocess.run([D + '/nanorun', f'{D}/{code}', x, f'{D}/{o}', '1024'], capture_output=True, text=True).stderr; assert 'a0 = 0 ' in e, (code, x, e)
+    e = subprocess.run([D + '/nanorun', f'{D}/{code}', x, f'{D}/{o}', '1024'], capture_output=True, text=True).stderr; assert 'status 0 ' in e, (code, x, e)
 N = R + '/Testing/nano/v2self/native_x86/'; sh('python3', 'build_jx86.py', cwd=N)
 nano('B2.bin', N + 'jx86_input.txt', 'jx.bin'); nano('B2.bin', N + 'self_X_input.txt', 'compX.bin')   # the translator; the x86-64 compiler
 
@@ -34,8 +34,8 @@ def run(code, x, target='rv'):
         assert 'status ' in e, (r.returncode, e)
         return int(e.split('status ')[1].split(',')[0]), r.stdout, 0
     e = subprocess.run([D + '/nanorun', D + '/' + code, D + '/in', D + '/out', '1024'], capture_output=True, text=True, timeout=600).stderr
-    assert 'a0 = ' in e, e
-    return int(e.split('a0 = ')[1].split()[0]), open(D + '/out', 'rb').read(), int(e.split(', ')[-1].split()[0])
+    assert 'status ' in e, e
+    return int(e.split('status ')[1].split()[0]), open(D + '/out', 'rb').read(), int(e.split(', ')[-1].split()[0])
 
 progs = ['all', 'full', 'rounds']; tab = {'all': 'all', 'full': 'app', 'rounds': 'dot'}
 jobs = [(t, p + '.nano', f'{p}.{n}') for p in progs for t, n in (('none', 'none'), (tab[p], 'hand'))]
@@ -44,7 +44,7 @@ for t, f, o in jobs: nano('jx.bin', f'{D}/{o}.rv', f'{o}.x86')
 # 1
 for p in progs:
     r = subprocess.run([D + '/nanorun', D + '/B2.bin', f'{P}{p}.nano', D + '/b2', '2000'], capture_output=True, text=True).stderr
-    assert 'a0 = 0' in r, r
+    assert 'status 0 ' in r, r
     assert open(D + '/b2', 'rb').read() == open(f'{D}/{p}.none.rv', 'rb').read(), p
     assert open(f'{D}/{p}.hand.rv', 'rb').read() != open(f'{D}/{p}.none.rv', 'rb').read(), p
     nano('compX.bin', f'{P}{p}.nano', 'cx'); assert open(D + '/cx', 'rb').read() == open(f'{D}/{p}.none.x86', 'rb').read(), p
@@ -68,7 +68,7 @@ for x in ins:
         if target == 'rv': n0 += a[2]; n1 += b[2]
 print(f'byhand: swap01, dot2 and app give the values of the program without them on {len(ins)} inputs, x86-64, ARM and RISC-V; {n0} -> {n1} instructions')
 # 3
-for k, stop, on in ((0, 0, ('rv', 'arm', 'x86')), (3, 0, ('rv', 'arm', 'x86')), (18, 0, ('rv', 'arm', 'x86')), (22, 0, ('rv', 'x86')), (30, -1, ('x86',))):
+for k, stop, on in ((0, 0, ('rv', 'arm', 'x86')), (3, 0, ('rv', 'arm', 'x86')), (18, 0, ('rv', 'arm', 'x86')), (22, 0, ('rv', 'x86')), (30, -12, ('x86',))):
     for target in on:
         a = run(f'full.none.{target}', bytes([k, 9]), target); b = run(f'full.hand.{target}', bytes([k, 9]), target)
         want = bytes([2 ** k & 255, 2 ** k >> 21 & 255, 9 if 2 ** k > 77 else 0]) if stop == 0 else b''   # 2^k numbers, all 9

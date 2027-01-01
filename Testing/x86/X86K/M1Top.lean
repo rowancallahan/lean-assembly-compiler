@@ -4,7 +4,7 @@ through the PROPOSED Spec file Spec/X86/Kraken.lean) with its loader contract `X
 import X86K.M1Prog
 import X86K.Read
 namespace X86K
-open Proven.Top Proven.Top.Alloc
+open Proven.Top Proven.Top.Alloc JT
 open Kraken (Labels)
 open Kraken.X64 hiding MachineState
 
@@ -88,9 +88,13 @@ theorem copy_correct : CompileCorrectLoaded x86K X86Executable X86Writable compi
     exact this.symm
   rw [heq] at hout ⊢
   have hC := m1_ctx hs hl hout
-  obtain ⟨t1, r1, i1⟩ := entry hC
-  obtain ⟨t2, r2, i2⟩ := loop hC (enc arg).length 0 t1 (by omega) i1
-  obtain ⟨t, r3, ft⟩ := exit hC i2
+  have hcR := hs.inRam ((x86K.observe s0).programCounter, m1.length) (by simp [Call.blocks])
+  have hcr := hs.returnOutsideCode
+  simp only [Apart, m1_length] at hcR hcr
+  have hw : (x86K.observe s0).programCounter.toNat + 68 < 2 ^ 64 := by have : x86K.ramEnd = 0xC0000000 := rfl; omega
+  obtain ⟨t1, r1, i1⟩ := entry hC hw
+  obtain ⟨t2, r2, i2⟩ := loop hC hw (enc arg).length 0 t1 (by omega) i1
+  obtain ⟨t, r3, ft⟩ := exit hC hw i2
   have hoR := hs.inRam (call.outputAddress, call.outputLength) (by simp [Call.blocks])
   simp only [x86K] at hoR
   have hpc : (x86K.observe t).programCounter = call.returnAddress := by
@@ -100,11 +104,11 @@ theorem copy_correct : CompileCorrectLoaded x86K X86Executable X86Writable compi
     change (x86K.observe s0).register 15 = _ at this
     rw [obs_reg s0 15 (by decide)] at this
     exact this
-  refine ⟨t, runs_trans r1 (runs_trans r2 r3), hpc, ?_, ?_, ?_, ?_, ?_, trivial, ?_⟩
-  · show (x86K.observe t).register 7 ≠ _
+  refine ⟨t, (r1.trans (r2.trans r3)).to (by omega) hpc, ?_, ?_, ?_, ?_, ?_, trivial⟩
+  · show (x86K.observe t).register 7 = _
     rw [obs_reg t 7 (by decide)]
-    show UInt64.ofBitVec (t.core.data.regs.get64 .rdi) ≠ _
-    rw [ft.rdi]; decide
+    show UInt64.ofBitVec (t.core.data.regs.get64 .rdi) = _
+    rw [ft.rdi]; rfl
   · apply read_of
     intro i hi
     have hw := hl.2 (call.outputAddress.toNat + i) (Or.inr (Or.inl ⟨by omega, by omega⟩))
@@ -136,19 +140,6 @@ theorem copy_correct : CompileCorrectLoaded x86K X86Executable X86Writable compi
     rw [obs_reg t r (by omega), obs_reg s0 r (by omega)]
     rcases hr with rfl | rfl | rfl | rfl | rfl | rfl <;>
       exact congrArg UInt64.ofBitVec (ft.keep _ (by decide) (by decide) (by decide) (by decide))
-  · apply halt
-    rw [ft.code]
-    have hra := hs.returnAbsent
-    have : UInt64.ofBitVec t.core.pc.toBitVec = call.returnAddress := hpc
-    rw [this]
-    show s0.code call.returnAddress = none
-    cases h : s0.code call.returnAddress with
-    | none => rfl
-    | some b =>
-      exfalso
-      have := obs_code (s := s0) (a := call.returnAddress) (by rw [h]; rfl)
-      rw [this, h] at hra
-      exact absurd hra (by simp)
 
 end X86K
 

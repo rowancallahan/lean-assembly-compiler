@@ -54,9 +54,8 @@ theorem ex1_code (hy : C.y16 (C.s10 Witness.x2) = Witness.a2) : mC Witness.x2 = 
 
 set_option maxRecDepth 100000 in
 theorem ex1_runs (hy : C.y16 (C.s10 Witness.x2) = Witness.a2) :
-    ∃ (s finish : riscv.State) (call : Call), StartCorrect riscv s call (mC Witness.x2) [5] ∧ Runs riscv s finish ∧
-      (riscv.observe finish).programCounter = call.returnAddress ∧
-      (riscv.observe finish).register riscv.mapping.status ≠ oomFlag ∧
+    ∃ (s finish : riscv.State) (call : Call), StartCorrect riscv s call (mC Witness.x2) [5] ∧ readMemory (riscv.observe s) call.returnAddress 4 = some [0x13, 0, 0, 0] ∧ RunsTo riscv call.returnAddress s finish ∧
+      (riscv.observe finish).register riscv.mapping.status = 0 ∧
       readMemory (riscv.observe finish) call.outputAddress 1 = some (NanoMain.Ex1.m [5]) := by
   have code : (mC Witness.x2).length ≤ 2 ^ 20 := by
     have len : (C.g41 Witness.x2 Witness.a2).length ≤ 2 ^ 20 := by decide +kernel
@@ -64,9 +63,9 @@ theorem ex1_runs (hy : C.y16 (C.s10 Witness.x2) = Witness.a2) :
   have m : maxInput = 2 ^ 20 := rfl
   have fit : Fits (2 ^ 31) (mC Witness.x2) [5] 1 2352 := by
     unfold Fits; rw [show ([5] : List UInt8).length = 1 from rfl]; omega
-  obtain ⟨s, call, hs, ho, hw⟩ := riscv_start_exists (mC Witness.x2) [5] 1 2352 (by rw [m]; decide) fit
-  obtain ⟨finish, run, pc, ok, out⟩ := NanoMain.Audit.ex1_applies_5 hy s call hs (Nat.le_of_eq ho.symm) (Nat.le_of_eq hw.symm)
-  exact ⟨s, finish, call, hs, run, pc, ok, out⟩
+  obtain ⟨s, call, hs, ins, ho, hw⟩ := riscv_return_nop (mC Witness.x2) [5] 1 2352 (by rw [m]; decide) fit
+  obtain ⟨finish, run, ok, out⟩ := NanoMain.Audit.ex1_applies_5 hy s call hs (Nat.le_of_eq ho.symm) (Nat.le_of_eq hw.symm)
+  exact ⟨s, finish, call, hs, ins, run, ok, out⟩
 
 #print axioms rv_premises
 #print axioms rv_headline_applies

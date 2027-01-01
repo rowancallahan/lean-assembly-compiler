@@ -85,7 +85,7 @@ Cheaper, and possible without a change of `Spec`: write the driver as a step fun
 * No pairs of results with a tag: `fat` packs "found, wanted, nothing, go on" into the low bits of a number, and half of the proof is about that. `Option` or a small `inductive` as a result would remove it.
 * No characters or strings, no tables: `keys` has its table as eight characters in a 64-bit number, 22 numbers behind `if`s. The proof compares them with the table of the specification.
 * The font is part of the input: nano has no constant tables.
-* A list in nano's compiled code holds 2 MiB (above that the program stops with status -2), less than a picture in colour (1920 x 1080 is 8.3 MB), so `screen` draws any band of lines, and is started several times.
+* A list in nano's compiled code holds 2 MiB (above that the program stops with status -105), less than a picture in colour (1920 x 1080 is 8.3 MB), so `screen` draws any band of lines, and is started several times.
 * A loop's count must be a number in the source or the input's length, so the loops count to 256 or 65536 and leave early. One byte each for columns and rows: at most 255 x 255 letters.
 * `/ 255` is slow (x86-64: through AVX), so the program multiplies and shifts; the proof says that it is the same for these numbers.
 * One expression with ten operations and brackets inside brackets was refused without a reason; as two definitions it is accepted.

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """memcheck.py WORK VARIANT...: programs compiled by WORK/base and by each prototype (proto2.sh) run the same (status, output) and need no more
-work memory, to the byte (binary search on the interpreter), on 3 inputs each; also at the least memory minus 8: status -1 on both."""
+work memory, to the byte (binary search on the interpreter), on 3 inputs each; also at the least memory minus 8: status -12 on both."""
 import sys, os, glob, subprocess, tempfile, itertools
 from concurrent.futures import ThreadPoolExecutor
 V = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."); R = V + "/../../.."; W = sys.argv[1]; VS = sys.argv[2:]; HI = 80 << 20
@@ -17,19 +17,19 @@ def run(code, inp, mem, k):
     o = f"{T}/{k}.out"
     if os.path.exists(o): os.remove(o)
     r = subprocess.run([f"{W}/nanorun_b", code, inp, o, str(mem)], capture_output=True, text=True).stderr
-    assert "a0 = " in r, r
-    return r.split("a0 = ")[1].split()[0], open(o, "rb").read() if os.path.exists(o) else b""
+    assert "status " in r, r
+    return r.split("status ")[1].split()[0], open(o, "rb").read() if os.path.exists(o) else b""
 def one(j):
     (f, i) = j; res = []; ip = f"{T}/{i}.in"; k = f"{os.path.basename(f)}{i}"
     for v in ["base"] + VS:
         c = f"{T}/{k}.{v}"; b = comp(v, f)
         if not b: res.append(None); continue
         open(c, "wb").write(b); full = run(c, ip, HI, k)
-        if full[0] == "-1": res.append((full, HI)); continue
+        if full[0] == "-12": res.append((full, HI)); continue
         lo, hi = 2, HI // 8                     # in words: fails at lo, runs at hi
         while hi - lo > 1:
             m = (lo + hi) // 2
-            if run(c, ip, 8 * m, k)[0] == "-1": lo = m
+            if run(c, ip, 8 * m, k)[0] == "-12": lo = m
             else: hi = m
         assert run(c, ip, 8 * hi, k) == full; res.append((full, 8 * hi))
     return j, res

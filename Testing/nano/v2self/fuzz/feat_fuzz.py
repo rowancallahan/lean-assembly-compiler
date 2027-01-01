@@ -568,7 +568,7 @@ def run(qe, sh, code, inp, to=120, mb=512):
     if not NANORUN: return q(qe + [sh, code], inp, to)
     b = f"{T}/{os.getpid()}"; open(b + ".in", "wb").write(inp); open(b + ".out", "wb").close()
     o, err = q([NANORUN, code, b + ".in", b + ".out", str(mb)], b"", to)
-    return (None if o is None else open(b + ".out", "rb").read()), (err or "").replace("a0 =", "status")
+    return (None if o is None else open(b + ".out", "rb").read()), err or ""
 def nano(job):
     """job (tag, src, ins) -> {target: None (rejected) | [output byte list | "status ..."]}"""
     tag, src, ins = job[:3]; res = {}
@@ -576,14 +576,15 @@ def nano(job):
         if len(job) > 3 and job[3] and t not in job[3]: continue
         code, err = run(qe, f"{D}/{sh}", f"{D}/{cc}", src.encode(), mb=1900)   # 512 MB is not enough for the compiler
         if code is None: res[t] = "compile timeout"; continue
+        if RC.is_refused(err) and not code: res[t] = None; continue
         m = re.search(r"status (-?\d+)", err)
         if not m: raise RC.Crash(f"{cc} on {tag}: no status line: {err[-300:]}")
-        if RC.verdict(int(m[1]), code, (cc, tag)) is None: res[t] = None; continue
+        RC.verdict(int(m[1]), code, (cc, tag))
         fn = f"{T}/{tag}.{t}.bin"; open(fn, "wb").write(code); outs = []
         for i in ins:
             o, err = run(qe, f"{D}/{sh}", fn, bytes(i), 60)
             m = re.search(r"status (-?\d+)", err or "")
-            outs.append(list(o) if o is not None and m and m[1] in ("0", "1") else f"status {m[1] if m else err[-60:]}")
+            outs.append(list(o) if o is not None and m and m[1] == "0" else f"status {m[1] if m else err[-60:]}")
         os.remove(fn); res[t] = outs
     return res
 def evals(tag, mp, ins): return "".join(f'#eval IO.println ("R {tag} {k} " ++ toString ({mp} {i}))\n' for k, i in enumerate(ins))

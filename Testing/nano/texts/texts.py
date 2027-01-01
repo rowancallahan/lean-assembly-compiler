@@ -67,7 +67,7 @@ T = [l for l in (
 def native(nr, b2, D, t):
     """the compiler's own answer for the text t: None, or the outputs of its code as Lean's"""
     def run(b, i, o):
-        s = subprocess.run([nr, b, i, o, "896"], capture_output=True, text=True).stderr; m = re.search(r"a0 = (\d+)", s); assert m and m[1] in "01", (i, s); return open(o, "rb").read()
+        s = subprocess.run([nr, b, i, o, "896"], capture_output=True, text=True).stderr; assert "status 0 " in s or "nano: program refused" in s, (i, s); return open(o, "rb").read()
     f = D + "/n"; open(f, "w").write(t)
     if not run(b2, f, f + ".bin"): return None
     r = []

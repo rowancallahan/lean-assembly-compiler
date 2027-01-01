@@ -39,7 +39,7 @@ V = os.path.dirname(os.path.abspath(__file__)) + '/../nano/v2self'
 subprocess.run(['cc', '-O2', V + '/run/nanorun.c', '-o', D + '/nanorun'], check=True)
 def compiles(f):
     if os.path.exists(f + '.bin'): os.remove(f + '.bin')
-    r = subprocess.run([D + '/nanorun', V + '/B2.bin', f + '.nano', f + '.bin', '1024'], capture_output=True, text=True); st = re.search(r'a0 = (-?\d+)', r.stderr); assert st and int(st[1]) >= 0, (f, r.stderr)
+    r = subprocess.run([D + '/nanorun', V + '/B2.bin', f + '.nano', f + '.bin', '1024'], capture_output=True, text=True); assert 'status 0 ' in r.stderr or 'nano: program refused' in r.stderr, (f, r.stderr)
     ok = os.path.exists(f + '.bin') and os.path.getsize(f + '.bin') > 0
     if ok: os.remove(f + '.bin')
     return ok

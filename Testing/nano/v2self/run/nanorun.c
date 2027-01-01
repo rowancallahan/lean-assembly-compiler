@@ -8,7 +8,7 @@
  * Calling convention of the code (the one of the correctness theorem):
  *   a0 = input address, a1 = input length, a2 = work base (8-aligned), a3 = output address,
  *   sp = work top, ra = return address.  On return: a0 = status, a1 = output length.
- * Exit code: 0 status 0 or 1; 1 status -1, -2, -3; 2 usage; 3 trap; 4 REFUSED: the code is a compiler (more than
+ * Exit code: 0 status 0; 1 status -12, -105, -34; 2 usage; 3 trap; 4 REFUSED: the code is a compiler (more than
  *   COMPILER_BYTES) and it wrote nothing, that is, nano does not accept the text.
  */
 #include <stdint.h>
@@ -211,17 +211,20 @@ int main(int argc, char **argv) {
 
     int64_t status = (int64_t)x[10];
     uint64_t out_len = x[11];
-    int refused = code_len > COMPILER_BYTES && status == 1 && out_len == 0;   /* a compiler's only way to say no */
-    const char *meaning = refused ? "refused: nano does not accept this text" : status == 0 ? "ok" : status == 1 ? "ok, empty output"
-                        : status == -1 ? "out of work memory" : status == -2 ? "buffer capacity reached"
-                        : status == -3 ? "output longer than its block" : "unknown status";
-    fprintf(stderr, "nanorun: a0 = %lld (%s), a1 = %llu output bytes, %llu instructions\n", (long long)status, meaning,
+    if (refused((long)code_len, (long)status, (long)out_len)) {
+        fprintf(stderr, "nanorun: %llu instructions\n", (unsigned long long)steps);
+        write_output(argv[3], mem + out_off, 0);   /* no older file stays behind */
+        return 4;
+    }
+    const char *meaning = status == 0 ? "ok" : status == -12 ? "out of work memory" : status == -105 ? "buffer capacity reached"
+                        : status == -34 ? "output longer than its block" : "unknown status";
+    fprintf(stderr, "nanorun: status %lld (%s), %llu output bytes, %llu instructions\n", (long long)status, meaning,
             (unsigned long long)out_len, (unsigned long long)steps);
-    if (status == 0 || status == 1) {
+    if (status == 0) {
         assert(out_len <= OUT_CAP && "output longer than the output block");
         accepted((long)code_len, mem + in_off, (long)in_len, (long)out_len);
-        write_output(argv[3], mem + out_off, out_len);   /* empty when refused: no older file stays behind */
-        return refused ? 4 : 0;
+        write_output(argv[3], mem + out_off, out_len);
+        return 0;
     }
     return 1;
 }

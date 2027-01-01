@@ -23,7 +23,7 @@ theorem start_runX {KL : LayW} {C : List J} {S w hb E0 : Nat} {IG : St → Prop}
     (hCl : S + 43 ≤ C.length) (hC18 : C.length < 2 ^ 18) (hwl : w < C.length) :
     (N.toNat ≤ (s0.x 14).toNat → (s0.x 13).toNat + N.toNat < 2 ^ 64 → ((s0.x 13).toNat + N.toNat ≤ (s0.x 12).toNat ∨ E0 ≤ (s0.x 13).toNat) → (∀ i, i < N.toNat → sok KL ((s0.x 13).toNat + i)) →
     ∃ s3, SStarX KL C (0, s0) (S + 37, s3) ∧ C[S + 37]? = some (.jalr 0 1) ∧ s3.b = s0.b ∧ s3.x 1 = s0.x 1 ∧ s3.x 8 = s0.x 8 ∧
-      s3.x 10 = (if N = 0 then 1 else 0) ∧ s3.x 11 = N ∧
+      s3.x 10 = 0 ∧ s3.x 11 = N ∧
       ∀ i, i < N.toNat → lbm s3.m ((s0.x 13).toNat + i) = bs i &&& 255) ∧
     ((s0.x 14).toNat < N.toNat → ∃ s3, SStarX KL C (0, s0) (S + 38, s3) ∧ s3.m (s0.x 12).toNat = s0.x 1 ∧ s3.m ((s0.x 12).toNat + 8) = s0.x 8 ∧ s3.x 0 = 0) := by
   subst hhb
@@ -67,7 +67,7 @@ theorem start_runX {KL : LayW} {C : List J} {S w hb E0 : Nat} {IG : St → Prop}
     (fun i hi => by rw [k13]; rw [hP2, hN2] at hi; exact hwO i hi)
   rw [k12, ra] at x1
   rw [k12, s8] at x8'
-  rw [hP2, hN2] at x10 x11 hby
+  rw [hP2, hN2] at x11 hby
   refine ⟨s3, h1.trans (h2.trans h3), c31, by rw [b3, b2], x1, x8', x10, x11, fun i hi => ?_⟩
   rw [← k13, hby i hi, hHI _ _ (by omega) (by omega) (hbs i hi)]
 

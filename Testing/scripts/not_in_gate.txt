@@ -101,6 +101,7 @@ Testing/scripts/selfin_update.sh | tool | updates Nano/Tests/SelfIn*.lean after 
 Testing/scripts/touch_cmp.sh | tool | report on the sources, no verdict
 Testing/scripts/trust_closure.lean | tool | report on the sources, no verdict
 Testing/scripts/trust_closure.sh | tool | report on the sources, no verdict
+Testing/scripts/refuse_all.py | tool | 58 test commands against a compiler that refuses everything: each must fail; about 15 minutes, after a run of the gate (its header)
 Testing/scripts/trust_report.py | tool | report on the sources, no verdict
 Testing/trialexport/ReadExport.lean | tool | first prototype, through Lean's export (TRIAL_EXPORT.md); superseded by ProofGen.lean
 Testing/trialexport/cases.py | tool | cases of the first prototype (cases_struct.py, cases_enum.py); pgcases.py is in the gate

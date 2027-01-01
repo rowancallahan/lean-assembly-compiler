@@ -17,7 +17,7 @@ def prog(ks):
             t += f"def h{n}_{i} (a : UInt64) : UInt64 := {K[k][1](i)}\n"; v.append((f"h{n}_{i}", lambda a, i=i, k=k: K[k][2](i, a) % 256))
     return t + "def m (x : List UInt8) : List UInt8 :=\n  let a := rd x 0;\n" + "".join(f"  let o{j + 1} := put {f'o{j}' if j else '[]'} ({h} a);\n" for j, (h, _) in enumerate(v)) + f"  o{len(v)}\n", [f for _, f in v]
 def run(code, inp, out):
-    p = subprocess.run([R, code, inp, out, "896"], capture_output=True, text=True); assert "a0 = 0" in p.stderr, p.stderr; return open(out, "rb").read()
+    p = subprocess.run([R, code, inp, out, "896"], capture_output=True, text=True); assert "status 0 " in p.stderr, p.stderr; return open(out, "rb").read()
 bad = 0
 for ks in [[k] for k in K] + [['number', 'enum', 'Option'], ['number', 'enum', 'structure']]:   # not Option with structures: each type declared beside `Option` still takes a list, about 28 are the most
     t, v = prog(ks); f = f"{D}/{'_'.join(ks)}"; open(f, "w").write(t); r = "ok"

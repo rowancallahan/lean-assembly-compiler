@@ -13,9 +13,9 @@ OUT="$D/results/riscv.csv"; echo "program,input,src_bytes,compile_instr,code_byt
 nr() {
   local line; set +e; line=$("$W/nanorun" "$1" "$2" "$3" 2>&1 >/dev/null); local rc=$?; set -e
   [ $rc -eq 0 ] || [ $rc -eq 1 ] || { echo "trap: $line" >&2; exit 1; }
-  NSTAT=$(sed -n 's/.*a0 = \(-\?[0-9]*\).*/\1/p' <<<"$line")
+  NSTAT=$(sed -n 's/.*status \(-\?[0-9]*\).*/\1/p' <<<"$line")
   NINS=$(sed -n 's/.*, \([0-9]*\) instructions.*/\1/p' <<<"$line")
-  NOUT=$(sed -n 's/.*a1 = \([0-9]*\) output bytes.*/\1/p' <<<"$line")
+  NOUT=$(sed -n 's/.*, \([0-9]*\) output bytes.*/\1/p' <<<"$line")
 }
 # one compile: SRC -> $W/NAME.bin ; then runs on each input
 bench_one() {   # bench_one NAME SRCFILE

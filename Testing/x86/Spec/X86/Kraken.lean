@@ -269,6 +269,7 @@ def x86K : Machine where
   mapping := x86Mapping
   ramStart := 0x80000000
   ramEnd := 0xC0000000
+  returnAlignment := 1
 
 /-- byte loaded as code (fetchable) -/
 def X86Executable (state : X86KState) (address : Nat) : Prop :=

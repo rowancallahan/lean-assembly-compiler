@@ -14,7 +14,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../.."))
 PKG = ROOT if os.path.isdir(f"{ROOT}/../deps/sail-riscv-lean-435") else f"{ROOT}/Main"
 res = json.load(open(f"{D}/res_{SEED}.json"))
 
-def okstat(s): return s.startswith("status 0") or s.startswith("status 1")
+def okstat(s): return s.startswith("status 0,")
 
 def lean(fn):
     p = subprocess.run(["lake", "env", "lean", "-DmaxErrors=1000000", fn], cwd=PKG, capture_output=True, text=True, timeout=3600)

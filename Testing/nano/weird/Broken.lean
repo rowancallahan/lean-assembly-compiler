@@ -25,11 +25,48 @@ theorem any_code_loaded {P : Type} [Program P] (machine : Machine) (X W : machin
   simp [memoryNeeded, peak, inUse] at hm this
   omega
 
-/-- 4. No start state with an instruction or any byte at the return address is a correct start: on a real computer memory is there, so the theorem's stop ("nothing to run at the return address") is a picture, not a real state. -/
-theorem real_return {machine : Machine} {s : machine.State} {call : Call} {code input : List UInt8} {b : UInt8}
-    (h : (machine.observe s).memory call.returnAddress = some b) : ¬ StartCorrect machine s call code input :=
-  fun hs => by have := hs.returnAbsent; simp [h] at this
+/-- Repaired: with `CompileServes` (end of Spec/Alloc.lean) beside `CompileCorrect`, a compiler that refuses every program does not pass any more ... -/
+theorem refuses_all_out {P : Type} [Program P] (ofText : List UInt8 → P) : ¬ CompileServes (fun _ : P => none) ofText := fun h => by
+  obtain ⟨-, _, c, -⟩ := h copyProgram (by simp [named]); cases c
 
+/-- ... and neither does one that claims more memory than a machine has -/
+theorem any_code_out {P : Type} [Program P] (machine : Machine) (big : 2 ^ 31 ≤ machine.ramEnd) (code : P → List UInt8) (ofText : List UInt8 → P) :
+    ¬ CompileServes (fun p => some ⟨code p, 1, fun _ => [.alloc (machine.ramEnd + 1)]⟩) ofText := fun h => by
+  obtain ⟨-, _, c, m⟩ := h copyProgram (by simp [named]); cases c
+  have := m [] (by simp [maxInput]); simp [memoryNeeded, peak, inUse, memoryRoom] at this; omega
+
+/-- 4. Repaired (A5): a byte at the return address, as on a real computer, was refused by the start conditions.  Now they ask only that the address is in none of the call's blocks. -/
+theorem real_return {machine : Machine} {s : machine.State} {call : Call} {code input : List UInt8} (h : StartCorrect machine s call code input) :
+    ∀ block ∈ call.blocks (machine.observe s).programCounter code.length, Outside call.returnAddress block := h.returnOutside
+
+
+/-- a toy machine that runs past the return address 0x80004000, does something else, and comes back to it -/
+def passer : Machine where
+  State := Nat
+  step s := if s < 3 then some (s + 1) else none
+  observe s := ⟨if s = 0 then 0x80000000 else if s = 2 then 0x80000004 else 0x80004000, fun _ => s.toUInt64, fun _ => none⟩
+  configured _ := True
+  mapping := riscvMapping
+  ramStart := 0x80000000
+  ramEnd := 0x100000000
+  returnAlignment := 4
+
+/-- it is at the start or at the first visit -/
+def early (n : Nat) : Prop := n ≤ 1
+theorem passer_stops {s f : passer.State} (h : RunsTo passer 0x80004000 s f) : early s → early f := by
+  induction h with
+  | stop _ => exact id
+  | @step s next _ n e _ ih =>
+    intro hs
+    rcases Nat.le_one_iff_eq_zero_or_eq_one.1 hs with q | q
+    · subst q; cases e; exact ih (Nat.le_refl 1)
+    · subst q; exact absurd rfl n
+
+/-- PLANTED: with `Runs` and the program counter, the state after the second visit counts as the end, although the caller already went on at the first.  `RunsTo` refuses it, and
+takes the state of the first visit. -/
+theorem second_visit_out : (Runs passer (0 : Nat) (3 : Nat) ∧ (passer.observe (3 : Nat)).programCounter = 0x80004000) ∧
+    (¬ RunsTo passer 0x80004000 (0 : Nat) (3 : Nat)) ∧ RunsTo passer 0x80004000 (0 : Nat) (1 : Nat) :=
+  ⟨⟨.step (next := (1 : Nat)) rfl (.step (next := (2 : Nat)) rfl (.step (next := (3 : Nat)) rfl .stop)), rfl⟩, fun h => absurd (passer_stops h (Nat.zero_le 1)) (by unfold early; decide), .step (by decide) (next := (1 : Nat)) rfl (.stop (show (passer.observe (1 : Nat)).programCounter = 0x80004000 from rfl))⟩
 
 /-! ## Round two -/
 
@@ -63,7 +100,7 @@ theorem empty_input_inside_work {machine : Machine} {s : machine.State} {call : 
   simp [Call.blocks, Apart, empty] at d
   omega
 
-/-- a toy machine with the RISC-V registers and RAM: one step from any loaded instruction "gives up" (status -1, length 0) and returns -/
+/-- a toy machine with the RISC-V registers and RAM: one step from any loaded instruction "gives up" (status −12, length 0) and returns -/
 def quitter : Machine where
   State := MachineState
   step s := if (s.memory s.programCounter).isSome then
@@ -73,6 +110,7 @@ def quitter : Machine where
   mapping := riscvMapping
   ramStart := 0x80000000
   ramEnd := 0x100000000
+  returnAlignment := 4
 
 /-- 8. On it, the compiler that ALWAYS answers "out of memory" satisfies both theorems: it only has to claim that it needs more than the machine has. -/
 theorem always_gives_up {P : Type} [Program P] :
@@ -88,13 +126,15 @@ theorem always_gives_up {P : Type} [Program P] :
     | none => simp [readMemory, quitter, List.range_succ, e] at loaded
     | some _ => rfl
   have ret : (start : MachineState).register 1 = call.returnAddress := hs.returnRegister
-  have absent : (start : MachineState).memory call.returnAddress = none := hs.returnAbsent
+  have apart : (start : MachineState).programCounter ≠ call.returnAddress := fun e => by
+    have := hs.returnOutsideCode
+    simp [Apart, quitter] at this; rw [e] at this; omega
   let done : MachineState := ⟨call.returnAddress,
     fun n => if n = 10 then oomFlag else if n = 11 then 0 else (start : MachineState).register n, (start : MachineState).memory⟩
   have one : quitter.step start = some done := by
     show (if ((start : MachineState).memory (start : MachineState).programCounter).isSome then _ else _) = _
     rw [first]; subst done; rw [← ret]; rfl
-  refine ⟨done, .step one .stop, rfl, fun _ _ _ => rfl, ?_, ?_, trivial, ?_⟩
+  refine ⟨done, .step apart one (.stop rfl), fun _ _ _ => rfl, ?_, ?_, trivial⟩
   · refine ⟨fun _ => ?_, fun _ => rfl⟩
     simp [OutOfMemory, memoryNeeded, peak, inUse, quitter] at room ⊢
     omega
@@ -102,8 +142,6 @@ theorem always_gives_up {P : Type} [Program P] :
     simp [quitter, riscvMapping] at hr ⊢
     show (if r = 10 then oomFlag else if r = 11 then 0 else (start : MachineState).register r) = (start : MachineState).register r
     rcases hr with h | h | h | h | h | h | h | h | h | h | h | h | h | h | h <;> subst h <;> rfl
-  · show (if ((start : MachineState).memory call.returnAddress).isSome then _ else none) = none
-    rw [absent]; rfl
 
 /-- the start state of the next theorem: 4 code bytes, 1 input byte, 16 bytes of work, 8 of output -/
 def someStart : MachineState where
@@ -132,14 +170,17 @@ theorem start_exists : StartCorrect quitter someStart
   workAligned := by decide
   returnOutsideCode := by unfold Apart; decide
   returnInRam := by decide
-  returnAbsent := by decide
+  returnOutside := by simp only [Call.blocks, List.mem_cons, List.not_mem_nil, or_false]; unfold Outside; rintro b (h | h | h | h) <;> subst h <;> decide
   inRam := by simp only [Call.blocks, List.mem_cons, List.not_mem_nil, or_false]; rintro b (h | h | h | h) <;> subst h <;> decide
   disjoint := by unfold Call.blocks Apart; decide
   outputPresent := by unfold Present; decide
   workPresent := by unfold Present; decide
 
 
+#print axioms second_visit_out
 #print axioms any_code
+#print axioms refuses_all_out
+#print axioms any_code_out
 #print axioms any_code_loaded
 #print axioms no_meaning_any_code
 #print axioms null_empty_input

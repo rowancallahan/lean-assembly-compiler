@@ -24,13 +24,13 @@ def one(i):
         def run(m):
             if os.path.exists(c + ".o"): os.remove(c + ".o")
             e = subprocess.run([f"{W}/nanorun_b", c, c + ".in", c + ".o", str(m)], capture_output=True, text=True).stderr
-            return e.split("a0 = ")[1].split()[0], open(c + ".o", "rb").read() if os.path.exists(c + ".o") else b""
+            return e.split("status ")[1].split()[0], open(c + ".o", "rb").read() if os.path.exists(c + ".o") else b""
         full = run(HI); assert full[0] == "0", (i, v, full); lo, hi = 2, HI // 8
         while hi - lo > 1:
             m = (lo + hi) // 2
-            if run(8 * m)[0] == "-1": lo = m
+            if run(8 * m)[0] == "-12": lo = m
             else: hi = m
-        assert run(8 * hi) == full and run(8 * hi - 8)[0] == "-1"; res.append((full, 8 * hi, len(b)))
+        assert run(8 * hi) == full and run(8 * hi - 8)[0] == "-12"; res.append((full, 8 * hi, len(b)))
     assert all(x[:2] == res[0][:2] for x in res), (i, d, res, s); return d, res
 with ThreadPoolExecutor(3) as p: out = list(p.map(one, range(60)))
 assert len({r[0][1] for _, r in out}) > 20   # else the stack is not what needs the memory

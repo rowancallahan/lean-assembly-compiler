@@ -33,5 +33,9 @@ theorem lex91 : lexAll (x91.length + 1) x91 = some w91 := by decide +kernel
 theorem tok91 : tokens w91 = some S91 := by decide +kernel
 theorem nl91 : piece x91 = true := by decide +kernel
 theorem chk91 : chkDef (pDef F D91 T91) di91 d91 T92 = true := by decide +kernel
+theorem lex92 : lexAll (x92.length + 1) x92 = some w92 := by decide +kernel
+theorem tok92 : tokens w92 = some S92 := by decide +kernel
+theorem nl92 : piece x92 = true := by decide +kernel
+theorem chk92 : chkDef (pDef F D92 T92) di92 d92 T93 = true := by decide +kernel
 
 end SrcGen

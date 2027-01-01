@@ -5,10 +5,6 @@ open ParSpec SrcLink
 
 set_option maxRecDepth 100000
 
-theorem lex357 : lexAll (x357.length + 1) x357 = some w357 := by decide +kernel
-theorem tok357 : tokens w357 = some S357 := by decide +kernel
-theorem nl357 : piece x357 = true := by decide +kernel
-theorem chk357 : chkDef (pDef F D357 T357) di357 d357 T358 = true := by decide +kernel
 theorem lex358 : lexAll (x358.length + 1) x358 = some w358 := by decide +kernel
 theorem tok358 : tokens w358 = some S358 := by decide +kernel
 theorem nl358 : piece x358 = true := by decide +kernel
@@ -33,5 +29,9 @@ theorem lex363 : lexAll (x363.length + 1) x363 = some w363 := by decide +kernel
 theorem tok363 : tokens w363 = some S363 := by decide +kernel
 theorem nl363 : piece x363 = true := by decide +kernel
 theorem chk363 : chkDef (pDef F D363 T363) di363 d363 T364 = true := by decide +kernel
+theorem lex364 : lexAll (x364.length + 1) x364 = some w364 := by decide +kernel
+theorem tok364 : tokens w364 = some S364 := by decide +kernel
+theorem nl364 : piece x364 = true := by decide +kernel
+theorem chk364 : chkDef (pDef F D364 T364) di364 d364 T365 = true := by decide +kernel
 
 end SrcGen

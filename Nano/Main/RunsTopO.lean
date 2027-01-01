@@ -14,15 +14,13 @@ theorem self_runs_C (compiled : CompiledA) (a : SelfIn) (startState : riscv.Stat
     (compiles : compileC ⟨SrcGen.X0⟩ = some compiled)
     (startsRight : StartCorrect riscv startState call compiled.code a.1)
     (outputFits : (mC a.1).length ≤ call.outputLength) :
-    ∃ finishState, Runs riscv startState finishState ∧
-      (riscv.observe finishState).programCounter = call.returnAddress ∧
+    ∃ finishState, RunsTo riscv call.returnAddress startState finishState ∧
       (∀ address, Outside address (call.outputAddress, (mC a.1).length) →
         Outside address (call.workAddress, call.workLength) →
         (riscv.observe finishState).memory address = (riscv.observe startState).memory address) ∧
       ((riscv.observe finishState).register riscv.mapping.status = oomFlag ↔
         OutOfMemory compiled a.1 call.workLength) ∧
-      KeptRegisters riscv startState finishState ∧ riscv.configured finishState ∧
-      Halted riscv finishState := by
+      KeptRegisters riscv startState finishState ∧ riscv.configured finishState := by
   have h := C_runsO (α := SelfIn) (β := List UInt8) ⟨SrcGen.X0⟩ compiled (fun a : SelfIn => mC a.1) Subtype.val id a
     startState call compiles self_computes_C startsRight (by simp only [id]; exact outputFits)
   simp only [id] at h
