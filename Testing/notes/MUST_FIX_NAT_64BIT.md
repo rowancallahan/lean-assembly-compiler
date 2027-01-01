@@ -10,7 +10,7 @@ Lean's `Nat` and `Int` have no upper limit: Lean switches to big numbers by itse
 ## What is allowed until then
 nano may **reject** the program at compile time, or **stop** at run time. It may never give a wrong answer.
 1. Every `Nat`/`Int` operation that can leave the 64-bit range is checked. No silent wrap-around, in any operation.
-2. When a check fails, the run ends with a stop of its own (`Stop.big`, status **-4**) and no output is reported. (Owner, 2026-12-31: wording C of NAT_HEADLINE.md. Before: the stop of a full list, -2; that one can no longer happen
+2. When a check fails, the run ends with a stop of its own (`Stop.big`, status **-75**) and no output is reported. (Owner, 2026-12-31: wording C of NAT_HEADLINE.md. Before: the stop of a full list, -2; that one can no longer happen
    with enough work memory, and the theorems that say so would have become false.)
 3. `Sem` takes the same stop at the same place. `nano_outcome_*` has it as a further outcome; `nano_theorem_*` assumes `UsesNat src = true → NoBig src input`, which is true by computing for a program without `Nat` operations.
    For each operation it is proved that the stop comes exactly when the exact result is 2^64 or more.
@@ -24,7 +24,7 @@ At c96eac2c `Joint.nano_theorem` assumes `NoCap src input`. For a run that hits 
 the run stops, not that the output is absent (Testing/TRUST.md, "Not claimed"). Nano/Run/CapRun.lean, CapNode.lean and
 CapStart.lean contain lemmas that such a run reaches the status -2 exit, but no headline states it.
 
-**2026-12-31: replaced by rules 2 and 3 above** (own stop, -4, wording C). What stood here before:
+**2026-12-31: replaced by rules 2 and 3 above** (own stop, -75, wording C). What stood here before:
 
 **Required before `Nat` or `Int` is merged:** a companion theorem next to the headline, for each target: compiled,
 started correctly, enough work memory, and NOT `NoCap` => the machine returns with status -2, reports no output, and leaves
