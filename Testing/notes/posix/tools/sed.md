@@ -24,4 +24,5 @@ Theorem: `sed_correct`. Page read up to APPLICATION USAGE; XBD 9 read; see `REGE
 - PURPOSE input up to 1 MiB; C locale.
 - OPEN `*?` `+?` `??` `{m,n}?` must take the shortest match; now refused. `echo aaa | sed -E 's/a*?/x/'`. middle
 - DONE a group inside a repeated group forgets an earlier round (XBD 9.3.6; GNU keeps it). `sed_correct`
+- DONE a round of a repetition that is not needed does not match the empty string (XBD 9.3.6); GNU sometimes does: `echo aab | sed 's/^\(a*\)\{1,3\}b/<\1>/'` gives `<aa>`, GNU `<>`. `sed_correct`
 - OPEN a letter, digit or blank as the delimiter of `s` or of `\cREc` is refused; POSIX allows any character but backslash and newline. `sed s9a9b9`. small (found by the toybox/busybox suites)

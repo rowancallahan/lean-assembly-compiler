@@ -143,6 +143,8 @@ theorem parts_idle (w v) (t : St) (h : t.has v = false) : ∀ x ∈ t.parts w v,
     intro x hx i j s
     rw [St.parts, List.mem_singleton] at hx; subst hx
     simp only; split
+    · rfl
+    split
     · exact inRow_idle w _ (hp h.1) i j s
     · exact inRow_idle w _ (hq h.2) i j s
   | star f p hp =>
@@ -424,8 +426,23 @@ theorem walk_eq {G s e w} (ht : Text s 0 e w) (hw : w.length < 2 ^ 39) (h v : UI
         have a2 := h2.alt.2; rw [show z.toNat + h.toNat - 4 - c.len = (leftEnd b z).toNat + h.toNat by omega] at a2
         have c1 := h1.alt.1; rw [← z4] at c1
         have c2 := h2.alt.1; rw [show z.toNat + h.toNat - 4 = (z - 4).toNat + h.toNat by omega] at c2
+        have em : (bget b (z - 5) == 6) = c.isEmpty := by
+          have e5 : z - 4 - 1 = z - 5 := by grind
+          have k := (c1.kind hb).1; rw [e5] at k
+          generalize bget b (z - 5) = t at k ⊢
+          cases c <;> simp only [St.kindIs] at k <;> first
+            | (subst k; rfl)
+            | (rw [UInt64.lt_iff_toNat_lt] at k; simp only [UInt64.reduceToNat] at k
+               rw [show St.isEmpty _ = false from rfl, beq_eq_false_iff_ne]; intro r; subst r; simp at k)
         rw [walk, if_neg some]; simp only [k3]
-        rw [if_neg (by decide), if_pos (by decide)]
+        rw [if_neg (by decide), if_pos (by decide), em]
+        have e1 : lastInto w v.toNat (.alt a c) 0 i.toNat j.toNat (p.toNat, q.toNat) = if i.toNat = j.toNat ∧ c.isEmpty then (p.toNat, q.toNat) else
+            if fits w a i.toNat j.toNat then a.into w v.toNat i.toNat j.toNat (p.toNat, q.toNat) else c.into w v.toNat i.toNat j.toNat (p.toNat, q.toNat) := rfl
+        rw [e1]
+        by_cases skip : i.toNat = j.toNat ∧ c.isEmpty = true
+        · have eij : i = j := UInt64.toNat_inj.1 skip.1
+          rw [if_pos (by rw [eij, skip.2]; simp), if_pos skip]; exact ⟨hb, rfl, hin⟩
+        rw [if_neg (by rw [Bool.and_eq_true, beq_iff_eq]; exact fun r => skip ⟨congrArg _ r.1, r.2⟩), if_neg skip]
         generalize leftEnd b z = y at *
         have yh := shift' y (by omega)
         obtain ⟨g1, g2⟩ := cut_at (za := y + h) (zr := z) (m := 0) ht (by rw [yh]; exact a2) h1 (by rw [yh]; have := (a1.nat hb).1; omega) hb false (B := (St.alt a c).tailOn w 0) ⟨Nat.zero_le _, rfl⟩ i j hij hj hw
@@ -443,8 +460,6 @@ theorem walk_eq {G s e w} (ht : Text s 0 e w) (hw : w.length < 2 ^ 39) (h v : UI
             rw [beq_eq_false_iff_ne]; intro q; rw [q] at g2; simp at g2
         simp only [g2]
         have fr := fits_right w (by omega) a i.toNat j.toNat hij hj
-        have e1 : lastInto w v.toNat (.alt a c) 0 i.toNat j.toNat (p.toNat, q.toNat) = if fits w a i.toNat j.toNat then a.into w v.toNat i.toNat j.toNat (p.toNat, q.toNat) else c.into w v.toNat i.toNat j.toNat (p.toNat, q.toNat) := rfl
-        rw [e1]
         cases qf : fits w a i.toNat j.toNat
         · simp only [Bool.not_false, if_true, Bool.false_eq_true, if_false]
           have : c.on w i.toNat j.toNat := by rcases hon with h | h; rw [fr.2 h] at qf; cases qf; exact h

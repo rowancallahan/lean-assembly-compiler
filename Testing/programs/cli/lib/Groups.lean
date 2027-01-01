@@ -1,4 +1,4 @@
--- where a group of a pattern matched, by the rule of POSIX: of all ways to match, the one where each part, from the left, is as long as possible; of a group in a repetition the last round counts, and each round forgets the groups inside it.
+-- where a group of a pattern matched, by the rule of POSIX: of all ways to match, the one where each part, from the left, is as long as possible; of a group in a repetition the last round counts, and each round forgets the groups inside it; a round that is not needed is not empty (XBD 9.3.6).
 -- The pattern stands twice in the buffer b, the second time h numbers further on. The text is 0 .. e - 1 of the buffer s
 def leftEnd (b : Buf) (z : UInt64) : UInt64 := z - 4 - bget b (z - 2)
 -- 1 if the pattern that ends before z is two parts, one after the other, and not a mark with its group
@@ -91,6 +91,8 @@ def walk : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 �
       let q1 := f.q
       walk n s e h v z (m - 1) k j p1 q1 f.b else
     if t == 3 then
+      -- the empty text, where the other side is "or nothing" (6 is its number): a round that is not needed
+      if i == j && bget b (z - 5) == 6 then { b := b, p := p, q := q } else
       let a := leftEnd b z
       let r := cut s e (a + h) z 0 0 i j b
       let k := r.k

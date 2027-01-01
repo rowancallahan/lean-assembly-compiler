@@ -430,7 +430,7 @@ def many(p):
     def go(w, i, j, g):
         while i < j: k = max(k for k in p.ends(w, i) if k > i and j in me.ends(w, k)); p.go(w, i, k, g); i = k
     me = Part("", ends, go); return me
-def times(p, lo, hi, sign): return in_row([p] * lo + ([many(p)] if hi is None else [either([p, EMPTY], "")] * (hi - lo)), p.text + sign)  # x{2,3} is x x x?, as one part of its row
+def times(p, lo, hi, sign): return in_row([p] * lo + ([many(p)] if hi is None else [either([EMPTY, p], "")] * (hi - lo)), p.text + sign)  # x{2,3} is x x x?, as one part of its row; a round that is not needed is not empty
 def grouped(k, n, c):  # a pattern of about n letters; c: how many groups there are already
     e = "" if k else "\\"
     def atom(n):
