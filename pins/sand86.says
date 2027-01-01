@@ -139,40 +139,38 @@ Sand.Bytes.it_runs
       (∀ (k : Nat), k < 6 → (comp k).code.length ≤ 1048576) → ∀ (d : Sand.Disks) (n : Nat), ∃ p, p 0 = { cpu := Sand.Bytes.startOf comp s0, disks := d } ∧ Sand.Bytes.Path n p
 
 Sand.Bytes.gate_from
-∀ [P : Sand.Progs] [B : Sand.Boots],
-  Sand.Bytes.Errs B →
-    ∀ {s s' : Proven.Top.X86KState} {d : Sand.Disks},
-      Sand.Bytes.Comes s s' →
-        ¬Sand.Flushing (Sand.Bytes.cpuOf s) →
-          (∀ (j : Nat), j ∈ [0, 4, 5, 7, 8, 9, 10, 12] → (Sand.Bytes.cpuOf s).reg 0 ≠ Sand.Bytes.kinds j) →
-            (∀ (n : Nat), n < 256 → (Sand.Bytes.cpuOf s).reg 0 ≠ B.boss + UInt64.ofNat (4 * n) + 22528) →
-              (∀ (i : Nat), (Sand.Bytes.cpuOf s).reg 0 ≠ B.w8 (Sand.Boots.block i + 32)) →
-                (∀ (i : Nat) (q : UInt64),
-                    Sand.Calls i q (Sand.Bytes.cpuOf s) →
-                      (Sand.Bytes.cpuOf s).reg 0 = B.w8 (Sand.Boots.block i + 24) →
-                        (∀ (a : Nat), a < Sand.Code.BUF ∨ Sand.Code.BUF + 512 ≤ a → (Sand.Bytes.cpuOf s').mem a = (Sand.Bytes.cpuOf s).mem a) ∧
-                          ((Sand.Bytes.cpuOf s').reg 0 = 0 → ∀ (j : Nat), j < 512 → (Sand.Bytes.cpuOf s').mem (Sand.Code.BUF + j) = (d i q.toNat).getD j 0)) →
-                  (∀ (x : Nat),
-                      (Sand.Bytes.cpuOf s).reg 0 = B.fn 152 →
-                        (Sand.Bytes.cpuOf s).reg 8 = UInt64.ofNat x + Sand.Boots.add → Sand.Room x 8 → ∀ (a : Nat), a < x ∨ x + 8 ≤ a → (Sand.Bytes.cpuOf s').mem a = (Sand.Bytes.cpuOf s).mem a) →
-                    ((Sand.Bytes.cpuOf s).reg 0 = B.fn 96 → ∀ (a : Nat), a < Sand.Code.V + 96 ∨ Sand.Code.V + 104 ≤ a → (Sand.Bytes.cpuOf s').mem a = (Sand.Bytes.cpuOf s).mem a) →
-                      ((Sand.Bytes.cpuOf s).reg 0 = B.w8 (B.keys + 8) → ∀ (a : Nat), a < Sand.Code.V + 104 ∨ Sand.Code.V + 108 ≤ a → (Sand.Bytes.cpuOf s').mem a = (Sand.Bytes.cpuOf s).mem a) →
-                        ((Sand.Bytes.cpuOf s).reg 0 = B.fn 40 →
-                            (∀ (a : Nat), a < Sand.Code.V + 144 ∨ Sand.Code.V + 152 ≤ a → (Sand.Bytes.cpuOf s').mem a = (Sand.Bytes.cpuOf s).mem a) ∧
-                              ((Sand.Bytes.cpuOf s').reg 0 = 0 → Asm.ld8 (Sand.Bytes.cpuOf s').mem (Sand.Code.V + 144) = Sand.Boots.room)) →
-                          ((Sand.Bytes.cpuOf s).reg 0 = B.fn 312 →
-                              (∀ (a : Nat), a < Sand.Code.V + 136 ∨ Sand.Code.V + 152 ≤ a → (Sand.Bytes.cpuOf s').mem a = (Sand.Bytes.cpuOf s).mem a) ∧
-                                ((Sand.Bytes.cpuOf s').reg 0 = 0 →
-                                  Sand.Boots.devs < 18446744073709551616 ∧
-                                    Asm.ld8 (Sand.Bytes.cpuOf s').mem (Sand.Code.V + 136) = UInt64.ofNat Sand.Boots.devs ∧ Asm.ld8 (Sand.Bytes.cpuOf s').mem (Sand.Code.V + 144) = Sand.Boots.list)) →
-                            (∀ (i : Nat),
-                                i < Sand.Boots.devs →
-                                  (Sand.Bytes.cpuOf s).reg 0 = B.fn 152 →
-                                    (Sand.Bytes.cpuOf s).reg 1 = B.w8 (Sand.Boots.list + UInt64.ofNat (8 * i)) →
-                                      (Sand.Bytes.cpuOf s).reg 8 = UInt64.ofNat (Sand.Code.V + 160) + Sand.Boots.add →
-                                        (∀ (a : Nat), a < Sand.Code.V + 160 ∨ Sand.Code.V + 168 ≤ a → (Sand.Bytes.cpuOf s').mem a = (Sand.Bytes.cpuOf s).mem a) ∧
-                                          ((Sand.Bytes.cpuOf s').reg 0 = 0 → Asm.ld8 (Sand.Bytes.cpuOf s').mem (Sand.Code.V + 160) = Sand.Boots.block i)) →
-                              Sand.Bytes.Gate { cpu := s, disks := d } { cpu := s', disks := d }
+∀ [P : Sand.Progs] [B : Sand.Boots] {s s' : Proven.Top.X86KState} {d : Sand.Disks},
+  Sand.Bytes.Comes s s' →
+    ¬Sand.Flushing (Sand.Bytes.cpuOf s) →
+      (∀ (j : Nat), j ∈ [0, 4, 5, 7, 8, 9, 10, 12] → (Sand.Bytes.cpuOf s).reg 0 ≠ Sand.Bytes.kinds j) →
+        (∀ (n : Nat), n < 256 → (Sand.Bytes.cpuOf s).reg 0 ≠ B.boss + UInt64.ofNat (4 * n) + 22528) →
+          (∀ (i : Nat), (Sand.Bytes.cpuOf s).reg 0 ≠ B.w8 (Sand.Boots.block i + 32)) →
+            (∀ (i : Nat) (q : UInt64),
+                Sand.Calls i q (Sand.Bytes.cpuOf s) →
+                  (Sand.Bytes.cpuOf s).reg 0 = B.w8 (Sand.Boots.block i + 24) →
+                    (∀ (a : Nat), a < Sand.Code.BUF ∨ Sand.Code.BUF + 512 ≤ a → (Sand.Bytes.cpuOf s').mem a = (Sand.Bytes.cpuOf s).mem a) ∧
+                      ((Sand.Bytes.cpuOf s').reg 0 = 0 → ∀ (j : Nat), j < 512 → (Sand.Bytes.cpuOf s').mem (Sand.Code.BUF + j) = (d i q.toNat).getD j 0)) →
+              (∀ (x : Nat),
+                  (Sand.Bytes.cpuOf s).reg 0 = B.fn 152 →
+                    (Sand.Bytes.cpuOf s).reg 8 = UInt64.ofNat x + Sand.Boots.add → Sand.Room x 8 → ∀ (a : Nat), a < x ∨ x + 8 ≤ a → (Sand.Bytes.cpuOf s').mem a = (Sand.Bytes.cpuOf s).mem a) →
+                ((Sand.Bytes.cpuOf s).reg 0 = B.fn 96 → ∀ (a : Nat), a < Sand.Code.V + 96 ∨ Sand.Code.V + 104 ≤ a → (Sand.Bytes.cpuOf s').mem a = (Sand.Bytes.cpuOf s).mem a) →
+                  ((Sand.Bytes.cpuOf s).reg 0 = B.w8 (B.keys + 8) → ∀ (a : Nat), a < Sand.Code.V + 104 ∨ Sand.Code.V + 108 ≤ a → (Sand.Bytes.cpuOf s').mem a = (Sand.Bytes.cpuOf s).mem a) →
+                    ((Sand.Bytes.cpuOf s).reg 0 = B.fn 40 →
+                        (∀ (a : Nat), a < Sand.Code.V + 144 ∨ Sand.Code.V + 152 ≤ a → (Sand.Bytes.cpuOf s').mem a = (Sand.Bytes.cpuOf s).mem a) ∧
+                          ((Sand.Bytes.cpuOf s').reg 0 = 0 → Asm.ld8 (Sand.Bytes.cpuOf s').mem (Sand.Code.V + 144) = Sand.Boots.room)) →
+                      ((Sand.Bytes.cpuOf s).reg 0 = B.fn 312 →
+                          (∀ (a : Nat), a < Sand.Code.V + 136 ∨ Sand.Code.V + 152 ≤ a → (Sand.Bytes.cpuOf s').mem a = (Sand.Bytes.cpuOf s).mem a) ∧
+                            ((Sand.Bytes.cpuOf s').reg 0 = 0 →
+                              Sand.Boots.devs < 18446744073709551616 ∧
+                                Asm.ld8 (Sand.Bytes.cpuOf s').mem (Sand.Code.V + 136) = UInt64.ofNat Sand.Boots.devs ∧ Asm.ld8 (Sand.Bytes.cpuOf s').mem (Sand.Code.V + 144) = Sand.Boots.list)) →
+                        (∀ (i : Nat),
+                            i < Sand.Boots.devs →
+                              (Sand.Bytes.cpuOf s).reg 0 = B.fn 152 →
+                                (Sand.Bytes.cpuOf s).reg 1 = B.w8 (Sand.Boots.list + UInt64.ofNat (8 * i)) →
+                                  (Sand.Bytes.cpuOf s).reg 8 = UInt64.ofNat (Sand.Code.V + 160) + Sand.Boots.add →
+                                    (∀ (a : Nat), a < Sand.Code.V + 160 ∨ Sand.Code.V + 168 ≤ a → (Sand.Bytes.cpuOf s').mem a = (Sand.Bytes.cpuOf s).mem a) ∧
+                                      ((Sand.Bytes.cpuOf s').reg 0 = 0 → Asm.ld8 (Sand.Bytes.cpuOf s').mem (Sand.Code.V + 160) = Sand.Boots.block i)) →
+                          Sand.Bytes.Gate { cpu := s, disks := d } { cpu := s', disks := d }
 
 Sand.Bytes.gate_reads
 ∀ [P : Sand.Progs] [B : Sand.Boots],
@@ -263,15 +261,13 @@ Sand.Bytes.gate_keys
                   ∃ s', Sand.Bytes.Gate { cpu := s, disks := d } { cpu := s', disks := d } ∧ (Sand.Bytes.cpuOf s').reg 0 = 0 ∧ Base.slice (Sand.Bytes.cpuOf s').mem (Sand.Code.V + 104) 4 = k
 
 Sand.Bytes.gate_says
-∀ [P : Sand.Progs] [B : Sand.Boots],
-  Sand.Bytes.Errs B →
-    ∀ {s : Proven.Top.X86KState},
-      Sand.Bytes.Room s →
-        ∀ (d : Sand.Disks) (z : UInt64),
-          (∀ (j : Nat), j ∈ [0, 1, 3, 6] → (Sand.Bytes.cpuOf s).reg 0 ≠ Sand.Bytes.kinds j) →
-            (∀ (i : Nat), (Sand.Bytes.cpuOf s).reg 0 ≠ B.w8 (Sand.Boots.block i + 24)) →
-              (∀ (i : Nat), (Sand.Bytes.cpuOf s).reg 0 ≠ B.w8 (Sand.Boots.block i + 32)) →
-                ∃ s', Sand.Bytes.Gate { cpu := s, disks := d } { cpu := s', disks := d } ∧ (Sand.Bytes.cpuOf s').reg 0 = z ∧ (Sand.Bytes.cpuOf s').mem = (Sand.Bytes.cpuOf s).mem
+∀ [P : Sand.Progs] [B : Sand.Boots] {s : Proven.Top.X86KState},
+  Sand.Bytes.Room s →
+    ∀ (d : Sand.Disks) (z : UInt64),
+      (∀ (j : Nat), j ∈ [0, 1, 3, 6] → (Sand.Bytes.cpuOf s).reg 0 ≠ Sand.Bytes.kinds j) →
+        (∀ (i : Nat), (Sand.Bytes.cpuOf s).reg 0 ≠ B.w8 (Sand.Boots.block i + 24)) →
+          (∀ (i : Nat), (Sand.Bytes.cpuOf s).reg 0 ≠ B.w8 (Sand.Boots.block i + 32)) →
+            ∃ s', Sand.Bytes.Gate { cpu := s, disks := d } { cpu := s', disks := d } ∧ (Sand.Bytes.cpuOf s').reg 0 = z ∧ (Sand.Bytes.cpuOf s').mem = (Sand.Bytes.cpuOf s).mem
 
 Sand.Bytes.enter_any
 ∀ [P : Sand.Progs] [B : Sand.Boots] {s : Proven.Top.X86KState},

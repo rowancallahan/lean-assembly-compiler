@@ -93,7 +93,7 @@ theorem went [S : Sand.Scope] {d : Sand.Disks} {c : Asm.Cpu} {r : List UInt8} {p
     (may : (nat4 r 12 = 4 ∨ nat4 r 12 = 15) → S.may (nat4 r 0) (nat4 r 4 + 4294967296 * nat4 r 8)) (put : nat4 r 12 = 6 → S.put (nat4 r 0) (nat4 r 4 + 4294967296 * nat4 r 8)) :
     Sand.Flows (Went fetch r p c.mem d x) d (Sand.behind Sand.Code.loop) c := by
   obtain ⟨o11, o13, o3, o9⟩ := rely
-  have asked : nat4 r 12 ≠ 9 → ∀ [Sand.Hist] (d' : Sand.Disks) (l : List Code.Ins) (c' : Asm.Cpu), Sand.Asked r p c.mem d d' l c' → Went fetch r p c.mem d x d' l c' := fun n9 d' l c' u => by
+  have asked : nat4 r 12 ≠ 9 → ∀ [Sand.Hist] (d' : Sand.Disks) (l : List Code.Ins) (c' : Asm.Cpu), Sand.Asked r p c.mem d d' l c' → Went fetch r p c.mem d x d' l c' := fun n9 _ d' l c' u => by
     rcases u with u | u | ⟨u, A', H', g, g6, _⟩
     · exact .inl ⟨⟨.inl u.1, u.2.2.1.speaks⟩, u.2.1⟩
     · exact .inl ⟨⟨.inr u.1, u.2.2.1.speaks⟩, u.2.1⟩
