@@ -368,3 +368,8 @@ theorem cut_correct : Correct m spec 0 := by
     exact run_eq hi hlen _ _ _ _ _ _ _ _ _ _ (at1 98 (by decide)) (at1 99 (by decide)) (at1 102 (by decide)) (at1 100 (by decide)) h5
   · rw [show UInt8.toUInt64 0 = 0 from rfl] at h1
     rw [if_pos h1, h2]; rfl
+
+/-! examples as theorems on `spec` itself: an ordinary case (-c), an edge (-f with -d), and an error, checked by the kernel -/
+example : spec [[45, 99], [49, 45, 51]] [] ("hello\nworld\n".toUTF8.toList) = (0, "hel\nwor\n".toUTF8.toList) := by decide +kernel
+example : spec [[45, 102], [50], [45, 100], [44]] [] ("a,b,c\nd,e,f\n".toUTF8.toList) = (0, "b\ne\n".toUTF8.toList) := by decide +kernel
+example : spec [] [] ("x\n".toUTF8.toList) = (1, []) := by decide +kernel
