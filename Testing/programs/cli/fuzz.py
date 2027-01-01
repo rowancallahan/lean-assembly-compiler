@@ -448,7 +448,7 @@ def _():
     def command():
         a = "" if R.random() < .5 else addr() if R.random() < .5 else addr() + sp() + "," + sp() + addr()
         a += sp() + ("!" + sp() if R.random() < .2 else ""); r = R.random()
-        if not SED_NEW[0]: r = .34 + r * .66
+        if not SED_NEW[0]: r = R.uniform(.17, .21) if R.random() < .12 else .34 + r * .66  # of the rest, sed has { }
         if r < .16: return a + R.choice("nNhHgGxxGNPPDt")
         if r < .22: return a + "{" + sp() + joined([command() for _ in range(R.choice([0, 1, 2, 2, 3]))]) + R.choice(["", "", ";", "\n"]) + "}"
         if r < .27: return a + R.choice("aic") + R.choice([" ", "", "  ", "\\", "\\\n", "\\\n", "\\\n "]) + R.choice(["w", "w y", "p", "[", "&", "}"]) + "".join(R.choice(["", " ", "w", "\\\n", "\\\\", "\\t", "\\;", ";p", "#", "}"]) for _ in range(R.randint(0, 3))) + "k"

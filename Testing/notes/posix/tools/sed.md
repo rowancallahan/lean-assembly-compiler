@@ -3,7 +3,7 @@ Theorem: `sed_correct`. Page read up to APPLICATION USAGE; XBD 9 read; see `REGE
 
 - DONE `-n -E -e`, file operands as one stream; line, `$`, `/re/`, `\cREc` addresses, ranges, `!`; `;` and blanks between commands. `sed_correct`
 - DONE `d p q =`; `s` with any delimiter, `&`, `\1`..`\9`, newline in the new text, flags `g p n`.
-- OPEN `{ }`. `sed '/a/{p;p}'`. middle
+- DONE `{ }`, nested, with addresses and `!`; a `}` may follow a command directly (GNU the same). `sed_correct`. OPEN within it: a block that starts in one `-e` and ends in another. small
 - DONE `i\` and `c\` with text over several lines; a backslash in the text is dropped and the next character is literal (GNU the same, except that GNU also takes `i text` on one line, which is not POSIX and is refused here). `sed_correct`
 - OPEN `a`. `sed 'a\<newline>x'`. small
 - OPEN a text that goes on in the next `-e`. `sed -e 'a\' -e x`. small
