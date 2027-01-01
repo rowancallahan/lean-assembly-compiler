@@ -21,6 +21,7 @@ struct table_setup {
   unsigned char *brk; long brk_len;               /* all zero, for brk */
   unsigned char *map; long map_len;               /* all zero, at a multiple of 4096, for mmap */
   unsigned char *mem; long mem_len;               /* if not 0: files in memory (memfiles.c) may be made, and their contents lie here */
+  const char *const *keep; int nkeep;             /* "NAME=/wN", at most 8: at exit the file NAME in memory is written into the Nth space of w: */
   unsigned char *stack; long stack_len;           /* where the stack may be: a C library finds its size by asking mremap */
 };
 void lb_files_give(void (*give)(const void *p, long n));      /* the files in memory: name, 0, size in decimal, 0, bytes, and so on */

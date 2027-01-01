@@ -35,7 +35,7 @@ Besides, both read the `ls-R` file lists on Linux; not needed with a short path.
 ## DVI, for a viewer before any PDF
 The one-page text with a formula: a DVI file of **732 bytes**. It names 8 fonts (`cmr10 cmr7 cmr5 cmmi10 cmmi7 cmsy10 cmsy7 cmex10`); as PK bitmaps at 600 dpi (`ljfour`) they are **88 KB** together (the same as Type 1: 237 KB).
 
-**Since:** files in the program's memory (`memfiles.c`) are there; with them `tex` writes `p.dvi` and `p.log` on Linux with our library, as the ordinary TeX does (`mem/test.py`). The DVI is lost at the end: no way out yet.
+**Since:** files in the program's memory (`memfiles.c`) are there; with them `tex` writes `p.dvi` and `p.log` on Linux with our library, as the ordinary TeX does (`mem/test.py`). In the sandbox `tex --keep=p.dvi=/w0` leaves the DVI in a space of `w:`, the same bytes as Linux's TeX but for the date.
 
 ## What LeanBox would need
 Making and writing files (the same lack as for Python); memory for one program: 40 MB in one piece of the 43, and the library must give it; for PDF a second program run after the first; for LaTeX 7 MB of files on the volume.

@@ -78,3 +78,26 @@ void lb_files_give(void (*give)(const void *p, long n)) {
     for (long at = 0; at < f->size; at += MF_BLOCK) { unsigned short b = mf_block_of(f, at / MF_BLOCK, 0); must(b); give(S.mem + b * (long)MF_BLOCK, f->size - at < MF_BLOCK ? f->size - at : MF_BLOCK); }
   }
 }
+
+/* Handing over: "NAME=/wN" (setup.keep). The words and the right are looked at before the program runs, the file and its size when it ends. Nothing of a file is written unless all of it fits */
+static int number_in(const char *s, u64 *n); static const char *after(const char *s, const char *head);      /* table.c, below */
+static int mf_keep_parts(const char *spec, char *name, u64 *n) {
+  long at = -1; for (long i = 0; spec[i]; i++) if (spec[i] == '=') at = i;
+  if (at < 1 || at >= MF_NAME || !after(spec + at + 1, "/w") || !number_in(spec + at + 3, n)) return 0;
+  copy(name, spec, at); name[at] = 0; return 1;
+}
+static int mf_keep_no(const char *spec, const char *why) { lb_host_write(2, "keep: ", 6); lb_host_write(2, spec, length(spec)); lb_host_write(2, ": ", 2); lb_host_write(2, why, length(why)); lb_host_write(2, "; nothing written\n", 18); return 0; }
+static void mf_keep_check(void) {
+  must(S.nkeep >= 0 && S.nkeep <= 8 && (!S.nkeep || S.mem));
+  for (int i = 0; i < S.nkeep; i++) { char name[MF_NAME]; u64 n;
+    if (!mf_keep_parts(S.keep[i], name, &n)) { mf_keep_no(S.keep[i], "not NAME=/wN"); lb_host_exit(1); }
+    if (n >= (u64)S.nwrite) { mf_keep_no(S.keep[i], "no such space of w:"); lb_host_exit(1); } }
+}
+static int mf_keep(const char *spec) {
+  char name[MF_NAME]; u64 n; must(mf_keep_parts(spec, name, &n));
+  struct mfile *f = mf_find(name); if (!f || f->dir) return mf_keep_no(spec, "the program made no such file");
+  const struct table_space *w = &S.write[n]; if ((u64)f->size > w->count * 512) return mf_keep_no(spec, "the space of w: is too small for the file");
+  for (u64 i = 0; i < w->count && (long)(i * 512) <= f->size; i++) { u8 b[512]; zero(b, 512); mf_read(f, b, 512, (long)(i * 512)); if (lb_host_write_block(w->first + i, b)) return mf_keep_no(spec, "the system refused the write"); }
+  if (lb_host_flush()) return mf_keep_no(spec, "the disk did not take it");
+  return 1;
+}

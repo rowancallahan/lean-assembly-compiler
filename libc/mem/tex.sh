@@ -9,7 +9,7 @@ echo "04b579bacd8b79275cdf886cca36b89f884666f5ce0cb630f4d779a3826abd76  src.tar.
 [ -d src ] || { mkdir src; tar xf src.tar.xz -C src --strip-components 1; }
 [ -d z ] || git clone -q -c advice.detachedHead=false --depth 1 --branch v1.3.1 https://github.com/madler/zlib z
 [ "$(git -C z rev-parse HEAD)" = 51b7f2abdade71cd9bb0e7a373ef2610ec6f9daf ]
-F="-Os -fno-stack-protector -fno-pie -no-pie -fcf-protection=none -U_FORTIFY_SOURCE -D__thread= -D_Thread_local= -ffunction-sections -fdata-sections"
+F="-Os -fno-stack-protector -fPIE -fcf-protection=none -U_FORTIFY_SOURCE -D__thread= -D_Thread_local= -ffunction-sections -fdata-sections"
 (cd z && CC=$D/mcc CFLAGS="$F" ./configure --static > cfg.log && make -j4 libz.a > mk.log 2>&1)
 off=""; for e in etex ptex eptex uptex euptex pdftex xetex aleph hitex mf mflua mfluajit mp pmp upmp luatex luajittex luahbtex luajithbtex synctex; do off="$off --disable-$e"; done
 rm -rf obj; mkdir obj; cd obj

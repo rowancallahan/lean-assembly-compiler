@@ -475,7 +475,7 @@ static long do_munmap(long at, long len) {                           /* the page
 
 void lb_table_init(const struct table_setup *s) {
   S = *s; brk_used = 0; cwd[0] = 0; told_no_clock = 0; lb_tp = 0; pending = -1; zero(&tio, sizeof tio); tio.mode[0] = 0x500; tio.mode[1] = 5; tio.mode[2] = 0xbf; tio.mode[3] = 0x8a3b; tio.cc[0] = 3; tio.cc[2] = 127; tio.cc[6] = 1; zero(page_used, sizeof page_used); V.ready = 0; fat_tag = data_tag = 0;
-  mf_init();
+  mf_init(); mf_keep_check();
   for (int d = 0; d < NFD; d++) { fds[d] = 0; opens[d].refs = 0; }
   for (int d = 0; d < 3; d++) { zero(&opens[d], sizeof opens[d]); opens[d].refs = 1; opens[d].kind = d + IN; opens[d].n.ino = 1; fds[d] = &opens[d]; }
   if (S.key) opens[0].kind = KEYS;
@@ -632,7 +632,8 @@ long lb_answer(long number, long a, long b, long c, long d, long e, long f) {
   case 334: return -ENOSYS;                                                                     /* rseq: refused, libc goes on */
   case 60: case 231:                                                                          /* exit, exit_group: what was written gets its end */
     for (long i = 0; i < NFD; i++) if (fds[i]) { long r = shut(i); if (r) { say("table: the end of a written text is lost ", r); lb_host_exit(125); } }
-    lb_host_exit(a & 255);                                                        /* exit, exit_group */
+    { int status = a & 255; for (int i = 0; i < S.nkeep; i++) if (!mf_keep(S.keep[i]) && !status) status = 1;
+      lb_host_exit(status); }                                                     /* exit, exit_group */
   }
   say("table: unknown call ", number); return -ENOSYS;
 }

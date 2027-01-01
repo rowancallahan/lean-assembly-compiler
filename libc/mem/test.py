@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """test.py OUT SOCKDIR LUASRC [TEXDIR]: files in the program's memory (memfiles.c).
 OUT: sandbox/build.sh's. SOCKDIR: net/sockets.sh's (its objects make a program of Linux out of one of the box). LUASRC: DIR/src/lua/src of libc/build.sh. TEXDIR: mem/tex.sh's.
-Random file operations against a folder of Linux; a full memory; Lua; plain TeX against this Linux's TeX; the same operations in the sandbox in QEMU."""
+Random file operations against a folder of Linux; a full memory; Lua; plain TeX against this Linux's TeX, on Linux and in the sandbox with --keep; the same operations in the sandbox in QEMU."""
 import glob, os, re, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 O, S, LUA = map(os.path.abspath, sys.argv[1:4]); TEX = os.path.abspath(sys.argv[4]) if len(sys.argv) > 4 else None
@@ -83,7 +83,20 @@ if TEX:
     mine = made.get("p.log", b"").decode(); check(tail(mine).split() == tail(log).split(), "and p.log from the input line on", (tail(mine), tail(log)))
 # 5. in the sandbox
 sys.path[:0] = [L + "/../gnu", L + "/../sandbox"]
-import run as box
+import disk, run as box
+from machine import Machine
+if TEX:      # plain TeX from the text on the volume to p.dvi in a space of w:
+    sh(L + "/leanbox-cc", "--memfiles", W + "/tex-texextra.o", W + "/tex-texini.o", W + "/tex-tex0.o", W + "/tex-tex-pool.o", W + "/lib/lib.a", TEX + "/obj/texk/kpathsea/.libs/libkpathsea.a", TEX + "/z/libz.a", "-o", T + "/TEX")
+    img = T + "/d.img"; disk.make(img, O + "/sandbox.efi", {"TEX": open(T + "/TEX", "rb").read()})
+    disk.volume(img, 2, L + "/../files/workspace.py", {"long.tex": b"A line of text.\\par\n" * 400 + b"\\bye\n", **{n: open(f"{T}/vol/{n}", "rb").read() for n in ("p.tex", "tex", "tex.fmt")}})      # long.tex: a DVI of more than the 4096 bytes of w:
+    at = f"{img}@@{disk.P[1][0] * 512}"; sh("mmd", "-i", at, "::/texmf", "::/texmf/web2c"); sh("mcopy", "-i", at, T + "/vol/texmf/web2c/texmf.cnf", "::/texmf/web2c/texmf.cnf")
+    w_at, w_n = disk.P[3]
+    def space(): return open(img, "rb").read()[w_at * 512:(w_at + w_n) * 512]
+    before = space(); m = Machine(img); m.until("\n$ ", 120); RUN = " -interaction=batchmode "
+    for rights, keep, doc, said, what in (("r:2", "--keep=p.dvi=/w0", "p.tex", "no such space of w:", "no w:"), ("r:2 w:4", "--keep=long.dvi=/w0", "long.tex", "too small", "a w: too small for the file"), ("r:2 w:4", "--keep=q.dvi=/w0", "p.tex", "made no such file", "a name that is not made")):
+        g = m.do(f"{rights} tex {keep}{RUN}{doc}", 60); check(said in g and "nothing written" in g and "status 1" in g and space() == before, f"--keep, {what}: one sentence, a status, the disk as it was", g)
+    g = m.do("r:2 w:4 tex --keep=p.dvi=/w0" + RUN + "p.tex", 60); m.stop(); after = space()
+    check(dated(after[:len(dvi)]) == dated(dvi) and after[len(dvi):(len(dvi) + 511) // 512 * 512] == bytes(-len(dvi) % 512), f"plain TeX in the sandbox: p.dvi in w: is this Linux's TeX's, {len(dvi)} bytes, the date apart", (g, after[:80]))
 sh(L + "/leanbox-cc", "--memfiles", H + "/ops.c", "-o", T + "/OPS")
 cases = [{"tool": "ops", "label": str(s), "prog": "OPS", "exe": None, "words": [str(s), "60"], "files": {}, "stdin": b""} for s in range(8)]
 got = [g for g, _ in box.box(O, {"OPS": open(T + "/OPS", "rb").read()}, cases)]
