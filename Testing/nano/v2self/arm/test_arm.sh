@@ -34,7 +34,7 @@ bad() { echo "FAIL $1"; fail=1; }
 fail=0
 
 grep -v '^--' "$D/rv2arm.lean" > "$T/rv2arm.src"
-rvrun "$V/B2.bin" "$T/rv2arm.src" "$T/rv2arm_rv.bin" "$T/l"
+rvrun "$V/B2.bin" "$T/rv2arm.src" "$T/rv2arm_rv.bin" "$T/l" || { cat "$T/l"; bad "B2 on the translator"; exit 1; }
 RUN="$QRV $T/shim_rv $T/rv2arm_rv.bin" "$D/rv2arm.sh" "$T/rv2arm_rv.bin" > "$T/rv2arm_arm.bin"
 ARM="$QEMU $T/shim_arm $T/rv2arm_arm.bin"
 RUN="$ARM" "$D/rv2arm.sh" "$T/rv2arm_rv.bin" | cmp -s - "$T/rv2arm_arm.bin" && ok "ARM translator fixpoint" || bad "fixpoint"

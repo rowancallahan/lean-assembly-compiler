@@ -282,6 +282,7 @@ def check(srcb, inputs, d):
     if 'CRASH' in (ref[0], arm[0]): return 'crash', S
     if arm != ref: return 'compile', S
     if nan != ref: return 'nanorun', S
+    if ref[0] == 'REFUSED': return None, {'accepted': False, 'st': 'refused'}
     if not (ref[1] == 0 and len(ref[2]) > 0):
         return None, {'accepted': False, 'st': ref[1]}
     t = run(['sh', RV2ARM, rv], out=parm, env={'RUN': f'{QEMU} {SH} {RV2ARM_ARM}'})
@@ -372,6 +373,7 @@ def main():
             last = time.time()
             print(f'STATUS shard {shard}/{nsh} {time.strftime("%H:%M:%S")} elapsed {int(last - t0)}s {json.dumps(cnt)}',
                   flush=True)
+    assert cnt['cases'] < 20 or 10 * cnt['accepted'] >= cnt['cases'], 'nano accepts under a tenth of the programs: the test covers little'
     assert sum(plain) < 5 or plain[1] >= plain[0], f'nano accepts {plain[1]} of {sum(plain)} unmutated programs, under half: the test covers little'
     print(f'DONE shard {shard}/{nsh} {json.dumps(cnt)}', flush=True)
 

@@ -96,7 +96,7 @@ def case(src, inputs):
     rc, _, err = sh(NANORUN + [str(B2), str(prog), str(code)])
     st = status(err)
     size = code.stat().st_size if code.exists() else 0
-    assert (rc, st, size > 0) in ((0, 0, True), (4, None, False), (1, -12, False)),   # 4: nanorun says refused f'the compiler crashed: exit {rc}, status {st}, {size} bytes: {err[-300:]}'   # not a refusal
+    assert (rc, st, size > 0) in ((0, 0, True), (4, None, False), (1, -12, False)), f'the compiler crashed: exit {rc}, status {st}, {size} bytes: {err[-300:]}'   # 4: refused
     if not size:
         stats['compile-rejected'] += 1
         return

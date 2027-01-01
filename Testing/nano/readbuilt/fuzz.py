@@ -121,4 +121,4 @@ if __name__ == "__main__":
         ex = {k: CASES[k][0].split() for k in range(M)}; got = {k: "same" if o is not None and k in V and V[k] == str(o) else "valid" if o is None and k in V else "invalid" if o is None else "WRONG" for k, _, o in L}
         bad = [(ex[k][0], "wanted", ex[k][1], "got", got[k]) for k in ex if got[k] != ex[k][1]]; print(f"readbuilt cases: {M}, other than wanted: {len(bad)}", *bad, sep="\n"); sys.exit(1 if bad else 0)
     print(f"readbuilt fuzz: {N} programs, Lean accepts {len(V)}, nano {len(acc)}; accepted by nano only: {len(wrong)} {wrong[:8]}; another value: {len(diff)} {diff[:8]}; refused though valid: {len(lost)}")
-    (O / "lost.txt").write_text("\n".join(map(str, lost))); sys.exit(1 if wrong or diff else 0)
+    (O / "lost.txt").write_text("\n".join(map(str, lost))); assert 3 * len(acc) >= len(V), "nano accepts under a third of Lean's programs: the test covers little"; sys.exit(1 if wrong or diff else 0)

@@ -280,6 +280,7 @@ def main():
             print(f'{nm}: {cat} -> minimized to {len(small.splitlines())} lines')
             with open(os.path.join(WORK, 'alarms', nm + '.min.lean'), 'w') as f: f.write(small)
             minimized[nm] = small
+    gap = sum(k for c, k in cnt.items() if c.startswith('GAP')); assert gap <= len(items) // 4, f'nano refuses {gap} programs that the rules accept: the test covers little'
     nacc, nruns, lfails = lean_accept_check(info, [nm for nm, _, _ in items])
     for nm, c, d in lfails:
         print(f'FAIL lean accept-side {nm}: {c}: {d}')
