@@ -60,6 +60,59 @@ Link.nanoDoes : Restricted.Kernel.NanoDoes Restricted.Kernel.image
   [Restricted.SilentCancel]
   [Restricted.LocalHooks Restricted.Kernel.window (Restricted.Kernel.window + Restricted.Kernel.winSize)],
   Restricted.Kernel.LearnsNothing Restricted.Kernel.image (Restricted.Kernel.Step Restricted.Kernel.image)
+@ClockReal.simulates : ∀ [Restricted.QuietHooks] [Restricted.QuietMemory] [Restricted.QuietDevices]
+  [Restricted.SilentCancel], ClockReal.Simulates Restricted.Kernel.image (ClockReal.StepReal Restricted.Kernel.image)
+@ClockReal.changes_nothing_real : ∀ [Restricted.QuietHooks] [Restricted.QuietMemory] [Restricted.QuietDevices]
+  [Restricted.SilentCancel] (v : Box.Driver),
+  v.Good →
+    ∀ (u : Box.Setup) (program : List UInt8) (x y : Restricted.Kernel.Mc),
+      Restricted.Kernel.Fits Restricted.Kernel.image u →
+        Restricted.Kernel.Boot Restricted.Kernel.image u program x →
+          ClockReal.Runs (ClockReal.StepReal Restricted.Kernel.image v u.blocks) x y →
+            ∀ (b : UInt64), ¬Box.may u.write b → y.disk b = x.disk b
+@ClockReal.no_panic_real : ∀ [Restricted.QuietHooks] [Restricted.QuietMemory] [Restricted.QuietDevices]
+  [Restricted.SilentCancel] (v : Box.Driver),
+  v.Good →
+    ∀ (u : Box.Setup) (program : List UInt8) (x y : Restricted.Kernel.Mc),
+      Restricted.Kernel.Fits Restricted.Kernel.image u →
+        Restricted.Kernel.Boot Restricted.Kernel.image u program x →
+          ClockReal.Runs (ClockReal.StepReal Restricted.Kernel.image v u.blocks) x y →
+            ¬Restricted.Kernel.atM y.s Restricted.Kernel.image.panic
+@ClockReal.not_stuck_real : ∀ [Restricted.QuietHooks] [Restricted.QuietMemory] [Restricted.QuietDevices]
+  [Restricted.SilentCancel], ClockReal.NotStuckReal Restricted.Kernel.image
+@ClockReal.end_carries : ∀ [Restricted.QuietHooks] [Restricted.QuietMemory] [Restricted.QuietDevices]
+  [Restricted.SilentCancel], ClockReal.EndCarries Restricted.Kernel.image
+@ClockReal.serves_real : ∀ [Restricted.QuietHooks] [Restricted.QuietMemory] [Restricted.QuietDevices]
+  [Restricted.SilentCancel] (v : Box.Driver),
+  v.Good →
+    ∀ (u : Box.Setup) (program : List UInt8) (x0 x : Restricted.Kernel.Mc),
+      Restricted.Kernel.Fits Restricted.Kernel.image u →
+        Restricted.Kernel.Boot Restricted.Kernel.image u program x0 →
+          ClockReal.Runs (ClockReal.StepReal Restricted.Kernel.image v u.blocks) x0 x →
+            Restricted.Kernel.atM x.s 2147483756 →
+              ∀ (q : List UInt64),
+                q.length = 50 →
+                  Restricted.Kernel.Holds x.s Restricted.Kernel.image.P.toNat (Box.words q) →
+                    ∀ (w : List UInt8),
+                      w.length = Restricted.Kernel.winSize →
+                        Restricted.Kernel.Holds x.s Restricted.Kernel.window w →
+                          ClockReal.FirstReal Restricted.Kernel.image v u.blocks
+                            (fun (z : Restricted.Kernel.Mc) =>
+                              ∃ (b : Box.World (List UInt64)),
+                                Restricted.Kernel.Shows Restricted.Kernel.image
+                                    (if Restricted.Kernel.reg x.s 10 = 8 then Restricted.Kernel.image.stop
+                                    else Restricted.Kernel.image.killed)
+                                    x.round b z ∧
+                                  Restricted.Kernel.Right v u (x.round - 1)
+                                    (Decidable.decide (Restricted.Kernel.reg x.s 10 = 8)) (Box.callIn q)
+                                    { regs := q, memory := w, disk := x.disk, out := x.out, stopped := Bool.false } b)
+                            x
+@ClockReal.logged : ∀ [Restricted.QuietHooks] [Restricted.QuietMemory] [Restricted.QuietDevices]
+  [Restricted.SilentCancel], ClockReal.Logged Restricted.Kernel.image
+@ClockReal.learns_nothing_of_second : ∀ [Restricted.QuietHooks] [Restricted.QuietMemory] [Restricted.QuietDevices]
+  [Restricted.SilentCancel]
+  [Restricted.LocalHooks Restricted.Kernel.window (Restricted.Kernel.window + Restricted.Kernel.winSize)],
+  ClockReal.Second Restricted.Kernel.image → ClockReal.LearnsNothingReal Restricted.Kernel.image
 structure Restricted.Kernel.Safety [Restricted.QuietHooks] [Restricted.QuietMemory] [Restricted.QuietDevices]
   [Restricted.SilentCancel] (I : Restricted.Kernel.Image) : Prop
 number of parameters: 5
@@ -370,9 +423,9 @@ Restricted.Kernel.Step.put : ∀ {I : Restricted.Kernel.Image} {v : Box.Driver} 
 Restricted.Kernel.Step.time : ∀ {I : Restricted.Kernel.Image} {v : Box.Driver} {blocks : UInt64}
   (x : Restricted.Kernel.Mc),
   x.s.regs.get? LeanRV64D.Register.cur_privilege = Option.some LeanRV64D.Privilege.User →
-    ∀ (mtime mcycle mip : BitVec 64),
+    ∀ (mtime mcycle mip mtimecmp : BitVec 64),
       Restricted.Kernel.Step I v blocks x
-        { s := Restricted.Kernel.clocked x.s mtime mcycle mip, disk := x.disk, out := x.out, round := x.round }
+        { s := Restricted.Kernel.clocked x.s mtime mcycle mip mtimecmp, disk := x.disk, out := x.out, round := x.round }
 inductive Restricted.Kernel.Reach : Restricted.Kernel.Image →
   Box.Driver → UInt64 → Restricted.Kernel.Mc → Restricted.Kernel.Mc → Prop
 number of parameters: 4
@@ -387,8 +440,10 @@ structure Restricted.Kernel.Boot (I : Restricted.Kernel.Image) (u : Box.Setup) (
   (x : Restricted.Kernel.Mc) : Prop
 number of parameters: 4
 fields:
+  Restricted.Kernel.Boot.menv : ∃ (o : LeanRV64D.RegisterType LeanRV64D.Register.menvcfg),
+      x.s.regs.get? LeanRV64D.Register.menvcfg = Option.some o ∧ o &&& Restricted.menvWpri = 0#64
   Restricted.Kernel.Boot.machine : ∃ (a : Restricted.A),
-      Restricted.Rep x.s a ∧
+      Restricted.Rep (Restricted.Kernel.noMenv x.s) a ∧
         (∀ (i : Nat), i < 64 → a.cfg[i]! = 0#8) ∧
           LeanRV64D.Functions._get_Mstatus_MPP (a.m &&& 18446744073709551607#64) ≠ 2#2 ∧
             a.m &&& Restricted.keptMask = 42949672960#64
@@ -407,9 +462,12 @@ fields:
 constructor:
   Restricted.Kernel.Boot.mk {I : Restricted.Kernel.Image} {u : Box.Setup} {program : List UInt8}
     {x : Restricted.Kernel.Mc}
+    (menv :
+      ∃ (o : LeanRV64D.RegisterType LeanRV64D.Register.menvcfg),
+        x.s.regs.get? LeanRV64D.Register.menvcfg = Option.some o ∧ o &&& Restricted.menvWpri = 0#64)
     (machine :
       ∃ (a : Restricted.A),
-        Restricted.Rep x.s a ∧
+        Restricted.Rep (Restricted.Kernel.noMenv x.s) a ∧
           (∀ (i : Nat), i < 64 → a.cfg[i]! = 0#8) ∧
             LeanRV64D.Functions._get_Mstatus_MPP (a.m &&& 18446744073709551607#64) ≠ 2#2 ∧
               a.m &&& Restricted.keptMask = 42949672960#64)
@@ -700,6 +758,513 @@ def Box.bytes : List UInt8 → UInt64 → UInt64 → List UInt8 :=
 fun (m : List UInt8) (o n : UInt64) => List.take n.toNat (List.drop o.toNat m)
 def Box.blockAt : List UInt8 → UInt64 → Box.Block :=
 fun (m : List UInt8) (o : UInt64) => Vector.ofFn fun (i : Fin 512) => m.getD (o.toNat + ↑i) 0
+inductive ClockReal.StepReal : Restricted.Kernel.Image →
+  Box.Driver → UInt64 → Restricted.Kernel.Mc → Restricted.Kernel.Mc → Prop
+number of parameters: 4
+constructors:
+ClockReal.StepReal.cpu : ∀ {I : Restricted.Kernel.Image} {v : Box.Driver} {blocks : UInt64} (x : Restricted.Kernel.Mc)
+  (mtime mcycle mip : BitVec 64) (s' : Restricted.St),
+  Restricted.StepTo (Restricted.ticked x.s mtime mcycle mip) s' →
+    (∀ (d : BitVec 64), d ∈ [I.blkInit, I.blkIo, I.putn] → ¬Restricted.Kernel.atM x.s d) →
+      ∀ (round : Nat),
+        (Restricted.Kernel.atM x.s I.run → round = x.round + 1) →
+          (¬Restricted.Kernel.atM x.s I.run → round = x.round) →
+            ClockReal.StepReal I v blocks x { s := s', disk := x.disk, out := x.out, round := round }
+ClockReal.StepReal.init : ∀ {I : Restricted.Kernel.Image} {v : Box.Driver} {blocks : UInt64}
+  (x y : Restricted.Kernel.Mc),
+  Restricted.Kernel.atM x.s I.blkInit → ClockReal.InitDoes2 I blocks x y → ClockReal.StepReal I v blocks x y
+ClockReal.StepReal.io : ∀ {I : Restricted.Kernel.Image} {v : Box.Driver} {blocks : UInt64} (x y : Restricted.Kernel.Mc),
+  Restricted.Kernel.atM x.s I.blkIo → ClockReal.IoDoes2 I v blocks x y → ClockReal.StepReal I v blocks x y
+ClockReal.StepReal.put : ∀ {I : Restricted.Kernel.Image} {v : Box.Driver} {blocks : UInt64}
+  (x y : Restricted.Kernel.Mc),
+  Restricted.Kernel.atM x.s I.putn → ClockReal.PutDoes2 x y → ClockReal.StepReal I v blocks x y
+inductive ClockReal.Runs : (Restricted.Kernel.Mc → Restricted.Kernel.Mc → Prop) →
+  Restricted.Kernel.Mc → Restricted.Kernel.Mc → Prop
+number of parameters: 2
+constructors:
+ClockReal.Runs.here : ∀ {R : Restricted.Kernel.Mc → Restricted.Kernel.Mc → Prop} {x : Restricted.Kernel.Mc},
+  ClockReal.Runs R x x
+ClockReal.Runs.more : ∀ {R : Restricted.Kernel.Mc → Restricted.Kernel.Mc → Prop} {x : Restricted.Kernel.Mc}
+  (y z : Restricted.Kernel.Mc), ClockReal.Runs R x y → R y z → ClockReal.Runs R x z
+def ClockReal.NotStuckReal : Restricted.Kernel.Image → Prop :=
+fun (I : Restricted.Kernel.Image) =>
+  ∀ (v : Box.Driver),
+    v.Good →
+      ∀ (u : Box.Setup) (program : List UInt8) (x0 x : Restricted.Kernel.Mc),
+        Restricted.Kernel.Fits I u →
+          Restricted.Kernel.Boot I u program x0 →
+            ClockReal.Runs (ClockReal.StepReal I v u.blocks) x0 x →
+              x.s.regs.get? LeanRV64D.Register.cur_privilege = Option.some LeanRV64D.Privilege.Machine →
+                ∃ (z : Restricted.Kernel.Mc), ClockReal.StepReal I v u.blocks x z
+def ClockReal.Simulates : Restricted.Kernel.Image →
+  (Box.Driver → UInt64 → Restricted.Kernel.Mc → Restricted.Kernel.Mc → Prop) → Prop :=
+fun (I : Restricted.Kernel.Image) (real : Box.Driver → UInt64 → Restricted.Kernel.Mc → Restricted.Kernel.Mc → Prop) =>
+  ∀ (v : Box.Driver),
+    v.Good →
+      ∀ (u : Box.Setup) (program : List UInt8) (x0 x : Restricted.Kernel.Mc),
+        Restricted.Kernel.Fits I u →
+          Restricted.Kernel.Boot I u program x0 →
+            ClockReal.Runs (real v u.blocks) x0 x →
+              ∃ (y : Restricted.Kernel.Mc), Restricted.Kernel.Reach I v u.blocks x0 y ∧ ClockReal.Rel I x y
+structure ClockReal.Rel (I : Restricted.Kernel.Image) (x y : Restricted.Kernel.Mc) : Prop
+number of parameters: 3
+fields:
+  ClockReal.Rel.disk : x.disk = y.disk
+  ClockReal.Rel.out : x.out = y.out
+  ClockReal.Rel.round : x.round = y.round
+  ClockReal.Rel.mem : x.s.mem = y.s.mem
+  ClockReal.Rel.rest : x.s.cycleCount = y.s.cycleCount ∧ x.s.sailOutput = y.s.sailOutput
+  ClockReal.Rel.regs : ∀ (r : LeanRV64D.Register),
+      ¬r ∈ ClockReal.loose → r ≠ LeanRV64D.Register.x6 → x.s.regs.get? r = y.s.regs.get? r
+  ClockReal.Rel.t1 : x.s.regs.get? LeanRV64D.Register.x6 = y.s.regs.get? LeanRV64D.Register.x6 ∨ ClockReal.Late I y.s
+  ClockReal.Rel.there : ∀ (r : LeanRV64D.Register), y.s.regs.contains r = Bool.true → x.s.regs.contains r = Bool.true
+constructor:
+  ClockReal.Rel.mk {I : Restricted.Kernel.Image} {x y : Restricted.Kernel.Mc} (disk : x.disk = y.disk)
+    (out : x.out = y.out) (round : x.round = y.round) (mem : x.s.mem = y.s.mem)
+    (rest : x.s.cycleCount = y.s.cycleCount ∧ x.s.sailOutput = y.s.sailOutput)
+    (regs :
+      ∀ (r : LeanRV64D.Register), ¬r ∈ ClockReal.loose → r ≠ LeanRV64D.Register.x6 → x.s.regs.get? r = y.s.regs.get? r)
+    (t1 : x.s.regs.get? LeanRV64D.Register.x6 = y.s.regs.get? LeanRV64D.Register.x6 ∨ ClockReal.Late I y.s)
+    (there : ∀ (r : LeanRV64D.Register), y.s.regs.contains r = Bool.true → x.s.regs.contains r = Bool.true) :
+    ClockReal.Rel I x y
+def ClockReal.Late : Restricted.Kernel.Image → Restricted.St → Prop :=
+fun (I : Restricted.Kernel.Image) (s : Restricted.St) =>
+  s.regs.get? LeanRV64D.Register.cur_privilege = Option.some LeanRV64D.Privilege.Machine ∧
+    ∃ (k : Nat), 41 ≤ k ∧ k ≤ 51 ∧ Restricted.Kernel.pc s = Option.some (I.decideEnd + BitVec.ofNat 64 (4 * k))
+def ClockReal.loose : List LeanRV64D.Register :=
+[LeanRV64D.Register.mtime, LeanRV64D.Register.mcycle, LeanRV64D.Register.mip, LeanRV64D.Register.mtimecmp]
+def ClockReal.timed : List LeanRV64D.Register :=
+[LeanRV64D.Register.mtime, LeanRV64D.Register.mcycle, LeanRV64D.Register.mip]
+def ClockReal.Kept : Restricted.St → Restricted.St → Prop :=
+fun (s s' : Restricted.St) =>
+  ∀ (r : LeanRV64D.Register),
+    ¬r ∈ Proven.xregs →
+      r ≠ LeanRV64D.Register.PC →
+        r ≠ LeanRV64D.Register.nextPC →
+          r ≠ LeanRV64D.Register.minstret →
+            r ≠ LeanRV64D.Register.minstret_increment → ¬r ∈ ClockReal.timed → s'.regs.get? r = s.regs.get? r
+structure ClockReal.Returns2 (s s' : Restricted.St) : Prop
+number of parameters: 2
+fields:
+  ClockReal.Returns2.back : Restricted.Kernel.pc s' = Option.some (Restricted.Kernel.reg s 1)
+  ClockReal.Returns2.saved : ∀ (j : Fin 32),
+      j ∈ [2, 3, 4, 8, 9, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27] →
+        Restricted.Kernel.reg s' j = Restricted.Kernel.reg s j
+  ClockReal.Returns2.csr : ClockReal.Kept s s'
+  ClockReal.Returns2.there : ∀ (r : LeanRV64D.Register), s.regs.contains r = Bool.true → s'.regs.contains r = Bool.true
+  ClockReal.Returns2.bytes : ∀ (a : Nat), s.mem[a]?.isSome = Bool.true → s'.mem[a]?.isSome = Bool.true
+constructor:
+  ClockReal.Returns2.mk {s s' : Restricted.St}
+    (back : Restricted.Kernel.pc s' = Option.some (Restricted.Kernel.reg s 1))
+    (saved :
+      ∀ (j : Fin 32),
+        j ∈ [2, 3, 4, 8, 9, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27] →
+          Restricted.Kernel.reg s' j = Restricted.Kernel.reg s j)
+    (csr : ClockReal.Kept s s')
+    (there : ∀ (r : LeanRV64D.Register), s.regs.contains r = Bool.true → s'.regs.contains r = Bool.true)
+    (bytes : ∀ (a : Nat), s.mem[a]?.isSome = Bool.true → s'.mem[a]?.isSome = Bool.true) : ClockReal.Returns2 s s'
+structure ClockReal.InitDoes2 (I : Restricted.Kernel.Image) (blocks : UInt64) (x y : Restricted.Kernel.Mc) : Prop
+number of parameters: 4
+fields:
+  ClockReal.InitDoes2.ret : ∀ (j : Fin 32),
+      j ∈ [2, 3, 4, 8, 9, 18, 19, 20, 21, 22, 23, 24, 25, 26] →
+        Restricted.Kernel.reg y.s j = Restricted.Kernel.reg x.s j
+  ClockReal.InitDoes2.back : Restricted.Kernel.pc y.s = Option.some (Restricted.Kernel.reg x.s 1)
+  ClockReal.InitDoes2.csr : ClockReal.Kept x.s y.s
+  ClockReal.InitDoes2.there : ∀ (r : LeanRV64D.Register),
+      x.s.regs.contains r = Bool.true → y.s.regs.contains r = Bool.true
+  ClockReal.InitDoes2.bytes : ∀ (a : Nat), x.s.mem[a]?.isSome = Bool.true → y.s.mem[a]?.isSome = Bool.true
+  ClockReal.InitDoes2.blocks : (Restricted.Kernel.reg y.s 27).toNat = blocks.toNat
+  ClockReal.InitDoes2.mem : Restricted.Kernel.SameOutside x.s y.s [(I.queue.toNat, I.queueEnd.toNat)]
+  ClockReal.InitDoes2.rest : y.disk = x.disk ∧ y.out = x.out ∧ y.round = x.round
+constructor:
+  ClockReal.InitDoes2.mk {I : Restricted.Kernel.Image} {blocks : UInt64} {x y : Restricted.Kernel.Mc}
+    (ret :
+      ∀ (j : Fin 32),
+        j ∈ [2, 3, 4, 8, 9, 18, 19, 20, 21, 22, 23, 24, 25, 26] →
+          Restricted.Kernel.reg y.s j = Restricted.Kernel.reg x.s j)
+    (back : Restricted.Kernel.pc y.s = Option.some (Restricted.Kernel.reg x.s 1)) (csr : ClockReal.Kept x.s y.s)
+    (there : ∀ (r : LeanRV64D.Register), x.s.regs.contains r = Bool.true → y.s.regs.contains r = Bool.true)
+    (bytes : ∀ (a : Nat), x.s.mem[a]?.isSome = Bool.true → y.s.mem[a]?.isSome = Bool.true) :
+    (Restricted.Kernel.reg y.s 27).toNat = blocks.toNat →
+      ∀ (mem : Restricted.Kernel.SameOutside x.s y.s [(I.queue.toNat, I.queueEnd.toNat)])
+        (rest : y.disk = x.disk ∧ y.out = x.out ∧ y.round = x.round), ClockReal.InitDoes2 I blocks x y
+structure ClockReal.IoGives2 (I : Restricted.Kernel.Image) (v : Box.Driver) (x y : Restricted.Kernel.Mc) : Prop
+number of parameters: 4
+fields:
+  ClockReal.IoGives2.ret : ClockReal.Returns2 x.s y.s
+  ClockReal.IoGives2.read : Restricted.Kernel.reg x.s 10 = 0 →
+      y.disk = x.disk ∧
+        Restricted.Kernel.SameOutside x.s y.s
+            [(I.queue.toNat, I.queueEnd.toNat), (I.blockbuf.toNat, I.blockbuf.toNat + 512)] ∧
+          match v.read (x.round - 1) x.disk (Restricted.Kernel.reg x.s 11).toNat.toUInt64 with
+          | Option.some b =>
+            Restricted.Kernel.reg y.s 10 = 0 ∧ Restricted.Kernel.Holds y.s I.blockbuf.toNat (Vector.toList b)
+          | Option.none => Restricted.Kernel.reg y.s 10 ≠ 0
+  ClockReal.IoGives2.write : Restricted.Kernel.reg x.s 10 ≠ 0 →
+      Restricted.Kernel.SameOutside x.s y.s [(I.queue.toNat, I.queueEnd.toNat)] ∧
+        ∀ (b : Box.Block),
+          Restricted.Kernel.Holds x.s I.blockbuf.toNat (Vector.toList b) →
+            let r := v.write (x.round - 1) x.disk (Restricted.Kernel.reg x.s 11).toNat.toUInt64 b;
+            y.disk = r.fst ∧ (Restricted.Kernel.reg y.s 10 = 0 ↔ r.snd = Bool.true)
+  ClockReal.IoGives2.rest : y.out = x.out ∧ y.round = x.round
+constructor:
+  ClockReal.IoGives2.mk {I : Restricted.Kernel.Image} {v : Box.Driver} {x y : Restricted.Kernel.Mc}
+    (ret : ClockReal.Returns2 x.s y.s)
+    (read :
+      Restricted.Kernel.reg x.s 10 = 0 →
+        y.disk = x.disk ∧
+          Restricted.Kernel.SameOutside x.s y.s
+              [(I.queue.toNat, I.queueEnd.toNat), (I.blockbuf.toNat, I.blockbuf.toNat + 512)] ∧
+            match v.read (x.round - 1) x.disk (Restricted.Kernel.reg x.s 11).toNat.toUInt64 with
+            | Option.some b =>
+              Restricted.Kernel.reg y.s 10 = 0 ∧ Restricted.Kernel.Holds y.s I.blockbuf.toNat (Vector.toList b)
+            | Option.none => Restricted.Kernel.reg y.s 10 ≠ 0)
+    (write :
+      Restricted.Kernel.reg x.s 10 ≠ 0 →
+        Restricted.Kernel.SameOutside x.s y.s [(I.queue.toNat, I.queueEnd.toNat)] ∧
+          ∀ (b : Box.Block),
+            Restricted.Kernel.Holds x.s I.blockbuf.toNat (Vector.toList b) →
+              let r := v.write (x.round - 1) x.disk (Restricted.Kernel.reg x.s 11).toNat.toUInt64 b;
+              y.disk = r.fst ∧ (Restricted.Kernel.reg y.s 10 = 0 ↔ r.snd = Bool.true))
+    (rest : y.out = x.out ∧ y.round = x.round) : ClockReal.IoGives2 I v x y
+def ClockReal.IoDoes2 : Restricted.Kernel.Image →
+  Box.Driver → UInt64 → Restricted.Kernel.Mc → Restricted.Kernel.Mc → Prop :=
+fun (I : Restricted.Kernel.Image) (v : Box.Driver) (blocks : UInt64) (x y : Restricted.Kernel.Mc) =>
+  Restricted.Kernel.Asked blocks x → ClockReal.IoGives2 I v x y
+structure ClockReal.PutDoes2 (x y : Restricted.Kernel.Mc) : Prop
+number of parameters: 2
+fields:
+  ClockReal.PutDoes2.ret : ClockReal.Returns2 x.s y.s
+  ClockReal.PutDoes2.mem : y.s.mem = x.s.mem
+  ClockReal.PutDoes2.out : ∃ (l : List UInt8),
+      l.length = (Restricted.Kernel.reg x.s 11).toNat ∧
+        Restricted.Kernel.Holds x.s (Restricted.Kernel.reg x.s 10).toNat l ∧ y.out = x.out +++ l
+  ClockReal.PutDoes2.rest : y.disk = x.disk ∧ y.round = x.round
+constructor:
+  ClockReal.PutDoes2.mk {x y : Restricted.Kernel.Mc} (ret : ClockReal.Returns2 x.s y.s) (mem : y.s.mem = x.s.mem)
+    (out :
+      ∃ (l : List UInt8),
+        l.length = (Restricted.Kernel.reg x.s 11).toNat ∧
+          Restricted.Kernel.Holds x.s (Restricted.Kernel.reg x.s 10).toNat l ∧ y.out = x.out +++ l)
+    (rest : y.disk = x.disk ∧ y.round = x.round) : ClockReal.PutDoes2 x y
+inductive ClockReal.FirstReal : Restricted.Kernel.Image →
+  Box.Driver → UInt64 → (Restricted.Kernel.Mc → Prop) → Restricted.Kernel.Mc → Prop
+number of parameters: 4
+constructors:
+ClockReal.FirstReal.here : ∀ {I : Restricted.Kernel.Image} {v : Box.Driver} {blocks : UInt64}
+  {post : Restricted.Kernel.Mc → Prop} (x : Restricted.Kernel.Mc),
+  Restricted.Kernel.Arrived I x.s → post x → ClockReal.FirstReal I v blocks post x
+ClockReal.FirstReal.step : ∀ {I : Restricted.Kernel.Image} {v : Box.Driver} {blocks : UInt64}
+  {post : Restricted.Kernel.Mc → Prop} (x : Restricted.Kernel.Mc),
+  ¬Restricted.Kernel.Arrived I x.s →
+    (∃ (y : Restricted.Kernel.Mc), ClockReal.StepReal I v blocks x y) →
+      (∀ (y : Restricted.Kernel.Mc), ClockReal.StepReal I v blocks x y → ClockReal.FirstReal I v blocks post y) →
+        ClockReal.FirstReal I v blocks post x
+def ClockReal.EndCarries : Restricted.Kernel.Image → Prop :=
+fun (I : Restricted.Kernel.Image) =>
+  ∀ (v : Box.Driver),
+    v.Good →
+      ∀ (u : Box.Setup) (program : List UInt8) (x0 x y : Restricted.Kernel.Mc) (post : Restricted.Kernel.Mc → Prop),
+        Restricted.Kernel.Fits I u →
+          Restricted.Kernel.Boot I u program x0 →
+            ClockReal.Runs (ClockReal.StepReal I v u.blocks) x0 x →
+              Restricted.Kernel.Reach I v u.blocks x0 y →
+                ClockReal.Rel I x y →
+                  Restricted.Kernel.First I v u.blocks post y →
+                    ClockReal.FirstReal I v u.blocks
+                      (fun (x' : Restricted.Kernel.Mc) =>
+                        ∃ (y' : Restricted.Kernel.Mc), ClockReal.Rel I x' y' ∧ post y')
+                      x
+inductive ClockReal.RanReal : Restricted.Kernel.Image →
+  Box.Driver → UInt64 → Restricted.Kernel.Mc → List (Option Restricted.Tick) → Restricted.Kernel.Mc → Prop
+number of parameters: 4
+constructors:
+ClockReal.RanReal.here : ∀ {I : Restricted.Kernel.Image} {v : Box.Driver} {blocks : UInt64} {x : Restricted.Kernel.Mc},
+  ClockReal.RanReal I v blocks x [] x
+ClockReal.RanReal.instr : ∀ {I : Restricted.Kernel.Image} {v : Box.Driver} {blocks : UInt64} {x : Restricted.Kernel.Mc}
+  {l : List (Option Restricted.Tick)} {y : Restricted.Kernel.Mc}
+  {s' :
+    Sail.ConcurrencyInterfaceV1.SequentialState LeanRV64D.RegisterType Sail.ConcurrencyInterfaceV1.trivialChoiceSource}
+  {b : Bool} (k : Restricted.Tick),
+  ClockReal.RanReal I v blocks x l y →
+    Restricted.User y.s →
+      (∀ (c : LeanRV64D.RegisterType LeanRV64D.Register.mtimecmp),
+          y.s.regs.get? LeanRV64D.Register.mtimecmp = Option.some c → k.snd.snd.snd = c) →
+        LeanRV64D.Functions.try_step 0 Bool.true (Restricted.ticked y.s k.fst k.snd.fst k.snd.snd.fst) =
+            EStateM.Result.ok b s' →
+          ClockReal.RanReal I v blocks x (l +++ [Option.some k, Option.none])
+            { s := s', disk := y.disk, out := y.out, round := y.round }
+ClockReal.RanReal.wait : ∀ {I : Restricted.Kernel.Image} {v : Box.Driver} {blocks : UInt64} {x : Restricted.Kernel.Mc}
+  {l : List (Option Restricted.Tick)} {y : Restricted.Kernel.Mc} {w : Bool} (k : Restricted.Tick),
+  ClockReal.RanReal I v blocks x l y →
+    Restricted.User y.s →
+      (∀ (c : LeanRV64D.RegisterType LeanRV64D.Register.mtimecmp),
+          y.s.regs.get? LeanRV64D.Register.mtimecmp = Option.some c → k.snd.snd.snd = c) →
+        Restricted.StepTo (Restricted.ticked y.s k.fst k.snd.fst k.snd.snd.fst)
+            (Restricted.idle (Restricted.ticked y.s k.fst k.snd.fst k.snd.snd.fst) w) →
+          ClockReal.RanReal I v blocks x (l +++ [Option.some k])
+            { s := Restricted.idle (Restricted.ticked y.s k.fst k.snd.fst k.snd.snd.fst) w, disk := y.disk,
+              out := y.out, round := y.round }
+ClockReal.RanReal.skip : ∀ {I : Restricted.Kernel.Image} {v : Box.Driver} {blocks : UInt64} {x : Restricted.Kernel.Mc}
+  {l : List (Option Restricted.Tick)} {y : Restricted.Kernel.Mc} (k : Restricted.Tick),
+  ClockReal.RanReal I v blocks x l y →
+    Restricted.User y.s →
+      (∀ (c : LeanRV64D.RegisterType LeanRV64D.Register.mtimecmp),
+          y.s.regs.get? LeanRV64D.Register.mtimecmp = Option.some c → k.snd.snd.snd = c) →
+        (∀ (q : LeanRV64D.Register),
+            q ∈ [LeanRV64D.Register.mtime, LeanRV64D.Register.mcycle, LeanRV64D.Register.mip] →
+              y.s.regs.contains q = Bool.true) →
+          ClockReal.RanReal I v blocks x (l +++ [Option.some k]) y
+ClockReal.RanReal.system : ∀ {I : Restricted.Kernel.Image} {v : Box.Driver} {blocks : UInt64} {x : Restricted.Kernel.Mc}
+  {l : List (Option Restricted.Tick)} {y z : Restricted.Kernel.Mc},
+  ClockReal.RanReal I v blocks x l y →
+    ¬Restricted.User y.s → ClockReal.StepReal I v blocks y z → ClockReal.RanReal I v blocks x l z
+def ClockReal.noClock : Restricted.Kernel.Mc → Restricted.Kernel.Mc :=
+fun (x : Restricted.Kernel.Mc) =>
+  { s := Restricted.ticked x.s 0#64 0#64 0#64, disk := x.disk, out := x.out, round := x.round }
+structure ClockReal.TwoStartsReal (I : Restricted.Kernel.Image) (u : Box.Setup) (program : List UInt8)
+  (x x' : Restricted.Kernel.Mc) : Prop
+number of parameters: 5
+fields:
+  ClockReal.TwoStartsReal.boot : Restricted.Kernel.Boot I u program x
+  ClockReal.TwoStartsReal.boot' : Restricted.Kernel.Boot I u program x'
+  ClockReal.TwoStartsReal.regs : (ClockReal.noClock x).s.regs = (ClockReal.noClock x').s.regs
+  ClockReal.TwoStartsReal.disk : ∀ (b : UInt64), Box.may u.read b → x.disk b = x'.disk b
+  ClockReal.TwoStartsReal.mcycle : x.s.regs.contains LeanRV64D.Register.mcycle = Bool.true
+  ClockReal.TwoStartsReal.mcycle' : x'.s.regs.contains LeanRV64D.Register.mcycle = Bool.true
+constructor:
+  ClockReal.TwoStartsReal.mk {I : Restricted.Kernel.Image} {u : Box.Setup} {program : List UInt8}
+    {x x' : Restricted.Kernel.Mc} (boot : Restricted.Kernel.Boot I u program x)
+    (boot' : Restricted.Kernel.Boot I u program x')
+    (regs : (ClockReal.noClock x).s.regs = (ClockReal.noClock x').s.regs)
+    (disk : ∀ (b : UInt64), Box.may u.read b → x.disk b = x'.disk b)
+    (mcycle : x.s.regs.contains LeanRV64D.Register.mcycle = Bool.true)
+    (mcycle' : x'.s.regs.contains LeanRV64D.Register.mcycle = Bool.true) : ClockReal.TwoStartsReal I u program x x'
+structure ClockReal.ShowsSameReal (I : Restricted.Kernel.Image) : Prop
+number of parameters: 1
+fields:
+  ClockReal.ShowsSameReal.printed : ∀ (v : Box.Driver),
+      v.Good →
+        ∀ (u : Box.Setup) (program : List UInt8) (x x' : Restricted.Kernel.Mc) (l : List (Option Restricted.Tick))
+          (y y' : Restricted.Kernel.Mc),
+          Restricted.Kernel.Fits I u →
+            ClockReal.TwoStartsReal I u program x x' →
+              ClockReal.RanReal I v u.blocks x l y →
+                ClockReal.RanReal I v u.blocks x' l y' → y.out <+: y'.out ∨ y'.out <+: y.out
+  ClockReal.ShowsSameReal.ends : ∀ (v : Box.Driver),
+      v.Good →
+        ∀ (u : Box.Setup) (program : List UInt8) (x x' : Restricted.Kernel.Mc) (l : List (Option Restricted.Tick))
+          (y y' : Restricted.Kernel.Mc) (p p' : Restricted.Kernel.Place),
+          Restricted.Kernel.Fits I u →
+            ClockReal.TwoStartsReal I u program x x' →
+              ClockReal.RanReal I v u.blocks x l y →
+                ClockReal.RanReal I v u.blocks x' l y' →
+                  Restricted.Kernel.atM y.s (Restricted.Kernel.Place.addr I p) →
+                    Restricted.Kernel.atM y'.s (Restricted.Kernel.Place.addr I p') →
+                      p = p' ∧ Restricted.Kernel.SameEnd I u p y y'
+constructor:
+  ClockReal.ShowsSameReal.mk {I : Restricted.Kernel.Image}
+    (printed :
+      ∀ (v : Box.Driver),
+        v.Good →
+          ∀ (u : Box.Setup) (program : List UInt8) (x x' : Restricted.Kernel.Mc) (l : List (Option Restricted.Tick))
+            (y y' : Restricted.Kernel.Mc),
+            Restricted.Kernel.Fits I u →
+              ClockReal.TwoStartsReal I u program x x' →
+                ClockReal.RanReal I v u.blocks x l y →
+                  ClockReal.RanReal I v u.blocks x' l y' → y.out <+: y'.out ∨ y'.out <+: y.out)
+    (ends :
+      ∀ (v : Box.Driver),
+        v.Good →
+          ∀ (u : Box.Setup) (program : List UInt8) (x x' : Restricted.Kernel.Mc) (l : List (Option Restricted.Tick))
+            (y y' : Restricted.Kernel.Mc) (p p' : Restricted.Kernel.Place),
+            Restricted.Kernel.Fits I u →
+              ClockReal.TwoStartsReal I u program x x' →
+                ClockReal.RanReal I v u.blocks x l y →
+                  ClockReal.RanReal I v u.blocks x' l y' →
+                    Restricted.Kernel.atM y.s (Restricted.Kernel.Place.addr I p) →
+                      Restricted.Kernel.atM y'.s (Restricted.Kernel.Place.addr I p') →
+                        p = p' ∧ Restricted.Kernel.SameEnd I u p y y') :
+    ClockReal.ShowsSameReal I
+structure ClockReal.LearnsNothingReal (I : Restricted.Kernel.Image) : Prop
+number of parameters: 1
+parents:
+  ClockReal.LearnsNothingReal.toShowsSameReal : ClockReal.ShowsSameReal I
+fields:
+  ClockReal.ShowsSameReal.printed : ∀ (v : Box.Driver),
+      v.Good →
+        ∀ (u : Box.Setup) (program : List UInt8) (x x' : Restricted.Kernel.Mc) (l : List (Option Restricted.Tick))
+          (y y' : Restricted.Kernel.Mc),
+          Restricted.Kernel.Fits I u →
+            ClockReal.TwoStartsReal I u program x x' →
+              ClockReal.RanReal I v u.blocks x l y →
+                ClockReal.RanReal I v u.blocks x' l y' → y.out <+: y'.out ∨ y'.out <+: y.out
+  ClockReal.ShowsSameReal.ends : ∀ (v : Box.Driver),
+      v.Good →
+        ∀ (u : Box.Setup) (program : List UInt8) (x x' : Restricted.Kernel.Mc) (l : List (Option Restricted.Tick))
+          (y y' : Restricted.Kernel.Mc) (p p' : Restricted.Kernel.Place),
+          Restricted.Kernel.Fits I u →
+            ClockReal.TwoStartsReal I u program x x' →
+              ClockReal.RanReal I v u.blocks x l y →
+                ClockReal.RanReal I v u.blocks x' l y' →
+                  Restricted.Kernel.atM y.s (Restricted.Kernel.Place.addr I p) →
+                    Restricted.Kernel.atM y'.s (Restricted.Kernel.Place.addr I p') →
+                      p = p' ∧ Restricted.Kernel.SameEnd I u p y y'
+  ClockReal.LearnsNothingReal.both : ∀ (v : Box.Driver),
+      v.Good →
+        ∀ (u : Box.Setup) (program : List UInt8) (x x' : Restricted.Kernel.Mc) (l : List (Option Restricted.Tick))
+          (y : Restricted.Kernel.Mc) (p : Restricted.Kernel.Place),
+          Restricted.Kernel.Fits I u →
+            ClockReal.TwoStartsReal I u program x x' →
+              ClockReal.RanReal I v u.blocks x l y →
+                Restricted.Kernel.atM y.s (Restricted.Kernel.Place.addr I p) →
+                  ∃ (y' : Restricted.Kernel.Mc),
+                    ClockReal.RanReal I v u.blocks x' l y' ∧
+                      Restricted.Kernel.atM y'.s (Restricted.Kernel.Place.addr I p)
+constructor:
+  ClockReal.LearnsNothingReal.mk {I : Restricted.Kernel.Image} (toShowsSameReal : ClockReal.ShowsSameReal I)
+    (both :
+      ∀ (v : Box.Driver),
+        v.Good →
+          ∀ (u : Box.Setup) (program : List UInt8) (x x' : Restricted.Kernel.Mc) (l : List (Option Restricted.Tick))
+            (y : Restricted.Kernel.Mc) (p : Restricted.Kernel.Place),
+            Restricted.Kernel.Fits I u →
+              ClockReal.TwoStartsReal I u program x x' →
+                ClockReal.RanReal I v u.blocks x l y →
+                  Restricted.Kernel.atM y.s (Restricted.Kernel.Place.addr I p) →
+                    ∃ (y' : Restricted.Kernel.Mc),
+                      ClockReal.RanReal I v u.blocks x' l y' ∧
+                        Restricted.Kernel.atM y'.s (Restricted.Kernel.Place.addr I p)) :
+    ClockReal.LearnsNothingReal I
+field notation resolution order:
+  ClockReal.LearnsNothingReal, ClockReal.ShowsSameReal
+structure ClockReal.Logged (I : Restricted.Kernel.Image) : Prop
+number of parameters: 1
+fields:
+  ClockReal.Logged.start : ∀ (u : Box.Setup) (program : List UInt8) (x : Restricted.Kernel.Mc),
+      Restricted.Kernel.Boot I u program x → Restricted.Kernel.Boot I u program (ClockReal.noClock x)
+  ClockReal.Logged.down : ∀ (v : Box.Driver),
+      v.Good →
+        ∀ (u : Box.Setup) (program : List UInt8) (x : Restricted.Kernel.Mc) (l : List (Option Restricted.Tick))
+          (y : Restricted.Kernel.Mc),
+          Restricted.Kernel.Fits I u →
+            Restricted.Kernel.Boot I u program x →
+              x.s.regs.contains LeanRV64D.Register.mcycle = Bool.true →
+                ClockReal.RanReal I v u.blocks x l y →
+                  ∃ (m : Restricted.Kernel.Mc),
+                    Restricted.Kernel.Ran (Restricted.Kernel.Step I v u.blocks) (ClockReal.noClock x) l m ∧
+                      ClockReal.Rel I y m
+  ClockReal.Logged.here : ∀ (v : Box.Driver),
+      v.Good →
+        ∀ (u : Box.Setup) (program : List UInt8) (x : Restricted.Kernel.Mc) (l : List (Option Restricted.Tick))
+          (y : Restricted.Kernel.Mc),
+          Restricted.Kernel.Fits I u →
+            Restricted.Kernel.Boot I u program x →
+              ClockReal.RanReal I v u.blocks x l y →
+                ∃ (m : Restricted.Kernel.Mc),
+                  Restricted.Kernel.Ran (Restricted.Kernel.Step I v u.blocks) x l m ∧ ClockReal.Rel I y m
+constructor:
+  ClockReal.Logged.mk {I : Restricted.Kernel.Image}
+    (start :
+      ∀ (u : Box.Setup) (program : List UInt8) (x : Restricted.Kernel.Mc),
+        Restricted.Kernel.Boot I u program x → Restricted.Kernel.Boot I u program (ClockReal.noClock x))
+    (down :
+      ∀ (v : Box.Driver),
+        v.Good →
+          ∀ (u : Box.Setup) (program : List UInt8) (x : Restricted.Kernel.Mc) (l : List (Option Restricted.Tick))
+            (y : Restricted.Kernel.Mc),
+            Restricted.Kernel.Fits I u →
+              Restricted.Kernel.Boot I u program x →
+                x.s.regs.contains LeanRV64D.Register.mcycle = Bool.true →
+                  ClockReal.RanReal I v u.blocks x l y →
+                    ∃ (m : Restricted.Kernel.Mc),
+                      Restricted.Kernel.Ran (Restricted.Kernel.Step I v u.blocks) (ClockReal.noClock x) l m ∧
+                        ClockReal.Rel I y m)
+    (here :
+      ∀ (v : Box.Driver),
+        v.Good →
+          ∀ (u : Box.Setup) (program : List UInt8) (x : Restricted.Kernel.Mc) (l : List (Option Restricted.Tick))
+            (y : Restricted.Kernel.Mc),
+            Restricted.Kernel.Fits I u →
+              Restricted.Kernel.Boot I u program x →
+                ClockReal.RanReal I v u.blocks x l y →
+                  ∃ (m : Restricted.Kernel.Mc),
+                    Restricted.Kernel.Ran (Restricted.Kernel.Step I v u.blocks) x l m ∧ ClockReal.Rel I y m) :
+    ClockReal.Logged I
+def ClockReal.Second : Restricted.Kernel.Image → Prop :=
+fun (I : Restricted.Kernel.Image) =>
+  ∀ (v : Box.Driver),
+    v.Good →
+      ∀ (u : Box.Setup) (program : List UInt8) (x x' : Restricted.Kernel.Mc) (l : List (Option Restricted.Tick))
+        (y m' : Restricted.Kernel.Mc) (p : Restricted.Kernel.Place),
+        Restricted.Kernel.Fits I u →
+          ClockReal.TwoStartsReal I u program x x' →
+            ClockReal.RanReal I v u.blocks x l y →
+              Restricted.Kernel.atM y.s (Restricted.Kernel.Place.addr I p) →
+                Restricted.Kernel.Ran (Restricted.Kernel.Step I v u.blocks) (ClockReal.noClock x') l m' →
+                  Restricted.Kernel.atM m'.s (Restricted.Kernel.Place.addr I p) →
+                    ∃ (y' : Restricted.Kernel.Mc),
+                      ClockReal.RanReal I v u.blocks x' l y' ∧
+                        Restricted.Kernel.atM y'.s (Restricted.Kernel.Place.addr I p)
+def Restricted.ticked : Restricted.St → BitVec 64 → BitVec 64 → BitVec 64 → Restricted.St :=
+fun (s : Restricted.St) (mtime mcycle mip : BitVec 64) =>
+  {
+    regs :=
+      ((s.regs.insert LeanRV64D.Register.mtime mtime).insert LeanRV64D.Register.mcycle mcycle).insert
+        LeanRV64D.Register.mip mip,
+    choiceState := s.choiceState, mem := s.mem, tags := s.tags, cycleCount := s.cycleCount, sailOutput := s.sailOutput }
+def Restricted.KeepsRights : {α : Type} → LeanRV64D.SailM α → Prop :=
+fun {α : Type} (x : LeanRV64D.SailM α) =>
+  ∀ (s : Restricted.St),
+    match x s with
+    | EStateM.Result.ok a t =>
+      (∀ (r : LeanRV64D.Register), r ∈ Restricted.fixedRegs → t.regs.get? r = s.regs.get? r) ∧
+        Option.map (fun (x : BitVec 64) => x &&& Restricted.execMask) (t.regs.get? LeanRV64D.Register.mstatus) =
+            Option.map (fun (x : BitVec 64) => x &&& Restricted.execMask) (s.regs.get? LeanRV64D.Register.mstatus) ∧
+          Restricted.Present s t ∧ Restricted.NoLoss s t
+    | EStateM.Result.error a t =>
+      (∀ (r : LeanRV64D.Register), r ∈ Restricted.fixedRegs → t.regs.get? r = s.regs.get? r) ∧
+        Option.map (fun (x : BitVec 64) => x &&& Restricted.execMask) (t.regs.get? LeanRV64D.Register.mstatus) =
+            Option.map (fun (x : BitVec 64) => x &&& Restricted.execMask) (s.regs.get? LeanRV64D.Register.mstatus) ∧
+          Restricted.Present s t ∧ Restricted.NoLoss s t
+def Restricted.KeepsMemory : {α : Type} → LeanRV64D.SailM α → Prop :=
+fun {α : Type} (x : LeanRV64D.SailM α) =>
+  ∀ (s : Restricted.St),
+    match x s with
+    | EStateM.Result.ok a t => t.mem = s.mem
+    | EStateM.Result.error a t => t.mem = s.mem
+def Restricted.KeepsDevices : {α : Type} → LeanRV64D.SailM α → Prop :=
+fun {α : Type} (x : LeanRV64D.SailM α) =>
+  ∀ (s : Restricted.St),
+    match x s with
+    | EStateM.Result.ok a t => ∀ (r : LeanRV64D.Register), r ∈ Restricted.devRegs → t.regs.get? r = s.regs.get? r
+    | EStateM.Result.error a t => ∀ (r : LeanRV64D.Register), r ∈ Restricted.devRegs → t.regs.get? r = s.regs.get? r
+structure Restricted.Agree (lo hi : Nat) (s t : Restricted.St) : Prop
+number of parameters: 4
+fields:
+  Restricted.Agree.regs : s.regs = t.regs
+  Restricted.Agree.choice : s.choiceState = t.choiceState
+  Restricted.Agree.tags : s.tags = t.tags
+  Restricted.Agree.mem : ∀ (x : Nat), lo ≤ x → x < hi → s.mem[x]? = t.mem[x]?
+constructor:
+  Restricted.Agree.mk {lo hi : Nat} {s t : Restricted.St} (regs : s.regs = t.regs)
+    (choice : s.choiceState = t.choiceState) (tags : s.tags = t.tags)
+    (mem : ∀ (x : Nat), lo ≤ x → x < hi → s.mem[x]? = t.mem[x]?) : Restricted.Agree lo hi s t
+def Restricted.Alike : {α : Type} →
+  Nat →
+    Nat →
+      EStateM.Result (Sail.Error LeanRV64D.exception) Restricted.St α →
+        EStateM.Result (Sail.Error LeanRV64D.exception) Restricted.St α → Prop :=
+fun {α : Type} (lo hi : Nat) (x x_1 : EStateM.Result (Sail.Error LeanRV64D.exception) Restricted.St α) =>
+  match x, x_1 with
+  | EStateM.Result.ok a s, EStateM.Result.ok b t => a = b ∧ Restricted.Agree lo hi s t
+  | EStateM.Result.error e s, EStateM.Result.error f t => e = f ∧ Restricted.Agree lo hi s t
+  | x, x_2 => False
+def Restricted.devRegs : List LeanRV64D.Register :=
+[LeanRV64D.Register.mtimecmp, LeanRV64D.Register.mip, LeanRV64D.Register.sig_meip, LeanRV64D.Register.sig_seip,
+  LeanRV64D.Register.htif_tohost, LeanRV64D.Register.htif_done, LeanRV64D.Register.htif_exit_code,
+  LeanRV64D.Register.htif_cmd_write, LeanRV64D.Register.htif_payload_writes, LeanRV64D.Register.htif_tohost_base]
 structure Restricted.Kernel.LearnsNothing (I : Restricted.Kernel.Image)
   (sys : Box.Driver → UInt64 → Restricted.Kernel.Mc → Restricted.Kernel.Mc → Prop) : Prop
 number of parameters: 2
@@ -862,15 +1427,16 @@ fun (s : Restricted.St) (v : Bool) =>
   { regs := s.regs.insert LeanRV64D.Register.minstret_increment v, choiceState := s.choiceState, mem := s.mem,
     tags := s.tags, cycleCount := s.cycleCount, sailOutput := s.sailOutput }
 def Restricted.tick : Restricted.St → Restricted.Tick → Restricted.St :=
-fun (s : Restricted.St) (k : Restricted.Tick) => Restricted.Kernel.clocked s k.fst k.snd.fst k.snd.snd
+fun (s : Restricted.St) (k : Restricted.Tick) => Restricted.Kernel.clocked s k.fst k.snd.fst k.snd.snd.fst k.snd.snd.snd
 @[reducible] def Restricted.Tick : Type :=
-BitVec 64 × BitVec 64 × BitVec 64
-def Restricted.Kernel.clocked : Restricted.St → BitVec 64 → BitVec 64 → BitVec 64 → Restricted.St :=
-fun (s : Restricted.St) (mtime mcycle mip : BitVec 64) =>
+BitVec 64 × BitVec 64 × BitVec 64 × BitVec 64
+def Restricted.Kernel.clocked : Restricted.St → BitVec 64 → BitVec 64 → BitVec 64 → BitVec 64 → Restricted.St :=
+fun (s : Restricted.St) (mtime mcycle mip mtimecmp : BitVec 64) =>
   {
     regs :=
-      ((s.regs.insert LeanRV64D.Register.mtime mtime).insert LeanRV64D.Register.mcycle mcycle).insert
-        LeanRV64D.Register.mip mip,
+      (((s.regs.insert LeanRV64D.Register.mtime mtime).insert LeanRV64D.Register.mcycle mcycle).insert
+            LeanRV64D.Register.mip mip).insert
+        LeanRV64D.Register.mtimecmp mtimecmp,
     choiceState := s.choiceState, mem := s.mem, tags := s.tags, cycleCount := s.cycleCount, sailOutput := s.sailOutput }
 def Restricted.Kernel.window : Nat :=
 2151677952
@@ -961,3 +1527,9 @@ constructor:
       ∀ (u : Unit) (s t : Restricted.St),
         Restricted.Agree lo hi s t → Restricted.Alike lo hi (get_16_random_bits u s) (get_16_random_bits u t)) :
     Restricted.LocalHooks lo hi
+def Restricted.Kernel.noMenv : Restricted.St → Restricted.St :=
+fun (s : Restricted.St) =>
+  { regs := s.regs.insert LeanRV64D.Register.menvcfg 0#64, choiceState := s.choiceState, mem := s.mem, tags := s.tags,
+    cycleCount := s.cycleCount, sailOutput := s.sailOutput }
+def Restricted.menvWpri : BitVec 64 :=
+~~~16140901077380759805#64
