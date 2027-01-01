@@ -20,6 +20,11 @@ So the firmware is fast enough here, and MUSL's `paint` is not needed. Not measu
 4. Typed order: `keys: share: screen: r:.. w:..`. In a START the word may be 0 to 7, 4 is `screen:`; with `share:` and only if the parent has it.
 5. Request 3 (print) is refused with -13 in the whole command if `screen:` was typed, for children, too.
 
+6. **The system's row (row 0) says who gets the keys**, and no program can draw there. Left the line as it was typed, cut off after 50 letters; right one of: `keys: the program`, `keys: a program it started (1)`, `(2)`, `(3)`, `keys: nobody waits`. The number is how deep it is. It changes before the answer to a wait, when another process waits than last time; that is one cursor and one text more, below 1 ms.
+   * *It cannot name the child.* A program starts bytes from its memory, not a file; the system never sees a name. A name that the parent hands over would be the parent's word only, and a hostile parent would say "shell". So the row says what the system knows: that it is not the program that was typed.
+   * *Only with `screen:`.* Without it there is no row that is the system's: text moves up, and a program can print a line that looks like ours. So for a password: `keys: screen:`.
+   * To be tested, not proved: that what one sees there is what was ordered. To be proved: that the text is ordered before a wait of another process is answered, and that nothing else is ever ordered for row 0.
+
 ## Words of what is believed of the firmware (`Reply`, proofs/Disks.lean); `old` is empty
 ```
 new:  /-- SetCursorPosition: the cursor of the text -/
