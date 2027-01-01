@@ -1,6 +1,7 @@
 /- SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only -/
 /- Two statements about a call of `decide`: `NanoRuns`, what `NanoDoes.lean` proves about a run
 before `NanoDoes` is read off; `NanoDoesClocked`, `NanoDoes` with a moving clock (`Clocked.lean`). -/
+import Clock.Tick
 import Link.Machine
 import Restricted.Kernel
 
@@ -53,7 +54,7 @@ def NanoDoesClocked (I : Image) : Prop :=
     reg s 12 = I.work → reg s 13 = I.outbuf → reg s 2 = I.workTop → (reg s 1).toNat % 4 = 0 →
     Holds s I.inbuf.toNat (encode u p) →
     ∃ (k : Nat) (Inv : Nat → St → Prop), Inv 0 s ∧
-      (∀ j t, Inv j t → ∀ x y z, Inv j (clocked t x y z)) ∧
+      (∀ j t, Inv j t → ∀ x y z, Inv j (ticked t x y z)) ∧
       (∀ j t, j < k → Inv j t →
         (∃ c, pc t = some c ∧ I.decide.toNat ≤ c.toNat ∧ c.toNat < I.decideEnd.toNat) ∧
         Mach t 0x0000000A00000000#64 ∧

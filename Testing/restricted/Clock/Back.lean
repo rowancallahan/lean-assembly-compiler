@@ -1,7 +1,8 @@
 /- SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only -/
-/- The other direction: a run of `Step` is a run of `StepReal` whose clock stands still, but for a
-`time` step still waiting to be taken in with the next instruction. So `StepReal` is not smaller
-than `Step` by accident. The three clock registers must be there (`Clocks`), or `clocked` would add
+/- The other direction: a run of `Step` whose `time` steps keep `mtimecmp` is a run of `StepReal`
+with the same clock values, but for a `time` step still waiting to be taken in with the next
+instruction. So `StepReal` is not smaller than `Step` by accident. A `time` step that changes
+`mtimecmp` (`Step` allows any value) has no counterpart: no clock does that. The three clock registers must be there (`Clocks`), or `clocked` would add
 one; that they stay there along a run is a premise, not proved. -/
 import Clock.Real
 
@@ -25,17 +26,17 @@ theorem insert_same (m : Proven.Regs) (r : Register) (v : RegisterType r) (h : m
     exact h.symm
   · rfl
 
-theorem still_clock {s : St} (c : Clocks s) : ∃ x y z, clocked s x y z = s := by
+theorem still_clock {s : St} (c : Clocks s) : ∃ x y z, ticked s x y z = s := by
   obtain ⟨x, hx⟩ := c.mtime
   obtain ⟨y, hy⟩ := c.mcycle
   obtain ⟨z, hz⟩ := c.mip
   refine ⟨x, y, z, ?_⟩
-  unfold clocked
+  unfold ticked
   rw [insert_same _ .mtime x hx, insert_same _ .mcycle y hy, insert_same _ .mip z hz]
 
-theorem clocked_twice (s : St) (x y z x' y' z' : BitVec 64) :
-    clocked (clocked s x y z) x' y' z' = clocked s x' y' z' := by
-  unfold clocked
+theorem ticked_twice (s : St) (x y z x' y' z' : BitVec 64) :
+    ticked (ticked s x y z) x' y' z' = ticked s x' y' z' := by
+  unfold ticked
   simp only
   congr 1
   refine Std.ExtDHashMap.ext_get? (fun k => ?_)
@@ -43,9 +44,9 @@ theorem clocked_twice (s : St) (x y z x' y' z' : BitVec 64) :
   repeat' split
   all_goals rfl
 
-theorem atM_clocked (s : St) (x y z a : BitVec 64) : atM (clocked s x y z) a ↔ atM s a := by
+theorem atM_ticked (s : St) (x y z a : BitVec 64) : atM (ticked s x y z) a ↔ atM s a := by
   have g : ∀ q : Register, Register.mtime ≠ q → Register.mcycle ≠ q → Register.mip ≠ q →
-      (clocked s x y z).regs.get? q = s.regs.get? q := fun q h1 h2 h3 => by
+      (ticked s x y z).regs.get? q = s.regs.get? q := fun q h1 h2 h3 => by
     show (((s.regs.insert .mtime x).insert .mcycle y).insert .mip z).get? q = _
     rw [get_put _ _ _ _ h3, get_put _ _ _ _ h2, get_put _ _ _ _ h1]
   unfold atM Restricted.Kernel.pc
@@ -64,20 +65,31 @@ theorem io_weaker {I v blocks x y} (d : IoDoes I v blocks x y) : IoDoes2 I v blo
 
 theorem put_weaker {x y} (d : PutDoes x y) : PutDoes2 x y := ⟨returns_weaker d.ret, d.mem, d.out, d.rest⟩
 
+/-- `Step`, but a step of the program that is only the clock keeps `mtimecmp` -/
+def StepKeep (I : Image) (v : Driver) (blocks : UInt64) (y z : Mc) : Prop :=
+  Step I v blocks y z ∧ (y.s.regs.get? .cur_privilege = some .User → ∀ a b c d,
+    z = { y with s := Restricted.Kernel.clocked y.s a b c d } → y.s.regs.get? .mtimecmp = some d)
+
 /-- `y` is `w`, or `w` with a `time` step waiting (then the program runs) -/
 def Waiting (w y : Mc) : Prop :=
-  y = w ∨ (y.s.regs.get? .cur_privilege = some .User ∧ ∃ a b c, y = { w with s := clocked w.s a b c })
+  y = w ∨ (y.s.regs.get? .cur_privilege = some .User ∧ ∃ a b c, y = { w with s := ticked w.s a b c })
+
+theorem keep_reach {I v blocks x y} (r : Runs (StepKeep I v blocks) x y) : Reach I v blocks x y := by
+  induction r with
+  | here => exact .here
+  | more y z _ one ih => exact .more y z ih one.1
 
 theorem step_back {I v blocks x y} (clocks : ∀ z, Reach I v blocks x z → Clocks z.s)
-    (r : Reach I v blocks x y) :
+    (r : Runs (StepKeep I v blocks) x y) :
     ∃ w, Runs (StepReal I v blocks) x w ∧ Reach I v blocks x w ∧ Waiting w y := by
   induction r with
   | here => exact ⟨x, .here, .here, .inl rfl⟩
-  | more y z r one ih =>
+  | more y z r step ih =>
     obtain ⟨w, run, rw_, wait⟩ := ih
-    have reach := Reach.more y z r one
+    obtain ⟨one, keeps_cmp⟩ := step
+    have reach := Reach.more y z (keep_reach r) one
     /- `y` as `w` after a tick -/
-    have tick : ∃ a b c, y = { w with s := clocked w.s a b c } := by
+    have tick : ∃ a b c, y = { w with s := ticked w.s a b c } := by
       rcases wait with e | ⟨_, h⟩
       · obtain ⟨a, b, c, h⟩ := still_clock (clocks w rw_)
         exact ⟨a, b, c, by rw [e, h]⟩
@@ -91,9 +103,9 @@ theorem step_back {I v blocks x y} (clocks : ∀ z, Reach I v blocks x z → Clo
       obtain ⟨a, b, c, e⟩ := tick
       subst e
       refine ⟨_, .more w _ run (StepReal.cpu w a b c s' h
-        (fun d m at_ => not_driver d m ((atM_clocked w.s a b c d).2 at_)) round
-        (fun at_ => counts ((atM_clocked w.s a b c _).2 at_))
-        (fun at_ => keeps (fun h => at_ ((atM_clocked w.s a b c _).1 h)))), reach, .inl rfl⟩
+        (fun d m at_ => not_driver d m ((atM_ticked w.s a b c d).2 at_)) round
+        (fun at_ => counts ((atM_ticked w.s a b c _).2 at_))
+        (fun at_ => keeps (fun h => at_ ((atM_ticked w.s a b c _).1 h)))), reach, .inl rfl⟩
     | init _ at_ h =>
       have e := machine _ at_
       subst e
@@ -106,17 +118,26 @@ theorem step_back {I v blocks x y} (clocks : ∀ z, Reach I v blocks x z → Clo
       have e := machine _ at_
       subst e
       exact ⟨_, .more _ _ run (.put _ _ at_ (put_weaker h)), reach, .inl rfl⟩
-    | time user a b c =>
+    | time user a b c d =>
       obtain ⟨a', b', c', e⟩ := tick
+      have cmp := keeps_cmp user a b c d rfl
+      have same : Restricted.Kernel.clocked y.s a b c d = ticked y.s a b c := by
+        have q : (ticked y.s a b c).regs.get? .mtimecmp = some d := by
+          show (((y.s.regs.insert .mtime a).insert .mcycle b).insert .mip c).get? _ = _
+          rw [get_put _ _ _ _ (by decide), get_put _ _ _ _ (by decide), get_put _ _ _ _ (by decide)]
+          exact cmp
+        show { ticked y.s a b c with regs := (ticked y.s a b c).regs.insert .mtimecmp d } = _
+        rw [insert_same _ .mtimecmp d q]
+      rw [same]
       refine ⟨w, run, rw_, .inr ⟨?_, a, b, c, ?_⟩⟩
-      · show (clocked y.s a b c).regs.get? .cur_privilege = some .User
-        have g : (clocked y.s a b c).regs.get? .cur_privilege = y.s.regs.get? .cur_privilege := by
+      · show (ticked y.s a b c).regs.get? .cur_privilege = some .User
+        have g : (ticked y.s a b c).regs.get? .cur_privilege = y.s.regs.get? .cur_privilege := by
           show (((y.s.regs.insert .mtime a).insert .mcycle b).insert .mip c).get? _ = _
           rw [get_put _ _ _ _ (by decide), get_put _ _ _ _ (by decide), get_put _ _ _ _ (by decide)]
         exact g.trans user
       · subst e
-        show ({ w with s := clocked (clocked w.s a' b' c') a b c } : Mc) = _
-        rw [clocked_twice]
+        show ({ w with s := ticked (ticked w.s a' b' c') a b c } : Mc) = _
+        rw [ticked_twice]
 
 #print axioms step_back
 

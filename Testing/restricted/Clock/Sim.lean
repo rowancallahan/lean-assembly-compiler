@@ -32,7 +32,7 @@ theorem loose_sub : loose ⊆ ClockSteps.loose := by
 
 /-- the tick before a real step keeps the agreement -/
 theorem agree_tick {E s t} (a : Agree E s t) (sub : loose ⊆ E) (x y z : BitVec 64) :
-    Agree E s (clocked t x y z) := by
+    Agree E s (ticked t x y z) := by
   refine ⟨⟨fun r h => ?_, fun r c => ?_⟩, a.mem, a.rest⟩
   · have ne : ∀ q : Register, q ∈ loose → q ≠ r := fun q m e => h (e ▸ sub m)
     show (((t.regs.insert .mtime x).insert .mcycle y).insert .mip z).get? r = _
@@ -51,7 +51,7 @@ structure Knows (E E' : List Register) (s : St) : Prop where
 
 /-- a Machine-mode instruction of the real machine is one of today's, and the two results agree -/
 theorem cpu_machine {E E' s t t' a b c} (k : Knows E E' s) (sub : E ⊆ ClockSteps.loose)
-    (l : loose ⊆ E) (ag : Agree E s t) (real : StepTo (clocked t a b c) t') :
+    (l : loose ⊆ E) (ag : Agree E s t) (real : StepTo (ticked t a b c) t') :
     ∃ s', StepTo s s' ∧ Agree E' s' t' ∧ E' ⊆ ClockSteps.loose := by
   obtain ⟨pc_, w, i, m, here, mach, code, decode, plain, ready⟩ := k.known
   have ag' := agree_tick ag l a b c

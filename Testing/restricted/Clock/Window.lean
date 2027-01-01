@@ -198,7 +198,7 @@ agree apart from the clocks, and t1 if the next word is in the window. -/
 theorem box_sim {B s t y y' a b c k} (d : Did B s t) (k136 : k < 136)
     (pc : s.regs.get? .PC = some (BitVec.ofNat 64 (B + 4 * k)))
     (t0 : k = 43 → xval s.regs 5 = 0x2004000#64)
-    (ag : Agree (apart k) s y) (real : StepTo (Restricted.Kernel.clocked y a b c) y') :
+    (ag : Agree (apart k) s y) (real : StepTo (ticked y a b c) y') :
     Agree (apart (k + 1)) t y' := by
   obtain ⟨j, j136, hpc, ⟨E0, k0, s0, x0⟩, win, _⟩ := box_step d (fun p => t0 (by
     have q := congrArg BitVec.toNat (Option.some.inj (pc.symm.trans p))
@@ -330,7 +330,7 @@ def Tracks (B : Nat) (s y : St) : Prop :=
 theorem box_tracks {B s t y y' a b c} (h : Tracks B s y) (d : Did B s t) (next_ : InBox B t)
     (n77 : s.regs.get? .PC ≠ some (BitVec.ofNat 64 (B + 4 * 77)))
     (n135 : s.regs.get? .PC ≠ some (BitVec.ofNat 64 (B + 4 * 135)))
-    (real : StepTo (Restricted.Kernel.clocked y a b c) y') : Tracks B t y' := by
+    (real : StepTo (ticked y a b c) y') : Tracks B t y' := by
   obtain ⟨k, k136, pc, ag, t0⟩ := h
   have after := box_sim d k136 pc t0 ag real
   obtain ⟨j, j136, hpc, _, _, ahead⟩ := box_step d (fun p => t0 (by

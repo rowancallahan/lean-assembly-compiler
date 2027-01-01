@@ -3,6 +3,7 @@
 are today's with `mtime`, `mcycle`, `mip` left out of `csr`; real/Claim2.lean shows them true of real
 driver runs. The statements at the end are STATEMENTS ONLY: none is proved yet. -/
 import Restricted.Headline
+import Clock.Tick
 import Restricted.WayOps
 
 namespace ClockReal
@@ -63,7 +64,7 @@ def IoDoes2 (I : Image) (v : Driver) (blocks : UInt64) (x y : Mc) : Prop :=
 /-- `Step`, but: before every instruction `mtime`, `mcycle`, `mip` take ANY values, in either mode
 (so there is no separate `time` step), and the drivers may move them -/
 inductive StepReal (I : Image) (v : Driver) (blocks : UInt64) : Mc → Mc → Prop where
-  | cpu (x : Mc) (mtime mcycle mip : BitVec 64) (s' : St) (h : StepTo (clocked x.s mtime mcycle mip) s')
+  | cpu (x : Mc) (mtime mcycle mip : BitVec 64) (s' : St) (h : StepTo (ticked x.s mtime mcycle mip) s')
       (not_driver : ∀ d ∈ [I.blkInit, I.blkIo, I.putn], ¬ atM x.s d)
       (round : Nat) (counts : atM x.s I.run → round = x.round + 1)
       (keeps : ¬ atM x.s I.run → round = x.round) :

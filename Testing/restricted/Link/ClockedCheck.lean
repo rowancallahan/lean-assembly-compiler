@@ -28,8 +28,8 @@ theorem clocked_met (x : BitVec 64) : ∃ (k : Nat) (t : St), 0 < k ∧ reg t 11
     obtain ⟨-, -, -, t', -, i'⟩ := step j t lt i
     exact ⟨t', i'⟩) k (Nat.le_refl _)
   obtain ⟨ret, -, a1, -⟩ := done_ _ (time k t i x 0 0)
-  have mtime : (clocked t x 0 0).regs.get? .mtime = some x := by
-    unfold clocked
+  have mtime : (ticked t x 0 0).regs.get? .mtime = some x := by
+    unfold ticked
     simp [Std.ExtDHashMap.get?_insert]
   refine ⟨k, _, Nat.pos_of_ne_zero fun z => ?_, a1, mtime⟩
   subst z
@@ -41,7 +41,7 @@ theorem clocked_met (x : BitVec 64) : ∃ (k : Nat) (t : St), 0 < k ∧ reg t 11
 /-- the wrong version: the state at the end has the `mtime` of the start -/
 def ClockStands (I : Image) : Prop :=
   ∀ (s : St), Mach s 0x0000000A00000000#64 → pc s = some I.decide →
-    ∀ (k : Nat) (Inv : Nat → St → Prop), Inv 0 s → (∀ j t, Inv j t → ∀ x y z, Inv j (clocked t x y z)) →
+    ∀ (k : Nat) (Inv : Nat → St → Prop), Inv 0 s → (∀ j t, Inv j t → ∀ x y z, Inv j (ticked t x y z)) →
       (∀ j t, j < k → Inv j t → ∃ t', Inv (j + 1) t') →
       ∀ t, Inv k t → t.regs.get? .mtime = s.regs.get? .mtime
 
@@ -56,8 +56,8 @@ theorem not_clockStands : ¬ ClockStands image := by
     exact ⟨t', i'⟩
   obtain ⟨t, i⟩ := inv_all h0 more k (Nat.le_refl _)
   have two := fun x => wrong s h3 h12 k Inv h0 time more _ (time k t i x 0 0)
-  have get : ∀ x : BitVec 64, (clocked t x 0 0).regs.get? .mtime = some x := fun x => by
-    unfold clocked
+  have get : ∀ x : BitVec 64, (ticked t x 0 0).regs.get? .mtime = some x := fun x => by
+    unfold ticked
     simp [Std.ExtDHashMap.get?_insert]
   have e := (two 0).trans (two 1).symm
   rw [get, get] at e
