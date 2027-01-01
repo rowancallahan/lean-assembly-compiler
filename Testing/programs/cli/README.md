@@ -59,7 +59,7 @@ Each of them equals the real program in the fuzzing (`tsort` and `diff`: as righ
 | `tee` | `-a -i` | full | can't write files: an operand gives status 1 |
 | `test` | strings, numbers, `!`, `( )` | full | up to 4 arguments, no questions about files, numbers below 2^40 |
 | `tr` | `-c -C -d -s`, ranges, classes, escapes, `[=c=]`, `[c*n]`, `[c*]` | full | no diagnostics; a set up to 65536 long; GNU's extra checks of classes in SET2 are missing |
-| `tsort` | | full: with status 0 the output has each word once and respects every pair; status 1 only if there is no such order, or for an odd number of words or an argument | stdin only; often another right order than GNU's, so the fuzzer checks this property and not equal bytes; no output for a loop, GNU prints a broken one; the time grows with the square of the number of words |
+| `tsort` | `-w` | full | order differs from GNU; loops: one line on stderr for each |
 | `unexpand` | `-a -t TABLIST` | full | as `expand` |
 | `uniq` | `-c -d -u -f -s` | full | no output file |
 | `uudecode` | | **partial**: gives back every input of `uuencode`, both formats | writes to stdout; what it does with damaged files is only fuzzed on good ones |
