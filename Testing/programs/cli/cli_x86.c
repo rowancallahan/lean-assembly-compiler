@@ -14,6 +14,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <sys/stat.h>
+#include <signal.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/mman.h>
@@ -89,6 +90,8 @@ int main(int argc, char **argv) {
         if (joined) memmove(av + optind, av + optind + joined, (ac - optind - joined) * sizeof *av), ac -= joined;
         if (!t->opts[0] && ac > 1 && !strcmp(av[ac - 1], "--")) ac--;
     }
+    for (int i = 1; !strcmp(tool, "tee") && i < ac && av[i][0] == '-' && av[i][1] && strcmp(av[i], "--"); i++)
+        if (strchr(av[i], 'i')) signal(SIGINT, SIG_IGN);   // tee -i: nothing else is to be done with a signal
     long n = 0;
     char *only[] = {av[0], "-"};
     if (FILES == -1 && ac == 1) av[1] = only[1], ac = 2;
