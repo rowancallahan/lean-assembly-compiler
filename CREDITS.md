@@ -30,3 +30,5 @@ The sandbox: `sandbox/ring.S` is new, after the pattern of nano's `Testing/progr
 `libc/musl.patch` is a change to musl 1.2.6, MIT, Copyright (c) 2005-2020 Rich Felker, et al.; the patch is under MIT too. musl, sbase, Lua, cJSON and sqlite are fetched by `libc/build.sh`, not copied. `libc/table.c` began as the table of the branch `keep_round1_linuxmap` at aba48b02 (GPL-2.0-only).
 
 `look/fonts/*.pgm` are drawn from JetBrains Mono 2.304 (SIL OFL 1.1), from Ubuntu's package; its text: `look/fonts/LICENSE-jetbrains.txt`. The colours of `look/paint.lean`: Solarized, MIT, Copyright (c) 2011 Ethan Schoonover.
+
+`libc/net/` fetches lwIP (BSD-3-Clause), Dropbear (MIT-like), HACL* (its C: MIT) and OpenSSL (Apache-2.0); none is copied here. A program that links OpenSSL with the GPL-2.0-only files of `libc/` may not be passed on (`libc/NETWORK.md`).

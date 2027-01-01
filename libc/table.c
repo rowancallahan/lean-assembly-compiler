@@ -2,9 +2,11 @@
 /* See table.h. The FAT32 reader knows long and short names, and does not tell capitals from small letters (ASCII). A damaged volume stops the program. */
 #include "table.h"
 typedef unsigned char u8; typedef unsigned int u32; typedef unsigned long long u64;
-enum { EPERM = 1, ENOENT = 2, EIO = 5, EBADF = 9, ECHILD = 10, ENOMEM = 12, EACCES = 13, ENOSPC = 28, ERANGE = 34, ENAMETOOLONG = 36, ENOTDIR = 20, EISDIR = 21, EINVAL = 22, EMFILE = 24, ENOTTY = 25, ESPIPE = 29, EROFS = 30, ENOSYS = 38 };
+enum { EPERM = 1, ENOENT = 2, EIO = 5, EBADF = 9, ECHILD = 10, EAGAIN = 11, EPIPE = 32, ENOMEM = 12, EACCES = 13, ENOSPC = 28, ERANGE = 34, ENAMETOOLONG = 36, ENOTDIR = 20, EISDIR = 21, EINVAL = 22, EMFILE = 24, ENOTTY = 25, ESPIPE = 29, EROFS = 30, ENOSYS = 38 };
 #define NFD 32
-enum { FREE, IN, OUT, ERR, FIL, TEXT, WRITE, DIR, SINK };      /* TEXT: blocks read in order; WRITE: blocks written in order */
+enum { FREE, IN, OUT, ERR, FIL, TEXT, WRITE, DIR, SINK, PIPE_OUT, PIPE_IN };
+#define NPIPE 4
+#define PIPE_SIZE 65536      /* TEXT: blocks read in order; WRITE: blocks written in order */
 unsigned long lb_tp;                              /* the thread pointer of a rebuilt C library: ring 3 cannot set FS */
 struct node { const u8 *mem; u32 cluster; long size; int dir, ino; };
 struct open { int refs, kind; struct node n; long pos; u32 at, at_index;      /* at: the cluster number at_index of the file, as last found */
@@ -15,8 +17,9 @@ struct stat { u64 dev, ino, nlink; u32 mode, uid, gid, pad; u64 rdev; long size,
 _Static_assert(sizeof(struct stat) == 144, "as Linux on x86-64");
 static struct table_setup S;
 static struct open opens[NFD]; static struct open *fds[NFD];
+static u8 pipe_bytes[NPIPE][PIPE_SIZE]; static struct { u64 put, taken; } pipes[NPIPE];      /* one program: what is written waits here for its own read */
 #define PAGES (1L << 16)                          /* of at most 256 MiB for mmap */
-static int told_no_clock; static u32 mask = 022; static long brk_used; static u8 page_used[PAGES];
+static int told_no_clock, told_no_random; static u32 mask = 022; static long brk_used; static u8 page_used[PAGES];
 static struct { u32 spc, reserved, data, clusters, root; int ready; } V;
 static u8 fat_block[512], data_block[512], copy_buf[4096]; static u64 fat_tag, data_tag;
 
@@ -194,6 +197,7 @@ static long text_end(struct open *o) {            /* the rest, a byte 0 behind a
 }
 
 /* ---- descriptors */
+static int ends(u32 p, int kind) { for (int i = 0; i < NFD; i++) if (opens[i].refs && opens[i].kind == kind && opens[i].at == p) return 1; return 0; }
 static struct open *get(long d) { return d >= 0 && d < NFD ? fds[d] : 0; }
 static long free_fd(long from) { for (long d = from; d < NFD; d++) if (!fds[d]) return d; return -EMFILE; }
 static long shut(long d) { struct open *o = fds[d]; fds[d] = 0; return --o->refs || o->kind != WRITE ? 0 : text_end(o); }
@@ -233,6 +237,24 @@ static long tidy(const char *p, char *to) {
   to[n] = 0; return 0;
 }
 static long find(int dirfd, const char *path, struct node *out) { const char *p; long r = from_dir(dirfd, path, &p); return r ? r : lookup(p, out); }
+/* nobody else runs: a read or a write that would wait would wait for ever. It is said, and refused */
+static long pipe_read(struct open *o, u8 *to, long n) {
+  u32 p = o->at; long k = 0; while (k < n && pipes[p].taken < pipes[p].put) to[k++] = pipe_bytes[p][pipes[p].taken++ % PIPE_SIZE];
+  if (k || !n || !ends(p, PIPE_IN)) return k;
+  say("table: a read from an empty pipe that only this program could fill ", p); return -EAGAIN;
+}
+static long pipe_write(struct open *o, const u8 *from, long n) {
+  u32 p = o->at; if (!ends(p, PIPE_OUT)) return -EPIPE;
+  long k = 0; while (k < n && pipes[p].put - pipes[p].taken < PIPE_SIZE) pipe_bytes[p][pipes[p].put++ % PIPE_SIZE] = from[k++];
+  if (k || !n) return k;
+  say("table: a write into a full pipe that only this program could empty ", p); return -EAGAIN;
+}
+static long do_pipe(int *to) {
+  u32 p = 0; while (p < NPIPE && (ends(p, PIPE_OUT) || ends(p, PIPE_IN))) p++; if (p == NPIPE) return -EMFILE;
+  long a = free_fd(0); if (a < 0) return a; struct open *r = fresh(a, PIPE_OUT); r->at = p; r->n.ino = 97;
+  long b = free_fd(0); if (b < 0) { shut(a); return b; } struct open *w = fresh(b, PIPE_IN); w->at = p; w->n.ino = 97;
+  pipes[p].put = pipes[p].taken = 0; to[0] = a; to[1] = b; return 0;
+}
 static long do_getdents(long d, u8 *to, long room) {
   struct open *o = get(d); if (!o) return -EBADF; if (o->kind != DIR) return -ENOTDIR;
   long done = 0;
@@ -281,14 +303,17 @@ static long do_read(long d, u8 *to, long n, long at) {               /* at -1: a
   if (n < 0) return -EINVAL;
   if (o->kind == DIR) return -EISDIR;
   if (o->kind == SINK) return 0;
+  if (o->kind == PIPE_IN) return -EBADF;
+  if (o->kind == PIPE_OUT) return at >= 0 ? -ESPIPE : pipe_read(o, to, n);
   if (o->kind == IN && !S.in && S.nread) { long r = stdin_r0(o); if (r) return r; }
   if (o->kind == TEXT) return at >= 0 ? -ESPIPE : text_read(o, to, n);
   long r = file_read(o, to, n, at < 0 ? o->pos : at); if (at < 0 && r > 0) o->pos += r; return r;
 }
 static long do_write(long d, const u8 *from, long n) {
-  struct open *o = get(d); if (!o || (o->kind != OUT && o->kind != ERR && o->kind != WRITE && o->kind != SINK)) return -EBADF;
+  struct open *o = get(d); if (!o || (o->kind != OUT && o->kind != ERR && o->kind != WRITE && o->kind != SINK && o->kind != PIPE_IN)) return -EBADF;
   if (n < 0) return -EINVAL;
   if (o->kind == SINK) return n;
+  if (o->kind == PIPE_IN) return pipe_write(o, from, n);
   if (o->kind == WRITE) return text_write(o, from, n);
   return n ? lb_host_write(o->kind == OUT ? 1 : 2, from, n) : 0;
 }
@@ -323,7 +348,7 @@ static long do_munmap(long at, long len) {                           /* the page
 }
 
 void lb_table_init(const struct table_setup *s) {
-  S = *s; brk_used = 0; cwd[0] = 0; told_no_clock = 0; lb_tp = 0; zero(page_used, sizeof page_used); V.ready = 0; fat_tag = data_tag = 0;
+  S = *s; brk_used = 0; cwd[0] = 0; told_no_clock = 0; told_no_random = 0; lb_tp = 0; zero(page_used, sizeof page_used); V.ready = 0; fat_tag = data_tag = 0;
   for (int d = 0; d < NFD; d++) { fds[d] = 0; opens[d].refs = 0; }
   for (int d = 0; d < 3; d++) { zero(&opens[d], sizeof opens[d]); opens[d].refs = 1; opens[d].kind = d + IN; opens[d].n.ino = 1; fds[d] = &opens[d]; }
   opens[0].n = (struct node){ S.in, 0, S.in_size, 0, 98 }; if (!S.in) { must(!S.in_size); if (S.nread) opens[0].n.ino = 97; }      /* the text of /r0: its length is not known */
@@ -369,6 +394,7 @@ long lb_answer(long number, long a, long b, long c, long d, long e, long f) {
   case 4: case 6: case 262: {                                                                   /* stat, lstat, newfstatat */
     const char *p = (char *)(number == 262 ? b : a); struct stat *s = (void *)(number == 262 ? c : b);
     if (number == 262 && !p[0] && (d & 0x1000)) return stat_fd(a, s);
+    { u64 first, count; int text; if (blocks_named(p, 0, &first, &count, &text)) { struct node blocks = { 0, 0, 0, 0, 97 }; return do_stat(&blocks, 0, s); } }      /* known also without the right to read it */
     struct node n; long r = find(number == 262 ? (int)a : -100, p, &n); return r ? r : do_stat(&n, 0, s); }
   case 217: return do_getdents(a, (u8 *)b, c);                                                  /* getdents64 */
   case 80: return do_chdir((char *)a);                                                          /* chdir */
@@ -382,7 +408,8 @@ long lb_answer(long number, long a, long b, long c, long d, long e, long f) {
     struct open *o = get(a); if (!o) return -EBADF;
     if (b == 0 || b == 1030) { long to = free_fd(c); if (to < 0) return to; o->refs++; fds[to] = o; return to; }     /* F_DUPFD */
     if (b == 1 || b == 2) return 0;
-    if (b == 3) return o->kind == SINK ? 2 : o->kind == OUT || o->kind == ERR || o->kind == WRITE;
+    if (b == 3) return o->kind == SINK ? 2 : o->kind == OUT || o->kind == ERR || o->kind == WRITE || o->kind == PIPE_IN;
+    if (b == 4 && !(c & ~(long)(3 | 02000 | 04000 | 0100000))) return 0;      /* F_SETFL: appending and not waiting are all the same here */
     say("table: unknown fcntl ", b); return -EINVAL; }
   case 16:                                                                                      /* ioctl: only "how big is the screen" */
     if (b == 0x5413 && S.tty && get(a) && (get(a)->kind == OUT || get(a)->kind == ERR)) { unsigned short *w = (void *)c; w[0] = 25; w[1] = 80; w[2] = w[3] = 0; return 0; }
@@ -405,6 +432,7 @@ long lb_answer(long number, long a, long b, long c, long d, long e, long f) {
   case 115: return 0;                                                                           /* getgroups: none */
   case 204: if (b < 8) return -EINVAL; zero((void *)c, 8); *(u8 *)c = 1; return 8;              /* sched_getaffinity: one processor */
   case 82: case 83: case 84: case 87: case 263: return -EROFS;                                  /* rename, mkdir, rmdir, unlink, unlinkat */
+  case 22: case 293: return do_pipe((int *)a);                                                   /* pipe, pipe2 */
   case 25: return -ENOMEM;                                                                      /* mremap: a C library then copies */
   case 13: case 14: return 0;                                                                   /* rt_sigaction, rt_sigprocmask: no signal ever comes */
   case 205: lb_tp = a; return 0;                                                                /* set_thread_area, only from a rebuilt C library */
@@ -418,7 +446,8 @@ long lb_answer(long number, long a, long b, long c, long d, long e, long f) {
   case 102: case 104: case 107: case 108: return 0;                                             /* getuid .. getegid */
   case 302: if (a || c || b != 3) return -EPERM; if (d) ((long *)d)[0] = ((long *)d)[1] = 1 << 20; return 0;   /* prlimit64: the stack's size */
   case 267: { struct node n; long r = find(a, (char *)b, &n); return r ? r : -EINVAL; }          /* readlinkat */
-  case 318: return lb_host_random((void *)a, b);                                                   /* getrandom */
+  case 318: {                                                                                   /* getrandom: where the host has none, said once and refused */
+    long r = lb_host_random((void *)a, b); if (r == -ENOSYS && !told_no_random) { say("table: there are no random numbers, call ", 318); told_no_random = 1; } return r; }
   case 157: return -EINVAL;                                                                     /* prctl */
   case 334: return -ENOSYS;                                                                     /* rseq: refused, libc goes on */
   case 60: case 231:                                                                          /* exit, exit_group: what was written gets its end */

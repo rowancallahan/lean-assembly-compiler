@@ -11,7 +11,7 @@ while [ $# -gt 0 ]; do case $1 in
   -o*) out=${1#-o};;
   -c|-E|-S) only=$1;;
   -I|-D|-U|-include|-isystem|-MF|-MT|-x) O+=("$1" "$2"); shift;;
-  -lm|-lc|-lpthread|-lrt|-ldl|-static|-pie|-no-pie|-rdynamic|-s) ;;
+  -lm|-lc|-lpthread|-lrt|-ldl|-lutil|-lcrypt|-lresolv|-lxnet|-static|-pie|-no-pie|-rdynamic|-s) ;;
   -l*|-L*|-shared) echo "leanbox-cc: $1: only the C library is there" >&2; exit 1;;
   *.c|*.o|*.a) in+=("$1");;
   *) O+=("$1");;
