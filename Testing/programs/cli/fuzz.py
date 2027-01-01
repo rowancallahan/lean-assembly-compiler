@@ -345,8 +345,10 @@ def _():
     y = str(R.choice([R.randint(1, 9999), R.randint(1745, 1760), R.randint(1890, 2110), R.randint(1, 20)]))
     a = R.choice([[y], [str(R.randint(1, 12)), y], [str(R.randint(1, 12)), y]]) if R.random() < .9 else R.choice([["9", "1752"], ["0", "5"], ["13", "5"], ["02", "2024"], ["2", "0"], ["2", "10000"], ["x1", "5"], ["1", "2", "3"], ["9", ""], ["0"], ["10000"], ["x"]])
     return (["--"] if R.random() < .1 else []) + a, [], b""
-@tool("iconv")
-def _(): return R.choice([[], ["-c"], ["-s"], ["-cs"]]) + (["-f", "LATIN1", "-t", "UTF-8"] if R.random() < .5 else ["-tUTF-8", "-fLATIN1"]), [], data()
+# a name left out is the C locale's codeset, LATIN1 for us; GNU's is ASCII, so it is told
+def real_iconv(a, f): j = "".join(a); return ["iconv"] + a + ["-f", "LATIN1"] * ("-f" not in j) + ["-t", "LATIN1"] * ("-t" not in j) + f
+@tool("iconv", real_iconv)
+def _(): return R.choice([[], ["-c"], ["-s"], ["-cs"]]) + R.choice([["-f", "LATIN1", "-t", "UTF-8"], ["-tUTF-8", "-fLATIN1"], ["-t", "UTF-8"], ["-f", "LATIN1"], [], ["-t", "LATIN1"]]), [], data()
 def packed(i):
     u = sh(["uuencode"] + some("-m") + ["name"], i)[0]
     if u.startswith(b"begin-base64") and R.random() < .5:  # base64 lines broken elsewhere

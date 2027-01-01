@@ -43,9 +43,9 @@ third column: the theorem allows nothing but the one answer its `spec` gives, re
 | gettext | open: message catalogues (`.mo` files, need the file system) | - | only tested |
 | grep | open: back-references (waits; plan in BACKREF.md); `*?` and the like are refused | a pattern that takes too much room is refused (in `spec`) | only tested |
 | head | system: a seekable stdin left behind the last byte used | - | only tested |
-| iconv † | open: default codeset (`-f` or `-t` left out) | - | after rewriting |
+| iconv † | complete | - | after rewriting |
 | join | complete | - | only tested |
-| more † | open: `MORE` variable, over 255 files; to a terminal: nothing | - | only tested |
+| more † | open: over 255 files; to a terminal: nothing | - | only tested |
 | ngettext | open: message catalogues (`.mo` files, need the file system) | - | only tested |
 | nl † | complete | a `pBRE` that takes too much room is refused (in `spec`) | only tested |
 | od † | open: `-t f`, the `+offset` operand | - | only tested |
@@ -68,5 +68,5 @@ third column: the theorem allows nothing but the one answer its `spec` gives, re
 | uuencode † | system: the mode bits of the input file (always 644) | - | only tested |
 | wc | complete | - | only tested |
 
-Complete: 21. Complete but for the system: 14. Open: 9. Not POSIX utilities and without a sheet: bytesrev, glob, rot13, tr1,
+Complete: 22. Complete but for the system: 14. Open: 8. Not POSIX utilities and without a sheet: bytesrev, glob, rot13, tr1,
 upper.

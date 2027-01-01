@@ -6,7 +6,7 @@ Theorem: `more_correct`. Page read up to the first terminal commands, plus EXIT 
 - DONE `-s`: several empty lines as one, also not to a terminal. `more_correct`
 - DONE `-c -e -i -u`, `-n N`, `-p command`, `-t tag` accepted; no effect when not to a terminal. `more_correct`
 - DONE `--` ends the options. `more_correct`
-- OPEN `MORE` variable: its `-s` counts. `MORE=-s more a`. small, needs the line for `-s` and the environment in the tool (launcher)
+- DONE `MORE` variable: its words are options in front of the ones written (launcher, not proved)
 - DONE `-` is stdin at that place. `more_correct` (with its heading, see above)
 - DONE a file that cannot be read: message, go on, >0 (launcher)
 - OPEN (launcher, SONNET-POSIX) more than 255 file operands (our limit). `more $(yes a | head -n 256)`

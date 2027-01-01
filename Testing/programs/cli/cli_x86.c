@@ -105,6 +105,12 @@ int main(int argc, char **argv) {
     if (one_of(tool, " true false ")) ac = 1;   // POSIX: whatever the arguments
     while (!strcmp(tool, "cat") && ac > 1 && av[1][0] == '-' && av[1][1] == 'u' && strspn(av[1] + 1, "u") == strlen(av[1] + 1)) memmove(av + 1, av + 2, (--ac - 1) * sizeof *av);   // -u: everything is written at once anyway
     if (one_of(tool, " basename dirname cat ") && ac > 1 && !strcmp(av[1], "--")) memmove(av + 1, av + 2, (--ac - 1) * sizeof *av);
+    // MORE: its words are options in front of the ones written
+    for (char *v = !strcmp(tool, "more") && getenv("MORE") ? strdup(getenv("MORE")) : 0, *w = v ? strtok(v, " \t\n") : 0; w; w = strtok(0, " \t\n")) {
+        static int at = 1;
+        if (ac > (1 << 16) - 4) return die("arguments", "too many");
+        memmove(av + at + 1, av + at, (ac - at) * sizeof *av), av[at++] = w, ac++, argc++;
+    }
     int joined = 0; const struct take *t = 0;
     for (int i = 0; i < (int)(sizeof takes / sizeof *takes); i++) if (!strcmp(tool, takes[i].name)) t = takes + i;
     if (t) {
