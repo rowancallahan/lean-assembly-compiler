@@ -1,18 +1,28 @@
 /- SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only -/
-/- THE PROGRAM LEARNS NOTHING, as a statement about two executions. No adapter and no box in it.
-In words:
+/- THE PROGRAM LEARNS NOTHING. The statement only; NOT PROVED for the kernel.
 
-1. Take two executions of the same image and program with the same rights, from the same reset
-   registers, on disks that agree on every block the program may read. The rest of the disks and
-   of the memory may differ. If time passed at the same places in the program's run and brought
-   the same clock values (the same log), the printed bytes of one are the start of those of the
-   other.
-2. If both are where a round ends (top of the loop, `stop`, `killed`), they are at the same place,
-   after as many rounds, with the same printed bytes, saved registers and window.
-3. For each such execution from one start there is one from the other with the same log.
+Like `safety` and `serves`: for any good driver and disk, any rights and any program, started from
+reset (`Boot`). It speaks of TWO executions.
 
-NOT covered: how long the system takes. The log counts the program's instructions, not ours; in
-the model the clock stands still while our code runs. -/
+STARTS EQUAL: the system and the program as loaded, the rights, ALL registers at reset (the 182 of
+SAME_START.md, clocks included), nothing printed yet.
+MAY DIFFER: every block of the disk that the program may not read, and all memory that `Boot`
+does not fix (the system's own).
+THE SAME IN BOTH: the log, that is, after which of the program's instructions time passed, and the
+clock values it brought. The log is read off each execution; nothing chooses it.
+
+Then:
+ `printed`: the bytes shown by one are the start of the bytes shown by the other, at all moments.
+ `ends`:    where a round ends (top of the loop, `stop`, `killed`), both are at the same such place,
+            after as many rounds, with the same bytes shown, the same 32 saved words of the
+            program, the same program memory and the same readable blocks.
+ `both`:    for each such execution from one start there is one from the other with the same log.
+            (So the two above are not true only because the second execution cannot happen.)
+
+NOT COVERED: how long anything takes. The log counts the program's instructions, not ours; in the
+model the clock stands still while our code runs. A system whose number of own instructions
+depends on a hidden block passes. Also not covered: what a real hart keeps outside the model
+(caches, the LR/SC reservation). -/
 import Restricted.AlikeTime
 import Restricted.KernelSafe
 open LeanRV64D LeanRV64D.Functions Sail
@@ -33,47 +43,6 @@ inductive Ran (mstep : Mc → Mc → Prop) (x : Mc) : List (Option Tick) → Mc 
       Ran mstep x (l ++ [some k]) { y with s := tick y.s k }
   | system {l y z} : Ran mstep x l y → ¬ User y.s → mstep y z → Ran mstep x l z
 
-/-- the log loses no execution, and adds none -/
-theorem reach_iff_ran (I : Image) (v : Driver) (blocks : UInt64) (x y : Mc) :
-    Reach I v blocks x y ↔ ∃ l, Ran (Step I v blocks) x l y := by
-  constructor
-  · intro r
-    induction r with
-    | here => exact ⟨[], .here⟩
-    | more y z _ st ih =>
-      obtain ⟨l, run⟩ := ih
-      by_cases u : User y.s
-      case neg => exact ⟨l, .system run u st⟩
-      have notM : ∀ a, ¬ atM y.s a := fun a h => by
-        have e := h.2
-        rw [show y.s.regs.get? .cur_privilege = some .User from u] at e
-        cases e
-      cases st with
-      | cpu s' h _ round _ keeps =>
-        rw [keeps (notM _)]
-        by_cases w : ∃ b, s' = idle y.s b
-        · obtain ⟨b, rfl⟩ := w
-          exact ⟨l, .wait run u h⟩
-        · exact ⟨_, .instr run u h (fun b e => w ⟨b, e⟩)⟩
-      | init _ at_ => exact absurd at_ (notM _)
-      | io _ at_ => exact absurd at_ (notM _)
-      | put _ at_ => exact absurd at_ (notM _)
-      | time _ a b c => exact ⟨_, .time (a, b, c) run u⟩
-  · rintro ⟨l, run⟩
-    have cpu : ∀ (y : Mc) (s' : St), User y.s → StepTo y.s s' →
-        Step I v blocks y { y with s := s' } := fun y s' u h => by
-      have notM : ∀ a, ¬ atM y.s a := fun a h => by
-        have e := h.2
-        rw [show y.s.regs.get? .cur_privilege = some .User from u] at e
-        cases e
-      exact .cpu y s' h (fun d _ => notM d) y.round (fun a => absurd a (notM _)) (fun _ => rfl)
-    induction run with
-    | here => exact .here
-    | instr _ u h _ ih => exact .more _ _ ih (cpu _ _ u h)
-    | wait _ u h ih => exact .more _ _ ih (cpu _ _ u h)
-    | time k _ u ih => exact .more _ _ ih (.time _ u k.1 k.2.1 k.2.2)
-    | system _ _ st ih => exact .more _ _ ih st
-
 /-- where a round ends -/
 inductive Place where | run | stop | killed
 
@@ -82,41 +51,61 @@ def Place.addr (I : Image) : Place → BitVec 64
   | .stop => I.stop
   | .killed => I.killed
 
-/-- two machines at place `p` show the program the same: rounds, output, saved registers (400
-bytes at `P`), window, and the blocks it may read -/
+/-- two machines at place `p` show the same: rounds, bytes printed, the program's 32 saved words
+(256 bytes at `P`: pc and x1..x31), its memory (the window), and the blocks it may read -/
 structure SameEnd (I : Image) (u : Setup) (p : Place) (y y' : Mc) : Prop where
   there : atM y'.s (p.addr I)
   rounds : y.round = y'.round
   out : y.out = y'.out
-  saved : ∀ i < 400, y.s.mem[I.P.toNat + i]? = y'.s.mem[I.P.toNat + i]?
+  saved : ∀ i < 256, y.s.mem[I.P.toNat + i]? = y'.s.mem[I.P.toNat + i]?
   window : ∀ i < winSize, y.s.mem[Kernel.window + i]? = y'.s.mem[Kernel.window + i]?
   disk : ∀ b, may u.read b → y.disk b = y'.disk b
 
 /-- two starts that a program with the rights `u` must not be able to tell apart -/
 structure TwoStarts (I : Image) (u : Setup) (program : List UInt8) (x x' : Mc) : Prop where
+  /-- each is a machine just after reset, with the system, the same program and the same rights
+  loaded (`Boot`, Kernel.lean) -/
   boot : Boot I u program x
   boot' : Boot I u program x'
+  /-- every register has the same value -/
   regs : x.s.regs = x'.s.regs
+  /-- the disks hold the same in every block that the program may read -/
   disk : ∀ b, may u.read b → x.disk b = x'.disk b
 
 /-- THE PROGRAM LEARNS NOTHING. `sys v blocks` is the system's step; for the kernel it is
 `Step I v blocks`. -/
 structure LearnsNothing (I : Image) (sys : Driver → UInt64 → Mc → Mc → Prop) : Prop where
-  printed : ∀ (v : Driver), v.Good → ∀ u program x x' l y y', Fits I u →
-    TwoStarts I u program x x' → Ran (sys v u.blocks) x l y → Ran (sys v u.blocks) x' l y' →
+  printed : ∀ (v : Driver),
+    /- the disk and its driver do as `Driver.Good` says (Box/Interface.lean). Among that: whether
+    a read or a write fails does not depend on what the blocks hold. -/
+    v.Good →
+    /- any rights `u`, any program; `x`, `x'` the two starts, `y`, `y'` two later moments,
+    `l` the log -/
+    ∀ u program x x' l y y',
+    /- the rights fit this kernel: the program's memory is the window -/
+    Fits I u →
+    /- the two starts, above -/
+    TwoStarts I u program x x' →
+    /- `y` is reached from `x` with the log `l`, and `y'` from `x'` with the same log -/
+    Ran (sys v u.blocks) x l y → Ran (sys v u.blocks) x' l y' →
     y.out <+: y'.out ∨ y'.out <+: y.out
   ends : ∀ (v : Driver), v.Good → ∀ u program x x' l y y' (p p' : Place), Fits I u →
     TwoStarts I u program x x' → Ran (sys v u.blocks) x l y → Ran (sys v u.blocks) x' l y' →
-    atM y.s (p.addr I) → atM y'.s (p'.addr I) → p = p' ∧ SameEnd I u p y y'
+    /- `y` is where a round ends, at `p`, and `y'` at `p'` -/
+    atM y.s (p.addr I) → atM y'.s (p'.addr I) →
+    p = p' ∧ SameEnd I u p y y'
   both : ∀ (v : Driver), v.Good → ∀ u program x x' l y (p : Place), Fits I u →
     TwoStarts I u program x x' → Ran (sys v u.blocks) x l y → atM y.s (p.addr I) →
     ∃ y', Ran (sys v u.blocks) x' l y' ∧ atM y'.s (p.addr I)
 
-/-- WHAT IS TO BE PROVED about the linked kernel. Not proved yet. `NanoDoes` is the link to nano's
-theorem; the hook classes are assumptions on functions that the model leaves open. -/
+/-- WHAT IS TO BE PROVED about the linked kernel. Not proved. -/
 def Goal : Prop :=
+  /- the functions that the model leaves open (reservations, random bits, the terminal) change no
+  rights, no memory and no device, and give equal answers in states the program cannot tell apart -/
   ∀ [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel]
     [LocalHooks Kernel.window (Kernel.window + winSize)],
-    NanoDoes image → LearnsNothing image (Step image)
+    /- nano's compiled `decide` does what its Lean function says (nano's side; not shown yet) -/
+    NanoDoes image →
+    LearnsNothing image (Step image)
 
 end Restricted.Kernel
