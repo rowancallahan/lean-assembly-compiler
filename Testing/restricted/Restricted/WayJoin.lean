@@ -173,13 +173,13 @@ leaves User mode (a trap or an
 interrupt), 58 instructions back to the caller: in Machine mode, at the
 caller's return address, with its registers, with the program's registers and the reason in `P`,
 and no byte changed outside the box but in `P`. -/
-theorem box_trip [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s : St} {a : A}
+theorem box_trip_via [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s : St} {a : A}
     {B : Nat} {P lo hi pc0 : BitVec 64} {v : Fin 32 → BitVec 64} (m : MStart s a B P lo hi pc0 v) (ra : (a.x 1).toNat % 4 = 0) :
-    ∃ t, Steps 78 s t ∧ BoxStart lo.toNat hi.toNat t ∧ t.regs.get? .PC = some pc0 ∧
+    ∃ t, Via B 78 s t ∧ BoxStart lo.toNat hi.toNat t ∧ t.regs.get? .PC = some pc0 ∧
       (∀ j, xval t.regs j = v j) ∧
       Entered t a B P lo hi pc0 ∧
       ∀ k u w, UserRun k t u → StepTo u w → w.regs.get? .cur_privilege ≠ some .User →
-        ∃ z a', Steps 58 w z ∧ Rep z a' ∧ a'.pc = a.x 1 ∧
+        ∃ z a', Via B 58 w z ∧ Rep z a' ∧ a'.pc = a.x 1 ∧
           (∀ reg off, (reg, off) ∈ [((1 : Fin 32), 256), (2, 264), (3, 272), (4, 280),
             (8, 288), (9, 296), (18, 304), (19, 312), (20, 320), (21, 328), (22, 336),
             (23, 344), (24, 352), (25, 360), (26, 368), (27, 376)] → a'.x reg = a.x reg) ∧
@@ -194,7 +194,7 @@ theorem box_trip [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s : S
             a'.mem[x]? = t.mem[x]?) := by
   obtain ⟨t, sv, down, box, pc, regs, tvec, medeleg, mideleg, scratch, satp, senv, cmp, mem,
     ⟨mt, mstat, sxlt, fs, vs⟩, here, ⟨mci, mic, pmar⟩, cfg, pa, menv, msec, misa, htif, ⟨ip, hip, mtip⟩, ⟨mi, hmi, mtie⟩, hart, elpt, hcau⟩ :=
-    down_ok m
+    down_via m
   have entered : Entered t a B P lo hi pc0 :=
     { priv := box.user, hart := hart, misa := misa,
       mstatus := ⟨mt, mstat, box.noMPRV mt mstat, sxlt, fs, vs⟩, mideleg := mideleg,
@@ -343,5 +343,34 @@ theorem box_trip [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s : S
     unfold saveProg
     simp (discharger := decide) only [outside]
     exact out x h1
+
+/-- (from `box_trip_via`) The whole trip. From `MStart`: 78 instructions into the box. Then, whenever the program's run
+leaves User mode (a trap or an
+interrupt), 58 instructions back to the caller: in Machine mode, at the
+caller's return address, with its registers, with the program's registers and the reason in `P`,
+and no byte changed outside the box but in `P`. -/
+theorem box_trip [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s : St} {a : A}
+    {B : Nat} {P lo hi pc0 : BitVec 64} {v : Fin 32 → BitVec 64} (m : MStart s a B P lo hi pc0 v) (ra : (a.x 1).toNat % 4 = 0) :
+    ∃ t, Steps 78 s t ∧ BoxStart lo.toNat hi.toNat t ∧ t.regs.get? .PC = some pc0 ∧
+      (∀ j, xval t.regs j = v j) ∧
+      Entered t a B P lo hi pc0 ∧
+      ∀ k u w, UserRun k t u → StepTo u w → w.regs.get? .cur_privilege ≠ some .User →
+        ∃ z a', Steps 58 w z ∧ Rep z a' ∧ a'.pc = a.x 1 ∧
+          (∀ reg off, (reg, off) ∈ [((1 : Fin 32), 256), (2, 264), (3, 272), (4, 280),
+            (8, 288), (9, 296), (18, 304), (19, 312), (20, 320), (21, 328), (22, 336),
+            (23, 344), (24, 352), (25, 360), (26, 368), (27, 376)] → a'.x reg = a.x reg) ∧
+          a'.mscratch = xval w.regs 31 ∧ _get_Mstatus_MIE a'.m = 0#1 ∧
+          z.regs.get? .cur_privilege = some .Machine ∧
+          (∀ i < 64, a'.cfg[i]! = 0#8) ∧ _get_Mstatus_MPP a'.m ≠ 2#2 ∧
+          (∃ cause mepc mtval, w.regs.get? .mcause = some cause ∧ w.regs.get? .mepc = some mepc ∧
+            w.regs.get? .mtval = some mtval ∧ ∀ off val,
+            (off, val) ∈ progWords (xval w.regs) mepc cause mtval →
+            Word a'.mem (P + BitVec.ofNat 64 off).toNat val) ∧
+          (∀ x, (x < lo.toNat ∨ hi.toNat ≤ x) → (x < P.toNat ∨ P.toNat + 400 ≤ x) →
+            a'.mem[x]? = t.mem[x]?)  := by
+  obtain ⟨t, down, box, pc, regs, entered, next⟩ := box_trip_via m ra
+  refine ⟨t, down.steps, box, pc, regs, entered, fun k u w run one left => ?_⟩
+  obtain ⟨z, a', up, rest⟩ := next k u w run one left
+  exact ⟨z, a', up.steps, rest⟩
 
 end Restricted

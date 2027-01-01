@@ -195,9 +195,9 @@ theorem xval_same {m m' : Proven.Regs} (h : ∀ q ∈ Proven.xregs, m'.get? q = 
   all_goals rw [h _ (by decide)]
 
 /-- The way down, from `MStart`: 78 instructions, and the program is in its box. -/
-theorem down_ok [SilentCancel] {s : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec 64}
+theorem down_via [SilentCancel] {s : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec 64}
     {v : Fin 32 → BitVec 64} (m : MStart s a B P lo hi pc0 v) :
-    ∃ t sv, Steps 78 s t ∧ BoxStart lo.toNat hi.toNat t ∧
+    ∃ t sv, Via B 78 s t ∧ BoxStart lo.toNat hi.toNat t ∧
       t.regs.get? .PC = some pc0 ∧
       (∀ j, xval t.regs j = v j) ∧
       t.regs.get? .mtvec = some (BitVec.ofNat 64 (B + 4 * 78)) ∧
@@ -355,7 +355,8 @@ theorem down_ok [SilentCancel] {s : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec 
       had _ _ body.mcause (by decide) (by decide) (by decide) (by decide) (by decide)
         (by decide) (by decide)⟩⟩
   · exact run1'.append (run2.append (run3.append (run4.append (run5.append (run6.append
-      (run7.append (run8.append (.cons one (.nil _)))))))))
+      (run7.append (run8.append
+        (.cons (inBox_of r8 (by rw [n8]) (k := 77) (by decide)) one (.nil _)))))))))
   · intro x hx
     rw [ms'] at hx; cases hx; exact mprv
   · intro x hx
@@ -409,5 +410,37 @@ theorem down_ok [SilentCancel] {s : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec 
           q ≠ .nextPC ∧ q ≠ .PC ∧ q ≠ .minstret ∧ q ≠ .minstret_increment := by decide
       obtain ⟨a1, a2, a3, a4, a5, a6, a7⟩ := x8 r h
       exact had r x e a1 a2 a3 a4 a5 a6 a7
+
+/-- the same, not saying where it was on the way -/
+theorem down_ok [SilentCancel] {s : St} {a : A} {B : Nat} {P lo hi pc0 : BitVec 64}
+    {v : Fin 32 → BitVec 64} (m : MStart s a B P lo hi pc0 v) :
+    ∃ t sv, Steps 78 s t ∧ BoxStart lo.toNat hi.toNat t ∧
+      t.regs.get? .PC = some pc0 ∧
+      (∀ j, xval t.regs j = v j) ∧
+      t.regs.get? .mtvec = some (BitVec.ofNat 64 (B + 4 * 78)) ∧
+      t.regs.get? .medeleg = some 0#64 ∧ t.regs.get? .mideleg = some 0#64 ∧
+      t.regs.get? .mscratch = some P ∧ t.regs.get? .satp = some 0#64 ∧
+      t.regs.get? .senvcfg = some sv ∧
+      t.regs.get? .mtimecmp = some (a.mtime + a.x 13) ∧
+      t.mem = saveOurs a.mem P a.x ∧
+      (∃ m', t.regs.get? .mstatus = some m' ∧ _get_Mstatus_SXL m' = 2#2 ∧
+        _get_Mstatus_FS m' = 0#2 ∧ _get_Mstatus_VS m' = 0#2) ∧
+      (∀ r ∈ [Register.minstret, .mip, .mie, .sig_meip, .sig_seip, .mcounteren, .nextPC, .mepc,
+        .mtval, .mtime, .tlb] ++ Proven.xregs, t.regs.get? r ≠ none) ∧
+      (t.regs.get? .mcountinhibit = some 0#32 ∧ t.regs.get? .minstretcfg = some 0#64 ∧
+        t.regs.get? .pma_regions = some [ram]) ∧
+      (t.regs.get? .pmpcfg_n = some (openCfg8 a.cfg) ∧
+        t.regs.get? .pmpaddr_n = some (openPa a.pa lo hi) ∧
+        t.regs.get? .menvcfg = some 0#64 ∧ t.regs.get? .mseccfg = some 0#64 ∧
+        t.regs.get? .misa = some 0x800000000014112F#64 ∧
+        t.regs.get? .htif_tohost_base = some none ∧
+        (∃ ip, t.regs.get? .mip = some ip ∧ _get_Minterrupts_MTI ip
+          = bool_to_bit (zopz0zIzJ_u (a.mtime + a.x 13) a.mtime)) ∧
+        (∃ mi, t.regs.get? .mie = some mi ∧ _get_Minterrupts_MTI mi = 1#1 ∧
+          (a.mie = 0#64 → mi = 128#64)) ∧
+        t.regs.get? .hart_state = some (.HART_ACTIVE ()) ∧
+        t.regs.get? .elp = some 0#1 ∧ t.regs.get? .mcause ≠ none)  := by
+  obtain ⟨t, sv, v, rest⟩ := down_via m
+  exact ⟨t, sv, v.steps, rest⟩
 
 end Restricted

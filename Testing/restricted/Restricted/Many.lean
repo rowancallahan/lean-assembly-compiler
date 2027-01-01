@@ -11,6 +11,27 @@ inductive Steps : Nat → St → St → Prop
   | nil (s) : Steps 0 s s
   | cons {k s t u} : StepTo s t → Steps k t u → Steps (k + 1) s u
 
+/-- a state on the way through box.S, whose first word is at `B`: Machine mode, at one of its
+words. (The count is checked where the words are: `length_box`.) -/
+def InBox (B : Nat) (s : St) : Prop :=
+  (s.regs.get? .cur_privilege = some .Machine ∧ s.regs.get? .hart_state = some (.HART_ACTIVE ())) ∧
+    ∃ k < 136, s.regs.get? .PC = some (BitVec.ofNat 64 (B + 4 * k))
+
+/-- `Steps` that says of every state it leaves that it is in box.S -/
+inductive Via (B : Nat) : Nat → St → St → Prop
+  | nil (s) : Via B 0 s s
+  | cons {k s t u} : InBox B s → StepTo s t → Via B k t u → Via B (k + 1) s u
+
+theorem Via.steps {B n s t} (h : Via B n s t) : Steps n s t := by
+  induction h with
+  | nil _ => exact .nil _
+  | cons _ one _ ih => exact .cons one ih
+
+theorem Via.append {B n m s t u} (h : Via B n s t) (g : Via B m t u) : Via B (n + m) s u := by
+  induction h with
+  | nil _ => rw [Nat.zero_add]; exact g
+  | cons q one _ ih => rw [Nat.add_right_comm]; exact .cons q one (ih g)
+
 /-- Steps in which every state, first and last too, is in User mode. -/
 inductive UserRun : Nat → St → St → Prop
   | nil {s} : User s → UserRun 0 s s
