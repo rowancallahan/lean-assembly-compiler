@@ -13,8 +13,8 @@ $cc_rv -O2 -static "$V/run/shim/shim_rv.c" -o "$W/shim_rv"; $cc_arm -O2 -static 
 Q() { qemu-riscv64 "$W/shim_rv" "$@" 2>/dev/null; }; A() { qemu-aarch64 "$W/shim_arm" "$@" 2>/dev/null; }
 fail() { echo "FAIL: $*"; exit 1; }
 python3 "$D/build_jarm.py"
-Q "$V/B2.bin" < "$D/jarm_input.txt" > "$W/jarm_rv.bin"; [ -s "$W/jarm_rv.bin" ] || fail "B2 rejects the translator"
-Q "$V/B2.bin" < "$D/self_N_input.txt" > "$W/N_rv.bin"; [ -s "$W/N_rv.bin" ] || fail "B2 rejects self_N"
+Q "$V/B2.bin" < "$D/jarm_input.txt" > "$W/jarm_rv.bin" || fail "B2 rejects the translator"
+Q "$V/B2.bin" < "$D/self_N_input.txt" > "$W/N_rv.bin" || fail "B2 rejects self_N"
 n=0; full=0; FULL=$(printf 'shim_rv: status -105, 0 output bytes\n' | od -v -An -tx1 | tr -d ' \n')
 for f in "$V"/examples/*.lean "$D"/edge/*.lean "$D"/edge_blt/*.lean "$V"/../memory/grow/programs/*.lean; do
   grep -v '^--' "$f" > "$W/p.src"; Q "$V/B2.bin" < "$W/p.src" > "$W/p.rv"; Q "$W/jarm_rv.bin" < "$W/p.rv" > "$W/p.ja"
