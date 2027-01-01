@@ -88,6 +88,7 @@ c("cat", "/dev/null"); c("cat", "/proc/version"); c("cmp", "/dev/null", "e"); c(
 # lines of the issue sheets (tools/NAME.md) that the launcher does
 c("true", "|>", ">&-"); c("true", *(["x"] * 300)); c("false", *(["x"] * 300)); c("true", "--", "-x"); c("false", "--help")
 c("cat", "-u", "a"); c("cat", "-u", "--", "-x"); c("cat", "-uu", "a"); c("cat", "nofile", "a"); c("cat", "--", "a", "b"); c("cat", "-", "a", "-", i=b"q\n")
+c("tail", "-f", i=b"q\nr\n"); c("tail", "-n", "1", "a"); c("tail", i=b"", *["|>", "<&-"])
 c("basename", "--", "a/b"); c("dirname", "--", "a/b"); c("echo", "--", "a")
 
 # Most tools here read stdin only. The cases above that give such a tool one file are run a second way, with the file's

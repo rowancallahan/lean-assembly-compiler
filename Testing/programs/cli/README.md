@@ -55,7 +55,7 @@ Each of them equals the real program in the fuzzing (`tsort` and `diff`: as righ
 | `sed` | `SCRIPT [FILE ..]`, `-e SCRIPT ..`, `-n -E -r`; `d p q =` and `s/PATTERN/NEW/` with `g`, `p`, a number, `&`, `\1` to `\9`; in front `N`, `$`, `/PATTERN/`, two of them with a comma, `!` | full, from the text of the script to the output bytes | see below |
 | `sort` | `-r -u` | full: ordered, and the same lines | no keys, no `-n`; up to about 110,000 lines, then a clean stop with status 3 |
 | `strings` | `-a -n` | full | |
-| `tail` | `-n -c`, also `+N` | full | no `-f` |
+| `tail` | `-n -c`, also `+N`, `-r`, `-f` | full | `-f` only on a pipe, where it does nothing (the launcher refuses the rest: nothing here waits); the GNU one has no `-r` |
 | `tee` | `-a -i` | full | can't write files: an operand gives status 1 |
 | `test` | strings, numbers, `!`, `( )` | full | up to 4 arguments, no questions about files, numbers below 2^40 |
 | `tr` | `-c -C -d -s`, ranges, classes, escapes, `[=c=]`, `[c*n]`, `[c*]` | full | no diagnostics; a set up to 65536 long; GNU's extra checks of classes in SET2 are missing |
