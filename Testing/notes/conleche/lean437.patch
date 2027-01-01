@@ -1,4 +1,4 @@
-Lean 4.37 and the new con-leche, steps 1 to 6 of PLAN.md, state of local commit 6c212b2f3e1456d2576070f7c51c325e7caef922: a patch on 7c6dc6945cdb6a7001cbbc566c9efc4cfa111393 (git apply). The generated files LeanC, self_S*, SrcLink, NameData and the .bin files are left out: make them anew (generated.py --list). The end of this branch keeps Lean 4.35 and the main theorem.
+Lean 4.37 and the new con-leche, steps 1 to 6 of PLAN.md, state of local commit f1c1e3d950e5d7251202f80fbec3d42f14647842: a patch on 7c6dc6945cdb6a7001cbbc566c9efc4cfa111393 (git apply). The generated files LeanC, self_S*, SrcLink, NameData and the .bin files are left out: make them anew (generated.py --list). The end of this branch keeps Lean 4.35 and the main theorem.
 diff --git a/Arm/apc/lean-toolchain b/Arm/apc/lean-toolchain
 index f0e00b333..27eb7cb9b 100644
 --- a/Arm/apc/lean-toolchain
@@ -1289,13 +1289,15 @@ index cca2e3d00..ccc3f78d7 100644
  end Joint
 diff --git a/Main/JointWitness.lean b/Main/JointWitness.lean
 new file mode 100644
-index 000000000..df4dc72c5
+index 000000000..02efce803
 --- /dev/null
 +++ b/Main/JointWitness.lean
-@@ -0,0 +1,42 @@
+@@ -0,0 +1,51 @@
 +/- **The main theorem is not empty, and its words refuse wrong answers** (planted wrong versions, as theorems).  Nothing here is a condition of another theorem.
 +* `wrong_out_refused`: a byte list other than the output is NOT what `m input` means, in any model.  So `MainIs` is not true of everything.
 +* `wrong_prelude_refused`: a prelude in which one name has two different values has no `PreludeOk`.  So that condition refuses a prelude that contradicts itself.
++* `value_once`: `Expr.eval` has a value for every term, also for one without a meaning (as a rule the empty set).  No set is the value of two outputs,
++  so `MainIs` cannot hold of several outputs through such a value.
 +* `same_out`: two models may differ, the output is the same in both. -/
 +import Joint
 +
@@ -1308,6 +1310,13 @@ index 000000000..df4dc72c5
 +    {pre : Array Declaration} (hpre : PreludeOk V pre) {model : Name → List Nat → V} (hM : IsModel V model (Consts pre o))
 +    {input out wrong : List UInt8} (hlen : out.length < 2 ^ 64) (h : MainIs model input out) (hne : wrong ≠ out) : ¬ MainIs model input wrong :=
 +  fun h' => hne (out_unique V hemit hpre hM hlen h h').symm
++
++/-- a set, for example the one that `Expr.eval` gives to terms without a meaning, is the value of at most one output -/
++theorem value_once (V : Type w) [SetTheory V] {src : List UInt8} {o : List (String × X × X)} (hemit : emitXs src = .ok o)
++    {pre : Array Declaration} (hpre : PreludeOk V pre) {model : Name → List Nat → V} (hM : IsModel V model (Consts pre o)) (value : V)
++    {out1 out2 : List UInt8} (hlen : out1.length < 2 ^ 64) (h1 : Expr.eval model (Level.assign [] []) σ₀ ρ₀ (encL out1) = value)
++    (h2 : Expr.eval model (Level.assign [] []) σ₀ ρ₀ (encL out2) = value) : out1 = out2 :=
++  (Close.every_model V hemit hpre.ok hM _ _ _).2 out1 out2 hlen (h1.trans h2.symm)
 +
 +/-- what the machine writes is the meaning in every model, so it is the same for all of them -/
 +theorem same_out (V : Type w) [SetTheory V] {src : List UInt8} {o : List (String × X × X)} (hemit : emitXs src = .ok o)
@@ -3477,10 +3486,10 @@ index 72cc8eb68..26a520d93 100644
 +a3a9c64745887c2c71cd4514003cad080964952e9ecd8401ed103947d1bb2e26  expr-tables:out  Nano/Expr/EmitStr.lean
  7371673d1174e1b0b8c4d67b8b7be6c07469e9c6fad22cb13464a9100d75f2e6  expr-tables:out  Nano/Expr/DecStr.lean
 diff --git a/Testing/scripts/main_checks.sh b/Testing/scripts/main_checks.sh
-index 5d7e7c728..d46bcf135 100755
+index 5d7e7c728..373dd0f61 100755
 --- a/Testing/scripts/main_checks.sh
 +++ b/Testing/scripts/main_checks.sh
-@@ -18,13 +18,9 @@
+@@ -18,13 +18,13 @@
  #                Testing/nano/v2self/native_x86/test_jx86.sh (J -> x86-64 translator: examples, fixpoints, B2, divu/remu),
  #                the headline JointCloseX86.nano_theorem_x86 (3 standard axioms, leanchecker --fresh JointAcceptX86, which imports it)
  #                bridge/: standalone `lake build BridgeReal` (catches globs missing from bridge/lakefile.toml, which the
@@ -3494,10 +3503,14 @@ index 5d7e7c728..d46bcf135 100755
 +#                Main/ build does not see)
 +#                prelude: Testing/denotes_real/check_preludeok437.sh (the one fact about the prelude, `Joint.PreludeOk`): its export has the
 +#                pinned hash, con-leche accepts it and refuses one with a wrong proof, `preludeOkB` is true on it and false on two damaged ones
++#                It stands for three older steps.  What each caught, and what catches it now (the first two planted and refused, 2027-01-01):
++#                * prelude: another export, a prelude that con-leche refuses, one that lacks what the bridge uses -> the hash, the wrong proof, `bad1`
++#                * prelude_reexport: ANY edit of the prelude's source, which the step above did not see -> the export is made anew each time
++#                * close_e2e: a program check that is false on one of 17 example programs -> a theorem for every accepted program (`Close.prog_ok`)
  #   2 selfhost   Testing/scripts/selfhost_gate.sh: B3 = B2 (qemu-system + shim), ARM fixpoints, cross matrix, subset, ast
  #   3 fuzz       LIGHT, fixed seed SEED (default 20261203): nano vs Lean (fuzz_syntax.py + lean_check.py, NV valid /
  #                NM mutants; prec_fuzz.py NP operator chains vs Lean's precedence; layout_probe.py: Lean's offside rules; widen_probe.py: the widenings vs Lean; letnl_probe.py: `let` without `;` vs Lean; match_probe.py: the `match` forms vs Lean; op_probe.py: the operator forms vs Lean; prop_probe.py: conditions with = ≠ ≤ ≥ ∧ ∨ ¬ vs Lean; fun_probe.py: defs written with `fun` or equations; lit_probe.py: literal-only operands vs Lean; kw_probe.py: keywords as names vs Lean), nano vs Sem on QEMU RV + ARM (qfuzz.py, NQ programs), variable shift amounts (Testing/nano/varshift: varshift_diff.py RISC-V = ARM = x86-64 = Sem = Lean = model, amount_probe.py amount forms vs Lean), J-level (fuzz_jarm.py NJ cases,
-@@ -64,7 +60,7 @@
+@@ -64,7 +64,7 @@
  # (the root package builds against ../deps/sail-riscv-lean-435); otherwise SKIP (slot 6). Root builds (steps rv, root) run
  # at LEAN_NUM_THREADS=ROOT_JOBS (default 4), except the ROOT_HEAVY modules (~12.7 GB each), which are built alone
  # (root_heavy below; as ARM_HEAVY in the arm step).
@@ -3506,12 +3519,12 @@ index 5d7e7c728..d46bcf135 100755
  set -uo pipefail
  R=$(cd "$(dirname "$0")/../.." && pwd); cd "$R"
  W=${1:-$(mktemp -d)}; mkdir -p "$W"; W=$(cd "$W" && pwd)
-@@ -109,18 +105,18 @@ declare -A BG
+@@ -109,18 +109,18 @@ declare -A BG
  bg() { ( step "$1" "$2" ) > "$W/$1.line" 2>&1 & BG[$1]=$!; }
  join() { wait "${BG[$1]}"; cat "$W/$1.line"; grep -q -E "^(PASS|SKIP)  $1 " "$W/$1.line" || fail=1; }
  STD="[propext, Classical.choice, Quot.sound]"
 -FINALS="Joint.nano_close Joint.nano_close_loaded Joint.nano_correct Joint.nano_correct_loaded Joint.nano_theorem Joint.nano_theorem_loaded Joint.nano_correct_lean Joint.ev_exists Joint.nano_stop_capacity Joint.nano_stop_memory Joint.nano_outcome Joint.nano_outcome_full ExprSpec.emitXs_of_accept ExprSpec.emitXs_of_compile Joint.nano_theorem_compiled Joint.nano_theorem_compiled_loaded"
-+FINALS="Joint.nano_theorem Joint.nano_theorem_loaded Joint.nano_theorem_lean Joint.model_exists Joint.out_unique Joint.out_exists Joint.preludeOk_of_accepted Joint.wrong_out_refused Joint.same_out Joint.wrong_prelude_refused Joint.ev_exists Joint.nano_stop_capacity Joint.nano_stop_memory Joint.nano_outcome Joint.nano_outcome_full ExprSpec.emitXs_of_accept ExprSpec.emitXs_of_compile Joint.nano_theorem_compiled Joint.nano_theorem_compiled_loaded"
++FINALS="Joint.nano_theorem Joint.nano_theorem_loaded Joint.nano_theorem_lean Joint.model_exists Joint.out_unique Joint.out_exists Joint.preludeOk_of_accepted Joint.wrong_out_refused Joint.same_out Joint.value_once Joint.wrong_prelude_refused Joint.ev_exists Joint.nano_stop_capacity Joint.nano_stop_memory Joint.nano_outcome Joint.nano_outcome_full ExprSpec.emitXs_of_accept ExprSpec.emitXs_of_compile Joint.nano_theorem_compiled Joint.nano_theorem_compiled_loaded"
  STOPS="nano_stop_memory nano_outcome nano_outcome_full"   # the companions for runs that stop (Main/CleanStop.lean), per target with _rv/_dm/_x86 (no capacity stop there: no list can be full, Nano/Main/NeverFull.lean)
  
  # 1 headline
@@ -3529,7 +3542,7 @@ index 5d7e7c728..d46bcf135 100755
    # JointTypes: a proposal (TYPE_REC.md), not pinned; the same axioms
    printf 'import JointTypes\n#print axioms Joint.nano_theorem_types\n' > "$W/Ax2.lean"; ( cd Main && lake env lean "$W/Ax2.lean" ) | tr -d '\n' > "$W/ax2.txt"
    grep -qF "'Joint.nano_theorem_types' depends on axioms: [propext, Classical.choice, Quot.sound]" "$W/ax2.txt" || { cat "$W/ax2.txt"; exit 1; }
-@@ -171,32 +167,10 @@ s_bridge() {
+@@ -171,32 +171,10 @@ s_bridge() {
    SCAN_DIR=bridge SCAN_ROOT=Bridge Testing/scripts/sorry_scan.sh BridgeReal   # a sorry is only a warning; the finals' axioms show one only if a final uses it
    echo "bridge/: lake build BridgeReal: exit 0; no sorry in it"
  }
@@ -3566,7 +3579,7 @@ index 5d7e7c728..d46bcf135 100755
  }
  # the module with the certificate of C.g56 (13 GB alone): found by content, its number changes with every new def of C
  heavy_cert() {
-@@ -535,9 +509,7 @@ step joint s_joint
+@@ -535,9 +513,7 @@ step joint s_joint
  bg leanchecker s_leanchecker
  step nocap s_nocap
  step bridge s_bridge
