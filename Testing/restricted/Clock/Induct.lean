@@ -361,6 +361,29 @@ theorem program_state {m y : Mc} (i : Inv y m) (user : User y.s) (k : Tick)
   simp only at regs mem rest ⊢
   rw [regs, mem, rest.1, rest.2, show (tc : Unit) = sc from rfl]
 
+/-- a step of the system (Machine mode) -/
+theorem system_step {m y z : Mc} (reach : Reach image v u.blocks m0 m) (i : Inv y m)
+    (priv : m.s.regs.get? .cur_privilege = some .Machine) (st : StepReal image v u.blocks y z) :
+    ∃ m', Step image v u.blocks m m' ∧ Inv z m' := by
+    by_cases driver : ∃ d ∈ [image.blkInit, image.blkIo, image.putn], atM m.s d
+    · obtain ⟨d, hd, at_⟩ := driver
+      exact driver_step good fit boot reach i d hd at_ st
+    have nd : ∀ d ∈ [image.blkInit, image.blkIo, image.putn], ¬ atM m.s d :=
+      fun d hd h => driver ⟨d, hd, h⟩
+    have nd' : ∀ d ∈ [image.blkInit, image.blkIo, image.putn], ¬ atM y.s d :=
+      fun d hd h => nd d hd ((i.alike.at_ d).1 h)
+    cases st with
+    | cpu a b c s' h _ round counts keeps =>
+      obtain ⟨t, step, alike, there, inc⟩ := ours_step good fit boot reach priv i.alike nd h
+      refine ⟨{ m with s := t, round := round },
+        .cpu m t step nd round (fun q => ?_) (fun q => ?_), alike, i.disk, i.out, rfl,
+        fun q h => there q (i.has q h), .inl inc⟩
+      · rw [← i.round]; exact counts ((i.alike.at_ _).2 q)
+      · rw [← i.round]; exact keeps (fun h => q ((i.alike.at_ _).1 h))
+    | init _ a _ => exact absurd a (nd' _ (by simp))
+    | io _ a _ => exact absurd a (nd' _ (by simp))
+    | put _ a _ => exact absurd a (nd' _ (by simp))
+
 /-- THE SIMULATION, from any state of today's machine that `x0` is alike -/
 theorem simulation {x0 : Mc} (init : Inv x0 m0) {l : List (Option Tick)} {y : Mc}
     (run : RanReal image v u.blocks x0 l y) :
@@ -413,25 +436,7 @@ theorem simulation {x0 : Mc} (init : Inv x0 m0) {l : List (Option Tick)} {y : Mc
       · exact h
       exact absurd (same_priv.trans h) nu
     have not_user : ¬ User m.s := fun h => by rw [show _ = _ from h] at priv; cases priv
-    have one : ∃ m', Step image v u.blocks m m' ∧ Inv z m' := by
-      by_cases driver : ∃ d ∈ [image.blkInit, image.blkIo, image.putn], atM m.s d
-      · obtain ⟨d, hd, at_⟩ := driver
-        exact driver_step good fit boot reach i d hd at_ st
-      have nd : ∀ d ∈ [image.blkInit, image.blkIo, image.putn], ¬ atM m.s d :=
-        fun d hd h => driver ⟨d, hd, h⟩
-      have nd' : ∀ d ∈ [image.blkInit, image.blkIo, image.putn], ¬ atM y.s d :=
-        fun d hd h => nd d hd ((i.alike.at_ d).1 h)
-      cases st with
-      | cpu a b c s' h _ round counts keeps =>
-        obtain ⟨t, step, alike, there, inc⟩ := ours_step good fit boot reach priv i.alike nd h
-        refine ⟨{ m with s := t, round := round },
-          .cpu m t step nd round (fun q => ?_) (fun q => ?_), alike, i.disk, i.out, rfl,
-          fun q h => there q (i.has q h), .inl inc⟩
-        · rw [← i.round]; exact counts ((i.alike.at_ _).2 q)
-        · rw [← i.round]; exact keeps (fun h => q ((i.alike.at_ _).1 h))
-      | init _ a _ => exact absurd a (nd' _ (by simp))
-      | io _ a _ => exact absurd a (nd' _ (by simp))
-      | put _ a _ => exact absurd a (nd' _ (by simp))
+    have one := system_step good fit boot reach i priv st
     obtain ⟨m', step, i'⟩ := one
     exact ⟨m', .system ran not_user step, i'⟩
 
