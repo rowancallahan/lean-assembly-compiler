@@ -1,0 +1,96 @@
+=== the longest name first: the outer `k.a`, not the field a of the inner k
+structure W where
+  a : UInt64
+def k.a : UInt64 := 9
+namespace A
+def k : W := ⟨3⟩
+def f (x : UInt64) : UInt64 := k.a + x
+end A
+def m (x : List UInt8) : List UInt8 := put [] (A.f 1)
+=== inside of `def W.f` a name means W's; the later one does not count yet
+def k (x : UInt64) : UInt64 := x + 1
+structure W where
+  a : UInt64
+def W.g (w : W) : UInt64 := k w.a
+def W.k (x : UInt64) : UInt64 := x * 7
+def W.f (w : W) : UInt64 := k w.a
+def m (x : List UInt8) : List UInt8 := put (put [] (W.f ⟨3⟩)) (W.g ⟨3⟩)
+=== a def that means itself where the user may have meant the outer one
+def f (x : UInt64) : UInt64 := x * 100
+def W.f (x : UInt64) : UInt64 := f x + 1
+def m (x : List UInt8) : List UInt8 := put [] (W.f 3)
+=== the second parameter is the one before the dot
+structure W where
+  a : UInt64
+def W.f (k : UInt64) (w : W) : UInt64 := w.a * 10 + k
+def g (w : W) : UInt64 := w.f 4 + w.f (w.a + 2)
+def m (x : List UInt8) : List UInt8 := put [] (g ⟨3⟩)
+=== two dots, brackets, an argument
+structure W where
+  a : UInt64
+def W.f (w : W) : W := ⟨w.a * 2⟩
+def W.g (w : W) (k : UInt64) : UInt64 := w.a + k
+def two (a : UInt64) (b : UInt64) : UInt64 := a * 10 + b
+def h (w : W) : UInt64 := two (w.f.g 1) (w.f).a + (w.f).g w.f.a
+def m (x : List UInt8) : List UInt8 := put [] (h ⟨3⟩)
+=== the same method on two types; the parameter's type says which
+structure W where
+  a : UInt64
+structure V where
+  a : UInt64
+def W.f (w : W) : UInt64 := w.a * 3
+def V.f (w : V) : UInt64 := w.a * 5
+def g (w : W) (v : V) : UInt64 := w.f * v.f
+def m (x : List UInt8) : List UInt8 := put [] (g ⟨3⟩ ⟨4⟩)
+=== the same, and no type is written
+structure W where
+  a : UInt64
+structure V where
+  a : UInt64
+def V.f (w : V) : UInt64 := w.a * 5
+def W.f (w : W) : UInt64 := w.a * 3
+def g (w : W) : UInt64 := let u := w; u.f
+def m (x : List UInt8) : List UInt8 := put [] (g ⟨3⟩)
+=== a local name and a def of the same name
+def k : UInt64 := 7
+def f (x : UInt64) : UInt64 := let y := k; let k := x; y * k
+def m (x : List UInt8) : List UInt8 := put [] (f 3)
+=== a constructor by its short name
+inductive E where
+  | x
+  | y
+def E.f (e : E) : UInt64 := match e with
+  | x => 1
+  | y => 2
+def m (x : List UInt8) : List UInt8 := put [] (E.f E.y)
+=== `end` of the wrong one
+namespace A
+namespace B
+def k : UInt64 := 3
+end A
+def m (x : List UInt8) : List UInt8 := put [] 3
+=== a local name behind the use of an inner def; an outer one has the name too
+def k : UInt64 := 7
+namespace A
+def k : UInt64 := 8
+def f (x : UInt64) : UInt64 := let y := k; let k := x; y * k
+end A
+def m (x : List UInt8) : List UInt8 := put [] (A.f 3)
+=== a local name that looks like our name for a def
+namespace A
+def k : UInt64 := 8
+def f (A_k : UInt64) : UInt64 := k * 10 + A_k
+end A
+def m (x : List UInt8) : List UInt8 := put [] (A.f 3)
+=== the own name before the innermost one: W.h is B.W.h and not B.W.W.h
+namespace B
+namespace W
+def W.h : Nat → UInt64 → UInt64
+  | 0, x => 1000 + x
+  | n + 1, x => W.h n x
+def h : Nat → UInt64 → UInt64
+  | 0, x => x
+  | n + 1, x => W.h n x + 1
+end W
+end B
+def m (x : List UInt8) : List UInt8 := put [] (B.W.h 3 0)

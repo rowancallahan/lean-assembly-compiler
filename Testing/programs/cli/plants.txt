@@ -1,0 +1,181 @@
+# TOOL | FILE | the text | the wrong text
+grep | lib/Pat.lean | let g : UInt64 := larger (bget b (e - 2)) k | let g : UInt64 := k
+grep | lib/Pat.lean | nul := if sn == 1 then rn else 0 | nul := sn
+grep | lib/Pat.lean | if p == 0 then 20 else 24 | if p == 0 then 24 else 20
+grep | lib/Read.lean | if rd x i == 93 && i != s then | if rd x i == 93 then
+grep | lib/Read.lean | if q.to == 0 || q.c < p.c then | if q.to == 0 then
+grep | lib/Read.lean | more 65536 p q (c - a) 1 | more 65536 p q c 1
+grep | lib/Read.lean | if c == 42 && s == 0 then | if c == 42 then
+grep | lib/Read.lean | if c == 94 && s == 2 then | if c == 94 then
+grep | lib/Read.lean | if c == 41 && d != 0 then | if c == 41 then
+grep | lib/Read.lean | if f == 1 then addByte (otherCase c) (addByte c b) else | if f == 9 then b else
+grep | lib/Class.lean | 65 ≤ c && c ≤ 70 | 65 ≤ c && c ≤ 71
+grep | tools/grep.lean | if y != w then | if y == w then
+grep | tools/grep.lean | (k + 1) (a + 1) r.b (put | k (a + 1) r.b (put
+grep | tools/grep.lean | else if p == e || argEnd | else if argEnd
+sed | lib/First.lean | if g != 0 && k ≤ g then 1 else 0 | if g != 0 && k < g then 1 else 0
+sed | lib/First.lean | if j < e && !(v < k && c < k) then | if j < e && !(c < k) then
+sed | lib/Read.lean | else if c == 116 then 9 else | else if c == 116 then 116 else
+sed | lib/Read.lean | else { c := 92, to := i + 1 }) | else { c := d, to := i + 2 })
+sed | tools/sed.lean | else if c == 93 && s == 2 then | else if c == 93 then
+sed | tools/sed.lean | patEnd n x z 2 (i + 2) else patEnd n x z s (i + 1)) | patEnd n x z 0 (i + 2) else patEnd n x z s (i + 1))
+sed | tools/sed.lean | if u == 1 && p == a && q == a then | if u == 1 && q == a + 1 then
+sed | tools/sed.lean | if 1 < k then change | if 2 < k then change
+sed | tools/sed.lean | let over : UInt64 := if p == 5 then 9 else p - 4 | let over : UInt64 := p - 4
+sed | tools/sed.lean | ok := if h ≤ c then 1 else 0 } else | ok := 1 } else
+sed | tools/sed.lean | if h < a || q == 1 && h != a && c < h then | if h != a then
+sed | tools/sed.lean | if k == 1 && !(q == 1 && c ≤ h) then bset t j (p + 4) | if k == 1 then bset t j (p + 4)
+sed | tools/sed.lean | if i1 == e && !(f < len x) then 1 else 0 | if i1 == e then 1 else 0
+sed | tools/sed.lean | if last == 1 && j == e then 0 else 1 | 1
+sed | tools/sed.lean | put (if w == 1 then put o 10 else o) 0 | put o 0
+sed | tools/sed.lean | if k != 0 || q.c == 0 then | if q.c == 0 then
+sed | lib/Groups.lean | let f := larger u.fin y | let f := u.fin
+sed | lib/Groups.lean | let y : UInt64 := if u.fin == 0 then 0 else l + 2 | let y : UInt64 := if u.fin == 0 then 0 else l + 1
+sed | lib/Groups.lean | larger u.fin (if u.nul == 1 then o else 0) | larger u.fin 0
+sed | lib/Groups.lean | if k == 0 then walk n s e h v (z - 4) 0 i j p q r.b else | if k != 0 then walk n s e h v (z - 4) 0 i j p q r.b else
+sed | lib/Groups.lean | if t == 5 && bget b (z - 2) / 256 < v then | if t == 5 && bget b (z - 2) / 256 ≤ v then
+sed | lib/Groups.lean | walk n s e h v z 0 k j p1 q1 f.b | walk n s e h v z 0 k j p q f.b
+sed | lib/Groups.lean | if 4 < t then { b := b, k := i + 1 } else | if 4 < t then { b := b, k := i + 2 } else
+sed | tools/sed.lean | if 65536 < h || groupsThere (len' x) x h j e r.b == 0 then | if 65536 < h then
+sed | tools/sed.lean | (dup 65536 0 (bsize r.b) r.b) | r.b
+diff | tools/diff.lean | if k == d then 0 else bget t (o + k) | bget t (o + k)
+diff | tools/diff.lean | if u == 0 then c else if u + 1 < c then c else u + 1 | if u == 0 then c else u + 1
+diff | tools/diff.lean | if d < 2000 then rows | if d < 20 then rows
+diff | tools/diff.lean | && i ≤ bget t (o + k - 1) then | && i < bget t (o + k - 1) then
+diff | tools/diff.lean | k < d && i < bget t (o + k) then | k < d && i ≤ bget t (o + k) then
+diff | tools/diff.lean | if rd x (e - 1) == 10 then o else | if rd x (e - 1) != 0 then o else
+diff | tools/diff.lean | if e ≤ i + 1 then dec 20 x e o else dec 20 x e (put (dec 20 x (i + 1) o) 44) | dec 20 x e (put (dec 20 x (i + 1) o) 44)
+diff | tools/diff.lean | else if j1 == j2 then 100 else 99 | else 99
+diff | tools/diff.lean | || 2 * c < k then | || 2 * c ≤ k then
+diff | tools/diff.lean | j := j2 + least c k | j := j2 + c
+diff | tools/diff.lean | if e == i then i else i + 1 | i + 1
+diff | tools/diff.lean | let k : UInt64 := least c (i1 - i) | let k : UInt64 := i1 - i
+diff | tools/diff.lean | if y.val == 0 then 3 else | if y.val == 0 then 2 else
+diff | tools/diff.lean | if g == a && g == b then put [] 0 | if g == a then put [] 0
+diff | tools/diff.lean | || 1099511627776 < c then put [] 2 | then put [] 2
+patch | tools/patch.lean | rd x (e - 1) != 10 then noHead 0 | false then noHead 0
+patch | tools/patch.lean | let g : UInt64 := if p.n == 1 then 1 else p.b | let g : UInt64 := if p.n == 1 then 0 else p.b
+patch | tools/patch.lean | { ok := 1, a := p.a - 1, g := g, c := c, s := 0 } | { ok := 1, a := p.a, g := g, c := c, s := 0 }
+patch | tools/patch.lean | { ok := 1, a := a, g := 0, c := d - c + 1, s := 0 } | { ok := 1, a := a - 1, g := 0, c := d - c + 1, s := 0 }
+patch | tools/patch.lean | g := b - a + 1, c := d - c + 1, s := 1 } | g := b - a + 1, c := d - c + 1, s := 0 }
+patch | tools/patch.lean | { z := q - 1, j := nextLine (lineEnd (len' x) x q e) e } | { z := q, j := nextLine (lineEnd (len' x) x q e) e }
+patch | tools/patch.lean | if a < i then 0 else pass | if a < i then f else pass
+patch | tools/patch.lean | else if i < e then pass n x (nextLine (lineEnd (len' x) x i e) e) e (k - 1) else 0 | else if i < e then pass n x (nextLine (lineEnd (len' x) x i e) e) e (k - 1) else e
+patch | tools/patch.lean | same (len' x) x f u r z == 0 then put [] 1 | false then put [] 1
+patch | tools/patch.lean | else if q == 1 then put [] 1 else run n x d e k f j i g (c - 1) | else run n x d e k f j i g (c - 1)
+patch | tools/patch.lean | (if g != 0 || c != 0 then put [] 2 else if | (if
+patch | tools/patch.lean | if p < r.z && (rd x p == 64 || rd x p == 60 || rd x p == 62) then { k := 0, p := p } else start | start
+patch | tools/patch.lean | if rd x (e - 1) != 10 then put [] 2 else | 
+patch | tools/patch.lean | if t == 32 then run n x d e k u j (i + 1) (g - 1) (c - 1) s (copy (len' x) x f u o) | if t == 32 then run n x d e k u j (i + 1) (g - 1) c s (copy (len' x) x f u o)
+awk | tools/awk.lean | if c == 4 || q != 1 then ok3 r.s 2 q 0 | if c == 4 then ok3 r.s 2 q 0
+awk | tools/awk.lean | if bget l j == 1 then reads1 n (j + 4) l else 1 | if bget l j < 3 then reads1 n (j + 4) l else 1
+awk | tools/awk.lean | else if f == 3 then ok3 r.s 0 0 0 else ruleLoop | else ruleLoop
+awk | tools/awk.lean | (put3 r.s.v 33 4 p q) 18 2 0 0 | (put3 r.s.v 33 4 p q) 33 4 p q
+awk | tools/awk.lean | put3 v (q / 2 * 3 + 48) 4 e u | put3 v (q / 2 * 3 + 48) 3 e u
+awk | tools/awk.lean | p == e || p == t || nameEnd | p == e || nameEnd
+awk | lib/AwkRun.lean | if a == b then 1 else if a + 9223372036854775808 < b + 9223372036854775808 then 0 else 2 | if a == b then 1 else if a < b then 0 else 2
+awk | lib/AwkRun.lean | else if k == 3 then 0 else looksNum h a b | else looksNum h a b
+awk | lib/AwkRun.lean | 1 - (readNum h a b).z | 1
+awk | lib/AwkRun.lean | if j < e then splitC n c (j + 1) e (t + 3) m | if j + 1 < e then splitC n c (j + 1) e (t + 3) m
+awk | lib/AwkRun.lean | if m == 1 then { h := r.h, t := u, ok := 1 } | if m == 1 then { h := r.h, t := u + (q - p), ok := 1 }
+awk | lib/AwkRun.lean | else if o == 3 then c != 1 | else if o == 3 then c == 0
+awk | lib/AwkRun.lean | if isNeg n == 1 then bad s 5 else if n == 0 then ok3 s | if n == 0 then ok3 s
+awk | lib/AwkEval.lean | if y == 1 then b else a | if y == 1 then a else b
+awk | lib/AwkEval.lean | if isNeg d == 1 then a else if b - a < d then b | if b - a < d then b
+awk | lib/AwkEval.lean | if isNeg a == isNeg d then 0 else 1 | 0
+awk | lib/AwkEval.lean | c == 8 && h != 1 || c == 9 && h == 1 | c == 8 && h == 1 || c == 9 && h == 1
+awk | lib/AwkRun.lean | 4 t) 5 u) 11 3, h := j.h | 4 t) 5 u) 11 4, h := j.h
+awk | lib/AwkRun.lean | (if k == 2 then 4 else k) p q | 4 p q
+awk | proofs/AwkSpec.lean | if a.isNum && b.isNum then | if a.isNum || b.isNum then
+awk | proofs/AwkSpec.lean | (if k % 2 = 1 then [38] else m) | m
+awk | proofs/AwkSpec.lean | if u ∧ i = a ∧ j = a then | if False then
+awk | proofs/AwkSpec.lean | if i = j then splitPat p w n a (j + 1) else | if False then [] else
+awk | proofs/AwkSpec.lean | none => setArray a (store l k .none); return .none | none => return .none
+awk | proofs/AwkSpec.lean | modify fun s => { s with open' := if ends then s.open'.filter (· ≠ k) else | modify fun s => { s with open' := if false then s.open' else
+awk | proofs/AwkSpec.lean | let w := w.drop (m.toNat - 1) | let w := w.drop m.toNat
+awk | proofs/AwkSpec.lean | (s.fields[n.natAbs - 1]?).getD (.field []) | (s.fields[n.natAbs - 1]?).getD .none
+awk | proofs/AwkSpec.lean | if !(← eval n c).isTrue then return .on | if !(← eval n c).isTrue then return .brk
+awk | proofs/AwkSpec.lean | return .num (if pre then b else a) | return .num b
+awk | proofs/AwkRead.lean | .op "-" :: l => (exprAt n gt false 9 l) | .op "-" :: l => (exprAt n gt false 12 l)
+awk | proofs/AwkRead.lean | (exprAt n gt false 9 l).map fun (b, l) => (.calc' .pow a b, l) | (exprAt n gt false 12 l).map fun (b, l) => (.calc' .pow a b, l)
+awk | proofs/AwkRead.lean | 7, .op "-" :: l => two (.calc' .sub a) l | 7, .op "-" :: l => (exprAt n gt false 7 l).map fun (b, l) => (.calc' .sub a b, l)
+awk | proofs/AwkTree.lean | .div => if b = 0 then .error .zero else if a.tmod b = 0 then .ok (a.tdiv b) | .div => if b = 0 then .error .zero else if true then .ok (a.tdiv b)
+awk | proofs/AwkTree.lean | .mod => if b = 0 then .error .zero else .ok (a.tmod b) | .mod => if b = 0 then .error .zero else .ok (a.emod b)
+awk | proofs/AwkRead.lean | else [91, 46, c, 46, 93] | else [c]
+awk | proofs/AwkRead.lean | (if c = 93 ∧ where' ≠ 1 then 0 else 2) | (if c = 93 then 0 else 2)
+awk | proofs/AwkSpec.lean | line := a.asLine, fields | line := .field a.text, fields
+awk | proofs/AwkSpec.lean | line := .str (joined sep | line := .field (joined sep
+awk | proofs/AwkSpec.lean | store vs x (.field r.1) | store vs x (.str r.1)
+awk | proofs/AwkSpec.lean | List.replicate (n - fs.length) (.field []) | List.replicate (n - fs.length) .none
+awk | proofs/AwkSpec.lean | setLine (.field w) | setLine (.str w)
+awk | proofs/AwkSpec.lean | fields := l.map .field } | fields := l.map .str }
+awk | proofs/AwkSpec.lean | then s.open' else k :: s.open' | then s.open' else s.open'
+awk | lib/AwkFind.lean | if u == 1 && x == a && y == a then | if x == a && y == a then
+awk | lib/AwkFind.lean | (if k == 0 then 0 - 1 else y - x) | (if k == 0 then 0 else y - x)
+awk | lib/AwkFind.lean | if k % 2 == 1 then newAt | if k % 2 == 2 then newAt
+awk | lib/AwkFind.lean | (if k == 0 then no else 1 - no) | (if k == 0 then 0 else 1 - no)
+awk | lib/AwkPat.lean | ereAt n (if a == 0 then 0 else 2) j e u m r.h | ereAt n a j e u m r.h
+awk | lib/AwkPat.lean | (if c == 93 && a != 1 then 0 else 2) | (if c == 93 then 0 else 2)
+awk | lib/AwkPat.lean | else setTo b t h | else plainTo b t h
+awk | lib/AwkPat.lean | if l == e - i && sameAt | if sameAt
+awk | lib/AwkPat.lean | if c != 92 then slashEnd n h (i + 1) e else | if c != 93 then slashEnd n h (i + 1) e else
+awk | lib/AwkRun.lean | splitP n z i y y e (t + 3) | splitP n z i y (y + 1) e (t + 3)
+awk | lib/AwkRun.lean | if w == 1 || 1 < d - c then | if w == 1 || 2 < d - c then
+awk | proofs/AwkSpec.lean | none => (0, -1) | none => (0, 0)
+awk | proofs/AwkSpec.lean | return truth ((firstMatch p w 0).isSome != no) | return truth (firstMatch p w 0).isSome
+awk | lib/AwkForm.lean | if n == 0 && p == 1 then u else y.t | y.t
+awk | lib/AwkForm.lean | if z == 1 && l == 0 && p == 0 then | if z == 1 && p == 0 then
+awk | lib/AwkForm.lean | p != 0 && p - 1 < e - u then u + (p - 1) else e | p != 0 && p < e - u then u + p else e
+awk | lib/AwkForm.lean | if a == b then 0 else bget s.h a | bget s.h a
+awk | lib/AwkForm.lean | formAt n (i + 1) e (bget r.s.h (j + 3)) u r.s | formAt n (i + 1) e j u r.s
+awk | proofs/AwkSpec.lean | if f.zero && !f.left && f.prec.isNone then | if f.zero && !f.left then
+awk | proofs/AwkSpec.lean | some k => x.text.take k | some k => x.text.take (k + 1)
+awk | proofs/AwkSpec.lean | return f.put [x.text.headD 0] | return f.put x.text
+awk | lib/AwkTable.lean | a b 1 0 0) 13 (c + 1) | a b 2 0 0) 13 (c + 1)
+awk | lib/AwkTable.lean | if j < m then ok3 s 0 j 0 else | if j + 6 < m then ok3 s 0 j 0 else
+awk | lib/AwkTable.lean | if i &&& 8589934591 == g && (all == 1 || equalAt h p q a b == 1) then | if all == 1 && i &&& 8589934591 == g || equalAt h p q a b == 1 then
+awk | lib/AwkTable.lean | if i == 0 then { h := r.h, t := u, ok := 1 } else | if 0 == 0 then { h := r.h, t := u, ok := 1 } else
+awk | lib/AwkTable.lean | let a := bget s.v (j - 5) | let a := bget s.v (f + 1)
+awk | lib/AwkTable.lean | let r := cutE 1099511627776 1 (d + 4294967296) 0 0 f | let r := cutE 1099511627776 1 0 0 0 f
+awk | lib/AwkTable.lean | snapE 1099511627776 (g + 3) (d + 4294967296) f m m | snapE 1099511627776 (g + 3) 4294967297 f m m
+awk | lib/AwkTable.lean | (six v t (tagOf r.h g p u) p u 4 a b) | (six v t (tagOf r.h g p u) p u 3 a b)
+awk | lib/AwkTable.lean | let y := piecesE 1099511627776 (g + 3) i u 1 t | let y := piecesE 1099511627776 (g + 3) i u 0 t
+awk | lib/AwkTable.lean | let r := dropR (heapTo r.s.v r.s.h r.s.o u) 1 g 0 0 | let r := dropR (heapTo r.s.v r.s.h r.s.o u) 0 g 0 0
+awk | lib/AwkTable.lean | (if owner v j == g then k + 1 else k) | (k + 1)
+awk | lib/AwkRun.lean | let r := moveV 1099511627776 i (i + bget r.b 13 * 6) c e t r.b r.h | let r := moveV 1099511627776 i (i + bget r.b 13 * 3) c e t r.b r.h
+awk | lib/AwkEval.lean | if f == 1 then unsnapR r.s 0 else | if f == 1 then ok3 r.s 0 0 0 else
+awk | proofs/AwkSpec.lean | rounds n x b ((← getArray a).map (·.1)) | rounds n x b ((← getArray a).map (·.1)).tail
+awk | proofs/AwkSpec.lean | (intText (k + 1), .field (l[k]?.getD [])) | (intText (k + 1), .str (l[k]?.getD []))
+awk | proofs/AwkSpec.lean | .filter (·.1 ≠ k)); return .on | .filter (·.1 = k)); return .on
+awk | proofs/AwkSpec.lean | joined (← textOf "SUBSEP") (l.map Val.text) | joined [32] (l.map Val.text)
+awk | proofs/AwkSpec.lean | return truth ((← getArray a).any (·.1 = k)) | return truth ((← (Left.elem a k).get).isTrue)
+awk | proofs/AwkSpec.lean | some l => return .num l.length | some l => return .num (l.length + 1)
+sed2 | unproved/sed2.lean | patEndIn n x z 2 (i + 2) else patEndIn n x z s (i + 1)) | patEndIn n x z 0 (i + 2) else patEndIn n x z s (i + 1))
+sed2 | unproved/sed2.lean | if k == 1 && !(q == 1 && c ≤ h || q == 2 && last == 1) then bset t j (p + 4) | if k == 1 then bset t j (p + 4)
+sed2 | unproved/sed2.lean | let l : UInt64 := if j == e && !(f < len x) then 0 else 1 | let l : UInt64 := 1
+sed2 | unproved/sed2.lean | v := bset S.v 9 (1 - l), o := line | v := bset S.v 9 0, o := line
+sed2 | unproved/sed2.lean | done (if bget S.v 9 == 1 then put S.o 10 else S.o) | done S.o
+sed2 | unproved/sed2.lean | if 65536 < h || groupsThereIn 2000000 x h j e r.b == 0 then | if 65536 < h then
+sed2 | unproved/sed2.lean | (if q == 1 && c ≤ h || q == 2 && last == 1 then 9 else 5) | (if q == 1 && c ≤ h then 9 else 5)
+sed2 | unproved/sed2.lean | swapOfIn n z q (if k == 92 then i + 2 else i + 1) (if l == 92 then j + 2 else j + 1) c (if from1 == c then to1 else a) | (if from1 == c then to1 else swapOfIn n z q (if k == 92 then i + 2 else i + 1) (if l == 92 then j + 2 else j + 1) c a)
+sed2 | unproved/sed2.lean | if 3 < bget S.t j && bget S.t j < 8 then S else | if 3 < bget S.t j && bget S.t j < 5 then S else
+sed2 | unproved/sed2.lean | if c == 115 then substR x z j S else | if c == 115 then substR x z j (cell S 11 0) else
+sed2 | unproved/sed2.lean | 1 l) 8 n) 11 0, o | 1 l) 8 n) 10 0, o
+sed2 | unproved/sed2.lean | (cell S 11 0) else commands n x z q (j + 12) S) else | S else commands n x z q (j + 12) S) else
+sed2 | unproved/sed2.lean | (if d == 0 then j + 12 else blockEnd n t (d - 1) (j + 12)) | j + 12
+sed2 | unproved/sed2.lean | let l : UInt64 := if p < e then 1 else bget S.v 1 | let l : UInt64 := bget S.v 1
+sed2 | unproved/sed2.lean | if k == 0 || c == 58 && k != 1 then | if k == 0 then
+sed2 | unproved/sed2.lean | if l == 125 && d == 0 then { b := r.b, t := r.t, i := 0 } else | if false then { b := r.b, t := r.t, i := 0 } else
+sed2 | unproved/sed2.lean | nextR x 0 (flushR 1099511627776 x z 0 (quietR x q S)) | nextR x 0 (quietR x q S)
+sed2 | proofs/Sed2Spec.lean | (m.reverse.lookup c) | (m.lookup c)
+sed2 | proofs/Sed2Spec.lean | l.take 2 = [35, 110] | l.takeWhile (· ≠ 10) = [35, 110]
+sed2 | proofs/Sed2Spec.lean | nl := !rest.isEmpty || ended, done' := false } | nl := !rest.isEmpty || ended }
+sed2 | proofs/Sed2Spec.lean | if s.done' then go (goal cs l) { s with done' := false } else next s | if s.done' then go (goal cs l) s else next s
+sed2 | proofs/Sed2Spec.lean | go 0 { s with w := (s.w.dropWhile | go 0 { s.flush with w := (s.w.dropWhile
+sed2 | proofs/Sed2Spec.lean | (s.w.contains 10 || s.nl) | s.nl
+sed2 | proofs/Sed2Spec.lean | if c.b.isSome ∧ r = .inside then s else | if false then s else
+sed2 | proofs/Sed2Spec.lean | { s with w := s.w ++ [10] ++ s.hold, nl := s.hnl } | { s with w := s.w ++ [10] ++ s.hold }
+sed2 | proofs/Sed2Spec.lean | if d = 0 then k + 1 else pastBlock cs (d - 1) (k + 1) | k + 1
+sed2 | proofs/Sed2Spec.lean | ([10].intercalate ( | (([] : List UInt8).intercalate (
+sed2 | unproved/sed2.lean | dup 65536 0 (bsize r.b) r.b | r.b
+sed2 | unproved/sed2.lean | bset S.v 0 g) 1 k) 2 e) 3 l | bset S.v 0 g) 1 l) 2 e) 3 k

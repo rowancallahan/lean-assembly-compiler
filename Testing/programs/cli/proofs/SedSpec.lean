@@ -1,0 +1,268 @@
+-- uses: Read Text AllOpts Print First Groups Files
+/-! ## What a script means
+The bytes: 9 tab, 10 newline, 32 blank, 33 `!`, 36 `$`, 38 `&`, 44 `,`, 47 `/`, 59 `;`, 61 `=`, 92 a backslash, 100 `d`, 103 `g`, 112 `p`, 113 `q`, 115 `s`. The options: 69 `E`, 101 `e`, 110 `n`, 114 `r`, 115 `s` -/
+inductive Addr where
+  | num (n : Nat)
+  | last
+  | fits (p : Pat)
+/-- a piece of the new text of `s`: a byte, `&`, the whole match, or `\1` to `\9`, the text of a group -/
+inductive New where
+  | byte (c : UInt8)
+  | whole
+  | group (k : Nat)
+/-- `s/pat/new/`; `nth`: the first match that is replaced (0 is the same as 1); `all`: the flag g, `show'`: the flag p -/
+structure Subst where
+  pat : Pat
+  new : List New
+  nth : Nat
+  all : Bool
+  show' : Bool
+inductive Act where
+  | d
+  | p
+  | q
+  | eq
+  | s (r : Subst)
+structure Cmd where
+  a : Option Addr
+  b : Option Addr
+  neg : Bool
+  act : Act
+/-! ### Reading a script. Each function takes the text from here on and gives what it has read and the text behind it; `none`: this is wrong -/
+def skipBlank : List UInt8 → List UInt8
+  | c :: l => if c = 32 ∨ c = 9 then skipBlank l else c :: l
+  | [] => []
+/-- what can stand around a pattern, as `/` does -/
+def fenceC (c : UInt8) : Bool := !wordC c && 32 < c && c != 92
+/-- before these a backslash changes the meaning in a pattern: ( ) { } | * + ? < > . [ ] ^ $ and the two quotes -/
+def magicC (c : UInt8) : Bool := [40, 41, 42, 43, 123, 124, 125, 63, 60, 62, 46, 91, 93, 94, 36, 39, 96].contains c
+/-- a place in a pattern: outside of `[ ]`, at its start, in it, in a `[: :]`, `[. .]` or `[= =]` with this sign -/
+inductive Spot where
+  | out
+  | start
+  | set
+  | name (d : UInt8)
+def keep (p : List UInt8) : Option (List UInt8 × List UInt8) → Option (List UInt8 × List UInt8) := Option.map fun r => (p ++ r.1, r.2)
+/-- The text up to the next `z` that is not behind a backslash and not in `[ ]`, and the text behind that `z`. No newline. Refused, because the tools don't agree on it: a backslash before `z` if that changes the meaning -/
+def upTo (z : UInt8) : Spot → List UInt8 → Option (List UInt8 × List UInt8)
+  | _, [] => none
+  | .out, [c] => if c = z then some ([], []) else none
+  | _, [_] => none
+  | .out, c :: d :: l =>
+    if c = 10 then none else
+    if c = z then some ([], d :: l) else
+    if c = 92 then (if d = z ∧ magicC z then none else keep [c, d] (upTo z .out l)) else
+    if c = 91 then (if d = 94 then keep [c, d] (upTo z .start l) else keep [c] (upTo z .start (d :: l))) else keep [c] (upTo z .out (d :: l))
+  | .name e, c :: d :: l =>
+    if c = 10 then none else if c = e ∧ d = 93 then keep [c, d] (upTo z .set l) else keep [c] (upTo z (.name e) (d :: l))
+  | s, c :: d :: l =>
+    if c = 10 then none else
+    if c = 93 ∧ (s matches .set) then keep [c] (upTo z .out (d :: l)) else
+    if c = 91 ∧ (d = 46 ∨ d = 58 ∨ d = 61) then keep [c, d] (upTo z (.name d) l) else keep [c] (upTo z .set (d :: l))
+/-- a pattern and the `z` behind it. It is not empty -/
+def patAt (k : Kind) (z : UInt8) (l : List UInt8) : Option (Pat × List UInt8) := match upTo z .out l with
+  | none => none
+  | some (t, r) => if t = [] then none else (patternOf k false t true).map (·, r)
+/-- an address, or nothing. There is no line 0 -/
+def addrAt (k : Kind) : List UInt8 → Option (Option Addr × List UInt8)
+  | [] => some (none, [])
+  | c :: l =>
+    if c = 36 then some (some .last, l) else
+    if digitC c then (if (number 0 (c :: l)).1 = 0 then none else some (some (.num (number 0 (c :: l)).1), (number 0 (c :: l)).2)) else
+    if c = 47 then (patAt k 47 l).map (fun r => (some (.fits r.1), r.2)) else
+    if c = 92 then (match l with
+      | [] => none
+      | z :: l => if fenceC z then (patAt k z l).map (fun r => (some (.fits r.1), r.2)) else none)
+    else some (none, c :: l)
+/-- the second address behind a comma, if there is a first one -/
+def secondAt (k : Kind) (first : Bool) : List UInt8 → Option (Option Addr × List UInt8)
+  | [] => some (none, [])
+  | c :: l => if first ∧ c = 44 then (match addrAt k (skipBlank l) with
+      | some (some b, l) => some (some b, l)
+      | _ => none) else some (none, c :: l)
+/-- `\c` in the new text -/
+def plainC (c : UInt8) : Option UInt8 := match letterC c with
+  | some b => some b
+  | none => if c = 0 ∨ wordC c then none else some c
+/-- 1 to 9 -/
+def groupC (c : UInt8) : Bool := 49 ≤ c && c ≤ 57
+/-- the new text and the `z` behind it -/
+def newAt (z : UInt8) : List UInt8 → Option (List New × List UInt8)
+  | [] => none
+  | c :: l =>
+    if c = 10 then none else if c = z then some ([], l) else
+    if c = 92 then (match l with
+      | [] => none
+      | d :: l => if groupC d then (newAt z l).map fun r => (.group (d.toNat - 48) :: r.1, r.2) else match plainC d with
+        | none => none
+        | some b => (newAt z l).map fun r => (.byte b :: r.1, r.2)) else
+    (newAt z l).map fun r => ((if c = 38 then .whole else .byte c) :: r.1, r.2)
+/-- the flags of `s`, each of the three at most once; `n` is larger than the length of the text -/
+def flagsAt : Nat → Nat → Bool → Bool → List UInt8 → Option ((Nat × Bool × Bool) × List UInt8)
+  | 0, _, _, _, _ => none
+  | _, k, g, p, [] => some ((k, g, p), [])
+  | n + 1, k, g, p, c :: l =>
+    if c = 103 then (if g then none else flagsAt n k true p l) else
+    if c = 112 then (if p then none else flagsAt n k g true l) else
+    if digitC c then (if k ≠ 0 ∨ (number 0 (c :: l)).1 = 0 then none else flagsAt n (number 0 (c :: l)).1 g p (number 0 (c :: l)).2) else some ((k, g, p), c :: l)
+/-- the pattern has all groups that the new text speaks of -/
+def New.known (p : Pat) : New → Bool
+  | .group k => p.markOf k ≠ 0
+  | _ => true
+/-- behind the letter `s` -/
+def substAt (k : Kind) : List UInt8 → Option (Subst × List UInt8)
+  | [] => none
+  | z :: l => if !fenceC z then none else match patAt k z l with
+    | none => none
+    | some (p, l) => match newAt z l with
+      | none => none
+      | some (new, l) => if !new.all (New.known p) then none else (flagsAt (l.length + 1) 0 false false l).map fun r => (⟨p, new, r.1.1, r.1.2.1, r.1.2.2⟩, r.2)
+/-- behind a command: blanks, then a `;`, a newline or the end -/
+def endAt (l : List UInt8) : Option (List UInt8) := match skipBlank l with
+  | [] => some []
+  | c :: l => if c = 10 ∨ c = 59 then some (c :: l) else none
+/-- the commands without arguments; `q` takes no range -/
+def actOf (c : UInt8) (range : Bool) : Option Act :=
+  if c = 100 then some .d else if c = 112 then some .p else if c = 61 then some .eq else if c = 113 ∧ !range then some .q else none
+def actAt (k : Kind) (range : Bool) : List UInt8 → Option (Act × List UInt8)
+  | [] => none
+  | c :: l => if c = 115 then (substAt k l).map (fun r => (.s r.1, r.2)) else (actOf c range).map (·, l)
+/-- behind the addresses: a `!`, or not -/
+def negAt (l : List UInt8) : Bool × List UInt8 := match skipBlank l with
+  | [] => (false, [])
+  | c :: l => if c = 33 then (true, skipBlank l) else (false, c :: l)
+def cmdAt (k : Kind) (l : List UInt8) : Option (Cmd × List UInt8) := match addrAt k l with
+  | none => none
+  | some (a, l) => match secondAt k a.isSome (skipBlank l) with
+    | none => none
+    | some (b, l) => match actAt k b.isSome (negAt l).2 with
+      | none => none
+      | some (act, r) => (endAt r).map (⟨a, b, (negAt l).1, act⟩, ·)
+/-- all commands of a script; `n` is larger than the length of the text -/
+def scriptAt (k : Kind) : Nat → List UInt8 → Option (List Cmd)
+  | 0, _ => none
+  | _, [] => some []
+  | n + 1, c :: l =>
+    if c = 32 ∨ c = 9 ∨ c = 10 ∨ c = 59 then scriptAt k n l else match cmdAt k (c :: l) with
+    | none => none
+    | some (cmd, l) => (scriptAt k n l).map (cmd :: ·)
+def readScripts (k : Kind) : List (List UInt8) → Option (List Cmd)
+  | [] => some []
+  | t :: ts => match scriptAt k (t.length + 1) t with
+    | none => none
+    | some cs => (readScripts k ts).map (cs ++ ·)
+/-- the room that the patterns of a script take, see `room` -/
+def Addr.room : Addr → Nat
+  | .fits p => _root_.room p - 4
+  | _ => 0
+def Act.room : Act → Nat
+  | .s r => _root_.room r.pat - 4
+  | _ => 0
+def Cmd.room (c : Cmd) : Nat := (c.a.map Addr.room).getD 0 + (c.b.map Addr.room).getD 0 + c.act.room
+/-! ### `s` -/
+/-- the text from place i to j -/
+def piece (w : List UInt8) (r : Where) : List UInt8 := (w.drop r.1).take (r.2 - r.1)
+/-- `p` matched the text i .. j - 1 of the line `w`; for the groups see `Pat.group` -/
+def New.text (p : Pat) (w : List UInt8) (i j : Nat) : New → List UInt8
+  | .byte c => [c]
+  | .whole => piece w (i, j)
+  | .group k => piece w (p.group w k i j)
+def Subst.newText (s : Subst) (w : List UInt8) (i j : Nat) : List UInt8 := s.new.flatMap (New.text s.pat w i j)
+/-- The line `w` from place `a` on with its new texts, and if there was a match to replace. `k`: how many matches come before the one that is replaced, plus one. `u`: a match ended at `a`; an empty one there does not count. The number `n` is at least 2 · (length of `w` - `a`) + 2 -/
+def Subst.on (s : Subst) (w : List UInt8) : Nat → Nat → Bool → Nat → List UInt8 × Bool
+  | 0, _, _, _ => ([], false)
+  | n + 1, a, u, k => match firstMatch s.pat w a with
+    | none => (w.drop a, false)
+    | some (p, q) =>
+      if u ∧ p = a ∧ q = a then (if a < w.length then (((w.drop a).take 1) ++ (s.on w n (a + 1) false k).1, (s.on w n (a + 1) false k).2) else ([], false)) else
+      if 1 < k then ((w.drop a).take (q - a) ++ (s.on w n q true (k - 1)).1, (s.on w n q true (k - 1)).2) else
+      ((w.drop a).take (p - a) ++ s.newText w p q ++ (if s.all then (s.on w n q true k).1 else w.drop q), true)
+def Subst.apply (s : Subst) (w : List UInt8) : List UInt8 × Bool := s.on w (2 * w.length + 2) 0 false s.nth
+/-! ### Which lines a command is for -/
+/-- line `w`, the number `n`; `last`: it is the last one -/
+def Addr.means (w : List UInt8) (n : Nat) (last : Bool) : Addr → Bool
+  | .num k => n = k
+  | .last => last
+  | .fits p => decide (Contains p w)
+/-- how a range `a,b` stands before a line -/
+inductive Range where
+  | before
+  | inside
+  | over
+deriving DecidableEq
+/-- a range that begins with a line number does not begin again -/
+def Addr.after : Addr → Range
+  | .num _ => .over
+  | _ => .before
+/-- can the end `b` of a range still come, or is it this line? -/
+def Addr.reaches (n : Nat) : Addr → Bool
+  | .num m => n ≤ m
+  | _ => true
+/-- does the range begin at this line? With a number also later, if an earlier command has kept that line from it -/
+def Addr.starts (a : Addr) (w : List UInt8) (n : Nat) (last : Bool) (b : Addr) : Bool := match a with
+  | .num k => n == k || k < n && b.reaches n
+  | a => a.means w n last
+/-- is `n` the last line of the range, or behind it, when `b` is a number? Then the range is this one line -/
+def Addr.passed (n : Nat) : Addr → Bool
+  | .num m => m ≤ n
+  | _ => false
+/-- does the command apply (`!` aside), and how does its range stand then? A pattern as the end is looked for from the next line on -/
+def Cmd.chosen (c : Cmd) (w : List UInt8) (n : Nat) (last : Bool) (r : Range) : Bool × Range := match c.a, c.b with
+  | none, _ => (true, r)
+  | some a, none => (a.means w n last, r)
+  | some a, some b => match r with
+    | .over => (false, r)
+    | .inside => (match b with
+      | .num m => (n ≤ m, if n < m then .inside else a.after)
+      | b => (true, if b.means w n last then a.after else .inside))
+    | .before => if a.starts w n last b then (true, if b.passed n then a.after else .inside) else (false, r)
+/-! ### Running -/
+/-- the output; `owed`: the last line of the input came out without its newline because it has none; that newline is written if something follows -/
+structure Out where
+  o : List UInt8
+  owed : Bool
+def Out.close (o : Out) : List UInt8 := o.o ++ if o.owed then [10] else []
+def Out.add (o : Out) (l : List UInt8) (nl : Bool) : Out := ⟨o.close ++ l ++ (if nl then [10] else []), !nl⟩
+/-- how the commands ended: at the last one, by `d`, by `q`, or because the line got too long -/
+inductive End where
+  | on
+  | d
+  | q
+  | long
+/-- no line may get as long as this -/
+def tooLong : Nat := 2 ^ 38
+/-- all commands for the line `w`; `nl`: it has a newline. The result: the ranges, the line, the output, how it ended -/
+def runLine (n : Nat) (last nl : Bool) : List (Cmd × Range) → List UInt8 → Out → List (Cmd × Range) × List UInt8 × Out × End
+  | [], w, o => ([], w, o, .on)
+  | (c, r) :: cs, w, o =>
+    let (yes, r) := c.chosen w n last r
+    let go := fun w o => let e := runLine n last nl cs w o; ((c, r) :: e.1, e.2)
+    if yes = c.neg then go w o else match c.act with
+    | .d => ((c, r) :: cs, w, o, .d)
+    | .q => ((c, r) :: cs, w, o, .q)
+    | .p => go w (o.add w nl)
+    | .eq => go w (o.add (digits n) true)
+    | .s s => if tooLong ≤ (s.apply w).1.length then ((c, r) :: cs, w, o, .long) else
+      go (s.apply w).1 (if (s.apply w).2 && s.show' then o.add (s.apply w).1 nl else o)
+/-- all lines, from number `n` on; `ended`: the last one has a newline. Status 4: a line got too long -/
+def run (quiet ended : Bool) : List (Cmd × Range) → Nat → List (List UInt8) → Out → UInt8 × List UInt8
+  | _, _, [], o => (0, o.o)
+  | cs, n, w :: ws, o =>
+    let nl := !ws.isEmpty || ended
+    match runLine n ws.isEmpty nl cs w o with
+    | (cs, w, o, .on) => run quiet ended cs (n + 1) ws (if quiet then o else o.add w nl)
+    | (cs, _, o, .d) => run quiet ended cs (n + 1) ws o
+    | (_, w, o, .q) => (0, (if quiet then o else o.add w nl).close)
+    | (_, _, o, .long) => (4, o.o)
+def sedOptions (args : List (List UInt8)) := options [69, 110, 114, 115] [101] [] args
+/-- the scripts: those behind -e, or the first operand -/
+def scriptsOf (l : List (UInt8 × List UInt8)) (ops : List (List UInt8)) : Option (List (List UInt8)) :=
+  if has 101 l then some ((l.filter (·.1 = 101)).map (·.2)) else ops.head?.map ([·])
+/-- All files are one text, line after line. Status 1: a wrong option or script, or patterns that take too much room -/
+def spec (args files : List (List UInt8)) (_inp : List UInt8) : UInt8 × List UInt8 :=
+  match sedOptions args with
+  | none => (1, [])
+  | some (l, ops) => match (scriptsOf l ops).bind (readScripts (if has 69 l || has 114 l then .extended else .basic)) with
+    | none => (1, [])
+    | some cs => if 65536 < (cs.map Cmd.room).sum + 4 then (1, []) else
+      run (has 110 l) (files.flatten.getLast? = some 10) (cs.map (·, .before)) 1 (files.flatMap lines) ⟨[], false⟩

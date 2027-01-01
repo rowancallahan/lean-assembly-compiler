@@ -1,0 +1,292 @@
+=== ok map over a structure, a partial application, a state of columns
+structure Word where
+  a : UInt64
+  b : UInt64
+structure Sta where
+  p : Word
+  q : Word
+def Word.map (f : UInt64 → UInt64) (w : Word) : Word := ⟨f w.a, f w.b⟩
+def Sta.mapCols (f : Word → Word) (s : Sta) : Sta := ⟨f s.p, f s.q⟩
+def sbox (x : UInt64) : UInt64 := x * 7 + 1
+def m (x : List UInt8) : List UInt8 :=
+  let s : Sta := ⟨⟨rd x 0, rd x 1⟩, ⟨rd x 2, rd x 3⟩⟩
+  let t := s.mapCols (Word.map sbox)
+  let u := t.mapCols (fun w => w.map (· + s.p.a))
+  put (put (put (put [] u.p.a) u.p.b) u.q.a) u.q.b
+=== ok a caught list through the rounds, computed once
+def tick (x : UInt64) : UInt64 := x + 1
+def expand (k : UInt64) : Buf := bpush (bpush (bpush bnew (tick k)) (k * 3)) (k * 5)
+def roundKey (w : Buf) (i : UInt64) : UInt64 := bget w i
+def rounds (rk : UInt64 → UInt64) : Nat → UInt64 → UInt64 → UInt64
+  | 0, r, s => s
+  | n + 1, r, s => rounds rk n (r + 1) (s * 5 ^^^ rk r)
+def cipher (key s : UInt64) : UInt64 := let rk := roundKey (expand key); rounds rk 3 0 s + rounds rk 1 1 key
+def m (x : List UInt8) : List UInt8 := put (put [] (cipher (rd x 0) (rd x 1))) (cipher (rd x 1) (rd x 0) >>> 8)
+=== ok computed in each round, as Lean does: it stands inside of the fun
+def tick (x : UInt64) : UInt64 := x + 1
+def loop : Nat → (UInt64 → UInt64) → UInt64 → UInt64
+  | 0, f, s => s
+  | n + 1, f, s => loop n f (f s)
+def m (x : List UInt8) : List UInt8 := let k := rd x 0; put [] (loop 5 (fun s => s * 3 + tick k) 1 + loop 4 (fun s => s + k) 2)
+=== ok computed even if the function is never called
+def tick (x : UInt64) : UInt64 := x + 1
+def add (a b : UInt64) : UInt64 := a + b
+def loop : Nat → (UInt64 → UInt64) → UInt64 → UInt64
+  | 0, f, s => s
+  | n + 1, f, s => loop n f (f s)
+def m (x : List UInt8) : List UInt8 := put [] (loop 0 (add (tick (rd x 0))) 1)
+=== ok a caught name that is bound again before the call
+def app (f : UInt64 → UInt64) (k : UInt64) : UInt64 := let c := k * 2; f (c + k)
+def m (x : List UInt8) : List UInt8 :=
+  let k := rd x 0
+  let c := rd x 1
+  let f : UInt64 → UInt64 := fun y => y * k + c
+  let k := 5
+  let c := 7
+  put (put [] (app f k)) (app (fun k => k + c) (f k))
+=== ok the def's own names against caught names of the same spelling
+def two (f : UInt64 → UInt64 → UInt64) (g : UInt64 → UInt64) (a b : UInt64) : UInt64 := let x := g a; let y := g b; f x (f y a)
+def m (x : List UInt8) : List UInt8 :=
+  let a := rd x 0
+  let y := rd x 1
+  put (put [] (two (fun x b => x * b + a) (fun a => a + y) y a)) (two (fun a b => a - b * y) (fun b => two (fun a b => a + b) (fun b => b + a) b b) a y)
+=== ok a function that is made of a given one
+def twice (f : UInt64 → UInt64) (x : UInt64) : UInt64 := f (f x)
+def comp (f g : UInt64 → UInt64) (x : UInt64) : UInt64 := f (g x)
+def m (x : List UInt8) : List UInt8 :=
+  let k := rd x 0
+  let f : UInt64 → UInt64 := (· + k)
+  put (put [] (twice (twice f) 1)) (comp (comp f (twice (fun y => y * 3))) (twice (comp f f)) (rd x 1))
+=== ok a loop whose function catches something new each round
+def add (a b : UInt64) : UInt64 := a + b
+def loop : Nat → (UInt64 → UInt64) → UInt64 → UInt64 → UInt64
+  | 0, f, k, s => s + f k
+  | n + 1, f, k, s => loop n f (k + 1) (f s + k)
+def pow : Nat → UInt64 → UInt64
+  | 0, x => 1
+  | n + 1, x => pow n x * x
+def m (x : List UInt8) : List UInt8 := put [] (loop 6 (add (pow 3 (rd x 0))) 2 3 + loop 3 (pow 2) 1 1)
+=== ok map and fold over a list, one inside the other
+def m (x : List UInt8) : List UInt8 :=
+  let b := bpush (bpush (bpush bnew (rd x 0)) (rd x 1)) (rd x 2)
+  let s := b.foldl (fun a c => a * 31 + c) 7
+  let d := b.map (fun c => b.foldl (fun a e => a + e * c) s)
+  put (put [] (bget d 0 >>> 3)) (d.foldl (· ^^^ 1 + ·) 0)
+=== ok operators of the user's own types
+structure Word where
+  a : UInt64
+  b : UInt64
+deriving BEq
+instance : XorOp Word := ⟨fun x y => ⟨x.a ^^^ y.a, x.b ^^^ y.b⟩⟩
+instance : Add Word where add x y := ⟨x.a + y.b, x.b + y.a⟩
+instance : Mul Word := ⟨fun x y => x ^^^ y + x⟩
+instance : Zero Word := ⟨⟨0, 1⟩⟩
+def rounds : Nat → (Word → Word → Word) → Word → Word → Word
+  | 0, f, k, s => s
+  | n + 1, f, k, s => rounds n f (k + s) (f s k)
+def m (x : List UInt8) : List UInt8 :=
+  let w : Word := ⟨rd x 0, rd x 1⟩
+  let v := rounds 3 (fun a b => a * b + w) w 0
+  if v == w || v != 0 && w == 0 then put [] v.a else put (put [] v.b) (v ^^^ w).a
+=== ok own equality that is not the usual one
+structure Word where
+  a : UInt64
+  b : UInt64
+instance : BEq Word := ⟨fun x y => x.a == y.a⟩
+def m (x : List UInt8) : List UInt8 :=
+  let w : Word := ⟨rd x 0, rd x 1⟩
+  let v : Word := ⟨rd x 0, rd x 2⟩
+  if v == w then put (put [] 1) v.b else put [] 2
+=== ok the same text of a function at two types
+structure Word where
+  a : UInt64
+  b : UInt64
+instance : Add Word := ⟨fun x y => ⟨x.a + y.b, x.b * y.a⟩⟩
+def on (f : UInt64 → UInt64) (x : UInt64) : UInt64 := f (f x)
+def onW (f : Word → Word) (x : Word) : Word := f (f x)
+def m (x : List UInt8) : List UInt8 := let w := onW (fun y => y + y) (⟨rd x 0, rd x 1⟩ : Word); put (put [] (on (fun y => y + y) (rd x 0))) (w.a + w.b)
+=== ok inside of `def W.f` a name means W's first
+structure W where
+  a : UInt64
+def k (x : UInt64) : UInt64 := x + 1
+def W.k (x : UInt64) : UInt64 := x * 7
+def W.g (w : W) (f : UInt64 → UInt64) : UInt64 := f (k w.a)
+def m (x : List UInt8) : List UInt8 := put (put [] (W.g ⟨rd x 0⟩ k)) (W.g ⟨rd x 1⟩ W.k)
+=== ok defs that nobody calls; one takes functions
+structure W where
+  a : UInt64
+  b : UInt64
+def f (g : UInt64 → UInt64) (h : W → W) (x : W) : UInt64 := g (h x).a
+def k (x : UInt64) : UInt64 := x * 3
+def m (x : List UInt8) : List UInt8 := put [] 3
+=== no endless copies
+def f : Nat → (UInt64 → UInt64) → UInt64 → UInt64
+  | 0, g, x => g x
+  | n + 1, g, x => f n (fun y => g (g y)) x
+def m (x : List UInt8) : List UInt8 := put [] (f 3 (fun y => y + 1) (rd x 0))
+=== no calls itself with another function (two copies would do; the simple rule says no)
+def f : Nat → (UInt64 → UInt64) → UInt64 → UInt64
+  | 0, g, x => g x
+  | n + 1, g, x => f n (fun y => y + 1) (g x)
+def m (x : List UInt8) : List UInt8 := put [] (f 3 (fun y => y * 2) (rd x 0))
+=== no chosen at run time
+def app (f : UInt64 → UInt64) (x : UInt64) : UInt64 := f x
+def m (x : List UInt8) : List UInt8 := put [] (app (if rd x 0 == 0 then fun y => y + 1 else fun y => y * 2) 3)
+=== no returns a function
+def pick (k : UInt64) : UInt64 → UInt64 := fun y => y + k
+def app (f : UInt64 → UInt64) (x : UInt64) : UInt64 := f x
+def m (x : List UInt8) : List UInt8 := put [] (app (pick (rd x 0)) 3)
+=== no a function in a structure
+structure Op where
+  f : UInt64 → UInt64
+def m (x : List UInt8) : List UInt8 := let o : Op := ⟨fun y => y + 1⟩; put [] (o.f (rd x 0))
+=== no no instance of that class
+structure Word where
+  a : UInt64
+instance : Add Word where add x y := ⟨x.a + y.a⟩
+def m (x : List UInt8) : List UInt8 := let w : Word := ⟨rd x 0⟩; put [] (w * w).a
+=== ok each place takes the last instance in front of it
+structure Word where
+  a : UInt64
+  b : UInt64
+instance : Add Word := ⟨fun x y => ⟨x.a + y.a, 1⟩⟩
+def f (x y : Word) : Word := x + y
+instance other : Add Word := ⟨fun x y => ⟨x.a * y.b, 2⟩⟩
+def g (x y : Word) : Word := x + y
+instance : Add Word := ⟨fun x y => f x y + g y x⟩
+def m (x : List UInt8) : List UInt8 :=
+  let w : Word := ⟨rd x 0, rd x 1⟩
+  let v : Word := ⟨rd x 0, rd x 2⟩
+  let u := w + v + f v w
+  put (put (put [] u.a) u.b) (g w v).b
+=== ok the same text of a function in front of and behind an instance
+structure Word where
+  a : UInt64
+  b : UInt64
+def app (f : Word → Word) (w : Word) : Word := f (f w)
+instance : XorOp Word := ⟨fun x y => ⟨x.a ^^^ y.b, 1⟩⟩
+def f (w : Word) : Word := app (fun w => w ^^^ w) w
+instance : XorOp Word := ⟨fun x y => ⟨x.a + y.b, 2⟩⟩
+def g (w : Word) : Word := app (fun w => w ^^^ w) w
+def m (x : List UInt8) : List UInt8 :=
+  let w : Word := ⟨rd x 0, rd x 1⟩
+  let v : Word := ⟨rd x 0, rd x 2⟩
+  put (put (put (put [] (f w).a) (f v).b) (g w).a) (g v).b
+=== ok a def with an operator inside, called behind a new instance
+structure Word where
+  a : UInt64
+  b : UInt64
+instance : Mul Word := ⟨fun x y => ⟨x.a * y.a, x.b⟩⟩
+def two (f : Word → Word → Word) (x y : Word) : Word := f (x * y) y
+instance : Mul Word := ⟨fun x y => ⟨x.b, y.a + 3⟩⟩
+def m (x : List UInt8) : List UInt8 :=
+  let w : Word := ⟨rd x 0, rd x 1⟩
+  let v : Word := ⟨rd x 0, rd x 2⟩
+  let u := two (fun a b => a * b) w v
+  put (put [] u.a) u.b
+=== ok derived first, own equality later; != follows
+structure Word where
+  a : UInt64
+  b : UInt64
+  deriving BEq, Repr
+def f (x y : Word) : Bool := x == y
+instance : BEq Word := ⟨fun x y => x.b != y.b⟩
+def m (x : List UInt8) : List UInt8 :=
+  let w : Word := ⟨rd x 0, rd x 1⟩
+  let v : Word := ⟨rd x 0, rd x 2⟩
+  put (put (put [] (if f w v then 1 else 2)) (if w == v then 3 else 4)) (if w != v then 5 else 6)
+=== ok own equality first, derived later
+structure Word where
+  a : UInt64
+  b : UInt64
+instance : BEq Word := ⟨fun x y => x.b != y.b⟩
+deriving instance BEq for Word
+def m (x : List UInt8) : List UInt8 :=
+  let w : Word := ⟨rd x 0, rd x 1⟩
+  let v : Word := ⟨rd x 0, rd x 2⟩
+  put [] (if w == v then 3 else 4)
+=== ok DecidableEq gives == only if there is no BEq, wherever it stands
+structure Word where
+  a : UInt64
+  b : UInt64
+  deriving DecidableEq
+def f (x y : Word) : Bool := x == y
+instance : BEq Word := ⟨fun x y => x.a != y.a⟩
+deriving instance DecidableEq for Word
+def m (x : List UInt8) : List UInt8 :=
+  let w : Word := ⟨rd x 0, rd x 1⟩
+  let v : Word := ⟨rd x 0, rd x 2⟩
+  put (put [] (if f w v then 1 else 2)) (if w == v then 3 else 4)
+=== ok zero twice, and zero of a type inside of another
+structure P where
+  a : UInt64
+instance : Zero P := ⟨⟨5⟩⟩
+structure Q where
+  p : P
+  q : P
+instance : Zero Q := ⟨⟨0, ⟨7⟩⟩⟩
+def z (q : Q) : UInt64 := q.p.a * 10 + q.q.a
+instance : Zero P := ⟨⟨6⟩⟩
+instance : Add P := ⟨fun x y => ⟨x.a * 2 + y.a⟩⟩
+instance : Add Q where add x y := ⟨x.p + y.q + 0, 0 + x.q⟩
+def m (x : List UInt8) : List UInt8 := let k : Q := ⟨⟨rd x 0⟩, 0⟩; put (put [] (z (k + 0))) (z 0)
+=== ok names in namespaces
+namespace A
+abbrev Byte := UInt64
+structure Word where
+  /-- the first -/
+  a : Byte
+  b : Byte
+namespace Word
+def map (f : Byte → Byte) (w : Word) : Word := ⟨f w.a, f w.b⟩
+instance : XorOp Word := ⟨fun x y => ⟨x.a ^^^ y.a, x.b ^^^ y.b⟩⟩
+def twice (f : Byte → Byte) (w : Word) : Word := map f (map f w)
+end Word
+def inc (x : Byte) : Byte := x + 1
+def f (w : Word) : Word := w.twice inc ^^^ Word.map inc w
+end A
+def inc (x : UInt64) : UInt64 := x + 100
+def m (x : List UInt8) : List UInt8 := let w := A.f (⟨rd x 0, rd x 1⟩ : A.Word); put (put [] (w.map inc).a) (w.map A.inc).b
+=== no an instance behind the use
+structure Word where
+  a : UInt64
+  b : UInt64
+def f (x : Word) : Word := x + x
+instance : Add Word where add x y := ⟨x.a, y.b⟩
+def m (x : List UInt8) : List UInt8 :=
+  let w : Word := ⟨rd x 0, rd x 1⟩
+  let v : Word := ⟨rd x 0, rd x 2⟩
+  put [] (f w).a
+=== no an instance of HAdd would win over Add
+structure Word where
+  a : UInt64
+  b : UInt64
+instance : HAdd Word Word Word := ⟨fun x y => ⟨x.a, y.b⟩⟩
+instance : Add Word where add x y := ⟨x.b, y.a⟩
+def m (x : List UInt8) : List UInt8 :=
+  let w : Word := ⟨rd x 0, rd x 1⟩
+  let v : Word := ⟨rd x 0, rd x 2⟩
+  put [] (w + v).a
+=== no an instance of OfNat would win over Zero
+structure Word where
+  a : UInt64
+  b : UInt64
+instance : Zero Word := ⟨⟨0, 1⟩⟩
+instance : OfNat Word 0 := ⟨⟨0, 2⟩⟩
+def m (x : List UInt8) : List UInt8 :=
+  let w : Word := ⟨rd x 0, rd x 1⟩
+  let v : Word := ⟨rd x 0, rd x 2⟩
+  put [] (0 : Word).b
+=== no a new + for UInt64
+instance : Add UInt64 := ⟨fun x y => x⟩
+def m (x : List UInt8) : List UInt8 := put [] (rd x 0 + 1)
+=== no a priority
+structure Word where
+  a : UInt64
+  b : UInt64
+instance : Add Word where add x y := ⟨x.a, y.b⟩
+instance (priority := low) : Add Word where add x y := ⟨x.b, y.a⟩
+def m (x : List UInt8) : List UInt8 :=
+  let w : Word := ⟨rd x 0, rd x 1⟩
+  let v : Word := ⟨rd x 0, rd x 2⟩
+  put [] (w + v).a
