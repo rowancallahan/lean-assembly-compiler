@@ -1,4 +1,4 @@
-# Plan for `Alike`. Not proved. The statement is being rewritten (SAMESTART).
+# Plan for `Alike`. Not proved yet: three facts about the program's starts are open.
 
 Old `Alike.is_the_box` is false: the timer can stop the program after any number of instructions,
 and the adapter is chosen before the run. The new statement compares two executions with the same
@@ -14,10 +14,10 @@ schedule of time. Names: "what the program can see" is `Agree lo hi` (`Restricte
 | 6 | `round_alike`: one round of the kernel, two machines | here | proved |
 | 7 | up to the first round: both machines get to the top of the loop alike | SAMESTART | open |
 | 8 | induction over the rounds: `learns_of_turns` (`AlikeRounds.lean`), from `Turns` and a first path | here | proved |
-| 9 | paths: the states on the kernel's way are in Machine mode and end no round (`Path`) | to agree | open |
-| 10 | the kernel has `Turns`: `trap`, `again`, `halted`, from 3, 5, 6, 9 | here | open |
+| 9 | paths: the system is in Machine mode on its way and ends no round (`Path`) | here | done |
+| 10 | the kernel has `Turns`: `learns : FirstStart → NextStart → ReadyStart → Goal` (`AlikeKernel.lean`) | here | proved; the three hypotheses are open (SAMESTART) |
 
-`Turns.trap`, `.again`, `.halted` and the first path are what is left of the headline.
+What is left of the headline: `FirstStart`, `NextStart` (AlikeLemmas.lean) and `ReadyStart` (AlikeKernel.lean).
 
 3 needs the same registers at reset in both machines: `Agree` asks every register to be equal.
 All of it takes `NanoDoes`, not yet shown.
