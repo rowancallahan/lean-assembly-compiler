@@ -1,6 +1,7 @@
 /- SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only -/
 /- nano's target on the kernel's machine, and its laws. With these, nano's compiler proof runs on
 the kernel's state. The dispatch `kSteps` is `rvSteps` of Nano/Run/RvTarget.lean with `k_at`. -/
+import Link.Timed
 import Link.Access
 
 set_option maxRecDepth 100000
@@ -186,7 +187,9 @@ theorem kstep {K : SimW.LayW} {C : List J} {s0 q : Q} {pc : Nat} {st : CallProbe
   have goes : Goes q t := by
     obtain ⟨high', byte', -⟩ := R.inv
     refine ⟨⟨_, here, ?_, ?_⟩, hR.cfg.mach.priv, did_.step, did_.keeps,
-      byte'.trans byte.symm, fun a ha => (high' a ha).trans (high_ a ha).symm⟩
+      byte'.trans byte.symm, fun a ha => (high' a ha).trans (high_ a ha).symm,
+      moves_of q.s t (word j) _ hR.cfg mem_ here (by rw [at_]; omega) (by rw [at_]; omega)
+        (by rw [at_]; omega) bytes acc did_.step⟩
     · rw [at_, lo_]; omega
     · rw [at_, hi_]; omega
   exact ⟨q', .step (qStep_of goes) .stop, R, rfl⟩
@@ -401,7 +404,9 @@ theorem kLaws : kTarget.Laws where
     have tm : t.mem = q.s.mem := did_.mem.trans (nx.mem.symm.trans hN.mem)
     have goes : Goes q t := by
       refine ⟨⟨_, here, ?_, ?_⟩, hR.cfg.mach.priv, did_.step, did_.keeps, by rw [tm],
-        fun _ _ => by rw [tm]⟩
+        fun _ _ => by rw [tm],
+        moves_of q.s t (word (.jalr 0 1)) _ hR.cfg mem_ here (by rw [at_]; omega) (by rw [at_]; omega)
+          (by rw [at_]; omega) bytes (acc_ret hx1) did_.step⟩
       · rw [at_, lo_]; omega
       · rw [at_, hi_]; omega
     have tx : ∀ j, xval t.regs j = xval q.s.regs j := fun j => by

@@ -38,8 +38,20 @@ theorem mach_good (program : List UInt8) : Mach (good program) 0x0000000A0000000
   have := h.xs r hr
   simp [good, goodRegs, Std.ExtDHashMap.contains_insert, this]
 
-theorem nanoDoes_not_empty : ∃ (s s' : St) (k : Nat), 0 < k ∧ Steps k s s' ∧ pc s = some at_decide ∧
-    pc s' = some 0x800000bc#64 ∧ reg s' 11 = 24 := by
+/-- a state, rights and program that meet every premise of `NanoDoes image` -/
+theorem premises_met {G : Prop} (use : ∀ (s : St) (u : Setup) (p : List UInt64), p.length = 50 →
+    u.read.length + u.write.length ≤ 2 → Mach s 0x0000000A00000000#64 →
+    Present s image.work.toNat image.workTop.toNat →
+    Present s image.outbuf.toNat (image.outbuf.toNat + 64) →
+    (Kernel.reg s 1).toNat < image.inbuf.toNat →
+    0x80000000 ≤ (Kernel.reg s 1).toNat → (Kernel.reg s 1).toNat + 4 ≤ image.decide.toNat →
+    (∃ c, s.regs.get? .pmpcfg_n = some c ∧ ∀ i < 64, c[i]! = 0#8) →
+    (∃ a, s.regs.get? .pmpaddr_n = some a) → (∀ c ∈ image.code, s.mem[c.1]? = some c.2) →
+    Kernel.pc s = some image.decide → Kernel.reg s 10 = image.inbuf →
+    (Kernel.reg s 11).toNat = (encode u p).length → Kernel.reg s 12 = image.work →
+    Kernel.reg s 13 = image.outbuf → Kernel.reg s 2 = image.workTop → (Kernel.reg s 1).toNat % 4 = 0 →
+    Holds s image.inbuf.toNat (encode u p) →
+    Kernel.reg s 1 = 0x800000bc#64 → image.decide = at_decide → G) : G := by
   let program : List UInt8 := List.replicate winSize 0
   have len : program.length = winSize := List.length_replicate
   have boot := (boot_witness program len).2
@@ -70,7 +82,7 @@ theorem nanoDoes_not_empty : ∃ (s s' : St) (k : Nat), 0 < k ∧ Steps k s s' �
   have paddr : ∃ a, (good program).regs.get? .pmpaddr_n = some a :=
     ⟨Vector.replicate 64 0#64, by simp [good, goodRegs, Std.ExtDHashMap.get?_insert]⟩
   have size : (encode { kernelSetup with blocks := 0 } regs0).length = 472 := by decide +kernel
-  obtain ⟨k, s', path, -, ret, -, a1, -⟩ := nanoDoes (good program) { kernelSetup with blocks := 0 } regs0
+  exact use (good program) { kernelSetup with blocks := 0 } regs0
     (by decide) (by decide) m
     (by rw [img.2.1, img.2.2.1]; exact present _ _ (by decide) (by decide))
     (by rw [img.2.2.2.1]; exact present _ _ (by decide) (by decide))
@@ -80,7 +92,14 @@ theorem nanoDoes_not_empty : ∃ (s s' : St) (k : Nat), 0 < k ∧ Steps k s s' �
     (by rw [r12, img.2.1])
     (by rw [r13, img.2.2.2.1]; rfl)
     (by rw [r2, img.2.2.1]) (by rw [r1]; decide)
-    (by rw [img.1]; exact boot.input)
+    (by rw [img.1]; exact boot.input) r1 img.2.2.2.2
+
+theorem nanoDoes_not_empty : ∃ (s s' : St) (k : Nat), 0 < k ∧ Steps k s s' ∧ pc s = some at_decide ∧
+    pc s' = some 0x800000bc#64 ∧ reg s' 11 = 24 := by
+  refine premises_met fun s u p h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 h16 h17 h18 h19 r1 d => ?_
+  obtain ⟨k, s', path, -, ret, -, a1, -⟩ :=
+    nanoDoes s u p h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 h16 h17 h18 h19
+  have pcs : pc s = some at_decide := d ▸ h12
   have back := ret.back
   rw [r1] at back
   refine ⟨_, s', k, ?_, path, pcs, back, a1⟩

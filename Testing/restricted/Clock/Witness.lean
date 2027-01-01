@@ -15,7 +15,7 @@ set_option maxRecDepth 1000000
 /-- two of Safety's `clocked` states of one state agree -/
 theorem agree_clocked (s : St) (t c p t' c' p' : BitVec 64) :
     Agree [.mtime, .mcycle, .mip] (clocked s t c p) (clocked s t' c' p') := by
-  have same : Ag [.mtime, .mcycle, .mip] s.regs s.regs := ⟨fun _ _ => rfl, fun _ => rfl⟩
+  have same : Ag [.mtime, .mcycle, .mip] s.regs s.regs := ⟨fun _ _ => rfl, fun _ h => h⟩
   exact ⟨((same.insert_loose .mtime (by decide) t t').insert_loose .mcycle (by decide) c c').insert_loose
     .mip (by decide) p p', rfl⟩
 
@@ -30,7 +30,7 @@ theorem mach_clocked {s : St} {m} (h : Mach s m) (t c p : BitVec 64) : Mach (clo
       | exact fun r hr => by simp [Std.ExtDHashMap.contains_insert, h.xs r hr]
 
 /-- from any boot state, with any two settings of the clocks: one step of the first word -/
-theorem first_word [SilentCancel] {u program x} (b : Boot image u program x) (t c p t' c' p' : BitVec 64) :
+theorem first_word {u program x} (b : Boot image u program x) (t c p t' c' p' : BitVec 64) :
     ∃ y y', try_step 0 false (clocked x.s t c p) = .ok false y ∧
       try_step 0 false (clocked x.s t' c' p') = .ok false y' ∧ Agree [.mtime, .mcycle, .mip] y y' := by
   obtain ⟨a, r, cfg, _, _⟩ := b.machine
@@ -59,7 +59,7 @@ theorem first_word [SilentCancel] {u program x} (b : Boot image u program x) (t 
   exact ⟨y, y', s1, s2, ag⟩
 
 /-- the premise of `first_word` can be met -/
-theorem first_word_met [SilentCancel] : ∃ s s' y y' : St, s ≠ s' ∧ try_step 0 false s = .ok false y ∧
+theorem first_word_met : ∃ s s' y y' : St, s ≠ s' ∧ try_step 0 false s = .ok false y ∧
     try_step 0 false s' = .ok false y' ∧ Agree [.mtime, .mcycle, .mip] y y' := by
   obtain ⟨u, program, x, _, b⟩ := boot_meetable
   obtain ⟨y, y', s1, s2, ag⟩ := first_word b 0 0 0 1 0 0

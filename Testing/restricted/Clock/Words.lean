@@ -127,11 +127,11 @@ inductive Ready (E : List Register) (u : St) (m : BitVec 64) : instruction → L
       Ready E u m (csrw 0x10a#12 r) E
   | csrw_mcause : Ready E u m (csrw 0x342#12 0#5) E
   | csrw_mtval : Ready E u m (csrw 0x343#12 0#5) E
-  | mret (e sv) (mpp : _get_Mstatus_MPP m = 0#2) (he : u.regs.get? .mepc = some e) (al : e.toNat % 2 = 0)
+  | mret (sc : SilentCancel) (e sv) (mpp : _get_Mstatus_MPP m = 0#2) (he : u.regs.get? .mepc = some e) (al : e.toNat % 2 = 0)
       (menv : u.regs.get? .menvcfg = some 0#64) (senv : u.regs.get? .senvcfg = some sv)
       (lpe : _get_SEnvcfg_LPE sv = 0#1) : Ready E u m (.Make_instruction_M (.MRET ())) E
 
-theorem ready_both [SilentCancel] {E E' : List Register} {u u' : St} {m i} (r : Ready E u m i E')
+theorem ready_both {E E' : List Register} {u u' : St} {m i} (r : Ready E u m i E')
     (a : Agree E u u') (sub : E ⊆ loose) (h : Mach u m) : Both E' i u u' ∧ E' ⊆ loose := by
   have keep : ∀ {j : instruction}, Same j u u' → Both E j u u' ∧ E ⊆ loose :=
     fun s => ⟨s.both a, sub⟩
@@ -166,7 +166,8 @@ theorem ready_both [SilentCancel] {E E' : List Register} {u u' : St} {m i} (r : 
     have there : ∀ x : Register, (∃ v, u.regs.get? x = some v) → ∃ v, u'.regs.get? x = some v := by
       intro x ⟨v, e⟩
       have c : u'.regs.contains x = true := by
-        rw [a.regs.there, Std.ExtDHashMap.contains_eq_isSome_get?, e]; rfl
+        refine a.regs.there x ?_
+        rw [Std.ExtDHashMap.contains_eq_isSome_get?, e]; rfl
       rw [Std.ExtDHashMap.contains_eq_isSome_get?] at c
       exact Option.isSome_iff_exists.1 c
     exact ⟨sd_mtimecmp_both a sub h imm r2 r1 hx o pm old now (there _ old) (there _ now) menv,
@@ -177,7 +178,8 @@ theorem ready_both [SilentCancel] {E E' : List Register} {u u' : St} {m i} (r : 
   | ld_mtime imm r1 hx o pm ht =>
     obtain ⟨t, ht⟩ := ht
     have c : u'.regs.contains .mtime = true := by
-      rw [a.regs.there, Std.ExtDHashMap.contains_eq_isSome_get?, ht]; rfl
+      refine a.regs.there .mtime ?_
+      rw [Std.ExtDHashMap.contains_eq_isSome_get?, ht]; rfl
     rw [Std.ExtDHashMap.contains_eq_isSome_get?] at c
     obtain ⟨t', ht'⟩ := Option.isSome_iff_exists.1 c
     exact ⟨ld_mtime_both a sub h imm r1 t t' hx o pm ht ht', add _ (by decide) sub⟩
@@ -207,10 +209,12 @@ theorem ready_both [SilentCancel] {E E' : List Register} {u u' : St} {m i} (r : 
   | csrw_senvcfg r o hz old menv => exact keep (csrw_senvcfg_same a sub h r o hz old menv)
   | csrw_mcause => exact keep (csrw_mcause_same a sub h)
   | csrw_mtval => exact keep (csrw_mtval_same a sub h)
-  | mret e sv mpp he al menv senv lpe => exact ⟨mret_both a sub h e mpp he al menv sv senv lpe, sub⟩
+  | mret sc e sv mpp he al menv senv lpe =>
+    have := sc
+    exact ⟨mret_both a sub h e mpp he al menv sv senv lpe, sub⟩
 
 /-- one step of our code, whatever word: its decoding and `Ready` are given -/
-theorem ready_step [SilentCancel] {E E' s s' m pc w i}
+theorem ready_step {E E' s s' m pc w i}
     (decode : ∀ u, Mach u m → ext_decode w u = .ok i u) (r : Ready E (next s pc) m i E')
     (a : Agree E s s') (sub : E ⊆ loose) (h : Mach s m) (code : Code s pc w)
     (hpc : s.regs.get? .PC = some pc) (plain : is_lpad_instruction i = false)
@@ -222,7 +226,7 @@ theorem ready_step [SilentCancel] {E E' s s' m pc w i}
   exact ⟨t, t', x, y, z, sub'⟩
 
 /-- a word of the table -/
-theorem word_step [SilentCancel] {E E' s s' m pc w i} (p : (w, i) ∈ table)
+theorem word_step {E E' s s' m pc w i} (p : (w, i) ∈ table)
     (r : Ready E (next s pc) m i E') (a : Agree E s s') (sub : E ⊆ loose) (h : Mach s m)
     (code : Code s pc w) (hpc : s.regs.get? .PC = some pc)
     (plain : is_lpad_instruction i = false) (minstret : ∃ r, s.regs.get? .minstret = some r) :
@@ -231,7 +235,7 @@ theorem word_step [SilentCancel] {E E' s s' m pc w i} (p : (w, i) ∈ table)
   ready_step (fun u hu => table_decodes _ p u m hu) r a sub h code hpc plain minstret
 
 /-- a word of `decide`: nano's code runs with this `mstatus` -/
-theorem decide_step [SilentCancel] {E E' s s' pc w} (p : w ∈ Link.decWords)
+theorem decide_step {E E' s s' pc w} (p : w ∈ Link.decWords)
     (r : Ready E (next s pc) 0x0000000A00000000#64 (Link.decodeW w) E') (a : Agree E s s')
     (sub : E ⊆ loose) (h : Mach s 0x0000000A00000000#64) (code : Code s pc w)
     (hpc : s.regs.get? .PC = some pc) (plain : is_lpad_instruction (Link.decodeW w) = false)

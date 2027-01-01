@@ -38,10 +38,11 @@ theorem step_both {E E' s s' m pc w i} (a : Agree E s s') (sub : E ⊆ loose) (s
 
 theorem Ag.insert_loose {E m m'} (h : Ag E m m') (r : Register) (hr : r ∈ E) (v w : RegisterType r) :
     Ag E (m.insert r v) (m'.insert r w) := by
-  refine ⟨fun q hq => ?_, fun q => ?_⟩
+  refine ⟨fun q hq => ?_, fun q c => ?_⟩
   · have ne : r ≠ q := fun e => hq (e ▸ hr)
     rw [get_put _ _ _ _ ne, get_put _ _ _ _ ne, h.same q hq]
-  · rw [Std.ExtDHashMap.contains_insert, Std.ExtDHashMap.contains_insert, h.there q]
+  · rw [Std.ExtDHashMap.contains_insert, Bool.or_eq_true] at c ⊢
+    exact c.imp_right (h.there q)
 
 theorem Agree.more {E E' s s'} (a : Agree E s s') (h : E ⊆ E') : Agree E' s s' :=
   ⟨⟨fun r hr => a.regs.same r (fun x => hr (h x)), a.regs.there⟩, a.mem⟩

@@ -13,7 +13,8 @@ def loose : List Register := [.mtime, .mcycle, .mip, .mtimecmp, .x6]
 
 structure Ag (E : List Register) (m m' : Proven.Regs) : Prop where
   same : ∀ r, r ∉ E → m'.get? r = m.get? r
-  there : ∀ r, m'.contains r = m.contains r
+  /-- the second state has at least the registers of the first -/
+  there : ∀ r, m.contains r = true → m'.contains r = true
 
 structure Agree (E : List Register) (s s' : St) : Prop where
   regs : Ag E s.regs s'.regs
@@ -33,9 +34,10 @@ theorem Write.comp {F G} (f : Write F) (g : Write G) : Write (F ∘ G) :=
 
 theorem Ag.insert {E m m'} (h : Ag E m m') (r : Register) (v : RegisterType r) :
     Ag E (m.insert r v) (m'.insert r v) := by
-  refine ⟨fun q hq => ?_, fun q => ?_⟩
+  refine ⟨fun q hq => ?_, fun q c => ?_⟩
   · rw [Std.ExtDHashMap.get?_insert, Std.ExtDHashMap.get?_insert, h.same q hq]
-  · rw [Std.ExtDHashMap.contains_insert, Std.ExtDHashMap.contains_insert, h.there q]
+  · rw [Std.ExtDHashMap.contains_insert, Bool.or_eq_true] at c ⊢
+    exact c.imp_right (h.there q)
 
 theorem Write.insert (r : Register) (v : RegisterType r)
     (hr : r ∉ [Register.hart_state, .minstret, .minstret_increment]) : Write (·.insert r v) :=
@@ -110,7 +112,8 @@ theorem Agree.mach {E s s' m} (a : Agree E s s') (sub : E ⊆ loose) (h : Mach s
   have g : ∀ r : Register, r ∉ loose → s'.regs.get? r = s.regs.get? r := fun r hr => a.fixed sub r hr
   have st : ∀ r : Register, (∃ v, s.regs.get? r = some v) → ∃ v, s'.regs.get? r = some v := fun r hv => by
     have c : s'.regs.contains r = true := by
-      rw [a.regs.there, Std.ExtDHashMap.contains_eq_isSome_get?]
+      refine a.regs.there r ?_
+      rw [Std.ExtDHashMap.contains_eq_isSome_get?]
       obtain ⟨v, e⟩ := hv; rw [e]; rfl
     rw [Std.ExtDHashMap.contains_eq_isSome_get?] at c
     exact Option.isSome_iff_exists.1 c
@@ -132,7 +135,7 @@ theorem Agree.mach {E s s' m} (a : Agree E s s') (sub : E ⊆ loose) (h : Mach s
       mseccfg := (g _ (by decide)).trans h.mseccfg
       htif := (g _ (by decide)).trans h.htif
       pma := (g _ (by decide)).trans h.pma
-      xs := fun r hr => (a.regs.there r).trans (h.xs r hr) }
+      xs := fun r hr => a.regs.there r (h.xs r hr) }
 
 theorem Agree.pmpFree {E s s'} (a : Agree E s s') (sub : E ⊆ loose) {x w acc}
     (h : PmpFree s x w acc) : PmpFree s' x w acc := fun t p q =>

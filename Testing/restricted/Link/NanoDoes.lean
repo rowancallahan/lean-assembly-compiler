@@ -5,6 +5,7 @@ import Link.Target
 import Link.GapA
 import Link.Meaning
 import Link.Room
+import Link.Runs
 
 set_option maxRecDepth 1000000
 
@@ -128,9 +129,10 @@ theorem has_code : HasCode (fun _ => none) all fun W => kTarget.toG.valid W img 
 
 def Path (q f : Q) : Prop :=
   ∃ k, Steps k q.s f.s ∧
-    (∀ j t, j ≤ k → Steps j q.s t → (j = k → t = f.s) ∧ (j < k →
+    (∀ j t, j ≤ k → Steps j q.s t → (j = k → t = f.s) ∧ Keeps q.s t ∧ (j < k →
       (∃ c, t.regs.get? .PC = some c ∧ q.lo ≤ c.toNat ∧ c.toNat < q.hi) ∧
-      t.regs.get? .cur_privilege = some .Machine ∧ ∃ t', ∀ n w, try_step n w t = .ok false t')) ∧
+      t.regs.get? .cur_privilege = some .Machine ∧
+      ∃ t', (∀ n w, try_step n w t = .ok false t') ∧ Moves t t' ∧ Steps 1 t t')) ∧
     f = { q with s := f.s } ∧ Keeps q.s f.s ∧ f.s.mem[q.ra]? = q.s.mem[q.ra]? ∧
     (∀ a, 2 ^ 64 ≤ a → f.s.mem[a]? = q.s.mem[a]?)
 
@@ -143,10 +145,10 @@ theorem path : ∀ q f : kMachine.State, Runs kMachine q f → Path q f := by
     refine ⟨0, .nil _, fun j t hj st => ?_, rfl, Keeps.refl _, rfl, fun _ _ => rfl⟩
     have : j = 0 := by omega
     subst this; cases st
-    exact ⟨fun _ => rfl, fun h => absurd h (Nat.lt_irrefl _)⟩
+    exact ⟨fun _ => rfl, Keeps.refl _, fun h => absurd h (Nat.lt_irrefl _)⟩
   | @step q q1 f one _ ih =>
     change Q at q q1 f
-    obtain ⟨e1, inside, machine, next, keeps, atRa, high_⟩ := of_qStep (show qStep q = some q1 from one)
+    obtain ⟨e1, inside, machine, next, keeps, atRa, high_, moves⟩ := of_qStep (show qStep q = some q1 from one)
     obtain ⟨k, steps, before, e2, keeps2, atRa2, high2⟩ := ih
     have lo : q1.lo = q.lo := by rw [e1]
     have hi : q1.hi = q.hi := by rw [e1]
@@ -156,7 +158,7 @@ theorem path : ∀ q f : kMachine.State, Runs kMachine q f → Path q f := by
       (ra ▸ atRa2).trans atRa, fun a ha => (high2 a ha).trans (high_ a ha)⟩
     · cases st with
       | nil =>
-        exact ⟨fun h => by omega, fun _ => ⟨inside, machine, _, next⟩⟩
+        exact ⟨fun h => by omega, Keeps.refl _, fun _ => ⟨inside, machine, _, next, moves, .cons first (.nil _)⟩⟩
       | @cons j _ u _ one' rest =>
         have same : u = q1.s := by
           obtain ⟨n, w, b, h⟩ := one'
@@ -164,7 +166,7 @@ theorem path : ∀ q f : kMachine.State, Runs kMachine q f → Path q f := by
         subst same
         have := before j t (by omega) rest
         rw [lo, hi] at this
-        exact ⟨fun h => this.1 (by omega), fun h => this.2 (by omega)⟩
+        exact ⟨fun h => this.1 (by omega), keeps.trans this.2.1, fun h => this.2.2 (by omega)⟩
     · rw [e2, e1]
 
 /-! ## `NanoDoes` -/
@@ -255,7 +257,7 @@ theorem image_code : image.code = textBytes.mapIdx fun i b => (0x80000000 + i, b
 
 attribute [local irreducible] textBytes image decideWords bytes4 in
 set_option maxHeartbeats 2000000 in
-theorem nanoDoes : NanoDoes image := by
+theorem nanoRuns : NanoRuns image := by
   intro s u p hp hu mach pwork pout hra raLo raHi pmp paddr loaded atPc r10 r11 r12 r13 r2 aligned input
   obtain ⟨ein, ew, et, eo, ed, ede⟩ := places
   have raIn : (Kernel.reg s 1).toNat < 0x80100000 := by rw [ein] at hra; exact hra
@@ -451,5 +453,15 @@ theorem nanoDoes : NanoDoes image := by
   have mem_ : j.val ∈ riscvMapping.kept := by
     revert hj; revert j; decide
   exact xeq j j0 (kept j.val mem_)
+
+theorem nanoDoes : NanoDoes image := by
+  intro s u p h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 h16 h17 h18 h19
+  obtain ⟨k, f, steps, before, rest⟩ :=
+    nanoRuns s u p h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 h16 h17 h18 h19
+  refine ⟨k, f, steps, fun j t hj st => ?_, rest⟩
+  obtain ⟨last, -, go⟩ := before j t hj st
+  refine ⟨last, fun h => ?_⟩
+  obtain ⟨inside, machine, t', next, -⟩ := go h
+  exact ⟨inside, machine, t', next⟩
 
 end Link
