@@ -8,6 +8,7 @@ state, met together.
 import Riscv
 import JointCloseRV
 import Nano.Tests.AuditWitness
+import Parse
 
 namespace StartWitness
 open ConLeche SetTheory Bridge Bridge.Real Bridge.ModelExists2 ExprSpec NanoMain ParSpec Proven Proven.Top
@@ -68,7 +69,21 @@ theorem ex1_runs (hy : C.y16 (C.s10 Witness.x2) = Witness.a2) :
   obtain ⟨finish, run, pc, ok, out⟩ := NanoMain.Audit.ex1_applies_5 hy s call hs (Nat.le_of_eq ho.symm) (Nat.le_of_eq hw.symm)
   exact ⟨s, finish, call, hs, run, pc, ok, out⟩
 
+/-- `ex1_code`, with its one remaining hypothesis (the parser's run, `hy`) supplied by `MemBound.ex1_parses`
+(`Testing/membound/Parse.lean`: the same fact, proved in the kernel by the sparse parser, no native step) -/
+theorem ex1_code' : mC Witness.x2 = C.g41 Witness.x2 Witness.a2 := ex1_code MemBound.ex1_parses
+
+/-- `ex1_runs`, closed the same way: no hypothesis left -/
+theorem ex1_runs' :
+    ∃ (s finish : riscv.State) (call : Call), StartCorrect riscv s call (mC Witness.x2) [5] ∧ Runs riscv s finish ∧
+      (riscv.observe finish).programCounter = call.returnAddress ∧
+      (riscv.observe finish).register riscv.mapping.status ≠ oomFlag ∧
+      readMemory (riscv.observe finish) call.outputAddress 1 = some (NanoMain.Ex1.m [5]) :=
+  ex1_runs MemBound.ex1_parses
+
 #print axioms rv_premises
 #print axioms rv_headline_applies
 #print axioms ex1_runs
+#print axioms ex1_code'
+#print axioms ex1_runs'
 end StartWitness
