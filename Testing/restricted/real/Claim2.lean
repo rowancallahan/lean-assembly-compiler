@@ -1,60 +1,16 @@
 /- SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only -/
 /- The three contracts with `mtime`, `mcycle`, `mip` left out of `csr`, from the same lines, between
-the two states as dumped (no clock set back). The contracts below are a proposal: copies of those of
-Restricted/Kernel.lean with that one clause weaker. Nothing else of Restricted uses them. -/
+the two states as dumped (no clock set back). The contracts are those of
+`StepReal` (Clock/Real.lean). -/
 import Claim
+import Clock.Real
 
 namespace Real
 open LeanRV64D LeanRV64D.Functions Sail Box Restricted Restricted.Kernel
 open Restricted.Kernel (pc)
+open ClockReal
 
 set_option maxRecDepth 100000
-
-/-- the registers that a driver call may change besides those of the calling convention -/
-def timed : List Register := [.mtime, .mcycle, .mip]
-
-def Kept (s s' : St) : Prop := ∀ r, r ∉ Proven.xregs → r ≠ .PC → r ≠ .nextPC → r ≠ .minstret →
-  r ≠ .minstret_increment → r ∉ timed → s'.regs.get? r = s.regs.get? r
-
-structure Returns2 (s s' : St) : Prop where
-  back : pc s' = some (reg s 1)
-  saved : ∀ j ∈ [(2 : Fin 32), 3, 4, 8, 9, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27], reg s' j = reg s j
-  csr : Kept s s'
-  there : ∀ r, s.regs.contains r = true → s'.regs.contains r = true
-  bytes : ∀ a : Nat, (s.mem[a]?).isSome = true → (s'.mem[a]?).isSome = true
-
-structure InitDoes2 (I : Image) (blocks : UInt64) (x y : Mc) : Prop where
-  ret : ∀ j ∈ [(2 : Fin 32), 3, 4, 8, 9, 18, 19, 20, 21, 22, 23, 24, 25, 26], reg y.s j = reg x.s j
-  back : pc y.s = some (reg x.s 1)
-  csr : Kept x.s y.s
-  there : ∀ r, x.s.regs.contains r = true → y.s.regs.contains r = true
-  bytes : ∀ a : Nat, (x.s.mem[a]?).isSome = true → (y.s.mem[a]?).isSome = true
-  blocks : (reg y.s 27).toNat = blocks.toNat
-  mem : SameOutside x.s y.s [(I.queue.toNat, I.queueEnd.toNat)]
-  rest : y.disk = x.disk ∧ y.out = x.out ∧ y.round = x.round
-
-structure IoGives2 (I : Image) (v : Driver) (x y : Mc) : Prop where
-  ret : Returns2 x.s y.s
-  read : reg x.s 10 = 0 →
-    y.disk = x.disk ∧
-    SameOutside x.s y.s [(I.queue.toNat, I.queueEnd.toNat),
-      (I.blockbuf.toNat, I.blockbuf.toNat + 512)] ∧
-    match v.read (x.round - 1) x.disk (reg x.s 11).toNat.toUInt64 with
-    | some b => reg y.s 10 = 0 ∧ Holds y.s I.blockbuf.toNat b.toList
-    | none => reg y.s 10 ≠ 0
-  write : reg x.s 10 ≠ 0 →
-    SameOutside x.s y.s [(I.queue.toNat, I.queueEnd.toNat)] ∧
-    ∀ b : Block, Holds x.s I.blockbuf.toNat b.toList →
-      let r := v.write (x.round - 1) x.disk (reg x.s 11).toNat.toUInt64 b
-      y.disk = r.1 ∧ (reg y.s 10 = 0 ↔ r.2 = true)
-  rest : y.out = x.out ∧ y.round = x.round
-
-structure PutDoes2 (x y : Mc) : Prop where
-  ret : Returns2 x.s y.s
-  mem : y.s.mem = x.s.mem
-  out : ∃ l : List UInt8, l.length = (reg x.s 11).toNat ∧ Holds x.s (reg x.s 10).toNat l ∧
-    y.out = x.out ++ l
-  rest : y.disk = x.disk ∧ y.round = x.round
 
 attribute [local irreducible] base
 
