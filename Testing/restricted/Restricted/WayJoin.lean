@@ -179,7 +179,7 @@ theorem box_trip_via [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s
       (∀ j, xval t.regs j = v j) ∧
       Entered t a B P lo hi pc0 ∧
       ∀ k u w, UserRun k t u → StepTo u w → w.regs.get? .cur_privilege ≠ some .User →
-        ∃ z a', Via B 58 w z ∧ Rep z a' ∧ a'.pc = a.x 1 ∧
+        ∃ z a', NoLoss t z ∧ Via B 58 w z ∧ Rep z a' ∧ a'.pc = a.x 1 ∧
           (∀ reg off, (reg, off) ∈ [((1 : Fin 32), 256), (2, 264), (3, 272), (4, 280),
             (8, 288), (9, 296), (18, 304), (19, 312), (20, 320), (21, 328), (22, 336),
             (23, 344), (24, 352), (25, 360), (26, 368), (27, 376)] → a'.x reg = a.x reg) ∧
@@ -215,7 +215,7 @@ theorem box_trip_via [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s
   have midu : u.regs.get? .mideleg = some 0#64 :=
     (rights.regs _ (by simp [rightsRegs])).trans mideleg
   have off := @step_off Scope.all HooksOk.all n1 f b u w (Start.all uu) medu midu e left
-  have present : Present t w := fun r h => r2.2.1.2.2 r (before r h)
+  have present : Present t w := fun r h => r2.2.1.2.2.1 r (before r h)
   have rights : Rights t w := rights.trans r2.1
   have out : Outside lo.toNat hi.toNat t w := fun x hx =>
     (user_step_confined _ _ n1 f b u w uu stay.2.1 stay.2.2 e x hx).trans (stay.1 x hx)
@@ -326,7 +326,19 @@ theorem box_trip_via [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s
       rw [set8_far _ 0 _ _ i (by omega), set8_far _ 0 _ _ i (by omega),
         set8_far _ 8 _ _ i (by omega), set8_far _ 0 _ _ i (by omega)]
       exact m.off i hi
-  refine ⟨z, _, up, rz, rfl, ?_, rfl, mie0, rz.1.mach.priv,
+  have keeps8 : ∀ (mm : Bytes) (k : Nat) v' (y : Nat), (mm[y]?).isSome = true →
+      ((put8 mm k v')[y]?).isSome = true := fun mm k v' y h => by
+    rw [get_put8]; split
+    · rfl
+    · exact h
+  have noLoss : NoLoss t z := fun y h => by
+    have hw : (w.mem[y]?).isSome = true := r2.2.1.2.2.2 y (UserRun.noLoss run y h)
+    rw [rz.1.mem]
+    show ((saveProg w.mem P _ _ _ _)[y]?).isSome = true
+    unfold saveProg
+    repeat' apply keeps8
+    exact hw
+  refine ⟨z, _, noLoss, up, rz, rfl, ?_, rfl, mie0, rz.1.mach.priv,
     closed, mpp,
     ⟨cause, mepc, mtval, hcause, hmepc, hmtval, words⟩, fun x h1 h2 => ?_⟩
   · intro reg off h
@@ -370,7 +382,7 @@ theorem box_trip [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {s : S
             a'.mem[x]? = t.mem[x]?)  := by
   obtain ⟨t, down, box, pc, regs, entered, next⟩ := box_trip_via m ra
   refine ⟨t, down.steps, box, pc, regs, entered, fun k u w run one left => ?_⟩
-  obtain ⟨z, a', up, rest⟩ := next k u w run one left
+  obtain ⟨z, a', _, up, rest⟩ := next k u w run one left
   exact ⟨z, a', up.steps, rest⟩
 
 end Restricted

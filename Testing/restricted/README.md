@@ -160,3 +160,6 @@ For statement 3, `confined_witness`: entry 0 opens the code page, entry 1 closes
 | Planted.lean | planted mistakes |
 
 Instr.lean uses the repository's symbolic executor `Nano/Base/Riscv/Steps/SailEval.lean`.
+
+QuietHooks also says of the four unknown platform hooks that they take no byte of memory away
+(the kernel proof needs the bytes to still be there after the program has run).

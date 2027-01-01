@@ -33,21 +33,27 @@ theorem Present.insert (s : St) (r : Register) (v : RegisterType r) :
   · simp
   · exact h
 
-/-- Memory outside the window, and the devices when watched, are as before; no register is lost. -/
+/-- no byte of memory goes away -/
+def NoLoss (s t : St) : Prop := ∀ a : Nat, (s.mem[a]?).isSome = true → (t.mem[a]?).isSome = true
+
+/-- Memory outside the window, and the devices when watched, are as before; no register and no
+byte of memory is lost. -/
 def MemOk [Scope] (s t : St) : Prop :=
   (∀ a, (Scope.on = true ∧ (a < Scope.lo ∨ Scope.hi ≤ a)) → t.mem[a]? = s.mem[a]?) ∧
-  (Scope.dev = true → ∀ r ∈ devRegs, t.regs.get? r = s.regs.get? r) ∧ Present s t
+  (Scope.dev = true → ∀ r ∈ devRegs, t.regs.get? r = s.regs.get? r) ∧ Present s t ∧ NoLoss s t
 
-theorem MemOk.refl [Scope] (s : St) : MemOk s s := ⟨fun _ _ => rfl, fun _ _ _ => rfl, fun _ h => h⟩
+theorem MemOk.refl [Scope] (s : St) : MemOk s s :=
+  ⟨fun _ _ => rfl, fun _ _ _ => rfl, fun _ h => h, fun _ h => h⟩
 theorem MemOk.trans [Scope] {a b c : St} (h : MemOk a b) (g : MemOk b c) : MemOk a c :=
-  ⟨fun x hx => (g.1 x hx).trans (h.1 x hx), fun d r hr => (g.2.1 d r hr).trans (h.2.1 d r hr), fun r x => g.2.2 r (h.2.2 r x)⟩
+  ⟨fun x hx => (g.1 x hx).trans (h.1 x hx), fun d r hr => (g.2.1 d r hr).trans (h.2.1 d r hr), fun r x => g.2.2.1 r (h.2.2.1 r x), fun a x => g.2.2.2 a (h.2.2.2 a x)⟩
 theorem MemOk.of_eq [Scope] {s t : St} (m : t.mem = s.mem) (g : t.regs = s.regs) : MemOk s t :=
-  ⟨fun _ _ => by rw [m], fun _ _ _ => by rw [g], fun _ h => by rw [g]; exact h⟩
+  ⟨fun _ _ => by rw [m], fun _ _ _ => by rw [g], fun _ h => by rw [g]; exact h,
+    fun _ h => by rw [m]; exact h⟩
 
 /-- A write to a register that is not a device's. -/
 theorem MemOk.write [Scope] (s : St) (r : Register) (v : RegisterType r)
     (h : Scope.dev = true → r ∉ devRegs) : MemOk s { s with regs := s.regs.insert r v } := by
-  refine ⟨fun _ _ => rfl, fun d q hq => ?_, .insert s r v⟩
+  refine ⟨fun _ _ => rfl, fun d q hq => ?_, .insert s r v, fun _ h => h⟩
   have ne : r ≠ q := fun e => h d (e ▸ hq)
   change (s.regs.insert r v).get? q = _
   rw [Std.ExtDHashMap.get?_insert]

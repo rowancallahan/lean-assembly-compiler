@@ -25,12 +25,13 @@ def Still {α} (x : SailM α) : Prop :=
     | .ok _ s' => s'.regs = s.regs ∧ s'.mem = s.mem
     | .error _ s' => s'.regs = s.regs ∧ s'.mem = s.mem
 
-/-- What an unknown hook must leave alone: the listed registers and mstatus fields. -/
+/-- What an unknown hook must leave alone: the listed registers and mstatus fields; no register
+and no byte of memory goes away. -/
 def KeepsRights {α} (x : SailM α) : Prop :=
   ∀ s : St, match x s with
     | .ok _ t | .error _ t => (∀ r ∈ fixedRegs, t.regs.get? r = s.regs.get? r) ∧
         (t.regs.get? .mstatus).map (· &&& execMask) = (s.regs.get? .mstatus).map (· &&& execMask) ∧
-        Present s t
+        (Present s t ∧ NoLoss s t)
 
 def KeepsMemory {α} (x : SailM α) : Prop :=
   ∀ s : St, match x s with | .ok _ t | .error _ t => t.mem = s.mem
@@ -96,7 +97,7 @@ theorem harmless_of [Scope] {α} {x : SailM α} (r : KeepsRights x)
   have m : ∀ (h : Scope.on = true), _ := fun h => m h s
   have d : ∀ (h : Scope.dev = true), _ := fun h => d h s
   cases e : x s <;> rw [e] at r <;> rw [e] at m <;> rw [e] at d <;>
-    exact ⟨r.1, r.2.1, fun a ha => by rw [m ha.1], fun h => d h, r.2.2⟩
+    exact ⟨r.1, r.2.1, fun a ha => by rw [m ha.1], fun h => d h, r.2.2.1, r.2.2.2⟩
 
 theorem HooksOk.of [Scope] [QuietHooks] (m : Scope.on = true → QuietMemory)
     (p : Scope.par = true → LocalHooks Scope.lo Scope.hi)

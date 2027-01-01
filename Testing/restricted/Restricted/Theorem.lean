@@ -422,7 +422,8 @@ theorem step_spec [Scope] [HooksOk] (n : Nat) (w b : Bool) (s t : St) (h0 : Star
   obtain ⟨r4, m4, out⟩ := handler_spec h3 good k2
   have tailmem := (tail_spec h).1
   have m5 : MemOk s4 t := by
-    refine ⟨fun a _ => by rw [tailmem], fun _ q hq => ?_, (tail_spec h).2.1⟩
+    refine ⟨fun a _ => by rw [tailmem], fun _ q hq => ?_, (tail_spec h).2.1,
+      fun a h' => by rw [tailmem]; exact h'⟩
     rcases (tail_spec h).2.2 with ⟨rfl, _⟩ | ⟨_, _, k⟩
     · rfl
     · refine k q ?_ ?_ ?_

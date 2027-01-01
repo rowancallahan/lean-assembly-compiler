@@ -429,6 +429,19 @@ theorem UserRun.present [QuietHooks] {n : Nat} {s t : St} (run : UserRun n s t) 
   | cons u one _ ih =>
     obtain ⟨m, f, b, e⟩ := one
     exact fun r h => ih r
-      ((@step_spec Scope.all HooksOk.all m f b _ _ (Start.all u) e).2.1.2.2 r h)
+      ((@step_spec Scope.all HooksOk.all m f b _ _ (Start.all u) e).2.1.2.2.1 r h)
+
+end Restricted
+
+namespace Restricted
+
+/-- while the program runs no byte of memory goes away -/
+theorem UserRun.noLoss [QuietHooks] {n : Nat} {s t : St} (run : UserRun n s t) : NoLoss s t := by
+  induction run with
+  | nil _ => exact fun _ h => h
+  | cons u one _ ih =>
+    obtain ⟨m, f, b, e⟩ := one
+    exact fun a h => ih a
+      ((@step_spec Scope.all HooksOk.all m f b _ _ (Start.all u) e).2.1.2.2.2 a h)
 
 end Restricted
