@@ -9,7 +9,7 @@ bash "$H/at.sh" "$K" 120924f904a2c541a446c2cd898a24b44c0181a7
 (cd "$J" && ELAN_TOOLCHAIN=$(cat "$G/lean-toolchain") lake build > "$O/nano.log" 2>&1) || { tail -5 "$O/nano.log"; exit 1; }
 export MORE=$J/.lake/build/lib/lean:$K/.lake/build/lib/lean:$G/.lake/build/lib/lean:$(lean --print-prefix)/lib/lean
 put() { cat > "$O/$1.new"; if cmp -s "$O/$1.new" "$O/$1"; then rm "$O/$1.new"; else mv "$O/$1.new" "$O/$1"; fi; }
-mine="Part SandBytes SandCalls Sand86 Met86 Two86 Line86 Loaded86 Good86 Claims86 Press86"; also="Granted Returns Deals2 Deals3 Deals4 Deals Hears Rounded"      # of proofs/, for level/runs.sh
+mine="Part SandBytes SandCalls Sand86 Met86 Two86 Line86 Loaded86 Good86 Claims86 Press86"; also="Granted Returns Deals2 Deals3 Deals4 Deals Hears Rounded Counted Boots2 Disk1"      # of proofs/, for level/runs.sh
 names=$(sed -n 's/^all: //p' "$L/Makefile" | sed 's/\.olean//g')
 R=$G/../../Nano/Main/Prelude.lean; n=$(wc -l < "$R"); cmp <(head -n "$n" "$L/Tools.lean") "$R"
 { echo "import Nano.Main.Prelude"; tail -n +$((n + 1)) "$L/Tools.lean"; } | put Tools.lean
