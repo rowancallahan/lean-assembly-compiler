@@ -169,8 +169,9 @@ theorem outer (s : St) (rpl : Nat) (Q : Unit → St → Prop) (E) (h : ∀ i, i 
     exact q
 /-- what `iretq` to ring 3 asks of the two lines: 64-bit code and a stack, both of ring 3 and marked as used -/
 structure Code (d : BitVec 64) : Prop where
-  kind : (descOf d).seg_s = 1#1 ∧ BitVec.access (descOf d).seg_type 3 = 1#1 ∧ BitVec.access (descOf d).seg_type 2 = 0#1 ∧ BitVec.access (descOf d).seg_type 0 = 1#1
-  ring : (descOf d).seg_dpl = 3
+  kind : (descOf d).seg_s = 1#1 ∧ BitVec.access (descOf d).seg_type 3 = 1#1 ∧ BitVec.access (descOf d).seg_type 0 = 1#1
+  /-- of ring 3, or one that may run in the ring of the caller -/
+  ring : (BitVec.access (descOf d).seg_type 2 = 0#1 ∧ (descOf d).seg_dpl = 3) ∨ (BitVec.access (descOf d).seg_type 2 = 1#1 ∧ (descOf d).seg_dpl ≤ 3)
   long : (descOf d).seg_l = 1#1 ∧ (descOf d).seg_db = 0#1
   there : (descOf d).seg_present = 1#1
 structure Stack (d : BitVec 64) : Prop where
@@ -185,8 +186,12 @@ theorem check_cs (h : Sit m s) (cs : BitVec 16) (c : BitVec 64) (l : Line m s cs
   simp [validate_return_cs, bind', ite', n, zeros]
   refine descriptor h cs c l _ _ fun p kp => ?_
   have cpl' : ¬ (3 < s.regs .cur_cpl) := Nat.not_lt.2 cpl
-  simp [k.kind, k.ring, k.long, k.there, r, BitVec.toNatInt, cpl']
-  exact q p kp
+  rcases k.ring with ⟨k2, k3⟩ | ⟨k2, k3⟩
+  · simp [k.kind, k2, k3, k.long, k.there, r, BitVec.toNatInt, cpl']
+    exact q p kp
+  · have k4 : ¬ (3 < (descOf c).seg_dpl) := by omega
+    simp [k.kind, k2, k4, k.long, k.there, r, BitVec.toNatInt, cpl']
+    exact q p kp
 theorem check_ss (h : Sit m s) (ss : BitVec 16) (d : BitVec 64) (l : Line m s ss d) (k : Stack d) (n : Sail.BitVec.extractLsb ss 15 2 ≠ 0#14) (r : Sail.BitVec.extractLsb ss 1 0 = 3#2) (b : BitVec 1)
     (Q : SegDescCache → St → Prop) (E) (q : ∀ p, Known m p → Q (descOf d) (s.set .ptc p)) : Runs (return_stack_descriptor ss 3 b) Q E s := by
   simp [return_stack_descriptor, validate_return_ss, bind', ite', n, zeros]
@@ -278,7 +283,7 @@ theorem iret (h : Sit m s) (Q : Unit → St → Prop) (E) (zero : s.regs .cur_cp
     refine check_cs (h.on _ k2 _) _ c (lc.on _ _) kc nc rc (cp _ _) _ _ fun c3 k3 => ?_
     rw [on_ptc, three]
     refine check_ss (h.on _ k3 _) _ d (ld.on _ _) kd nd rd _ _ _ fun c4 k4 => ?_
-    rw [on_ptc, target (h.on _ k4 _) c ip kc ci, used _ _ _ _ kc.kind.2.2.2]
+    rw [on_ptc, target (h.on _ k4 _) c ip kc ci, used _ _ _ _ kc.kind.2.2]
     simp [zeros, nd, pos]
     rw [used _ _ _ _ kd.kind.2.2.2, ite_eq_left (lm _ _)]
     exact rest (s.on c4 _) _ E sp c d _ _ (fun i hi => (st i hi).on _ _) (by rw [on_gone]; exact q c4 k4)
@@ -289,7 +294,7 @@ theorem iret (h : Sit m s) (Q : Unit → St → Prop) (E) (zero : s.regs .cur_cp
     refine far (h.on _ k2 _) sp ss (by rw [gpr_on]; exact f3.on _ _) (by rw [gpr_on, BitVec.add_assoc]; exact f4.on _ _) _ _ fun c3 k3 => ?_
     rw [on_ptc, on_gpr, three]
     refine check_ss (h.on _ k3 _) _ d (ld.on _ _) kd nd rd _ _ _ fun c4 k4 => ?_
-    rw [on_ptc, target (h.on _ k4 _) c ip kc ci, used _ _ _ _ kc.kind.2.2.2]
+    rw [on_ptc, target (h.on _ k4 _) c ip kc ci, used _ _ _ _ kc.kind.2.2]
     simp [zeros, nd, pos]
     rw [used _ _ _ _ kd.kind.2.2.2, ite_eq_left (lm _ _)]
     exact rest (s.on c4 _) _ E sp c d _ _ (fun i hi => (st i hi).on _ _) (by rw [on_gone]; exact q c4 k4)

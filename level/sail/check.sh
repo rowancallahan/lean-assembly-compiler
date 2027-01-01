@@ -19,8 +19,8 @@ P
   rm "$O/model/lake-manifest.json"; (cd "$O/model"; lake update; lake build X86S.FetchExecute) > "$O/model.log" 2>&1 || { tail -30 "$O/model.log"; exit 1; }
   echo "$M" > "$O/model.commit"
 fi
-P=$(cd "$O/model"; lake env printenv LEAN_PATH); mkdir -p "$O/o"; cd "$H"
-for f in Runs Loop Read Walk Translate Iret; do LEAN_PATH=$P:$O/o lean --tstack=400000 -o "$O/o/$f.olean" "$f.lean" > "$O/$f.log" 2>&1 || { cat "$O/$f.log"; exit 1; }; done
-printf 'import Iret\n#print axioms Runs.iret_goes\n' > "$O/axioms.lean"; cd "$O"
-[ "$(LEAN_PATH=$P:$O/o lean axioms.lean)" = "'Runs.iret_goes' depends on axioms: [propext, Classical.choice, Quot.sound]" ]
-echo "ok   iretq from ring 0 to ring 3 in sail-x86: Runs.iret_goes, with only the three axioms"
+P=$(cd "$O/model"; lake env printenv LEAN_PATH); mkdir -p "$O/o"; rm -rf "${O:?}/src"; mkdir "$O/src"; cp "$H"/*.lean "$H"/../{Level,Down,Example}.lean "$O/src"; cd "$O/src"
+for f in Level Down Example Runs Loop Read Walk Translate Iret Machine Pages Bridge Both; do LEAN_PATH=$P:$O/o lean --tstack=400000 -o "$O/o/$f.olean" "$f.lean" > "$O/$f.log" 2>&1 || { cat "$O/$f.log"; exit 1; }; done
+t="iret_goes iretq_agrees both_go"; { echo "import Both"; for x in $t; do echo "#print axioms Runs.$x"; done; } > "$O/axioms.lean"; cd "$O"
+[ "$(LEAN_PATH=$P:$O/o lean axioms.lean)" = "$(for x in $t; do echo "'Runs.$x' depends on axioms: [propext, Classical.choice, Quot.sound]"; done)" ]
+echo "ok   iretq from ring 0 to ring 3: Level.lean and sail-x86 agree (Runs.iretq_agrees), with only the three axioms"
