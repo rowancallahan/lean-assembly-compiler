@@ -5,7 +5,7 @@ Theorem: `grep_correct`. Page read up to APPLICATION USAGE; XBD 9 read; differen
 - DONE status 0 / 1 / >1. Patterns over 65536 parts are refused (our limit).
 - OPEN back-references `\1`..`\9` in basic expressions. `echo aa | grep '\(a\)\1'`. large (the matcher is one pass)
 - OPEN `*?` `+?` `??` `{m,n}?` with `-E` (which lines are selected is the same as for the longest): refused. `echo a | grep -E 'a*?'`. small
-- OPEN `-f pattern_file`. `grep -f p f`. small once the launcher gives the file
+- DONE `-f pattern_file`: every line a pattern, an empty line matches all, an empty file none (the launcher turns it into `-e`; it is not proved). `grep_correct`
 - DONE a file that cannot be read: message with its name, go on, status 2; `-q` is still 0 if a line is selected (launcher).
 - DONE `-s` silences those messages (launcher)
 - DONE a line on standard error for a wrong option or pattern (launcher).

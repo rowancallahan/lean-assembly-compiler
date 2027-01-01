@@ -17,7 +17,7 @@ Theorem: `sed_correct`. Page read up to APPLICATION USAGE; XBD 9 read; see `REGE
 - DONE the empty expression is the last one used when the script runs, as an address and in `s`; none used before, or `\N` in the new text without that group, is an error, status 1 (GNU gives an empty group). Flags on an empty address and `i` on `s//` are refused. `sed_correct`
 - OPEN `\N` with `s//` is refused only when the command is reached; a script in which no expression has the group should be refused at the start. small
 - OPEN back-references in the pattern. `sed 's/\(a\)\1/x/'`. large
-- OPEN `-f script_file`. `sed -f s f`. small once the launcher gives the file
+- DONE `-f script_file`, in order with `-e` (the launcher turns it into `-e`; it is not proved)
 - SYSTEM `r`, `w`, `s///w`: files named inside the script.
 - DONE a file that cannot be read: message, go on, >0 (launcher)
 - DONE a line on standard error for a wrong script or option (launcher).

@@ -41,7 +41,7 @@ third column: the theorem allows nothing but the one answer its `spec` gives, re
 | false | complete | - | by rfl |
 | fold † | complete | - | after rewriting |
 | gettext | open: message catalogues (`.mo` files, need the file system) | - | only tested |
-| grep | open: back-references (waits; plan in BACKREF.md), `-f`, `-s`; `*?` and the like are refused | a pattern that takes too much room is refused (in `spec`) | only tested |
+| grep | open: back-references (waits; plan in BACKREF.md); `*?` and the like are refused | a pattern that takes too much room is refused (in `spec`) | only tested |
 | head | system: a seekable stdin left behind the last byte used | - | only tested |
 | iconv † | open: default codeset (`-f` or `-t` left out) | - | after rewriting |
 | join | complete | - | only tested |
@@ -53,7 +53,7 @@ third column: the theorem allows nothing but the one answer its `spec` gives, re
 | patch | open: fuzzy placing, `-c`, `-e`, `-R`, `-N`, `-l`, `-D`, `-i`, several patches, indented patches, diagnostics | only the patch forms it names | only tested |
 | pathchk | system: checks against the file system (without `-p`, and `-P` alone) | - | only tested |
 | printf | complete | - | only tested |
-| sed | open: back-references (waits; plan in BACKREF.md), `-f`, `*?` and the like, text over two `-e` (waits for nano, LIMITS.md), escaped delimiter (needs the delimiter passed through the pattern reader), unreadable files, a script in which no expression has the group of a `\N` after `s//` is not refused at the start | too much room for patterns: status 1; a line too long: status 4 (both in `spec`) | only tested |
+| sed | open: back-references (waits; plan in BACKREF.md), `*?` and the like, text over two `-e` (waits for nano, LIMITS.md), escaped delimiter (needs the delimiter passed through the pattern reader), unreadable files, a script in which no expression has the group of a `\N` after `s//` is not refused at the start | too much room for patterns: status 1; a line too long: status 4 (both in `spec`) | only tested |
 | sort † | system: `-o` (writing a file) | - | only tested |
 | strings † | complete | - | only tested |
 | tail † | system: `-f` on a file or FIFO that grows | - | after rewriting |

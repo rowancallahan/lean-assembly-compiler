@@ -77,7 +77,7 @@ c("strings", "-n", "0", "a"); c("strings", "-t", "x", "a"); c("strings", "-n", "
 c("tee", "o", i=b"x\n"); c("tee", i=b"x\n"); c("tee", "|>", ">/dev/full")
 c("dd", "if=a"); c("dd", "of=o"); c("dd", "bs=0"); c("dd", "bs=x"); c("dd", "count=1", "bs=1", i=b"ab"); c("dd", "ibs=1", i=b"ab"); c("dd", "conv=nope"); c("dd", "nope=1")
 c("tsort", i=b"a b c"); c("tsort", i=b"a b b a"); c("tsort", "a", "b")
-c("uuencode", "a", "name"); c("uuencode", "nofile", "name", i=b""); c("uudecode", i=b"garbage\n"); c("uudecode", i=b"begin 644 x\n")
+c("grep", "-f", "a", "a"); c("sed", "-f", "nofile", "a"); c("uuencode", "a", "name"); c("uuencode", "nofile", "name", i=b""); c("uudecode", i=b"garbage\n"); c("uudecode", i=b"begin 644 x\n")
 c("pathchk", "a"); c("pathchk", ""); c("pathchk", "-p", "a*"); c("pathchk", "-P", ""); c("pathchk", "-P", "--", "-x"); c("pathchk", "a" * 300); c("pathchk", "a/b"); c("pathchk", "-p", "a" * 15)
 c("iconv", "-f", "LATIN1", "-t", "UTF-8", "nofile"); c("iconv", "-f", "NOPE", "-t", "UTF-8"); c("iconv", "-l"); c("iconv", "-f", "LATIN1", "-t", "UTF-8", "a"); c("iconv", "-c", "-f", "LATIN1", "-t", "UTF-8", i=b"a")
 c("awk", "{print}", "nofile"); c("awk", "BEGIN{exit 3}"); c("awk", "{", "a"); c("awk", "BEGIN{print 1/0}"); c("awk", "-f", "a"); c("awk", "BEGIN{print 1.5}"); c("awk", "{print}", "a", "nofile")

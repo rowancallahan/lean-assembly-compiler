@@ -1,8 +1,8 @@
--- grep [-E|-F] [-c|-l|-q] [-inhHsvwxG] PATTERN [FILE ..], or -e PATTERN once or more instead of PATTERN: the lines with a piece that fits PATTERN: a basic one, with -E an extended one, with -F plain text.
+-- grep [-E|-F] [-c|-l|-q] [-inhHsvwxG] PATTERN [FILE ..], or -e PATTERN or -f FILE once or more instead of PATTERN: the lines with a piece that fits PATTERN: a basic one, with -E an extended one, with -F plain text.
 -- lib: Text Args AllOpts Print Say Lit Class Files Pat Read
 -- stdin: no
 -- args: count
--- files: after e EFGclqinhHsvwxe:
+-- files: after ef EFGclqinhHsvwxe:f:
 -- names: yes
 -- status: last
 def flag (x : List UInt8) (c : UInt64) (b : Buf) : UInt64 := flagIn (len' x) c 0 b
@@ -67,10 +67,10 @@ def all : Nat → List UInt8 → UInt64 → UInt64 → UInt64 → UInt64 → UIn
     else put o (1 - a)
 def m (x : List UInt8) : List UInt8 :=
   let e : UInt64 := argsEnd x
-  let g := getAll (len' x) x 1 e 0x1ca5308000001e0 0x2000000000 0 bnew
+  let g := getAll (len' x) x 1 e 0x1ca5308000001e0 0x6000000000 0 bnew
   let p := g.ops
   let a := g.b
-  let many := flag x 101 a
+  let many : UInt64 := if flag x 101 a == 1 then 1 else flag x 102 a
   if p == 0 || many == 0 && p == e || flag x 69 a == 1 && flag x 70 a == 1 then put [] 2 else
   let k : UInt64 := if flag x 70 a == 1 then 2 else flag x 69 a
   let f := flag x 105 a

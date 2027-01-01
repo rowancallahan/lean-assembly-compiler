@@ -41,7 +41,7 @@ Each of them equals the real program in the fuzzing (`tsort` and `diff`: as righ
 | `false`, `true` | | full | |
 | `fold` | `-b -s -w` | full | |
 | `gettext`, `ngettext` | `[-eE] [-d DOMAIN]`, with or without a domain; `gettext -s [-n]` | full | always as if there were no catalogue: the text itself, or one of the two by the number |
-| `grep` | `PATTERN [FILE ..]`, `-e PATTERN ..`, `-E -F -G -c -l -q -i -n -s -v -x -w -h -H` | full: exactly the lines with a piece that the pattern fits | patterns: see below. No `-f`, `-o`, `-r`; `-h` wins over `-H`, `-q` over `-l` over `-c`; a missing file: status 2 and no output at all; at most 255 arguments |
+| `grep` | `PATTERN [FILE ..]`, `-e PATTERN ..`, `-E -F -G -c -l -q -i -n -s -v -x -w -h -H`, `-f FILE` | full: exactly the lines with a piece that the pattern fits | patterns: see below. No `-o`, `-r`; `-f`: the launcher turns the file into `-e`; `-h` wins over `-H`, `-q` over `-l` over `-c`; a missing file: status 2 and no output at all; at most 255 arguments |
 | `head` | `-n -c`, `FILE ..` | full | both at once: status 1 |
 | `iconv` | `-f LATIN1 -t UTF-8` | full | only this pair of names |
 | `join` | `-t -a -v -1 -2 -o -e` | full (files sorted by their join field) | `-e` only with `-o`, as the standard says |
@@ -52,7 +52,7 @@ Each of them equals the real program in the fuzzing (`tsort` and `diff`: as righ
 | `patch` | `-o - FILE`, the patch on stdin; `-n -u -s` | full, and it undoes `diff`: patch (a, diff a b) = b | see below |
 | `pathchk` | `-p -P` | full | without `-p` it would need the file system: status 1 |
 | `printf` | POSIX `printf` without floats: `%[n$]` flags, width, precision, `%s %b %c %d %i %u %o %x %X`, C constants | full, stdout and stderr | one message for every fault; width and precision at most 1000000; `\c` after an error still gives status 1 |
-| `sed` | `SCRIPT [FILE ..]`, `-e SCRIPT ..`, `-n -E -r`; `{ }`, `d p q = h H g G x P l`, `a\`, `i\` and `c\` with their text, `#` comments, `#n` and `s/PATTERN/NEW/` with `g`, `p`, a number, `&`, `\1` to `\9`; in front `N`, `$`, `/PATTERN/`, two of them with a comma, `!` | full, from the text of the script to the output bytes | see below |
+| `sed` | `SCRIPT [FILE ..]`, `-e SCRIPT ..`, `-f FILE ..` (the launcher turns the file into `-e`), `-n -E -r`; `{ }`, `d p q = h H g G x P l`, `a\`, `i\` and `c\` with their text, `#` comments, `#n` and `s/PATTERN/NEW/` with `g`, `p`, a number, `&`, `\1` to `\9`; in front `N`, `$`, `/PATTERN/`, two of them with a comma, `!` | full, from the text of the script to the output bytes | see below |
 | `sort` | `-r -u -b -d -f -i -n -m -c -C -t -k` | full, stdout and stderr: ordered, and the same lines | no `-o`; `-n` knows no thousands separator (C locale); up to about 110,000 lines, then a clean stop with status 3 |
 | `strings` | `-a -n -t` | full | the place is written without the padding of the GNU one |
 | `tail` | `-n -c`, also `+N`, `-r`, `-f` | full | `-f` only on a pipe, where it does nothing (the launcher refuses the rest: nothing here waits); the GNU one has no `-r` |

@@ -2,7 +2,7 @@
 -- lib: Text Args AllOpts Print Say Lit Class Files Pat First Groups Read
 -- stdin: no
 -- args: count
--- files: after e nErse:
+-- files: after e nErsf:e:
 -- status: last
 def flag (x : List UInt8) (c : UInt64) (b : Buf) : UInt64 := flagIn (len' x) c 0 b
 -- the script, read into a table and the patterns

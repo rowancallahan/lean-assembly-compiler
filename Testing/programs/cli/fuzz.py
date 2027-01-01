@@ -797,6 +797,15 @@ def files(d, fs):
     n = [os.path.join(d, str(k)) for k in range(len(fs))]
     for p, b in zip(n, fs): open(p, "wb").write(b)
     return n
+def from_file(gen):  # grep, sed: now and then the pattern or script comes from a file (-f), which is the first file operand
+    def g():
+        a, fs, i = gen()
+        if MODEL[0] is not None or R.random() >= .2 or not a or "-e" in a or "--" in a or a[-1][:1] == "-": return a, fs, i
+        text = a[-1].encode() + b"\n" * (R.random() < .6) if R.random() < .9 else R.choice([b"", b"\n"] if not any(w[:1] == "-" and "c" in w for w in a) else [b"\n"])  # -c with an empty file: we write 0 (the text), GNU nothing
+        if text in (b"", b"\n") and any(w[:1] == "-" and "c" in w for w in a): return a, fs, i  # we write the count 0 (the text), GNU nothing
+        return a[:-1] + ["-f"], [text] + fs, i
+    return g
+for t in ("grep", "sed"): T[t] = (from_file(T[t][0]), *T[t][1:])
 def real(t, a, names, fs, i):
     f = T[t][1]
     if callable(f) and f.__code__.co_argcount - len(f.__defaults__ or ()) == 3: return f(a, fs, i)

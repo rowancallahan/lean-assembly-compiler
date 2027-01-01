@@ -11,11 +11,13 @@
    0 with nothing written gets a line on stderr. 2 (or the above): this file cannot start the code, 3: the code stopped (memory, capacity).
    cc -O2 -DTABLE_FILE='"x.inc"' cli_x86.c -o tool */
 #define _GNU_SOURCE
+#include <assert.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <signal.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
 #include <sys/wait.h>
@@ -52,12 +54,35 @@ static const struct take { const char *name, *opts; int how, most; } takes[] = {
     {"asa", "", 1, 255}, {"cut", "b:c:d:f:s", 1, 255}, {"expand", "t:", 0, 255}, {"fold", "bsw:", 2, 255}, {"iconv", "f:t:csl", 0, 255},
     {"nl", "pb:h:f:d:l:n:w:s:v:i:", 1, 255}, {"od", "A:t:j:N:bcdosxv", 0, 255}, {"sort", "rubdfinmcCk:t:", 1, 255}, {"strings", "an:t:", 1, 255}, {"tail", "n:c:rf", 0, 1}, {"tsort", "w", 0, 1},
     {"unexpand", "at:", 0, 255}, {"uniq", "cdu", 0, 1}, {"uudecode", "o:", 0, 1}, {"uuencode", "m", 0, 1}};
+// `-f FILE` of grep and sed: the option becomes `-e` and the text of the file, without its last newline. An empty pattern
+// file of grep stays `-f ""`: no pattern. getopt is past the cluster, so its letter can be changed. 1: it is `-e` now
+static int from_file(char **argv) {
+    char *v = optarg, *cluster = optarg == argv[optind - 1] ? argv[optind - 2] : argv[optind - 1];
+    int attached = cluster == argv[optind - 1];
+    FILE *f = strcmp(v, "-") ? fopen(v, "rb") : stdin;
+    static unsigned char text[IN + 2]; static long used = 0; unsigned char *t = text + used;
+    long z = f ? (long)fread(t, 1, IN - used, f) : 0;
+    if (!f || ferror(f)) say(v, strerror(errno)), exit(failed());
+    if (used + z >= IN) exit(die(v, "input over 1 MiB"));
+    if (memchr(t, 0, z)) exit(die(v, "a NUL byte in a script or pattern"));
+    int empty = z == 0 && !strcmp(tool, "grep");
+    if (z && t[z - 1] == '\n') z--;
+    t[z] = 0, used += z + 1;
+    long front = attached ? v - cluster : (long)strlen(cluster);
+    char *o = malloc(front + z + 1); assert(o);
+    memcpy(o, cluster, front), o[front] = 0;
+    char *letter = strchr(o + 1, 'f'); assert(letter);
+    if (!empty) *letter = 'e';
+    if (attached) strcat(o, empty ? "" : (char *)t), argv[optind - 1] = o;
+    else argv[optind - 2] = o, argv[optind - 1] = (char *)t;
+    return !empty;
+}
 // how many of the last arguments are files; -1 for a wrong option: the program sees it too
 static int after(int argc, char **argv, const char *rest, char *seen) {
     const char *list = strchr(rest, ' ') + 1; char order[80] = "+"; int c, skip = rest[0] != '=';   // `=`: every operand is a file
     if (strlen(list) > 70) return -1;
     strcat(order, list), opterr = 0, optind = 1;
-    while ((c = getopt(argc, argv, order)) != -1) { if (c == '?') return -1; seen[c & 127] = 1; if (memchr(rest, c, list - 1 - rest)) skip = 0; }
+    while ((c = getopt(argc, argv, order)) != -1) { if (c == '?') return -1; if (c == 'f' && one_of(tool, " grep sed ") && from_file(argv)) c = 'e'; seen[c & 127] = 1; if (memchr(rest, c, list - 1 - rest)) skip = 0; }
     return argc - optind - skip;
 }
 int main(int argc, char **argv) {

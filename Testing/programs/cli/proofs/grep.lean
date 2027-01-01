@@ -1,5 +1,5 @@
 -- uses: Read Text AllOpts Print Say Files
-/-! 45 is `-`, 58 is `:`. The options: 69 `E`, 70 `F`, 71 `G`, 72 `H`, 99 `c`, 101 `e`, 104 `h`, 105 `i`, 108 `l`, 110 `n`, 113 `q`, 115 `s`, 118 `v`, 119 `w`, 120 `x` -/
+/-! 45 is `-`, 58 is `:`. The options: 69 `E`, 70 `F`, 71 `G`, 72 `H`, 99 `c`, 101 `e`, 102 `f` (the launcher turns a pattern file into -e; what is left is an empty file: no pattern), 104 `h`, 105 `i`, 108 `l`, 110 `n`, 113 `q`, 115 `s`, 118 `v`, 119 `w`, 120 `x` -/
 /-- one of several patterns -/
 def anyOf (k : Kind) (fold : Bool) (texts : List (List UInt8)) : Option Pat := texts.foldlM (fun p l => (patternOf k fold l).map (.alt p)) .nothing
 /-- -x: the match is the whole line; -w: no part of a word stands on either side of it -/
@@ -19,10 +19,10 @@ def report (l : List (UInt8 × List UInt8)) (named : Bool) (name : List UInt8) (
 /-- the texts of the patterns and the names of the files; `-` if there is none -/
 def asked (l : List (UInt8 × List UInt8)) (ops : List (List UInt8)) : Option (List (List UInt8) × List (List UInt8)) :=
   let names := fun (n : List (List UInt8)) => if n = [] then [[45]] else n
-  if has 101 l then some ((l.filter (·.1 = 101)).map (·.2), names ops) else match ops with
+  if has 101 l || has 102 l then some ((l.filter (·.1 = 101)).map (·.2), names ops) else match ops with
     | p :: ops => some ([p], names ops)
     | [] => none
-def grepOptions (args : List (List UInt8)) := options [69, 70, 71, 72, 99, 104, 105, 108, 110, 113, 115, 118, 119, 120] [101] [] args
+def grepOptions (args : List (List UInt8)) := options [69, 70, 71, 72, 99, 104, 105, 108, 110, 113, 115, 118, 119, 120] [101, 102] [] args
 /-- Status 2: a wrong option or pattern, or none, or one that takes too much room; 0: a line was found; 1: none -/
 def spec (args files : List (List UInt8)) (_inp : List UInt8) : UInt8 × List UInt8 :=
   match grepOptions args with
@@ -392,15 +392,15 @@ theorem finish {x p M} {pre b : Buf} (l : List (UInt8 × List UInt8)) (o : Optio
         exact rest_eq (has 118 l) (has 110 l) _ (by cases has 113 l <;> cases has 108 l <;> cases has 99 l <;> decide) fs _ c1 rfl rfl (by omega) hnames hf.symm hfiles
 /-- **`grep` prints exactly what `spec` says, and its last byte is the exit status.** For all arguments (without a 0 byte, at most 255) and all files; there are as many files as the launcher gives -/
 theorem grep_correct (args fs : List (List UInt8)) (hf : fs.length = filesFor args) (h : Fine args fs []) : m (block args fs []) = (spec args fs []).2 ++ [(spec args fs []).1] := by
-  have ha := all_eq (f := 0x1ca5308000001e0) (w := 0x2000000000) (F := [69, 70, 71, 72, 99, 104, 105, 108, 110, 113, 115, 118, 119, 120]) (W := [101]) h (masked _ _ (by decide)) (masked _ _ (by decide))
+  have ha := all_eq (f := 0x1ca5308000001e0) (w := 0x6000000000) (F := [69, 70, 71, 72, 99, 104, 105, 108, 110, 113, 115, 118, 119, 120]) (W := [101, 102]) h (masked _ _ (by decide)) (masked _ _ (by decide))
   obtain ⟨hw, hfiles, _⟩ := block_at h
   rw [List.append_nil] at hfiles
   have hx := h.size
   generalize block args fs [] = x at *
   have hwl := hw.le
   simp only [m, spec, filesFor, grepOptions] at hf ⊢
-  generalize getAll (len' x) x 1 (argsEnd x) 0x1ca5308000001e0 0x2000000000 0 bnew = g at ha ⊢
-  match ho : options [69, 70, 71, 72, 99, 104, 105, 108, 110, 113, 115, 118, 119, 120] [101] [] args with
+  generalize getAll (len' x) x 1 (argsEnd x) 0x1ca5308000001e0 0x6000000000 0 bnew = g at ha ⊢
+  match ho : options [69, 70, 71, 72, 99, 104, 105, 108, 110, 113, 115, 118, 119, 120] [101, 102] [] args with
   | none => rw [ho] at ha; have ha : g.ops = 0 := ha; rw [if_pos (by simp [ha])]; rfl
   | some (l, ops) =>
     rw [ho] at ha hf
@@ -411,11 +411,13 @@ theorem grep_correct (args fs : List (List UInt8)) (hf : fs.length = filesFor ar
     have htl := listed_len l t h5
     have ht : t.length < 2 ^ 60 := by unfold len' at hlx; omega
     have fl := opt_flag h5 ht hlx
-    have f1 := fl 101; have f2 := fl 70; have f3 := fl 69; have f4 := fl 105; have f5 := fl 120; have f6 := fl 119; have f7 := fl 118; have f8 := fl 104; have f9 := fl 72; have f10 := fl 113; have f11 := fl 108; have f12 := fl 99; have f13 := fl 110
+    have f1 := fl 101; have f2 := fl 70; have f3 := fl 69; have f4 := fl 105; have f5 := fl 120; have f6 := fl 119; have f7 := fl 118; have f8 := fl 104; have f9 := fl 72; have f10 := fl 113; have f11 := fl 108; have f12 := fl 99; have f13 := fl 110; have f14 := fl 102
     simp only [show UInt8.toUInt64 101 = 101 from rfl, show UInt8.toUInt64 70 = 70 from rfl, show UInt8.toUInt64 69 = 69 from rfl, show UInt8.toUInt64 105 = 105 from rfl, show UInt8.toUInt64 120 = 120 from rfl, show UInt8.toUInt64 119 = 119 from rfl,
       show UInt8.toUInt64 118 = 118 from rfl, show UInt8.toUInt64 104 = 104 from rfl, show UInt8.toUInt64 72 = 72 from rfl, show UInt8.toUInt64 113 = 113 from rfl, show UInt8.toUInt64 108 = 108 from rfl, show UInt8.toUInt64 99 = 99 from rfl,
-      show UInt8.toUInt64 110 = 110 from rfl] at f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 f11 f12 f13
-    simp only [h4, f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f11, f12, f13] at *
+      show UInt8.toUInt64 110 = 110 from rfl, show UInt8.toUInt64 102 = 102 from rfl] at f1 f2 f14 f3 f4 f5 f6 f7 f8 f9 f10 f11 f12 f13
+    simp only [h4, f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f11, f12, f13, f14] at *
+    have em : (if (oneIf (has 101 l) == 1) = true then (1 : UInt64) else oneIf (has 102 l)) = oneIf (has 101 l || has 102 l) := by cases has 101 l <;> cases has 102 l <;> rfl
+    simp only [em] at *
     have both : (oneIf (has 69 l) == 1 && oneIf (has 70 l) == 1) = (has 69 l && has 70 l) := by cases has 69 l <;> cases has 70 l <;> rfl
     by_cases ef : (has 69 l && has 70 l) = true
     · rw [if_pos (by rw [both, ef, Bool.or_true])]; simp [ef, put]
@@ -430,7 +432,7 @@ theorem grep_correct (args fs : List (List UInt8)) (hf : fs.length = filesFor ar
     have p0 : (g.ops == 0) = false := beq_eq_false_iff_ne.2 h1
     have pe : (g.ops == argsEnd x) = decide (ops = []) := by rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq, ops_end h2]
     rw [s1]
-    cases q : has 101 l
+    cases q : (has 101 l || has 102 l)
     · -- the first operand is the pattern
       cases ops with
       | nil => rw [if_pos (by rw [pe, p0]; rfl)]; simp [asked, q, put]
