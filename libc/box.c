@@ -1,0 +1,24 @@
+/* SPDX-License-Identifier: GPL-2.0-only
+   The table's host functions with the sandbox's requests (guest/guest.h). From SONNET-LINUX-ADAPTER's host_box.c. Untrusted. */
+#include "guest.h"
+#include "table.h"
+void lb_box_init(void) {
+  struct table_setup s = { .map = OUTPUT, .map_len = 16 << 20, .tty = 1, .nread = (long)RIGHTS->reads, .nwrite = (long)RIGHTS->writes };
+  for (uint64_t i = 0; i < RIGHTS->reads; i++) s.read[i] = (struct table_space){ RIGHTS->read[i].first, RIGHTS->read[i].count };
+  for (uint64_t i = 0; i < RIGHTS->writes; i++) s.write[i] = (struct table_space){ RIGHTS->write[i].first, RIGHTS->write[i].count };
+  if (s.nread) { s.disk_first = s.read[0].first; s.disk_count = s.read[0].count; }
+  lb_table_init(&s);
+}
+long lb_host_write(int fd, const void *p, long n) {     /* the sandbox has one output; 4096 bytes at most in a request */
+  (void)fd; for (long done = 0; done < n;) { long k = n - done < 4096 ? n - done : 4096; long r = print_part((const char *)p + done, k); if (r) return done ? done : r; done += k; }
+  return n;
+}
+_Noreturn void lb_host_exit(int status) { finish(status); }
+long lb_host_read_block(unsigned long long block, void *to) { return read_block(block, to); }
+long lb_host_write_block(unsigned long long block, const void *from) { return write_block(block, from); }
+long lb_host_flush(void) { return flush(); }
+long lb_host_set_fs(unsigned long base) { (void)base; return -38; }
+long lb_host_random(void *to, long n) {
+  for (long i = 0; i < n; i++) { unsigned long long r; unsigned char ok; __asm__ volatile("rdrand %0; setc %1" : "=r"(r), "=qm"(ok) : : "cc"); if (!ok) return -11; ((unsigned char *)to)[i] = (unsigned char)r; }
+  return n;
+}

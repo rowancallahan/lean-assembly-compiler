@@ -1,14 +1,30 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-2.0-only
-# leanbox-cc PROGRAM FILE.c.. [OPTIONS..]: an ordinary C program, with musl, as a raw file for the sandbox. MUSL: the patched and built tree; GUEST: the folder guest/
+# leanbox-cc: used like cc, with musl; what it links is a raw file for the sandbox. -c, -E, -S go straight to gcc. MUSL: the patched and built tree
 set -euo pipefail
-H=$(cd "$(dirname "$0")" && pwd) P=$(realpath -m "$1") N=$(basename "$1" | tr A-Z a-z); shift; T=$(mktemp -d); trap 'rm -r "$T"' EXIT
-F=(-O2 -std=gnu11 -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -fcf-protection=none -ffunction-sections -fdata-sections); M=$MUSL
-I=(-nostdinc -isystem "$M/arch/x86_64" -isystem "$M/arch/generic" -isystem "$M/obj/include" -isystem "$M/include"); R=(-ffreestanding -fno-tree-loop-distribute-patterns -I"$GUEST" -DNAME="\"$N\"")
-gcc "${F[@]}" "${R[@]}" -c "$H/table.c" -o "$T/table.o"; gcc "${F[@]}" "${R[@]}" -c "$H/start.c" -o "$T/start.o"
-gcc "${F[@]}" "${R[@]}" -c "$H/say.c" -o "$T/say.o"
-C=() O=(); for a; do case $a in *.c) C+=("$a");; *) O+=("$a");; esac; done; n=0; L=()
-for c in "${C[@]}"; do n=$((n+1)); gcc "${F[@]}" "${I[@]}" "${O[@]}" -c "$c" -o "$T/c$n.o"; L+=("$T/c$n.o"); done
-ld --no-relax -static -no-pie -nostdlib --gc-sections -z noexecstack -T "$H/libc.ld" "$T/start.o" "$T/table.o" "$T/say.o" "${L[@]}" "$M/lib/libc.a" "$(gcc -print-libgcc-file-name)" -o "$T/elf"
-if objdump -d "$T/elf" | grep -qw syscall; then echo "a syscall instruction is left" >&2; exit 1; fi
-objcopy -O binary "$T/elf" "$P"; echo "$N: $(stat -c %s "$P") bytes"
+H=$(cd "$(dirname "$(readlink -f "$0")")" && pwd); M=${MUSL:?MUSL: the built musl tree, see libc/README.md}; GUEST=${GUEST:-$H/../guest}
+F=(-O2 -fPIE -fno-stack-protector -fno-asynchronous-unwind-tables -fcf-protection=none -ffunction-sections -fdata-sections -D__thread= -D_Thread_local=)      # one thread: a thread variable is a variable
+I=(-nostdinc -isystem "$M/arch/x86_64" -isystem "$M/arch/generic" -isystem "$M/obj/include" -isystem "$M/include" -isystem "$(gcc -print-file-name=include)")
+out=a.out only= in=() O=()
+while [ $# -gt 0 ]; do case $1 in
+  -o) out=$2; shift;;
+  -o*) out=${1#-o};;
+  -c|-E|-S) only=$1;;
+  -I|-D|-U|-include|-isystem|-MF|-MT|-x) O+=("$1" "$2"); shift;;
+  -lm|-lc|-lpthread|-lrt|-ldl|-static|-pie|-no-pie|-rdynamic|-s) ;;
+  -l*|-L*|-shared) echo "leanbox-cc: $1: only the C library is there" >&2; exit 1;;
+  *.c|*.o|*.a) in+=("$1");;
+  *) O+=("$1");;
+esac; shift; done
+if [ -n "$only" ]; then
+  [ "$out" = a.out ] && exec gcc "${F[@]}" "${I[@]}" "${O[@]}" "$only" "${in[@]}"
+  exec gcc "${F[@]}" "${I[@]}" "${O[@]}" "$only" "${in[@]}" -o "$out"
+fi
+[ ${#in[@]} -gt 0 ] || exec gcc "${O[@]}"      # --version and the like
+T=$(mktemp -d); trap 'rm -r "$T"' EXIT; name=$(basename "$out" | tr A-Z a-z)
+R=(-ffreestanding -fno-builtin -fno-tree-loop-distribute-patterns -mgeneral-regs-only -I"$GUEST" -I"$H" -DNAME="\"$name\"")
+for s in table box start; do gcc "${F[@]}" "${R[@]}" -c "$H/$s.c" -o "$T/$s.o"; done
+n=0 L=(); for a in "${in[@]}"; do case $a in *.c) n=$((n+1)); gcc "${F[@]}" "${I[@]}" "${O[@]}" -c "$a" -o "$T/c$n.o"; L+=("$T/c$n.o");; *) L+=("$a");; esac; done
+ld --no-relax -static -no-pie -nostdlib --gc-sections -z noexecstack -T "$H/libc.ld" "$T/start.o" "$T/table.o" "$T/box.o" "${L[@]}" "$M/lib/libc.a" "$(gcc -print-libgcc-file-name)" -o "$T/elf"
+if objdump -d "$T/elf" | grep -qP '\tsyscall\b'; then echo "leanbox-cc: a syscall instruction is left" >&2; exit 1; fi
+objcopy -O binary "$T/elf" "$out"; echo "$name: $(stat -c %s "$out") bytes" >&2

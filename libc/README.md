@@ -1,12 +1,31 @@
+<!-- SPDX-License-Identifier: GPL-2.0-only -->
 # Ordinary C programs, with a C library, in the sandbox
-A first trial, 2027-01-01. **Nothing here is proved or trusted:** the library and the table lie in the box with the program; a mistake here breaks the program, not the system.
+**Nothing here is proved or trusted:** the library and the table lie in the box with the program; a mistake here breaks the program, not the system.
 
-    libc/build.sh DIR                       # musl 1.2.4 with musl.patch; echo, cat and wc of sbase, unchanged; hello.c
-    libc/test.py OUT DIR                    # after sandbox/build.sh OUT ../nano: the same programs on Linux give the right answers; 10 s
-    MUSL=DIR/musl GUEST=guest libc/leanbox-cc PROG prog.c      # any other program
+## From nothing to the screen
+Needs what the top README names (`../nano`, Lean, QEMU, OVMF, mtools, mingw), and `dosfstools git curl tclsh`. From the top folder:
 
-* `musl.patch`, the whole change in musl: a request is a call of `lb_answer` instead of the instruction `syscall`; the thread pointer is a variable, since ring 3 cannot set FS; one file less.
-* `table.c`, the answers to Linux's requests out of LeanBox's six: 20 numbers, files read only. Names: `/r0` is the text in the first space of `r:`, up to the first byte 0, and also standard input; `/block/N` is block N.
-* `start.c`, `libc.ld`: from the first instruction to musl's start.
+    sandbox/build.sh /tmp/out ../nano                # the system, /tmp/out/sandbox.efi
+    libc/build.sh /tmp/c                             # musl and the test programs; 2 minutes
+    export MUSL=/tmp/c/src/musl
+    make -C libc/example CC=$PWD/libc/leanbox-cc     # libc/example/COUNT
+    libc/image.py /tmp/d.img /tmp/out libc/example/COUNT -- libc/example/main.c
+    cp /usr/share/OVMF/OVMF_VARS_4M.fd /tmp/vars.fd
+    qemu-system-x86_64 -machine q35 -cpu max -m 2G -net none -display none -serial stdio -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd -drive if=pflash,format=raw,file=/tmp/vars.fd -drive format=raw,file=/tmp/d.img
 
-**Missing:** real file names, writing files, thread variables of a program's own (`_Thread_local`), threads, processes, time, more than 1 MiB of program or 16 MiB from `malloc`.
+At `$ ` type `r:2 count main.c`: `main.c: 8 lines`.
+
+* `leanbox-cc` is used like `cc` (`-c`, `-o`, `-I`, `-D`, `.o`, `.a`). A folder of C files: `libc/leanbox-cc -o NAME dir/*.c`. NAME: at most 8 letters. The only library is musl.
+* Names: files of partition 2 (`r:2`), read only, names of the form 8.3. `/r0`: the text in the first space of `r:`, up to a byte 0; standard input is this if the space is no FAT32 volume. `/wN`: write a text into the Nth space of `w:`. `/block/N`: one block.
+* A request that the table does not know prints its number and gets "no such call".
+
+## What runs (`libc/test.py OUT DIR`, 20 s: the same sources on Linux give the right answers)
+| | |
+|---|---|
+| works, sources unchanged | sbase: basename cat cksum cmp comm cut dirname echo expand expr false fold grep head join md5sum nl od paste printf rev sed seq sha1sum sha256sum sort strings tail tee tr true tsort unexpand uniq uuencode wc; cJSON 1.7.18 `test.c`; sqlite 3.45.1 shell, in memory, 777 KB |
+| works with one option | Lua 5.4.6, `-Dluai_makeseed(L)=0`; it still asks for the time twice at its start and says so |
+| built, not tried | `_Thread_local` of a program's own (`leanbox-cc` makes it an ordinary variable: there is one thread) |
+| does not work | listing a directory (`ls`, `find`); long file names; writing files into the volume; time; threads, processes, signals; typing into a running program; quotes, `<` and `\|` on the command line; more than 1 MiB of program, 16 MiB from `malloc`, 200 typed letters, 10 seconds |
+
+## Files
+`musl.patch` (MIT, as musl): a request is a call of `lb_answer` instead of `syscall`; the thread pointer is a variable. `table.c`, `table.h`: the answers to Linux's calls, shared with the adapter for unchanged programs (`keep_round1_linuxmap`), which supplies its own `lb_host_*`; `box.c`: those for the sandbox; `start.c`, `libc.ld`: from the first instruction to musl's start.

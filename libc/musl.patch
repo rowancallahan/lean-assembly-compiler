@@ -1,3 +1,6 @@
+SPDX-License-Identifier: MIT
+A change to musl 1.2.4 (copyright 2005-2020 Rich Felker, et al.). This patch is under the MIT licence of musl, not under the licence of this branch.
+
 --- a/arch/x86_64/syscall_arch.h	2023-05-02 03:39:41.000000000 +0000
 +++ b/arch/x86_64/syscall_arch.h	2027-01-01 04:21:53.626902297 +0000
 @@ -1,70 +1,14 @@

@@ -1,21 +1,113 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""test.py OUT PROGRAMS SBASE: ordinary C programs with musl in the sandbox in QEMU. The right answer comes from the same sources on Linux (PROGRAMS/linux/NAME). After each command the whole disk is compared. The screen of the sandbox shows a byte that is not ASCII as \\xNN, on purpose."""
-import os, subprocess, sys, tempfile
-G = os.environ["GUEST"]; O, B = map(os.path.abspath, sys.argv[1:3]); sys.path.insert(0, G + "/../sandbox"); import disk
+"""test.py OUT DIR: ordinary C programs with musl in the sandbox in QEMU, after sandbox/build.sh OUT NANO and libc/build.sh DIR. The right answer comes from the same sources on Linux (DIR/linux). After each command the whole disk is compared with what it must be.
+Then two planted mistakes in the table, which the comparison must notice. Only disk images. UNPROVEN test glue. The screen shows a byte that is not ASCII as \\xNN, on purpose."""
+import os, shutil, subprocess, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor
+H = os.path.dirname(os.path.abspath(__file__)); O, D = map(os.path.abspath, sys.argv[1:3]); sys.path.insert(0, H + "/../sandbox"); import disk
 from machine import Machine
-TEXT = "".join(f"line {i}: the quick brown fox\n" for i in range(60)).encode() + "the last line, ü, has no end".encode(); R = disk.P[1]
-with tempfile.TemporaryDirectory() as t:
-    img = t + "/d"; disk.make(img, O + "/sandbox.efi", {n: open(f"{B}/{n}", "rb").read() for n in ("HELLO", "ECHO", "CAT", "WC")})
-    with open(img, "r+b") as f: f.seek(R[0] * 512); f.write(TEXT + b"\0")
-    want = open(img, "rb").read(); open(t + "/r0", "wb").write(TEXT); m = Machine(img); m.until("\n$ ", 120)
-    def linux(*a, inp=b""): p = subprocess.run([f"{B}/linux/{a[0]}", *a[1:]], input=inp, capture_output=True, cwd=t); return "".join(chr(b) if b < 128 else f"\\x{b:02x}" for b in p.stdout + p.stderr) + (f"status {p.returncode}\n" if p.returncode else "")
-    def do(line, right):
-        got = m.do(line, 240); same = got.rstrip("\n") == right.rstrip("\n"); print("ok  " if same else "BAD ", line, "|", repr(got[-130:]), "" if same else "\n     wanted " + repr(right[-130:]), flush=True)
-        assert open(img, "rb").read() == want, "the disk has changed"; return same
+V, T, W = disk.P[1], disk.P[2], disk.P[3]      # partition 2: a FAT32 volume with files; 3: a text, as /r0 and standard input; 4: 8 blocks to write into
+text = lambda l: "".join(x + "\n" for x in l).encode()
+FILES = {"a.txt": text(["pear 3", "apple 1", "plum 2", "apple 1", "fig 10", "kiwi 7"]), "b.txt": text(["apple 1", "banana 4", "fig 10", "plum 2"]),
+    "s.txt": text(["apple", "banana", "cherry", "fig"]), "u.txt": text(["banana", "date", "fig"]), "nums": text(str(i * 7919 % 1000) for i in range(200)),
+    "long.txt": text(f"line {i}: the quick brown fox jumps over the lazy dog" for i in range(300)), "pairs": text(["a b", "b c", "a c", "d a"]), "tabs": b"a\tb\tc\n1\t2\t3\n", "wide": b"one two three four five six seven eight nine ten eleven twelve\n",
+    "t.lua": b"""local t = {} for i = 1, 20 do t[#t+1] = (i * 37) % 23 end table.sort(t) print(table.concat(t, ' '))
+print(math.pi, math.sqrt(2), 10 // 3, 10 / 4, 2^10, string.format('%.5f %05d %x', 1/3, 42, 255))
+local function fib(n) if n < 2 then return n end return fib(n-1) + fib(n-2) end print(fib(22))
+local s = {} for w in string.gmatch('to be or not to be', '%a+') do s[w] = (s[w] or 0) + 1 end print(s.to, s.be, s['or'], s['not'])
+for l in io.lines('a.txt') do io.write(l:upper(), ';') end print()
+local f = io.open('long.txt') print(f:seek('end')) f:seek('set', 100) print(f:read(20)) f:close()
+local c = coroutine.wrap(function(a) while true do a = coroutine.yield(a * 2) end end) print(c(1), c(2), c(3))
+print(pcall(error, 'x')) print(select('#', table.unpack({1,2,3}))) print(io.open('nothing'))
+""",
+    "t.sql": b"""create table t(a integer primary key, b text, c real);
+with recursive n(i) as (select 1 union all select i+1 from n where i < 500) insert into t select i, 'name' || (i % 7), i / 3.0 from n;
+create index ib on t(b);
+select b, count(*), round(sum(c), 3), max(a) from t group by b order by 2 desc, 1;
+select a, b, c from t where b = 'name3' order by a desc limit 5;
+begin; delete from t where a % 2 = 0; rollback; select count(*) from t;
+select json_object('x', 1, 'y', json_array(2, 3)), upper('abc'), 1.5e10, -7 / 2, -7 % 3;
+"""}
+STDIN = "".join(f"line {i}: the quick brown fox\n" for i in range(60)).encode() + "the last line, ü, has no end".encode()
+# (NAME, words.., or a file's name) : the same on both sides. Each word without blanks: the sandbox's line knows no quotes
+ON_FILES = """HELLO a bc|ECHO hello from linux source|ECHO -n x|CAT a.txt|CAT a.txt b.txt|WC a.txt|WC -l -w nums long.txt|GREP apple a.txt|GREP -n -v a a.txt b.txt|GREP zebra a.txt|HEAD -n 3 long.txt|TAIL -n 2 long.txt|TAIL -c 70 long.txt
+SORT a.txt|SORT -u a.txt|SORT -n nums|UNIQ -c s.txt|CUT -d : -f 1 a.txt|CUT -c 1-4 a.txt|SED -n 2,3p a.txt|SED s/apple/APPLE/g a.txt|SEQ 1 3 20|EXPR 6 * 7|EXPR 1 = 2|PRINTF %05d|%s\\n 42 x|CKSUM long.txt|SHA256 long.txt a.txt|SHA1SUM long.txt|MD5SUM long.txt
+NL a.txt|FOLD -w 20 wide|PASTE a.txt b.txt|COMM s.txt u.txt|JOIN b.txt b.txt|TSORT pairs|OD -c tabs|OD -A d -t x1 -j 600 -N 40 long.txt|REV a.txt|CMP a.txt b.txt|CMP a.txt a.txt|EXPAND tabs|UNEXPAND -a wide|BASENAME /x/y.c .c|DIRNAME /x/y.c|STRINGS tabs|UUENCODE a.txt a.txt|TRUE|FALSE|EDGE long.txt
+CAT nothing|GREP x nothing|LUA t.lua|CJSON|SQLITE -init t.sql :memory: .quit""".replace("\n", "|").replace("%05d|%s", "%05d:%s").split("|")
+# the same with standard input: the text of partition 3
+ON_STDIN = "CAT|WC|WC -w -m|TR a-z A-Z|TR -d aeiou|GREP quick|SORT -r|HEAD -n 2|TAIL -n 1|SHA256|OD -c|REV|UNIQ|SED 3q|CAT /r0|HEAD -n 1 /r0".split("|")
+def shown(b): return "".join("\\\\" if c == 92 else chr(c) if c == 10 or 32 <= c < 127 else f"\\x{c:02x}" for c in b)
+def linux(d, dir, words, inp=b""):
+    p = subprocess.run([f"{D}/linux/{words[0]}", *words[1:]], input=inp, capture_output=True, cwd=dir, env={"LC_ALL": "C"}, executable=f"{D}/linux/{words[0]}")
+    return p.stdout, p.stderr, p.returncode
+def right(dir, words, inp):      # what the screen must show; argv[0] is the program's name in the box
+    p = subprocess.run([words[0].lower(), *words[1:]], executable=f"{D}/linux/{words[0]}", input=inp, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=dir, env={"LC_ALL": "C"})
+    return shown(p.stdout) + (f"status {p.returncode}\n" if p.returncode else "")
+def lines(s): return sorted(s.rstrip("\n").split("\n"))      # only where standard output and error come in another order through a pipe
+class Box:
+    def __init__(self, t, name, progs):
+        self.img = f"{t}/{name}"; disk.make(self.img, O + "/sandbox.efi", {n: open(f"{D}/box/{n}", "rb").read() for n in progs}); disk.volume(self.img, 2, H + "/../files/workspace.py", FILES)
+        with open(self.img, "r+b") as f: f.seek(T[0] * 512); f.write(STDIN + b"\0")
+        self.want = bytearray(open(self.img, "rb").read()); self.m = Machine(self.img); self.m.until("\n$ ", 120); self.bad = 0
+    def do(self, line, want, same=lambda a, b: a.rstrip("\n") == b.rstrip("\n")):
+        got = self.m.do(line, 240); ok = same(got, want); self.bad += not ok
+        print("ok  " if ok else "BAD ", line, "|", repr(got[-100:]), "" if ok else "\n     got    " + repr(got[:600]) + "\n     wanted " + repr(want[:600]), flush=True)
+        assert open(self.img, "rb").read() == self.want, (line, "the disk is not what it must be")
+        return ok
+def named(c): return c.split(" ")[0]
+def on_files(t, dir, k, n):
+    mine = ON_FILES[k::n]; b = Box(t, f"f{k}", {named(c) for c in mine})
     try:
-        r = [do("hello a bc", linux("hello", "a", "bc")), do("echo hello from linux source", linux("echo", "hello", "from", "linux", "source")), do("echo -n x", linux("echo", "-n", "x")), do("r:2 cat /r0", linux("cat", "r0")), do("r:2 cat", linux("cat", inp=TEXT)),
-             do("r:2 wc /r0", linux("wc", "r0").replace(" r0", " /r0")), do("r:2 wc -l", linux("wc", "-l", inp=TEXT)), do("r:2 wc -w -m", linux("wc", "-w", "-m", inp=TEXT)),
-             do(f"r:2 cat /block/{disk.P[2][0]}", f"cat: open /block/{disk.P[2][0]}: Permission denied\nstatus 1\n"), do("cat /block/0", "cat: open /block/0: Permission denied\nstatus 1\n"), do("r:2 cat /etc/passwd", "cat: open /etc/passwd: No such file or directory\nstatus 1\n")]
+        for c in mine:
+            w = c.replace("%05d:%s", "%05d|%s").split(" "); want = right(dir, w, b"")
+            if w[0] == "LUA": want = "table: unknown call 228\ntable: unknown call 96\n" + want      # Lua asks for the time, and there is none: it must be seen
+            b.do("r:2 " + " ".join(w), want, (lambda a, b: lines(a) == lines(b)) if w[0] == "EDGE" else (lambda a, b: a.rstrip("\n") == b.rstrip("\n")))
+    finally: b.m.stop()
+    return b.bad, len(mine)
+def on_stdin(t, dir):
+    b = Box(t, "in", {named(c) for c in ON_STDIN})
+    try:
+        open(dir + "/r0", "wb").write(STDIN)
+        for c in ON_STDIN: w = c.split(" "); b.do("r:3 " + c, right(dir, [x.replace("/r0", "r0") for x in w], STDIN).replace("==> r0", "==> /r0"))
+    finally: b.m.stop()
+    return b.bad, len(ON_STDIN)
+def on_rights(t, dir):      # what no right is given for, what is not there, and writing
+    b = Box(t, "w", ["CAT", "TEE", "EDGE"]); n = 0
+    def do(line, want): nonlocal n; n += 1; b.do(line, want)
+    try:
+        do(f"r:2 cat /block/{T[0]}", f"cat: open /block/{T[0]}: Permission denied\nstatus 1\n"); do("cat /block/0", "cat: open /block/0: Permission denied\nstatus 1\n"); do("cat a.txt", "cat: open a.txt: Permission denied\nstatus 1\n")
+        do("r:3 cat /etc/passwd", "cat: open /etc/passwd: No such file or directory\nstatus 1\n")
+        out = STDIN + b"\0"; out = out.ljust(-(-len(out) // 512) * 512, b"\0"); assert len(out) <= W[1] * 512
+        b.want[W[0] * 512:W[0] * 512 + len(out)] = out; do("r:3 w:4 tee /w0", shown(STDIN))
+        do("r:3 w:4 cat /w0", "cat: open /w0: No such file or directory\nstatus 1\n")
+        do(f"r:3 tee /block/{W[0]}", shown(b"tee: open /block/%d: Permission denied\n" % W[0] + STDIN) + "status 1\n")
+    finally: b.m.stop()
+    return b.bad, n
+def folder(t, dir):      # a folder with a Makefile, CC=leanbox-cc; the disk is made by image.py
+    env = {**os.environ, "MUSL": D + "/src/musl", "GUEST": H + "/../guest"}; shutil.copytree(H + "/example", t + "/box_make"); shutil.copytree(H + "/example", t + "/linux_make")
+    subprocess.run(["make", "-s", f"CC={H}/leanbox-cc"], cwd=t + "/box_make", env=env, check=True, capture_output=True); subprocess.run(["make", "-s", "CC=gcc"], cwd=t + "/linux_make", check=True)
+    subprocess.run([H + "/image.py", t + "/make.img", O, t + "/box_make/COUNT", "--", dir + "/long.txt"], check=True, capture_output=True); m = Machine(t + "/make.img"); bad = 0
+    try:
+        m.until("\n$ ", 120)
+        for a in ("long.txt", "nothing"):
+            want = subprocess.run(["count", a], executable=t + "/linux_make/COUNT", stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=dir); want = shown(want.stdout) + (f"status {want.returncode}\n" if want.returncode else "")
+            got = m.do("r:2 count " + a, 240); ok = got.rstrip("\n") == want.rstrip("\n"); bad += not ok; print("ok  " if ok else "BAD ", "make CC=leanbox-cc:", a, "|", repr(got))
     finally: m.stop()
-print(sum(r), "of", len(r)); sys.exit(not all(r))
+    return bad, 2
+def planted(t, dir):      # a table with one wrong answer: the comparison must see it
+    seen = 0
+    for name, old, new in (("read", "data_block + here % 512, k)", "data_block + (here + 1) % 512, k)"), ("lseek", "c == 2 ? o->n.size + b", "c == 2 ? o->n.size + b + 1")):
+        p = f"{t}/{name}"; shutil.copytree(H, p + "/libc"); s = open(p + "/libc/table.c").read(); assert s.count(old) == 1, old; open(p + "/libc/table.c", "w").write(s.replace(old, new))
+        prog = "CAT" if name == "read" else "EDGE"; src = [f"{D}/src/sbase/cat.c", f"{D}/src/libutil.a", f"-I{D}/src/sbase"] if prog == "CAT" else [H + "/edge.c"]
+        os.mkdir(p + "/box"); subprocess.run([p + "/libc/leanbox-cc", "-o", f"{p}/box/{prog}", *src], check=True, env={**os.environ, "MUSL": D + "/src/musl", "GUEST": H + "/../guest"}, stderr=subprocess.DEVNULL)
+        img = p + "/d"; disk.make(img, O + "/sandbox.efi", {prog: open(f"{p}/box/{prog}", "rb").read()}); disk.volume(img, 2, H + "/../files/workspace.py", FILES); m = Machine(img)
+        try: m.until("\n$ ", 120); w = [prog, "a.txt" if prog == "CAT" else "long.txt"]; got = m.do("r:2 " + " ".join(w), 240); caught = lines(got) != lines(right(dir, w, b"")); print("ok  " if caught else "BAD ", "planted wrong answer in", name, "is noticed"); seen += caught
+        finally: m.stop()
+    return 2 - seen, 2
+with tempfile.TemporaryDirectory() as t:
+    dir = t + "/linux"; os.mkdir(dir)
+    for n, b in FILES.items(): open(f"{dir}/{n}", "wb").write(b); os.chmod(f"{dir}/{n}", 0o444)      # read only, as in the box
+    with ThreadPoolExecutor(os.cpu_count()) as pool:
+        jobs = [pool.submit(on_files, t, dir, k, 3) for k in range(3)] + [pool.submit(on_stdin, t, dir), pool.submit(on_rights, t, dir), pool.submit(planted, t, dir), pool.submit(folder, t, dir)]
+        bad, n = map(sum, zip(*(j.result() for j in jobs)))
+print(n - bad, "of", n); sys.exit(bad != 0)
