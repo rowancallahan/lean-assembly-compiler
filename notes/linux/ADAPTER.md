@@ -46,6 +46,10 @@ The lines are few; the proof work is the large part, and I have no number for it
 * **C library.** musl (MIT) issues Linux's calls, so the table serves it as it is; the change is where it makes them (`syscall_arch.h` and a few `.s` files) and the thread pointer. `nolibc` is smaller, headers only, and also issues Linux calls: same table, little of stdio. picolibc asks for a few POSIX functions, which would be written on the table. Recommended: musl (sizes and features from memory).
 * **wlroots**, configured without DRM and libinput, with the pixman renderer and an own backend (from memory). Its core, wayland-server, still asks for `epoll`, `timerfd`, unix sockets that pass descriptors and shared memory. **So the first step is pixman alone** (MIT, no system calls of its own): one program that draws into a buffer, and a request that shows a rectangle.
 
+## Two other ways
+* **An emulator in the box** (an x86-64 interpreter as a program; no kernel change): looked at and **dropped for speed** (your decision; nothing was built or timed).
+* **A hypervisor** (VT-x and EPT): `HYPERVISOR.md`. K1–K3 first for tools; the hypervisor for a whole Linux, later.
+
 ## Threads and Sway
 A long way off. Threads need `clone`, `futex` and a scheduler, in the kernel or in the adapter; "one process runs at a time" goes, and theorems must speak of every order. After them: Wayland with clients, wlroots with our backend (pixman, our framebuffer and keyboard), `foot`, then Sway. Thunar needs GTK 3 and D-Bus; Ghostty needs OpenGL in software, which makes code at run time. Table: `DETAILS.md` 6.
 

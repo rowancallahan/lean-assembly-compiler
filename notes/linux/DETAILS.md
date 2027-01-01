@@ -129,6 +129,7 @@ Linux itself has the shape of K1: `PR_SET_SYSCALL_USER_DISPATCH`, made for Wine 
 * **What it does not show:** anything about LeanBox: no page tables, no real blocks. `mprotect` is a pretence; `getrandom` on Linux gives fixed bytes; `mmap` gives nothing back; a bad pointer of the program crashes table and program together.
 
 ## 9. A third way: an emulator in the box (no kernel change; not built)
+**Dropped by the owner's decision, as too slow** (passed on by the coordinator; nothing was timed).
 An x86-64 interpreter as an untrusted program in the box: 0x400000, FS base, `syscall`, `cpuid` and `rdtsc` are then its own data, and `table.c` answers.
 * **Measured** (single-stepping `busybox echo hello`, `cat in`, `wc in` with `ptrace`, then `objdump`): about 400,000 instructions per run; together 9364 addresses and 137 mnemonics. This processor made glibc take AVX-512 paths; an interpreter that answers `cpuid` for a plain x86-64 should not see them (not checked).
 * **An interpreter of our own** for that set: my guess is 800–1200 lines of C. Time per command: not measured.
