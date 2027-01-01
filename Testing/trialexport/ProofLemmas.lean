@@ -8,7 +8,7 @@ gives code that finishes with `f input` in the output block (premises as in `nan
 def CodeComputes (src : List UInt8) (f : List UInt8 → List UInt8) : Prop :=
   ∀ (machine : Machine) (compile : SrcC → Option CompiledA), CompileCorrect machine compile →
     ∀ (compiled : CompiledA) (input : List UInt8) (startState : machine.State) (call : Call),
-      ((compile (SrcC.mk src) = some compiled) ∧ (NoCap src input) ∧
+      ((compile (SrcC.mk src) = some compiled) ∧ (NoCap src input) ∧ (UsesNat src = true → NoBig src input) ∧
         (StartCorrect machine startState call compiled.code input) ∧ (memoryNeeded compiled input ≤ call.workLength) ∧
         ((f input).length ≤ call.outputLength)) →
       ∃ finishState, Finishes machine startState call (f input) finishState
@@ -22,15 +22,15 @@ def CodeComputesLoaded (src : List UInt8) (f : List UInt8 → List UInt8) : Prop
   ∀ (machine : Machine) (executable writable : machine.State → Nat → Prop) (compile : SrcC → Option CompiledA),
     CompileCorrectLoaded machine executable writable compile →
     ∀ (compiled : CompiledA) (input : List UInt8) (startState : machine.State) (call : Call),
-      ((compile (SrcC.mk src) = some compiled) ∧ (NoCap src input) ∧
+      ((compile (SrcC.mk src) = some compiled) ∧ (NoCap src input) ∧ (UsesNat src = true → NoBig src input) ∧
         (StartCorrect machine startState call compiled.code input) ∧ (LoaderMaps executable writable startState call compiled.code) ∧
         (memoryNeeded compiled input ≤ call.workLength) ∧ ((f input).length ≤ call.outputLength)) →
       ∃ finishState, Finishes machine startState call (f input) finishState
 
 theorem codeComputesLoaded {src : List UInt8} {o : List (String × X × X)} {f : List UInt8 → List UInt8}
     (hev : ∀ input, Ev (progOf o) [.l input] mainX (.l (f input))) (he : emitXs src = .ok o) : CodeComputesLoaded src f :=
-  fun _ _ _ _ H _ input _ _ hr => entrySrc_loaded H he hr.1 (Nat.lt_of_le_of_lt hr.2.2.1.inputSmall (by decide)) hr.2.1 (hev input) hr.2.2.1
-    hr.2.2.2.1 hr.2.2.2.2.2 hr.2.2.2.2.1
+  fun _ _ _ _ H _ input _ _ hr => entrySrc_loaded H he hr.1 (Nat.lt_of_le_of_lt hr.2.2.2.1.inputSmall (by decide)) hr.2.1 (noBig_of hr.2.2.1) (hev input) hr.2.2.2.1
+    hr.2.2.2.2.1 hr.2.2.2.2.2.2 hr.2.2.2.2.2.1
 
 /-- `let (a, b) := t; f a b` without the `match` -/
 theorem prod_casesOn {α β : Type} {γ : Sort u} (t : α × β) (f : α → β → γ) : Prod.casesOn (motive := fun _ => γ) t f = f t.1 t.2 := rfl

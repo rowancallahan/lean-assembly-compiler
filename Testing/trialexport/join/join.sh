@@ -32,9 +32,10 @@ theorem m_on_$T (code : CompiledA) (input : List UInt8) (start : $M.State) (call
     (started : StartCorrect $M start call code.code input)$L
     (memory : memoryNeeded code input ≤ call.workLength)
     (capacity : NoCap nano.src input)
+    (numbers : UsesNat nano.src = true → NoBig nano.src input)
     (fits : (m input).length ≤ call.outputLength) :
     ∃ finish, Finishes $M start call (m input) finish :=
-  Trial.on_$T $C code input start call compiled started$LDA memory capacity fits
+  Trial.on_$T $C code input start call compiled started$LDA memory capacity numbers fits
 X
 [ $NAT = 0 ] || cat <<X
 
@@ -43,6 +44,7 @@ theorem m_on_${T}_or_stops (code : CompiledA) (input : List UInt8) (start : $M.S
     (compiled : $COMP (SrcC.mk nano.src) = some code)
     (started : StartCorrect $M start call code.code input)$L :
     ((call.workLength < memoryNeeded code input) ∧ (∃ finish, StopsWith $M oomFlag start call finish)) ∨
+    ((¬ NoBig nano.src input) ∧ (∃ finish, StopsWith $M bigStatus start call finish)) ∨
     ((¬ NoCap nano.src input) ∧ (∃ finish, StopsWith $M capStatus start call finish)) ∨
     (((m input).length ≤ call.workLength / 8) ∧
       (((m input).length ≤ call.outputLength) → (∃ finish, EndsWith $M start call (m input) finish))) :=

@@ -14,10 +14,11 @@ theorem on_x86 {src : List UInt8} {f : List UInt8 → List UInt8} (h : CodeCompu
     (loaded : LoaderMaps X86Executable X86Writable start call code.code)
     (memory : memoryNeeded code input ≤ call.workLength)
     (capacity : NoCap src input)
+    (numbers : UsesNat src = true → NoBig src input)
     (fits : (f input).length ≤ call.outputLength) :
     ∃ finish, Finishes x86K start call (f input) finish :=
   h x86K X86Executable X86Writable X86K.compileNanoX86 X86K.C_correct_release_x86K code input start call
-    ⟨compiled, capacity, started, loaded, memory, fits⟩
+    ⟨compiled, capacity, numbers, started, loaded, memory, fits⟩
 
 /-- **the right answer or a visible stop, on x86-64** (programs with `Nat` / `Int`) -/
 theorem on_x86_or_stops {src : List UInt8} {f : List UInt8 → List UInt8} (h : NatTrial.RightOrStops src f)
@@ -26,6 +27,7 @@ theorem on_x86_or_stops {src : List UInt8} {f : List UInt8 → List UInt8} (h : 
     (started : StartCorrect x86K start call code.code input)
     (loaded : LoaderMaps X86Executable X86Writable start call code.code) :
     ((call.workLength < memoryNeeded code input) ∧ (∃ finish, StopsWith x86K oomFlag start call finish)) ∨
+    ((¬ NoBig src input) ∧ (∃ finish, StopsWith x86K bigStatus start call finish)) ∨
     ((¬ NoCap src input) ∧ (∃ finish, StopsWith x86K capStatus start call finish)) ∨
     (((f input).length ≤ call.workLength / 8) ∧
       (((call.outputLength < (f input).length) ∧ (∃ finish, StopsWith x86K roomStatus start call finish)) ∨

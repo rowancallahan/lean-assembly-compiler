@@ -165,7 +165,7 @@ def check (nn : Name) (bytes : List UInt8) (table : Expr) (thm : Name → Expr �
       else found := s'; hs := some h1
     p := q; pE := qE; i := i + c
   let some hrF := hr | throwError "nano_prove: empty text"
-  let hl := mkAppN (mkConst ``lay_ok) #[src, NE, LE, pE, hN, hL, hrF, ← mkEqRefl tt]
+  let hl := mkAppN (mkConst ``lay_ok) #[src, NE, LE, nE (L.log2 + 1), pE, hN, hL, hrF, ← mkEqRefl tt, ← mkEqRefl tt, ← mkEqRefl tt]
   let r ← mkEqRefl tt
   let hx := if bal then mkAppN (mkConst ``lexN_plain) #[src, w0E, hx, hb] else
     mkAppN (mkConst ``lexN_nl) #[nE fs, LE, src, w0E, wE, sE, hx, hb, mkAppN (mkConst ``sites_ok) #[src, NE, LE, toExpr found, hN, hL, hs.get!], hL, HS, r]

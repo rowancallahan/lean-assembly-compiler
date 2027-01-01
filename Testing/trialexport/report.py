@@ -27,7 +27,7 @@ WHAT IS PROVED (checked by Lean's kernel; axioms: {', '.join(ax)})
 IN WORDS
   `{m}` is your Lean function, unchanged. `nano.src` is the content of {n}.nano, byte by byte.
   For a compiler proved correct in this repo: if it turns that text into code, then on every input the code ends with `{m} input` in the
-  output block, if it was started as `StartCorrect` says, has enough work memory, stays under nano's capacity (`NoCap`), and the result
+  output block, if it was started as `StartCorrect` says, has enough work memory, stays under nano's capacity (`NoCap`), computes no `Nat` of 2^64 or more (`NoBig`, asked only of a text with `+` or `*` on `Nat`s), and the result
   fits the output block. Nothing is said about running time.
   Compilers with such a proof (each in its own Lean package; this report does not build them):
     RISC-V   NanoMain.C_correctLO                                (Nano/Main/RvTop.lean)
@@ -36,7 +36,7 @@ IN WORDS
   if nat: print_(f'''
 THIS PROGRAM COMPUTES WITH `Nat` / `Int`, OR RECURSES IN A WAY NANO HAS NO LOOP FOR
   Each number is one 64-bit word. If a result does not fit, or a recursion takes 2^64 steps, the program stops with status -12 and no output: it fills a list until the work memory is full.
-  The second part of the theorem says: a correctly started run stops with -12 (too little work memory), or stops with -105 (`NoCap` fails), or ends
+  The second part of the theorem says: a correctly started run stops with -12 (too little work memory), or stops with -75 (`NoBig` fails), or stops with -105 (`NoCap` fails), or ends
   with exactly `{m} input` (if that fits the output block). So an output is never wrong.
   NOT PROVED: that it stops only when a number does not fit. A program that always stops would satisfy the theorem too.''')
   if not full: print_(f'''

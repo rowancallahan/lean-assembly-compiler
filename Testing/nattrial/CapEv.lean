@@ -23,6 +23,9 @@ inductive Ev (P : Prog) : List V → X → V → Prop
   | litN {env ls k i} : Ev P env (apps (.c "OfNat.ofNat" ls) [.c "Nat" [], .nat k, i]) (.n k)
   | bin {env n ls t1 t2 t3 i a b x y z} : binV n x y = some z → Ev P env a (.w x) → Ev P env b (.w y) →
       Ev P env (apps (.c n ls) [t1, t2, t3, i, a, b]) (.w z)
+  /-- on Nats: Lean's exact value, however large -/
+  | binN {env n ls t1 t2 t3 i a b x y z} : binNV n x y = some z → Ev P env a (.n x) → Ev P env b (.n y) →
+      Ev P env (apps (.c n ls) [t1, t2, t3, i, a, b]) (.n z)
   | iteT {env ls T c d t e r} : EvB P env c true → Ev P env t r → Ev P env (apps (.c "ite" ls) [T, c, d, t, e]) r
   | iteF {env ls T c d t e r} : EvB P env c false → Ev P env e r → Ev P env (apps (.c "ite" ls) [T, c, d, t, e]) r
   | mk {env ls A B a b x y} : Ev P env a x → Ev P env b y → Ev P env (apps (.c "Prod.mk" ls) [A, B, a, b]) (.p x y)
@@ -145,6 +148,75 @@ theorem bin_ok {P cx cxe res k Kont op a b} (ha : NodeOK P cx cxe res k Kont a) 
       refine ⟨.w z, .uw, rfl, ?_, .uw z⟩
       op_cases (show OpTab.OpOk op by simp only [OpTab.OpOk]; omega) <;>
         (simp [binop] at hz; subst hz; exact Ev.bin rfl hx hy)
+    · obtain ⟨x, y, z, -, -, -, he⟩ := key _ hws; cases he
+  · cases he
+
+/-- the meaning of an operator between Nats: Lean's value, where there is one -/
+theorem ev_nat {cx op a b env r} (hop : NatOp op) (h : ev cx (if op = 9 ∨ op = 10 then .pair [.bin op a b] else .prim (10 + op) [a, b]) env = .ok r) :
+    ∃ xs ys, ev cx a env = .ok (.inl xs) ∧ ev cx b env = .ok (.inl ys) ∧ ∀ x y : UInt64, xs = [.w x] → ys = [.w y] →
+      ∃ z : UInt64, r = .inl [.w z] ∧ binNV (binName op) x.toNat y.toNat = some z.toNat := by
+  rcases hop with rfl | rfl | rfl | rfl | rfl <;> simp only [Nat.reduceEqDiff, or_false, or_self, false_or, or_true, true_or, ite_true, ite_false, Nat.reduceAdd] at h
+  iterate 3
+    · obtain ⟨zs, us, h1, h2, rfl⟩ := ev_prim h
+      obtain ⟨xs, ws, h3, h4, rfl⟩ := evL_cons h1
+      obtain ⟨ys, ws', h5, h6, rfl⟩ := evL_cons h4
+      simp only [evL, Except.ok.injEq] at h6; subst h6
+      refine ⟨xs, ys, h3, h5, fun x y e1 e2 => ?_⟩
+      subst e1 e2
+      simp only [NanoMain.prim, List.append_nil, List.singleton_append] at h2
+      first
+        | (split at h2
+           · rename_i hl; cases h2
+             exact ⟨_, rfl, by
+               first
+               | (show some (x.toNat + y.toNat) = some (x + y).toNat; rw [UInt64.toNat_add, Nat.mod_eq_of_lt hl])
+               | (show some (x.toNat * y.toNat) = some (x * y).toNat; rw [UInt64.toNat_mul, Nat.mod_eq_of_lt hl])⟩
+           · cases h2)
+        | (cases h2
+           refine ⟨_, rfl, ?_⟩
+           show some (x.toNat - y.toNat) = some _
+           refine congrArg some ?_
+           split
+           · rename_i q; rw [UInt64.lt_iff_toNat_lt] at q; show _ = 0; omega
+           · rename_i q; rw [UInt64.lt_iff_toNat_lt] at q; rw [UInt64.toNat_sub_of_le _ _ (by rw [UInt64.le_iff_toNat_le]; omega)])
+  all_goals
+    obtain ⟨zs, h1, rfl⟩ := ev_pair h
+    obtain ⟨xs, ws, h3, h4, rfl⟩ := evL_cons h1
+    simp only [evL, Except.ok.injEq] at h4; subst h4
+    obtain ⟨x, y, z, h5, h6, h7, h8⟩ := ev_bin h3
+    cases h8
+    refine ⟨_, _, h5, h6, fun x' y' e1 e2 => ?_⟩
+    cases e1; cases e2
+    simp [binop] at h7; subst h7
+    first
+    | exact ⟨_, rfl, (by show some (x.toNat / y.toNat) = some (x / y).toNat; rw [UInt64.toNat_div])⟩
+    | exact ⟨_, rfl, (by show some (x.toNat % y.toNat) = some (x % y).toNat; rw [UInt64.toNat_mod])⟩
+
+theorem nat_ok {P cx cxe res k Kont op a b} (ha : NodeOK P cx cxe res k Kont a) (hb : NodeOK P cx cxe res k Kont b) :
+    NodeOK P cx cxe res k Kont (.nat op a b) := by
+  intro bs exp x sh env venv he hr hfu
+  unfold emit at he
+  rcases hea : emit cxe bs (some .nt) a with _ | ⟨xa, sa⟩ <;> rw [hea] at he <;> simp only [bind, Option.bind] at he
+  · cases he
+  rcases heb : emit cxe bs (some .nt) b with _ | ⟨xb, sb⟩ <;> rw [heb] at he <;> simp only at he
+  · cases he
+  split at he
+  · rename_i hc; simp only [Option.some.injEq, Prod.mk.injEq] at he; obtain ⟨rfl, rfl⟩ := he
+    obtain ⟨rfl, rfl, hop⟩ := hc
+    have key : ∀ r, ev cx (Na.erase (.nat op a b)) env = .ok r →
+        ∃ (x y : Nat) (z : UInt64), Ev P venv xa (.n x) ∧ Ev P venv xb (.n y) ∧ binNV (binName op) x y = some z.toNat ∧ r = .inl [.w z] := by
+      intro r hr'
+      obtain ⟨xs, ys, h1', h2', h3'⟩ := ev_nat hop hr'
+      obtain ⟨va, _, hsa, hva, hRa⟩ := (ha bs _ _ _ env venv hea hr hfu).1 _ h1'
+      obtain ⟨vb, _, hsb, hvb, hRb⟩ := (hb bs _ _ _ env venv heb hr hfu).1 _ h2'
+      cases hsa; cases hsb
+      rcases hRa with _ | _ | _ | ⟨rfl⟩; rcases hRb with _ | _ | _ | ⟨rfl⟩
+      obtain ⟨z, h4, h5⟩ := h3' _ _ rfl rfl
+      exact ⟨_, _, z, hva, hvb, h5, h4⟩
+    refine ⟨fun ws hws => ?_, fun st r hws _ => ?_⟩
+    · obtain ⟨x, y, z, hx, hy, hz, he⟩ := key _ hws; cases he
+      refine ⟨.n z.toNat, .nt, rfl, ?_, .nt rfl⟩
+      rcases hop with rfl | rfl | rfl | rfl | rfl <;> exact Ev.binN hz hx hy
     · obtain ⟨x, y, z, -, -, -, he⟩ := key _ hws; cases he
   · cases he
 
@@ -815,6 +887,7 @@ theorem node_ok {P cx cxe res k Kont} (H : Hyp P cx cxe res k Kont) : ∀ e, Nod
   | .const v => const_ok v
   | .loc s w => loc_ok s w
   | .bin _ a b => bin_ok (node_ok H a) (node_ok H b)
+  | .nat _ a b => nat_ok (node_ok H a) (node_ok H b)
   | .ite _ a b t e => ite_ok (node_ok H a) (node_ok H b) (node_ok H t) (node_ok H e)
   | .letE _ _ _ v b => let_ok (node_ok H v) (node_ok H b)
   | .pair [] => fun _ _ _ _ _ _ he => by unfold emit at he; cases he
@@ -831,6 +904,7 @@ theorem node_ok {P cx cxe res k Kont} (H : Hyp P cx cxe res k Kont) : ∀ e, Nod
   | .cont (.const v) => cont_ok H (node_ok H _) (fun _ h => by cases h)
   | .cont (.loc s w) => cont_ok H (node_ok H _) (fun _ h => by cases h)
   | .cont (.bin o a b) => cont_ok H (node_ok H _) (fun _ h => by cases h)
+  | .cont (.nat o a b) => cont_ok H (node_ok H _) (fun _ h => by cases h)
   | .cont (.ite c a b t e) => cont_ok H (node_ok H _) (fun _ h => by cases h)
   | .cont (.letE pr s w v b) => cont_ok H (node_ok H _) (fun _ h => by cases h)
   | .cont (.call i as) => cont_ok H (node_ok H _) (fun _ h => by cases h)
@@ -874,13 +948,13 @@ theorem annot_erase : ∀ (e : Nd) st b st', annot e st = some (b, st') → b.er
     rcases h2 : annot c s1 with _ | ⟨c', s2⟩ <;> rw [h2] at h <;> simp at h
     obtain ⟨rfl, -⟩ := h; simp [Na.erase, annot_erase v _ _ _ h1, annot_erase c _ _ _ h2]
   | .pair cs, st, b, st', h => by
-    rcases annot_pair_some h with ⟨cs', h1, rfl⟩ | ⟨a, a', rfl, h1, rfl⟩ | ⟨op, x, y, a', rfl, h1, rfl⟩ | ⟨as, as', rfl, h1, rfl⟩ | ⟨as, as', rfl, h1, rfl⟩ <;>
-      first | have h2 := annotL_erase _ _ _ _ h1 | have h2 := annot_erase _ _ _ _ h1
-    · simp [Na.erase, h2]
-    · simp [Na.erase, h2, ParSpec.hide]
-    · simp [Na.erase, h2]
-    · simpa [Na.erase, Na.eraseL, bltNd] using h2
-    · simpa [Na.erase, Na.eraseL, bltNd] using h2
+    rcases annot_pair_some h with ⟨cs', h1, rfl⟩ | ⟨a, a', rfl, h1, rfl⟩ | ⟨op, x, y, a', rfl, h1, rfl⟩ | ⟨as, as', rfl, h1, rfl⟩ | ⟨as, as', rfl, h1, rfl⟩ | ⟨op, a, c, a', s1, c', ho, rfl, h1, h2, rfl⟩
+    · have h2 := annotL_erase _ _ _ _ h1; simp [Na.erase, h2]
+    · have h2 := annot_erase _ _ _ _ h1; simp [Na.erase, h2, ParSpec.hide]
+    · have h2 := annot_erase _ _ _ _ h1; simp [Na.erase, h2]
+    · have h2 := annotL_erase _ _ _ _ h1; simpa [Na.erase, Na.eraseL, bltNd] using h2
+    · have h2 := annotL_erase _ _ _ _ h1; simpa [Na.erase, Na.eraseL, bltNd] using h2
+    · simp only [Na.erase, annot_erase a _ _ _ h1, annot_erase c _ _ _ h2, ho, ite_true]
   | .call i as, st, b, st', h => by
     simp only [annot, bind, Option.bind] at h
     rcases h1 : annotL as st with _ | ⟨as', s1⟩ <;> rw [h1] at h <;> simp at h
@@ -890,15 +964,10 @@ theorem annot_erase : ∀ (e : Nd) st b st', annot e st = some (b, st') → b.er
     · obtain ⟨rfl, rfl⟩ := hp
       rcases st with ⟨ls, _ | ⟨n, ns⟩⟩ <;> simp [annot] at h
       obtain ⟨rfl, -⟩ := h; rfl
-    · have : annot (.prim p as) st = (do let (as', st) ← annotL as st; pure (.prim p as', st)) := by
-        rcases as with _ | ⟨a, as⟩
-        · have hp5 : p ≠ 5 := fun e => hp ⟨e, rfl⟩
-          rcases st with ⟨ls, _ | ⟨n, ns⟩⟩ <;> simp [annot, hp5]
-        · simp only [annot]
-      rw [this] at h
-      simp only [bind, Option.bind] at h
-      rcases h1 : annotL as st with _ | ⟨as', s1⟩ <;> rw [h1] at h <;> simp at h
-      obtain ⟨rfl, -⟩ := h; simp [Na.erase, annotL_erase as _ _ _ h1]
+    · rcases annot_prim_some hp h with ⟨as', h1, rfl⟩ | ⟨op, a, c, a', s1, c', ho, rfl, rfl, h1, h2, rfl⟩
+      · simp [Na.erase, annotL_erase as _ _ _ h1]
+      · have h9 : ¬ (op = 9 ∨ op = 10) := by omega
+        simp only [Na.erase, annot_erase a _ _ _ h1, annot_erase c _ _ _ h2, h9, ite_false]
   | .loop z s, st, b, st', h => by
     simp only [annot, bind, Option.bind] at h
     rcases h1 : annot z st with _ | ⟨z', s1⟩ <;> rw [h1] at h <;> simp only at h

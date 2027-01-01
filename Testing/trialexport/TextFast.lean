@@ -281,10 +281,38 @@ theorem run_add (N L : Nat) : ∀ (a b : Nat) (p : Nat × St), run N L (a + b) p
 theorem run_step {N L a b c : Nat} {p q r : Nat × St} (h : run N L a p = q) (h' : run N L b q = r) (hc : a + b = c) : run N L c p = r := by
   subst hc; rw [run_add, h, h']
 
+/-- a line feed follows every carriage return at the `2^d` places from `i` on; by halves, so that the kernel does not go deep -/
+def crB (N : Nat) : Nat → Nat → Bool
+  | 0, i => !(Nat.beq (byt N i) 13) || Nat.beq (byt N (i + 1)) 10
+  | d + 1, i => crB N d i && crB N d (i + 2 ^ d)
+theorem crB_at {N : Nat} : ∀ {d i j : Nat}, crB N d i = true → i ≤ j → j < i + 2 ^ d → crB N 0 j = true
+  | 0, i, j, h, h1, h2 => by obtain rfl : i = j := by simp only [Nat.pow_zero] at h2; omega
+                             exact h
+  | d + 1, i, j, h, h1, h2 => by
+    simp only [crB, Bool.and_eq_true] at h
+    rw [Nat.pow_succ] at h2
+    by_cases q : j < i + 2 ^ d
+    · exact crB_at h.1 h1 q
+    · exact crB_at h.2 (by omega) (by omega)
+theorem crLf_of : ∀ {x : List UInt8}, (∀ j, j < x.length → (byte x j ≠ 13) ∨ (byte x (j + 1) = 10)) → crLf x = true
+  | [], _ => rfl
+  | c :: r, h => by
+    simp only [crLf, Bool.and_eq_true]
+    refine ⟨?_, crLf_of fun j hj => by have := h (j + 1) (by simpa using hj); simpa [byte] using this⟩
+    have h0 := h 0 (by simp)
+    cases r with
+    | nil => simpa [byte, ← UInt8.toNat_inj] using h0
+    | cons b r => simpa [byte, ← UInt8.toNat_inj] using h0
+
 /-- **the layout check from its last state** -/
-theorem lay_ok {x : List UInt8} {N L : Nat} {p : Nat × St} (hN : num x = N) (hL : x.length = L) (h : run N L L s0 = p)
-    (hp : fin L p = true) : layOk x = true := by
-  subst hN hL; unfold layOk; rw [go_run]; exact h ▸ hp
+theorem lay_ok {x : List UInt8} {N L d : Nat} {p : Nat × St} (hN : num x = N) (hL : x.length = L) (h : run N L L s0 = p)
+    (hp : fin L p = true) (hc : crB N d 0 = true) (hd : Nat.ble L (2 ^ d) = true) : layOk x = true := by
+  subst hN hL; unfold layOk
+  rw [crLf_of fun j hj => by
+    have := crB_at hc (Nat.zero_le j) (by have := Nat.le_of_ble_eq_true hd; omega)
+    simp only [crB, byt_num, Bool.or_eq_true, Bool.not_eq_true', Nat.beq_eq] at this
+    exact this.imp (Nat.ne_of_beq_eq_false ·) id]
+  simp only [Bool.true_and]; unfold scanOk; rw [go_run]; exact h ▸ hp
 
 /-! ## the lexer in chunks -/
 open ParSpec (lexAcc lexAll)
