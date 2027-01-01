@@ -23,14 +23,16 @@ P={
 "toList from element 1":(B,"[9], T, [6], M 110, [6], [44], a, [7], [7], a, num1 0,","[9], T, [6], M 110, [6], [44], a, [7], [7], a, num1 1,"),
 "a field size is a method":(B,"if own.contains n then post own f (p ++ [[55], n]) r","if false then post own f (p ++ [[55], n]) r"),
 }
-def lake(d,src):
+def lake(d,src,own=False):
+    """False: the rules do not build, because one of their own examples (`#guard`) is wrong now"""
     shutil.copy(H+"/../../../lean-toolchain",d); open(d+"/lakefile.toml","w").write(f'name = "chk"\nmoreLeanArgs = ["--tstack=400000"]\n[[lean_lib]]\nname = "Src"\nsrcDir = "{src}"\nroots = ["Nano.Parser.NumSpec"]\nglobs = ["Nano.+", "Spec.+"]\n[[lean_exe]]\nname = "check"\nsrcDir = "{NR}"\nroot = "check"\n')
-    b=subprocess.run(["lake","build","check"],cwd=d,capture_output=True,text=True); assert b.returncode==0,b.stdout[-2500:]
+    b=subprocess.run(["lake","build","check"],cwd=d,capture_output=True,text=True); assert b.returncode==0 or own and 'did not evaluate to `true`' in b.stdout,b.stdout[-2500:]; return b.returncode==0
 def one(n):
     f,a,b=P[n]; assert a!=b,n; d=f"{W}/{re.sub('[^a-z0-9]','_',n.lower())}"; shutil.rmtree(d,ignore_errors=True); os.makedirs(d)
     for x in ("Nano","Spec"): shutil.copytree(f"{SRC}/{x}",f"{d}/{x}",ignore=lambda p,l:[i for i in l if i in ("Cert","SrcLink")])
     s=open(f"{d}/{f}").read(); assert s.count(a)==1,f"the planted mistake no longer fits the rule: {n}"; open(f"{d}/{f}","w").write(s.replace(a,b))
-    shutil.copytree(W+"/base/.lake",d+"/.lake"); lake(d,d)
+    shutil.copytree(W+"/base/.lake",d+"/.lake")
+    if not lake(d,d,True): shutil.rmtree(d+"/.lake"); return n,-1
     k=0; g=0
     for a in (["hand.py"],["fuzz.py","240","7"]):
         o=subprocess.run([sys.executable,H+"/"+a[0],d+"/.lake/build/bin/check",d+"/c",*a[1:]],capture_output=True,text=True); assert "arrays:" in o.stdout,o.stderr[-1500:]
@@ -39,5 +41,5 @@ def one(n):
 if __name__=="__main__":
     os.makedirs(W+"/base",exist_ok=True); lake(W+"/base",SRC); bad=0
     with ThreadPoolExecutor(3) as e:
-        for n,k in e.map(one,sys.argv[3:] or list(P)): print(f"planted {n:34} wrong programs {k:3}","" if k else "NOT FOUND",flush=True); bad+=not k
+        for n,k in e.map(one,sys.argv[3:] or list(P)): print(f"planted {n:34} wrong programs {k:3}" if k>=0 else f"planted {n:34} an example in the rules fails","" if k else "NOT FOUND",flush=True); bad+=not k
     print("arrays: every planted mistake is found" if not bad else f"arrays: {bad} planted mistakes are not found"); sys.exit(1 if bad else 0)
