@@ -20,3 +20,8 @@ roots = ["Nano", "Spec"]
 globs = ["Nano.Base.Enum", "Spec.Riscv", "Nano.Base.Riscv.Steps.SailEval",
   "Nano.Base.Riscv.Steps.Regs", "Nano.Base.Riscv.Steps.Step", "Nano.Base.Riscv.Steps.GenRegs",
   "Nano.Base.Riscv.Steps.MemStep", "Nano.Base.Riscv.Direct.MemModel"]
+
+# the shared part of the box: no processor in it
+[[lean_lib]]
+name = "Box"
+globs = ["Box.+"]
