@@ -15,7 +15,7 @@ EFER.SCE = 0 (`ring.S` line 64), so `syscall` is #UD, vector 6 (memory: SDM vol.
 **The byte patch, `0F 05` → `CD 80`.** Wrong because:
 * the pair also stands in constants and inside other instructions. `python3 -I try/count.py` (pairs in executable segments / `syscall` instructions by objdump): musl 39/39, glibc 113/109, lua 155/148, sqlite 191/184, Go 43/39, Rust 134/131, busybox 317/302, doppio 6/6;
 * finding instruction borders needs a disassembly that can be wrong for data in code and for jumps into the middle;
-* `CD 80` is LeanBox's own request gate (point 2 of `ADAPTER.md`), so the kernel needs a flag per process anyway; and a program that uses Linux's 32-bit `int 0x80` (other numbers) would look the same. None of the programs above has one (same script).
+* `CD 80` is LeanBox's own request gate (point 3 of `ADAPTER.md`), so the kernel needs a flag per process anyway; and a program that uses Linux's 32-bit `int 0x80` (other numbers) would look the same. None of the programs above has one (same script).
 
 Rewriting to `call *%rax` with code at address 0 (zpoline, USENIX ATC 2023; memory) needs page 0 mapped. Not wanted.
 
@@ -66,10 +66,10 @@ Right: **r** = read blocks, **w** = write blocks, **-** = none. "const" = trivia
 | sched_getaffinity | Go R | const | one processor | - | |
 | clone, wait4, pipe2, dup2 | P | processes | | | ENOSYS |
 | clone, futex, epoll*, eventfd2 | Go | threads | | | ENOSYS |
-| dup | glibc `perror` | const | for 0, 1, 2 | - | |
+| dup, dup2 | glibc `perror` | const | the same open file | - | EBADF |
 
 So: single-threaded C programs and Rust are in reach; Go and pipes in a shell are not without threads or processes.
-An unknown call must be seen: `try/adapter.c` stops with `adapter: unknown call N` (tested in `try/test.sh`). Calls it does not have: Rust stops at `poll`, Go at `sched_getaffinity`, lua at `time`, sqlite at `getcwd`, `ls` at `time`.
+An unknown call must be seen: `try/table.c` prints `table: unknown call N` and answers ENOSYS (tested in `try/test.sh`). Not in the table: `poll`, `sched_getaffinity`, `time`, `getcwd`, `uname`, `getdents64`; so Rust, Go, lua, sqlite and `ls` are not served yet.
 
 ## 4. How a Linux program starts
 `readelf -lW`:
@@ -121,7 +121,9 @@ Licence checked by reading the file: gVisor, Unikraft, OSv (web), musl (`/usr/sh
 Linux itself has the shape of K1: `PR_SET_SYSCALL_USER_DISPATCH`, made for Wine (memory).
 **As a reference:** `anthropics/rattle`, `x86-model/x86-user/lean/X86User/` (Apache-2.0: read and compare, copy nothing). `Linux/Kernel.lean` line 39 answers an unknown number with ENOSYS; `Abi/Sysno.lean` has the numbers; `x86-run` runs binaries on it (not run here).
 
-## 8. The experiment
-`try/adapter.c` + `try/test.sh` (`apt-get install busybox-static musl-tools`). The program is loaded into the adapter's process; a seccomp filter turns each `syscall` below 4 GiB into SIGSYS; the answers come from the table and from files in memory. `strace` of a run shows the program's calls only as SIGSYS; what reaches Linux after the filter is the adapter's `write`, `arch_prctl`, `exit_group` and the return from the signal.
-Result: 22 runs equal (output, messages, status), the planted tests pass (unknown call, file not given, writing). `doppio`: `verdict 1` as on Linux; it asks for 21 GB of address space twice, so it does not fit in 44 MiB as it is.
-**What it does not show:** anything about LeanBox: no FAT32, no blocks, no page tables; `mprotect` is a pretence; `getrandom` gives fixed bytes; `mmap` never gives memory back; bad pointers of the program crash the adapter.
+## 8. The table and the experiment
+* `try/table.h`, `try/table.c`: `long answer(long number, long a, long b, long c, long d, long e, long f)`, no C library (`nm -u` shows only the `host_` functions). Files: a list in memory, then a FAT32 volume in blocks (short names, read only). `try/host_box.c`: the host functions with LeanBox's requests; compiles, **not run there**.
+* `try/adapter.c`: the loader for plain Linux. A seccomp filter turns each `syscall` below 4 GiB into SIGSYS, and the table answers. `strace` shows the program's calls only as SIGSYS; what reaches Linux after the filter is `write`, `arch_prctl`, `exit_group` and the return from the signal.
+* `try/test.sh` (`apt-get install busybox-static musl-tools mtools dosfstools`): 75 runs of busybox `echo cat wc sort grep` and of a musl and a glibc cat give the same output, messages and status as on Linux; planted: an unknown call, a file that is not there, writing, no disk, a right that does not cover the volume (EACCES, image unchanged).
+* `doppio` behind the same table (by hand, `adapter -f in DOPPIO in`): `verdict 1`, status 1, as on Linux. It asks for 21 GB of address space twice, so not in 44 MiB.
+* **What it does not show:** anything about LeanBox: no page tables, no real blocks. `mprotect` is a pretence; `getrandom` on Linux gives fixed bytes; `mmap` gives nothing back; a bad pointer of the program crashes table and program together.
