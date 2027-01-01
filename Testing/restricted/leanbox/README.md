@@ -28,3 +28,21 @@ How a run ends is the exit status of QEMU: the code of the program, 100 + the ca
 stopped (107: it stored outside its window), 99 if the code of the system gave up.
 
 The number of ranges (one to read, one to write) is fixed when the system is built.
+
+## Proved: `Restricted.Kernel.safety` (`../Restricted/KernelSafe.lean`)
+For the linked system, whatever the program in the window does, in every reachable state:
+no block outside its write rights is changed; the kernel never reaches `panic`; in Machine mode
+there is a next step. A start exists.
+
+Assumed:
+* `NanoDoes`: what nano's compiled `decide` does, and that it can always step.
+* The three drivers keep their contracts (`Step` in `../Restricted/Kernel.lean`). They are not
+  proved, and neither is the block device.
+* The four classes about the model's unknown external functions (`../README.md`).
+* `Boot`: also the bits of mstatus that nothing can write are as after a reset.
+* The QEMU machine is the Sail model. One hart. Nothing is said about time or about what leaks.
+
+Not proved: that it does what the abstract box does (`Alike`), and that any program gets service.
+
+`../planted_safety.sh` plants two one-register mistakes in the kernel; the proof then fails to
+build. That shows the proof reads those instructions, not that the claim is false for them.
