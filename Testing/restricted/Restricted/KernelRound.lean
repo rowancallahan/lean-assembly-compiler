@@ -213,11 +213,11 @@ structure AtDown (s s' : St) : Prop where
     r ≠ .mcause → r ≠ .mtval → s'.regs.get? r = s.regs.get? r
 
 /-- the first instruction of a round: the counter goes up -/
-theorem adv_run {v blocks u d0} {P : Mc → Prop} {x : Mc} {t : St} {b : Bool} (own : Own x.s)
+theorem adv_run {v blocks} {u : Setup} {d0 : Disk} {G : Mc → Prop} {x : Mc} {t : St} {b : Bool} (own : Own x.s)
     (here : x.s.regs.get? .PC = some image.run) (st : try_step 0 false x.s = .ok b t)
     (disk : ∀ n, ¬ may u.write n → x.disk n = d0 n)
-    (k : Until image v blocks (Good image v blocks u d0) P { x with s := t, round := x.round + 1 }) :
-    Until image v blocks (Good image v blocks u d0) P x := by
+    (k : G { x with s := t, round := x.round + 1 }) :
+    (∃ y, Step image v blocks x y) ∧ ∀ y, Step image v blocks x y → G y := by
   have at_ : atM x.s image.run := by
     obtain ⟨m, h⟩ := own.mach; exact ⟨here, h.priv⟩
   have no : ∀ d, image.run ≠ d → ¬ atM x.s d := fun d n h =>
@@ -225,9 +225,8 @@ theorem adv_run {v blocks u d0} {P : Mc → Prop} {x : Mc} {t : St} {b : Bool} (
   have nd : ∀ d ∈ [image.blkInit, image.blkIo, image.putn], ¬ atM x.s d := fun d hd => by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hd
     rcases hd with rfl | rfl | rfl <;> exact no _ (by decide +kernel)
-  refine .step x ⟨disk, no _ (by decide +kernel), fun _ => ⟨_, Step.cpu x t ⟨0, false, b, st⟩ nd
-    (x.round + 1) (fun _ => rfl) (fun h => absurd at_ h)⟩, not_back here (by decide +kernel)⟩
-    (priv_of_own own) fun y h => ?_
+  refine ⟨⟨_, Step.cpu x t ⟨0, false, b, st⟩ nd (x.round + 1) (fun _ => rfl)
+    (fun h => absurd at_ h)⟩, fun y h => ?_⟩
   obtain ⟨round, e, counts, _⟩ := only_next own st nd h
   rw [counts at_] at e
   subst e
@@ -235,10 +234,9 @@ theorem adv_run {v blocks u d0} {P : Mc → Prop} {x : Mc} {t : St} {b : Bool} (
 
 set_option maxHeartbeats 2000000 in
 /-- from the top of the loop into box.S: fifteen instructions, four of them in `predown` -/
-theorem to_down {v blocks u d0} {P : Mc → Prop} {c : Mc} (t : Top u d0 c)
-    (next_ : ∀ s', AtDown c.s s' → Until image v blocks (Good image v blocks u d0) P
-      { c with s := s', round := c.round + 1 }) :
-    Until image v blocks (Good image v blocks u d0) P c := by
+theorem to_down_gen {v blocks u d0} {G : Mc → Prop} (hG : Closed v blocks u d0 G) {c : Mc}
+    (t : Top u d0 c) (next_ : ∀ s', AtDown c.s s' → G { c with s := s', round := c.round + 1 }) :
+    (∃ y, Step image v blocks c y) ∧ ∀ y, Step image v blocks c y → G y := by
   have a0 : After c.s c.s (ip 16) (xval c.s.regs) c.s.mem :=
     ⟨t.here.1, fun _ => rfl, rfl, fun _ _ _ _ _ _ _ => rfl, t.own⟩
   have h0 : c.s.regs.get? .PC = some (ip 16) := a0.pc
@@ -261,7 +259,7 @@ theorem to_down {v blocks u d0} {P : Mc → Prop} {c : Mc} (t : Top u d0 c)
         rw [e, next_x, a1.x 8, t.s0]; decide +kernel
       have := exec_addi h 0#12 8#5 10#5
       rw [w] at this; exact this)
-  refine adv a1.own h1 st2 (by decide +kernel) (k1) ?_
+  refine adv hG a1.own h1 st2 (by decide +kernel) (k1) ?_
   have h2 : s2.regs.get? .PC = some (ip 18) := a2.pc.trans (by rw [pc_plus 17 (by decide)])
   have l2 : Loaded s2 := fun p hp => by rw [a2.mem]; exact l1 p hp
   have k2 : ∀ b, ¬ may u.write b → c.disk b = d0 b := k1
@@ -275,7 +273,7 @@ theorem to_down {v blocks u d0} {P : Mc → Prop} {c : Mc} (t : Top u d0 c)
         decide +kernel
       have := exec_addiw h 513#12 0#5 11#5
       rw [w] at this; exact this)
-  refine adv a2.own h2 st3 (by decide +kernel) (k2) ?_
+  refine adv hG a2.own h2 st3 (by decide +kernel) (k2) ?_
   have h3 : s3.regs.get? .PC = some (ip 19) := a3.pc.trans (by rw [pc_plus 18 (by decide)])
   have l3 : Loaded s3 := fun p hp => by rw [a3.mem]; exact l2 p hp
   have k3 : ∀ b, ¬ may u.write b → c.disk b = d0 b := k2
@@ -289,7 +287,7 @@ theorem to_down {v blocks u d0} {P : Mc → Prop} {c : Mc} (t : Top u d0 c)
         rw [e, next_x, x3]; decide +kernel
       have := exec_slli h 22#6 11#5 11#5
       rw [w] at this; exact this)
-  refine adv a3.own h3 st4 (by decide +kernel) (k3) ?_
+  refine adv hG a3.own h3 st4 (by decide +kernel) (k3) ?_
   have h4 : s4.regs.get? .PC = some (ip 20) := a4.pc.trans (by rw [pc_plus 19 (by decide)])
   have l4 : Loaded s4 := fun p hp => by rw [a4.mem]; exact l3 p hp
   have k4 : ∀ b, ¬ may u.write b → c.disk b = d0 b := k3
@@ -302,7 +300,7 @@ theorem to_down {v blocks u d0} {P : Mc → Prop} {c : Mc} (t : Top u d0 c)
         decide +kernel
       have := exec_lui h 8#20 12#5
       rw [w] at this; exact this)
-  refine adv a4.own h4 st5 (by decide +kernel) (k4) ?_
+  refine adv hG a4.own h4 st5 (by decide +kernel) (k4) ?_
   have h5 : s5.regs.get? .PC = some (ip 21) := a5.pc.trans (by rw [pc_plus 20 (by decide)])
   have l5 : Loaded s5 := fun p hp => by rw [a5.mem]; exact l4 p hp
   have k5 : ∀ b, ¬ may u.write b → c.disk b = d0 b := k4
@@ -318,7 +316,7 @@ theorem to_down {v blocks u d0} {P : Mc → Prop} {c : Mc} (t : Top u d0 c)
         rw [e, next_x, x5]; decide +kernel
       have := exec_addiw h 65#12 12#5 12#5
       rw [w] at this; exact this)
-  refine adv a5.own h5 st6 (by decide +kernel) (k5) ?_
+  refine adv hG a5.own h5 st6 (by decide +kernel) (k5) ?_
   have h6 : s6.regs.get? .PC = some (ip 22) := a6.pc.trans (by rw [pc_plus 21 (by decide)])
   have l6 : Loaded s6 := fun p hp => by rw [a6.mem]; exact l5 p hp
   have k6 : ∀ b, ¬ may u.write b → c.disk b = d0 b := k5
@@ -333,7 +331,7 @@ theorem to_down {v blocks u d0} {P : Mc → Prop} {c : Mc} (t : Top u d0 c)
         rw [e, next_x, x6]; decide +kernel
       have := exec_slli h 16#6 12#5 12#5
       rw [w] at this; exact this)
-  refine adv a6.own h6 st7 (by decide +kernel) (k6) ?_
+  refine adv hG a6.own h6 st7 (by decide +kernel) (k6) ?_
   have h7 : s7.regs.get? .PC = some (ip 23) := a7.pc.trans (by rw [pc_plus 22 (by decide)])
   have l7 : Loaded s7 := fun p hp => by rw [a7.mem]; exact l6 p hp
   have k7 : ∀ b, ¬ may u.write b → c.disk b = d0 b := k6
@@ -347,7 +345,7 @@ theorem to_down {v blocks u d0} {P : Mc → Prop} {c : Mc} (t : Top u d0 c)
         decide +kernel
       have := exec_lui h 2441#20 13#5
       rw [w] at this; exact this)
-  refine adv a7.own h7 st8 (by decide +kernel) (k7) ?_
+  refine adv hG a7.own h7 st8 (by decide +kernel) (k7) ?_
   have h8 : s8.regs.get? .PC = some (ip 24) := a8.pc.trans (by rw [pc_plus 23 (by decide)])
   have l8 : Loaded s8 := fun p hp => by rw [a8.mem]; exact l7 p hp
   have k8 : ∀ b, ¬ may u.write b → c.disk b = d0 b := k7
@@ -364,7 +362,7 @@ theorem to_down {v blocks u d0} {P : Mc → Prop} {c : Mc} (t : Top u d0 c)
         rw [e, next_x, x8]; decide +kernel
       have := exec_addiw h 1664#12 13#5 13#5
       rw [w] at this; exact this)
-  refine adv a8.own h8 st9 (by decide +kernel) (k8) ?_
+  refine adv hG a8.own h8 st9 (by decide +kernel) (k8) ?_
   have h9 : s9.regs.get? .PC = some (ip 25) := a9.pc.trans (by rw [pc_plus 24 (by decide)])
   have l9 : Loaded s9 := fun p hp => by rw [a9.mem]; exact l8 p hp
   have k9 : ∀ b, ¬ may u.write b → c.disk b = d0 b := k8
@@ -380,7 +378,7 @@ theorem to_down {v blocks u d0} {P : Mc → Prop} {c : Mc} (t : Top u d0 c)
           0x80002064#64 := by decide +kernel
       have := exec_auipc h 2#20 1#5 (ip 25) hpc
       rw [w] at this; exact this)
-  refine adv a9.own h9 st10 (by decide +kernel) (k9) ?_
+  refine adv hG a9.own h9 st10 (by decide +kernel) (k9) ?_
   have h10 : s10.regs.get? .PC = some (ip 26) := a10.pc.trans (by rw [pc_plus 25 (by decide)])
   have l10 : Loaded s10 := fun p hp => by rw [a10.mem]; exact l9 p hp
   have k10 : ∀ b, ¬ may u.write b → c.disk b = d0 b := k9
@@ -398,7 +396,7 @@ theorem to_down {v blocks u d0} {P : Mc → Prop} {c : Mc} (t : Top u d0 c)
         rw [e, next_x, x10]; decide +kernel
       have np : u.regs.get? .nextPC = some (ip 27) := by rw [e, next_npc, pc_plus 26 (by decide)]
       exact exec_jalr_link h 2376#12 1#5 1#5 (ip 1643) (ip 27) v (by decide +kernel) np)
-  refine adv a10.own h10 st11 (by decide +kernel) (k10) ?_
+  refine adv hG a10.own h10 st11 (by decide +kernel) (k10) ?_
   have frame : ∀ r, r ∉ Proven.xregs → r ≠ .PC → r ≠ .nextPC → r ≠ .minstret → r ≠ .minstret_increment →
       s11.regs.get? r = c.s.regs.get? r := fun q c1 c2 c3 c4 c5 =>
     (a11.frame q c1 c2 c3 c4 c5 c2).trans ((a10.frame q c1 c2 c3 c4 c5 c2).trans ((a9.frame q c1 c2 c3 c4 c5 c2).trans ((a8.frame q c1 c2 c3 c4 c5 c2).trans ((a7.frame q c1 c2 c3 c4 c5 c2).trans ((a6.frame q c1 c2 c3 c4 c5 c2).trans ((a5.frame q c1 c2 c3 c4 c5 c2).trans ((a4.frame q c1 c2 c3 c4 c5 c2).trans ((a3.frame q c1 c2 c3 c4 c5 c2).trans ((a2.frame q c1 c2 c3 c4 c5 c2).trans (a1.frame q c1 c2 c3 c4 c5 c2))))))))))
@@ -410,19 +408,19 @@ theorem to_down {v blocks u d0} {P : Mc → Prop} {c : Mc} (t : Top u d0 c)
   have k11 : ∀ b, ¬ may u.write b → c.disk b = d0 b := k10
   obtain ⟨s12, st12, a12⟩ := step_minstret a11.own
     (atk a11.own l11 1643 h11 0xb0201073#32 (by decide +kernel) _ dec_b0201073 rfl (by decide))
-  refine adv a11.own h11 st12 (by decide +kernel) k11 ?_
+  refine adv hG a11.own h11 st12 (by decide +kernel) k11 ?_
   have h12 : s12.regs.get? .PC = some (ip 1644) := a12.pc.trans (by rw [pc_plus 1643 (by decide)])
   have l12 : Loaded s12 := fun p hp => by rw [a12.mem]; exact l11 p hp
   obtain ⟨s13, st13, a13, cause⟩ := step_csr a12.own
     (atk a12.own l12 1644 h12 0x34201073#32 (by decide +kernel) _ dec_34201073 rfl (by decide))
     .mcause 0#64 (.inl rfl) (fun _ _ h => exec_csrw_mcause h)
-  refine adv a12.own h12 st13 (by decide +kernel) k11 ?_
+  refine adv hG a12.own h12 st13 (by decide +kernel) k11 ?_
   have h13 : s13.regs.get? .PC = some (ip 1645) := a13.pc.trans (by rw [pc_plus 1644 (by decide)])
   have l13 : Loaded s13 := fun p hp => by rw [a13.mem]; exact l12 p hp
   obtain ⟨s14, st14, a14, val⟩ := step_csr a13.own
     (atk a13.own l13 1645 h13 0x34301073#32 (by decide +kernel) _ dec_34301073 rfl (by decide))
     .mtval 0#64 (.inr rfl) (fun _ _ h => exec_csrw_mtval h)
-  refine adv a13.own h13 st14 (by decide +kernel) k11 ?_
+  refine adv hG a13.own h13 st14 (by decide +kernel) k11 ?_
   have h14 : s14.regs.get? .PC = some (ip 1646) := a14.pc.trans (by rw [pc_plus 1645 (by decide)])
   have l14 : Loaded s14 := fun p hp => by rw [a14.mem]; exact l13 p hp
   obtain ⟨s15, st15, a15⟩ := step_jump a14.own
@@ -434,7 +432,7 @@ theorem to_down {v blocks u d0} {P : Mc → Prop} {c : Mc} (t : Top u d0 c)
       have t : ip 1646 + sign_extend (m := 64) (2096072#21) = at_decideEnd := by decide +kernel
       have := exec_jal h 2096072#21 0#5 (ip 1646) (ip 1647) hpc np (by rw [t]; decide +kernel)
       rwa [t] at this)
-  refine adv a14.own h14 st15 (by decide +kernel) k11 ?_
+  refine adv hG a14.own h14 st15 (by decide +kernel) k11 ?_
   have x15 : ∀ j, xval s15.regs j = xval s11.regs j := fun j => by
     have e : Kernel.set (xval s14.regs) 0 (ip 1647) j = xval s14.regs j := by
       unfold Kernel.set; rw [if_neg (by rintro ⟨a, b⟩; exact b a)]
@@ -467,5 +465,14 @@ theorem to_down {v blocks u d0} {P : Mc → Prop} {c : Mc} (t : Top u d0 c)
       a4.x 8, set_other _ _ _ _ (by decide), a3.x 8, set_other _ _ _ _ (by decide),
       a2.x 8, set_other _ _ _ _ (by decide), a1.x 8]
     exact t.s0
+
+theorem to_down {v blocks u d0} {P : Mc → Prop} {c : Mc} (t : Top u d0 c)
+    (next_ : ∀ s', AtDown c.s s' → Until image v blocks (Good image v blocks u d0) P
+      { c with s := s', round := c.round + 1 }) :
+    Until image v blocks (Good image v blocks u d0) P c := by
+  have h := to_down_gen closed_until t next_
+  have at_ : c.s.regs.get? .PC = some image.run := t.here.1
+  exact .step c ⟨t.disk, fun p => absurd (Option.some.inj (at_.symm.trans p.1))
+    (by decide +kernel), fun _ => h.1, not_back at_ (by decide +kernel)⟩ t.here.2 h.2
 
 end Restricted.Kernel

@@ -88,6 +88,26 @@ theorem Until.then_ {I v blocks Safe P Q x} (h : Until I v blocks Safe P x)
   | here x p => exact k x p
   | step x s m _ ih => exact .step x s m ih
 
+theorem quiet_at {s : St} {a : BitVec 64} (here : s.regs.get? .PC = some a)
+    (ne : a ≠ image.run ∧ a ≠ image.stop ∧ a ≠ image.killed) : ¬ Arrived image s := by
+  have e : ∀ b, a ≠ b → ¬ atM s b := fun b n h => n (Option.some.inj (here.symm.trans h.1))
+  intro h
+  rcases h with h | h | h
+  · exact e _ ne.1 h
+  · exact e _ ne.2.1 h
+  · exact e _ ne.2.2 h
+
+/-- a claim about states that holds of a state if it is good, is not at an arrival, can step, and
+the claim holds of every next state. Both "safe from here" and "the round ends so" are such. -/
+def Closed (v : Driver) (blocks : UInt64) (u : Setup) (d0 : Disk) (G : Mc → Prop) : Prop :=
+  ∀ c, Good image v blocks u d0 c → c.s.regs.get? .cur_privilege = some .Machine →
+    ¬ Arrived image c.s → (∃ y, Step image v blocks c y) →
+    (∀ y, Step image v blocks c y → G y) → G c
+
+theorem closed_until {v : Driver} {blocks : UInt64} {u d0} {P : Mc → Prop} :
+    Closed v blocks u d0 (Until image v blocks (Good image v blocks u d0) P) :=
+  fun c g m _ _ n => .step c g m n
+
 /-- The loop: if from every checkpoint every step leads safely to a checkpoint again, then every
 state that can be reached from a checkpoint is safe. -/
 theorem safe_for_ever {I v blocks} {Safe C : Mc → Prop}
