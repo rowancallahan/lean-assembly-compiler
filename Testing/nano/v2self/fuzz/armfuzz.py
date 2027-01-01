@@ -112,6 +112,7 @@ def main():
             continue
         cnt['b2 accepts'] += 1
         acc.append((name, text, b2_out, edge_inputs()))
+    assert cnt['b2 accepts'], 'nano accepts no program: nothing was compared'
     assert sum(plain) < 10 or plain[1] >= plain[0], f'nano accepts {plain[1]} of {sum(plain)} unmutated programs, under half: the test covers little'
 
     # pass 2: reference (semrun pipeline) on the inputs of at most 4 KB; longer inputs are ARM-vs-RV only
