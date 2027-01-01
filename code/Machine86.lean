@@ -34,7 +34,7 @@ theorem coming_one {c : Asm.Cpu} {w w' : List Order} (h : Coming e c w) (h' : Co
 /-- **the disk has changed by the orders `w` of this record, and by nothing else**; and if the firmware has said 0 for a write, the block is what was to be written. `d`: before, `d'`, `c'`: behind the record -/
 def Did (e : Nat) (d d' : Sand.Disks) (c' : Asm.Cpu) (w : List Order) : Prop := ∀ (q : Nat), (d' e q = d e q) ∨ (∃ (x : List UInt8), (.write q x ∈ w) ∧ (Sys.n8 (Sand.view c'.mem) (Sys.CEL + 24) = 0 → d' e q = x))
 /-- within the record the firmware is told to write only what `w` says, on disk `e` -/
-@[reducible] def only (e : Nat) (w : List Order) : Sand.Scope := ⟨fun _ _ => True, fun i q => i = e → ∃ (x : List UInt8), .write q x ∈ w⟩
+@[reducible] def only (e : Nat) (w : List Order) : Sand.Scope := ⟨fun _ _ => True, fun i q => i = e → ∃ (x : List UInt8), .write q x ∈ w, fun _ _ _ => True⟩
 /-- how a machine does one record: `Step i w T d l c`: it is the record with number `i`, its orders are `w`; from the disks `d`, the place `l` in the code and the processor `c` on, the machine comes to a place where `T` holds -/
 abbrev StepOf := Nat → List Order → (Sand.Disks → List Code.Ins → Asm.Cpu → Prop) → Sand.Disks → List Code.Ins → Asm.Cpu → Prop
 /-- what is said of the machine before a record (`d`, `c`) and behind it (`d'`, `c'`), and of what disk `e` has been told until then -/
@@ -90,7 +90,7 @@ theorem obeys_split {stop : UInt64} {k a b c : Nat} {s t : Sys.State} (h : Sys.O
 theorem went [S : Sand.Scope] {d : Sand.Disks} {c : Asm.Cpu} {r : List UInt8} {p : Nat} {x : List UInt8} (means : Means F fetch) (A : Sand.At r p c) (H : Sand.Home c.mem) (l16 : 16 ≤ r.length)
     (rely : (nat4 r 12 = 11 → nat4 r 8 % 8 = 0) ∧ (nat4 r 12 = 13 → (0x8000 ≤ nat4 r 4) ∧ (nat4 r 4 + nat4 r 8 ≤ 0xA000)) ∧ (nat4 r 12 = 3 → nat4 r 0 = 0 → r.drop 16 = []) ∧
       (nat4 r 12 = 9 → ∃ (j : Nat), (j < 4) ∧ (nat4 r 0 = Sys.PRC j) ∧ (nat4 r 4 = Sys.TAB j) ∧ (Sys.Right (Sand.view c.mem) j)))
-    (may : (nat4 r 12 = 4 ∨ nat4 r 12 = 15) → S.may (nat4 r 0) (nat4 r 4 + 4294967296 * nat4 r 8)) (put : nat4 r 12 = 6 → S.put (nat4 r 0) (nat4 r 4 + 4294967296 * nat4 r 8)) :
+    (may : (nat4 r 12 = 4 ∨ nat4 r 12 = 15) → S.may (nat4 r 0) (nat4 r 4 + 4294967296 * nat4 r 8)) (put : nat4 r 12 = 6 → S.put (nat4 r 0) (nat4 r 4 + 4294967296 * nat4 r 8)) (nine : ∀ (a b : Nat) (m : Sys.Mem), S.ring a b m) :
     Sand.Flows (Went fetch r p c.mem d x) d (Sand.behind Sand.Code.loop) c := by
   obtain ⟨o11, o13, o3, o9⟩ := rely
   have asked : nat4 r 12 ≠ 9 → ∀ [Sand.Hist] (d' : Sand.Disks) (l : List Code.Ins) (c' : Asm.Cpu), Sand.Asked r p c.mem d d' l c' → Went fetch r p c.mem d x d' l c' := fun n9 _ d' l c' u => by
@@ -127,7 +127,7 @@ theorem went [S : Sand.Scope] {d : Sand.Disks} {c : Asm.Cpu} {r : List UInt8} {p
   · exact (Sand.does_wipe A H (hk.trans q16)).flows fun d' l c' u => asked (by omega) d' l c' u.1
   rcases Classical.em (k = 9) with q9 | q9
   · obtain ⟨j, hj, ea, eb, R⟩ := o9 q9
-    refine (does_ring9 means hj A H (hk.trans q9) ea eb R).mono ?_
+    refine (does_ring9 means hj A H (hk.trans q9) ea eb R (nine _ _ _)).mono ?_
     rintro d' l c' (u | ⟨u, A', H', rfl, ⟨f, n, z, q, w⟩, g⟩)
     · exact .inl ⟨⟨.inl u.1, u.2.2.speaks⟩, u.2.1⟩
     · refine .inr ⟨u, H', .inl ⟨A', by rw [ea, eb, hk, q9]; exact g _, fun z => by omega, fun _ a0 => ?_, fun z => by omega⟩⟩
@@ -234,7 +234,7 @@ theorem cuts {stop : UInt64} {S : Behind} (means : Means F fetch) (hX : ∀ (m :
         rw [w0, List.append_nil, M.all]
         exact last t l l' o r y d d' c c' M.line M.running (by rw [List.take_append_drop]; exact M.whole) l16 k9 M.log (by rw [← k9]; exact ob)
       letI : Sand.Scope := only e (way e r (Sand.view c.mem))
-      refine Sand.Flows.mono (went (x := t.next) means M.at' M.home l16 (M.rely hX l16) (fun _ => trivial) (fun k6 => fun a => ⟨_, by rw [wz, k6]; unfold Sys.order; rw [if_pos ⟨rfl, a⟩]; exact List.mem_singleton.2 rfl⟩)) ?_
+      refine Sand.Flows.mono (went (x := t.next) means M.at' M.home l16 (M.rely hX l16) (fun _ => trivial) (fun k6 => fun a => ⟨_, by rw [wz, k6]; unfold Sys.order; rw [if_pos ⟨rfl, a⟩]; exact List.mem_singleton.2 rfl⟩) fun _ _ _ => trivial) ?_
       rintro d' l1 c' (u | ⟨rfl, H', ⟨A', g⟩ | ⟨e0, y, A', g⟩⟩)
       · exact .inl u
       · have ob := g.1

@@ -157,3 +157,21 @@ New:
 `Tells`, one line more (kind 5 looks at the keyboard; `git diff 85aee9369 -- proofs/March.lean`). `Refuses`: the empty history in it is written with three parts, `⟨False, fun _ => False, fun _ => False⟩`.
 ## 5. `pins/ring3.defs` was out of date since 31 December
 My full run did not include `code/ring3.sh`, so nobody noticed that `ring3.defs` still had the hashes of 5d6513b6f: every run of `ring3.sh` since the later changes of `sys` and the base would have said FAIL. All four modules are proved, and **none of its 15 statements changed** (`ring3.says`). Renewed now; about 70 definitions below them differ or are new. They are those of `sys`, `show` and the base, which changed in the meantime, and those of this list. `ring3.sh` and `level/check.sh` are in the full run from now on.
+
+# After that: what around.S is called with (`Scope.ring`)
+Old: 2c4011dde. New: the commit with which this part came. Listed before the pins were renewed. Needed for the example of one whole run: there must be a next step each time a process goes on, so one must know that its page tables are right at that moment. `Believed` and `Promises` are as they were (same hash).
+
+**`Sand.Scope`** (which blocks the firmware may be asked for) has a third part: with which context, page tables and memory around.S may be called. In each scope that was there before it is `True`.
+```
+  ring : Nat → Nat → Sys.Mem → Prop
+```
+**`Flow.ring`, `Flows.ring`** ask for it, one condition more: `S.ring a b (view c.mem)`.
+
+**Two recorded statements have one condition more:**
+* `tread` (one record, to the letter): `(nine : ∀ (j : Nat), j < 4 → nat4 r 12 = 9 → Sys.Right (view c.mem) j → S.ring (Sys.PRC j) (Sys.TAB j) (view c.mem))`. In the scopes used so far it is `True`, so nothing is lost; for a scope that says more, it says with what record 9 calls.
+* `does_ring9` (code/Crossing.lean): `(fit : S.ring (Sys.PRC j) (Sys.TAB j) (view c.mem))`, the same.
+
+Changed with them, only because `Scope` has one part more: `Scope.mk`, `everything`, `allowed`.
+
+# The lists of `change.sh` and `carry.sh`
+`change.names` and `carry.names` named 2 and 31 theorems, but no script compared them, and nothing was recorded for them. Now both scripts do. The two lists are recorded for the first time, so there is no old text. `all.sh` runs every script and fails if a list in `pins/` was not compared exactly once.

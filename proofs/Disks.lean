@@ -110,11 +110,12 @@ structure Reply [F : Firm] [Z : Hist] (d : Disks) (c : Cpu) (d' : Disks) (c' : C
   gone : ∀ (i : UInt64), (c.reg 15 = place 267 ∨ c.reg 15 = place 268) → ld8 c.mem (Code.V + 184) = i → ¬ Found i.toNat c' → Z.gone i.toNat
   /-- the firmware was asked for a key -/
   press : c.reg 15 = place 211 → Z.press (letterOf c')
-/-- which blocks the firmware may be asked for, and told to write, in the piece of the run that is looked at: disk, block. All of them, if nothing is said; proofs/Kin.lean says the first for a command with its rights, proofs/Moment.lean the second -/
+/-- which blocks the firmware may be asked for, and told to write, in the piece of the run that is looked at: disk, block. All of them, if nothing is said; proofs/Kin.lean says the first for a command with its rights, proofs/Moment.lean the second. `ring`: with which context, page tables and memory of `sys` around.S may be called -/
 class Scope where
   may : Nat → Nat → Prop
   put : Nat → Nat → Prop
-instance (priority := low) everything : Scope := ⟨fun _ _ => True, fun _ _ => True⟩
+  ring : Nat → Nat → Sys.Mem → Prop
+instance (priority := low) everything : Scope := ⟨fun _ _ => True, fun _ _ => True, fun _ _ _ => True⟩
 /-- the calls of which `Reply` says something; `R`: the blocks that may be read, `W`: written -/
 inductive Asks [F : Firm] (R W : Nat → Nat → Prop) (c : Cpu) : Prop
   | read (i : Nat) (q : UInt64) : Calls i q c → c.reg 0 = F.read i → R i q.toNat → Asks R W c
@@ -144,7 +145,7 @@ inductive Flows [P : Progs] [F : Firm] [S : Scope] (T : Disks → List Ins → C
   /-- 8 bytes go to BOSS, to the context there or the stack of around.S: nothing of our memory changes -/
   | far {d l c b n s} : F.boss.toNat + 0xA000 ≤ c.addr b n → c.addr b n + 8 ≤ F.boss.toNat + 0x21000 → Flows T d l { c with cmp := none } → Flows T d (.st b n s :: l) c
   /-- `enter` of around.S: rcx: the context, in the window; rdx: the page tables, at their real address -/
-  | ring {d l c n} (a b : Nat) : c.reg 14 = F.boss → c.reg 15 = place n → isPlace n → c.reg 1 = UInt64.ofNat (Code.W + a) → c.reg 2 = UInt64.ofNat (Code.W + b) + F.add → a + 1024 ≤ Code.OWN → b + 16384 ≤ Code.OWN → (∀ (c' : Cpu) (m9 : Sys.Mem), Back a b c c' m9 → Flows T d (behind n) c') → Flows T d (.jr 14 :: l) c
+  | ring {d l c n} (a b : Nat) : c.reg 14 = F.boss → c.reg 15 = place n → isPlace n → c.reg 1 = UInt64.ofNat (Code.W + a) → c.reg 2 = UInt64.ofNat (Code.W + b) + F.add → a + 1024 ≤ Code.OWN → b + 16384 ≤ Code.OWN → S.ring a b (view c.mem) → (∀ (c' : Cpu) (m9 : Sys.Mem), Back a b c c' m9 → Flows T d (behind n) c') → Flows T d (.jr 14 :: l) c
 /-- the same, with what has gone wrong so far (`Hist`): an answer may add to it, and `T` may speak of it -/
 inductive Flow [P : Progs] [F : Firm] [S : Scope] (T : [Hist] → Disks → List Ins → Cpu → Prop) : [Hist] → Disks → List Ins → Cpu → Prop
   | now [Z : Hist] {d l c} : T d l c → Flow T d l c
@@ -153,7 +154,7 @@ inductive Flow [P : Progs] [F : Firm] [S : Scope] (T : [Hist] → Disks → List
   /-- 8 bytes go to BOSS, to the context there or the stack of around.S: nothing of our memory changes -/
   | far [Z : Hist] {d l c b n s} : F.boss.toNat + 0xA000 ≤ c.addr b n → c.addr b n + 8 ≤ F.boss.toNat + 0x21000 → Flow T d l { c with cmp := none } → Flow T d (.st b n s :: l) c
   /-- `enter` of around.S: rcx: the context, in the window; rdx: the page tables, at their real address -/
-  | ring [Z : Hist] {d l c n} (a b : Nat) : c.reg 14 = F.boss → c.reg 15 = place n → isPlace n → c.reg 1 = UInt64.ofNat (Code.W + a) → c.reg 2 = UInt64.ofNat (Code.W + b) + F.add → a + 1024 ≤ Code.OWN → b + 16384 ≤ Code.OWN → (∀ (c' : Cpu) (m9 : Sys.Mem), Back a b c c' m9 → Flow T d (behind n) c') → Flow T d (.jr 14 :: l) c
+  | ring [Z : Hist] {d l c n} (a b : Nat) : c.reg 14 = F.boss → c.reg 15 = place n → isPlace n → c.reg 1 = UInt64.ofNat (Code.W + a) → c.reg 2 = UInt64.ofNat (Code.W + b) + F.add → a + 1024 ≤ Code.OWN → b + 16384 ≤ Code.OWN → S.ring a b (view c.mem) → (∀ (c' : Cpu) (m9 : Sys.Mem), Back a b c c' m9 → Flow T d (behind n) c') → Flow T d (.jr 14 :: l) c
 /-- if one does not want to know what has gone wrong -/
 theorem Flow.flows [P : Progs] [F : Firm] [S : Scope] {T : [Hist] → Disks → List Ins → Cpu → Prop} {T' : Disks → List Ins → Cpu → Prop} {d : Disks} {l : List Ins} {c : Cpu} (w : ∀ [Hist] (d : Disks) (l : List Ins) (c : Cpu), T d l c → T' d l c) [Z : Hist] (h : Flow T d l c) : Flows T' d l c := by
   induction h with
@@ -161,7 +162,7 @@ theorem Flow.flows [P : Progs] [F : Firm] [S : Scope] {T : [Hist] → Disks → 
   | code L _ ih => exact .code L ih
   | @call Z _ _ _ _ a b c d _ ih => exact .call a b c d (ih anything Z.le_any)
   | far a b _ ih => exact .far a b ih
-  | ring a b e1 e2 e3 e4 e5 e6 e7 _ ih => exact .ring a b e1 e2 e3 e4 e5 e6 e7 ih
+  | ring a b e1 e2 e3 e4 e5 e6 e7 e8 _ ih => exact .ring a b e1 e2 e3 e4 e5 e6 e7 e8 ih
 section
 variable [P : Progs] [F : Firm] [S : Scope]
 theorem Flow.mono {T T' : [Hist] → Disks → List Ins → Cpu → Prop} [Z : Hist] {d : Disks} {l : List Ins} {c : Cpu} (h : Flow T d l c) (w : ∀ [Hist] (d : Disks) (l : List Ins) (c : Cpu), T d l c → T' d l c) : Flow T' d l c := by
@@ -170,7 +171,7 @@ theorem Flow.mono {T T' : [Hist] → Disks → List Ins → Cpu → Prop} [Z : H
   | code L _ ih => exact .code L ih
   | call g g' p a _ ih => exact .call g g' p a ih
   | far a b _ ih => exact .far a b ih
-  | ring a b g g' p r1 r2 s1 s2 _ ih => exact .ring a b g g' p r1 r2 s1 s2 ih
+  | ring a b g g' p r1 r2 s1 s2 s3 _ ih => exact .ring a b g g' p r1 r2 s1 s2 s3 ih
 end
 variable [P : Progs] [F : Firm] [S : Scope] [Z : Hist]
 theorem num_DEV : Code.DEV = 2159149056 := rfl

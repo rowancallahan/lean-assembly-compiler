@@ -105,10 +105,10 @@ theorem ring_cell {m m9 : Sys.Mem} {j n : Nat} {d : Disks} {x : List UInt8} (hj 
   rcases g with ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨e, _⟩ | ⟨_, _, _, g⟩ | ⟨e, _⟩
   all_goals first | (exfalso; revert e; decide) | skip
   exact Sys.n8_same fun i a b => g j hj rfl R _ (by unfold Sys.CEL Sys.PRC at *; omega) (by unfold Sys.CEL Sys.MEM at *; omega)
-theorem ring_step [S : Scope] [Z : Hist] {s t : Sys.State} {o r : List UInt8} {p j : Nat} (box : Boxed F) (h : Head s d c t o r p) (l16 : 16 ≤ r.length) (k : nat4 r 12 = 9) (hj : j < 4) (ea : nat4 r 0 = Sys.PRC j) (eb : nat4 r 4 = Sys.TAB j) (R : Sys.Right (view c.mem) j) :
+theorem ring_step [S : Scope] [Z : Hist] {s t : Sys.State} {o r : List UInt8} {p j : Nat} (box : Boxed F) (h : Head s d c t o r p) (l16 : 16 ≤ r.length) (k : nat4 r 12 = 9) (hj : j < 4) (ea : nat4 r 0 = Sys.PRC j) (eb : nat4 r 4 = Sys.TAB j) (R : Sys.Right (view c.mem) j) (fit : S.ring (Sys.PRC j) (Sys.TAB j) (view c.mem)) :
     Flow (Tread s t o r p c.mem d) d (behind Code.loop) c := by
   have ow : Code.OWN = 33554432 := rfl
-  refine (does_ring (d := d) h.at' h.home k (by rw [ea, ow]; unfold Sys.PRC; omega) (by rw [eb, ow]; unfold Sys.TAB; omega) ?_).mono ?_
+  refine (does_ring (d := d) h.at' h.home k (by rw [ea, ow]; unfold Sys.PRC; omega) (by rw [eb, ow]; unfold Sys.TAB; omega) ?_ (by rw [ea, eb]; exact fit)).mono ?_
   · intro m9 q i hi; rw [ea, eb] at q; have g := box j 0 hj _ _ q d []; rw [eb, ring_tables hj R g i hi]; exact right_clean hj R i hi
   · rintro _ d' l c' (e | ⟨e, A', H', rfl, q⟩)
     · exact .inl ⟨⟨.inl e.1, e.2.2.1.speaks⟩, e.2.1, .inl (.inl e.2.2.2)⟩
@@ -143,7 +143,7 @@ theorem not_here {m m' : Sys.Mem} {b n : Nat} (g : ∀ (d : Nat → Nat → List
     all_goals first | exact g2 | (exfalso; revert e; decide)
   have := (k []).trans (k [0]).symm; cases this
 /-- **one record**: from the head of the loop to the head of the loop, or the machine stops, and why; and what is done is some records more of the rounds of `sys` -/
-theorem tread [S : Scope] [Z : Hist] {s t : Sys.State} {o r : List UInt8} {p : Nat} (b : Sys.Start s) (box : Boxed F) (h : Head s d c t o r p) (may : (nat4 r 12 = 4 ∨ nat4 r 12 = 15) → S.may (nat4 r 0) (nat4 r 4 + 4294967296 * nat4 r 8)) (put : nat4 r 12 = 6 → S.put (nat4 r 0) (nat4 r 4 + 4294967296 * nat4 r 8)) : Flow (Tread s t o r p c.mem d) d (behind Code.loop) c := by
+theorem tread [S : Scope] [Z : Hist] {s t : Sys.State} {o r : List UInt8} {p : Nat} (b : Sys.Start s) (box : Boxed F) (h : Head s d c t o r p) (may : (nat4 r 12 = 4 ∨ nat4 r 12 = 15) → S.may (nat4 r 0) (nat4 r 4 + 4294967296 * nat4 r 8)) (put : nat4 r 12 = 6 → S.put (nat4 r 0) (nat4 r 4 + 4294967296 * nat4 r 8)) (nine : ∀ (j : Nat), j < 4 → nat4 r 12 = 9 → Sys.Right (view c.mem) j → S.ring (Sys.PRC j) (Sys.TAB j) (view c.mem)) : Flow (Tread s t o r p c.mem d) d (behind Code.loop) c := by
   have A := h.at'; have H := h.home
   -- nothing left: the machine stops
   have len := h.even'
@@ -183,11 +183,11 @@ theorem tread [S : Scope] [Z : Hist] {s t : Sys.State} {o r : List UInt8} {p : N
   rcases Classical.em (k = 16) with q16 | q16
   · exact (does_wipe A H (hk.trans q16)).mono fun d' l c' u => asked d' l c' u.1 (by omega) (by omega) fun e => by omega
   rcases Classical.em (k = 9) with q9 | q9
-  · obtain ⟨j, hj, ea, eb, R⟩ := o9 q9; exact ring_step box h l16 (hk.trans q9) hj ea eb R
+  · obtain ⟨j, hj, ea, eb, R⟩ := o9 q9; exact ring_step box h l16 (hk.trans q9) hj ea eb R (nine j hj q9 R)
   · exact .code (does_other A (by rw [hk]; exact no_kind k (by omega))) fun l c1 u => .now (.inl ⟨⟨.inl u.1, (H.own u.2).speaks⟩, rfl, .inr (.inr (.inr (.inr (by rw [hk]; exact no_kind k (by omega)))))⟩)
 /-- the same without the reason -/
-theorem step [S : Scope] {s t : Sys.State} {o r : List UInt8} {p : Nat} (b : Sys.Start s) (box : Boxed F) (h : Head s d c t o r p) (may : (nat4 r 12 = 4 ∨ nat4 r 12 = 15) → S.may (nat4 r 0) (nat4 r 4 + 4294967296 * nat4 r 8)) (put : nat4 r 12 = 6 → S.put (nat4 r 0) (nat4 r 4 + 4294967296 * nat4 r 8)) : Flows (Steps s t r.length d) d (behind Code.loop) c :=
-  (tread b box h may put).flows fun _ _ _ u => u.steps
+theorem step [S : Scope] {s t : Sys.State} {o r : List UInt8} {p : Nat} (b : Sys.Start s) (box : Boxed F) (h : Head s d c t o r p) (may : (nat4 r 12 = 4 ∨ nat4 r 12 = 15) → S.may (nat4 r 0) (nat4 r 4 + 4294967296 * nat4 r 8)) (put : nat4 r 12 = 6 → S.put (nat4 r 0) (nat4 r 4 + 4294967296 * nat4 r 8)) (nine : ∀ (j : Nat), j < 4 → nat4 r 12 = 9 → Sys.Right (view c.mem) j → S.ring (Sys.PRC j) (Sys.TAB j) (view c.mem)) : Flows (Steps s t r.length d) d (behind Code.loop) c :=
+  (tread b box h may put nine).flows fun _ _ _ u => u.steps
 /-! ## Each record takes a step -/
 theorem nxt_long {x o : List UInt8} {f a n : UInt64} : 64 ≤ (Sys.nxt x f a n o).length := by
   unfold Sys.nxt Sys.run Sys.cp Sys.ce Sys.pk; simp only [Sys.rcd_eq, List.length_append, Sys.enc_length]; omega
@@ -241,7 +241,7 @@ theorem safe_between {s : Sys.State} (b : Sys.Start s) (box : Boxed F) (n : Nat)
   | zero => intro d c h; exact h.kept b
   | succ n ih =>
     intro d c h; refine ⟨h.kept b, ?_⟩; have h0 := h; obtain ⟨t, o, r, p, h⟩ := h
-    refine (step b box h (fun _ => trivial) fun _ => trivial).mono ?_
+    refine (step b box h (fun _ => trivial) (fun _ => trivial) fun _ _ _ _ => trivial).mono ?_
     rintro d' l c' (⟨o, rfl⟩ | ⟨rfl, h'⟩)
     · exact .inl ⟨o, h0.kept b⟩
     · exact .inr ⟨rfl, h.later b h', ih _ _ h'.between⟩
@@ -281,7 +281,7 @@ theorem till_part {s t : Sys.State} (b : Sys.Start s) (box : Boxed F) (r : Sys.R
   induction n with
   | zero => intro d c u o r' p h _ H; exact within_part b r f h H
   | succ n ih =>
-    intro d c u o r' p h f3 H; refine ⟨within_part b r f h H, (step b box H (fun _ => trivial) fun _ => trivial).mono ?_⟩
+    intro d c u o r' p h f3 H; refine ⟨within_part b r f h H, (step b box H (fun _ => trivial) (fun _ => trivial) fun _ _ _ _ => trivial).mono ?_⟩
     rintro d' l c' (⟨o, rfl⟩ | ⟨rfl, u', o2, r2, p2, H', e⟩)
     · exact .inl ⟨o, within_part b r f h H⟩
     · refine .inr ⟨rfl, H.later b ⟨u', o2, r2, p2, H', e⟩, ?_⟩; rcases e with ⟨rfl, _⟩ | ⟨_, x, rfl, rfl, rfl⟩
@@ -322,7 +322,7 @@ theorem each_between {s : Sys.State} (b : Sys.Start s) (box : Boxed F) (n : Nat)
   induction n with
   | zero => intro d c _; trivial
   | succ n ih =>
-    intro d c h; have h0 := h; obtain ⟨t, o, r, p, h⟩ := h; refine (step b box h (fun _ => trivial) fun _ => trivial).mono ?_
+    intro d c h; have h0 := h; obtain ⟨t, o, r, p, h⟩ := h; refine (step b box h (fun _ => trivial) (fun _ => trivial) fun _ _ _ _ => trivial).mono ?_
     rintro d' l c' (⟨o, rfl⟩ | ⟨rfl, h'⟩)
     · exact .inl ⟨o, h0.kept b⟩
     · exact .inr ⟨rfl, h.later b h', h'.between, between_rule b box h'.between, ih _ _ h'.between⟩

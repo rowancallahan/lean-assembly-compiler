@@ -129,7 +129,7 @@ theorem flow_hits (hP : Programs P src comp C) (aw : Away C) {T : [Hist] → Dis
     obtain ⟨j, h1, h2, h3⟩ := goes_on aw R e1 e
     obtain ⟨k, Z', l2, c2, a1, a2⟩ := ih j (by omega) (z.trans (so_le p m h1)) (by rw [h2]; exact I') h3
     exact ⟨k, Z', l2, c2, by omega, a2⟩
-  | ring a b g14 g15 pl g1 g2 ha hb _ ih =>
+  | ring a b g14 g15 pl g1 g2 ha hb _ _ ih =>
     intro i hm z I e; obtain ⟨s', e1, e2, L, g⟩ := to_far I (R.code i) g15 pl
     obtain ⟨j, h1, h2, h3⟩ := goes_on aw R e1 e
     have q : Question a b (cpuOf s') := ⟨(L.reg 1 (by decide)).symm.trans g1, (L.reg 2 (by decide)).symm.trans g2, ha, hb⟩

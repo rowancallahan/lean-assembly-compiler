@@ -57,13 +57,17 @@ theorem hears_on {Z Z' : Hist} (le : Z.le Z') {u : Sys.State} {m' : Mem} {d' : D
     Sys.Hears Z'.press (o ++ r.take 16) u ⟨view m', d', y⟩ := by
   have f3 := field_nat r 3 (by decide); have f0 := field_nat r 0 (by decide); have f1 := field_nat r 1 (by decide); have f2 := field_nat r 2 (by decide)
   exact .snoc (K.later le.2.2) (by rw [List.length_take]; omega) (by rw [f0, f1, f2, f3]; exact g) fun e => T.2.2.2.2 (by rw [f3] at e; exact e)
+/-- the piece of the run that is looked at leaves nothing out: every block may be asked for, and around.S may be called as `sys` calls it in the run from `s` on -/
+def Opened [S : Scope] (s : Sys.State) : Prop := (∀ (e q : Nat), S.may e q) ∧ (∀ (e q : Nat), S.put e q) ∧
+  (∀ {d : Disks} {c : Cpu} {t : Sys.State} {o r : List UInt8} {p j : Nat}, Head s d c t o r p → j < 4 → nat4 r 12 = 9 → Sys.Right (view c.mem) j → S.ring (Sys.PRC j) (Sys.TAB j) (view c.mem))
+theorem opened (s : Sys.State) : Opened (F := F) (S := everything) s := ⟨fun _ _ => trivial, fun _ _ => trivial, fun _ _ _ _ => trivial⟩
 /-- **one round, of any kind** -/
-theorem round_ok (b : Sys.Start s) (box : Boxed F) : ∀ (n : Nat) [Z : Hist] {d : Disks} {c : Cpu} {o r : List UInt8} {p : Nat}, r.length ≤ 16 * n → r ≠ [] → Head s d c t o r p → Sys.Hears Z.press o t ⟨view c.mem, d, t.next⟩ → Flow (Rounds9 s t) d (behind Code.loop) c := by
+theorem round_ok [S : Scope] (op : Opened (F := F) s) (b : Sys.Start s) (box : Boxed F) : ∀ (n : Nat) [Z : Hist] {d : Disks} {c : Cpu} {o r : List UInt8} {p : Nat}, r.length ≤ 16 * n → r ≠ [] → Head s d c t o r p → Sys.Hears Z.press o t ⟨view c.mem, d, t.next⟩ → Flow (Rounds9 s t) d (behind Code.loop) c := by
   intro n; induction n with
   | zero => intro _ d c o r p h ne _ _; exact absurd (List.eq_nil_of_length_eq_zero (by omega)) ne
   | succ n ih =>
     intro Z d c o r p hn ne H K
-    refine (tread b box H (fun _ => trivial) fun _ => trivial).bind ?_
+    refine (tread b box H (fun _ => op.1 _ _) (fun _ => op.2.1 _ _) fun j hj k9 Rt => op.2.2 H hj k9 Rt).bind ?_
     rintro Z' le d' l' c' (⟨u, rfl, e⟩ | ⟨rfl, l16, T, ⟨n3, H', g⟩ | ⟨z, y, g, R, H'⟩⟩)
     · exact .now (.inr ⟨u, because b H ne e⟩)
     · exact ih (by rw [List.length_drop]; omega) (goes_more b H l16 n3 g) H' (hears_on le l16 K T g)
@@ -72,7 +76,7 @@ theorem round_ok (b : Sys.Start s) (box : Boxed F) : ∀ (n : Nat) [Z : Hist] {d
       rw [er, ← H.whole] at w
       exact .now (.inl ⟨rfl, _, R, H', Sys.hears b H.rounds w⟩)
 /-- the same from the head of a round, and the first record apart: behind it the base's number for the place of the next record is another one, so time has gone on -/
-theorem round_first (b : Sys.Start s) (box : Boxed F) [Z : Hist] (H : Turn s t d c) : Flow (fun [Z : Hist] d' l' c' => ((l' = behind Code.loop) ∧ (∃ (o r : List UInt8), (r ≠ []) ∧ (Head s d' c' t o r (Code.REC + 16)) ∧ (Sys.Hears Hist.press o t ⟨view c'.mem, d', t.next⟩))) ∨ ((Over l' c') ∧ (Because t c'.mem))) d (behind Code.loop) c := by
+theorem round_first [S : Scope] (op : Opened (F := F) s) (b : Sys.Start s) (box : Boxed F) [Z : Hist] (H : Turn s t d c) : Flow (fun [Z : Hist] d' l' c' => ((l' = behind Code.loop) ∧ (∃ (o r : List UInt8), (r ≠ []) ∧ (Head s d' c' t o r (Code.REC + 16)) ∧ (Sys.Hears Hist.press o t ⟨view c'.mem, d', t.next⟩))) ∨ ((Over l' c') ∧ (Because t c'.mem))) d (behind Code.loop) c := by
   have big := sys_long b H.rounds
   have ne : Sys.m t.next ≠ [] := by
     rcases big with l | ⟨q, l⟩
@@ -80,7 +84,7 @@ theorem round_first (b : Sys.Start s) (box : Boxed F) [Z : Hist] (H : Turn s t d
     · rw [l]; unfold Sys.halt; rw [Sys.rcd_eq]; intro e; have := congrArg List.length e; rw [List.length_append, Sys.enc_length] at this; simp at this
   have here : (⟨view c.mem, d, t.next⟩ : Sys.State) = t := (Sys.after_nil (Q := fun v => v = t) rfl) _ H.done
   have K : Sys.Hears (fun _ => False) [] t ⟨view c.mem, d, t.next⟩ := by rw [here]; exact .nil t
-  refine (tread b box H (fun _ => trivial) fun _ => trivial).mono ?_
+  refine (tread b box H (fun _ => op.1 _ _) (fun _ => op.2.1 _ _) fun j hj k9 Rt => op.2.2 H hj k9 Rt).mono ?_
   rintro Z' d' l' c' (⟨u, rfl, e⟩ | ⟨rfl, l16, T, ⟨n3, H', g⟩ | ⟨z, y, g, R, H'⟩⟩)
   · exact .inr ⟨u, because b H ne e⟩
   · exact .inl ⟨rfl, _, _, goes_more b H l16 n3 g, H', hears_on (Z := ⟨False, fun _ => False, fun _ => False⟩) ⟨False.elim, fun _ => False.elim, fun _ => False.elim⟩ l16 K T g⟩

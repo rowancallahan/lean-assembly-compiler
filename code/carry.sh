@@ -17,3 +17,4 @@ for f in $all; do for d in "$C" "$C/change.d"; do [ ! -f "$d/$f.lean" ] || [ $f 
 { echo "all:$(printf ' %s.olean' $all)"; for f in $all; do echo "$f.olean: $f.lean one.sh$(for i in $(sed -n 's/^import //p' "$O/$f.lean"); do case " $all " in *" $i "*) printf ' %s.olean' $i;; esac; done)"; printf '\t@bash one.sh %s\n' "$f"; done; } | put Makefile
 make -s -C "$O" -j4
 LEAN_PATH=$O:$MORE lean --run "$H/../there.lean" $all
+LEAN_PATH=$O:$MORE "$H/../pins/pins.sh" carry

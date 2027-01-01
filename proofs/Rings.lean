@@ -86,11 +86,11 @@ theorem poise_ok {r : List UInt8} {p : Nat} {m : Mem} {c : Cpu} (h : Got r p m c
   walk [ba, l1, l2, ad, bo, e1, e2]; exact .now ⟨rfl, rfl, rfl, rfl, rfl, fun a ha => write_off _ _ _ _ (by rw [word_len]; omega), ld_same _ _ _⟩
 /-- from there on: `free`: in what `ring` leaves, the page tables have no marks -/
 theorem ringed_ok {r : List UInt8} {p : Nat} {m : Mem} {d : Disks} {l : List Ins} {c2 : Cpu} (q : Poised r p m l c2) (ha : nat4 r 0 + 1024 ≤ Code.OWN) (hb : nat4 r 4 + 16384 ≤ Code.OWN)
-    (free : ∀ (m9 : Sys.Mem), F.ring (nat4 r 0) (nat4 r 4) (view m) m9 → ∀ (i : Nat), i < 16384 → m9 (nat4 r 4 + i) &&& kept i = m9 (nat4 r 4 + i)) : Flow (Rang r p m d) d l c2 := by
+    (free : ∀ (m9 : Sys.Mem), F.ring (nat4 r 0) (nat4 r 4) (view m) m9 → ∀ (i : Nat), i < 16384 → m9 (nat4 r 4 + i) &&& kept i = m9 (nat4 r 4 + i)) (fit : S.ring (nat4 r 0) (nat4 r 4) (view m)) : Flow (Rang r p m d) d l c2 := by
   obtain ⟨c, h, H, rfl, g14, g15, g1, g2, m2, n2⟩ := q
   have ad := H.add; nums at ad; have ow : Code.OWN = 33554432 := rfl; rw [ow] at ha hb
   have v2 : view c2.mem = view m := by rw [← h.mem]; funext i; exact m2 _ (by nums; omega)
-  refine .ring (nat4 r 0) (nat4 r 4) g14 g15 (by decide +kernel) g1 g2 (by rw [ow]; exact ha) (by rw [ow]; exact hb) fun c3 m9 B => ?_
+  refine .ring (nat4 r 0) (nat4 r 4) g14 g15 (by decide +kernel) g1 g2 (by rw [ow]; exact ha) (by rw [ow]; exact hb) (by rw [v2]; exact fit) fun c3 m9 B => ?_
   have R := B.ring; rw [v2] at R
   have ad3 : ld8 c3.mem 2159018000 = F.add := by rw [← ad]; exact ld_congr fun a h1 h2 => (B.below a (by nums; omega)).trans (m2 a (by nums; omega))
   have n3 : ld8 c3.mem 2159018168 = UInt64.ofNat (Code.W + nat4 r 4) + F.add := by rw [← g2, ← n2]; exact ld_congr fun a h1 h2 => B.below a (by nums at h1 h2 ⊢; omega)
@@ -115,16 +115,16 @@ theorem ringed_ok {r : List UInt8} {p : Nat} {m : Mem} {d : Disks} {l : List Ins
   · nums at ha ⊢; rw [num_DEV] at ha; omega
 /-- **record 9**: `free`: in what `ring` leaves, the page tables have no marks -/
 theorem enter_ok {r : List UInt8} {p : Nat} {m : Mem} {d : Disks} {c : Cpu} (h : Got r p m c) (H : Home c.mem) (ha : nat4 r 0 + 1024 ≤ Code.OWN) (hb : nat4 r 4 + 16384 ≤ Code.OWN)
-    (free : ∀ (m9 : Sys.Mem), F.ring (nat4 r 0) (nat4 r 4) (view m) m9 → ∀ (i : Nat), i < 16384 → m9 (nat4 r 4 + i) &&& kept i = m9 (nat4 r 4 + i)) : Flow (Rang r p m d) d (behind Code.enter) c :=
-  .code (poise_ok h H ha hb) fun _ _ q => ringed_ok q ha hb free
+    (free : ∀ (m9 : Sys.Mem), F.ring (nat4 r 0) (nat4 r 4) (view m) m9 → ∀ (i : Nat), i < 16384 → m9 (nat4 r 4 + i) &&& kept i = m9 (nat4 r 4 + i)) (fit : S.ring (nat4 r 0) (nat4 r 4) (view m)) : Flow (Rang r p m d) d (behind Code.enter) c :=
+  .code (poise_ok h H ha hb) fun _ _ q => ringed_ok q ha hb free fit
 /-- **from the head of the loop on** -/
 theorem does_ring {r : List UInt8} {p : Nat} {d : Disks} {c : Cpu} (h : At r p c) (H : Home c.mem) (k : nat4 r 12 = 9) (ha : nat4 r 0 + 1024 ≤ Code.OWN) (hb : nat4 r 4 + 16384 ≤ Code.OWN)
-    (free : ∀ (m9 : Sys.Mem), F.ring (nat4 r 0) (nat4 r 4) (view c.mem) m9 → ∀ (i : Nat), i < 16384 → m9 (nat4 r 4 + i) &&& kept i = m9 (nat4 r 4 + i)) : Flow (Rang r p c.mem d) d (behind Code.loop) c := by
+    (free : ∀ (m9 : Sys.Mem), F.ring (nat4 r 0) (nat4 r 4) (view c.mem) m9 → ∀ (i : Nat), i < 16384 → m9 (nat4 r 4 + i) &&& kept i = m9 (nat4 r 4 + i)) (fit : S.ring (nat4 r 0) (nat4 r 4) (view c.mem)) : Flow (Rang r p c.mem d) d (behind Code.loop) c := by
   have small : ∀ q ∈ Code.kinds, q.1 < 100 := by decide
   refine .code (U := fun l c1 => ((l = behind Code.stop) ∧ (c1.mem = c.mem) ∧ (r.length < 16)) ∨ ((l = behind Code.enter) ∧ (Got r p c.mem c1))) (reads h (fun sh _ e => .now (.inl ⟨rfl, e, sh⟩)) fun c1 lr g => picks 9 Code.enter (g.k.trans k) (by decide +kernel) _ small rfl fun z => .now (.inr ⟨rfl, ⟨g.at'.move fun _ _ => rfl, g.mem, g.own, g.a, g.b, g.n, g.k, g.next, g.base, g.here, g.keep⟩⟩)) ?_
   intro l c1 u; rcases u with ⟨u, e, sh⟩ | ⟨rfl, g⟩
   · exact .now (.inl ⟨u, rfl, by rw [e]; exact H, sh⟩)
-  · exact enter_ok g (H.keep fun a ha => g.keep a (by rw [num_DEV] at ha; nums at ha ⊢; omega)) ha hb free
+  · exact enter_ok g (H.keep fun a ha => g.keep a (by rw [num_DEV] at ha; nums at ha ⊢; omega)) ha hb free fit
 omit Z in
 theorem Flows.mono {T T' : Disks → List Ins → Cpu → Prop} {d : Disks} {l : List Ins} {c : Cpu} (h : Flows T d l c) (w : ∀ (d : Disks) (l : List Ins) (c : Cpu), T d l c → T' d l c) : Flows T' d l c := by
   induction h with
@@ -132,5 +132,5 @@ theorem Flows.mono {T T' : Disks → List Ins → Cpu → Prop} {d : Disks} {l :
   | code L _ ih => exact .code L ih
   | call g g' p a _ ih => exact .call g g' p a ih
   | far a b _ ih => exact .far a b ih
-  | ring a b g g' p r1 r2 s1 s2 _ ih => exact .ring a b g g' p r1 r2 s1 s2 ih
+  | ring a b g g' p r1 r2 s1 s2 s3 _ ih => exact .ring a b g g' p r1 r2 s1 s2 s3 ih
 end Sand

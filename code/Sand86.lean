@@ -253,7 +253,7 @@ theorem carry_flows (hP : Programs P src comp C) {T : Disks → List Ins → Cpu
     intro s h e k; obtain ⟨s', e1, e2, L, g⟩ := to_far h e g15 pl
     exact .instr e1 (.gate (e2.trans g14) (.inl (L.asks a)) fun r' G => by obtain ⟨I, e'⟩ := g r'.cpu G.comes; exact ih r'.disks _ (L.reply G.reply) r'.cpu I e' k)
   | far lo hi _ ih => intro s h e k; obtain ⟨s', e1, e2, I⟩ := far_st h lo hi; exact .instr e1 (ih s' I (e2.trans e) k)
-  | ring a b g14 g15 pl g1 g2 ha hb _ ih =>
+  | ring a b g14 g15 pl g1 g2 ha hb _ _ ih =>
     intro s h e k; obtain ⟨s', e1, e2, L, g⟩ := to_far h e g15 pl
     have q : Question a b (cpuOf s') := ⟨(L.reg 1 (by decide)).symm.trans g1, (L.reg 2 (by decide)).symm.trans g2, ha, hb⟩
     exact .instr e1 (.enter (e2.trans g14) ⟨a, b, q⟩ fun s2 E => by obtain ⟨I, e'⟩ := g s2 E.comes; obtain ⟨m9, w⟩ := E.done a b q; exact ih _ m9 (L.back w) s2 I e' k)
@@ -426,7 +426,7 @@ theorem codes {n : Nat} {p : Nat → Real} (hc : (p 0).cpu.code = C) (hp : Path 
   | zero => exact hc
   | succ k ih => exact (next_code (hp k (by omega))).trans (ih (by omega))
 /-- no block may be asked for, and none written -/
-@[reducible] def nothing : Scope := ⟨fun _ _ => False, fun _ _ => False⟩
+@[reducible] def nothing : Scope := ⟨fun _ _ => False, fun _ _ => False, fun _ _ _ => True⟩
 theorem Alive.wider {S S' : Scope} {W W' : Prop} {r : Real} (h : Alive (S := S) W r) (a : ∀ (e q : Nat), S.may e q → S'.may e q) (b : ∀ (e q : Nat), S.put e q → S'.put e q) (w : W → W') : Alive (S := S') W' r := by
   rcases h with x | ⟨p, x⟩ | x | x
   · exact .inl x

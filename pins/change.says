@@ -1,0 +1,19 @@
+Files.code_ends
+∀ (code : Proven.Top.Alloc.CompiledA),
+  X86K.compileNanoX86 { text := Files.text } = Option.some code →
+    ∀ (input : List UInt8) (start : Proven.Top.x86K.State) (call : Proven.Top.Call),
+      Proven.Top.StartCorrect Proven.Top.x86K start call code.code input →
+        Proven.Top.Alloc.LoaderMaps Proven.Top.X86Executable Proven.Top.X86Writable start call code.code →
+          33555255 ≤ call.workLength →
+            2 ^ 21 ≤ call.outputLength →
+              (∃ finish, Files.coded input = Option.some (Change.m input) ∧ (Change.m input).length ≤ 2 ^ 21 ∧ NanoMain.EndsWith Proven.Top.x86K start call (Change.m input) finish) ∨
+                ∃ finish, Files.coded input = Option.none ∧ NanoMain.StopsWith Proven.Top.x86K NanoMain.capStatus start call finish
+
+Files.code_strikes
+∀ {n : Nat} {D : Files.Disk} {op : Files.Op},
+  Files.Full D →
+    Files.Sent n op →
+      op.code ≠ 6 →
+        ∀ {k : Nat} {os : List Files.Order} {e : Files.After},
+          Files.strikes' Files.coded D op.data k (Files.begin' n op) = Option.some (os, e) → e = Files.After.over 0 ∧ Files.change n D op = Except.ok os
+

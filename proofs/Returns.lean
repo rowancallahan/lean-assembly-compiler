@@ -112,7 +112,7 @@ theorem returns {L : Prop} {s t : Sys.State} {D j : Nat} {d : Disks} {c0 c : Cpu
     obtain rfl : j = j' := by rw [ea] at h2; unfold Sys.PRC at h2; omega
     exact h4
   -- record 9 itself
-  refine (ringed_ok q (by rw [ea, ow]; unfold Sys.PRC; omega) (by rw [eb, ow]; unfold Sys.TAB; omega) ?_).bind ?_
+  refine (ringed_ok q (by rw [ea, ow]; unfold Sys.PRC; omega) (by rw [eb, ow]; unfold Sys.TAB; omega) ?_ trivial).bind ?_
   · intro m9 q i hi; rw [ea, eb] at q; have g := box j 0 hj _ _ q d []; rw [eb, ring_tables hj R g i hi]; exact right_clean hj R i hi
   rintro Z' le d' l1 c1 (e | ⟨rfl, A1, H1, rfl, q9⟩)
   · omega

@@ -69,18 +69,19 @@ Box.X64.does_ring9
                 Base.nat4 r 0 = Sys.PRC j →
                   Base.nat4 r 4 = Sys.TAB j →
                     Sys.Right (Sand.view c.mem) j →
-                      Sand.Flows
-                        (fun d' l c' =>
-                          l = Sand.behind Sand.Code.stop ∧ d' = d ∧ Sand.Home c'.mem ∨
-                            l = Sand.behind Sand.Code.loop ∧
-                              Sand.At (List.drop 16 r) (p + 16) c' ∧
-                                Sand.Home c'.mem ∧
-                                  d' = d ∧
-                                    (∃ f n p q,
-                                        ∀ (x : List UInt8), Box.X64.Crossed j fetch f n p q { mem := Sand.view c.mem, disk := d, next := x } { mem := Sand.view c'.mem, disk := d, next := x }) ∧
-                                      ∀ (x : List UInt8),
-                                        Sys.Obey 9 (Sys.PRC j) (Sys.TAB j) (Base.nat4 r 8) { mem := Sand.view c.mem, disk := d, next := x } { mem := Sand.view c'.mem, disk := d', next := x })
-                        d (Sand.behind Sand.Code.loop) c
+                      Sand.Scope.ring (Sys.PRC j) (Sys.TAB j) (Sand.view c.mem) →
+                        Sand.Flows
+                          (fun d' l c' =>
+                            l = Sand.behind Sand.Code.stop ∧ d' = d ∧ Sand.Home c'.mem ∨
+                              l = Sand.behind Sand.Code.loop ∧
+                                Sand.At (List.drop 16 r) (p + 16) c' ∧
+                                  Sand.Home c'.mem ∧
+                                    d' = d ∧
+                                      (∃ f n p q,
+                                          ∀ (x : List UInt8), Box.X64.Crossed j fetch f n p q { mem := Sand.view c.mem, disk := d, next := x } { mem := Sand.view c'.mem, disk := d, next := x }) ∧
+                                        ∀ (x : List UInt8),
+                                          Sys.Obey 9 (Sys.PRC j) (Sys.TAB j) (Base.nat4 r 8) { mem := Sand.view c.mem, disk := d, next := x } { mem := Sand.view c'.mem, disk := d', next := x })
+                          d (Sand.behind Sand.Code.loop) c
 
 Box.X64.boxed
 ∀ {U : Type u_1} {X : Type u_2} {R : Box.X64.Processor U X} {F : Sand.Firm}, Box.X64.Keeps R → Box.X64.MeansAny F R → Sand.Boxed F

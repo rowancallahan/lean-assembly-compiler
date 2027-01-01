@@ -198,8 +198,8 @@ theorem kin_line (T : Sys.Entered b s k w ws) (box : Boxed F) (n : Nat) : ∀ (d
   | zero => intro d e c u o r p _ _ _ a; exact a
   | succ n ih =>
     intro d e c u o r p h f H a; refine ⟨a, ?_⟩
-    letI S : Scope := ⟨fun j q => (j = i % 4294967296) ∧ (Sandbox.may (Sys.shared s k).read q), fun _ _ => True⟩
-    have F1 := step (S := S) T.start box H (fun k4 => by have := command_asked T h f H k4; rw [ei] at this; exact this) fun _ => trivial
+    letI S : Scope := ⟨fun j q => (j = i % 4294967296) ∧ (Sandbox.may (Sys.shared s k).read q), fun _ _ => True, fun _ _ _ => True⟩
+    have F1 := step (S := S) T.start box H (fun k4 => by have := command_asked T h f H k4; rw [ei] at this; exact this) (fun _ => trivial) fun _ _ _ _ => trivial
     refine (F1.pair e fun j q m => by rw [m.1]; exact a q m.2).mono ?_
     rintro d' e' l c' ⟨g, x⟩; have a' : Agree (Sys.shared s k) i d' e' := fun q m => x _ q (a q m)
     rcases g with ⟨g, _⟩ | ⟨rfl, u', o2, r2, p2, H', y⟩

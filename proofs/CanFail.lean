@@ -58,7 +58,7 @@ theorem write_fails [S : Scope] {T : Disks → List Ins → Cpu → Prop} {d : D
   | code L _ ih => subst hl hc; exact ih _ _ (stay L rfl rfl) rfl rfl
   | call _ _ _ a _ _ => subst hc; exact no a
   | far _ _ _ _ => cases hl
-  | ring a b e _ _ _ _ _ _ _ _ => subst hc; cases hl; exact far (g.symm.trans e)
+  | ring a b e _ _ _ _ _ _ _ _ _ => subst hc; cases hl; exact far (g.symm.trans e)
 /-! ## No promise is fulfilled where it begins
 `Flows` may end at once, and `Until` with the first state. So an end that holds already where the run begins makes a theorem empty: it would be true of a machine that does nothing, or anything. Up to d1e791329 that was so here: `Safe`, `Till`, `Each` and `Kin` did not ask that a record has been done, and `Prompt` was true when Enter was pressed. -/
 /-- the head of the loop is not the place where the machine has stopped -/

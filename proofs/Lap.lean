@@ -35,7 +35,7 @@ theorem Flow.bind [S : Scope] {T T' : [Hist] → Disks → List Ins → Cpu → 
   | code L _ ih => exact fun w => .code L fun l c u => ih l c u w
   | call a b c d _ ih => exact fun w => .call a b c d fun Z' le d' c' R => ih Z' le d' c' R fun Z2 le2 => w Z2 (le.trans le2)
   | far a b _ ih => exact fun w => .far a b (ih w)
-  | ring a b e1 e2 e3 e4 e5 e6 e7 _ ih => exact fun w => .ring a b e1 e2 e3 e4 e5 e6 e7 fun c' m9 B => ih c' m9 B w
+  | ring a b e1 e2 e3 e4 e5 e6 e7 e8 _ ih => exact fun w => .ring a b e1 e2 e3 e4 e5 e6 e7 e8 fun c' m9 B => ih c' m9 B w
 theorem cell_ld (m : Mem) (a : Nat) : Sys.n8 (view m) a = (ld8 m (Code.W + a)).toNat := by
   unfold view; generalize Code.W = W0
   have l : ∀ (b : Nat), slice m b 8 = [m b, m (b + 1), m (b + 2), m (b + 3), m (b + 4), m (b + 5), m (b + 6), m (b + 7)] := fun b => rfl
@@ -107,7 +107,7 @@ theorem lap {L : Prop} {s t u : Sys.State} {o0 : List UInt8} {D : Nat} (b : Sys.
       · have g15 := g; rw [z] at g15; simp [Sys.Obey] at g15; rw [← cell]; exact g15.2.2.2.imp (fun e => e.1) fun e => e.1
       · exact (t5 (.inl z)).imp (fun e => by rw [e]; rfl) fun e => by rw [e]; rfl
       · exact (t5 (.inr z)).imp (fun e => by rw [e]; rfl) fun e => by rw [e]; rfl
-    refine (tread b box H (fun _ => trivial) fun _ => trivial).bind ?_
+    refine (tread b box H (fun _ => trivial) (fun _ => trivial) fun _ _ _ _ => trivial).bind ?_
     rintro Z' le d' l' c' (⟨u, rfl, e⟩ | ⟨rfl, _, T, ⟨n3, H', g⟩ | ⟨z, y, g, R, H'⟩⟩)
     · exact .now (.stop _ _ u (blame b H ne sz our few wh H.home.few e) ⟨_, _, H.whole, H.even, H.done⟩)
     · obtain ⟨l2, K'⟩ := on le T g

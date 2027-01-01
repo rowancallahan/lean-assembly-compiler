@@ -49,7 +49,7 @@ theorem Flows.pair [S : Scope] {T : Disks → List Ins → Cpu → Prop} {d : Di
       | forward n h1 h2 => exact .forward n h1 h2
     · refine Pair.mono (ih d' c' R e' fun i q m => k i q (s i q m)) fun d1 e1 l1 c1 h => ⟨h.1, fun i q m => h.2 i q (k i q m)⟩
   | far h1 h2 _ ih => exact fun e s => .far h1 h2 (ih e s)
-  | ring a b h1 h2 h3 h4 h5 h6 h7 _ ih => exact fun e s => .ring a b h1 h2 h3 h4 h5 h6 h7 fun c' m9 k => ih c' m9 k e s
+  | ring a b h1 h2 h3 h4 h5 h6 h7 _ _ ih => exact fun e s => .ring a b h1 h2 h3 h4 h5 h6 h7 fun c' m9 k => ih c' m9 k e s
 /-- the record that stands at some place in an output is one of its records -/
 theorem at_record {l : List Sys.Rec} {o r : List UInt8} (h : l.flatMap Sys.enc = o ++ r) (q : o.length % 16 = 0) (l16 : 16 ≤ r.length) : ∃ x ∈ l, r.take 16 = Sys.enc x := by
   have n := congrArg List.length h; rw [Sys.records_length, List.length_append] at n
@@ -88,12 +88,12 @@ theorem kin_part (b : Sys.Start s) (box : Boxed F) (hE : ∀ (m : Sys.Mem), E m 
   | zero => intro d e c t o r p _ _ _ a; exact a
   | succ n ih =>
     intro d e c t o r p R f H a; refine ⟨a, ?_⟩
-    letI S : Scope := ⟨fun i q => (i = o' % 4294967296) ∧ (Sandbox.may K.read q), fun _ _ => True⟩
+    letI S : Scope := ⟨fun i q => (i = o' % 4294967296) ∧ (Sandbox.may K.read q), fun _ _ => True, fun _ _ _ => True⟩
     have F1 := step (S := S) b box H (fun k => reads_typed R f H (by
       rcases Nat.lt_or_ge r.length 16 with lt | ge
       · have := H.even'; have : r = [] := List.eq_nil_of_length_eq_zero (by omega)
         subst this; rcases k with k | k <;> exact absurd k (by decide)
-      · exact ge) k) fun _ => trivial
+      · exact ge) k) (fun _ => trivial) fun _ _ _ _ => trivial
     refine (F1.pair e fun i q m => by rw [m.1]; exact a q m.2).mono ?_
     rintro d' e' l c' ⟨h, k⟩; have a' : Agree K o' d' e' := fun q m => k _ q (a q m)
     rcases h with ⟨h, _⟩ | ⟨rfl, u, o2, r2, p2, H', v⟩

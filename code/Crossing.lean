@@ -88,12 +88,12 @@ def MeansAny {U X : Type _} (F : Sand.Firm) (P : Processor U X) : Prop := ∀ (j
   ∃ (x : Nat → X) (n : Nat) (p q : Around U), ∀ (D : Nat → Nat → List UInt8) (y : List UInt8), Passes P j x n p q ⟨m, D, y⟩ ⟨m9, D, y⟩
 /-- **record 9, from the head of the base's loop on**: the machine stops, or it is at the head of the loop again, no disk has changed, and between the memory of `sys` before and after lies a run of process `j` in ring 3, as `Crossed` says; so `Obey` holds, too -/
 theorem does_ring9 [Sand.Progs] [F : Sand.Firm] [S : Sand.Scope] {fetch : Fetch} (means : Means F fetch) {j : Nat} (hj : j < 4) {r : List UInt8} {p : Nat} {d : Sand.Disks} {c : Asm.Cpu} (h : Sand.At r p c) (H : Sand.Home c.mem)
-    (k : Base.nat4 r 12 = 9) (ha : Base.nat4 r 0 = Sys.PRC j) (hb : Base.nat4 r 4 = Sys.TAB j) (R : Sys.Right (Sand.view c.mem) j) :
+    (k : Base.nat4 r 12 = 9) (ha : Base.nat4 r 0 = Sys.PRC j) (hb : Base.nat4 r 4 = Sys.TAB j) (R : Sys.Right (Sand.view c.mem) j) (fit : S.ring (Sys.PRC j) (Sys.TAB j) (Sand.view c.mem)) :
     Sand.Flows (fun d' l c' => ((l = Sand.behind Sand.Code.stop) ∧ (d' = d) ∧ (Sand.Home c'.mem)) ∨ ((l = Sand.behind Sand.Code.loop) ∧ (Sand.At (r.drop 16) (p + 16) c') ∧ (Sand.Home c'.mem) ∧ (d' = d) ∧
       (∃ (f : Nat → Choice) (n : Nat) (p q : Sys), ∀ (x : List UInt8), Crossed j fetch f n p q ⟨Sand.view c.mem, d, x⟩ ⟨Sand.view c'.mem, d, x⟩) ∧
       (∀ (x : List UInt8), _root_.Sys.Obey 9 (Sys.PRC j) (Sys.TAB j) (Base.nat4 r 8) ⟨Sand.view c.mem, d, x⟩ ⟨Sand.view c'.mem, d', x⟩))) d (Sand.behind Sand.Code.loop) c := by
   have ow : Sand.Code.OWN = 33554432 := rfl
-  refine (Sand.does_ring (d := d) h H k (by rw [ha, ow]; unfold Sys.PRC; omega) (by rw [hb, ow]; unfold Sys.TAB; omega) ?_).flows ?_
+  refine (Sand.does_ring (d := d) h H k (by rw [ha, ow]; unfold Sys.PRC; omega) (by rw [hb, ow]; unfold Sys.TAB; omega) ?_ (by rw [ha, hb]; exact fit)).flows ?_
   · intro m9 q i hi; rw [ha, hb] at q; obtain ⟨f, n, p, q, w⟩ := means j hj _ _ q
     have w := w d []
     obtain ⟨r1, r2, r3, _⟩ := id R; obtain ⟨hs, hg⟩ := places_good hj r1 (_root_.Sys.n8_lt _ _) r2

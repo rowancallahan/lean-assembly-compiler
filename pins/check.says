@@ -209,7 +209,8 @@ Sand.tread
       Sand.Head s d c t o r p →
         (Base.nat4 r 12 = 4 ∨ Base.nat4 r 12 = 15 → Sand.Scope.may (Base.nat4 r 0) (Base.nat4 r 4 + 4294967296 * Base.nat4 r 8)) →
           (Base.nat4 r 12 = 6 → Sand.Scope.put (Base.nat4 r 0) (Base.nat4 r 4 + 4294967296 * Base.nat4 r 8)) →
-            Sand.Flow (fun [Sand.Hist] => Sand.Tread s t o r p c.mem d) d (Sand.behind Sand.Code.loop) c
+            (∀ (j : Nat), j < 4 → Base.nat4 r 12 = 9 → Sys.Right (Sand.view c.mem) j → Sand.Scope.ring (Sys.PRC j) (Sys.TAB j) (Sand.view c.mem)) →
+              Sand.Flow (fun [Sand.Hist] => Sand.Tread s t o r p c.mem d) d (Sand.behind Sand.Code.loop) c
 
 Sand.gives
 ∀ [P : Sand.Progs] {k : Nat}, k = 1 ∨ k = 2 ∨ k = 3 → ∀ (x : List UInt8), Sand.Progs.sem k x ≠ []
