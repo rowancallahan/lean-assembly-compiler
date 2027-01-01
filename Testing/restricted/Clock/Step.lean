@@ -23,7 +23,8 @@ structure Agree (E : List Register) (s s' : St) : Prop where
 /-- what an instruction does to the registers: the same thing whatever the loose ones hold -/
 structure Write (F : Proven.Regs → Proven.Regs) : Prop where
   agree : ∀ E m m', Ag E m m' → Ag E (F m) (F m')
-  kept : ∀ m r, r ∈ [Register.hart_state, .minstret, .minstret_increment] → (F m).get? r = m.get? r
+  kept : ∀ m r, r ∈ [Register.hart_state, .minstret, .minstret_increment, .mtimecmp] →
+    (F m).get? r = m.get? r
   stays : ∀ m r, m.contains r = true → (F m).contains r = true
 
 theorem Write.id : Write id := ⟨fun _ _ _ h => h, fun _ _ _ => rfl, fun _ _ h => h⟩
@@ -40,7 +41,7 @@ theorem Ag.insert {E m m'} (h : Ag E m m') (r : Register) (v : RegisterType r) :
     exact c.imp_right (h.there q)
 
 theorem Write.insert (r : Register) (v : RegisterType r)
-    (hr : r ∉ [Register.hart_state, .minstret, .minstret_increment]) : Write (·.insert r v) :=
+    (hr : r ∉ [Register.hart_state, .minstret, .minstret_increment, .mtimecmp]) : Write (·.insert r v) :=
   ⟨fun _ _ _ h => h.insert r v, fun m q hq => get_put m r q v (fun e => hr (e ▸ hq)), fun m q h => by
     show (m.insert r v).contains q = true
     rw [Std.ExtDHashMap.contains_insert, h, Bool.or_true]⟩
@@ -53,7 +54,7 @@ theorem Write.xset (rd : Fin 32) (v : BitVec 64) : Write (Proven.xset · rd v) :
     all_goals (apply h.insert)
   · refine get_xset _ _ _ _ (fun hx => ?_)
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-    rcases hr with rfl | rfl | rfl <;> exact absurd hx (by decide)
+    rcases hr with rfl | rfl | rfl | rfl <;> exact absurd hx (by decide)
   · unfold Proven.xset
     split
     · exact h
@@ -196,7 +197,8 @@ theorem step {E s s' m pc w i} (a : Agree E s s') (sub : E ⊆ loose) (h : Mach 
     ∃ t t', try_step 0 false s = .ok false t ∧ try_step 0 false s' = .ok false t' ∧ Agree E t t' := by
   obtain ⟨F, M, f, e, e'⟩ := same
   refine step_of a sub sub h code hpc decode plain e e' ((a.next pc).put f M)
-    (fun q hq => f.kept _ q hq) (f.stays _ _ ?_) minstret
+    (fun q hq => f.kept _ q (List.mem_append_left [Register.mtimecmp] hq)) (f.stays _ _ ?_)
+    minstret
   unfold Restricted.next; simp
 
 end ClockSteps

@@ -3,6 +3,7 @@
 carries over to it. -/
 import Clock.Induct
 import Clock.Back
+import Clock.Alarm
 open LeanRV64D LeanRV64D.Functions Sail Sail.ConcurrencyInterfaceV1
 
 namespace ClockReal
@@ -126,13 +127,47 @@ theorem back_put (d : PutDoes m z) (disk : x.disk = m.disk) (out : x.out = m.out
   rest := ⟨d.rest.1.trans disk.symm, d.rest.2.trans round.symm⟩
 end
 
+/-- `Alarm` for the word at `pc`, whoever decoded it -/
+theorem alarm_named {s u t : St} {pc w i mm} (hpc : s.regs.get? .PC = some pc) (code : Code s pc w)
+    (mach : Mach s mm) (dec : ∀ v, Mach v mm → ext_decode w v = .ok i v) (al : Alarm i u t) :
+    ∀ pc' w' i' mm', s.regs.get? .PC = some pc' → Code s pc' w' → Mach s mm' →
+      (∀ v, Mach v mm' → ext_decode w' v = .ok i' v) → Alarm i' u t := by
+  intro pc' w' i' mm' hpc' code' mach' dec'
+  have e : pc' = pc := Option.some.inj (hpc'.symm.trans hpc)
+  subst e
+  have m : mm' = mm := Option.some.inj (mach'.mstatus.symm.trans mach.mstatus)
+  subst m
+  have ww : w' = w := by
+    have b0 := Option.some.inj (code'.b0.symm.trans code.b0)
+    have b1 := Option.some.inj (code'.b1.symm.trans code.b1)
+    have b2 := Option.some.inj (code'.b2.symm.trans code.b2)
+    have b3 := Option.some.inj (code'.b3.symm.trans code.b3)
+    have four : ∀ x : BitVec 32, x = x.extractLsb' 24 8 ++ x.extractLsb' 16 8 ++
+        x.extractLsb' 8 8 ++ x.extractLsb' 0 8 := fun x => by
+      apply BitVec.eq_of_getLsbD_eq
+      intro k hk
+      simp only [BitVec.getLsbD_append, BitVec.getLsbD_extractLsb']
+      repeat' split
+      all_goals (simp (discharger := omega) [decide_eq_true])
+      all_goals (congr 1; omega)
+    rw [four w', four w, b0, b1, b2, b3]
+  subst ww
+  have ii : i' = i := by
+    have h := (dec' s mach).symm.trans (dec s mach)
+    injection h
+  subst ii
+  exact al
+
 /-- an instruction of ours can be taken, whatever the clocks and t1 hold -/
 theorem can_step [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {v : Driver}
     (good : v.Good) {u : Setup} {program : List UInt8} {m0 m : Mc} (fit : Fits image u)
     (boot : Boot image u program m0) {y : St} (r : Reach image v u.blocks m0 m)
     (priv : m.s.regs.get? .cur_privilege = some .Machine) (alike : Alike m.s y)
     (nd : ∀ d ∈ [image.blkInit, image.blkIo, image.putn], ¬ atM m.s d) :
-    ∃ y', StepTo (ticked y 0#64 0#64 0#64) y' := by
+    ∀ ta tb tc : BitVec 64, ∃ y', StepTo (ticked y ta tb tc) y' ∧
+      (∀ pc' w' i' mm', m.s.regs.get? .PC = some pc' → Code m.s pc' w' → Mach m.s mm' →
+        (∀ v, Mach v mm' → ext_decode w' v = .ok i' v) → Alarm i' (ticked y ta tb tc) y') := by
+  intro ta tb tc
   obtain ⟨-, at_, hpc, -, -, known, box⟩ :=
     here_of_reach v good u program m0 m fit Link.nanoDoes boot r priv
   have noX6 : Register.x6 ∉ loose := by decide +kernel
@@ -140,11 +175,17 @@ theorem can_step [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {v : D
   have of_ready : ∀ {E E' pc_ w i mm}, Agree E m.s y → E ⊆ ClockSteps.loose → loose ⊆ E →
       m.s.regs.get? .PC = some pc_ → Mach m.s mm → Code m.s pc_ w →
       (∀ q, Mach q mm → ext_decode w q = .ok i q) → is_lpad_instruction i = false →
-      ClockSteps.Ready E (next m.s pc_) mm i E' → ∃ y', StepTo (ticked y 0#64 0#64 0#64) y' := by
+      ClockSteps.Ready E (next m.s pc_) mm i E' → ∃ y', StepTo (ticked y ta tb tc) y' ∧
+      (∀ pc' w' i' mm', m.s.regs.get? .PC = some pc' → Code m.s pc' w' → Mach m.s mm' →
+        (∀ v, Mach v mm' → ext_decode w' v = .ok i' v) → Alarm i' (ticked y ta tb tc) y') := by
     intro E E' pc_ w i mm ag sub l p mach code dec plain ready
-    obtain ⟨_, t', -, one, -⟩ :=
-      ready_step dec ready (agree_tick ag l 0#64 0#64 0#64) sub mach code p plain mach.minstret
-    exact ⟨t', 0, false, _, one⟩
+    have ag' := agree_tick ag l ta tb tc
+    have mn := Restricted.Kernel.mach_next mach pc_
+    obtain ⟨both, sub'⟩ := ready_both ready (ag'.next pc_) sub mn
+    obtain ⟨_, t', -, one, -, al⟩ :=
+      alarm_step (fun _ e st => ready_alarm ready (ag'.next pc_) sub mn e st) ag' sub sub' mach code p
+        dec plain both mach.minstret
+    exact ⟨t', ⟨0, false, _, one⟩, alarm_named p code mach dec al⟩
   by_cases inbox : InBoxText at_
   · obtain ⟨t, d⟩ := box inbox
     obtain ⟨k, k136, pck, ⟨E', kn, -, -⟩, win, -⟩ := box_step d
@@ -174,16 +215,30 @@ theorem can_step [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {v : D
       obtain ⟨E2, ready⟩ := fine loose loose_sub_ noX6
       rw [ii] at ready
       have mn := Restricted.Kernel.mach_next mach (BitVec.ofNat 64 (boxAt + 4 * 51))
-      have ag' := agree_tick ag (List.subset_cons_of_subset _ self) 0#64 0#64 0#64
+      have ag' := agree_tick ag (List.subset_cons_of_subset _ self) ta tb tc
       have nx' := ag'.next (BitVec.ofNat 64 (boxAt + 4 * 51))
       cases ready
       case ld =>
         have both := ld_t1_both (E := loose) nx' x6_loose mn 48#12 10#5 _ _ (by assumption)
           (by assumption) (by assumption) (by decide)
         rw [← ii] at both
-        obtain ⟨_, t', -, one, -⟩ := step_both ag' x6_loose loose_sub_ mach fetch p dec plain both
-          mach.minstret
-        exact ⟨t', 0, false, _, one⟩
+        have still : ∀ t', execute i (next (ticked y ta tb tc) (BitVec.ofNat 64 (boxAt + 4 * 51)))
+            = .ok (.Retire_Success ()) t' →
+            ((∀ imm r2 r1, i = .Make_instruction_S (.STORE (imm, reg r2, reg r1, 8)) →
+              xval (next (ticked y ta tb tc) (BitVec.ofNat 64 (boxAt + 4 * 51))).regs r1.toFin
+                + imm.signExtend 64 ≠ 0x2004000#64) →
+              t'.regs.get? .mtimecmp = (next (ticked y ta tb tc)
+                (BitVec.ofNat 64 (boxAt + 4 * 51))).regs.get? .mtimecmp) →
+            Alarm i (next (ticked y ta tb tc) (BitVec.ofNat 64 (boxAt + 4 * 51))) t' :=
+          fun t' _ st => by
+            have none : timerReg (next (ticked y ta tb tc) (BitVec.ofNat 64 (boxAt + 4 * 51))) i
+                = none := by rw [ii]; rfl
+            unfold Alarm
+            rw [none]
+            exact st (fun _ _ _ h => by rw [ii] at h; cases h)
+        obtain ⟨_, t', -, one, -, al⟩ := alarm_step still ag' x6_loose loose_sub_ mach fetch p dec
+          plain both mach.minstret
+        exact ⟨t', ⟨0, false, _, one⟩, alarm_named p fetch mach dec al⟩
       all_goals exact absurd ‹(10#5 : BitVec 5) = 5#5› (by decide)
     · have t0 : j = 43 → xval m.s.regs 5 = 0x2004000#64 := fun e => x5 (e ▸ pj)
       obtain ⟨E2, kn2, sub2, -⟩ := win lo (by omega) (fun q => t0 (by
@@ -216,9 +271,11 @@ theorem can_step [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {v : D
     rcases rdy with rdy | rfl
     · obtain ⟨E', ready, -⟩ := rdy loose loose_sub_ noX6
       exact of_ready ag loose_sub_ self p mach code dec plain ready
-    · obtain ⟨_, t', -, one, -⟩ := ClockSteps.step_minstret
-        (agree_tick ag self 0#64 0#64 0#64) loose_sub_ mach code p dec plain
-      exact ⟨t', 0, false, _, one⟩
+    · obtain ⟨_, t', -, one, -, still⟩ := ClockSteps.step_minstret
+        (agree_tick ag self ta tb tc) loose_sub_ mach code p dec plain
+      refine ⟨t', ⟨0, false, _, one⟩, alarm_named p code mach dec ?_⟩
+      unfold Alarm
+      exact still
 
 /-- `NotStuckReal` -/
 theorem not_stuck_real [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] :
@@ -272,7 +329,7 @@ theorem not_stuck_real [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] 
     | time user => rw [priv] at user; cases user
   · have nd : ∀ d ∈ [image.blkInit, image.blkIo, image.putn], ¬ atM m.s d :=
       fun d hd h => driver ⟨d, hd, h⟩
-    obtain ⟨y', one⟩ := can_step good fit boot reach priv i.alike nd
+    obtain ⟨y', one, -⟩ := can_step good fit boot reach priv i.alike nd 0#64 0#64 0#64
     refine ⟨{ x with s := y', round := if pc x.s = some image.run then x.round + 1 else x.round },
       .cpu x _ _ _ y' one (fun d hd h => nd d hd ((i.alike.at_ d).1 h)) _ (fun a => ?_)
         (fun a => ?_)⟩
@@ -339,7 +396,7 @@ theorem has_of_reach [QuietHooks] [QuietMemory] [QuietDevices] [SilentCancel] {v
     cases one with
     | cpu s' h nd round c k =>
       rcases priv_of_reach good fit boot r with priv | user
-      · obtain ⟨y', real⟩ := can_step good fit boot r priv i.alike nd
+      · obtain ⟨y', real, -⟩ := can_step good fit boot r priv i.alike nd 0#64 0#64 0#64
         obtain ⟨t, one, -, there, inc⟩ := ours_step good fit boot r priv i.alike nd real
         obtain ⟨_, mach⟩ := mach_of_reach good fit boot r priv nd
         have e : s' = t := det mach h one

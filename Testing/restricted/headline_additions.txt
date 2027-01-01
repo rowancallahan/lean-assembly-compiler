@@ -1,0 +1,8 @@
+ClockReal.simulates
+ClockReal.changes_nothing_real
+ClockReal.no_panic_real
+ClockReal.not_stuck_real
+ClockReal.end_carries
+ClockReal.serves_real
+ClockReal.logged
+ClockReal.learns_nothing_of_second
