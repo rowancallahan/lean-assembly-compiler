@@ -24,13 +24,13 @@ Narrower than Lean on purpose (rejected, never read differently): the operand ma
 
 NAMES.  For the operators of `methods` (`add` is `+`, .., `shiftLeft` is `<<<`), A and B one token or a parenthesis:
 
-    `UInt64.add A B`  is  `( A + B &&& M )`           (`UInt64.add` is the instance's `+`: `rfl`; `and_eq`)
+    `UInt64.add A B`  is  `( ( A &&& (M : UInt64) ) + B )`   (`UInt64.add` is the instance's `+`: `rfl`; `and_eq`)
 
-* `&&& M` changes nothing and says that the operands are `UInt64`: M is no `UInt8`, and a `Nat` has no `&&&` (`|||` and `^^^` bind weaker than `&&&`: `( A ||| (B &&& M) )`,
-  the same value and the same types).
-
-* In Lean the arguments and the value of `UInt64.add` are `UInt64`; in the rewrite numerals may stay untyped
-  (`UInt64.sub 3 5`), and then NumSpec rejects arithmetic on them: nano is narrower there, never different.
+* `&&& M` changes nothing and says that A is a `UInt64`: M is no `UInt8`, and a `Nat` has no `&&&`.  B then has the same type: no operator takes a `UInt64` and another type.
+  M has its type written.  `AscSpec.dsA` reads it: `ds` runs `dsN`, of which this stage is a part, before `dsA`, and no stage between them looks into `( number : UInt64 )`; so it
+  becomes `(@ M)`, as if the program had it, and the def `@` is put in front.  No text can write the name `@`, so nothing in the program can stand for it or hide it.
+  Why with its type: every operand of `UInt64.add` is a `UInt64` in Lean, and here too; and M must not be a number without a type to the left of a shift, which NumSpec refuses
+  (`UInt64.add a b + (b <<< 2)`).  A numeral the program writes as B is still one: `UInt64.add a 3 + (b <<< 2)` is refused, as `a + 3 + (b <<< 2)` is.  In `- E` M stays without a type: `-5` alone is an `Int` in Lean.
 * An application binds tightest (`~~~UInt64.add a b * c` is `(~~~(UInt64.add a b)) * c`), and as an argument it needs parentheses.
 Narrower than Lean on purpose: the dot form `a.add b` (its receiver needs its type at once, which no form of the parser's
 language asks for without cost; Testing/notes/FE_UNARY.md), an operator name without its arguments.
@@ -67,9 +67,10 @@ theorem min_eq (x y : UInt64) : min x y = if y < x then y else x := by
   · rw [ite_eq_left h, ite_eq_right (UInt64.not_le.2 h)]
   · rw [ite_eq_right h, ite_eq_left (UInt64.not_lt.1 h)]
 
-/-- the end of a rewrite, by its cell: 1 (`-`) `- 1 ^^^ M )`, 2 (`~~~`) `^^^ M )`, 3 (a named operator) `&&& M )` -/
+/-- the end of a rewrite, by its cell: 1 (`-`) `- 1 ^^^ M )`, 2 (`~~~`) `^^^ M )`, 3 (a named operator, after A) `&&& ( M : UInt64 ) )` -/
 def close (c : Nat) : List UInt64 :=
-  (if c = 1 then [11, 5, 1, 0, 0, 0, 0, 0, 0, 0] else []) ++ [if c = 3 then 26 else 22, 5, 255, 255, 255, 255, 255, 255, 255, 255, 7]
+  if c = 3 then [26, 6, 5, 255, 255, 255, 255, 255, 255, 255, 255, 8, 3, 7, 7]
+  else (if c = 1 then [11, 5, 1, 0, 0, 0, 0, 0, 0, 0] else []) ++ [22, 5, 255, 255, 255, 255, 255, 255, 255, 255, 7]
 
 /-- one row per operator with a name: the characters of its name in Lean's `UInt64` namespace, and its token -/
 def methods : List (List UInt64 × UInt64) :=
@@ -109,7 +110,7 @@ def sel (k : UInt64) (p q : List UInt64) : List UInt64 :=
 /-- a token `a` before a `.`, and the words `r` after the `.`: the words written, the rest, and the new cell of `go` -/
 def named (a r : List UInt64) : Option (List UInt64 × List UInt64 × Nat) :=
   (splitTok r).bind fun (m, r2) => (mtag m).bind fun k =>
-    if a = [3] then some ([6], r2, k.toNat + 3)
+    if a = [3] then some ([6, 6], r2, k.toNat + 3)
     else none
 
 /-- what a token is here (`q`: the state before it): 1 the prefix operator `-`, 2 `~~~`, 3 a shift, 4 a `~~~` or `.` where
@@ -136,9 +137,9 @@ def go : Nat → List UInt64 → List Nat → Nat → Option (List UInt64)
   | 0, _, _, _ => none
   | f + 1, ts, cs, q =>
     if q = 6 then
-      if cs.headD 0 = 3 then (go f ts cs.tail 1).map (close 3 ++ ·)
+      if cs.headD 0 = 3 then (go f ts cs.tail 1).map ([7] ++ ·)
       else if cs.headD 0 < 3 then none
-      else (go f ts (3 :: cs.tail) 5).map ([UInt64.ofNat (cs.headD 0 - 3)] ++ ·)
+      else (go f ts (3 :: cs.tail) 5).map ((close 3 ++ [UInt64.ofNat (cs.headD 0 - 3)]) ++ ·)
     else if ts = [] then (if q ≤ 1 ∧ (pop false cs).2.length = 1 then some (pop false cs).1 else none)
     else (splitTok ts).bind fun (a, r) =>
       if r.head? = some 55 then

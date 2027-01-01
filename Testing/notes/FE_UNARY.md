@@ -10,7 +10,7 @@ Specification: `Nano/Lexer/OpSpec.lean` (rules, Lean's precedences, what is reje
 |---|---|---|
 | `-E` | `( E - 1 ^^^ M )`, M = 2^64 - 1 | `OpSpec.neg_eq` |
 | `~~~E` | `( E ^^^ M )` | `OpSpec.compl_eq` |
-| `UInt64.add A B` | `( A + B &&& M )` | `rfl`, `OpSpec.and_eq` |
+| `UInt64.add A B` | `( ( A &&& (M : UInt64) ) + B )` | `rfl`, `OpSpec.and_eq` |
 | `max P Q` (P, Q: one token each) | `( if P < Q then Q else P )` | `OpSpec.max_eq` |
 | `min P Q` | `( if Q < P then Q else P )` | `OpSpec.min_eq` |
 
@@ -25,7 +25,7 @@ A rewrite must not give an operand a type it does not have in Lean, nor hide tha
   numerals). `a + -5`, `-5 < a` are accepted.
 * 2027-01-01: it must also not accept an operand of another type. `( E * M )` and `( A + B )` were products and sums of `Nat`s and `UInt8`s too, so `-n` and `UInt64.add n 3` for a `Nat` `n`
   and `UInt64.add b b` for a `UInt8` `b` were accepted; Lean refuses them. `^^^` and `&&&` with M are operators of `UInt64` only. Test: `type_place.py`, places `unary -` and `UInt64.* 1`, `2`, `both`.
-* Lost by `&&& M`: a named operator to the left of a shift in one formula (`UInt64.add a b + (b <<< 2)`), because M is a number without a type there. Later: NAT_OWNER_PAGE.md, "Open".
+* M has its type written in `UInt64.add A B` (not in `-E`: `-5` alone is an `Int`). Without it M is a number without a type to the left of a later shift, and NumSpec refuses `UInt64.add a b + (b <<< 2)`. Of 1,190 texts 714 were accepted before the repair; `( A + B &&& M )` (93088133d, the release before the numbers) loses 104 of them, `( ( A &&& M ) + B )` 64, this one none, and it takes 84 more (`UInt64.shiftLeft 3 b`). Test: `fuzz/named_ops.py`.
 * The operands of `max`, `min` stay untyped if they are: both are compared and returned, as in Lean.
 
 ## The dot form `a.add b`: built, proved, taken out

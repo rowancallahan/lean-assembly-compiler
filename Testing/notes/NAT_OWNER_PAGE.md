@@ -9,7 +9,7 @@ Against Lean 4.37, 9c6ccba35. Nothing in `Spec/` changes. All lines in full: NAT
 | 4. what is accepted (`ParSpec.binTy`) | `.. else none` | `.. else if isNum tb ∧ ta.join tb = some (.s .nt) then (natNd op a b).map fun e => (e, .s .nt) else none` |
 | 5. when the meaning stops (`Sem`) | `inductive Stop \| cap \| stuck` | `inductive Stop \| cap \| stuck \| big`; `a + b`: `if a.toNat + b.toNat < 2 ^ 64 then .ok [.w (a + b)] else .error .big`; `a * b` the same |
 | 6. how `-a` is read (`OpSpec`) | `( E * M )` | `( E - 1 ^^^ M )`, M = 2^64 - 1 |
-| 7. how `UInt64.add A B` is read, all ten names | `( A + B )` | `( A + B &&& M )` |
+| 7. how `UInt64.add A B` is read, all ten names | `( A + B )` | `( A + B &&& M )` in the release before this one; with the numbers `( ( A &&& (M : UInt64) ) + B )` |
 
 In the three theorems for RISC-V, ARM and x86-64 line 1 has no `NoCap`: there it is proved.
 
@@ -20,13 +20,9 @@ In the three theorems for RISC-V, ARM and x86-64 line 1 has no `NoCap`: there it
 4. The five operators between two `Nat`s were refused and are now accepted; a `Nat` and a `UInt64` together are still refused.
 5. The stop comes exactly when a sum or a product is 2^64 or more. `a - b` below zero is 0, `x / 0` is 0 and `x % 0` is `x`, as in Lean.
 6. and 7. A repair. nano accepted `UInt64.add b c` for two `UInt8`s, and with this step also `-n` for a `Nat`; Lean refuses both. The values of accepted programs do not change (`neg_eq`, `and_eq`).
-   What 7 costs: nano refuses a number without a type to the left of a shift, and M is one. So a named operator to the LEFT of a shift in the same formula or comparison is refused now, and was accepted
-   before: `UInt64.add a b + (b <<< 2)`, `UInt64.shiftLeft a 1 + UInt64.shiftLeft b 2`. A `let` for the first part helps; to the right of the shift, or alone, nothing changes.
+   Why 7 has two forms: the first refuses a named operator to the LEFT of a shift in the same formula or comparison (`UInt64.add a b + (b <<< 2)`), which was accepted before; a `let` for the first part
+   helps. The second refuses nothing that was accepted (1,190 texts: 714 before, all of them still, 84 more, all equal to Lean's). It costs time in the finished program, for the ten names only (`a + b` costs nothing more): about 34 RISC-V instructions for each use, the first form 13 (a loop of 100,000 steps with two of them: 17 instructions a step before the repair, 43, 85).
 
 **Beside it, proved for a named program** (Main/Side/NatWitness.lean): its numbers stay below 2^64 on exactly the inputs of at most 64 bytes; there it gives Lean's answer, on every longer input it stops with -75.
-
-**Open, for a later version:** line 7 without this loss. `UInt64.add A B` as `( ( A &&& (M : UInt64) ) + B )`: of 1,190 texts 714 were accepted before the repair; line 7 as above loses 104 of them, this form none, and it
-accepts 84 more; Lean proves all 798 equal. Tried as text; proved for the two stages `OpSound` and `DsTok` (Testing/nano/nat4/op_typed_m.patch), the compiler with it was never finished. It costs a call at run time for each named
-operator, not measured. Another form: `@ ( A op B )`, `@` the identity on `UInt64`, tried by MEMORY-SHARE.
 
 **The questions:** are 2 to 5 all right? Are 6 and 7?

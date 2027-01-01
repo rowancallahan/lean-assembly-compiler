@@ -34,6 +34,7 @@ refused | 9 checks, all as expected$ | $V/run/refused.sh $W/refused
 alias | all PASS | $V/fuzz/alias_regress.sh $W/alias
 cap_regress | . | mkdir -p $W/cap; python3 $V/parcap/cap_regress.py $B1 $V/B2.bin $W/cap
 speed | , 0 over the limit$ | cc -O2 $V/run/nanorun.c -o $W/nanorun_speed && python3 Testing/bench/nano-compile/speed.py $W/nanorun_speed
+named_ops | ^named_ops: | cc -O2 $V/run/nanorun.c -o $W/nanorun_named && python3 $V/fuzz/named_ops.py $W/nanorun_named $V/B2.bin $W/named_ops
 nat4_edges | ^edges: .* results right; | cc -O2 $V/run/nanorun.c -o $W/nanorun_nat4 && python3 Testing/nano/nat4/edges.py $W/nanorun_nat4 $V/B2.bin
 neg_widths | . | python3 $V/boot/neg_widths.py $B1
 rd_facts | . | lean Testing/denotes_real/RdFacts.lean && lean Testing/denotes_real/LenNFacts.lean

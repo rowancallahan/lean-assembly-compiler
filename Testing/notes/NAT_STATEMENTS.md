@@ -104,11 +104,11 @@ In words: an operator between two `Nat`s was refused; now `+ - * / %` are accept
 -    `- E`            is  `( E * M )`
 +    `- E`            is  `( E - 1 ^^^ M )`
 -    `UInt64.add A B`  is  `( A + B )`
-+    `UInt64.add A B`  is  `( A + B &&& M )`
++    `UInt64.add A B`  is  `( ( A &&& (M : UInt64) ) + B )`
 ```
 
 The values are the same (`neg_eq`, `and_eq`). The old form was also a product or a sum of `Nat`s, so nano accepted `-n` and `UInt64.add n 3` for a `Nat` `n`, which Lean refuses; for `UInt8` it
-accepted `UInt64.add b b` even before this step. `^^^` and `&&&` with M exist only for `UInt64`, so all of these are refused now.
+accepted `UInt64.add b b` even before this step. `^^^` and `&&&` with M exist only for `UInt64`, and no operator takes a `UInt64` and another type, so all of these are refused now.
 
 ## 5. When the meaning stops (`Sem`)
 

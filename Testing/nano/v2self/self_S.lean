@@ -1772,16 +1772,16 @@ def t41 (t : Buf) : Buf :=
     if bsize o < 16777216 then o else bnew
 
 /-! The OPERATOR FORMS (`t97`; specification `OpSpec.ops`, Nano/Lexer/OpSpec.lean): `~~~ E` (token 54) becomes
-`( E ^^^ M )` and a prefix `- E` becomes `( E - 1 ^^^ M )`, M = 2^64 - 1; `UInt64.add A B` (token 55 = `.`) becomes `( A + B &&& M )`,
+`( E ^^^ M )` and a prefix `- E` becomes `( E - 1 ^^^ M )`, M = 2^64 - 1; `UInt64.add A B` (token 55 = `.`) becomes `( ( A &&& ( M : UInt64 ) ) + B )`,
 `max P Q`, `min P Q` (one token each) become an `if` (`t101`, `t102`).  `t95` is the rewrite, one token per step: the stack `s` (top at `d`) holds
 OpSpec.go's cells, `q` its state (6: an argument just ended, a step without a token), `o` the output; `t93` tells what a token
-is (`OpSpec.kind`), `t94` ends the finished prefix operators (`OpSpec.pop`), `t103` writes the end of one or of a named operator; `t99` is the
+is (`OpSpec.kind`), `t94` ends the finished prefix operators (`OpSpec.pop`), `t103` writes a token and M; `t99` is the
 operator of a name token (`OpSpec.mtag`; one row per operator: its name read by `t98` as a number, 6 bits per letter).
 `t96`: 1 there is no such form (the tokens pass unchanged, no allocation), 2 there is one, 0 a malformed token before one
 (`p`: the token before). -/
 
 def t103 (o : Buf) (k : UInt64) : Buf :=
-  t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 o k) 5) 255) 255) 255) 255) 255) 255) 255) 255) 7
+  t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 (t26 o k) 5) 255) 255) 255) 255) 255) 255) 255) 255
 
 def t93 (a q : UInt64) : UInt64 :=
   if a == 54 then if q == 1 then 4 else if q == 5 then 4 else 2
@@ -1792,8 +1792,8 @@ def t94 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 × Buf
   | 0, s, d, h, o => (d, o)
   | n + 1, s, d, h, o =>
     if bget s d == 0 then (d, o)
-    else if bget s d == 1 then if h == 3 then (d, o) else t94 n s (d - 1) h (t103 (t90 (t26 o 11)) 22)
-    else if bget s d == 2 then t94 n s (d - 1) h (t103 o 22)
+    else if bget s d == 1 then if h == 3 then (d, o) else t94 n s (d - 1) h (t26 (t103 (t90 (t26 o 11)) 22) 7)
+    else if bget s d == 2 then t94 n s (d - 1) h (t26 (t103 o 22) 7)
     else (d, o)
 
 def t98 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64
@@ -1854,8 +1854,8 @@ def t95 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 → Buf → Buf
   | n + 1, t, i, d, s, q, o =>
     if q == 6 then
       let c := bget s d;
-      if c == 3 then t95 n t i (d - 1) s 1 (t103 o 26)
-      else t95 n t i d (bset s d 3) 5 (t26 o (c - 3))
+      if c == 3 then t95 n t i (d - 1) s 1 (t26 o 7)
+      else t95 n t i d (bset s d 3) 5 (t26 (t26 (t26 (t26 (t26 (t103 (t26 o 26) 6) 8) 3) 7) 7) (c - 3))
     else if i < bsize t then
       let e := t0 t i;
       if e == 0 then bnew
@@ -1865,7 +1865,7 @@ def t95 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 → Buf → Buf
           let g := t0 t (e + 1);
           let m := t99 t (e + 1) g;
           if g == 0 then bnew else if m == 0 then bnew
-          else if bget t i == 3 then t95 n t g (d + 1) (t70 3 s d (m + 3)) 5 (t26 o 6)
+          else if bget t i == 3 then t95 n t g (d + 1) (t70 3 s d (m + 3)) 5 (t26 (t26 o 6) 6)
           else bnew
         else bnew
       else
