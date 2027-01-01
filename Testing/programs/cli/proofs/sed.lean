@@ -119,17 +119,17 @@ theorem sed_correct (args fs : List (List UInt8)) (h : Fine args fs []) : m (blo
     have finish : ∀ (y : Table) (Q : Bool) (r : Option (List Cmd)), (match r with
         | none => y.i = 0
         | some cs => y.i = 0 ∧ 65536 < (cs.map Cmd.room).sum + 4 ∨ y.i ≠ 0 ∧ y.b.length ≤ 2 ^ 57 ∧ y.t.length ≤ 2 ^ 49 ∧ Known' x y.b y.t cs) →
-        (if (y.i == 0 || decide (65536 < bsize y.b + 4)) = true then put [] 1 else go 1125899906842624 x (oneIf Q) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) 1 0 0 (dup 65536 0 (bsize y.b) y.b) y.t bnew bnew bnew [] bnew 0 0 0 0 0 0 4294967296) =
+        (if (y.i == 0 || decide (65536 < bsize y.b + 4)) = true then put [] 1 else go 1125899906842624 x (oneIf Q) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) 1 0 0 (dup 65536 0 (bsize y.b) y.b) y.t bnew bnew bnew [] bnew 0 0 0 0 0 0 4294967296 0) =
           (match r with
             | none => ((1, []) : UInt8 × List UInt8)
             | some cs => if 65536 < (cs.map Cmd.room).sum + 4 then (1, []) else (match fs.flatMap lines with
               | [] => (0, [])
-              | w :: ws => run Q (fs.flatten.getLast? = some 10) (2 ^ 32) 0 (cs.map (·, .before)) 1 w ws ⟨[], false, [], []⟩)).2 ++
+              | w :: ws => run Q (fs.flatten.getLast? = some 10) (2 ^ 32) 0 (cs.map (·, .before)) 1 w ws ⟨[], false, [], [], false⟩)).2 ++
           [(match r with
             | none => ((1, []) : UInt8 × List UInt8)
             | some cs => if 65536 < (cs.map Cmd.room).sum + 4 then (1, []) else (match fs.flatMap lines with
               | [] => (0, [])
-              | w :: ws => run Q (fs.flatten.getLast? = some 10) (2 ^ 32) 0 (cs.map (·, .before)) 1 w ws ⟨[], false, [], []⟩)).1] := by
+              | w :: ws => run Q (fs.flatten.getLast? = some 10) (2 ^ 32) 0 (cs.map (·, .before)) 1 w ws ⟨[], false, [], [], false⟩)).1] := by
       intro y Q r hy
       cases r with
       | none => have hy : y.i = 0 := hy; rw [if_pos (by simp [hy])]; rfl
@@ -167,7 +167,7 @@ theorem sed_correct (args fs : List (List UInt8)) (h : Fine args fs []) : m (blo
                   · have := ih h; omega
               have := len fs f1
               omega
-            have := go_eq (ps := ps) hx Q (fs.flatten.getLast? = some 10) 1125899906842624 [] (filled fs) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) 1 1 _ (y.b ++ y.b) y.t bnew bnew ⟨[], false, [], []⟩ bnew 0 bnew 0 0 0 0 0 0 4294967296 [] 0 (Seg.none hx (by omega)) nf r4
+            have := go_eq (ps := ps) hx Q (fs.flatten.getLast? = some 10) 1125899906842624 [] (filled fs) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) (nextFile (len' x) x (argsEnd x)) 1 1 _ (y.b ++ y.b) y.t bnew bnew ⟨[], false, [], [], false⟩ bnew 0 bnew 0 0 0 0 0 0 4294967296 [] 0 (Seg.none hx (by omega)) nf r4
               (by simp only [List.length_nil, show (4294967296 : UInt64).toNat = 4294967296 from rfl, if_neg (show ¬ (0 : UInt64) = 2 by decide)]; omega)
               small (by rw [r2]; simp) rfl (by simp only [List.length_nil, show (4294967296 : UInt64).toNat = 4294967296 from rfl, if_neg (show ¬ (0 : UInt64) = 2 by decide)]; omega) y6 (by omega) (Dbl.of y5 (by omega)) (by rw [List.length_append]; omega) e0 e0 (by simp) e0 (by simp) rfl (Nat.zero_le _) (fun _ => e0) (fun h => absurd rfl h)
             rw [lines_nil, List.nil_append, r1] at this

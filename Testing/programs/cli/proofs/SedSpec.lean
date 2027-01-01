@@ -283,9 +283,11 @@ structure Out where
   hold : List UInt8
   /-- the texts of `a`, each with its newline; they are written when the line is done with -/
   waiting : List UInt8
+  /-- `s` has replaced something since a line was last read (`t` asks) -/
+  subbed : Bool := false
 def Out.close (o : Out) : List UInt8 := o.o ++ if o.owed then [10] else []
-def Out.add (o : Out) (l : List UInt8) (nl : Bool) : Out := ⟨o.close ++ l ++ (if nl then [10] else []), !nl, o.hold, o.waiting⟩
-def Out.flush (o : Out) : Out := if o.waiting = [] then o else ⟨o.close ++ o.waiting, false, o.hold, []⟩
+def Out.add (o : Out) (l : List UInt8) (nl : Bool) : Out := ⟨o.close ++ l ++ (if nl then [10] else []), !nl, o.hold, o.waiting, o.subbed⟩
+def Out.flush (o : Out) : Out := if o.waiting = [] then o else ⟨o.close ++ o.waiting, false, o.hold, [], o.subbed⟩
 /-- how the commands ended: at the last one, by `d`, by `q`, or because the line got too long -/
 inductive End where
   | on
@@ -336,7 +338,9 @@ def runLine (n : Nat) (last nl : Bool) : Nat → List (Cmd × Range) → List UI
     | .ins t => go w (o.add t true)
     | .chg t => ((c, r) :: cs, w, if c.b.isSome ∧ c.neg = false ∧ r = .inside ∧ (c.b.any Addr.isLast && last) = false then o else o.add t true, .d)
     | .s s => if tooLong ≤ (s.apply w).1.length then ((c, r) :: cs, w, o, .long) else
-      go (s.apply w).1 (if (s.apply w).2 && s.show' then o.add (s.apply w).1 nl else o)
+      go (s.apply w).1 (let o := { o with subbed := o.subbed || (s.apply w).2 }; if (s.apply w).2 && s.show' then o.add (s.apply w).1 nl else o)
+/-- a line has been read -/
+def Out.fresh (o : Out) : Out := { o with subbed := false }
 /-- The line under work is `w`, its number `n`, and the lines `ws` follow it; the first `skip` commands are done. `ended`: the last line of the input has a newline; `d`: how often `D` may still start again.
 POSIX: `n` writes the line unless `-n`, and `N` adds the next one behind a newline. Without a next line both leave: `n` writes the line as at the end, `N` does not (GNU does). Status 4: a line got too long, or `D` went on too long -/
 def run (quiet ended : Bool) (d skip : Nat) (cs : List (Cmd × Range)) (n : Nat) (w : List UInt8) (ws : List (List UInt8)) (o : Out) : UInt8 × List UInt8 :=
@@ -345,17 +349,17 @@ def run (quiet ended : Bool) (d skip : Nat) (cs : List (Cmd × Range)) (n : Nat)
   match runLine n ws.isEmpty nl skip cs w o with
   | (cs, w, o, .on) => (match ws with
     | [] => (0, (shown w o).flush.o)
-    | x :: r => run quiet ended d 0 cs (n + 1) x r (shown w o).flush)
+    | x :: r => run quiet ended d 0 cs (n + 1) x r (shown w o).flush.fresh)
   | (cs, _, o, .d) => (match ws with
     | [] => (0, o.flush.o)
-    | x :: r => run quiet ended d 0 cs (n + 1) x r o.flush)
+    | x :: r => run quiet ended d 0 cs (n + 1) x r o.flush.fresh)
   | (_, w, o, .q) => (0, (shown w o).flush.close)
   | (_, _, o, .long) => (4, o.o)
   | (cs, w, o, .next more rest) => (match ws with
     | [] => (0, (if more then o else shown w o).flush.o)
     | x :: r => if more then
-        (if tooLong ≤ (w ++ 10 :: x).length then (4, o.flush.o) else run quiet ended d (cs.length - rest) cs (n + 1) (w ++ 10 :: x) r o.flush)
-      else run quiet ended d (cs.length - rest) cs (n + 1) x r (shown w o).flush)
+        (if tooLong ≤ (w ++ 10 :: x).length then (4, o.flush.o) else run quiet ended d (cs.length - rest) cs (n + 1) (w ++ 10 :: x) r o.flush.fresh)
+      else run quiet ended d (cs.length - rest) cs (n + 1) x r (shown w o).flush.fresh)
   | (cs, w, o, .again) => (match d with
     | 0 => (4, o.o)
     | d + 1 => run quiet ended d 0 cs n w ws o)
@@ -377,4 +381,4 @@ def spec (args files : List (List UInt8)) (_inp : List UInt8) : UInt8 × List UI
     | some cs => if 65536 < (cs.map Cmd.room).sum + 4 then (1, []) else
       match files.flatMap lines with
       | [] => (0, [])
-      | w :: ws => run (has 110 l || quietLine ((scriptsOf l ops).getD [])) (files.flatten.getLast? = some 10) (2 ^ 32) 0 (cs.map (·, .before)) 1 w ws ⟨[], false, [], []⟩
+      | w :: ws => run (has 110 l || quietLine ((scriptsOf l ops).getD [])) (files.flatten.getLast? = some 10) (2 ^ 32) 0 (cs.map (·, .before)) 1 w ws ⟨[], false, [], [], false⟩
