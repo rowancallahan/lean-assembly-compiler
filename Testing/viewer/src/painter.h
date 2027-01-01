@@ -28,9 +28,11 @@ void painter_flush(Painter *p);
 void painter_render(Painter *p, const DrawList *dl, uint8_t *rgb, int w, int h,
                     const PixRect *damage);
 
-/* The letters and filled paths of the list as polygons, for the Lean painter
+/* The letters and filled paths of the list as outlines, for the Lean painter
  * (lean/Page.lean): malloc'd bytes.  int32 little-endian: w, h, count; per
- * shape: grey, even-odd, contours; per contour: points, then x y in 1/256 px.
+ * shape: grey, even-odd, contours; per contour: the start x y, the number of
+ * pieces, and per piece its kind (1 line, 2 quadratic, 3 cubic) and that many
+ * points x y.  Coordinates are in 1/256 px.
  * Letters and rules sit where painter_render puts them; pictures and clips are
  * left out (counted in *left_out). */
 uint8_t *painter_export(Painter *p, const DrawList *dl, int w, int h, size_t *len, int *left_out);

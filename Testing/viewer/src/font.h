@@ -29,8 +29,8 @@ void face_free_all(Face *first);
 /* fit != 0: put x-height and cap height on whole pixel rows (upright text). */
 void face_outline(const Face *f, int gid, float a, float b, float c, float d, float e, float f_,
                   int fit, Raster *r, Path *p);
-/* The same outline as straight pieces to a sink (see raster.h). */
+/* The same outline to a sink (see raster.h). */
 void face_trace(const Face *f, int gid, float a, float b, float c, float d, float e, float f_,
-                int fit, void (*sink)(void *, int, float, float), void *ctx);
+                int fit, void (*sink)(void *, int, const float *), void *ctx);
 
 #endif

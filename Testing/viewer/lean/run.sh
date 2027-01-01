@@ -5,7 +5,7 @@ set -eu
 cd "$(dirname "$0")"
 LEAN=${LEAN:-lean}
 out=$(mktemp -d)
-for m in Paint Area Quick Proof PageProof; do
+for m in Paint Area Quick Curve Proof PageProof; do
   LEAN_PATH="$out" $LEAN -o "$out/$m.olean" $m.lean
 done
 printf 'import PageProof\n#print axioms Paint.pictureFast_eq\n#print axioms Paint.Quick.render_eq\n#print axioms Paint.Quick.paintAll_eq\n' > "$out/Ax.lean"

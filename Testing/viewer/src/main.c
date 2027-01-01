@@ -5,8 +5,13 @@
  * readers, the painter) works on in-memory buffers.
  */
 #include <assert.h>
+#include <spawn.h>
+#include <sys/wait.h>
+#include <unistd.h>
 #include <stdio.h>
 #include <stdlib.h>
+
+extern char **environ;
 #include <string.h>
 #include <time.h>
 
@@ -63,6 +68,41 @@ static float env_num(const char *name, float fallback) {
     return v ? (float)atof(v) : fallback;
 }
 
+static void export_page(Painter *p, const DrawList *dl, int w, int h, const char *path) {
+    size_t n;
+    int left_out;
+    uint8_t *bytes = painter_export(p, dl, w, h, &n, &left_out);
+    int rc = write_output(path, bytes, n);
+    assert(rc == 0);
+    free(bytes);
+    if (left_out) printf("not exported: %d pictures or clips\n", left_out);
+}
+
+/* The switch to another painter: `program SHAPES GREYS` (lean/Page.lean). */
+static void paint_with(const char *program, Painter *p, const DrawList *dl, uint8_t *rgb,
+                       int w, int h, const char *path) {
+    char shapes[4200], greys[4200];
+    snprintf(shapes, sizeof(shapes), "%s.shapes", path);
+    snprintf(greys, sizeof(greys), "%s.gray", path);
+    export_page(p, dl, w, h, shapes);
+    fflush(stdout);
+    char *args[] = {(char *)program, shapes, greys, NULL};
+    pid_t child;
+    int rc = posix_spawn(&child, program, NULL, NULL, args, environ);
+    assert(rc == 0);
+    int status;
+    pid_t got = waitpid(child, &status, 0);
+    assert(got == child && WIFEXITED(status) && WEXITSTATUS(status) == 0);
+    uint8_t *g;
+    size_t n;
+    rc = read_all(greys, &g, &n);
+    assert(rc == 0 && n == (size_t)w * (size_t)h);
+    for (size_t i = 0; i < n; i++) rgb[3 * i] = rgb[3 * i + 1] = rgb[3 * i + 2] = g[i];
+    free(g);
+    remove(shapes);
+    remove(greys);
+}
+
 int main(int argc, char **argv) {
     if (argc != 5) {
         fprintf(stderr, "usage: %s FILE PAGE WIDTH HEIGHT\n", argv[0]);
@@ -114,15 +154,9 @@ int main(int argc, char **argv) {
                 t1 - t0, t2 - t1, t3 - t2, t2 - t0, letters);
     }
     const char *dump = getenv("VIEW_DUMP");
-    if (dump) {
-        size_t n;
-        int left_out;
-        uint8_t *bytes = painter_export(painter, &dl, width, height, &n, &left_out);
-        int wrc = write_output(dump, bytes, n);
-        assert(wrc == 0);
-        free(bytes);
-        if (left_out) printf("not exported: %d pictures or clips\n", left_out);
-    }
+    if (dump) export_page(painter, &dl, width, height, dump);
+    const char *other = getenv("VIEW_PAINTER");
+    if (other) paint_with(other, painter, &dl, rgb, width, height, path);
     painter_free(painter);
     drawlist_free(&dl);
 

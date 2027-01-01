@@ -13,6 +13,15 @@
 
 That is `picture`. It looks at every sample and every edge, so it is slow.
 
+## Curves (`Curve.lean`, part of the definition)
+
+A curved shape means the polygon this rule makes of it. A curve is cut at
+`t = k/n` into `n` straight lines, each cut point rounded to the nearest 1/256
+pixel, halves up. `n` is the first of 1, 2, 4, ..., 64 with `d <= 40 n²`
+(quadratic) or `3 d <= 40 n²` (cubic), where `d` is the largest second
+difference of the control points in x or y, in 1/256 pixel. No bound on the
+distance between curve and polygon is proved.
+
 ## The faster way (`pictureFast`)
 
 On one row of samples, find where each edge crosses the row, and for each
@@ -39,16 +48,15 @@ Proved (`Proof.lean`, `PageProof.lean`):
   get by blending each shape's `picture` over white in order. This includes that
   nothing lies outside a shape's box.
 
-Measured (`build.sh`, then `VIEW_DUMP=f.shapes ../view ... && ./paintpage
-f.shapes f.gray`), Letter page at 150 dpi, one core of a cloud VM, painting
-only (not reading the file): six test pages **40 to 510 ms** (LaTeX two columns,
-3748 letters: 490 to 510). No letter cache: every letter is painted anew.
+Measured (`build.sh`, then `VIEW_PAINTER=lean/paintpage ./view ...`), Letter page at 150 dpi, one core of a cloud VM, painting
+cutting curves and painting (not reading the file): six test pages **45 to
+580 ms** (LaTeX two columns, 3748 letters: 490 to 580). No letter cache: every letter is painted anew.
 Against the C painter (`compare_page.py`): largest difference 12 to 20 grey
-steps, mean over inked pixels 1.0 to 1.5, under 0.2 % of pixels over 8.
+steps, mean over inked pixels 1.2 to 1.7, under 0.2 % of pixels over 8.
 
-Not the same as the C page: outlines are cut into lines **by the C code** before
-Lean sees them; one grey per shape (no colour); pictures and clip paths are
-left out.
+Not the same as the C page: the C code reads the PDF and the fonts and places
+the letters (with its row fitting); one grey per shape (no colour); pictures and
+clip paths are left out.
 
 ## Tested, not proved
 
@@ -71,7 +79,7 @@ The sample share is not yet the exact share of the pixel's **area**.
   one step of it. It needs area in Lean core (no mathlib).
 - A proof about the C rasterizer's method (running sum of signed areas), which
   can only hold for shapes that do not overlap themselves.
-- Curves in the definition, the letter cache, colour.
+- A distance bound for the curve rule; the letter cache; colour.
 - nano cannot compile this yet: it uses `Int`, lists and structures.
 
 ## Run

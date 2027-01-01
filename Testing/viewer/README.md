@@ -16,7 +16,8 @@ JPEG and writes raw pixels and a PNG beside the file. `make` builds it,
 | `lean/` | the painter defined and proved in Lean; `lean/PAINT.md` |
 | `src/main.c`, `src/io.c` | the only files that call the system |
 
-Environment: `VIEW_TIME=1` prints times, `VIEW_HINT=0` switches the row fitting
+Environment: `VIEW_PAINTER=lean/paintpage` paints with the Lean painter (grey only,
+no pictures or clips; build it with `lean/build.sh`), `VIEW_TIME=1` prints times, `VIEW_HINT=0` switches the row fitting
 off (rows: x-height up from .4 px, cap height to the nearest), `VIEW_GAMMA=g` blends in v^g (default 1: the stored values; 1.4 and 1.8
 made small dark text thin).
 

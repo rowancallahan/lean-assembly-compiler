@@ -334,8 +334,8 @@ void painter_render(Painter *p, const DrawList *dl, uint8_t *rgb, int w, int h,
 typedef struct {
     uint8_t *d;
     size_t n, cap;
-    size_t count_at;      /* where the open contour's point count is */
-    uint32_t points, contours;
+    size_t count_at;      /* where the open contour's piece count is */
+    uint32_t pieces, contours;
 } Out;
 
 static void put_at(Out *o, size_t at, uint32_t v) {
@@ -352,18 +352,25 @@ static void put(Out *o, uint32_t v) {
     o->n += 4;
 }
 
-static void sink(void *ctx, int start, float x, float y) {
+static void put_xy(Out *o, const float *q, int n) {
+    for (int k = 0; k < 2 * n; k++)
+        put(o, (uint32_t)(int32_t)lrintf(fminf(fmaxf(q[k], -1e6f), 1e6f) * 256));
+}
+
+static void sink(void *ctx, int kind, const float *q) {
     Out *o = ctx;
-    if (start) {
-        if (o->points) put_at(o, o->count_at, o->points);
+    if (kind == 0) {
+        if (o->contours) put_at(o, o->count_at, o->pieces);
+        put_xy(o, q, 1);
         o->count_at = o->n;
         put(o, 0);
-        o->points = 0;
+        o->pieces = 0;
         o->contours++;
+        return;
     }
-    put(o, (uint32_t)(int32_t)lrintf(fminf(fmaxf(x, -1e6f), 1e6f) * 256));
-    put(o, (uint32_t)(int32_t)lrintf(fminf(fmaxf(y, -1e6f), 1e6f) * 256));
-    o->points++;
+    put(o, (uint32_t)kind);
+    put_xy(o, q, kind);
+    o->pieces++;
 }
 
 uint8_t *painter_export(Painter *p, const DrawList *dl, int w, int h, size_t *len, int *left_out) {
@@ -384,7 +391,7 @@ uint8_t *painter_export(Painter *p, const DrawList *dl, int w, int h, size_t *le
         put(&o, op->evenodd);
         size_t contours_at = o.n;
         put(&o, 0);
-        o.points = 0;
+        o.pieces = 0;
         o.contours = 0;
         if (op->type == DRAW_GLYPH) {
             const float *g = op->u.glyph.m;
@@ -425,7 +432,7 @@ uint8_t *painter_export(Painter *p, const DrawList *dl, int w, int h, size_t *le
             }
             path_close(&path);
         }
-        if (o.points) put_at(&o, o.count_at, o.points);
+        if (o.contours) put_at(&o, o.count_at, o.pieces);
         put_at(&o, contours_at, o.contours);
         count++;
     }

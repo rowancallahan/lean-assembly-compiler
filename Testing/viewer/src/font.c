@@ -26,7 +26,7 @@ void face_outline(const Face *f, int gid, float a, float b, float c, float d, fl
 }
 
 void face_trace(const Face *f, int gid, float a, float b, float c, float d, float e, float f_,
-                int fit, void (*sink)(void *, int, float, float), void *ctx) {
+                int fit, void (*sink)(void *, int, const float *), void *ctx) {
     Path p;
     begin(f, a, b, c, d, e, f_, fit, NULL, &p);
     p.sink = sink;
