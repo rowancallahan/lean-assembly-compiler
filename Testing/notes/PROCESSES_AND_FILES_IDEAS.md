@@ -11,7 +11,7 @@ Deadlock: two programs that both wait for more. Simplest: never wait; "no memory
 
 **Fragmentation, and is a manager of virtual memory needed?** (the owner's question; they want to think about it more)
 - If all pieces have one size (say 2 MiB, which the processor can map with one entry), scattered pieces do no harm: the page tables show them to the program as one block. So a list of free pieces is enough, and giving one is a few steps: take it from the list, write one entry.
-- "Yes" to a small manager: it keeps the list and the three states, and adds entries. "No" to the large things that Linux's has: no swapping to the disk, no memory promised that is not there, no copy on write.
+- These are the **page tables**: the processor's own list of which memory a program sees and where it really lies; LeanBox has one set for each program already. "Yes" to a small manager: it keeps the list and the three states, and adds entries. "No" to the large things that Linux's has: no swapping to the disk, no memory promised that is not there, no copy on write.
 - Waste: at most one piece for each program and kind of memory. Many tiny programs would want smaller pieces; two sizes then, later.
 - Wiping costs most: about 0.1 to 0.5 ms for 2 MiB (a guess, to be measured); done while the machine is idle, so that clean pieces lie ready.
 - Devices see real addresses, not the program's: a driver needs pieces side by side or the IOMMU, which maps them, too.
