@@ -251,6 +251,8 @@ other numeric component occurs in the emitted names).
 >     `out` there (`Finishes`: returns, no out-of-memory flag, output and its length, other memory unchanged, kept registers
 >     kept). If `out` does not fit, the run stops with status −34 (`nano_outcome_full`, below).
 >
+> (If the program adds or multiplies `Nat`s, the theorem also assumes that no number reaches 2^64 on this input: `UsesNat src = true → NoBig src input`.)
+>
 > (The general `nano_theorem` also assumes a correct compiler for its machine and `NoCap src input`; for the three
 > processors both are proved.)
 >
@@ -273,7 +275,7 @@ other numeric component occurs in the emitted names).
 > **Runs that stop** (not in the headline; companion theorems in Main/CleanStop.lean, per target in
 > `Main/JointClose{RV,DM,X86}.lean`, Testing/notes/CLEAN_STOP.md): a correctly started run that hits the capacity
 > (`NoCap` fails; proved impossible on the three machines) returns with status -105, one that lacks work memory returns with status −12, one whose output is longer than its
-> block returns with status −34; all report output length 0, change only the work block and keep the kept registers. Every correctly
+> block returns with status −34, one that computes a `Nat` of 2^64 or more (`NoBig` fails) returns with status −75; all report output length 0, change only the work block and keep the kept registers. Every correctly
 > started run ends with the output main denotes and status 0, or stops in one of these ways
 > (`nano_outcome_full`). Trust, beyond the headline's: the definitions `StopsWith`, `EndsWith` (Nano/Main/CleanStop.lean).
 >

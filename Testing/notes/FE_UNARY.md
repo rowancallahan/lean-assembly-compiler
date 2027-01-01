@@ -8,9 +8,9 @@ Specification: `Nano/Lexer/OpSpec.lean` (rules, Lean's precedences, what is reje
 
 | text | read as | why it is the same |
 |---|---|---|
-| `-E` | `( E * M )`, M = 2^64 - 1 | `OpSpec.neg_eq` |
+| `-E` | `( E - 1 ^^^ M )`, M = 2^64 - 1 | `OpSpec.neg_eq` |
 | `~~~E` | `( E ^^^ M )` | `OpSpec.compl_eq` |
-| `UInt64.add A B` | `( A + B )` | `rfl` |
+| `UInt64.add A B` | `( A + B &&& M )` | `rfl`, `OpSpec.and_eq` |
 | `max P Q` (P, Q: one token each) | `( if P < Q then Q else P )` | `OpSpec.max_eq` |
 | `min P Q` | `( if Q < P then Q else P )` | `OpSpec.min_eq` |
 
@@ -23,6 +23,8 @@ A rewrite must not give an operand a type it does not have in Lean, nor hide tha
 * M stands right of E in the same operator tree, so a tree of numerals stays one: Lean types it late, and so does NumSpec.
   Untyped `-5` is an `Int` in Lean (the default instance of `Neg`), not an error; nano rejects it (arithmetic on untyped
   numerals). `a + -5`, `-5 < a` are accepted.
+* 2027-01-01: it must also not accept an operand of another type. `( E * M )` and `( A + B )` were products and sums of `Nat`s and `UInt8`s too, so `-n` and `UInt64.add n 3` for a `Nat` `n`
+  and `UInt64.add b b` for a `UInt8` `b` were accepted; Lean refuses them. `^^^` and `&&&` with M are operators of `UInt64` only. Test: `type_place.py`, places `unary -` and `UInt64.* 1`, `2`, `both`.
 * The operands of `max`, `min` stay untyped if they are: both are compared and returned, as in Lean.
 
 ## The dot form `a.add b`: built, proved, taken out

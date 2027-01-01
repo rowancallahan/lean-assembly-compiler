@@ -1,5 +1,5 @@
 # Step 4 of `Nat`: `+ - * / %`
-Branch `keep_round1_nat4`, on MEMORY-SHARE's batch d4be48ae2. **State 2026-12-31: rules, `Sem` and the compiler's code are written and run; the PROOFS ARE NOT ADAPTED, the project does not build as a whole.** B2.bin is not replaced yet.
+Branch `keep_round1_nat4`, on MEMORY-SHARE's batch d4be48ae2. **State 2027-01-01: on Lean 4.37; all proofs adapted for the three processors on Lean 4.35, on 4.37 the machine-independent theorems build and the processors are being built; not gated. Every changed line: NAT_STATEMENTS.md (the owner has not yet answered on its sections 2 to 5).**
 The stop: NAT_HEADLINE.md on keep_round1_attacks (owner's decision: wording C, status -75). MUST_FIX_NAT_64BIT.md stays open.
 
 ## The rule
@@ -31,11 +31,8 @@ Changed code: `Par1` (`v103`, new `v400`), `NumC` (`u35`, `u121`, `k8`), `Own` (
 ## Order
 1. `.toNat`, `.toUInt64`, `.size`; 2. compiled code against Lean on random programs; 3. the proofs, stage by stage: parser, number rule, ownership, code generator, `Correct`, bridge; 4. the statements with `UsesNat` and `NoBig`, shown side by side to the owner before the gate; 5. `Int`.
 
-## State (2026-12-31, 05:20 UTC; paused, nothing here is gated)
-On keep_round1_nat4, built on LISTS's base with UInt8 (40504e849, itself not gated when merged).
-- Builds: the compiler and all of `Nano/Parser`. Fixed point: 869,556 bytes (13,768 more than the base). 1,000 random programs: rules, machine code and Lean agree, stops included; 0 wrong accepts, 0 wrong values.
-- Does not build: `Nano/Expr`: `ShapeP` (4 places: 268, 318, 342, 650), `Correct` (`nat_ok`, 388 to 404: `binNV` has to be evaluated for each operator). `Nano/SelfHost/Bridge/EraseProg.lean:20` (`+` and `*` have a stop now: two cases more). `Nano/SelfHost/Cert` is the certificate of the old compiler text and has to be made again.
-- Edited, not built since the merge: `Nano/Main` (`NatStop` built before it, `CleanStop`, `NeverFull`, `TopOn`, `ByHand`), `EvSem`, `Entry`.
-- Not begun: `bridge` (a case for `.nat` wherever `.bin` has one, a rule `binN` for the meaning, one new stored theorem `br_subn` for `-`), the statements in `Main`, `Nano/Tests/ByHand`.
+## Found by type_place (2027-01-01)
+`-n` and `UInt64.add n 3` with a `Nat` were accepted, because the front end read them as `n * M` and `n + 3` (FE_UNARY.md). Corrected. **A new type for an operator needs a look at every stage that writes that operator.**
 
-**Next step:** repair the three places above, then make the certificate again (`Cert`, `SrcLink`, `B2.bin`, `generated.sha256`) and build `Nano/Main`; then `bridge`; then the statements in `Main`, whose old and new lines go to the owner side by side before a gate. Open with the owner: `Joint.nano_theorem` and the other general theorems need the same visible condition as wording C (`UsesNat src = true → NoBig src input`), or a wider `NoCap`. `UInt64.toNat` as a constant (one line in `ExprSpec.prim`, LISTS needs it too) comes after this.
+## A named program for which the limit is proved
+`Main/Side/NatWitness.lean`: its numbers stay below 2^64 on exactly the inputs of at most 64 bytes (`noBig_iff`); there the code gives Lean's answer (`answers`), on longer ones it stops with -75 (`stops`).
