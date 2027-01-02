@@ -754,7 +754,7 @@ index 2f7822cbf..8b1cfdad3 100644
    suffices h : ∃ (p : Nat → Real), (p 0 = ⟨startOf comp s0, d⟩) ∧ (Path n p) ∧ (Room (p n).cpu) by
      obtain ⟨p, a, b, _⟩ := h; exact ⟨p, a, b⟩
 diff --git a/code/Machine86.lean b/code/Machine86.lean
-index 57630a0b4..bbe49833c 100644
+index 57630a0b4..e325589c5 100644
 --- a/code/Machine86.lean
 +++ b/code/Machine86.lean
 @@ -34,7 +34,7 @@ theorem coming_one {c : Asm.Cpu} {w w' : List Order} (h : Coming e c w) (h' : Co
@@ -766,7 +766,7 @@ index 57630a0b4..bbe49833c 100644
  /-- how a machine does one record: `Step i w T d l c`: it is the record with number `i`, its orders are `w`; from the disks `d`, the place `l` in the code and the processor `c` on, the machine comes to a place where `T` holds -/
  abbrev StepOf := Nat → List Order → (Sand.Disks → List Code.Ins → Asm.Cpu → Prop) → Sand.Disks → List Code.Ins → Asm.Cpu → Prop
  /-- what is said of the machine before a record (`d`, `c`) and behind it (`d'`, `c'`), and of what disk `e` has been told until then -/
-@@ -90,7 +90,7 @@ theorem obeys_split {stop : UInt64} {k a b c : Nat} {s t : Sys.State} (h : Sys.O
+@@ -90,13 +90,13 @@ theorem obeys_split {stop : UInt64} {k a b c : Nat} {s t : Sys.State} (h : Sys.O
  theorem went [S : Sand.Scope] {d : Sand.Disks} {c : Asm.Cpu} {r : List UInt8} {p : Nat} {x : List UInt8} (means : Means F fetch) (A : Sand.At r p c) (H : Sand.Home c.mem) (l16 : 16 ≤ r.length)
      (rely : (nat4 r 12 = 11 → nat4 r 8 % 8 = 0) ∧ (nat4 r 12 = 13 → (0x8000 ≤ nat4 r 4) ∧ (nat4 r 4 + nat4 r 8 ≤ 0xA000)) ∧ (nat4 r 12 = 3 → nat4 r 0 = 0 → r.drop 16 = []) ∧
        (nat4 r 12 = 9 → ∃ (j : Nat), (j < 4) ∧ (nat4 r 0 = Sys.PRC j) ∧ (nat4 r 4 = Sys.TAB j) ∧ (Sys.Right (Sand.view c.mem) j)))
@@ -775,6 +775,13 @@ index 57630a0b4..bbe49833c 100644
      Sand.Flows (Went fetch r p c.mem d x) d (Sand.behind Sand.Code.loop) c := by
    obtain ⟨o11, o13, o3, o9⟩ := rely
    have asked : nat4 r 12 ≠ 9 → ∀ [Sand.Hist] (d' : Sand.Disks) (l : List Code.Ins) (c' : Asm.Cpu), Sand.Asked r p c.mem d d' l c' → Went fetch r p c.mem d x d' l c' := fun n9 _ d' l c' u => by
+     rcases u with u | u | ⟨u, A', H', g, g6, _⟩
+     · exact .inl ⟨⟨.inl u.1, u.2.2.1.speaks⟩, u.2.1⟩
+-    · exact .inl ⟨⟨.inr u.1, u.2.2.1.speaks⟩, u.2.1⟩
++    · exact .inl ⟨⟨.inr (.inl u.1), u.2.2.1.speaks⟩, u.2.1⟩
+     · refine .inr ⟨u, H', .inl ⟨A', g _, fun z y => ?_, fun z => absurd z n9, fun z => (g6 z).2 _ _⟩⟩
+       refine ((g6 z).1 ?_).trans ?_
+       · have y : Sys.n8 (Sand.view c'.mem) (Sys.CEL + 24) = 0 := y
 @@ -117,8 +117,10 @@ theorem went [S : Sand.Scope] {d : Sand.Disks} {c : Asm.Cpu} {r : List UInt8} {p
      · exact .inr ⟨u, H.own O', .inr ⟨o3 q3 a0, _, A', plainly (g d x) (by omega) (by omega)⟩⟩
    rcases Classical.em (k = 4 ∨ k = 15 ∨ k = 6) with q4 | q4
@@ -1603,6 +1610,19 @@ index 124007c62..3063be8ff 100755
 -  ("simp only [Own, canRead, TABLE, FONTS, Code.W, LIMIT, WORK, TOP] at", f"have low := F.low; simp only [Own, canRead, {NUM}] at"),
 +  ("simp only [Own, canRead, TABLE, FONTS, Code.W, LIMIT, WORK, TOP] at", f"have low := F.low; have tb := tabs_clear; simp only [Own, canRead, {NUM}] at"),
  ])
+diff --git a/code/sand86.sh b/code/sand86.sh
+index cdde3a160..6f6a2a329 100755
+--- a/code/sand86.sh
++++ b/code/sand86.sh
+@@ -9,7 +9,7 @@ bash "$H/at.sh" "$K" 120924f904a2c541a446c2cd898a24b44c0181a7
+ (cd "$J" && ELAN_TOOLCHAIN=$(cat "$G/lean-toolchain") lake build > "$O/nano.log" 2>&1) || { tail -5 "$O/nano.log"; exit 1; }
+ export MORE=$J/.lake/build/lib/lean:$K/.lake/build/lib/lean:$G/.lake/build/lib/lean:$(lean --print-prefix)/lib/lean
+ put() { cat > "$O/$1.new"; if cmp -s "$O/$1.new" "$O/$1"; then rm "$O/$1.new"; else mv "$O/$1.new" "$O/$1"; fi; }
+-mine="Part SandBytes SandCalls Sand86 Met86 Two86 Line86 Loaded86 Good86 Claims86 Press86"; also="Granted Returns Deals2 Deals3 Deals4 Waits Deals Hears NoKeys Rounded Counted Boots2 Disk1"      # of proofs/, for level/runs.sh
++mine="Part SandBytes SandCalls Sand86 Met86 Two86 Line86 Loaded86 Good86 Claims86 Press86"; also="Shining Stay Granted Returns Deals2 Deals3 Deals4 Waits Deals Hears NoKeys Rounded Counted Boots2 Disk1"      # of proofs/, for level/runs.sh
+ names=$(sed -n 's/^all: //p' "$L/Makefile" | sed 's/\.olean//g')
+ R=$G/../../Nano/Main/Prelude.lean; n=$(wc -l < "$R"); cmp <(head -n "$n" "$L/Tools.lean") "$R"
+ { echo "import Nano.Main.Prelude"; tail -n +$((n + 1)) "$L/Tools.lean"; } | put Tools.lean
 diff --git a/level/Able.lean b/level/Able.lean
 index e9b172e69..a43b773ad 100644
 --- a/level/Able.lean
@@ -1881,7 +1901,7 @@ index b4813f9e1..bb452ce36 100644
      intro i hm z I e; obtain ⟨s', e1, e2, L, g⟩ := to_far I (R.code i) g15 pl
      obtain ⟨j, h1, h2, h3⟩ := goes_on aw R e1 e
 diff --git a/level/One.lean b/level/One.lean
-index 254dcc0fb..5fad43923 100644
+index 254dcc0fb..96548410a 100644
 --- a/level/One.lean
 +++ b/level/One.lean
 @@ -37,14 +37,15 @@ structure Believed (P : X → State MachineData → State MachineData) (phys : N
@@ -1971,7 +1991,25 @@ index 254dcc0fb..5fad43923 100644
  theorem Believed.twins (A : Believed P phys src comp N s) (m : Nat) : Twins (fun k => N (m + k)) := ⟨fun _ _ _ h => A.next h, fun k => A.same (m + k)⟩
  theorem Believed.path (A : Believed P phys src comp N s) {d : Disks} {n : Nat} {p : Nat → Real} (R : Run N s d n p) : Path n p := fun k hk => A.next (R.2 k hk)
  theorem Believed.path_from (A : Believed P phys src comp N s) {d : Disks} {n : Nat} {p : Nat → Real} (R : Run N s d n p) (m : Nat) (hm : m ≤ n) : (Path (n - m) (fun i => p (m + i))) ∧ ((p m).cpu.code = s.code) :=
-@@ -189,7 +190,7 @@ theorem Enters.not_stopped {j : Nat} {v : Sys.State} {r : Real} (h : Enters j v
+@@ -171,7 +172,7 @@ theorem one_blind (A : Believed P phys src comp N s) (d : Disks) (n : Nat) (p :
+ All of them would keep `never`, `typed` and `blind`. One refuses each request, one ends each program: `Served` says no to both. One never starts a program: `Started` says no. One leaves something of an earlier program: `Fresh` says no, for the first process of a command as for a child. -/
+ /-- the first instruction loads a number: ten bytes -/
+ def tens (l : List _root_.Code.Ins) : Bool := match l with | .num _ _ :: _ => true | _ => false
+-theorem heads : (tens (behind Code.loop) = true) ∧ (tens (behind Code.stop) = true) ∧ (tens (behind Code.dead) = true) := by decide +kernel
++theorem heads : (tens (behind Code.loop) = true) ∧ (tens (behind Code.stop) = true) ∧ (tens (behind Code.dead) = true) ∧ (tens (behind Code.blank) = true) := by decide +kernel
+ /-- where our own code stands, no process is about to go on -/
+ theorem Enters.no_code {j : Nat} {v : Sys.State} {r : Real} {l : List _root_.Code.Ins} {c : Cpu} (h : Enters j v r) (A : Away r.cpu.code) (t : tens l = true) : ¬ Is r.cpu l c := fun I => by
+   obtain ⟨pre, p, h1, h2⟩ := I.code
+@@ -183,13 +184,14 @@ theorem Enters.no_code {j : Nat} {v : Sys.State} {r : Real} {l : List _root_.Cod
+     rw [show (0 : Nat).toUInt64 = 0 from rfl, UInt64.add_zero] at b; dsimp only at b; rw [← e, h.1, A.boss] at b; cases b
+ theorem Enters.not_ended {b : Sys.State} {j : Nat} {v : Sys.State} {r : Real} (h : Enters j v r) (A : Away r.cpu.code) : ¬ Ended b r := fun ⟨_, I, _⟩ => h.no_code A heads.1 I
+ theorem Enters.not_stopped {j : Nat} {v : Sys.State} {r : Real} (h : Enters j v r) (A : Away r.cpu.code) : ¬ Stopped r := fun ⟨_, _, o, I⟩ => by
+-  rcases o with ⟨rfl | rfl, _⟩
++  rcases o with ⟨rfl | rfl | rfl, _⟩
+   · exact h.no_code A heads.2.1 I
+-  · exact h.no_code A heads.2.2 I
++  · exact h.no_code A heads.2.2.1 I
++  · exact h.no_code A heads.2.2.2 I
  /-- process `j` asks for a block that it may read, and wants it in its own memory -/
  def Allowed (j : Nat) (s : Sys.State) : Prop := (Sys.kept s.mem j 18 = 128) ∧ (Sys.kept s.mem j 0 = 1) ∧ (Sandbox.may (table s.mem (ROW j)).read (Sys.kept s.mem j 7)) ∧ (Its true (Sys.kept s.mem j 6) 512)
  /-- **a system that refuses**: a process goes on, whatever process it is, and has not got 0 and the block -/
@@ -1980,7 +2018,7 @@ index 254dcc0fb..5fad43923 100644
    obtain ⟨q1, q2, q3, q4⟩ := q; intro h
    cases h with
    | answered v' _ _ _ e h =>
-@@ -206,7 +207,7 @@ theorem refuses_bad {silent gone full : Prop} {found : Nat → Prop} {b : Sys.St
+@@ -206,7 +208,7 @@ theorem refuses_bad {silent gone full : Prop} {found : Nat → Prop} {b : Sys.St
    | gone _ e => exact E.not_stopped A e
    | full _ e => exact E.not_stopped A e
  /-- **a system that ends the program**: the prompt is back, and it was neither the time nor a key -/
@@ -2484,7 +2522,7 @@ index 2572cc284..07409725f 100644
  def press1 (K : Nat → Option Nat) (m x : Nat) : Nat → Option Nat := fun k => if k < m then K k else if x = 0 then none else some x
  theorem press_get {K : Nat → Option Nat} {m x k : Nat} (h : m ≤ k) : (press1 K m x k).getD 0 = x := by
 diff --git a/level/Serves.lean b/level/Serves.lean
-index c32efd6ae..b107b3776 100644
+index c32efd6ae..f5f50bc73 100644
 --- a/level/Serves.lean
 +++ b/level/Serves.lean
 @@ -15,6 +15,11 @@ variable {b t : Sys.State}
@@ -2499,7 +2537,13 @@ index c32efd6ae..b107b3776 100644
  /-- `rg_kept` (Asking.lean) for each process -/
  theorem rg_any (B : Sys.Start b) (r : Sys.Rounds b t) (f : phase t = 8 ∨ phase t = 12) (k : UInt64) (hk : k.toNat < 58) : (Sys.rg t.next k).toNat = Sys.kept t.mem (n8 t.mem (CEL + 112)) k.toNat := by
    obtain ⟨_, _, _, _, G⟩ := (Sys.always r B).good
-@@ -52,32 +57,34 @@ theorem spot_is {s : X86KState} {l : List _root_.Code.Ins} {c : Cpu} (I : Is s l
+@@ -47,37 +52,39 @@ theorem where_is {s : X86KState} {x : _root_.Code.Ins} {l : List _root_.Code.Ins
+   have ln : ∀ (l : List _root_.Code.Ins) (p : Nat), (_root_.Code.places p l).length = l.length := fun l => by induction l with | nil => intro p; rfl | cons x l ih => intro p; rw [_root_.Code.places, List.length_cons, List.length_cons, ih]
+   rw [h1, List.length_append, ln, List.length_cons, Nat.add_sub_cancel, List.drop_left, _root_.Code.places, h2]; rfl
+ def spotOf (l : List _root_.Code.Ins) : Option Int64 := (all.drop (all.length - l.length)).head?.map fun q => Int64.ofNat q.1
+-theorem far_apart : ((behind Code.loop).head?.isSome) ∧ ((behind Code.stop).head?.isSome) ∧ ((behind Code.dead).head?.isSome) ∧ (spotOf (behind Code.loop) ≠ spotOf (behind Code.stop)) ∧ (spotOf (behind Code.loop) ≠ spotOf (behind Code.dead)) := by decide +kernel
++theorem far_apart : ((behind Code.loop).head?.isSome) ∧ ((behind Code.stop).head?.isSome) ∧ ((behind Code.dead).head?.isSome) ∧ (spotOf (behind Code.loop) ≠ spotOf (behind Code.stop)) ∧ (spotOf (behind Code.loop) ≠ spotOf (behind Code.dead)) ∧ ((behind Code.blank).head?.isSome) ∧ (spotOf (behind Code.loop) ≠ spotOf (behind Code.blank)) := by decide +kernel
+ theorem spot_is {s : X86KState} {l : List _root_.Code.Ins} {c : Cpu} (I : Is s l c) (h : l.head?.isSome) : spotOf l = some s.core.pc := by
    cases l with
    | nil => cases h
    | cons x l => exact where_is I
@@ -2553,7 +2597,25 @@ index c32efd6ae..b107b3776 100644
      · unfold Sys.PRC Code.OWN; omega
      · unfold Sys.TAB Code.OWN; omega
      · -- and it comes back
-@@ -121,7 +128,7 @@ theorem Believed.lap_on (A : Believed P phys src comp N s) (R : ∀ (n : Nat), R
+@@ -95,13 +102,14 @@ theorem Believed.lap_on (A : Believed P phys src comp N s) (R : ∀ (n : Nat), R
+         unfold Sys.PRC at q q3; rw [w] at q; rw [ow] at q3; omega
+       have em : v.mem = view c0.mem := by rw [E1.2.2.1, mm]; exact P0.view
+       have ed : v.disk = (p e).disks := E1.2.2.2.trans g3
+-      have far : spotOf (.jr 14 :: (.lab 224 :: behind 224)) ≠ spotOf (behind Code.loop) ∧ spotOf (.jr 14 :: (.lab 224 :: behind 224)) ≠ spotOf (behind Code.stop) ∧ spotOf (.jr 14 :: (.lab 224 :: behind 224)) ≠ spotOf (behind Code.dead) := by decide +kernel
++      have far : spotOf (.jr 14 :: (.lab 224 :: behind 224)) ≠ spotOf (behind Code.loop) ∧ spotOf (.jr 14 :: (.lab 224 :: behind 224)) ≠ spotOf (behind Code.stop) ∧ spotOf (.jr 14 :: (.lab 224 :: behind 224)) ≠ spotOf (behind Code.dead) ∧ spotOf (.jr 14 :: (.lab 224 :: behind 224)) ≠ spotOf (behind Code.blank) := by decide +kernel
+       have later : (Bytes.Stopped (p e') ∨ ∃ (c : Cpu), Is (p e').cpu (behind Code.loop) c) → e + 1 < e' := fun q => by
+         have n0 : e' ≠ e := fun z => by
+           subst z; have s0 := spot_is h3 rfl
+-          rcases q with ⟨l, c, ⟨rfl | rfl, _⟩, I⟩ | ⟨c, I⟩
++          rcases q with ⟨l, c, ⟨rfl | rfl | rfl, _⟩, I⟩ | ⟨c, I⟩
+           · exact far.2.1 (s0.trans (spot_is I far_apart.2.1).symm)
+-          · exact far.2.2 (s0.trans (spot_is I far_apart.2.2.1).symm)
++          · exact far.2.2.1 (s0.trans (spot_is I far_apart.2.2.1).symm)
++          · exact far.2.2.2 (s0.trans (spot_is I far_apart.2.2.2.2.2.1).symm)
+           · exact far.1 (s0.trans (spot_is I far_apart.1).symm)
+         have n1 : e' ≠ e + 1 := fun z => by
+           subst z; rcases q with q | ⟨c, I⟩
+@@ -121,7 +129,7 @@ theorem Believed.lap_on (A : Believed P phys src comp N s) (R : ∀ (n : Nat), R
            · exact y
            · subst y; exact absurd (x3.elim (fun q => q.1) fun q => q.1) g4
          · rw [← h9.mem] at k3 k4; exact .inr ⟨k, n, k1, k2, k3, A.poor k k1 _ (by rw [Base.slice_len]; exact k2) k4⟩
@@ -2562,7 +2624,7 @@ index c32efd6ae..b107b3776 100644
    · refine ⟨e, h1, .stop ⟨l', c', h4, h3⟩ ?_ fun f => quiet_at S H.rounds h6 f⟩
      rcases h5 with h5 | h5 | ⟨k, n, h6, h7, h8, h9⟩
      · exact .inl ⟨h5.1, le.1 h5.2⟩
-@@ -129,16 +136,16 @@ theorem Believed.lap_on (A : Believed P phys src comp N s) (R : ∀ (n : Nat), R
+@@ -129,27 +137,32 @@ theorem Believed.lap_on (A : Believed P phys src comp N s) (R : ∀ (n : Nat), R
      · rw [← h3.mem] at h8 h9; exact .inr (.inr ⟨k, n, h6, h7, h8, A.poor k h6 _ (by rw [Base.slice_len]; exact h7) h9⟩)
  /-- **one round while a command runs** -/
  theorem Believed.one_lap (A : Believed P phys src comp N s) (R : ∀ (n : Nat), Run N s d n p) {m : Nat} {b t : Sys.State} (S : Sys.Start b) (T : Stands b t (p m)) (f : Sys.running (phase t)) :
@@ -2581,9 +2643,13 @@ index c32efd6ae..b107b3776 100644
 +  exact ⟨sz, A.lap_on R S T set sz (Sys.Takes.run_goes (cols_at S H.rounds f) (by rw [c14]; exact l14) (by rw [c4]; exact f) cm)⟩
  /-- a machine that has stopped is not at the head of the loop -/
  theorem not_both {r : Real} {c : Cpu} (S : Bytes.Stopped r) (I : Is r.cpu (behind Code.loop) c) : False := by
-   obtain ⟨l, c', ⟨o, _⟩, I'⟩ := S; obtain ⟨a1, a2, a3, a4, a5⟩ := far_apart
-@@ -147,9 +154,13 @@ theorem not_both {r : Real} {c : Cpu} (S : Bytes.Stopped r) (I : Is r.cpu (behin
+-  obtain ⟨l, c', ⟨o, _⟩, I'⟩ := S; obtain ⟨a1, a2, a3, a4, a5⟩ := far_apart
+-  rcases o with rfl | rfl
++  obtain ⟨l, c', ⟨o, _⟩, I'⟩ := S; obtain ⟨a1, a2, a3, a4, a5, a6, a7⟩ := far_apart
++  rcases o with rfl | rfl | rfl
+   · exact a4 ((spot_is I a1).trans (spot_is I' a2).symm)
    · exact a5 ((spot_is I a1).trans (spot_is I' a3).symm)
++  · exact a7 ((spot_is I a1).trans (spot_is I' a6).symm)
  /-! ## The same, with what `Deal.Rounds` says of the round -/
  variable {b t : Sys.State} {m : Nat}
 +theorem Stands.same {r : Real} (T : Stands b t r) : (t.mem = view (memOf r.cpu)) ∧ (t.disk = r.disks) ∧ (Sys.Rounds b t) := by
@@ -2598,7 +2664,7 @@ index c32efd6ae..b107b3776 100644
    obtain ⟨sz, low, e, h1, h2⟩ := A.one_lap R S T f
    obtain ⟨o, c, g1, g2, g3⟩ := g; rw [List.append_assoc] at g1; rw [Nat.mod_eq_of_lt (by omega)] at g3
    obtain ⟨k1, k2⟩ := enc_nine i hi c
-@@ -161,23 +172,39 @@ theorem Believed.goes_on (A : Believed P phys src comp N s) (R : ∀ (n : Nat),
+@@ -161,23 +174,39 @@ theorem Believed.goes_on (A : Believed P phys src comp N s) (R : ∀ (n : Nat),
        rcases q with q | ⟨i, v, q⟩
        · exact (not_both q I1).elim
        · exact absurd I1 (q.no_code (by rw [cd]; exact A.away) heads.1)
@@ -2645,7 +2711,7 @@ index c32efd6ae..b107b3776 100644
    · obtain ⟨l1, g1, g2⟩ := g; obtain ⟨a1, a2, q1, q2, q3⟩ := flat_cut l1 o' w (g1.symm.trans h4) h5
      cases a2 with
      | nil => rw [q3] at k9; exact absurd k9 (by decide)
-@@ -191,7 +218,7 @@ theorem Believed.next_round (A : Believed P phys src comp N s) (R : ∀ (n : Nat
+@@ -191,7 +220,7 @@ theorem Believed.next_round (A : Believed P phys src comp N s) (R : ∀ (n : Nat
  theorem Believed.quiet_round (A : Believed P phys src comp N s) (R : ∀ (n : Nat), Run N s d n p) (S : Sys.Start b) (T : Stands b t (p m)) (set : Sys.Sprung.Settled t) (sz : Sys.Takes.Sized True t.next 0 (Sys.m t.next)) :
      ∃ (e : Nat), (m ≤ e) ∧ ((∃ (t' : Sys.State), (Sys.Round t t') ∧ (Stands b t' (p e)) ∧ (t'.disk = (p e).disks)) ∨ ((Bytes.Stopped (p e)) ∧ (Failed p m e ∨ Gone p (n8 t.mem (CEL + 72)) m e ∨ Full src comp (p e)) ∧ (phase t ≠ 8 ∧ phase t ≠ 12 → (p e).disks = t.disk))) := by
    obtain ⟨_, e, h1, h2⟩ := A.lap_on R S T set sz.more (.inl sz)
@@ -2654,7 +2720,7 @@ index c32efd6ae..b107b3776 100644
    · obtain ⟨l1, g1, fit, ct⟩ := sz; obtain ⟨a1, a2, q1, q2, q3⟩ := flat_cut l1 o' w (g1.symm.trans h4) h5
      obtain ⟨x, l3, z1, z2⟩ := kind_of q3 k9 fun y h => (fit y (by rw [q1]; exact List.mem_append_right _ h)).1.2.1
      rw [q1, z1, List.countP_append, List.countP_cons] at ct; simp [z2] at ct
-@@ -202,7 +229,7 @@ theorem Believed.quiet_round (A : Believed P phys src comp N s) (R : ∀ (n : Na
+@@ -202,7 +231,7 @@ theorem Believed.quiet_round (A : Believed P phys src comp N s) (R : ∀ (n : Na
  theorem nine {t' : Sys.State} (S : Sys.Start b) (r : Sys.Rounds b t) (f : Sys.running (phase t)) (h : Sys.Round t t') : n8 t'.mem (CEL + 72) = n8 t.mem (CEL + 72) := by
    have g := Sys.always r S; have no : ¬ Sys.starting (phase t) := by unfold Sys.starting; unfold Sys.running at f; omega
    cases g with
@@ -2663,7 +2729,7 @@ index c32efd6ae..b107b3776 100644
    | begins G => exact (by assumption : n8 t.mem (CEL + 32) = 0) |> fun e => absurd (.inl e) no
    | first d G f0 => exact absurd (by rw [show phase t = _ from f0]; unfold Sys.starting; decide) no
    | tables d i hi G f0 => exact absurd (by rw [show phase t = _ from f0]; unfold Sys.starting; decide) no
-@@ -225,7 +252,6 @@ theorem gate_512 {S : Scope} {r r' : Real} (a : (Asks S.may S.put (cpuOf r.cpu))
+@@ -225,7 +254,6 @@ theorem gate_512 {S : Scope} {r r' : Real} (a : (Asks S.may S.put (cpuOf r.cpu))
      | stroke h1 h2 h3 => exact same (R.stroke h1 h2 h3).1
      | stall h1 h2 => exact same (R.stall h1 h2).1
      | say h1 h2 => exact same (R.say h1 h2).1
@@ -2671,7 +2737,7 @@ index c32efd6ae..b107b3776 100644
      | flush n l h1 h2 h3 => exact same (R.flush n l h1 h2 h3).1
      | forward n h1 h2 => exact same (R.forward n h1 h2).1
    · exact same (G.still a.2)
-@@ -272,20 +298,45 @@ theorem taken_same {t1 : Sys.State} {m : Sys.Mem} {k : Nat} (K : Deal.Same28 t t
+@@ -272,20 +300,45 @@ theorem taken_same {t1 : Sys.State} {m : Sys.Mem} {k : Nat} (K : Deal.Same28 t t
  theorem may_same {t1 : Sys.State} (S : Sys.Start b) (r : Sys.Rounds b t) (Q : Sys.Quiet t t1) {j : Nat} (hj : j ≤ 3) : Deal.MayWait t1.mem j ↔ Deal.MayWait t.mem j := by
    unfold Deal.MayWait; rw [word_quiet S r Q hj, kept_quiet Q hj (k := 7) (by decide)]
  theorem hands_quiet {t1 v : Sys.State} (Q : Sys.Quiet t t1) {j k : Nat} (h : Deal.Hands j t1 v k) : Deal.Hands j t v k := ⟨h.1, h.2.1, fun i f a b => (h.2.2 i f a b).trans (Q.mem i f)⟩
@@ -2722,7 +2788,7 @@ index c32efd6ae..b107b3776 100644
    · obtain ⟨q, e, a1, a2, w⟩ := h6 a; exact ⟨q, e, a1, a2, says_quiet Q w⟩
  theorem asked_quiet {t1 : Sys.State} (Q : Sys.Quiet t t1) {j : Nat} (hj : j ≤ 3) {code c input n : Nat} {q : Sandbox.Rights} : Deal.Asked j t1.mem code c input n q ↔ Deal.Asked j t.mem code c input n q := by
    have k7 := kept_quiet Q hj (k := 7) (by decide)
-@@ -316,8 +367,8 @@ theorem gone_from {D m m' e : Nat} (h : m ≤ m') (g : Gone p D m' e) : Gone p D
+@@ -316,8 +369,8 @@ theorem gone_from {D m m' e : Nat} (h : m ≤ m') (g : Gone p D m' e) : Gone p D
  theorem failed_from {m m' e : Nat} (h : m ≤ m') (g : Failed p m' e) : Failed p m e := by obtain ⟨i, a, w⟩ := g; exact ⟨i, by omega, w⟩
  theorem found_from {m m' e k : Nat} (h : m ≤ m') (g : Reported p m' e k) : Reported p m e k := by obtain ⟨⟨i, a, w⟩, q⟩ := g; exact ⟨⟨i, by omega, w⟩, q⟩
  theorem right_from {f f' : Prop} {g g' : Nat → Prop} {w : Prop} (h : f → f') (h' : ∀ (k : Nat), g k → g' k) {D j : Nat} {t v : Sys.State} (r : Deal.Right f g w D j t v) : Deal.Right f' g' w D j t v := by
@@ -2733,7 +2799,7 @@ index c32efd6ae..b107b3776 100644
    · obtain ⟨q, w⟩ := h1 a b c; exact ⟨q, w.imp id fun w => ⟨h w.1, w.2⟩⟩
    · obtain ⟨q, w⟩ := h2 a b c; exact ⟨q, w.imp id fun w => ⟨h w.1, w.2⟩⟩
    · obtain ⟨q, w1, w2⟩ := h7 a; exact ⟨q, fun M => (w1 M).imp (fun ⟨k, n, l, x⟩ => ⟨k, n, l.imp id (h' k), x⟩) id, w2⟩
-@@ -326,7 +377,7 @@ theorem right_from {f f' : Prop} {g g' : Nat → Prop} {w : Prop} (h : f → f')
+@@ -326,7 +379,7 @@ theorem right_from {f f' : Prop} {g g' : Nat → Prop} {w : Prop} (h : f → f')
  def Noted (src : Nat → List UInt8) (comp : Nat → CompiledA) (p : Nat → Real) (D : Nat) (b : Sys.State) (e : Nat) (t : Sys.State) (m0 c : Nat) : Prop :=
    (Later src comp p D b e) ∧ (∀ (i : Nat) (v : Sys.State), Enters i v (p e) → (Deal.since v.mem = c) ∧ (Deal.unit v.mem = Deal.unit t.mem) ∧ (KeysStay (Reported p m0 e) t v))
  /-- the rounds of a command up to where a process goes on or the prompt comes back -/
@@ -2742,7 +2808,7 @@ index c32efd6ae..b107b3776 100644
  theorem four_run {n : Nat} (h : four n) : Sys.running n := by unfold four at h; unfold Sys.running; omega
  theorem Believed.counts (A : Believed P phys src comp N s) (S : Sys.Start b) (T : Stands b t (p m)) (f : four (phase t)) {j : Nat} (ej : n8 t.mem (CEL + 112) = j) : Deal.Says15 t (Deal.onward t j) (Deal.counted t j) := by
    refine Deal.counts S T.same.2.2 ej f fun f8 => ?_
-@@ -335,13 +386,17 @@ theorem struck_to {m0 m e e' k : Nat} (h : m0 ≤ m) (l : e ≤ e') (g : Struck
+@@ -335,13 +388,17 @@ theorem struck_to {m0 m e e' k : Nat} (h : m0 ≤ m) (l : e ≤ e') (g : Struck
  /-- `Stays`, with the keys that the firmware has reported -/
  theorem stays_found {m0 e : Nat} {v : Sys.State} (h : Deal.Stays t v.mem) (le : m ≤ e) (hd : Heard p m0 m t) : KeysStay (Reported p m0 e) t v :=
    fun k n l => (h.2 k n l).imp id fun ⟨f, q, n3⟩ => ⟨by rw [← q]; exact struck_to (Nat.le_refl _) le (hd f), n3⟩
@@ -2764,7 +2830,7 @@ index c32efd6ae..b107b3776 100644
  /-- a round in which no process goes on, between: what stays, and what is noted then -/
  theorem Believed.noted_on (A : Believed P phys src comp N s) (S : Sys.Start b) (T : Stands b t (p m)) (f : four (phase t)) {m0 : Nat} (hd : Heard p m0 m t) {j : Nat} (ej : n8 t.mem (CEL + 112) = j) (g : NoRing t) {t2 : Sys.State} (r : Sys.Round t t2) {e c : Nat} (le : m ≤ e)
      (W : Noted src comp p (n8 t2.mem (CEL + 72)) b e t2 m0 c) : Noted src comp p (n8 t.mem (CEL + 72)) b e t m0 c := by
-@@ -359,7 +414,7 @@ theorem counted_same {j : Nat} (n : phase t ≠ 8) : Deal.counted t j = Deal.sin
+@@ -359,7 +416,7 @@ theorem counted_same {j : Nat} (n : phase t ≠ 8) : Deal.counted t j = Deal.sin
  /-! ## The cases -/
  /-- how a command can come back to the prompt -/
  def Back (src : Nat → List UInt8) (comp : Nat → CompiledA) (b t : Sys.State) (gone : Prop) (r : Real) : Prop := ((Ended b r) ∧ (r.disks = t.disk)) ∨ ((Bytes.Stopped r) ∧ (gone ∨ Full src comp r))
@@ -2773,7 +2839,7 @@ index c32efd6ae..b107b3776 100644
  /-- the command is over: two rounds later the prompt is back -/
  theorem Believed.over (A : Believed P phys src comp N s) (R : ∀ (n : Nat), Run N s d n p) (S : Sys.Start b) (T : Stands b t (p m)) (f : Sys.running (phase t))
      (g : (NoRing t) ∧ (∀ (t' : Sys.State), Sys.Round t t' → (phase t' = 19) ∧ (t'.disk = t.disk))) : ∃ (e : Nat), (m < e) ∧ (Back src comp b t (Gone p (n8 t.mem (CEL + 72)) m e) (p e)) := by
-@@ -382,22 +437,25 @@ theorem Believed.over (A : Believed P phys src comp N s) (R : ∀ (n : Nat), Run
+@@ -382,22 +439,25 @@ theorem Believed.over (A : Believed P phys src comp N s) (R : ∀ (n : Nat), Run
      · rw [nine S T.same.2.2 f r1] at h2; exact ⟨e2, strict (by omega) (.inr h1), .inr ⟨h1, h2.imp (gone_from l1) id⟩⟩
    · exact ⟨e1, strict l1 (.inr h1), .inr ⟨h1, h2⟩⟩
  /-- a request of process `j`, seen by `sys` in the state `t1`; before that, `sys` may have looked for a key -/
@@ -2805,7 +2871,7 @@ index c32efd6ae..b107b3776 100644
      · exact bad rfl l h
    by_cases c0 : Sys.kept t1.mem j 0 = 0
    · by_cases z : j = 0
-@@ -425,7 +483,7 @@ theorem Believed.answer (A : Believed P phys src comp N s) (R : ∀ (n : Nat), R
+@@ -425,7 +485,7 @@ theorem Believed.answer (A : Believed P phys src comp N s) (R : ∀ (n : Nat), R
          · subst l; obtain ⟨c, _, I⟩ := T; exact (not_both h.1 I).elim
      · have no : ∀ (code c input n : Nat) (q : Sandbox.Rights), Deal.Asked j t1.mem code c input n q → ¬ Deal.Fine j t1.mem code c input n q := fun code c input n q a f => w ⟨code, c, input, n, q, a, f⟩
        have no' : ∀ (code c input n : Nat) (q : Sandbox.Rights), Deal.Asked j t.mem code c input n q → ¬ Deal.Fine j t.mem code c input n q := fun code c input n q a f => no code c input n q ((asked_quiet Q hj).2 a) ((fine_quiet S r0 Q hj).2 f)
@@ -2814,7 +2880,7 @@ index c32efd6ae..b107b3776 100644
          .not_started v x k18 (by rw [← k0]; exact c4) no' E1 (h1.trans Q.disk) h2 h3 (says_quiet Q h4)
        rcases Deal.rounds.not_start b t1 j as c4 no with g | ⟨g1, g2⟩
        · obtain ⟨e, l, ⟨v, E1, h, W⟩ | h⟩ := A.went_on R S T f hd as.who (by omega) g
-@@ -443,44 +501,61 @@ theorem Believed.answer (A : Believed P phys src comp N s) (R : ∀ (n : Nat), R
+@@ -443,44 +503,61 @@ theorem Believed.answer (A : Believed P phys src comp N s) (R : ∀ (n : Nat), R
    by_cases c1 : Sys.kept t1.mem j 0 = 1
    · by_cases y : Sandbox.may (Sys.table t1.mem (ROW j)).read (Sys.kept t1.mem j 7)
      · by_cases i : Deal.Its true (Sys.kept t1.mem j 6) 512
@@ -2891,7 +2957,7 @@ index c32efd6ae..b107b3776 100644
        ⟨e, l, h.2.elim (fun g => .gone (gone_from hm g) h.1) fun g => .full g h.1, ⟨fun _ _ q => absurd h.1 (q.not_stopped (by rw [E.code]; exact A.away)), fun _ _ q => absurd h.1 (q.not_stopped (by rw [E.code]; exact A.away))⟩⟩
      by_cases c3 : n8 t1.mem (CEL + 16) / 65536 = 3
      · obtain ⟨e, l, h | h⟩ := A.over R S T1 (four_run g4) (Deal.rounds.over b t1 j S T1.same.2.2 e1j (.inr (.inr ⟨.inr p1, c3⟩)))
-@@ -495,17 +570,20 @@ theorem Believed.waited (A : Believed P phys src comp N s) (R : ∀ (n : Nat), R
+@@ -495,17 +572,20 @@ theorem Believed.waited (A : Believed P phys src comp N s) (R : ∀ (n : Nat), R
      have back : ∀ {e c : Nat}, Noted src comp p (n8 t1.mem (CEL + 72)) b e t1 m0 c → Noted src comp p (n8 t1.mem (CEL + 72)) b e t m0 c := fun {e c} W => ⟨W.1, fun i v E1 => by
        obtain ⟨a1, a2, a4⟩ := W.2 i v E1
        exact ⟨a1, a2.trans un, fun k n l => (a4 k n l).imp (lay_same K k).1 id⟩⟩
@@ -2919,7 +2985,7 @@ index c32efd6ae..b107b3776 100644
          have q := hd (.inr p1); rw [z] at q; exact q
        · obtain ⟨e1, l1, ⟨t2, r2, T2, _, hd2, rs⟩ | h⟩ := A.next_round R S T1 (four_run g4) g1
          · obtain ⟨p2, Q2, K2, c2⟩ := g2 _ r2
-@@ -521,17 +599,17 @@ theorem Believed.waited (A : Believed P phys src comp N s) (R : ∀ (n : Nat), R
+@@ -521,17 +601,17 @@ theorem Believed.waited (A : Believed P phys src comp N s) (R : ∀ (n : Nat), R
            rcases Nat.lt_or_eq_of_le l1 with l | l
            · exact l
            · subst l; obtain ⟨c, _, I⟩ := T1; exact (not_both h.1 I).elim
@@ -2940,7 +3006,7 @@ index c32efd6ae..b107b3776 100644
      obtain ⟨e, l, h, W, q⟩ := z
      have c : Deal.counted t j = if 32 ≤ Sys.kept t.mem j 18 ∧ n8 t.mem (CEL + 120) = 0 then Sys.kept t.mem j 22 else n8 t.mem (CEL + 120) := by unfold Deal.counted Deal.since; simp only [f8, true_and]
      rw [c] at q; exact ⟨e, l, h, W, fun i v E1 => ⟨⟨(q i v E1).1, (q i v E1).2.1⟩, (q i v E1).2.2⟩⟩
-@@ -539,7 +617,7 @@ theorem Believed.serves (A : Believed P phys src comp N s) (full : Full512 d) (R
+@@ -539,7 +619,7 @@ theorem Believed.serves (A : Believed P phys src comp N s) (full : Full512 d) (R
    have hd : Heard p m m t := fun h => by omega
    have on := onward_ten (t := t) (j := j) (by omega)
    obtain ⟨k21, k18, n2, n8', n18⟩ : (Sys.kept t.mem j 21 % 4 = 3) ∧ (Sys.kept t.mem j 18 < 256) ∧ (Sys.kept t.mem j 18 ≠ 2) ∧ (Sys.kept t.mem j 18 ≠ 8) ∧ (Sys.kept t.mem j 18 ≠ 18) := by obtain ⟨c, H, _⟩ := id T; have := A.came H f8; rw [ej] at this; exact this
@@ -2949,7 +3015,7 @@ index c32efd6ae..b107b3776 100644
      subst eD; exact ⟨e, l, h.2.elim (fun g => .gone (gone_from l1 g) h.1) fun g => .full g h.1, ⟨fun _ _ q => absurd h.1 (q.not_stopped (by rw [E.code]; exact A.away)), fun _ _ q => absurd h.1 (q.not_stopped (by rw [E.code]; exact A.away))⟩⟩
    have len : ∀ {t1 : Sys.State} {m1 : Nat}, Stands b t1 (p m1) → ∀ (e : Nat), (t1.disk (n8 t1.mem (CEL + 72) % 4294967296) e).length = 512 := fun {t1 m1} T1 e => by rw [T1.same.2.1]; exact A.blocks R full m1 _ e
    by_cases c15 : Sys.kept t.mem j 18 = 15
-@@ -560,12 +638,12 @@ theorem Believed.serves (A : Believed P phys src comp N s) (full : Full512 d) (R
+@@ -560,12 +640,12 @@ theorem Believed.serves (A : Believed P phys src comp N s) (full : Full512 d) (R
      · exact ⟨e, l, .late (by omega) late h.1 h.2, ⟨fun _ _ q => absurd h.1 (q.not_ended (by rw [E.code]; exact A.away)), fun _ _ q => absurd h.1 (q.not_ended (by rw [E.code]; exact A.away))⟩⟩
      · exact bad rfl (Nat.le_refl m) l h
    by_cases now : Sys.kept t.mem j 18 = 128 ∧ ¬ Due t.mem j
@@ -2964,7 +3030,7 @@ index c32efd6ae..b107b3776 100644
      have D1 := nine S r0 f r1
      have g4 : four (phase t1) := by rw [p1]; unfold four; split <;> omega
      have n8' : phase t1 ≠ 8 := by rw [p1]; split <;> omega
-@@ -584,7 +662,7 @@ theorem Believed.serves (A : Believed P phys src comp N s) (full : Full512 d) (R
+@@ -584,7 +664,7 @@ theorem Believed.serves (A : Believed P phys src comp N s) (full : Full512 d) (R
        by_cases k6 : Sys.kept t.mem j 0 = 6
        · obtain ⟨e, l, h1, h2⟩ := A.waited R S r0 hj c128 k6 201 (n := 0) (by omega) (by omega) l1 T1 Q K q2 p1 e1j D1 hd1 (c40 c128) (.none e1 l1)
          rw [q1] at h2; simp only [c128, k6, true_and]; exact ⟨e, by omega, h1, h2⟩
@@ -2973,7 +3039,7 @@ index c32efd6ae..b107b3776 100644
          have W := h.2; rw [counted_same n8', q1] at W
          have W := A.noted_on S T f4 hd ej g1 r1 (by omega) W; have h := h.1; rw [D1] at h; exact ⟨e, by omega, h, by rw [if_neg fun q => k6 q.2.1]; exact W⟩
      · rw [if_neg c128] at p1
-@@ -604,13 +682,13 @@ theorem promises_from (A : Believed P phys src comp N s) (sd : ∀ (d : Disks) (
+@@ -604,13 +684,13 @@ theorem promises_from (A : Believed P phys src comp N s) (sd : ∀ (d : Disks) (
  /-! ## Two systems that the statement refuses
  They keep `never`, `typed` and `blind`, and answer the first request well. -/
  /-- what one that has asked for a key gets, if it is the one that goes on -/
@@ -2989,7 +3055,7 @@ index c32efd6ae..b107b3776 100644
    | on _ n => exact absurd q n
    | started _ _ _ _ _ _ _ n => rw [k6] at n; cases n
    | not_started _ _ _ n => rw [k6] at n; cases n
-@@ -630,8 +708,8 @@ theorem hangs_bad {d e : Nat} {b v : Sys.State} {i : Nat} (E : Enters i v (p e))
+@@ -630,8 +710,8 @@ theorem hangs_bad {d e : Nat} {b v : Sys.State} {i : Nat} (E : Enters i v (p e))
    · exact loop e' l t T
    · exact on e' l h
  /-- **one that stops with `too little memory`, and no program gave up**: whatever the machine ran last, nano's compiler gives it a result. The first request was one for a block that the process may read -/
@@ -3000,7 +3066,7 @@ index c32efd6ae..b107b3776 100644
    have no : ¬ Ended b r := fun ⟨_, I, _⟩ => not_both h I
    obtain ⟨q1, q2, _, _⟩ := q; intro w
    cases w with
-@@ -646,7 +724,7 @@ theorem stops_bad {fails silent gone : Prop} {found : Nat → Prop} {d j : Nat}
+@@ -646,7 +726,7 @@ theorem stops_bad {fails silent gone : Prop} {found : Nat → Prop} {d j : Nat}
    | gone n => exact there n
    | full n => obtain ⟨k, n, _, _, o, z⟩ := n; exact well k n o z
  /-- **one that says "the time is over" to everybody at once**: at the first request nothing is noted yet, no key came, and the prompt is back -/
@@ -3009,7 +3075,7 @@ index c32efd6ae..b107b3776 100644
    have no : ¬ Bytes.Stopped r := fun q => by obtain ⟨_, I, _⟩ := h; exact not_both q I
    obtain ⟨q1, q2, _, _⟩ := q; intro w
    cases w with
-@@ -674,14 +752,14 @@ theorem since_first [F : Firm] {j j' : Nat} {t v t' : Sys.State} (n6 : Sys.kept
+@@ -674,14 +754,14 @@ theorem since_first [F : Firm] {j j' : Nat} {t v t' : Sys.State} (n6 : Sys.kept
    have l := L.2; dsimp only at l; rw [show CEL + 8 * 15 = CEL + 120 from rfl, show CEL + 8 * 6 = CEL + 48 from rfl, e1, e2, c1, c2] at l; exact l
  /-! Waiting for a key. Process `j` has asked for one; then it goes on with `v` -/
  /-- **one that hands over a key without `keys:`**, to the first process or to a child: `rightsOf` says what this process itself has, whatever its parent has or what was typed -/
@@ -3028,7 +3094,7 @@ index c32efd6ae..b107b3776 100644
    by_cases M : Deal.MayWait t.mem j
    · rcases (asked_gets A q k6 E w).1.2.1 M with ⟨k', _, l, h⟩ | ⟨_, h⟩
      · rw [h.2.1] at key; subst key; exact l.elim (fun ⟨i, a, b, _⟩ => new ⟨i, a, b⟩) fun f => no.elim (fun n => n f.1) fun n => f.2 n
-@@ -691,28 +769,72 @@ theorem made_up_bad {fails silent gone full : Prop} {p : Nat → Real} {m e : Na
+@@ -691,28 +771,72 @@ theorem made_up_bad {fails silent gone full : Prop} {p : Nat → Real} {m e : Na
  theorem keeps_bad {p : Nat → Real} {m e k : Nat} {t v : Sys.State} (n : k ≠ 0) (new : ¬ Deal.Lay t.mem k) (l : Deal.Lay v.mem k) (no : ¬ Struck p m e k ∨ k / 65536 = 3) : ¬ KeysStay (Reported p m e) t v := fun h =>
    (h k n l).elim new fun f => no.elim (fun n => n f.1) fun n => f.2 n
  /-- **one that says "the time has passed" at once**, to a process that wants to wait -/
@@ -3109,7 +3175,7 @@ index c32efd6ae..b107b3776 100644
    have other : ∀ {i : Nat} {v' : Sys.State}, Enters i v' r → i ≠ j + 1 → False := fun E' n => n (Enters.same_process E' E)
    cases w with
    | answered _ _ _ n e => exact absurd k4 n
-@@ -730,26 +852,26 @@ theorem start_gives [Firm] {fails silent gone full : Prop} {found : Nat → Prop
+@@ -730,26 +854,26 @@ theorem start_gives [Firm] {fails silent gone full : Prop} {found : Nat → Prop
    | gone _ n => exact absurd n (E.not_stopped A)
    | full _ n => exact absurd n (E.not_stopped A)
  section
@@ -3581,994 +3647,6 @@ pCeL)*f2}qJwy3rIl+%h+-4bDm1xhSXVu2D1lvtp|0*}H1{|3b!`0xM#
 literal 0
 HcmV?d00001
 
-diff --git a/pins/carry.defs b/pins/carry.defs
-index 1f32fc7ab..0a4c89cc7 100644
---- a/pins/carry.defs
-+++ b/pins/carry.defs
-@@ -2208,14 +2208,14 @@ Joined.Mid.mk 1096284869805063297
- Joined.Must 12595021270813742814
- Joined.Nine' 17450611557933736818
- Joined.Now 14009266367305400146
--Joined.Now.mk 4759936062685616978
-+Joined.Now.mk 17320783930218236397
- Joined.OnRun 11587438025334711637
- Joined.Passed 1790941356244625555
- Joined.Reaches 7153718875197966720
- Joined.Reaches._f 4256247786266626912
- Joined.Reaches.match_1 8490127193731188996
- Joined.Running 10784142778670852543
--Joined.Saves 2254177012230712514
-+Joined.Saves 7258211180976216372
- Joined.Settled 12358872255889729682
- Joined.StepOf 7178503095654879054
- Joined.Trace 8330116981105421719
-@@ -4136,12 +4136,9 @@ Sandbox.Meaning.badRight 10834415520350337703
- Sandbox.Meaning.runs 462237314037380720
- Sandbox.Rights 13226623997619605574
- Sandbox.Rights.keys 10597817979251092923
--Sandbox.Rights.mk 14436977825909154027
--Sandbox.Rights.nothing 14172232502395746397
--Sandbox.Rights.partOf 2554861150672948998
-+Sandbox.Rights.mk 15607294931019486365
- Sandbox.Rights.read 4597937542621941866
- Sandbox.Rights.screen 14265032297004982617
--Sandbox.Rights.share 3339263593855862532
- Sandbox.Rights.within 1637518897656407422
- Sandbox.Rights.write 17778815433047580401
- Sandbox.Space 14533738212459241125
-@@ -4161,13 +4158,11 @@ Sandbox.World.mk 3336456551231078614
- Sandbox.World.picture 11240435494950891976
- Sandbox.World.procs 17956687383912959755
- Sandbox.World.rows 7207209884588445999
--Sandbox.allRights 941125960597807168
--Sandbox.allRights.match_1 11451521494084950531
-+Sandbox.allRights 712576783234676473
- Sandbox.blocks 9576982297880209173
- Sandbox.blocks.match_1 5339688174009560781
- Sandbox.digit 1359228893946642345
- Sandbox.entry 18051956494175309403
--Sandbox.front 4155087773725695470
- Sandbox.instDecidableDigit 1284805704060400664
- Sandbox.instDecidableDigit._proof_1 13551359254365103517
- Sandbox.instDecidableHas 679292592865848760
-@@ -4182,12 +4177,8 @@ Sandbox.instDecidableName 14321190646713636081
- Sandbox.instDecidableName._proof_1 8491881960455954649
- Sandbox.instDecidableName._proof_2 10967255610433166336
- Sandbox.instDecidableName._proof_3 4847267196337509148
--Sandbox.instDecidableNothing 7676141279044317349
--Sandbox.instDecidableNothing._proof_1 824056048817159652
- Sandbox.instDecidablePart 18130179823372439563
- Sandbox.instDecidablePart._aux_1 3830525331117684140
--Sandbox.instDecidablePartOf 5880126570071771872
--Sandbox.instDecidablePartOf._proof_1 4690739094647487942
- Sandbox.instDecidableWithin 3530225752054527789
- Sandbox.instDecidableWithin._proof_1 24794176887047285
- Sandbox.keysWord 5401331839475020395
-@@ -4207,14 +4198,13 @@ Sandbox.part 552127638235975928
- Sandbox.program 11423946362655635751
- Sandbox.program.match_1 14105585070803005899
- Sandbox.rights 10403635579279156535
--Sandbox.rights._f 9780578640336309480
-+Sandbox.rights._f 6106056010841468962
- Sandbox.rights.match_1 8206025003434438446
- Sandbox.rights.match_3 6674807732840322824
--Sandbox.serve 4079470019428569893
-+Sandbox.serve 1205018509724060041
- Sandbox.serve.match_1 16433699362248176327
- Sandbox.serve.match_3 11029024931039332119
- Sandbox.serve.match_5 10343837242749481483
--Sandbox.shareWord 16650270135404107268
- Sandbox.table 13824355531230953159
- Sandbox.upper 9498866752058360291
- Sandbox.value 4714128764490413324
-@@ -4358,14 +4348,13 @@ Sys.State.mk 14588489100057899152
- Sys.State.next 10067790501605621569
- Sys.Stays 2698237789125737427
- Sys.TAB 16245750143900649588
--Sys.WORD 5562970530950073601
- Sys.aSK 17849945148415831177
- Sys.again 6274353983626616413
- Sys.alike 13845943859434830214
- Sys.alike._f 6644302595992154062
- Sys.answer 9450892783538712031
- Sys.ask 1653655907282855050
--Sys.asks 12011062422293597642
-+Sys.asks 5621546484220130098
- Sys.at' 6324728496222372357
- Sys.b4 15113159535236425537
- Sys.bLK 16746088678036058972
-@@ -4376,7 +4365,7 @@ Sys.begins 3515447199785698271
- Sys.blocks1 10494143629997960824
- Sys.cEL 11980884159514687458
- Sys.ce 3838650951808192071
--Sys.child 11590177175485711744
-+Sys.child 6997869177047323478
- Sys.clean 1467892459836273113
- Sys.count1 8873372032823187380
- Sys.cp 14993369138321051063
-@@ -4401,11 +4390,11 @@ Sys.file.match_1 7674645834311597349
- Sys.fine 737683658015169828
- Sys.fine._f 17780408199957222894
- Sys.four 5827105234085802087
--Sys.front 4389486517084961947
-+Sys.front 1207609567176199175
- Sys.g 12240749533234680705
- Sys.gates 5292515156825571377
--Sys.go 4973145246119180070
--Sys.grant 8967795666332526190
-+Sys.go 2234209172661863122
-+Sys.grant 17909211278395382346
- Sys.halt 16684611368848798676
- Sys.hand 18365498590570079380
- Sys.iNF 9640670449978146569
-@@ -4418,7 +4407,7 @@ Sys.lIM 15515760882004937437
- Sys.lIN 17285569530431891235
- Sys.layoutOf 3813124154519302043
- Sys.leave 10418433928873052178
--Sys.left 14629686727542970447
-+Sys.left 1920722171100648134
- Sys.letter 10407820475786414204
- Sys.lies 10094222525024866575
- Sys.limits 6125554743532778488
-@@ -4436,7 +4425,6 @@ Sys.many 4811796837779426631
- Sys.mark 15792941366431662079
- Sys.may 13211873503746343236
- Sys.may._f 13493140251367932797
--Sys.mayGive 14676824527818401911
- Sys.more 7046531193296940772
- Sys.n8 5818933455388662583
- Sys.nEW 10791105567609395013
-@@ -4474,15 +4462,12 @@ Sys.rg 13448036162355593714
- Sys.rights 2372010382555478331
- Sys.rights._f 12780988958032763263
- Sys.rights.match_1 9064881180949194530
--Sys.rightsIn 2466843413901116052
--Sys.rightsOf 10213948729377826978
- Sys.run 17096224904843486788
- Sys.running 2408802606039814514
- Sys.said 555996138758794280
- Sys.say 8439670059407380540
--Sys.says 14288141196520805490
- Sys.settled 17770839960504293823
--Sys.shows 6491623494484053143
-+Sys.shows 14263907724732137959
- Sys.slice 5033664585307637486
- Sys.sp 10770430753456007475
- Sys.sp._f 9305886021778712402
-@@ -4491,15 +4476,15 @@ Sys.spot 15795602206452294697
- Sys.starting 14598928500435430210
- Sys.store 5366242849221875098
- Sys.tAB 12117223627775685331
--Sys.table 6127449318470966926
-+Sys.table 17600565584471799944
- Sys.tables 8951635299807573088
--Sys.take 15887875743135106377
-+Sys.take 1854381033329359220
- Sys.tb 1118597727145481801
- Sys.told 12950081998127820059
- Sys.under 15013280476542820808
- Sys.w4 17172064333217697135
- Sys.wRD 13624487443542945190
--Sys.waits 3806034526513918713
-+Sys.waits 11180293877077482555
- Sys.ways 6998409923129787269
- Sys.wend 6538394587840364413
- Sys.wend._f 1753920007488995327
-diff --git a/pins/carry.says b/pins/carry.says
-index 81e5642b6..ac7817fbd 100644
---- a/pins/carry.says
-+++ b/pins/carry.says
-@@ -30,7 +30,7 @@ Carry.saved
-     p.first + p.count ≤ 2 ^ 64 →
-       p.count < 2 ^ 32 →
-         Carry.Handed E comp d p cmd words s →
--          w.procs = [{ read := [p], write := [p], keys := Bool.false, screen := Bool.false, share := Bool.false }] →
-+          w.procs = [{ read := [p], write := [p], keys := Bool.false, screen := Bool.false }] →
-             w.disk = d →
-               Carry.Asked E n w s os →
-                 Files.Stop d os d' →
-@@ -88,7 +88,7 @@ Joined.typed_machine
-                         Sys.Round s t →
-                           Sys.Round t u →
-                             Sys.Round u v →
--                              Sandbox.line (Sys.layoutOf s) (Sys.lineOf s) = Sandbox.Meaning.runs { read := [p], write := [p], keys := Bool.false, screen := Bool.false, share := Bool.false } w words →
-+                              Sandbox.line (Sys.layoutOf s) (Sys.lineOf s) = Sandbox.Meaning.runs { read := [p], write := [p], keys := Bool.false, screen := Bool.false } w words →
-                                 Fat.file (Sys.part1 s) [Sandbox.entry w] = Option.some f →
-                                   Joined.Built f cmd comp →
-                                     ∀ {n0' : Nat},
-@@ -136,7 +136,7 @@ Joined.enter_machine
-                     (∀ (e : Nat), (s.disk (Sys.n8 s.mem (Sys.CEL + 72)) e).length = 512) →
-                       p.count < 2 ^ 32 →
-                         p.first + p.count ≤ 2 ^ 64 →
--                          Sandbox.line (Sys.layoutOf s) (Sys.lineOf s) = Sandbox.Meaning.runs { read := [p], write := [p], keys := Bool.false, screen := Bool.false, share := Bool.false } w words →
-+                          Sandbox.line (Sys.layoutOf s) (Sys.lineOf s) = Sandbox.Meaning.runs { read := [p], write := [p], keys := Bool.false, screen := Bool.false } w words →
-                             Sandbox.program (Sys.blocks1 s) (Sys.part1 s) w = Option.some f →
-                               Joined.Built f cmd comp →
-                                 Box.X64.Means F fetch →
-@@ -221,8 +221,7 @@ Example.enter_some
-                           (∀ (e : Nat), (s.disk (Sys.n8 s.mem (Sys.CEL + 72)) e).length = 512) ∧
-                             p.count < 2 ^ 32 ∧
-                               p.first + p.count ≤ 2 ^ 64 ∧
--                                Sandbox.line (Sys.layoutOf s) (Sys.lineOf s) =
--                                    Sandbox.Meaning.runs { read := [p], write := [p], keys := Bool.false, screen := Bool.false, share := Bool.false } w words ∧
-+                                Sandbox.line (Sys.layoutOf s) (Sys.lineOf s) = Sandbox.Meaning.runs { read := [p], write := [p], keys := Bool.false, screen := Bool.false } w words ∧
-                                   Sandbox.program (Sys.blocks1 s) (Sys.part1 s) w = Option.some f ∧
-                                     Joined.Built f cmd comp ∧ Box.X64.Means F fetch ∧ Flat.Reads fetch (Joined.codeOf cmd comp) ∧ Joined.Ints fetch
- 
-@@ -297,7 +296,7 @@ Joined.built_saves
- Joined.foreign_saves_fail
- ∀ {E : Carry.Env} {m : Nat} {cmd : Files.Cmd} {words : List Text} {s : Proven.Top.X86KState} {d : Nat → List UInt8} {p : Sandbox.Space} {w : Sandbox.World} {u v : List Files.Order} {b : Nat}
-   {x : List UInt8},
--  w.procs = [{ read := [p], write := [p], keys := Bool.false, screen := Bool.false, share := Bool.false }] →
-+  w.procs = [{ read := [p], write := [p], keys := Bool.false, screen := Bool.false }] →
-     w.disk = d → Carry.Asked E m w s (u ++ Files.Order.write b x :: v) → ¬p.has b → x ≠ d b → ¬Joined.Saves E d p cmd words s
- 
- Joined.cuts_fail
-diff --git a/pins/check.defs b/pins/check.defs
-index aa4f72f6d..6fa59d216 100644
---- a/pins/check.defs
-+++ b/pins/check.defs
-@@ -489,12 +489,9 @@ Sandbox.Meaning.runs 462237314037380720
- Sandbox.Program 8055093715115607587
- Sandbox.Rights 13226623997619605574
- Sandbox.Rights.keys 10597817979251092923
--Sandbox.Rights.mk 14436977825909154027
--Sandbox.Rights.nothing 14172232502395746397
--Sandbox.Rights.partOf 2554861150672948998
-+Sandbox.Rights.mk 15607294931019486365
- Sandbox.Rights.read 4597937542621941866
- Sandbox.Rights.screen 14265032297004982617
--Sandbox.Rights.share 3339263593855862532
- Sandbox.Rights.within 1637518897656407422
- Sandbox.Rights.write 17778815433047580401
- Sandbox.Safe 15372146145974739775
-@@ -515,14 +512,12 @@ Sandbox.World.mk 3336456551231078614
- Sandbox.World.picture 11240435494950891976
- Sandbox.World.procs 17956687383912959755
- Sandbox.World.rows 7207209884588445999
--Sandbox.allRights 941125960597807168
--Sandbox.allRights.match_1 11451521494084950531
-+Sandbox.allRights 712576783234676473
- Sandbox.blank 9963919735853431923
- Sandbox.blocks 9576982297880209173
- Sandbox.blocks.match_1 5339688174009560781
- Sandbox.command 4538232549709049408
- Sandbox.digit 1359228893946642345
--Sandbox.front 4155087773725695470
- Sandbox.instDecidableDigit 1284805704060400664
- Sandbox.instDecidableDigit._proof_1 13551359254365103517
- Sandbox.instDecidableHas 679292592865848760
-@@ -537,12 +532,8 @@ Sandbox.instDecidableName 14321190646713636081
- Sandbox.instDecidableName._proof_1 8491881960455954649
- Sandbox.instDecidableName._proof_2 10967255610433166336
- Sandbox.instDecidableName._proof_3 4847267196337509148
--Sandbox.instDecidableNothing 7676141279044317349
--Sandbox.instDecidableNothing._proof_1 824056048817159652
- Sandbox.instDecidablePart 18130179823372439563
- Sandbox.instDecidablePart._aux_1 3830525331117684140
--Sandbox.instDecidablePartOf 5880126570071771872
--Sandbox.instDecidablePartOf._proof_1 4690739094647487942
- Sandbox.instDecidableWithin 3530225752054527789
- Sandbox.instDecidableWithin._proof_1 24794176887047285
- Sandbox.keysWord 5401331839475020395
-@@ -562,14 +553,13 @@ Sandbox.play._f 5310389140916635321
- Sandbox.play.match_1 6670529832747055436
- Sandbox.play.match_3 1830312746853348445
- Sandbox.rights 10403635579279156535
--Sandbox.rights._f 9780578640336309480
-+Sandbox.rights._f 6106056010841468962
- Sandbox.rights.match_1 8206025003434438446
- Sandbox.rights.match_3 6674807732840322824
--Sandbox.serve 4079470019428569893
-+Sandbox.serve 1205018509724060041
- Sandbox.serve.match_1 16433699362248176327
- Sandbox.serve.match_3 11029024931039332119
- Sandbox.serve.match_5 10343837242749481483
--Sandbox.shareWord 16650270135404107268
- Sandbox.table 13824355531230953159
- Sandbox.value 4714128764490413324
- Sandbox.words 7103941876381376620
-@@ -718,7 +708,7 @@ Sys.alike 13845943859434830214
- Sys.alike._f 6644302595992154062
- Sys.answer 9450892783538712031
- Sys.ask 1653655907282855050
--Sys.asks 12011062422293597642
-+Sys.asks 5621546484220130098
- Sys.at' 6324728496222372357
- Sys.b4 15113159535236425537
- Sys.bLK 16746088678036058972
-@@ -730,7 +720,7 @@ Sys.behind 9552064024596280844
- Sys.blocks1 10494143629997960824
- Sys.cEL 11980884159514687458
- Sys.ce 3838650951808192071
--Sys.child 11590177175485711744
-+Sys.child 6997869177047323478
- Sys.clean 1467892459836273113
- Sys.count1 8873372032823187380
- Sys.cp 14993369138321051063
-@@ -756,14 +746,14 @@ Sys.file._f 8952625227598457086
- Sys.file.match_1 7674645834311597349
- Sys.fine 737683658015169828
- Sys.fine._f 17780408199957222894
--Sys.flat 2619500565414794418
-+Sys.flat 12113778239422390941
- Sys.four 5827105234085802087
--Sys.front 4389486517084961947
-+Sys.front 1207609567176199175
- Sys.g 12240749533234680705
- Sys.gates 5292515156825571377
- Sys.gives' 7916222347148066647
--Sys.go 4973145246119180070
--Sys.grant 8967795666332526190
-+Sys.go 2234209172661863122
-+Sys.grant 17909211278395382346
- Sys.halt 16684611368848798676
- Sys.hand 18365498590570079380
- Sys.iNF 9640670449978146569
-@@ -777,7 +767,7 @@ Sys.lIM 15515760882004937437
- Sys.lIN 17285569530431891235
- Sys.layoutOf 3813124154519302043
- Sys.leave 10418433928873052178
--Sys.left 14629686727542970447
-+Sys.left 1920722171100648134
- Sys.letter 10407820475786414204
- Sys.lies 10094222525024866575
- Sys.lim0 10585057204056263037
-@@ -798,7 +788,6 @@ Sys.mark 15792941366431662079
- Sys.mark0 18028475304629950023
- Sys.may 13211873503746343236
- Sys.may._f 13493140251367932797
--Sys.mayGive 14676824527818401911
- Sys.more 7046531193296940772
- Sys.n8 5818933455388662583
- Sys.nEW 10791105567609395013
-@@ -847,7 +836,7 @@ Sys.r23 3244833265119261395
- Sys.r24 7895511309968796711
- Sys.r25 15903810594088953407
- Sys.r26 4603291888412349455
--Sys.r27 5215609991061682544
-+Sys.r27 13326329242466265185
- Sys.r3 17979222884687887897
- Sys.r4 9710021926827884060
- Sys.r5 2738890400758596631
-@@ -864,17 +853,16 @@ Sys.rev4 8423143874245943532
- Sys.rev8 17108923796990724341
- Sys.rg 13448036162355593714
- Sys.rights 2372010382555478331
--Sys.rights' 9620369766112956528
-+Sys.rights' 8333673372583041953
- Sys.rights._f 12780988958032763263
- Sys.rights.match_1 9064881180949194530
- Sys.run 17096224904843486788
- Sys.running 2408802606039814514
- Sys.s25 17990723120933850725
- Sys.say 8439670059407380540
--Sys.says 14288141196520805490
- Sys.settled 17770839960504293823
- Sys.shared 3189015861661124914
--Sys.shows 6491623494484053143
-+Sys.shows 14263907724732137959
- Sys.size' 10240831117981180926
- Sys.slice 5033664585307637486
- Sys.sp 10770430753456007475
-@@ -887,23 +875,23 @@ Sys.spot 15795602206452294697
- Sys.starting 14598928500435430210
- Sys.store 5366242849221875098
- Sys.tAB 12117223627775685331
--Sys.table 6127449318470966926
-+Sys.table 17600565584471799944
- Sys.tables 8951635299807573088
--Sys.take 15887875743135106377
-+Sys.take 1854381033329359220
- Sys.tb 1118597727145481801
- Sys.told 12950081998127820059
--Sys.typed 6301197036850821620
-+Sys.typed 12378192851042352487
- Sys.under 15013280476542820808
- Sys.w4 17172064333217697135
- Sys.wRD 13624487443542945190
--Sys.waits 3806034526513918713
-+Sys.waits 11180293877077482555
- Sys.ways 6998409923129787269
- Sys.wend 6538394587840364413
- Sys.wend._f 1753920007488995327
- Sys.whole 11497196828338943212
- Sys.whole._f 8106278565805770695
- Sys.why 4259100659862926827
--Sys.withFile 9661108521031883378
-+Sys.withFile 10959106104015686972
- Sys.wordsOut 11811770048476182785
- Sys.x0 13058445103181843943
- Sys.x1 13265691241834818827
-diff --git a/pins/check.says b/pins/check.says
-index 293271420..24220dd76 100644
---- a/pins/check.says
-+++ b/pins/check.says
-@@ -192,7 +192,7 @@ Sys.entered_met
-   (∀ (q : Nat), q ≤ 1 → d 0 q = Sys.D0 0 q) →
-     (∀ (q : Nat), (d 0 q).length = 512) →
-       Sys.Entered { mem := Sys.M0, disk := d, next := Sys.x0 } { mem := Sys.M25, disk := d, next := Sys.x25 }
--        { read := [{ first := 2568, count := 8 }], write := [{ first := 2568, count := 8 }], keys := Bool.false, screen := Bool.false, share := Bool.false } [83] [[97], [120]]
-+        { read := [{ first := 2568, count := 8 }], write := [{ first := 2568, count := 8 }], keys := Bool.false, screen := Bool.false } [83] [[97], [120]]
- 
- Sys.given_met
- ∀ {d : Nat → Nat → List UInt8},
-@@ -201,7 +201,7 @@ Sys.given_met
-       Sys.Start { mem := Sys.M0, disk := d, next := Sys.x0 } ∧
-         Sys.Rounds { mem := Sys.M0, disk := d, next := Sys.x0 } { mem := Sys.M28, disk := d, next := Sys.x28 } ∧
-           Sys.phase { mem := Sys.M28, disk := d, next := Sys.x28 } = 17 ∧
--            Sys.typed Sys.x28 = { read := [{ first := 2568, count := 8 }], write := [{ first := 2568, count := 8 }], keys := Bool.false, screen := Bool.false, share := Bool.false }
-+            Sys.typed Sys.x28 = { read := [{ first := 2568, count := 8 }], write := [{ first := 2568, count := 8 }], keys := Bool.false, screen := Bool.false }
- 
- Sand.tread
- ∀ [P : Sand.Progs] [F : Sand.Firm] {d : Sand.Disks} {c : Asm.Cpu} [S : Sand.Scope] [Z : Sand.Hist] {s t : Sys.State} {o r : List UInt8} {p : Nat},
-diff --git a/pins/ring3.defs b/pins/ring3.defs
-index 808163513..d6fafcfda 100644
---- a/pins/ring3.defs
-+++ b/pins/ring3.defs
-@@ -936,7 +936,7 @@ Sand.strokeOf 6858624889799727298
- Sand.view 1086302592335243750
- Sand.whatever 3869128978845314137
- Sandbox.Rights 13226623997619605574
--Sandbox.Rights.mk 14436977825909154027
-+Sandbox.Rights.mk 15607294931019486365
- Sandbox.Rights.write 17778815433047580401
- Sandbox.Space 14533738212459241125
- Sandbox.Space.count 18227709820605221348
-@@ -1069,7 +1069,7 @@ Sys.alike 13845943859434830214
- Sys.alike._f 6644302595992154062
- Sys.answer 9450892783538712031
- Sys.ask 1653655907282855050
--Sys.asks 12011062422293597642
-+Sys.asks 5621546484220130098
- Sys.at' 6324728496222372357
- Sys.b4 15113159535236425537
- Sys.bLK 16746088678036058972
-@@ -1079,7 +1079,7 @@ Sys.begins 3515447199785698271
- Sys.behind 9552064024596280844
- Sys.cEL 11980884159514687458
- Sys.ce 3838650951808192071
--Sys.child 11590177175485711744
-+Sys.child 6997869177047323478
- Sys.clean 1467892459836273113
- Sys.cp 14993369138321051063
- Sys.dev 4090829455537817473
-@@ -1103,11 +1103,11 @@ Sys.file.match_1 7674645834311597349
- Sys.fine 737683658015169828
- Sys.fine._f 17780408199957222894
- Sys.four 5827105234085802087
--Sys.front 4389486517084961947
-+Sys.front 1207609567176199175
- Sys.g 12240749533234680705
- Sys.gates 5292515156825571377
--Sys.go 4973145246119180070
--Sys.grant 8967795666332526190
-+Sys.go 2234209172661863122
-+Sys.grant 17909211278395382346
- Sys.halt 16684611368848798676
- Sys.hand 18365498590570079380
- Sys.iNF 9640670449978146569
-@@ -1119,7 +1119,7 @@ Sys.l8 1900937326818455079
- Sys.lIM 15515760882004937437
- Sys.lIN 17285569530431891235
- Sys.leave 10418433928873052178
--Sys.left 14629686727542970447
-+Sys.left 1920722171100648134
- Sys.letter 10407820475786414204
- Sys.lies 10094222525024866575
- Sys.limits 6125554743532778488
-@@ -1136,7 +1136,6 @@ Sys.many 4811796837779426631
- Sys.mark 15792941366431662079
- Sys.may 13211873503746343236
- Sys.may._f 13493140251367932797
--Sys.mayGive 14676824527818401911
- Sys.more 7046531193296940772
- Sys.n8 5818933455388662583
- Sys.nEW 10791105567609395013
-@@ -1174,7 +1173,6 @@ Sys.rights._f 12780988958032763263
- Sys.rights.match_1 9064881180949194530
- Sys.run 17096224904843486788
- Sys.say 8439670059407380540
--Sys.says 14288141196520805490
- Sys.settled 17770839960504293823
- Sys.slice 5033664585307637486
- Sys.sp 10770430753456007475
-@@ -1187,15 +1185,15 @@ Sys.spot 15795602206452294697
- Sys.starting 14598928500435430210
- Sys.store 5366242849221875098
- Sys.tAB 12117223627775685331
--Sys.table 6127449318470966926
-+Sys.table 17600565584471799944
- Sys.tables 8951635299807573088
--Sys.take 15887875743135106377
-+Sys.take 1854381033329359220
- Sys.tb 1118597727145481801
- Sys.told 12950081998127820059
--Sys.typed 6301197036850821620
-+Sys.typed 12378192851042352487
- Sys.w4 17172064333217697135
- Sys.wRD 13624487443542945190
--Sys.waits 3806034526513918713
-+Sys.waits 11180293877077482555
- Sys.ways 6998409923129787269
- Sys.wend 6538394587840364413
- Sys.wend._f 1753920007488995327
-diff --git a/pins/runs.defs b/pins/runs.defs
-index 0f2bb5635..f26370994 100644
---- a/pins/runs.defs
-+++ b/pins/runs.defs
-@@ -1417,27 +1417,26 @@ CtrSpec.upto.match_1 13959711690211224343
- CtrSpec.upto.match_3 17522895900015450615
- DataMem 5342284128968599290
- Deal.Asked 17109793529233484691
--Deal.Asked.mk 9524985688892332619
-+Deal.Asked.mk 4331837837639179056
- Deal.Fault 11512360842426804272
--Deal.Fine 2068445206688021917
-+Deal.Fine 18157471371146238888
- Deal.Fresh 17577479084361624606
--Deal.Fresh.mk 3850556205470233949
-+Deal.Fresh.mk 6429020059561707581
- Deal.Given 13145303750257326844
- Deal.Hands 15295009253510871759
- Deal.Its 7308414948442984549
- Deal.Late 16209573199380594687
- Deal.Lay 1782896892424929772
--Deal.MayWait 14234511323326555138
-+Deal.MayWait 16654515554469164691
- Deal.Older 3834233740648875437
- Deal.Right 5340616283534200826
--Deal.Right.mk 608372080789951715
-+Deal.Right.mk 10927378615267467802
- Deal.Says 150627087444483848
--Deal.Taken 12603510651486279627
- Deal.err 7440748611074188975
- Deal.instDecidableIts 8236657791150847380
--Deal.instDecidableMayWait 11401468966613890263
-+Deal.instDecidableMayWait 12552030254434493604
- Deal.noByte 592733842323989676
--Deal.note 1996895059009238411
-+Deal.note 16350435398607681181
- Disk1.disk 7220591433460483179
- Disk1.prog 9996840317295161325
- Disk1.secret 887282239684250289
-@@ -3422,8 +3421,8 @@ Sand.Bytes.Gave 12098658378751080610
- Sand.Bytes.Gone 9478407308903356429
- Sand.Bytes.Is 10838675964191882402
- Sand.Bytes.Is.mk 7724331069851489295
--Sand.Bytes.KeysBegin 7145197796102675460
--Sand.Bytes.KeysStay 5801577523019243146
-+Sand.Bytes.KeysBegin 13071921096838641441
-+Sand.Bytes.KeysStay 5830420996692215242
- Sand.Bytes.Later 3644406473406515725
- Sand.Bytes.Long 18200733143721856803
- Sand.Bytes.Mem 4444466688086510801
-@@ -3467,7 +3466,7 @@ Sand.Bytes.Served.started 17807587054213089681
- Sand.Bytes.Silent 8023134306051812028
- Sand.Bytes.Stands 11236935679693907093
- Sand.Bytes.Started 1666286905714819679
--Sand.Bytes.Started.begins 14335686824495431933
-+Sand.Bytes.Started.begins 15574430354296010815
- Sand.Bytes.Started.long 1407702741722852084
- Sand.Bytes.Started.stopped 12587499209570754791
- Sand.Bytes.Stopped 12388136630324221510
-@@ -3721,12 +3720,9 @@ Sandbox.Meaning.badRight 10834415520350337703
- Sandbox.Meaning.runs 462237314037380720
- Sandbox.Rights 13226623997619605574
- Sandbox.Rights.keys 10597817979251092923
--Sandbox.Rights.mk 14436977825909154027
--Sandbox.Rights.nothing 14172232502395746397
--Sandbox.Rights.partOf 2554861150672948998
-+Sandbox.Rights.mk 15607294931019486365
- Sandbox.Rights.read 4597937542621941866
- Sandbox.Rights.screen 14265032297004982617
--Sandbox.Rights.share 3339263593855862532
- Sandbox.Rights.within 1637518897656407422
- Sandbox.Rights.write 17778815433047580401
- Sandbox.Space 14533738212459241125
-@@ -3736,13 +3732,11 @@ Sandbox.Space.has 4050665787826880105
- Sandbox.Space.inside 9581315694050473833
- Sandbox.Space.mk 10734924069887639204
- Sandbox.Word 5665152245361116069
--Sandbox.allRights 941125960597807168
--Sandbox.allRights.match_1 11451521494084950531
-+Sandbox.allRights 712576783234676473
- Sandbox.blocks 9576982297880209173
- Sandbox.blocks.match_1 5339688174009560781
- Sandbox.digit 1359228893946642345
- Sandbox.entry 18051956494175309403
--Sandbox.front 4155087773725695470
- Sandbox.input 11393690903462714737
- Sandbox.instDecidableDigit 1284805704060400664
- Sandbox.instDecidableDigit._proof_1 13551359254365103517
-@@ -3769,10 +3763,9 @@ Sandbox.part 552127638235975928
- Sandbox.program 11423946362655635751
- Sandbox.program.match_1 14105585070803005899
- Sandbox.rights 10403635579279156535
--Sandbox.rights._f 9780578640336309480
-+Sandbox.rights._f 6106056010841468962
- Sandbox.rights.match_1 8206025003434438446
- Sandbox.rights.match_3 6674807732840322824
--Sandbox.shareWord 16650270135404107268
- Sandbox.table 13824355531230953159
- Sandbox.upper 9498866752058360291
- Sandbox.value 4714128764490413324
-@@ -3906,7 +3899,6 @@ Sys.State.mk 14588489100057899152
- Sys.State.next 10067790501605621569
- Sys.TAB 16245750143900649588
- Sys.Unmarked 6331248274674715389
--Sys.WORD 5562970530950073601
- Sys.Waits 13477777127893273760
- Sys.Way 8531452726707170893
- Sys.Way.more 265091274275564199
-@@ -3917,7 +3909,7 @@ Sys.alike 13845943859434830214
- Sys.alike._f 6644302595992154062
- Sys.answer 9450892783538712031
- Sys.ask 1653655907282855050
--Sys.asks 12011062422293597642
-+Sys.asks 5621546484220130098
- Sys.at' 6324728496222372357
- Sys.b4 15113159535236425537
- Sys.bLK 16746088678036058972
-@@ -3929,7 +3921,7 @@ Sys.behind 9552064024596280844
- Sys.blocks1 10494143629997960824
- Sys.cEL 11980884159514687458
- Sys.ce 3838650951808192071
--Sys.child 11590177175485711744
-+Sys.child 6997869177047323478
- Sys.clean 1467892459836273113
- Sys.count1 8873372032823187380
- Sys.cp 14993369138321051063
-@@ -3954,12 +3946,13 @@ Sys.file.match_1 7674645834311597349
- Sys.fine 737683658015169828
- Sys.fine._f 17780408199957222894
- Sys.first 18066890129512069255
-+Sys.flat 12113778239422390941
- Sys.four 5827105234085802087
--Sys.front 4389486517084961947
-+Sys.front 1207609567176199175
- Sys.g 12240749533234680705
- Sys.gates 5292515156825571377
--Sys.go 4973145246119180070
--Sys.grant 8967795666332526190
-+Sys.go 2234209172661863122
-+Sys.grant 17909211278395382346
- Sys.halt 16684611368848798676
- Sys.hand 18365498590570079380
- Sys.iNF 9640670449978146569
-@@ -3975,7 +3968,7 @@ Sys.lIN 17285569530431891235
- Sys.lay 5228855766267989624
- Sys.layoutOf 3813124154519302043
- Sys.leave 10418433928873052178
--Sys.left 14629686727542970447
-+Sys.left 1920722171100648134
- Sys.letter 10407820475786414204
- Sys.lies 10094222525024866575
- Sys.lim0 10585057204056263037
-@@ -3995,7 +3988,6 @@ Sys.mark 15792941366431662079
- Sys.mark0 18028475304629950023
- Sys.may 13211873503746343236
- Sys.may._f 13493140251367932797
--Sys.mayGive 14676824527818401911
- Sys.more 7046531193296940772
- Sys.n8 5818933455388662583
- Sys.nEW 10791105567609395013
-@@ -4032,11 +4024,8 @@ Sys.rg 13448036162355593714
- Sys.rights 2372010382555478331
- Sys.rights._f 12780988958032763263
- Sys.rights.match_1 9064881180949194530
--Sys.rightsIn 2466843413901116052
--Sys.rightsOf 10213948729377826978
- Sys.run 17096224904843486788
- Sys.say 8439670059407380540
--Sys.says 14288141196520805490
- Sys.settled 17770839960504293823
- Sys.shared 3189015861661124914
- Sys.slice 5033664585307637486
-@@ -4047,21 +4036,21 @@ Sys.spot 15795602206452294697
- Sys.starting 14598928500435430210
- Sys.store 5366242849221875098
- Sys.tAB 12117223627775685331
--Sys.table 6127449318470966926
-+Sys.table 17600565584471799944
- Sys.tables 8951635299807573088
--Sys.take 15887875743135106377
-+Sys.take 1854381033329359220
- Sys.tb 1118597727145481801
- Sys.told 12950081998127820059
- Sys.w4 17172064333217697135
- Sys.wRD 13624487443542945190
--Sys.waits 3806034526513918713
-+Sys.waits 11180293877077482555
- Sys.ways 6998409923129787269
- Sys.wend 6538394587840364413
- Sys.wend._f 1753920007488995327
- Sys.whole 11497196828338943212
- Sys.whole._f 8106278565805770695
- Sys.why 4259100659862926827
--Sys.withFile 9661108521031883378
-+Sys.withFile 10959106104015686972
- Sys.zer 14383772336181712709
- Templates.Env 6161043867596307964
- Templates.Fail 15442969805527093513
-diff --git a/pins/runs.says b/pins/runs.says
-index 15254dab5..7dc5151db 100644
---- a/pins/runs.says
-+++ b/pins/runs.says
-@@ -500,99 +500,6 @@ Sand.Bytes.since_first
-         Sand.Bytes.Counted j t v →
-           Sand.Home9 j' v.mem v.disk t' → Deal.Late t'.mem j' → 200 * UInt64.ofNat (Sys.n8 t.mem (Sys.CEL + 48)) < UInt64.ofNat (Sys.kept t'.mem j' 22) - UInt64.ofNat (Sys.kept t.mem j 22)
- 
--Sand.Bytes.no_right_bad
--∀ [Pr : Sand.Progs] [B : Sand.Boots] {fails silent gone full : Prop} {found : Nat → Prop} {d j : Nat} {b t v : Sys.State} {r : Sand.Bytes.Real},
--  Sand.Bytes.Away r.cpu.code →
--    Sys.kept t.mem j 18 = 128 →
--      Sys.kept t.mem j 0 = 6 → Sand.Bytes.Enters j v r → Sys.kept v.mem j 0 = 1 → (Sys.rightsOf t.mem j).keys = Bool.false → ¬Sand.Bytes.Served fails found silent gone full b d j t r
--
--Sand.Bytes.made_up_bad
--∀ [Pr : Sand.Progs] [B : Sand.Boots] {fails silent gone full : Prop} {p : Nat → Sand.Bytes.Real} {m e d j k : Nat} {b t v : Sys.State} {r : Sand.Bytes.Real},
--  Sand.Bytes.Away r.cpu.code →
--    Sys.kept t.mem j 18 = 128 →
--      Sys.kept t.mem j 0 = 6 →
--        Sand.Bytes.Enters j v r →
--          Sys.kept v.mem j 0 = 1 →
--            Sys.kept v.mem j 2 = k → ¬Deal.Lay t.mem k → ¬Sand.Bytes.Struck p m e k ∨ k / 65536 = 3 → ¬Sand.Bytes.Served fails (Sand.Bytes.Reported p m e) silent gone full b d j t r
--
--Sand.Bytes.keeps_bad
--∀ [Pr : Sand.Progs] [B : Sand.Boots] {p : Nat → Sand.Bytes.Real} {m e k : Nat} {t v : Sys.State},
--  k ≠ 0 → ¬Deal.Lay t.mem k → Deal.Lay v.mem k → ¬Sand.Bytes.Struck p m e k ∨ k / 65536 = 3 → ¬Sand.Bytes.KeysStay (Sand.Bytes.Reported p m e) t v
--
--Sand.Bytes.hasty_bad
--∀ [Pr : Sand.Progs] [B : Sand.Boots] {fails gone full : Prop} {found : Nat → Prop} {p : Nat → Sand.Bytes.Real} {m e d j : Nat} {b t v : Sys.State} {r : Sand.Bytes.Real},
--  Sand.Bytes.Away r.cpu.code →
--    Sys.kept t.mem j 18 = 128 →
--      Sys.kept t.mem j 0 = 6 →
--        Deal.MayWait t.mem j →
--          Sys.kept t.mem j 7 ≠ 0 →
--            Sand.Bytes.Enters j v r → Sys.kept v.mem j 0 = 0 → ¬Sand.Bytes.Rested p m e → ¬Sand.Bytes.Served fails found (Sand.Bytes.Silent p b m e (Sys.kept t.mem j 7)) gone full b d j t r
--
--Sand.Bytes.blindly_bad
--∀ [Pr : Sand.Progs] [B : Sand.Boots] {fails silent gone full : Prop} {p : Nat → Sand.Bytes.Real} {m e d j : Nat} {b t v : Sys.State} {r : Sand.Bytes.Real},
--  Sand.Bytes.Away r.cpu.code →
--    Sys.kept t.mem j 18 = 128 →
--      Sys.kept t.mem j 0 = 6 →
--        Deal.MayWait t.mem j → Sand.Bytes.Enters j v r → (∀ (k : Nat), ¬Sand.Bytes.Struck p m e k) → ¬Sand.Bytes.Served fails (Sand.Bytes.Reported p m e) silent gone full b d j t r
--
--Sand.Bytes.forever_bad
--∀ [Pr : Sand.Progs] [B : Sand.Boots] {fails silent gone full : Prop} {found : Nat → Prop} {d j : Nat} {b t : Sys.State} {r : Sand.Bytes.Real},
--  (∀ (i : Nat) (v : Sys.State), ¬Sand.Bytes.Enters i v r) → ¬Sand.Bytes.Ended b r → ¬Sand.Bytes.Stopped r → ¬Sand.Bytes.Served fails found silent gone full b d j t r
--
--Sand.Bytes.child_forever_bad
--∀ [Pr : Sand.Progs] [B : Sand.Boots] {fails silent gone full : Prop} {found : Nat → Prop} {d j : Nat} {b t : Sys.State} {r : Sand.Bytes.Real},
--  Sys.kept t.mem (j + 1) 0 = 6 →
--    (∀ (i : Nat) (v : Sys.State), ¬Sand.Bytes.Enters i v r) → ¬Sand.Bytes.Ended b r → ¬Sand.Bytes.Stopped r → ¬Sand.Bytes.Served fails found silent gone full b d (j + 1) t r
--
--Sand.Bytes.start_gives
--∀ [Pr : Sand.Progs] [B : Sand.Boots] [Sand.Firm] {fails silent gone full : Prop} {found : Nat → Prop} {d j : Nat} {b t v : Sys.State} {r : Sand.Bytes.Real} {q' : Sandbox.Rights},
--  Sand.Bytes.Away r.cpu.code →
--    j ≤ 3 →
--      Sys.kept t.mem j 0 = 4 →
--        Sys.kept t.mem j 18 = 128 →
--          Sand.Bytes.Enters (j + 1) v r →
--            Sys.rightsOf v.mem (j + 1) = q' →
--              Sand.Bytes.Served fails found silent gone full b d j t r →
--                ((Sys.rightsOf t.mem j).share = Bool.true ∧ q'.partOf (Sys.rightsOf t.mem j) ∨ q'.nothing) ∧
--                  Sys.n8 t.mem (Sys.lay j (Sys.kept t.mem j 7) + 304) ≤ 3 ∧ Sys.n8 v.mem (Sys.WORD j) = Sys.n8 t.mem (Sys.WORD j)
--
--Sand.Bytes.unshared_bad
--∀ [Pr : Sand.Progs] [B : Sand.Boots] [Sand.Firm] {fails silent gone full : Prop} {found : Nat → Prop} {d j : Nat} {b t v : Sys.State} {r : Sand.Bytes.Real},
--  Sand.Bytes.Away r.cpu.code →
--    j ≤ 3 →
--      Sys.kept t.mem j 0 = 4 →
--        Sys.kept t.mem j 18 = 128 →
--          Sand.Bytes.Enters (j + 1) v r → (Sys.rightsOf t.mem j).share = Bool.false → ¬(Sys.rightsOf v.mem (j + 1)).nothing → ¬Sand.Bytes.Served fails found silent gone full b d j t r
--
--Sand.Bytes.more_bad
--∀ [Pr : Sand.Progs] [B : Sand.Boots] [Sand.Firm] {fails silent gone full : Prop} {found : Nat → Prop} {d j : Nat} {b t v : Sys.State} {r : Sand.Bytes.Real},
--  Sand.Bytes.Away r.cpu.code →
--    j ≤ 3 →
--      Sys.kept t.mem j 0 = 4 →
--        Sys.kept t.mem j 18 = 128 → Sand.Bytes.Enters (j + 1) v r → ¬(Sys.rightsOf v.mem (j + 1)).partOf (Sys.rightsOf t.mem j) → ¬Sand.Bytes.Served fails found silent gone full b d j t r
--
--Sand.Bytes.keyless_bad
--∀ [Pr : Sand.Progs] [B : Sand.Boots] [Sand.Firm] {fails silent gone full : Prop} {found : Nat → Prop} {d j : Nat} {b t v : Sys.State} {r : Sand.Bytes.Real},
--  Sand.Bytes.Away r.cpu.code →
--    j ≤ 3 →
--      Sys.kept t.mem j 0 = 4 →
--        Sys.kept t.mem j 18 = 128 →
--          Sand.Bytes.Enters (j + 1) v r → (Sys.rightsOf t.mem j).keys = Bool.false → (Sys.rightsOf v.mem (j + 1)).keys = Bool.true → ¬Sand.Bytes.Served fails found silent gone full b d j t r
--
--Sand.Bytes.parent_bad
--∀ [Pr : Sand.Progs] [B : Sand.Boots] [Sand.Firm] {fails silent gone full : Prop} {found : Nat → Prop} {d j : Nat} {b t v : Sys.State} {r : Sand.Bytes.Real},
--  Sand.Bytes.Away r.cpu.code →
--    j ≤ 3 →
--      Sys.kept t.mem j 0 = 4 →
--        Sys.kept t.mem j 18 = 128 → Sand.Bytes.Enters (j + 1) v r → Sys.n8 v.mem (Sys.WORD j) ≠ Sys.n8 t.mem (Sys.WORD j) → ¬Sand.Bytes.Served fails found silent gone full b d j t r
--
--Sand.Bytes.word_bad
--∀ [Pr : Sand.Progs] [B : Sand.Boots] [Sand.Firm] {fails silent gone full : Prop} {found : Nat → Prop} {d j : Nat} {b t v : Sys.State} {r : Sand.Bytes.Real},
--  Sand.Bytes.Away r.cpu.code →
--    j ≤ 3 →
--      Sys.kept t.mem j 0 = 4 →
--        Sys.kept t.mem j 18 = 128 → Sand.Bytes.Enters (j + 1) v r → 3 < Sys.n8 t.mem (Sys.lay j (Sys.kept t.mem j 7) + 304) → ¬Sand.Bytes.Served fails found silent gone full b d j t r
--
- Sand.Bytes.Believed.stands
- ∀ [Pr : Sand.Progs] [B : Sand.Boots] {X : Type u_1} {P : X → Level.State MachineData → Level.State MachineData} {phys : Nat} {src : Nat → List UInt8} {comp : Nat → Proven.Top.Alloc.CompiledA}
-   {N : Nat → Sand.Bytes.Real → Sand.Bytes.Real → Prop} {s : Proven.Top.X86KState} {d : Sand.Disks} {p : Nat → Sand.Bytes.Real},
-@@ -647,11 +554,10 @@ Sand.Bytes.whole_run
-             Sand.Bytes.Unending (fun k => Sand.Bytes.Plays (K k)) (Sand.Bytes.ableOf comp s0) Disk1.disk p ∧
-               ((∃ e, Sand.Bytes.Gave src comp (p e)) ∨
-                 ∃ m b t,
--                  Sand.Bytes.Typed p m b t { read := [{ first := 2568, count := 8 }], write := [{ first := 2568, count := 8 }], keys := Bool.false, screen := Bool.false, share := Bool.false } [83]
--                      [[97], [120]] ∧
-+                  Sand.Bytes.Typed p m b t { read := [{ first := 2568, count := 8 }], write := [{ first := 2568, count := 8 }], keys := Bool.false, screen := Bool.false } [83] [[97], [120]] ∧
-                     Sys.lineOf t = "r:2 w:2 S a x".toUTF8.toList ∧
-                       ((∃ e, Sand.Bytes.Gave src comp (p e)) ∨
-                         ∃ e0 e1 e2 e3 e4 e5 e6 v0 t1 v1 t2 v2 t3,
--                          Sand.Bytes.Whole b { read := [{ first := 2568, count := 8 }], write := [{ first := 2568, count := 8 }], keys := Bool.false, screen := Bool.false, share := Bool.false }
-+                          Sand.Bytes.Whole b { read := [{ first := 2568, count := 8 }], write := [{ first := 2568, count := 8 }], keys := Bool.false, screen := Bool.false }
-                             (Sandbox.input [[97], [120]]) Disk1.secret Disk1.disk p m e0 e1 e2 e3 e4 e5 e6 v0 t1 v1 t2 v2 t3))
- 
-diff --git a/pins/sand86.defs b/pins/sand86.defs
-index b9698b970..a1f58c5b8 100644
---- a/pins/sand86.defs
-+++ b/pins/sand86.defs
-@@ -3180,10 +3180,9 @@ Sandbox.Meaning.badRight 10834415520350337703
- Sandbox.Meaning.runs 462237314037380720
- Sandbox.Rights 13226623997619605574
- Sandbox.Rights.keys 10597817979251092923
--Sandbox.Rights.mk 14436977825909154027
-+Sandbox.Rights.mk 15607294931019486365
- Sandbox.Rights.read 4597937542621941866
- Sandbox.Rights.screen 14265032297004982617
--Sandbox.Rights.share 3339263593855862532
- Sandbox.Rights.write 17778815433047580401
- Sandbox.Space 14533738212459241125
- Sandbox.Space.count 18227709820605221348
-@@ -3191,12 +3190,10 @@ Sandbox.Space.first 16643106809072026316
- Sandbox.Space.has 4050665787826880105
- Sandbox.Space.mk 10734924069887639204
- Sandbox.Word 5665152245361116069
--Sandbox.allRights 941125960597807168
--Sandbox.allRights.match_1 11451521494084950531
-+Sandbox.allRights 712576783234676473
- Sandbox.blocks 9576982297880209173
- Sandbox.blocks.match_1 5339688174009560781
- Sandbox.digit 1359228893946642345
--Sandbox.front 4155087773725695470
- Sandbox.instDecidableDigit 1284805704060400664
- Sandbox.instDecidableDigit._proof_1 13551359254365103517
- Sandbox.instDecidableLetter 17647190821874685762
-@@ -3217,10 +3214,9 @@ Sandbox.ofRight 11786177077842206045
- Sandbox.ofRight._sparseCasesOn_1 2994681538302923582
- Sandbox.ofRight.match_1 3822341212849469311
- Sandbox.rights 10403635579279156535
--Sandbox.rights._f 9780578640336309480
-+Sandbox.rights._f 6106056010841468962
- Sandbox.rights.match_1 8206025003434438446
- Sandbox.rights.match_3 6674807732840322824
--Sandbox.shareWord 16650270135404107268
- Sandbox.table 13824355531230953159
- Sandbox.value 4714128764490413324
- Sandbox.words 7103941876381376620
-@@ -3391,7 +3387,7 @@ Sys.alike 13845943859434830214
- Sys.alike._f 6644302595992154062
- Sys.answer 9450892783538712031
- Sys.ask 1653655907282855050
--Sys.asks 12011062422293597642
-+Sys.asks 5621546484220130098
- Sys.at' 6324728496222372357
- Sys.b4 15113159535236425537
- Sys.bLK 16746088678036058972
-@@ -3403,7 +3399,7 @@ Sys.behind 9552064024596280844
- Sys.blocks1 10494143629997960824
- Sys.cEL 11980884159514687458
- Sys.ce 3838650951808192071
--Sys.child 11590177175485711744
-+Sys.child 6997869177047323478
- Sys.clean 1467892459836273113
- Sys.count1 8873372032823187380
- Sys.cp 14993369138321051063
-@@ -3429,12 +3425,12 @@ Sys.file.match_1 7674645834311597349
- Sys.fine 737683658015169828
- Sys.fine._f 17780408199957222894
- Sys.four 5827105234085802087
--Sys.front 4389486517084961947
-+Sys.front 1207609567176199175
- Sys.g 12240749533234680705
- Sys.gates 5292515156825571377
- Sys.gives' 7916222347148066647
--Sys.go 4973145246119180070
--Sys.grant 8967795666332526190
-+Sys.go 2234209172661863122
-+Sys.grant 17909211278395382346
- Sys.halt 16684611368848798676
- Sys.hand 18365498590570079380
- Sys.iNF 9640670449978146569
-@@ -3448,7 +3444,7 @@ Sys.lIM 15515760882004937437
- Sys.lIN 17285569530431891235
- Sys.layoutOf 3813124154519302043
- Sys.leave 10418433928873052178
--Sys.left 14629686727542970447
-+Sys.left 1920722171100648134
- Sys.letter 10407820475786414204
- Sys.lies 10094222525024866575
- Sys.lim0 10585057204056263037
-@@ -3468,7 +3464,6 @@ Sys.mark 15792941366431662079
- Sys.mark0 18028475304629950023
- Sys.may 13211873503746343236
- Sys.may._f 13493140251367932797
--Sys.mayGive 14676824527818401911
- Sys.more 7046531193296940772
- Sys.n8 5818933455388662583
- Sys.nEW 10791105567609395013
-@@ -3514,7 +3509,7 @@ Sys.r23 3244833265119261395
- Sys.r24 7895511309968796711
- Sys.r25 15903810594088953407
- Sys.r26 4603291888412349455
--Sys.r27 5215609991061682544
-+Sys.r27 13326329242466265185
- Sys.r3 17979222884687887897
- Sys.r4 9710021926827884060
- Sys.r5 2738890400758596631
-@@ -3537,7 +3532,6 @@ Sys.run 17096224904843486788
- Sys.running 2408802606039814514
- Sys.s25 17990723120933850725
- Sys.say 8439670059407380540
--Sys.says 14288141196520805490
- Sys.settled 17770839960504293823
- Sys.shared 3189015861661124914
- Sys.size' 10240831117981180926
-@@ -3552,22 +3546,22 @@ Sys.spot 15795602206452294697
- Sys.starting 14598928500435430210
- Sys.store 5366242849221875098
- Sys.tAB 12117223627775685331
--Sys.table 6127449318470966926
-+Sys.table 17600565584471799944
- Sys.tables 8951635299807573088
--Sys.take 15887875743135106377
-+Sys.take 1854381033329359220
- Sys.tb 1118597727145481801
- Sys.told 12950081998127820059
--Sys.typed 6301197036850821620
-+Sys.typed 12378192851042352487
- Sys.w4 17172064333217697135
- Sys.wRD 13624487443542945190
--Sys.waits 3806034526513918713
-+Sys.waits 11180293877077482555
- Sys.ways 6998409923129787269
- Sys.wend 6538394587840364413
- Sys.wend._f 1753920007488995327
- Sys.whole 11497196828338943212
- Sys.whole._f 8106278565805770695
- Sys.why 4259100659862926827
--Sys.withFile 9661108521031883378
-+Sys.withFile 10959106104015686972
- Sys.wordsOut 11811770048476182785
- Sys.x0 13058445103181843943
- Sys.x1 13265691241834818827
-diff --git a/pins/sand86.says b/pins/sand86.says
-index 7379b05ad..b1d7634e9 100644
---- a/pins/sand86.says
-+++ b/pins/sand86.says
-@@ -363,7 +363,7 @@ Sand.Bytes.enter_met
-               Sand.Bytes.Away (Sand.Bytes.codeOf comp) ∧
-                 Sand.Boxed Sand.Boots.firm ∧
-                   Sys.Entered { mem := Sys.M0, disk := d, next := Sys.x0 } { mem := Sys.M25, disk := d, next := Sys.x25 }
--                      { read := [{ first := 2568, count := 8 }], write := [{ first := 2568, count := 8 }], keys := Bool.false, screen := Bool.false, share := Bool.false } [83] [[97], [120]] ∧
-+                      { read := [{ first := 2568, count := 8 }], write := [{ first := 2568, count := 8 }], keys := Bool.false, screen := Bool.false } [83] [[97], [120]] ∧
-                     Sand.Head { mem := Sys.M0, disk := d, next := Sys.x0 } d (Sand.Bytes.cpuOf (Sand.Bytes.pressedOf comp Sys.M25 Sys.x25 s0)) { mem := Sys.M25, disk := d, next := Sys.x25 } []
-                         (Sand.Bytes.out Sys.x25) Sand.Code.REC ∧
-                       Sand.Bytes.Is (Sand.Bytes.pressedOf comp Sys.M25 Sys.x25 s0) (Sand.behind Sand.Code.loop) (Sand.Bytes.cpuOf (Sand.Bytes.pressedOf comp Sys.M25 Sys.x25 s0)) ∧
-@@ -381,7 +381,7 @@ Sand.Bytes.typed_met
-                 Sand.Boxed Sand.Boots.firm ∧
-                   Sys.Start { mem := Sys.M0, disk := d, next := Sys.x0 } ∧
-                     Sys.phase { mem := Sys.M28, disk := d, next := Sys.x28 } = 17 ∧
--                      Sys.typed Sys.x28 = { read := [{ first := 2568, count := 8 }], write := [{ first := 2568, count := 8 }], keys := Bool.false, screen := Bool.false, share := Bool.false } ∧
-+                      Sys.typed Sys.x28 = { read := [{ first := 2568, count := 8 }], write := [{ first := 2568, count := 8 }], keys := Bool.false, screen := Bool.false } ∧
-                         Sand.Turn { mem := Sys.M0, disk := d, next := Sys.x0 } { mem := Sys.M28, disk := d, next := Sys.x28 } d (Sand.Bytes.cpuOf (Sand.Bytes.pressedOf comp Sys.M28 Sys.x28 s0)) ∧
-                           Sand.Bytes.Is (Sand.Bytes.pressedOf comp Sys.M28 Sys.x28 s0) (Sand.behind Sand.Code.loop) (Sand.Bytes.cpuOf (Sand.Bytes.pressedOf comp Sys.M28 Sys.x28 s0)) ∧
-                             (Sand.Bytes.pressedOf comp Sys.M28 Sys.x28 s0).code = Sand.Bytes.codeOf comp
 diff --git a/proofs/Again.lean b/proofs/Again.lean
 index 2c71cacb6..063f9913d 100644
 --- a/proofs/Again.lean
@@ -6337,10 +5415,10 @@ index 8cf6cca4c..13e0ee1f4 100644
    generalize hz : (2147500032 : UInt64) + c.reg 8 <<< 3 = z at *
    have go : ∀ (c1 : Cpu), c1.mem = write c.mem (Code.V + 8) (word (c.reg 8)) → c1.reg 9 = P.at' (nat4 r 0) → c1.reg 7 = 2382364672 → c1.reg 6 = c.reg 1 → c1.reg 2 = 2164260864 → c1.reg 4 = 2382364672 → c1.reg 8 = UInt64.ofNat (if nat4 r 0 = 0 then Code.REC else Code.W + 2097152) → Leads (Did r p m) (behind 203) c1 := by
 diff --git a/proofs/CanFail.lean b/proofs/CanFail.lean
-index 9c724eb31..e70645d92 100644
+index 9c724eb31..17caa9d12 100644
 --- a/proofs/CanFail.lean
 +++ b/proofs/CanFail.lean
-@@ -58,6 +58,7 @@ theorem write_fails [S : Scope] {T : Disks → List Ins → Cpu → Prop} {d : D
+@@ -58,11 +58,12 @@ theorem write_fails [S : Scope] {T : Disks → List Ins → Cpu → Prop} {d : D
    | code L _ ih => subst hl hc; exact ih _ _ (stay L rfl rfl) rfl rfl
    | call _ _ _ a _ _ => subst hc; exact no a
    | far _ _ _ _ => cases hl
@@ -6348,6 +5426,12 @@ index 9c724eb31..e70645d92 100644
    | ring a b e _ _ _ _ _ _ _ _ _ => subst hc; cases hl; exact far (g.symm.trans e)
  /-! ## No promise is fulfilled where it begins
  `Flows` may end at once, and `Until` with the first state. So an end that holds already where the run begins makes a theorem empty: it would be true of a machine that does nothing, or anything. Up to d1e791329 that was so here: `Safe`, `Till`, `Each` and `Kin` did not ask that a record has been done, and `Prompt` was true when Enter was pressed. -/
+ /-- the head of the loop is not the place where the machine has stopped -/
+-theorem not_over (c : Cpu) : ¬ Over (behind Code.loop) c := fun h => h.1.elim (fun h => absurd (congrArg List.length h) (by decide +kernel)) fun h => absurd (congrArg List.length h) (by decide +kernel)
++theorem not_over (c : Cpu) : ¬ Over (behind Code.loop) c := fun h => h.1.elim (fun h => absurd (congrArg List.length h) (by decide +kernel)) fun h => h.elim (fun h => absurd (congrArg List.length h) (by decide +kernel)) fun h => absurd (congrArg List.length h) (by decide +kernel)
+ /-- at the head of the loop where one stands already, no end of this form holds, whatever `X` and `Y` say -/
+ theorem no_start (c : Cpu) (X Y : Prop) : ¬ (((Over (behind Code.loop) c) ∧ X) ∨ ((behind Code.loop = behind Code.loop) ∧ (Later c c) ∧ Y)) := fun h => h.elim (fun h => not_over c h.1) fun h => h.2.1.moved
+ /-! For each of the four promises: what it says of the next record is `Flows T` (or `Pair T`) with some `T`, and this `T` does not hold where one stands already -/
 diff --git a/proofs/Counted.lean b/proofs/Counted.lean
 index 2961109c2..90bad70fe 100644
 --- a/proofs/Counted.lean
@@ -7121,7 +6205,7 @@ index b84446f4c..6056c8054 100644
      unfold mayGive at h; rw [if_pos (UInt64.lt_iff_toNat_lt.2 (by simp only [UInt64.reduceToNat]; omega))] at h; exact absurd h (by decide)
    have g' : ((mayGive t.next == 1) = true) ↔ (mayGive t.next = 1) := beq_iff_eq
 diff --git a/proofs/Disks.lean b/proofs/Disks.lean
-index 22f92188e..de5e2358f 100644
+index 22f92188e..0e3c8ad69 100644
 --- a/proofs/Disks.lean
 +++ b/proofs/Disks.lean
 @@ -11,8 +11,15 @@ abbrev Disks := Nat → Nat → List UInt8
@@ -7154,6 +6238,17 @@ index 22f92188e..de5e2358f 100644
    many : ld8 m (Code.V + 136) = UInt64.ofNat F.disks
    few : F.disks ≤ 600
    dev : ∀ (i : Nat), i < F.disks → (ld8 m (Code.DEV + 64 * i) = F.this i) ∧ (ld8 m (Code.DEV + 64 * i + 8) = F.id i) ∧ (ld8 m (Code.DEV + 64 * i + 16) = F.read i) ∧ (ld8 m (Code.DEV + 64 * i + 24) = F.write i) ∧ (ld8 m (Code.DEV + 64 * i + 40) = F.about i)
+@@ -49,8 +59,8 @@ structure Speaks [F : Firm] (m : Mem) : Prop where
+   text : ld8 m (Code.V + 88) = F.text
+   say : ld8 m (Code.V + 80) = F.say
+ theorem Home.speaks [F : Firm] {m : Mem} (h : Home m) : Speaks m := ⟨h.add, h.gate, h.text, h.say⟩
+-/-- the machine stops: STOP, or STOP with a word about the disk (`dead`); after it comes an endless loop (proofs/Stops.lean) -/
+-def Over [F : Firm] (l : List Ins) (c : Cpu) : Prop := ((l = behind Code.stop) ∨ (l = behind Code.dead)) ∧ (Speaks c.mem)
++/-- the machine stops: STOP, or STOP with a word about the disk (`dead`) or the screen (`blank`); after it comes an endless loop (proofs/Stops.lean) -/
++def Over [F : Firm] (l : List Ins) (c : Cpu) : Prop := ((l = behind Code.stop) ∨ (l = behind Code.dead) ∨ (l = behind Code.blank)) ∧ (Speaks c.mem)
+ /-- a function of disk `i` is called with block `q`, 512 bytes, and the base's own buffer (UEFI 2.10, 13.9: This, MediaId, LBA, BufferSize, Buffer). It is a whole disk, and what HandleProtocol has said just now, at V + 12288, is the same as at the start: so **here it is assumed that a disk whose handle still leads to the same place, and which takes its old number, is still the same disk** -/
+ def Calls [F : Firm] (i : Nat) (q : UInt64) (c : Cpu) : Prop := (F.whole i) ∧ (ld8 c.mem (Code.V + 12288) = F.this i) ∧ (i < F.disks) ∧ (c.reg 1 = F.this i) ∧ (c.reg 2 = F.id i) ∧ (c.reg 8 = q) ∧ (c.reg 9 = 512) ∧ (c.reg 10 = UInt64.ofNat Code.BUF + F.add)
+ /-- **the calls of record 14** (UEFI 2.10, 10.2, 13.9, 13.14, 14.7, 17.2; PI 1.8, DiskInfo), by the label behind each; and which pieces `(x, n)`, `n` bytes at V + 12288 + x, it may write: where the call says that an answer is to go -/
 @@ -68,19 +78,22 @@ def Command (n : Nat) (m : Mem) : Prop := (n = 251 → m (Code.V + 12802) = 0xE7
  def Room (x n : Nat) : Prop := (Code.V + 12288 ≤ x) ∧ (x + n ≤ Code.V + 13824)
  /-- the firmware's answer to the question for disk `i`: yes, and it is where it was -/
@@ -8608,7 +7703,7 @@ index 000000000..3e519613f
 +end Sand
 diff --git a/proofs/Glazed.lean b/proofs/Glazed.lean
 new file mode 100644
-index 000000000..bb21dc674
+index 000000000..c38f85597
 --- /dev/null
 +++ b/proofs/Glazed.lean
 @@ -0,0 +1,565 @@
@@ -8621,17 +7716,17 @@ index 000000000..bb21dc674
 +open _root_.Code (Ins below atLeast equal unequal low)
 +def first_110 : List Ins := List.flatten [Code.real 1 Code.GOPNAME, [.num 2 0], Code.real 8 (Code.V + 168), [.ld 0 11 (0x1000 + 320), .adr 15 360, .ld 14 11 32]]
 +theorem open_110 : behind 110 = first_110 ++ (.jr 14 :: (.lab 360 :: behind 360)) := by decide +kernel
-+def first_360 : List Ins := List.flatten [Code.vars, Code.good, [.ld 2 11 168], Code.real 1 (Code.V + 0x2400), [.num 8 32, .ld 0 11 48, .adr 15 361, .ld 14 11 32]]
++def first_360 : List Ins := List.flatten [Code.vars, Code.granted, [.ld 2 11 168], Code.real 1 (Code.V + 0x2400), [.num 8 32, .ld 0 11 48, .adr 15 361, .ld 14 11 32]]
 +theorem open_360 : behind 360 = first_360 ++ (.jr 14 :: (.lab 361 :: behind 361)) := by decide +kernel
 +def first_361 : List Ins := List.flatten [Code.vars, [.ld 2 11 0x2418], Code.real 1 (Code.V + 0x2500), [.num 8 40, .ld 0 11 48, .adr 15 362, .ld 14 11 32]]
 +theorem open_361 : behind 361 = first_361 ++ (.jr 14 :: (.lab 362 :: behind 362)) := by decide +kernel
 +def first_362 : List Ins := List.flatten [Code.vars, [.ld 2 11 0x2508], Code.real 1 (Code.V + 0x2600), [.num 8 40, .ld 0 11 48, .adr 15 363, .ld 14 11 32]]
 +theorem open_362 : behind 362 = first_362 ++ (.jr 14 :: (.lab 363 :: behind 363)) := by decide +kernel
-+def first_363 : List Ins := List.flatten [Code.vars, [.ld 0 11 0x2608, .shr 0 32, .cmpi 0 2, .jcc atLeast Code.stop, .num 3 (Code.W + Code.HEAD), .st 3 64 0, .ld 6 11 0x2620], Code.low 6, [.cmpi 6 65536, .jcc atLeast Code.stop, .shl 6 2, .st 11 0x1F08 6, .ld 7 11 0x2604, .ld 8 11 0x2604], Code.low 7,
-+  [.shr 8 32, .cmpi 7 800, .jcc below Code.stop, .cmpi 8 550, .jcc below Code.stop, .cmpi 8 65536, .jcc atLeast Code.stop, .ld 9 11 0x2518, .mov 0 6, .mul 0 8, .ld 1 11 0x2520, .cmp 1 0, .jcc below Code.stop, .mov 1 7, .shl 1 2, .cmp 6 1, .jcc below Code.stop,
-+    .st 11 0x1F20 9, .mov 1 9, .add 1 0, .cmp 1 9, .jcc below Code.stop, .st 11 0x1F28 1], Code.real 2 Code.START, [.num 8 0x20100000, .add 8 2, .ld 0 11 0x1F28, .cmp 2 0, .jcc atLeast 376, .ld 0 11 0x1F20, .cmp 0 8, .jcc below Code.stop, .lab 376]]
++def first_363 : List Ins := List.flatten [Code.vars, [.ld 0 11 0x2608, .shr 0 32, .cmpi 0 2, .jcc atLeast Code.blank, .num 3 (Code.W + Code.HEAD), .st 3 64 0, .ld 6 11 0x2620], Code.low 6, [.cmpi 6 65536, .jcc atLeast Code.blank, .shl 6 2, .st 11 0x1F08 6, .ld 7 11 0x2604, .ld 8 11 0x2604], Code.low 7,
++  [.shr 8 32, .cmpi 7 800, .jcc below Code.blank, .cmpi 8 550, .jcc below Code.blank, .cmpi 8 65536, .jcc atLeast Code.blank, .ld 9 11 0x2518, .mov 0 6, .mul 0 8, .ld 1 11 0x2520, .cmp 1 0, .jcc below Code.blank, .mov 1 7, .shl 1 2, .cmp 6 1, .jcc below Code.blank,
++    .st 11 0x1F20 9, .mov 1 9, .add 1 0, .cmp 1 9, .jcc below Code.blank, .st 11 0x1F28 1], Code.real 2 Code.START, [.num 8 0x20100000, .add 8 2, .ld 0 11 0x1F28, .cmp 2 0, .jcc atLeast 376, .ld 0 11 0x1F20, .cmp 0 8, .jcc below Code.blank, .lab 376]]
 +theorem open_363 : behind 363 = first_363 ++ behind 376 := by decide +kernel
-+def first_376 : List Ins := [.ld 2 11 112, .lea 8 2 0x200000, .ld 0 11 0x1F28, .cmp 2 0, .jcc atLeast 377, .ld 0 11 0x1F20, .cmp 0 8, .jcc below Code.stop, .lab 377]
++def first_376 : List Ins := [.ld 2 11 112, .lea 8 2 0x200000, .ld 0 11 0x1F28, .cmp 2 0, .jcc atLeast 377, .ld 0 11 0x1F20, .cmp 0 8, .jcc below Code.blank, .lab 377]
 +theorem open_376 : behind 376 = first_376 ++ behind 377 := by decide +kernel
 +def first_377 : List Ins := List.flatten [[.num 0 0x20000, .st 11 0x2700 0], Code.real 1 (Code.V + 0x2700), Code.real 2 (Code.V + 0x40000), Code.real 8 (Code.V + 0x2708), Code.real 9 (Code.V + 0x2710), Code.real 10 (Code.V + 0x2718), [.ld 0 11 (0x1000 + 56), .adr 15 378, .ld 14 11 32]]
 +theorem open_377 : behind 377 = first_377 ++ (.jr 14 :: (.lab 378 :: behind 378)) := by decide +kernel
@@ -8667,12 +7762,12 @@ index 000000000..bb21dc674
 +  have cp : ld8 c.mem 2159018032 = B.copy := by known' o
 +  rcases Classical.em (c.reg 0 = 0) with z | z
 +  rotate_left
-+  · refine .now (stop 360 c ⟨.inr (.inr (.inr (.inl ⟨rfl, z⟩))), sy, ?_⟩); rw [open_360]; apply does; unfold first_360 Code.real Code.good; walk [z]; exact ⟨by decide +kernel, .now ⟨.inl rfl, by speaks' o⟩⟩
++  · refine .now (stop 360 c ⟨.inr (.inr (.inr (.inl ⟨rfl, z⟩))), sy, ?_⟩); rw [open_360]; apply does; unfold first_360 Code.real Code.granted; walk [z]; exact ⟨by decide +kernel, .now ⟨.inr (.inr rfl), by speaks' o⟩⟩
 +  have th := th z
 +  have f : B.Fixed B.gop 32 := .inr (.inr (.inr (.inr (.inr (.inl rfl)))))
 +  have s : Shelf 2159027200 32 := by unfold Shelf; decide
 +  refine ask_call (m0 := m0) 361 (by decide +kernel) (Looks 2159027200 32 B.gop) (Looks.wants f s) ?_ fun c2 c3 q o2 R _ => ?_
-+  · rw [open_360]; apply does; unfold first_360 Code.real Code.good; walk [z, gt, ad, cp, th]; exact .now ⟨rfl, rfl, rfl, ⟨rfl, rfl, rfl, rfl⟩, h⟩
++  · rw [open_360]; apply does; unfold first_360 Code.real Code.granted; walk [z, gt, ad, cp, th]; exact .now ⟨rfl, rfl, rfl, ⟨rfl, rfl, rfl, rfl⟩, h⟩
 +  · have e := q.gives f s R
 +    exact next c3 (o2.off (x := 2159027200) (n := 32) (fun a ha => by rw [e]; exact write_off _ _ _ _ (by rw [rd_len]; omega)) (by omega)) (ld_of e 24 (by decide))
 +theorem b361 {c : Cpu} (h : Listed m0 c.mem) (th : ld8 c.mem 2159027224 = B.mode) (next : ∀ (c' : Cpu), Listed m0 c'.mem → ld8 c'.mem 2159027464 = B.info → ld8 c'.mem 2159027480 = B.w8 (B.mode + 24) → ld8 c'.mem 2159027488 = B.w8 (B.mode + 32) → Begins T (behind 362) c') : Begins T (behind 361) c := by
@@ -8706,16 +7801,16 @@ index 000000000..bb21dc674
 +    have k : ∀ (x : Nat), x + 8 ≤ 2159027712 → ld8 c3.mem x = ld8 c.mem x := fun x hx => by rw [e, q.2]; exact ld_other _ _ _ _ (.inl hx)
 +    exact next c3 (o2.off (x := 2159027712) (n := 40) (fun a ha => by rw [e]; exact write_off _ _ _ _ (by rw [rd_len]; omega)) (by omega)) ⟨(k _ (by decide)).trans t1, (k _ (by decide)).trans t2, ld_of e 4 (by decide), ld_of e 8 (by decide), ld_of e 32 (by decide)⟩ sy
 +/-! ### Is it a screen that we can use? In three steps: `good`: on it goes, with what is known then; `bad`: STOP -/
-+def s1 : List Ins := List.flatten [Code.vars, [.ld 0 11 0x2608, .shr 0 32, .cmpi 0 2, .jcc atLeast Code.stop, .num 3 (Code.W + Code.HEAD), .st 3 64 0, .ld 6 11 0x2620, .shl 6 32, .shr 6 32, .cmpi 6 65536, .jcc atLeast Code.stop, .shl 6 2, .st 11 0x1F08 6, .ld 7 11 0x2604, .ld 8 11 0x2604, .shl 7 32, .shr 7 32, .shr 8 32]]
-+def s2 : List Ins := [.cmpi 7 800, .jcc below Code.stop, .cmpi 8 550, .jcc below Code.stop, .cmpi 8 65536, .jcc atLeast Code.stop, .ld 9 11 0x2518, .mov 0 6, .mul 0 8, .ld 1 11 0x2520, .cmp 1 0, .jcc below Code.stop, .mov 1 7, .shl 1 2, .cmp 6 1, .jcc below Code.stop]
-+def s3 : List Ins := List.flatten [[.st 11 0x1F20 9, .mov 1 9, .add 1 0, .cmp 1 9, .jcc below Code.stop, .st 11 0x1F28 1], Code.real 2 Code.START, [.num 8 0x20100000, .add 8 2, .ld 0 11 0x1F28, .cmp 2 0, .jcc atLeast 376, .ld 0 11 0x1F20, .cmp 0 8, .jcc below Code.stop, .lab 376]]
++def s1 : List Ins := List.flatten [Code.vars, [.ld 0 11 0x2608, .shr 0 32, .cmpi 0 2, .jcc atLeast Code.blank, .num 3 (Code.W + Code.HEAD), .st 3 64 0, .ld 6 11 0x2620, .shl 6 32, .shr 6 32, .cmpi 6 65536, .jcc atLeast Code.blank, .shl 6 2, .st 11 0x1F08 6, .ld 7 11 0x2604, .ld 8 11 0x2604, .shl 7 32, .shr 7 32, .shr 8 32]]
++def s2 : List Ins := [.cmpi 7 800, .jcc below Code.blank, .cmpi 8 550, .jcc below Code.blank, .cmpi 8 65536, .jcc atLeast Code.blank, .ld 9 11 0x2518, .mov 0 6, .mul 0 8, .ld 1 11 0x2520, .cmp 1 0, .jcc below Code.blank, .mov 1 7, .shl 1 2, .cmp 6 1, .jcc below Code.blank]
++def s3 : List Ins := List.flatten [[.st 11 0x1F20 9, .mov 1 9, .add 1 0, .cmp 1 9, .jcc below Code.blank, .st 11 0x1F28 1], Code.real 2 Code.START, [.num 8 0x20100000, .add 8 2, .ld 0 11 0x1F28, .cmp 2 0, .jcc atLeast 376, .ld 0 11 0x1F20, .cmp 0 8, .jcc below Code.blank, .lab 376]]
 +theorem split_363 : behind 363 = s1 ++ (s2 ++ (s3 ++ behind 376)) := by decide +kernel
 +theorem n_head : Code.HEAD = 20611072 := rfl
 +theorem n_start : Code.START = 2147483648 := rfl
 +theorem ge_nat {a b : UInt64} : (a ≤ b) = (a.toNat ≤ b.toNat) := propext UInt64.le_iff_toNat_le
 +theorem lt_nat {a b : UInt64} : (a < b) = (a.toNat < b.toNat) := propext UInt64.lt_iff_toNat_lt
 +variable {U : List Ins → Cpu → Prop}
-+theorem p1 {c : Cpu} {rest : List Ins} (e : Seen' c.mem) (bad : ∀ (c' : Cpu), ¬ ((B.form < 2) ∧ (B.step < 65536)) → (∀ (a : Nat), (a < 2159025928 ∨ 2159025936 ≤ a) → (a < 2402975808 ∨ 2402975816 ≤ a) → c'.mem a = c.mem a) → Leads U (behind Code.stop) c')
++theorem p1 {c : Cpu} {rest : List Ins} (e : Seen' c.mem) (bad : ∀ (c' : Cpu), ¬ ((B.form < 2) ∧ (B.step < 65536)) → (∀ (a : Nat), (a < 2159025928 ∨ 2159025936 ≤ a) → (a < 2402975808 ∨ 2402975816 ≤ a) → c'.mem a = c.mem a) → Leads U (behind Code.blank) c')
 +    (good : ∀ (c' : Cpu), B.form < 2 → B.step < 65536 → c'.reg 11 = 2159017984 → (c'.reg 6).toNat = 4 * B.step → (c'.reg 7).toNat = B.broad → (c'.reg 8).toNat = B.high → c'.mem = write (write c.mem 2402975808 (word (B.w8 (B.info + 8) >>> 32))) 2159025928 (word (c'.reg 6)) → Leads U rest c') : Leads U (s1 ++ rest) c := by
 +  obtain ⟨e1, e2, e3, e4, e5⟩ := e
 +  have n1 : (B.w8 (B.info + 8) >>> 32).toNat = B.form := high_nat _
@@ -8731,7 +7826,7 @@ index 000000000..bb21dc674
 +  · rw [lt_nat, n2] at r; simpa using r
 +  · rw [lt_nat, n2] at r; simpa using r
 +theorem p2 {c : Cpu} {rest : List Ins} (e1 : ld8 c.mem 2159027480 = B.w8 (B.mode + 24)) (e2 : ld8 c.mem 2159027488 = B.w8 (B.mode + 32)) (g11 : c.reg 11 = 2159017984) (st : B.step < 65536) (r6 : (c.reg 6).toNat = 4 * B.step) (r7 : (c.reg 7).toNat = B.broad) (r8 : (c.reg 8).toNat = B.high)
-+    (bad : ∀ (c' : Cpu), ¬ (((800 ≤ B.broad) ∧ (B.broad ≤ B.step)) ∧ ((550 ≤ B.high) ∧ (B.high < 65536)) ∧ (B.all ≤ B.size)) → c'.mem = c.mem → Leads U (behind Code.stop) c')
++    (bad : ∀ (c' : Cpu), ¬ (((800 ≤ B.broad) ∧ (B.broad ≤ B.step)) ∧ ((550 ≤ B.high) ∧ (B.high < 65536)) ∧ (B.all ≤ B.size)) → c'.mem = c.mem → Leads U (behind Code.blank) c')
 +    (good : ∀ (c' : Cpu), (800 ≤ B.broad) ∧ (B.broad ≤ B.step) → (550 ≤ B.high) ∧ (B.high < 65536) → B.all ≤ B.size → c'.reg 11 = 2159017984 → (c'.reg 9).toNat = B.base → (c'.reg 0).toNat = B.all → c'.mem = c.mem → Leads U rest c') : Leads U (s2 ++ rest) c := by
 +  have br : B.broad < 4294967296 := Nat.mod_lt _ (by decide)
 +  apply does; unfold s2; walk [g11, e1, e2]
@@ -8744,7 +7839,7 @@ index 000000000..bb21dc674
 +  refine ⟨fun q => ⟨by decide +kernel, bad _ (fun F => ?_) rfl⟩, fun q4 => ⟨fun q => ⟨by decide +kernel, bad _ (fun F => by omega) rfl⟩, fun q5 => good _ ⟨by omega, by omega⟩ ⟨by omega, by omega⟩ q4 g11 rfl (m (by omega)) rfl⟩⟩
 +  have := F.2.2; unfold Boots.size at this; omega
 +theorem p3 {c : Cpu} {rest : List Ins} (ad : ld8 c.mem 2159018000 = B.add) (g11 : c.reg 11 = 2159017984) (r9 : (c.reg 9).toNat = B.base) (r0 : (c.reg 0).toNat = B.all) (er : rest = behind 376)
-+    (bad : ∀ (c' : Cpu), ¬ ((B.base + B.all < 18446744073709551616) ∧ (B.Apart (UInt64.ofNat Code.START + B.add).toNat 0x20100000)) → (∀ (a : Nat), (a < 2159025952 ∨ 2159025968 ≤ a) → c'.mem a = c.mem a) → Leads U (behind Code.stop) c')
++    (bad : ∀ (c' : Cpu), ¬ ((B.base + B.all < 18446744073709551616) ∧ (B.Apart (UInt64.ofNat Code.START + B.add).toNat 0x20100000)) → (∀ (a : Nat), (a < 2159025952 ∨ 2159025968 ≤ a) → c'.mem a = c.mem a) → Leads U (behind Code.blank) c')
 +    (good : ∀ (c' : Cpu), B.base + B.all < 18446744073709551616 → B.Apart (UInt64.ofNat Code.START + B.add).toNat 0x20100000 → c'.reg 11 = 2159017984 → (∀ (a : Nat), (a < 2159025952 ∨ 2159025968 ≤ a) → c'.mem a = c.mem a) → (ld8 c'.mem 2159025952).toNat = B.base → (ld8 c'.mem 2159025960).toNat = B.base + B.all → Leads U rest c') : Leads U (s3 ++ rest) c := by
 +  have lt9 := (c.reg 9).toNat_lt; have lt0 := (c.reg 0).toNat_lt; have en := B.all'
 +  apply does; unfold s3 Code.real; rw [n_start] at en bad good ⊢; walk [g11, ad]
@@ -8762,7 +7857,7 @@ index 000000000..bb21dc674
 +  · rcases F.2 with z | z <;> omega
 +/-- and BOSS -/
 +theorem p4 {c : Cpu} (bo : ld8 c.mem 2159018096 = B.boss) (g11 : c.reg 11 = 2159017984) (lo : (ld8 c.mem 2159025952).toNat = B.base) (hi : (ld8 c.mem 2159025960).toNat = B.base + B.all)
-+    (bad : ∀ (c' : Cpu), ¬ (B.Apart B.boss.toNat 0x200000) → c'.mem = c.mem → Leads U (behind Code.stop) c')
++    (bad : ∀ (c' : Cpu), ¬ (B.Apart B.boss.toNat 0x200000) → c'.mem = c.mem → Leads U (behind Code.blank) c')
 +    (good : ∀ (c' : Cpu), B.Apart B.boss.toNat 0x200000 → c'.reg 11 = 2159017984 → c'.mem = c.mem → Leads U (behind 377) c') : Leads U (behind 376) c := by
 +  have lb := B.boss_low
 +  rw [open_376]; apply does; unfold first_376; walk [g11, bo]
@@ -8799,7 +7894,7 @@ index 000000000..bb21dc674
 +  have ad : ∀ {m : Mem}, Listed m0 m → ld8 m 2159018000 = B.add := fun h => by have o := h.old; known' o
 +  have bo : ∀ {m : Mem}, Listed m0 m → ld8 m 2159018096 = B.boss := fun h => by have o := h.old; known' o
 +  rw [split_363]
-+  refine p1 e (fun c2 no k => .now (.inr ⟨fun F => no ⟨F.form, F.step⟩, .inl rfl, ?_⟩)) fun c2 f1 f2 g r6 r7 r8 m2 => ?_
++  refine p1 e (fun c2 no k => .now (.inr ⟨fun F => no ⟨F.form, F.step⟩, .inr (.inr rfl), ?_⟩)) fun c2 f1 f2 g r6 r7 r8 m2 => ?_
 +  · have h1 : Listed m0 (fun a => if 2402975808 ≤ a ∧ a < 2402975816 then c2.mem a else c.mem a) := h.off (x := 2402975808) (n := 8) (fun a ha => if_neg (by omega)) (by omega)
 +    exact voice (h1.off (m' := c2.mem) (x := 2159025928) (n := 8) (fun a ha => by split; rfl; exact k a (by omega) (by omega)) (by omega))
 +  have h2 : Listed m0 c2.mem := by rw [m2]; exact (h.put _ _ (by omega)).put _ _ (by omega)
@@ -8808,11 +7903,11 @@ index 000000000..bb21dc674
 +    exact ⟨(q _ (by omega) (by omega)).trans e.base, (q _ (by omega) (by omega)).trans e.size, (q _ (by omega) (by omega)).trans e.dots, (q _ (by omega) (by omega)).trans e.form, (q _ (by omega) (by omega)).trans e.step⟩
 +  have l2 : (ld8 c2.mem 2159025928).toNat = 4 * B.step := by rw [m2, ld_same]; exact r6
 +  have q2 : (ld8 c2.mem 2402975808).toNat = B.form := by rw [m2, ld_other' _ _ _ _ (by omega), ld_same]; exact high_nat _
-+  refine p2 s2.base s2.size g f2 r6 r7 r8 (fun c3 no m3 => .now (.inr ⟨fun F => no ⟨F.broad, F.high, F.size⟩, .inl rfl, by rw [m3]; exact voice h2⟩)) fun c3 f3 f4 f5 g3 r9 r0 m3 => ?_
-+  refine p3 (by rw [m3]; exact ad h2) g3 r9 r0 rfl (fun c4 no k => .now (.inr ⟨fun F => no ⟨F.top, F.ours⟩, .inl rfl, voice (h2.off (x := 2159025952) (n := 16) (fun a ha => (k a (by omega)).trans (by rw [m3])) (by omega))⟩)) fun c4 f6 f7 g4 k lo hi => ?_
++  refine p2 s2.base s2.size g f2 r6 r7 r8 (fun c3 no m3 => .now (.inr ⟨fun F => no ⟨F.broad, F.high, F.size⟩, .inr (.inr rfl), by rw [m3]; exact voice h2⟩)) fun c3 f3 f4 f5 g3 r9 r0 m3 => ?_
++  refine p3 (by rw [m3]; exact ad h2) g3 r9 r0 rfl (fun c4 no k => .now (.inr ⟨fun F => no ⟨F.top, F.ours⟩, .inr (.inr rfl), voice (h2.off (x := 2159025952) (n := 16) (fun a ha => (k a (by omega)).trans (by rw [m3])) (by omega))⟩)) fun c4 f6 f7 g4 k lo hi => ?_
 +  have h4 : Listed m0 c4.mem := h2.off (x := 2159025952) (n := 16) (fun a ha => (k a (by omega)).trans (by rw [m3])) (by omega)
 +  have w : ∀ (y : Nat), (y + 8 ≤ 2159025952 ∨ 2159025968 ≤ y) → ld8 c4.mem y = ld8 c2.mem y := fun y hy => ld_congr fun a h1 h2 => (k a (by omega)).trans (by rw [m3])
-+  refine p4 (bo h4) g4 lo hi (fun c5 no m5 => .now (.inr ⟨fun F => no F.boss, .inl rfl, by rw [m5]; exact voice h4⟩)) fun c5 f8 g5 m5 => .now (.inl ⟨rfl, g5, ⟨f1, f2, f3, f4, f5, f6, f7, f8⟩, ?_⟩)
++  refine p4 (bo h4) g4 lo hi (fun c5 no m5 => .now (.inr ⟨fun F => no F.boss, .inr (.inr rfl), by rw [m5]; exact voice h4⟩)) fun c5 f8 g5 m5 => .now (.inl ⟨rfl, g5, ⟨f1, f2, f3, f4, f5, f6, f7, f8⟩, ?_⟩)
 +  rw [m5]; exact ⟨h4, ⟨(w _ (by omega)).trans s2.base, (w _ (by omega)).trans s2.size, (w _ (by omega)).trans s2.dots, (w _ (by omega)).trans s2.form, (w _ (by omega)).trans s2.step⟩, by rw [w _ (by omega)]; exact l2, lo, hi, by rw [w _ (by omega)]; exact q2⟩
 +/-- the question for the map, or STOP -/
 +theorem b363 {c : Cpu} (stop : ∀ (n : Nat) (c : Cpu), Broken n c → T (behind n) c) (sy : A.says 363 c) (h : Listed m0 c.mem) (e : Seen' c.mem) (next : ∀ (c' : Cpu), Most (B := B) → Framed m0 c'.mem → A.says 378 c' → Begins T (behind 378) c') : Begins T (behind 363) c := by
@@ -8834,9 +7929,9 @@ index 000000000..bb21dc674
 +    have a1 : Framed m0 (fun a => if 2159280128 ≤ a ∧ a < 2159411200 then c4.mem a else c3.mem a) := f3.off (x := 2159280128) (n := 131072) (fun a ha => if_neg (by omega)) (by omega)
 +    exact a1.off (m' := c4.mem) (x := 2159027968) (n := 32) (fun a ha => by split; rfl; exact m4 a (by nums; omega) (by unfold MAP; nums; omega)) (by omega)
 +/-! ## The firmware's map: entry after entry (379 to 381) -/
-+def first_378 : List Ins := List.flatten [Code.vars, Code.good, [.num 12 (Code.V + 0x40000), .ld 13 11 0x2700, .cmpi 13 0x20001, .jcc atLeast Code.stop, .add 13 12, .ld 14 11 0x2710, .cmpi 14 40, .jcc below Code.stop, .cmpi 14 4096, .jcc atLeast Code.stop, .lab 379]]
++def first_378 : List Ins := List.flatten [Code.vars, Code.granted, [.num 12 (Code.V + 0x40000), .ld 13 11 0x2700, .cmpi 13 0x20001, .jcc atLeast Code.blank, .add 13 12, .ld 14 11 0x2710, .cmpi 14 40, .jcc below Code.blank, .cmpi 14 4096, .jcc atLeast Code.blank, .lab 379]]
 +theorem open_378 : behind 378 = first_378 ++ behind 379 := by decide +kernel
-+def first_379 : List Ins := List.flatten [[.cmp 12 13, .jcc atLeast 381, .ld 0 12 0, .shl 0 32, .shr 0 32], [.cmpi 0 0, .jcc equal 380, .cmpi 0 11, .jcc equal 380, .cmpi 0 12, .jcc equal 380, .ld 2 12 8, .ld 8 12 24, .shl 8 12, .add 8 2, .ld 0 11 0x1F28, .cmp 2 0, .jcc atLeast 380, .ld 0 11 0x1F20, .cmp 0 8, .jcc below Code.stop, .lab 380]]
++def first_379 : List Ins := List.flatten [[.cmp 12 13, .jcc atLeast 381, .ld 0 12 0, .shl 0 32, .shr 0 32], [.cmpi 0 0, .jcc equal 380, .cmpi 0 11, .jcc equal 380, .cmpi 0 12, .jcc equal 380, .ld 2 12 8, .ld 8 12 24, .shl 8 12, .add 8 2, .ld 0 11 0x1F28, .cmp 2 0, .jcc atLeast 380, .ld 0 11 0x1F20, .cmp 0 8, .jcc below Code.blank, .lab 380]]
 +theorem open_379 : behind 379 = first_379 ++ behind 380 := by decide +kernel
 +theorem open_380 : behind 380 = [.add 12 14, .jmp 379] ++ (.lab 381 :: behind 381) := by decide +kernel
 +/-- how the loop stands at entry `k`: the numbers, and every entry in front of it is fine -/
@@ -8858,7 +7953,7 @@ index 000000000..bb21dc674
 +  · show (c.reg 12 + ld8 m 2159027984).toNat = _; rw [UInt64.toNat_add, a, Nat.add_mul]; omega
 +  · rcases Nat.lt_succ_iff_lt_or_eq.1 hi with q | rfl; exact ok i q; exact e
 +theorem map_ok {m : Mem} (sh : Short' m) (lo : (ld8 m 2159025952).toNat = B.base) (hi : (ld8 m 2159025960).toNat = B.base + B.all)
-+    (bad : ∀ (c' : Cpu), ¬ (Clear m) → c'.mem = m → Leads U (behind Code.stop) c') (good : ∀ (c' : Cpu), Clear m → c'.reg 11 = 2159017984 → c'.mem = m → Leads U (behind 381) c') :
++    (bad : ∀ (c' : Cpu), ¬ (Clear m) → c'.mem = m → Leads U (behind Code.blank) c') (good : ∀ (c' : Cpu), Clear m → c'.reg 11 = 2159017984 → c'.mem = m → Leads U (behind 381) c') :
 +    ∀ (n k : Nat) (c : Cpu), (ld8 m 2159027968).toNat ≤ k * (ld8 m 2159027984).toNat + n → Row' m k c → Leads U (behind 379) c := by
 +  intro n; induction n using Nat.strongRecOn with
 +  | ind n ih =>
@@ -8898,15 +7993,15 @@ index 000000000..bb21dc674
 +    · omega
 +  · rw [ge_nat, lo] at z; exact z
 +/-- the whole piece behind the answer: on with a map that is `Clear`, or STOP -/
-+theorem t378 {c : Cpu} (o : Framed m0 c.mem) (z : c.reg 0 = 0) (bad : ∀ (c' : Cpu), ¬ (Clear c.mem) → c'.mem = c.mem → Leads U (behind Code.stop) c') (good : ∀ (c' : Cpu), Clear c.mem → c'.reg 11 = 2159017984 → c'.mem = c.mem → Leads U (behind 381) c') : Leads U (behind 378) c := by
-+  rw [open_378]; apply does; unfold first_378 Code.good; walk [z]
++theorem t378 {c : Cpu} (o : Framed m0 c.mem) (z : c.reg 0 = 0) (bad : ∀ (c' : Cpu), ¬ (Clear c.mem) → c'.mem = c.mem → Leads U (behind Code.blank) c') (good : ∀ (c' : Cpu), Clear c.mem → c'.reg 11 = 2159017984 → c'.mem = c.mem → Leads U (behind 381) c') : Leads U (behind 378) c := by
++  rw [open_378]; apply does; unfold first_378 Code.granted; walk [z]
 +  simp only [ge_nat, lt_nat, UInt64.reduceToNat]
 +  refine ⟨fun q => ⟨by decide +kernel, bad _ (fun C => by have := C.long; nums at this; omega) rfl⟩, fun q => ⟨fun r => ⟨by decide +kernel, bad _ (fun C => by have := C.each; nums at this; omega) rfl⟩, fun r => ⟨fun t => ⟨by decide +kernel, bad _ (fun C => by have := C.each; nums at this; omega) rfl⟩, fun t => ?_⟩⟩⟩
 +  refine map_ok ⟨by omega, by omega, by omega⟩ o.lo o.hi bad good (ld8 c.mem 2159027968).toNat 0 _ (by omega) ⟨rfl, rfl, by rw [Nat.zero_mul]; rfl, ?_, rfl, fun i hi => absurd hi (Nat.not_lt_zero _)⟩
 +  show (ld8 c.mem 2159027968 + 2159280128).toNat = _; rw [UInt64.toNat_add]; simp only [UInt64.reduceToNat]; omega
 +/-! ## The pages -/
 +def first_381 : List Ins := List.flatten [[.ld 9 11 0x1F20, .ld 6 11 0x1F08, .ld 7 11 0x2604, .shl 7 32, .shr 7 32, .ld 8 11 0x2604, .shr 8 32, .mov 0 6, .mul 0 8],
-+  [.mov 12 9, .shr 12 21, .shl 12 21, .mov 13 9, .sub 13 12, .lea 12 12 0x83, .ld 14 11 16, .num 10 (Code.START + 0x20002800), .add 14 10, .mov 10 13, .add 10 0, .shr 10 21, .lea 10 10 1, .cmpi 10 257, .jcc atLeast Code.stop, .lab 375]]
++  [.mov 12 9, .shr 12 21, .shl 12 21, .mov 13 9, .sub 13 12, .lea 12 12 0x83, .ld 14 11 16, .num 10 (Code.START + 0x20002800), .add 14 10, .mov 10 13, .add 10 0, .shr 10 21, .lea 10 10 1, .cmpi 10 257, .jcc atLeast Code.blank, .lab 375]]
 +theorem open_381 : behind 381 = first_381 ++ behind 375 := by decide +kernel
 +def first_375 : List Ins := [.num 1 0x200000, .add 12 1, .lea 14 14 8, .num 1 1, .sub 10 1, .cmpi 10 0, .jcc unequal 375, .num 9 (Code.START + 0x20000000), .add 9 13, .num 2 0x00002B3600002B36, .ld 1 11 0x2608, .shr 1 32, .cmpi 1 1, .jcc equal 364, .num 2 0x00362B0000362B00, .lab 364]
 +theorem open_375 : behind 375 = .st 14 0 12 :: (first_375 ++ behind 364) := by decide +kernel
@@ -8922,7 +8017,7 @@ index 000000000..bb21dc674
 +  line : (c.reg 6).toNat = 4 * B.step
 +  broad : (c.reg 7).toNat = B.broad
 +  high : (c.reg 8).toNat = B.high
-+theorem t381 {c : Cpu} (o : Framed m0 c.mem) (M : Most (B := B)) (g : c.reg 11 = 2159017984) (bad : ∀ (c' : Cpu), ¬ (B.Fits) → c'.mem = c.mem → Leads U (behind Code.stop) c')
++theorem t381 {c : Cpu} (o : Framed m0 c.mem) (M : Most (B := B)) (g : c.reg 11 = 2159017984) (bad : ∀ (c' : Cpu), ¬ (B.Fits) → c'.mem = c.mem → Leads U (behind Code.blank) c')
 +    (good : ∀ (c' : Cpu), B.Fits → Sizes c.mem c' → (c'.reg 0).toNat = B.all → (c'.reg 13).toNat = B.base % 0x200000 → c'.reg 12 = UInt64.ofNat (B.base / 0x200000 * 0x200000 + 0x83) → c'.reg 14 = UInt64.ofNat (Code.START + 0x20002800) + B.add → (c'.reg 10).toNat = B.pages → Leads U (behind 375) c') : Leads U (behind 381) c := by
 +  have ol := o.listed.old
 +  have ad : ld8 c.mem 2159018000 = B.add := by known' ol
@@ -9161,14 +8256,14 @@ index 000000000..bb21dc674
 +  have voice : Speaks c.mem := by have o := fr.listed.old; speaks' o
 +  rcases Classical.em (c.reg 0 = 0) with z | z
 +  rotate_left
-+  · refine .now (stop 378 c ⟨.inr (.inr (.inr (.inr (.inr ⟨rfl, .inl z⟩)))), sy, ?_⟩); rw [open_378]; apply does; unfold first_378 Code.good; walk [z]; exact ⟨by decide +kernel, .now ⟨.inl rfl, voice⟩⟩
++  · refine .now (stop 378 c ⟨.inr (.inr (.inr (.inr (.inr ⟨rfl, .inl z⟩)))), sy, ?_⟩); rw [open_378]; apply does; unfold first_378 Code.granted; walk [z]; exact ⟨by decide +kernel, .now ⟨.inr (.inr rfl), voice⟩⟩
 +  rcases Classical.em (Clear c.mem) with C | C
 +  rotate_left
-+  · exact .now (stop 378 c ⟨.inr (.inr (.inr (.inr (.inr ⟨rfl, .inr (.inl C)⟩)))), sy, t378 fr z (fun c2 _ e => .now ⟨.inl rfl, by rw [e]; exact voice⟩) fun c2 C2 _ _ => absurd C2 C⟩)
++  · exact .now (stop 378 c ⟨.inr (.inr (.inr (.inr (.inr ⟨rfl, .inr (.inl C)⟩)))), sy, t378 fr z (fun c2 _ e => .now ⟨.inr (.inr rfl), by rw [e]; exact voice⟩) fun c2 C2 _ _ => absurd C2 C⟩)
 +  rcases Classical.em B.Fits with F | F
 +  rotate_left
-+  · refine .now (stop 378 c ⟨.inr (.inr (.inr (.inr (.inr ⟨rfl, .inr (.inr F)⟩)))), sy, t378 fr z (fun c2 _ e => .now ⟨.inl rfl, by rw [e]; exact voice⟩) fun c2 _ g e => ?_⟩)
-+    exact t381 (m0 := m0) (by rw [e]; exact fr) M g (fun c3 _ e3 => .now ⟨.inl rfl, by rw [e3, e]; exact voice⟩) fun c3 F3 _ _ _ _ _ _ => absurd F3 F
++  · refine .now (stop 378 c ⟨.inr (.inr (.inr (.inr (.inr ⟨rfl, .inr (.inr F)⟩)))), sy, t378 fr z (fun c2 _ e => .now ⟨.inr (.inr rfl), by rw [e]; exact voice⟩) fun c2 _ g e => ?_⟩)
++    exact t381 (m0 := m0) (by rw [e]; exact fr) M g (fun c3 _ e3 => .now ⟨.inr (.inr rfl), by rw [e3, e]; exact voice⟩) fun c3 F3 _ _ _ _ _ _ => absurd F3 F
 +  refine .code (U := fun l c2 => (l = behind 375) ∧ (Sizes c.mem c2) ∧ ((c2.reg 0).toNat = B.all) ∧ ((c2.reg 13).toNat = B.base % 0x200000) ∧ (c2.reg 12 = UInt64.ofNat (B.base / 0x200000 * 0x200000 + 0x83)) ∧ (c2.reg 14 = UInt64.ofNat (Code.START + 0x20002800) + B.add) ∧ ((c2.reg 10).toNat = B.pages))
 +    (t378 fr z (fun c2 n _ => absurd C n) fun c2 _ g e => t381 (m0 := m0) (by rw [e]; exact fr) M g (fun c3 n _ => absurd F n) fun c3 _ S r0 r13 r12 r14 r10 => .now ⟨rfl, by rw [← e]; exact S, r0, r13, r12, r14, r10⟩) ?_
 +  rintro l c2 ⟨rfl, S, r0, r13, r12, r14, r10⟩
@@ -10807,7 +9902,7 @@ index 0a9d19440..dc43bd637 100644
  theorem only_nine {x o c r : List UInt8} (e : m x = o ++ (c ++ r)) (q : o.length % 16 = 0) (lc : c.length = 16) (k : field c 0 3 = 9) : ∃ (i : UInt64), (More False o) ∧ (c = enc (9, pRC x i, tAB x i, 0)) ∧ (m x = go x i o) := by
    -- no record 9 among these
 diff --git a/proofs/March.lean b/proofs/March.lean
-index 44c0584f3..7f5245337 100644
+index 44c0584f3..d0a97e5e9 100644
 --- a/proofs/March.lean
 +++ b/proofs/March.lean
 @@ -1,5 +1,6 @@
@@ -10912,8 +10007,9 @@ index 44c0584f3..7f5245337 100644
 +  have asked : ∀ [Z : Hist] (d' : Disks) (l : List Ins) (c' : Cpu), Asked r p c.mem d d' l c' → nat4 r 12 ≠ 3 → nat4 r 12 ≠ 9 → (nat4 r 12 = 5 → Z.press (Sys.n8 (view c'.mem) (Sys.CEL + 16))) → ((nat4 r 12 = 12 → Z.key (Sys.n8 (view c'.mem) (Sys.CEL + 16))) ∧ (nat4 r 12 = 12 → nat4 r 0 ≠ 0 → Z.rest)) → (l = behind Code.loop → nat4 r 12 = 17 → ∀ (i y k q : Nat), Sys.n8 (view c.mem) (PIC + 24) ≤ i → i ≤ Sys.n8 (view c.mem) (PIC + 32) → y < 22 → k < F.cols → q < 5 → Z.lit (spot i y k q) (ink (view c.mem) i y k q)) → Tread s t o r p c.mem d d' l c' := fun d' l c' u n3 n9 n5 n12 n17 => by
      rcases u with u | u | ⟨u, A', H', g, w, si, dk, z5⟩
      · exact .inl ⟨⟨.inl u.1, u.2.2.1.speaks⟩, u.2.1, .inr (.inr (.inl u.2.2.2))⟩
-     · exact .inl ⟨⟨.inr u.1, u.2.2.1.speaks⟩, u.2.1, .inr (.inr (.inr (.inl u.2.2.2)))⟩
+-    · exact .inl ⟨⟨.inr u.1, u.2.2.1.speaks⟩, u.2.1, .inr (.inr (.inr (.inl u.2.2.2)))⟩
 -    · exact .inr ⟨u, l16, ⟨si, z5, fun e => (w e).1, fun e => (w e).2 _ _, n5, n12⟩, .inl ⟨fun e => n3 e.1, h.next l16 A' H' (g _) ⟨fun e => absurd e n9, dk⟩, g _⟩⟩
++    · exact .inl ⟨⟨.inr (.inl u.1), u.2.2.1.speaks⟩, u.2.1, .inr (.inr (.inr (.inl u.2.2.2)))⟩
 +    · exact .inr ⟨u, l16, ⟨si, z5, fun e => (w e).1, fun e => (w e).2 _ _, n5, n12.1, n12.2, n17 u⟩, .inl ⟨fun e => n3 e.1, h.next l16 A' H' (g _) ⟨fun e => absurd e n9, dk⟩, g _⟩⟩
    generalize hk : nat4 r 12 = k at *
    rcases Classical.em (k = 1 ∨ k = 2 ∨ k = 11) with q | q
@@ -14435,6 +13531,43 @@ index 000000000..2f8c74e12
 +  | mark d G f0 => exact absurd (by rw [f0]; unfold starting; decide) no
 +  | limits d G f0 => exact absurd (by rw [f0]; unfold starting; decide) no
 +end Sys
+diff --git a/proofs/Stops.lean b/proofs/Stops.lean
+index f2a005d5a..2fad21299 100644
+--- a/proofs/Stops.lean
++++ b/proofs/Stops.lean
+@@ -1,7 +1,7 @@
+ -- SPDX-License-Identifier: GPL-2.0-only
+ import March
+ /-! # What the machine does after it has decided to stop
+-The base has two pieces that end everything: `stop` writes STOP on the screen, `dead` a word about the disk first. Both ask the firmware for one text, and then jump to the same place for ever. No disk is asked for anything. -/
++The base has three pieces that end everything: `stop` writes STOP, `dead` says that the disk does not answer, `blank` that the screen cannot be used. Each asks the firmware for one text, and then jumps to the same place for ever. No disk is asked for anything. -/
+ set_option autoImplicit false
+ namespace Sand
+ open Base Asm
+@@ -9,9 +9,11 @@ open _root_.Code (Ins)
+ variable [P : Progs] [F : Firm] [S : Scope]
+ def stopCode : List Ins := List.flatten [Code.vars, Code.real 2 Code.WORD]
+ def deadCode : List Ins := List.flatten [Code.vars, Code.real 2 Code.DEAD, [.jmp 234]]
++def blankCode : List Ins := List.flatten [Code.vars, Code.real 2 Code.UNSEEN, [.jmp 234]]
+ def sayCode : List Ins := [.ld 1 11 88, .ld 0 11 80, .adr 15 222, .ld 14 11 32]
+ theorem at_stop : behind Code.stop = stopCode ++ (.lab 234 :: behind 234) := by decide +kernel
+ theorem at_dead : behind Code.dead = deadCode ++ (behind Code.dead).drop deadCode.length := by decide +kernel
++theorem at_blank : behind Code.blank = blankCode ++ (behind Code.blank).drop blankCode.length := by decide +kernel
+ theorem at_234 : behind 234 = sayCode ++ (.jr 14 :: (.lab 222 :: behind 222)) := by decide +kernel
+ theorem at_222 : behind 222 = Code.vars ++ (.lab 223 :: behind 223) := by decide +kernel
+ theorem at_223 : behind 223 = [.jmp 223] := by decide +kernel
+@@ -30,9 +32,10 @@ theorem says [Hist] {c : Cpu} {d : Disks} (g11 : c.reg 11 = 2159017984) (h : Spe
+ theorem stops_flow [Hist] {l : List Ins} {c : Cpu} {d : Disks} (h : Over l c) : Flow (fun d' l' _ => (l' = behind 223) ∧ (d' = d)) d l c := by
+   obtain ⟨u, sp⟩ := h; have ad := sp.add; nums at ad
+   refine .code (U := fun l c2 => (l = behind 234) ∧ (c2.reg 11 = 2159017984) ∧ (Speaks c2.mem)) ?_ (by rintro l c2 ⟨rfl, g, h⟩; exact says g h)
+-  rcases u with rfl | rfl
++  rcases u with rfl | rfl | rfl
+   · rw [at_stop]; apply does; unfold stopCode Code.real; walk [ad]; exact .through (l := [.lab 234]) rfl (.now ⟨rfl, rfl, sp⟩)
+   · rw [at_dead]; apply does; unfold deadCode Code.real; walk [ad]; exact ⟨by decide +kernel, .now ⟨rfl, rfl, sp⟩⟩
++  · rw [at_blank]; apply does; unfold blankCode Code.real; walk [ad]; exact ⟨by decide +kernel, .now ⟨rfl, rfl, sp⟩⟩
+ /-- the same, if one does not want to know what is asked -/
+ theorem stops_there {l : List Ins} {c : Cpu} {d : Disks} (h : Over l c) : Flows (fun d' l' _ => (l' = behind 223) ∧ (d' = d)) d l c :=
+   letI : Hist := anything; (stops_flow h).flows fun _ _ _ t => t
 diff --git a/proofs/Sure.lean b/proofs/Sure.lean
 index 27a9fd587..b5ab044bc 100644
 --- a/proofs/Sure.lean
@@ -15846,16 +14979,17 @@ index 42b228594..07609b1af 100644
          for line, nth in WAYS:
              m.send(line + "\r")
 diff --git a/sandbox/base.lean b/sandbox/base.lean
-index 3d8bcf678..54b2f4b11 100644
+index 3d8bcf678..16d403ef3 100644
 --- a/sandbox/base.lean
 +++ b/sandbox/base.lean
-@@ -8,7 +8,15 @@ def NAMES : Nat := START + 0x4140      -- six more names of protocols, 16 bytes
+@@ -8,7 +8,16 @@ def NAMES : Nat := START + 0x4140      -- six more names of protocols, 16 bytes
  def DEAD : Nat := START + 0x41A0      -- `STOP: the disk does not answer`
  def RING : Nat := START + 0x8000       -- around.S; from 0x3F00 on what ends a program of nano
  def RINGLEN : Nat := 0x5C00
 -def PROGRAMS : Nat := START + 0x10000
-+-- TRIAL, UNPROVED: our own letters in the memory of the screen
++-- our own letters in the memory of the screen
 +def GOPNAME : Nat := START + 0x4200    -- the name of the protocol of the screen
++def UNSEEN : Nat := START + 0x4210     -- `STOP: no screen memory that can be used`
 +def FONTS : Nat := 0x1380000           -- in W: how dark each pixel of the 95 letters is, 220 bytes for each
 +def FONTLEN : Nat := 20900
 +def LETTERS : Nat := START + 0xE000    -- and where the image has them
@@ -15866,39 +15000,42 @@ index 3d8bcf678..54b2f4b11 100644
  def REC : Nat := START + 0x800000        -- the records, 2 MiB
  def BUF : Nat := START + 0xA00000        -- one block
  def V : Nat := START + 0xB00000          -- our own numbers, 8 bytes each, see below; from V + 0x1000 on copies of what the firmware has in its memory
-@@ -49,6 +57,7 @@ def scsi := 22
+@@ -49,6 +58,8 @@ def scsi := 22
  def usb := 23
  def look := 16      -- a key has been read, or not
  def nap := 26
 +def rect := 27
++def blank := 28
  /-- call the gate; `l`: a new label -/
  def gate (l : Nat) : List Ins := [.adr 15 l, .ld 14 11 32, .jr 14, .lab l] ++ vars
  /-- register `d` gets the real address of `a` -/
-@@ -60,6 +69,8 @@ def good : List Ins := [.cmpi 0 0, .jcc unequal stop]
+@@ -60,6 +71,10 @@ def good : List Ins := [.cmpi 0 0, .jcc unequal stop]
  def low (d : Reg) : List Ins := [.shl d 32, .shr d 32]
  /-- BOSS + 16, `begin` of around.S; rax: the clock, not 0 -/
  def clock (l : Nat) : List Ins := [.ld 14 11 112, .lea 14 14 16, .adr 15 l, .jr 14, .lab l] ++ vars ++ [.cmpi 0 0, .jcc equal stop]
-+/-- the memory from r2 up to r8 does not touch the one from [V + 0x1F20] up to [V + 0x1F28], else STOP -/
-+def apart (l : Nat) : List Ins := [.ld 0 11 0x1F28, .cmp 2 0, .jcc atLeast l, .ld 0 11 0x1F20, .cmp 0 8, .jcc below stop, .lab l]
++/-- the firmware gave what it was asked for the screen, else the machine stops -/
++def granted : List Ins := [.cmpi 0 0, .jcc unequal blank]
++/-- the memory from r2 up to r8 does not touch the one from [V + 0x1F20] up to [V + 0x1F28], else the machine stops -/
++def apart (l : Nat) : List Ins := [.ld 0 11 0x1F28, .cmp 2 0, .jcc atLeast l, .ld 0 11 0x1F20, .cmp 0 8, .jcc below blank, .lab l]
  def X : Nat := 0x3000      -- V + X: 0 what HandleProtocol gives, 8 the name of the disk or of its parent, 16 .. 64 numbers, 64 DiskInfo, 128 the functions, 256 the packet, 384 what comes back, 512 the command, 1024 what the disk says about itself
  /-- the functions of protocol `g` of the thing at X + 8: their place comes to X -/
  def ask (l g : Nat) : List Ins := [.ld 1 11 (X + 8)] ++ real 2 (NAMES + 16 * g) ++ real 8 (V + X) ++ [.ld 0 11 (0x1000 + 152)] ++ gate l
-@@ -91,6 +102,24 @@ def start : List Ins := List.flatten [
+@@ -91,6 +106,24 @@ def start : List Ins := List.flatten [
      .ld 0 11 0x2200, .num 1 0x20001, .cmp 0 1, .jcc below 131, .ld 0 11 0x2320, .st 3 32 0, .ld 0 11 0x2328, .st 3 40 0, .lab 131],      -- at 32 its first block that begins a physical sector, at 40 how many blocks such a sector has: known from revision 2.1 of the protocol on (UEFI 2.10, 13.9), else zeros
    [.ld 8 11 152], handle, ask 128 1, [.cmpi 0 0, .jcc unequal 129, .ld 2 11 X], peek 130 (V + X + 64) 8, [.ld 0 11 (X + 64), .num 1 OLD, .cmp 0 1, .jcc unequal 129, .ld 1 11 152, .num 0 48, .mul 1 0, .num 3 (W + 0x1300020), .add 3 1, .num 0 1, .st 3 24 0, .lab 129],      -- at 24: 1 if it is in the old IDE mode
    [.ld 1 11 152, .lea 1 1 1, .st 11 152 1, .jmp 107, .lab 110],
 +  -- the screen, at least 800 pixels wide and 550 high: its memory at V + 0x1F00, one line of it in bytes at 0x1F08; columns at 0x1F10, rows at 0x1F18 (UEFI 2.10, 12.9)
-+  real 1 GOPNAME, [.num 2 0], real 8 (V + 168), [.ld 0 11 (0x1000 + 320)], gate 360, good, [.ld 2 11 168], peek 361 (V + 0x2400) 32, [.ld 2 11 0x2418], peek 362 (V + 0x2500) 40, [.ld 2 11 0x2508], peek 363 (V + 0x2600) 40,
-+  [.ld 0 11 0x2608, .shr 0 32, .cmpi 0 2, .jcc atLeast stop, .num 3 (W + HEAD), .st 3 64 0, .ld 6 11 0x2620], low 6, [.cmpi 6 65536, .jcc atLeast stop, .shl 6 2, .st 11 0x1F08 6, .ld 7 11 0x2604, .ld 8 11 0x2604], low 7, [.shr 8 32, .cmpi 7 800, .jcc below stop, .cmpi 8 550, .jcc below stop, .cmpi 8 65536, .jcc atLeast stop, .ld 9 11 0x2518,
-+    .mov 0 6, .mul 0 8, .ld 1 11 0x2520, .cmp 1 0, .jcc below stop, .mov 1 7, .shl 1 2, .cmp 6 1, .jcc below stop],
++  real 1 GOPNAME, [.num 2 0], real 8 (V + 168), [.ld 0 11 (0x1000 + 320)], gate 360, granted, [.ld 2 11 168], peek 361 (V + 0x2400) 32, [.ld 2 11 0x2418], peek 362 (V + 0x2500) 40, [.ld 2 11 0x2508], peek 363 (V + 0x2600) 40,
++  [.ld 0 11 0x2608, .shr 0 32, .cmpi 0 2, .jcc atLeast blank, .num 3 (W + HEAD), .st 3 64 0, .ld 6 11 0x2620], low 6, [.cmpi 6 65536, .jcc atLeast blank, .shl 6 2, .st 11 0x1F08 6, .ld 7 11 0x2604, .ld 8 11 0x2604], low 7, [.shr 8 32, .cmpi 7 800, .jcc below blank, .cmpi 8 550, .jcc below blank, .cmpi 8 65536, .jcc atLeast blank, .ld 9 11 0x2518,
++    .mov 0 6, .mul 0 8, .ld 1 11 0x2520, .cmp 1 0, .jcc below blank, .mov 1 7, .shl 1 2, .cmp 6 1, .jcc below blank],
 +  -- it must not touch our own memory (the window and what lies behind it, 513 MiB; BOSS, 2 MiB), nor anything that the firmware's map of the memory names as memory: GetMemoryMap (UEFI 2.10, 7.2). In the map only kinds 0, 11 and 12 may overlap it: reserved, and two kinds for devices
-+  [.st 11 0x1F20 9, .mov 1 9, .add 1 0, .cmp 1 9, .jcc below stop, .st 11 0x1F28 1], real 2 START, [.num 8 0x20100000, .add 8 2], apart 376, [.ld 2 11 112, .lea 8 2 0x200000], apart 377,
-+  [.num 0 0x20000, .st 11 0x2700 0], real 1 (V + 0x2700), real 2 (V + 0x40000), real 8 (V + 0x2708), real 9 (V + 0x2710), real 10 (V + 0x2718), [.ld 0 11 (0x1000 + 56)], gate 378, good,
-+  [.num 12 (V + 0x40000), .ld 13 11 0x2700, .cmpi 13 0x20001, .jcc atLeast stop, .add 13 12, .ld 14 11 0x2710, .cmpi 14 40, .jcc below stop, .cmpi 14 4096, .jcc atLeast stop,
++  [.st 11 0x1F20 9, .mov 1 9, .add 1 0, .cmp 1 9, .jcc below blank, .st 11 0x1F28 1], real 2 START, [.num 8 0x20100000, .add 8 2], apart 376, [.ld 2 11 112, .lea 8 2 0x200000], apart 377,
++  [.num 0 0x20000, .st 11 0x2700 0], real 1 (V + 0x2700), real 2 (V + 0x40000), real 8 (V + 0x2708), real 9 (V + 0x2710), real 10 (V + 0x2718), [.ld 0 11 (0x1000 + 56)], gate 378, granted,
++  [.num 12 (V + 0x40000), .ld 13 11 0x2700, .cmpi 13 0x20001, .jcc atLeast blank, .add 13 12, .ld 14 11 0x2710, .cmpi 14 40, .jcc below blank, .cmpi 14 4096, .jcc atLeast blank,
 +    .lab 379, .cmp 12 13, .jcc atLeast 381, .ld 0 12 0], low 0, [.cmpi 0 0, .jcc equal 380, .cmpi 0 11, .jcc equal 380, .cmpi 0 12, .jcc equal 380, .ld 2 12 8, .ld 8 12 24, .shl 8 12, .add 8 2], apart 380, [.add 12 14, .jmp 379, .lab 381],
 +  [.ld 9 11 0x1F20, .ld 6 11 0x1F08, .ld 7 11 0x2604], low 7, [.ld 8 11 0x2604, .shr 8 32, .mov 0 6, .mul 0 8],
 +  -- in our page tables it lies behind the window, from START + 512 MiB on, in pages of 2 MiB (`prep2` leaves these entries 0)
-+  [.mov 12 9, .shr 12 21, .shl 12 21, .mov 13 9, .sub 13 12, .lea 12 12 0x83, .ld 14 11 16, .num 10 (START + 0x20002800), .add 14 10, .mov 10 13, .add 10 0, .shr 10 21, .lea 10 10 1, .cmpi 10 257, .jcc atLeast stop,
++  [.mov 12 9, .shr 12 21, .shl 12 21, .mov 13 9, .sub 13 12, .lea 12 12 0x83, .ld 14 11 16, .num 10 (START + 0x20002800), .add 14 10, .mov 10 13, .add 10 0, .shr 10 21, .lea 10 10 1, .cmpi 10 257, .jcc atLeast blank,
 +    .lab 375, .st 14 0 12, .num 1 0x200000, .add 12 1, .lea 14 14 8, .num 1 1, .sub 10 1, .cmpi 10 0, .jcc unequal 375, .num 9 (START + 0x20000000), .add 9 13],
 +  -- all of it in the colour of the ground
 +  [.num 2 0x00002B3600002B36, .ld 1 11 0x2608, .shr 1 32, .cmpi 1 1, .jcc equal 364, .num 2 0x00362B0000362B00, .lab 364, .shr 0 3, .shl 0 3, .mov 3 9, .mov 1 9, .add 1 0, .lab 365, .cmp 3 1, .jcc atLeast 366, .st 3 0 2, .lea 3 3 8, .jmp 365, .lab 366],
@@ -15908,7 +15045,7 @@ index 3d8bcf678..54b2f4b11 100644
    -- the first record: `sys`, on 512 bytes
    [.num 3 REC, .st 11 0 3, .num 0 (512 * 4294967296), .st 3 0 0, .num 0 (3 * 4294967296), .st 3 8 0, .lea 3 3 16, .st 11 216 3, .jmp loop]]
  /-- a and the length c, both below 2^32, lie in W? -/
-@@ -139,7 +168,7 @@ def flushes : List Ins := List.flatten [
+@@ -139,7 +172,7 @@ def flushes : List Ins := List.flatten [
  /-- zeros, 32 bytes at a time, from rbx up to rdx, and up to 24 bytes behind it; rax is 0 -/
  def fill (l : Nat) : List Ins := [.lab l, .st 3 0 0, .st 3 8 0, .st 3 16 0, .st 3 24 0, .lea 3 3 32, .cmp 3 2, .jcc below l]
  def zeros (l a b : Nat) : List Ins := [.num 3 a, .num 2 b] ++ fill l
@@ -15917,7 +15054,7 @@ index 3d8bcf678..54b2f4b11 100644
  def base : List Ins := List.flatten [
    -- the next record: r8 a, rcx b, rdx c, r9 k, rbx behind it
    [.lab loop], vars, [.ld 3 11 0, .lea 9 3 16, .ld 0 11 216, .cmp 0 9, .jcc below stop, .ld 8 3 0, .mov 1 8], low 8, [.shr 1 32, .ld 2 3 8, .mov 9 2], low 2, [.shr 9 32, .lea 3 3 16, .st 11 0 3],
-@@ -150,7 +179,7 @@ def base : List Ins := List.flatten [
+@@ -150,7 +183,7 @@ def base : List Ins := List.flatten [
    -- 2: write the 8 bytes b c to a
    [.lab poke, .cmpi 8 (SIZE - 8 + 1), .jcc atLeast stop, .ld 0 3 (4294967296 - 12), .num 1 W, .add 1 8, .st 1 0 0, .jmp loop],
    -- 3: run program a on b bytes at 0
@@ -15926,7 +15063,7 @@ index 3d8bcf678..54b2f4b11 100644
    vars, [.ld 8 11 8, .num 3 (W + 0x1200000), .cmpi 8 0, .jcc equal 204, .cmpi 7 0, .jcc unequal stop, .st 3 8 6, .jmp loop],      -- each program must end well
    [.lab 204, .cmpi 7 0, .jcc unequal stop, .cmpi 6 0, .jcc equal stop, .num 3 REC, .st 11 0 3, .add 3 6, .st 11 216 3, .jmp loop],      -- `sys`: its output are the next records
    -- 4, 15 and 6: block b + 2^32 * c of disk a to 0x1320000, or from there. 6 writes nothing on a disk in the old IDE mode: the firmware's driver for it (EDK2, IdeMode.c, AtaUdmStatusWait) may miss an error, and says that all is well. An error of a disk stops the machine at 4, with a word about it; at 6, 14 and 15 it goes to cell 3, and at 15 the block is zeros then: what a driver leaves of a failed read may be anything, also old blocks from its own memory
-@@ -165,7 +194,15 @@ def base : List Ins := List.flatten [
+@@ -165,7 +198,15 @@ def base : List Ins := List.flatten [
    -- 12: if a is not 0, wait 50 ms (Stall); then look for a key, and hand over all 4 bytes: 2 the number of a key without a letter, 2 the letter. 0 if there is none
    [.lab nap, .cmpi 8 0, .jcc equal 271, .num 1 50000, .ld 0 11 (0x1000 + 248)], gate 269, [.lab 271], real 2 (V + 104), [.ld 1 11 72, .ld 0 11 56], gate 270, [.ld 1 11 104], low 1, [.cmpi 0 0, .jcc equal look, .num 1 0, .jmp look],
    -- 8: print the text at a, letters of 2 bytes with a 0 at the end, in colour b. An error of the output is ignored: no program may stop the machine by printing
@@ -15943,8 +15080,11 @@ index 3d8bcf678..54b2f4b11 100644
    -- 9: into ring 3: context at a, page tables at b. The processor marks in the tables what it has used (bit 5) and written (bit 6, Intel SDM 3A, 4.8); then these two bits become 0 again, as `boxtables` has made them: the tables are the same after each run
    [.lab enter, .num 0 OWN, .cmp 8 0, .jcc atLeast stop, .cmp 1 0, .jcc atLeast stop, .num 0 W, .add 8 0, .mov 2 1, .add 2 0, .ld 0 11 16, .add 2 0, .mov 1 8, .st 11 184 2, .ld 14 11 112, .adr 15 224, .jr 14, .lab 224], vars,
    [.ld 3 11 184, .ld 0 11 16, .sub 3 0, .mov 2 3, .num 0 16384, .add 2 0, .num 1 0xFFFFFFFFFFFFFF9F, .lab 225, .ld 0 3 0, .and 0 1, .st 3 0 0, .lea 3 3 8, .cmp 3 2, .jcc below 225, .jmp loop],
-@@ -184,25 +221,26 @@ def base : List Ins := List.flatten [
+@@ -182,27 +223,30 @@ def base : List Ins := List.flatten [
+   [.lab move, .cmpi 14 8, .jcc below 220, .ld 0 12 0, .st 13 0 0, .lea 12 12 8, .lea 13 13 8, .num 0 8, .sub 14 0, .jmp move],
+   [.lab 220, .cmpi 14 0, .jcc equal 221, .ldb 0 12 0, .stb 13 0 0, .lea 12 12 1, .lea 13 13 1, .num 0 1, .sub 14 0, .jmp 220, .lab 221, .jr 10],
    -- something is not as it must be: a word on the screen, and no more
++  [.lab blank], vars, real 2 UNSEEN, [.jmp 234],
    [.lab dead], vars, real 2 DEAD, [.jmp 234, .lab stop], vars, real 2 WORD, [.lab 234, .ld 1 11 88, .ld 0 11 80], gate 222, [.lab 223, .jmp 223]]
  /-- the programs, in the order of sys.lean's numbers -/
 -def names : List String := ["sys", "show", "words", "fat", "boxtables", "boxgates"]
@@ -15958,7 +15098,8 @@ index 3d8bcf678..54b2f4b11 100644
    [0x10, 0x0, 0x92, 0xfa, 0x85, 0x67, 0x41, 0x49, 0xb6, 0xec, 0x49, 0x8c, 0x57, 0x9f, 0x16, 0xa] ++ [0x7f, 0xa6, 0x32, 0xd4, 0xdc, 0x14, 0x4b, 0x48, 0xb3, 0xbb, 0x3f, 0x2, 0x91, 0x84, 0x93, 0x27] ++ [0x91, 0x6e, 0x57, 0x9, 0x3f, 0x6d, 0xd2, 0x11, 0x8e, 0x39, 0x0, 0xa0, 0xc9, 0x69, 0x72, 0x3b] ++ [0xf0, 0xe7, 0x3d, 0x1d, 0x7, 0x8, 0x4f, 0x42, 0xaa, 0x69, 0x11, 0xa5, 0x4e, 0x19, 0xa4, 0x6f] ++ [0xe6, 0x47, 0x2f, 0x93, 0x62, 0x23, 0x2, 0x40, 0x80, 0x3e, 0x3c, 0xd5, 0x4b, 0x13, 0x8f, 0x85] ++ [0xd6, 0x68, 0x2f, 0x2b, 0xd2, 0xc, 0xcf, 0x44, 0x8e, 0x8b, 0xbb, 0xa2, 0xb, 0x1b, 0x5b, 0x75] ++ "STOP: the disk does not answer".toList.flatMap (fun c => [c.toNat.toUInt8, 0]) ++ [0, 0]
 -def image (ring : List UInt8) (ps : List (List UInt8)) : List UInt8 :=
 -  pad (TABLE - START) (assemble (start ++ base)) ++ (pad (BLOCKS - TABLE) ((spots PROGRAMS ps).flatMap le8) ++ (pad (RING - BLOCKS) phrases ++ (pad (PROGRAMS - RING) ring ++ ps.flatMap fun p => pad (up16 p.length) p)))
-+def phrases : List UInt8 := pad 0x100 oldPhrases ++ [0xde, 0xa9, 0x42, 0x90, 0xdc, 0x23, 0x38, 0x4a, 0x96, 0xfb, 0x7a, 0xde, 0xd0, 0x80, 0x51, 0x6a]
++/-- .. the name of the protocol for the screen; "STOP: no screen memory that can be used" -/
++def phrases : List UInt8 := pad 0x100 oldPhrases ++ [0xde, 0xa9, 0x42, 0x90, 0xdc, 0x23, 0x38, 0x4a, 0x96, 0xfb, 0x7a, 0xde, 0xd0, 0x80, 0x51, 0x6a] ++ [83, 0, 84, 0, 79, 0, 80, 0, 58, 0, 32, 0, 110, 0, 111, 0, 32, 0, 115, 0, 99, 0, 114, 0, 101, 0, 101, 0, 110, 0, 32, 0, 109, 0, 101, 0, 109, 0, 111, 0, 114, 0, 121, 0, 32, 0, 116, 0, 104, 0, 97, 0, 116, 0, 32, 0, 99, 0, 97, 0, 110, 0, 32, 0, 98, 0, 101, 0, 32, 0, 117, 0, 115, 0, 101, 0, 100, 0, 0, 0]
 +def image (ring fonts : List UInt8) (ps : List (List UInt8)) : List UInt8 :=
 +  pad (TABLE - START) (assemble (start ++ base)) ++ (pad (BLOCKS - TABLE) ((spots PROGRAMS ps).flatMap le8) ++ (pad (RING - BLOCKS) phrases ++ (pad (LETTERS - RING) ring ++ (pad (PROGRAMS - LETTERS) fonts ++ ps.flatMap fun p => pad (up16 p.length) p))))
  -- PREP
@@ -15978,7 +15119,7 @@ index 3d8bcf678..54b2f4b11 100644
    let a := Code.pad ((a.length + 7) / 8 * 8) a; let p := Code.Prep.prepBytes a.length; assert! p.length == Code.Prep.PREP
    IO.FS.writeBinFile prep ⟨p.toArray⟩; (← IO.getStdout).write ⟨a.toArray⟩
 diff --git a/sandbox/build.sh b/sandbox/build.sh
-index 5fb145cba..7459be7df 100755
+index 5fb145cba..1bfc51d3e 100755
 --- a/sandbox/build.sh
 +++ b/sandbox/build.sh
 @@ -14,7 +14,7 @@ one() { set -euo pipefail; t=$(basename "$1" .lean); s=$O/$t.lean
@@ -16000,17 +15141,73 @@ index 5fb145cba..7459be7df 100755
 +magic, wh, top, b = open(sys.argv[1], "rb").read().split(b"\n", 3); assert (magic, wh, top, len(b)) == (b"P5", b"950 22", b"255", 20900)
 +sys.stdout.buffer.write(b"".join(b[y * 950 + i * 10:y * 950 + i * 10 + 10] for i in range(95) for y in range(22)))
 +P
-+lean --run "$O/base.lean" "$O" "$O/ring.bin" "$O/prep" "$O/fonts.bin" > "$O/image"
++lean --run "$O/base.lean" "$O" "$O/ring.bin" "$O/prep" "$O/fonts.bin" > "$O/image" || { head -c 3000 "$O/image" >&2; exit 1; }      # what lean says goes there, too
  x86_64-w64-mingw32-gcc -nostdlib -shared -Wl,--subsystem,10 -Wl,--no-insert-timestamp -Wl,--disable-auto-image-base -Wl,--disable-nxcompat -Wl,-e,efi_main -Wa,-I,"$O" "$H/../start/entry.S" -o "$O/../sandbox.efi"
  python3 -c 'import sys; e, i = (open(f, "rb").read() for f in sys.argv[1:]); assert e.count(i) == 1; z = bytes.fromhex("4989842000000000" "4d8d842008000000"); assert i.count(z) == 1; a = i.find(z); assert (a - 9) // 4096 == (a + 21) // 4096, "the loop that writes zeros lies in two pages: ten times slower in QEMU"' "$O/../sandbox.efi" "$O/image"; echo "sandbox.efi: $(stat -c %s "$O/../sandbox.efi") bytes"
+diff --git a/sandbox/faults.py b/sandbox/faults.py
+index 63dce4490..73e9b47b4 100644
+--- a/sandbox/faults.py
++++ b/sandbox/faults.py
+@@ -12,11 +12,11 @@ L = [("may: one block too many", E, "b - l8 x p < l8 x (p + 8)", "b - l8 x p ≤
+     ("write: the rights to read", E, "may 9 x 848 (l8 x 712) a == 1", "may 9 x 720 (l8 x 704) a == 1"), ("read: the rights to write", E, "may 9 x 720 (l8 x 704) a == 1", "may 9 x 848 (l8 x 712) a == 1"), ("write: no look at the rights", E, "p != 0 && may 9 x 848 (l8 x 712) a == 1", "p != 0"), ("write: no look at the address", E, "p != 0 && may 9 x 848", "may 9 x 848"), ("read: no look at the address", E, "p != 0 && may 9 x 720", "may 9 x 720"),
+     ("read: also into the code", E, "spot x i b 512 1", "spot x i b 512 0"), ("write: only 511 bytes looked at", E, "let p := spot x i b 512 0", "let p := spot x i b 511 0"), ("print: one byte more", E, "b ≤ 4096", "b ≤ 4097"),
+     ("start: its rights to write against ours to read", E, "part 9 x 848 (l8 x 712) 1160", "part 9 x 720 (l8 x 704) 1160"), ("start: rights to read not looked at", E, "part 9 x 720 (l8 x 704) 1032 (l8 x 1016) == 1 && ", ""), ("start: rights to write not looked at", E, " && part 9 x 848 (l8 x 712) 1160 (l8 x 1024) == 1", ""), ("start: code one byte too long", E, "c ≤ 0x1FF000", "c ≤ 0x1FF001"), ("start: input one byte too long", E, "n ≤ 0x100000 &&", "n ≤ 0x100001 &&"),
+-    ("start: the last 8 bytes of the request not looked at", E, "spot x i a 312 0", "spot x i a 304 0"), ("start: a fifth process (both places that look at it)", E, "i < 3 && p != 0@@p != 0 && i < 3", "i < 4 && p != 0@@p != 0 && i < 4"), ("start: memory of an earlier process", E, "(zer x (mEM x (i + 1)) 0x4000000 o)", "o"), ("start: the child has our rights", E, "(pRC x i + 1336)", "(pRC x i + 1024)"), ("start: rights without share:", E, "if l8 x 976 / 2 % 2 == 1 then", "if 1 == 1 then"), ("start: keys that we do not have", E, "l8 x 1288 % 2 ≤ l8 x 976 % 2", "0 ≤ l8 x 976 % 2"), ("start: a word with other bits", E, "if 3 < l8 x 1288 then 0 else", "if 7 < l8 x 1288 then 0 else"), ("start: the child has no word", E, "(pRC x (i + 1) + 1296) (l8 x 1288) (cp", "(pRC x (i + 1) + 1296) 0 (cp"),
+-    ("program: memory of an earlier one", C, "(zer x (mEM x 0) 0x4000000 (early x o))@@10 (clean x o)", "(early x o)@@10 o"), ("begin: registers of an earlier one", C, "(zer x (pRC x i) 1024 (cp x@@10 (clean x o)", "(zer x (pRC x i) 8 (cp x@@10 o"), ("time without an end", C, "200 * g x 6 < t - s", "2000 * g x 6 < t - s"), ("Ctrl-C not looked at", C, "List UInt8 := if g x 2 / 65536 == 3 then quit", "List UInt8 := if g x 2 / 65536 == 4 then quit"), ("Ctrl-C not looked at between requests", P, "g x 6 < t - g x 16", "1000 * g x 6 < t - g x 16"),
++    ("start: the last 8 bytes of the request not looked at", E, "spot x i a 312 0", "spot x i a 304 0"), ("start: a fifth process (both places that look at it)", E, "i < 3 && p != 0@@p != 0 && i < 3", "i < 4 && p != 0@@p != 0 && i < 4"), ("start: memory of an earlier process", E, "(zer x (mEM x (i + 1)) 0x4000000 o)", "o"), ("start: the child has our rights", E, "(pRC x i + 1336)", "(pRC x i + 1024)"), ("start: rights without share:", E, "if l8 x 976 / 2 % 2 == 1 then", "if 1 == 1 then"), ("start: keys that we do not have", E, "l8 x 1288 % 2 ≤ l8 x 976 % 2", "0 ≤ l8 x 976 % 2"), ("start: a word with other bits", E, "if 7 < l8 x 1288 then 0 else", "if 15 < l8 x 1288 then 0 else"), ("start: the child has no word", E, "(pRC x (i + 1) + 1296) (l8 x 1288) (cp", "(pRC x (i + 1) + 1296) 0 (cp"),
++    ("program: memory of an earlier one", C, "(zer x (mEM x 0) 0x4000000 (if full x == 1 then title x 0 (empty' x (early x o)) else early x o))@@10 (clean x o)", "(early x o)@@10 o"), ("begin: registers of an earlier one", C, "(zer x (pRC x i) 1024 (cp x@@10 (clean x o)", "(zer x (pRC x i) 8 (cp x@@10 o"), ("time without an end", C, "200 * g x 6 < t - s", "2000 * g x 6 < t - s"), ("Ctrl-C not looked at", C, "List UInt8 := if g x 2 / 65536 == 3 then quit", "List UInt8 := if g x 2 / 65536 == 4 then quit"), ("Ctrl-C not looked at between requests", P, "g x 6 < t - g x 16", "1000 * g x 6 < t - g x 16"),
+     ("typed: the limit to write not looked at", "tables", " && part 9 x 928 (l8 x 792) 656 (l8 x 520) == 1", ""), ("typed: the limit to read not looked at", "tables", " && part 9 x 800 (l8 x 784) 528 (l8 x 512) == 1", ""), ("limits: may give the blocks of the system", "tables", "part 9 x 1040 1 672", "part 9 x 1024 1 672"), ("limits: may go beyond the disk", "tables", " && part 9 x 1024 1 544 (l8 x 528) == 1", ""), ("a second disk with the mark", "tables", "if g x 9 != 0xFFFFFFFF || rd", "if rd"), ("flush without a right", E, "if l8 x 712 == 0 then answer x (0 - 13) o else", "if 1 == 0 then answer x (0 - 13) o else"), ("no: a bad address is not told apart", E, "if p == 0 then 0 - 14 else 0 - e", "0 - e"), ("read: another number for a missing right", E, "(no p 13)", "(no p 1)"), ("start: another number for a missing right", E, "no q 13", "no q 1"), ("unknown request: another number", "random", "answer x (0 - 38) o", "answer x (0 - 1) o"),
+-    ("print: another number", E, "no p 22", "no p 13"), ("base.lean: another number for the disk", "disk ahci", "[.lab sad, .num 0 0xFFFFFFFFFFFFFFFB", "[.lab sad, .num 0 2"), ("way.S: an error of the hardware does not halt the machine at its gate", "mce", " || n == 18\n", "\n"), ("way.S: an NMI does not halt the machine at its gate", "nmi", ".if n == 2 || ", ".if "), ("base.lean: an error of the output stops the machine", "unread", "gate 213, [.jmp loop]", "gate 213, good, [.jmp loop]"), ("an error of the disk is no answer", "disk ahci", "cp x (cEL x + 24) (pRC x (g x 14) + 832) 8 o", "reg x (g x 14) 0 0 o"), ("base.lean: flush by the firmware's function for SATA", "disk ahci", "kindOf 0x45af4abc9e498932 ata", "kindOf 0x45af4abc9e498932 block"), ("base.lean: flush by the firmware's function for USB", "disk usb", "kindOf 0x47b5c11acb871572 usb", "kindOf 0x47b5c11acb871572 block"), ("base.lean: writes in the old IDE mode", "disk ide", "kindOf OLD sad, [.lab 237", "[.lab 237"), ("clean: not the memory of the processes", "left", "zer x (aSK x) 0x10C00000 (zer x 0x1308000 0x30110", "(zer x 0x1308000 0x30110"), ("clean: not the line and the contexts", "left", "(zer x 0x1308000 0x30110 (zer x (cEL x + 224)", "((zer x (cEL x + 224)"),
+-    ("sys: record 16 not given", "left", "rcd x 16 0 0 0 (zer x (aSK x)", "(zer x (aSK x)"), ("base.lean: the registers stay in BOSS", "left", "0xA000, .lea 2 3 0x17000", "0x20800, .lea 2 3 0x800"), ("base.lean: the block stays", "left", "zeros 227 BUF (BUF + 512)", "zeros 227 BUF (BUF + 32)"),
++    ("print: another number", E, "no p 22", "no p 13"), ("base.lean: another number for the disk", "disk ahci", "[.lab sad, .num 0 0xFFFFFFFFFFFFFFFB", "[.lab sad, .num 0 2"), ("way.S: an error of the hardware does not halt the machine at its gate", "mce", " || n == 18\n", "\n"), ("way.S: an NMI does not halt the machine at its gate", "nmi", ".if n == 2 || ", ".if "), ("an error of the disk is no answer", "disk ahci", "cp x (cEL x + 24) (pRC x (g x 14) + 832) 8 o", "reg x (g x 14) 0 0 o"), ("base.lean: flush by the firmware's function for SATA", "disk ahci", "kindOf 0x45af4abc9e498932 ata", "kindOf 0x45af4abc9e498932 block"), ("base.lean: flush by the firmware's function for USB", "disk usb", "kindOf 0x47b5c11acb871572 usb", "kindOf 0x47b5c11acb871572 block"), ("base.lean: writes in the old IDE mode", "disk ide", "kindOf OLD sad, [.lab 237", "[.lab 237"), ("clean: not the memory of the processes", "left", "(zer x 0x2000000 0x10000000 (zer x (aSK x) 0x100000 (zer x 0x1308000 0x30110 (zer x (cEL x + 224) 256 (zer x (cEL x + 88) 96 (zer x (cEL x + 24) 8 (zer x 0 0x1200000 o)))))))", "(zer x (aSK x) 0x100000 (zer x 0x1308000 0x30110 (zer x (cEL x + 224) 256 (zer x (cEL x + 88) 96 (zer x (cEL x + 24) 8 (zer x 0 0x1200000 o))))))"), ("clean: not the line and the contexts", "left", "(zer x 0x1308000 0x30110 (zer x (cEL x + 224)", "((zer x (cEL x + 224)"),
++    ("sys: record 16 not given", "left", "rcd x 16 0 0 0 (zer x 0x2000000", "(zer x 0x2000000"), ("base.lean: the registers stay in BOSS", "left", "0xA000, .lea 2 3 0x17000", "0x20800, .lea 2 3 0x800"), ("base.lean: the block stays", "left", "zeros 227 BUF (BUF + 512)", "zeros 227 BUF (BUF + 32)"),
+     ("base.lean: the marks of the processor stay in the page tables", "left", "0xFFFFFFFFFFFFFF9F", "0xFFFFFFFFFFFFFFFF"), ("base.lean: what a driver left of a failed read goes to the program", "obey IO", ", .num 0 0], zeros 266 BUF (BUF + 512), [.lab 231", ", .lab 231"),
+     ("base.lean: a block that was not read is what was read before (both places that make it 0)", "disk ahci", ".lab 230, .st 3 0 0, .lea 3 3 8, .cmp 3 9@@.num 0 0], zeros 266 BUF (BUF + 512), [.lab 231", ".lab 230, .lea 3 3 8, .cmp 3 9@@.lab 231"),
+     ("typed: sectors not looked at", "tables", "if whole 9 x 656 (l8 x 520) (g x 26) (g x 27) == 1 then", "if g x 26 == g x 26 then"), ("limits: sectors not looked at", "tables", "if whole 9 x 672 (l8 x 536) l z == 1 then", "if l == l then"),
+@@ -26,14 +26,32 @@ L = [("may: one block too many", E, "b - l8 x p < l8 x (p + 8)", "b - l8 x p ≤
+     ("base.lean: how many blocks a sector has is not passed on", "tables", ".ld 0 11 0x2328, .st 3 40 0", ".num 0 0, .st 3 40 0"),
+     ("around.S: the firmware's gates under our tables", "2700M", "mov rax, [rip + cr3_theirs]", "mov rax, [rip + cr3_old]"), ("around.S: the clock in ring 3", "clock", "0x40624", "0x40620"),
+     ("around.S: one register is not given back", "keep", ".irp r, 0, 1, 2, 3, 5, 6, 7, 8", ".irp r, 0, 1, 2, 3, 6, 6, 7, 8"), ("around.S: the marks of the processor stay in the segments", "obey mark", "+ 8 * \\i + 5], 0xFE", "+ 8 * \\i + 5], 0xFF"), ("around.S: the task stays busy", "obey mark", "SEGS + 45], 0xFD", "SEGS + 45], 0xFF"), ("around.S: the direction flag is not given back", "keep", "0x254DD5", "0x2549D5"), ("around.S: the wide halves of the registers are not kept", "keep", "  mov eax, 7\n  xor edx, edx\n  xsave", "  mov eax, 3\n  xor edx, edx\n  xsave")]
++W, U, B_ = "screen", "refuses", "base.lean: "
++L += [("screen: drawn without the right", W, "if l8 x 976 / 4 % 2 == 0 then answer x (0 - 13) o else\n", ""), ("screen: print goes on", W, "    if full x == 1 then answer x (0 - 13) o else\n", ""), ("screen: one row too many", W, "if 22 < r ||", "if 23 < r ||"), ("screen: one column too many (both looks at it)", W, "80 < c || 80 < b || 80 < c + b", "81 < c || 80 < b || 81 < c + b"),
++    ("screen: any colour", W, "80 < c + b || 127 < rg x 8", "80 < c + b"), ("screen: the letters need not be the program's", W, "if p == 0 then answer x (0 - 14) o else nxt x 20", "nxt x 20"), ("screen: a row too high", W, "(rg x 2 % 65536 + 1) * g x 61 + rg x 2 / 65536)", "rg x 2 % 65536 * g x 61 + rg x 2 / 65536)"), ("screen: letter 127", W, "rd x a ≤ 126 then legal", "rd x a ≤ 127 then legal"), ("screen: letter 31", W, "if 32 ≤ rd x a", "if 31 ≤ rd x a"),
++    ("screen: the system's colours", W, "0 (8 + k) o)", "0 (k % 8) o)"), ("screen: the size", W, "23 + 65536 * 80", "24 + 65536 * 80"), ("screen: changed rows are not drawn", W, "(if r < past x then past x else r)", "0"), ("screen: the picture of the program stays", W, "if s == 0 then clr x o else", "if s == 0 then o else"), ("screen: the first row does not name the child", W, "title x (g x 14 + 1) o else o", "title x 1 o else o"), ("screen: the first row is never written", W, "if full x == 1 then title x (g x 14 + 1) o else o", "o"),
++    ("screen: one sheet too few", W, "sheets 136 x 0", "sheets 135 x 0"), ("ink.lean: red and blue changed places", W, "if rd x 1 == 1 then put", "if rd x 1 == 0 then put"), ("ink.lean: the ink a little too thin", W, "* 32897) >>> 23", "* 32896) >>> 23"), ("ink.lean: another colour", W, "0x6C71C4", "0x6C71C5"), ("term.lean: the first row in other letters", W, "sixes 2 x 2 []", "sixes 1 x 1 []"),
++    (B_ + "no cursor", W, ".cmp 10 3, .jcc unequal 353, .num 1 7, .lab 353", ".lab 353"), (B_ + "a letter one line too low", W, ".cmpi 14 880, .jcc below 351", ".cmpi 14 840, .jcc below 351"), (B_ + "the picture is not in the middle", W, ".st 3 8 1, .shr 0 1, .mul 0 6, .add 9 0", ".st 3 8 1")]
++# a firmware that names a memory for the screen that cannot be: what it says is overwritten behind the call. Our own, the boot code's, a free one; too small; its end past 2^64; then the screen's sizes. Here the sandbox must say why it stops
++AT = ".ld 0 11 0x2608, .shr 0 32, .cmpi 0 2"
++says = lambda a, n: f".num 0 {n}, .st 11 {a} 0, " + AT
++L += [(B_ + "REFUSED: the screen " + w, U, AT, says(a, n)) for w, a, n in (("lies in memory that the firmware has given to nobody", 0x2518, 0x1000000), ("lies in memory that the firmware uses itself", 0x2518, 0x800000), ("is larger than its memory", 0x2520, 0x100000), ("ends past 2^64", 0x2518, 0xFFFFFFFFFFFFF000))]
++L += [(B_ + "REFUSED: the screen " + w, U, AT, says(a, n)) for w, a, n in (("has 640 pixels in a line", 0x2604, 640 + 2 ** 32 * 800), ("has 500 lines", 0x2604, 1280 + 2 ** 32 * 500), ("has pixels of another kind", 0x2608, 2 ** 33), ("has lines shorter than the picture", 0x2620, 1000))]
++L += [(B_ + "REFUSED: the screen " + w, U, AT, f".ld 0 11 16, .num 1 {n}, .add 0 1, .st 11 0x2518 0, " + AT) for w, n in (("lies in our memory", 0x90000000), ("ends in our memory", 0x7FFFF000), ("begins in the last page of our memory", 0xA00FF000))]
+ T = """import subprocess, sys; sys.argv = ["test.py", {o!r}, {n!r}]; sys.path.insert(0, {h!r}); import test
+-print(test.randomly("edges", 0) if {w!r} == "edges" else test.randomly("0", 12) if {w!r} == "random" else next((r for i in range(3) if (r := test.tables(i))[:3] == "BAD"), "ok  ") if {w!r} == "tables" else test.unread() if {w!r} == "unread" else test.hardware({w!r}) if {w!r} == "nmi" else (test.program("keep"), test.by_hand(5, ["keep"]))[1] if {w!r} == "keep" else test.hardware("mce 0 1 0xbe00000000000000 0x4 0 0") if {w!r} == "mce" else test.left() if {w!r} == "left" else ("ok  " if subprocess.run([sys.executable, {h!r} + "/obey.py", {o!r}, {n!r}, {w!r}[5:]], capture_output=True).returncode == 0 else "BAD obey.py") if {w!r}[:5] == "obey " else test.disks({w!r}[5:]) if {w!r}[:5] == "disk " else test.by_hand(2, {w!r}.replace("2700M", "rounds").split()))"""
+-FILE = lambda name: name.split(":")[0] if name.split(":")[0] in ("around.S", "base.lean") else "../level/way.S" if name.startswith("way.S:") else "sys.lean"      # the same check in `sys` cannot fire any more (level/Joined.lean, `rides_why`): no mistake is planted there
++def screen(): r = subprocess.run([sys.executable, {h!r} + "/screen_test.py", {o!r}], capture_output=True, text=True); return "ok  " if r.returncode == 0 else "BAD " + [l for l in r.stderr.split("\\n") if "Error" in l][-1]
++def refuses():
++    import disk, time; from machine import Machine
++    disk.make({o!r} + "/r.img", {o!r} + "/sandbox.efi", {{}}); m = Machine({o!r} + "/r.img", may_stop=True); t0 = time.time()
++    while "$ " not in m.text and "STOP" not in m.text: assert time.time() - t0 < 90, m.text; m.more()
++    m.read(1); t = m.text; m.stop(); return "BAD it says: STOP: no screen memory that can be used" if "STOP: no screen memory that can be used" in t and "$ " not in t else "ok  "
++print(screen() if {w!r} == "screen" else refuses() if {w!r} == "refuses" else test.randomly("edges", 0) if {w!r} == "edges" else test.randomly("0", 12) if {w!r} == "random" else next((r for i in range(3) if (r := test.tables(i))[:3] == "BAD"), "ok  ") if {w!r} == "tables" else test.unread() if {w!r} == "unread" else test.hardware({w!r}) if {w!r} == "nmi" else (test.program("keep"), test.by_hand(5, ["keep"]))[1] if {w!r} == "keep" else test.hardware("mce 0 1 0xbe00000000000000 0x4 0 0") if {w!r} == "mce" else test.left() if {w!r} == "left" else ("ok  " if subprocess.run([sys.executable, {h!r} + "/obey.py", {o!r}, {n!r}, {w!r}[5:]], capture_output=True).returncode == 0 else "BAD obey.py") if {w!r}[:5] == "obey " else test.disks({w!r}[5:]) if {w!r}[:5] == "disk " else test.by_hand(2, {w!r}.replace("2700M", "rounds").split()))"""
++FILE = lambda name: name.split(":")[0] if name.split(":")[0] in ("around.S", "base.lean", "ink.lean", "term.lean") else "../level/way.S" if name.startswith("way.S:") else "sys.lean"      # the same check in `sys` cannot fire any more (level/Joined.lean, `rides_why`): no mistake is planted there
+ def planted(s, name, old, new):      # several places: `@@` between them
+     for a, b in zip(old.split("@@"), new.split("@@"), strict=True): assert a in s, name; s = s.replace(a, b, 1)
+     return s
+ def one(i):
+-    name, what, old, new = L[i]; d = f"{O}/fault{i}"; shutil.copytree(H, d + "/sandbox", dirs_exist_ok=True); shutil.copytree(H + "/../start", d + "/start", dirs_exist_ok=True); os.makedirs(d + "/level", exist_ok=True); shutil.copy(H + "/../level/way.S", d + "/level"); shutil.copytree(O + "/s", d + "/o/s", dirs_exist_ok=True); shutil.copytree(O + "/w", d + "/o/w", dirs_exist_ok=True)
++    name, what, old, new = L[i]; d = f"{O}/fault{i}"; shutil.copytree(H, d + "/sandbox", dirs_exist_ok=True); shutil.copytree(H + "/../start", d + "/start", dirs_exist_ok=True); shutil.copytree(H + "/../look/fonts", d + "/look/fonts", dirs_exist_ok=True); os.makedirs(d + "/level", exist_ok=True); shutil.copy(H + "/../level/way.S", d + "/level"); shutil.copytree(O + "/s", d + "/o/s", dirs_exist_ok=True); shutil.copytree(O + "/w", d + "/o/w", dirs_exist_ok=True)
+     f = d + "/sandbox/" + FILE(name); s = planted(open(f).read(), name, old, new); open(f, "w").write(s); subprocess.run([d + "/sandbox/build.sh", d + "/o", N], check=True, capture_output=True)
+     r = subprocess.run([sys.executable, "-c", T.format(o=d + "/o", n=N, h=d + "/sandbox", w=what)], capture_output=True, text=True, env=os.environ | ({"MEM": what} if what == "2700M" else {})); assert r.returncode == 0 and r.stdout[:4] in ("ok  ", "BAD "), r.stderr[-2000:]
+     noticed = r.stdout.startswith("BAD "); return noticed, f"{'ok   noticed' if noticed else 'BAD  NOT NOTICED'}: {name}   {r.stdout[4:260].strip() if noticed else ''}"
 diff --git a/sandbox/ink.lean b/sandbox/ink.lean
 new file mode 100644
-index 000000000..ab081b040
+index 000000000..cd1147815
 --- /dev/null
 +++ b/sandbox/ink.lean
 @@ -0,0 +1,20 @@
 +-- SPDX-License-Identifier: GPL-2.0-only
-+-- TRIAL, UNPROVED. ink: a sheet of the 95 letters in one pair of colours, 4 bytes for each pixel: 880 bytes for each letter, 40 for each line of it
++-- ink: a sheet of the 95 letters in one pair of colours, 4 bytes for each pixel: 880 bytes for each letter, 40 for each line of it
 +-- Input: 0 the number of the sheet: 0 to 7 the system's (0 output, 1 typed, 2 prompt, 3 status, 4 stopped, 5 why, 6 the first row, 7 the cursor), 8 + ink + 16 * ground for a program; 1: the order of the colours (0 red first, 1 blue first); 16: how dark each pixel is
 +-- stdin: yes
 +-- Solarized is Ethan Schoonover's palette (MIT)
@@ -16030,7 +15227,7 @@ index 000000000..ab081b040
 +  | n + 1, x, f, g, i, o => if i < 20916 then dots n x f g (i + 1) (dot x f g (rd x i) o) else o
 +def m (x : List UInt8) : List UInt8 := dots 20900 x (fore x (rd x 0)) (back x (rd x 0)) 16 []
 diff --git a/sandbox/machine.py b/sandbox/machine.py
-index c9d19d00c..39873807d 100644
+index c9d19d00c..e0800d23f 100644
 --- a/sandbox/machine.py
 +++ b/sandbox/machine.py
 @@ -1,23 +1,50 @@
@@ -16089,11 +15286,12 @@ index c9d19d00c..39873807d 100644
          assert self.may_stop or b"STOP" not in b, "the machine says STOP"; t = re.sub(r"\x1b\[[0-9;=]*[A-Za-z]", "", self.rest + b.decode("latin1")); i = t.find("\x1b"); i = len(t) if i < 0 else i; self.text += t[:i]; self.rest = t[i:]; assert len(self.rest) < 40
      def read(self, seconds):      # and take what comes
          t = time.time()
-@@ -26,6 +53,19 @@ class Machine:
+@@ -26,6 +53,20 @@ class Machine:
          t = time.time(); f = 0
          while (i := self.text.find(what, f)) < 0: assert time.time() - t < limit, f"no {what!r} in {limit} s: {self.text[-600:]!r}"; f = max(0, len(self.text) - len(what)); self.more()
          i += len(what); r = self.text[:i]; self.text = self.text[i:]; return r
 +    def row(self):      # the row with the cursor, as letters, from the machine's RAM: for a test that has QEMU's debugger for itself, so that `text` has only what the firmware prints
++        if not os.path.exists(self.ram): return None      # QEMU has not made it yet
 +        with open(self.ram, "rb", buffering=0) as f:
 +            see = lambda a, n: os.pread(f.fileno(), n, a); n8 = lambda a: int.from_bytes(see(a, 8), "little")
 +            if self.at is None:      # cell 8 of `sys` is the real address of its memory
@@ -16109,7 +15307,7 @@ index c9d19d00c..39873807d 100644
      def send(self, s): os.write(self.i, s.encode())
      def do(self, line, limit=60):      # one command: what it shows, up to the next prompt
          for i in range(0, len(line), 8): self.send(line[i:i + 8]); self.until(line[i:i + 8].replace("\\", "\\\\"))      # the serial port has room for 16 letters
-@@ -40,4 +80,4 @@ class Machine:
+@@ -40,4 +81,4 @@ class Machine:
              d = s.recv(65536); r += d
              if not d: raise ConnectionResetError("QEMU has ended")
          s.close(); return r.decode().split("\n", 1)[1][:-7].replace("\r", "")
@@ -16128,6 +15326,117 @@ index 0cd673c18..6cd5e2f6d 100755
              elif k == 13: assert 0x8000 <= b and b + c <= 0xA000, bad("elsewhere in BOSS"); gates = gates[:b - 0x8000] + s[a:a + c].tobytes() + gates[b - 0x8000 + c:]
              elif k == 9: j = TAB.index(b); kinds9[j] += 1; may = [(a, 1024), (MEM[j], 0x4000000)]
              elif k == 11: may = [(a, c)]; assert not w[a:a + c].any(), bad("not zero")
+diff --git a/sandbox/programs.S b/sandbox/programs.S
+index 0485e81c6..2931b1c09 100644
+--- a/sandbox/programs.S
++++ b/sandbox/programs.S
+@@ -215,6 +215,34 @@ list:
+   jne 1b
+ 8: finish 0
+ #endif
++#ifdef paint
++/* For screen_test.py: from 0x80001000 on lie requests, 5 numbers each: rax, rdi, rsi, rdx, r8; the last one has -1. What each has given, rax and rdx, goes to the output from its second 16 bytes on; then the first 8 say that it is done. Then it waits for a key, again and again, until `q`. */
++  mov r12d, 0x80001000
++  mov ebx, 0x82000010
++1: mov rax, [r12]
++  cmp rax, -1
++  je 2f
++  mov rdi, [r12 + 8]
++  mov rsi, [r12 + 16]
++  mov rdx, [r12 + 24]
++  mov r8, [r12 + 32]
++  int 0x80
++  mov [rbx], rax
++  mov [rbx + 8], rdx
++  add ebx, 16
++  add r12, 40
++  jmp 1b
++2: mov rax, 0x6F73746E69617050
++  mov edx, 0x82000000
++  mov [rdx], rax
++3: mov edi, 10000
++  mov eax, 6
++  int 0x80
++  shr edx, 16
++  cmp edx, 'q'
++  jne 3b
++  finish 0
++#endif
+ #ifdef in_
+   in al, 0x60
+ #endif
+diff --git a/sandbox/screen_test.py b/sandbox/screen_test.py
+new file mode 100644
+index 000000000..b979963e8
+--- /dev/null
++++ b/sandbox/screen_test.py
+@@ -0,0 +1,66 @@
++#!/usr/bin/env python3
++# SPDX-License-Identifier: GPL-2.0-only
++"""screen_test.py OUT: after build.sh: `screen:` and request 7 in QEMU. What the picture of letters has is read from the machine's RAM; and each pixel of the screen is compared with the letter, the font and the colours, mixed here once more. UNPROVEN test glue."""
++import os, re, sys, time
++H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, H)
++import disk
++sys.argv = [sys.argv[0], sys.argv[1], ""]
++from machine import Machine
++import test
++O = os.path.abspath(sys.argv[1]); img = O + "/screen.img"; q = test.q; IN = 0x82100000
++font = open(O + "/s/fonts.bin", "rb").read(); assert len(font) == 20900
++SYS = [0x839496, 0x93A1A1, 0x268BD2, 0xB58900, 0xDC322F, 0x93A1A1, 0x93A1A1, 0x002B36]
++COL = [0x073642, 0x268BD2, 0x859900, 0x2AA198, 0xDC322F, 0xD33682, 0xB58900, 0x839496, 0x586E75, 0x6C71C4, 0x859900, 0x2AA198, 0xCB4B16, 0xD33682, 0xB58900, 0xFDF6E3]
++def colours(k): return (SYS[k], {6: 0x073642, 7: 0x93A1A1}.get(k, 0x002B36)) if k < 8 else (COL[(k - 8) % 16], 0x002B36 if k < 24 else COL[(k - 8) // 16])
++def sheet(k): f, g = colours(k); return [bytes(((f >> s & 255) * a + (g >> s & 255) * (255 - a)) // 255 for s in (16, 8, 0)) for a in range(256)]
++PAINT = test.program("paint")
++T = 0x80010000      # where the letters of a program lie: in its own code, far behind the list
++def paint(l, text=b""): b = PAINT.ljust(0x1000, b"\0") + q(*(x for r in l for x in r), -1); assert len(b) <= 0x10000; return b.ljust(0x10000, b"\0") + text
++def draw(r, c, at, n, k=7): return (7, at, n, r + 65536 * c, k)
++NO, BAD, OUTSIDE = -13 % 2 ** 64, -22 % 2 ** 64, -14 % 2 ** 64; SIZE = 23 + 65536 * 80
++L95 = bytes(range(32, 127)); TXT = L95 + b"Hello" + bytes([31, 65, 127, 65]) + b"x" * 200
++# every colour once, 5 letters each, 16 in a row: rows 1 to 8; all letters; the four corners; the edges of each check
++good = [draw(1 + k // 16, k % 16 * 5, T + k % 90, 5, k) for k in range(128)] + [draw(10, 0, T, 80), draw(11, 65, T + 80, 15), draw(0, 0, T + 95, 1), draw(0, 79, T + 95, 1), draw(22, 0, T + 95, 1), draw(22, 75, T + 95, 5), draw(12, 0, T + 104, 80, 127)]
++bad = [(draw(23, 0, T + 95, 1), BAD), (draw(0, 80, T + 95, 1), BAD), (draw(22, 76, T + 95, 5), BAD), (draw(0, 0, T + 95, 81), BAD), (draw(0, 0, T + 95, 2 ** 32), BAD), (draw(0, 0, T + 95, 1, 128), BAD), (draw(0, 0, T + 100, 1), BAD), (draw(0, 0, T + 101, 2), BAD),
++    (draw(0, 0, 0x90000000, 5), OUTSIDE), (draw(0, 0, 2 ** 64 - 2, 5), OUTSIDE), (draw(0, 0, 0x7FFFFFFF, 5), OUTSIDE), (draw(-1, 0, T + 95, 1), BAD), (draw(2 ** 32, 0, T + 95, 1), None), (draw(0, 2 ** 48 - 1, T + 95, 1), BAD), ((3, T, 5, 0, 0), NO), ((7, 0, 0, 23, 7), BAD), ((7, 0, 0, 0, 128), BAD)]
++ask = [(7, 0, 0, 0, 0)]; end = [draw(13, 7, 0, 0)]      # only the cursor; the answer is the size
++LIST = good + [r for r, _ in bad if _ is not None] + ask + end; WANT = [0] * len(good) + [w for _, w in bad if w is not None] + [0, 0]
++script = test.program("script"); test.SCRIPT = len(script); C = test.OUT[0] + 0x100000; wait = [11, 10000, 0]; kid = lambda l, word: test.child(C, q(*l, 9, 0, 0), [], [], w38=word)
++disk.make(img, O + "/sandbox.efi", {"PAINT": paint(LIST, TXT), "PASS": script + q(*kid(wait, 5), *wait, 9, 0, 0), "LATE": script + q(*wait, 9, 0, 0)})
++m = Machine(img)
++def begin(line):
++    for i in range(0, len(line), 8): m.send(line[i:i + 8]); m.until(line[i:i + 8])
++    m.send("\r"); m.until("\n")
++def mem(a, n):
++    with open(m.ram, "rb", buffering=0) as f: return os.pread(f.fileno(), n, m.at + a)
++def picture(): h = mem(0x13A8000, 128); n = lambda i: int.from_bytes(h[i:i + 8], "little"); b = mem(0x13A8080, 2 * n(0) * n(8)); return n(0), n(8), n(16), [(b[i], b[i + 1]) for i in range(0, len(b), 2)]
++def until(what, limit=20):
++    t = time.time()
++    while not what(): assert time.time() - t < limit, what; time.sleep(.05)
++def glass():      # the whole screen, against the picture: each pixel
++    cols, rows, at, cells = picture(); f = m.d + "/dump"; m.monitor("screendump " + f); b = open(f, "rb").read(); h = re.match(rb"P6\n(\d+) (\d+)\n255\n", b); w, g = int(h[1]), int(h[2]); b = b[h.end():]; x0, y0 = (w - 10 * cols) // 2, (g - 22 * rows) // 2; made = {}; wrong = []
++    for i, (c, k) in enumerate(cells):
++        k = 7 if i == at else k; s = made.setdefault(k, sheet(k)); r, d = divmod(i, cols)
++        for y in range(22):
++            a = 220 * (c - 32) + 10 * y; p = 3 * ((y0 + 22 * r + y) * w + x0 + 10 * d)
++            if b[p:p + 30] != b"".join(s[z] for z in font[a:a + 10]): wrong.append((r, d, y)); break
++    assert not wrong, (len(wrong), wrong[:5]); return cols * rows
++def text(r): cols, _, _, c = picture(); return bytes(x for x, _ in c[r * cols:(r + 1) * cols]).decode().rstrip()
++try:
++    m.until("\n$ ", 90); m.row(); assert m.at is not None; n = glass(); print(f"ok   the prompt: {n} letters, each pixel")
++    begin("keys: paint"); time.sleep(5); M = mem(0x2000000, 0x4000000); j = M.find((0x6F73746E69617050).to_bytes(8, "little"), 0x200000); assert j >= 0, [text(r) for r in range(picture()[1])]
++    res = lambda: [(int.from_bytes(z[i:i + 8], "little"), int.from_bytes(z[i + 8:i + 16], "little")) for z in [mem(0x2000000 + j + 16, 16 * len(LIST))] for i in range(0, 16 * len(LIST), 16)]
++    R = res(); no = [a for (a, _), r in zip(R, LIST) if r[0] == 7]; assert set(no) == {NO}, no[:9]; print(f"ok   without screen: {len(no)} times -13, and print works"); m.send("q"); m.until("$ ", 20)
++    begin("keys: screen: paint"); head = ("keys: screen: paint", "keys: the program"); until(lambda: head[1] in text(0) and mem(0x2000000 + j, 8) == M[j:j + 8], 40); time.sleep(.5)
++    R = res(); got = [a for a, _ in R]; assert got == WANT, [(r, a, w) for r, a, w in zip(LIST, got, WANT) if a != w][:5]; assert R[-1][1] == SIZE and R[-2][1] == SIZE, R[-2:]; print(f"ok   {len(good)} drawings, {len(WANT) - len(good) - 2} refused, the size is 23 x 80")
++    cols, rows, at, cells = picture(); want = [(32, 0)] * (cols * rows); line = ("  " + head[0].ljust(46) + head[1]).ljust(cols); want[:cols] = [(ord(x), 6) for x in line]; code = paint(LIST, TXT)
++    for _, a, n, rc, k in good:
++        for i in range(n): want[(rc % 65536 + 1) * cols + rc // 65536 + i] = (code[a - 0x80000000 + i], 8 + k)
++    assert cells == want, [(divmod(i, cols), a, b) for i, (a, b) in enumerate(zip(cells, want)) if a != b][:5]; assert at == 14 * cols + 7, divmod(at, cols); print("ok   the picture has just these letters, and the first row is the system's:", text(0).strip())
++    n = glass(); print(f"ok   on the screen: {n} letters in 128 pairs of colours, each pixel"); m.send("q"); m.until("$ ", 20); cols, rows, at, cells = picture(); assert all(k < 8 for _, k in cells); glass(); print("ok   behind the command nothing of it is left")
++    # who gets the keys
++    begin("keys: share: screen: pass"); until(lambda: "keys: one it started (1)" in text(0)); glass(); m.send("a"); until(lambda: "keys: the program" in text(0)); glass(); m.send("b"); m.until("$ ", 20); print("ok   the first row names the child, and then the program")
++    begin("keys: screen: late"); until(lambda: "keys: the program" in text(0)); m.send("\x03"); m.until("$ ", 10); glass(); print("ok   Ctrl+C gives the prompt back")
++    for l in ("screen: keys: late", "screen: share: late", "screen: screen: late"): r = m.do(l); assert r.startswith("a name has") or "order" in r or r, (l, r); print("ok   refused:", l, "->", r.strip()[:70])
++    print("ok   screen_test.py: all")
++finally: m.stop()
 diff --git a/sandbox/sweep.py b/sandbox/sweep.py
 index 49e5d3bc9..6c170e162 100644
 --- a/sandbox/sweep.py
@@ -16161,7 +15470,7 @@ index 49e5d3bc9..6c170e162 100644
      disk.make(f"{O}/sweep.img", f"{O}/sandbox.efi", {"LOOP": open(f"{O}/s/p_loop_", "rb").read()}); base = boss(f"{O}/sweep.img"); l = places()[FIRST::EVERY]
      with ThreadPoolExecutor(3) as ex: r = list(ex.map(one, [(i, p, base) for i, p in enumerate(l)]))
 diff --git a/sandbox/sys.lean b/sandbox/sys.lean
-index a7d57c06b..233a6bd7c 100644
+index a7d57c06b..9c8166c95 100644
 --- a/sandbox/sys.lean
 +++ b/sandbox/sys.lean
 @@ -45,16 +45,34 @@ def store (x : List UInt8) (s : UInt64) (o : List UInt8) : List UInt8 := rcd x 6
@@ -16170,7 +15479,7 @@ index a7d57c06b..233a6bd7c 100644
  -- text k of the system, with a number, in colour c; n bytes that lie at a, in colour c
 -def say (x : List UInt8) (k a c : UInt64) (o : List UInt8) : List UInt8 := rcd x 8 (oUT x) c 0 (run x 1 16 (pk x 8 a (pk x 0 k o)))
 -def raw (x : List UInt8) (a n c : UInt64) (o : List UInt8) : List UInt8 := rcd x 8 (oUT x) c 0 (run x 1 (16 + n) (cp x a 16 n (pk x 0 0 o)))
-+-- TRIAL, UNPROVED: the picture. The letters that lie at oUT go behind the cursor, with the sheet s; then the rows that changed are drawn
++-- the picture. The letters that lie at oUT go behind the cursor, with the sheet s; then the rows that changed are drawn
 +def hEAD (x : List UInt8) : UInt64 := 0x13A8000
 +def sHEET (x : List UInt8) (k : UInt64) : UInt64 := 0x1500000 + 83600 * k
 +-- what `term` was given and gave is made 0 at once: the picture is kept in one place only
@@ -16323,12 +15632,12 @@ index a7d57c06b..233a6bd7c 100644
    if f == 13 then dev x [] else if f == 14 then mark x [] else if f == 16 then disk x (g x 11) [] else if f == 18 then limits x [] else if f == 17 then grant x [] else if f == 19 then settled x [] else halt x []
 diff --git a/sandbox/term.lean b/sandbox/term.lean
 new file mode 100644
-index 000000000..b0f2d62ca
+index 000000000..1a51124d1
 --- /dev/null
 +++ b/sandbox/term.lean
 @@ -0,0 +1,57 @@
 +-- SPDX-License-Identifier: GPL-2.0-only
-+-- TRIAL, UNPROVED. term: the picture as letters. In: 0 columns, 8 rows, 16 the cell of the cursor, 40 the sheet, 48 what is to be done; at 128 the cells, 2 bytes each, letter and sheet; at 32896 a text, 2 bytes for each letter, 0 at its end
++-- term: the picture as letters. In: 0 columns, 8 rows, 16 the cell of the cursor, 40 the sheet, 48 what is to be done; at 128 the cells, 2 bytes each, letter and sheet; at 32896 a text, 2 bytes for each letter, 0 at its end
 +-- Out: the same picture with the text behind the cursor; at 24 and 32 the first and the last row that changed. No room: the picture moves up, by a third more than it must
 +-- 48: 0 the text; 1 an empty picture; 2 the text as one row of 80 letters, at the cell of the cursor: cells only
 +-- stdin: yes
@@ -16385,7 +15694,7 @@ index 000000000..b0f2d62ca
 +  let t := s * w;
 +  blanks 16384 x (t + w * h - e) (new 20000 x 32896 c t (old 16384 x t c (head x (e - t) (if s == 0 then c / w else 0) (if s == 0 then e / w else h - 1))))
 diff --git a/sandbox/test.py b/sandbox/test.py
-index cc44ec126..05c9d94f7 100644
+index cc44ec126..b89a94994 100644
 --- a/sandbox/test.py
 +++ b/sandbox/test.py
 @@ -204,17 +204,17 @@ def left():      # what a command leaves behind: the memory of the system at the
@@ -16393,7 +15702,7 @@ index cc44ec126..05c9d94f7 100644
          for line in (f"echo {LINE}", f"r:84000-84010 mark {LINE}", f"r:84000-84003 script {LINE}", f"r:84001-{LINE} echo", LINE):
              m.do(line); b = look()
 -            for lo, hi in ((0x1200018, 0x1200020), (0x1200058, 0x12000B8), (0x12000E0, 0x1200200), (0x1308000, 0x1338110), (0x1400000, 0x12000000)):      # `Swept` in proofs/Kept.lean, behind the programs' output
-+            for lo, hi in ((0x1200018, 0x1200020), (0x1200058, 0x12000B8), (0x12000E0, 0x12001E0), (0x1308000, 0x1338110), (0x1400000, 0x1500000), (0x15A3480, 0x12000000)):      # `Swept` in proofs/Kept.lean, behind the programs' output
++            for lo, hi in ((0x1200018, 0x1200020), (0x1200058, 0x12000B8), (0x12000E0, 0x12001E0), (0x1308000, 0x1338110), (0x1400000, 0x1500000), (0x2000000, 0x12000000)):      # `Swept` in proofs/Kept.lean, behind the programs' output
                  if b.count(0, lo, hi) != hi - lo: bad.append((line, "not zero", hex(lo)))
 -            d = [i for p in range(0x200000, 0x12000000, 4096) if a[p:p + 4096] != b[p:p + 4096] for i in range(p, p + 4096) if a[i] != b[i] and not (0x1200010 <= i < 0x1200018 or 0x1200020 <= i < 0x1200028)]      # the last key, and the state before
 +            d = [i for p in range(0x200000, 0x12000000, 4096) if a[p:p + 4096] != b[p:p + 4096] for i in range(p, p + 4096) if a[i] != b[i] and not (0x1200010 <= i < 0x1200018 or 0x1200020 <= i < 0x1200028 or 0x13A8000 <= i < 0x13B0080)]      # the last key, the state before, and the picture, which still shows what was typed and printed
