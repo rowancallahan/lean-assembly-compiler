@@ -105,15 +105,15 @@ def t80 : Nat → Buf → UInt64 → UInt64 → Buf
 def t92 (t : Buf) : Buf := t80 16777216 (t54 (t58 (t50 t))) 0 0
 
 /-! the ascription stage (`AscSpec.dsA`; proof: AscSound.lean): `t133` finds whether a `let x : UInt64 :=` or `(8 : UInt64)` occurs
-(`c` = 64, `@`), or one with `Nat` (`c` = 38, `&`) or `UInt8` (`c` = 56, `@8`; `t393`; none: the tokens pass unchanged, no allocation); `t135` copies the tokens after the defs
-of `@`, `&` and `@8` (`t136`), without the type, with `@ (` after the `:=` and `)` before the `;` of an ascribed let, `@` (`t134`) before an ascribed number.  `s` is the stack of open lets
+(`c` = 64, `@`), or one with `Nat` (`c` = 38, `&`) `UInt8` (`c` = 56, `@8`) or `UInt32` (`c` = 50, `@32`; `t393`; none: the tokens pass unchanged, no allocation); `t135` copies the tokens after the defs
+of `@`, `&`, `@8` and `@32` (`t136`), without the type, with `@ (` after the `:=` and `)` before the `;` of an ascribed let, `@` (`t134`) before an ascribed number.  `s` is the stack of open lets
 as bits above a leading 1 (lowest bit: the innermost let, 1 = ascribed); more than 61 open lets are rejected. -/
 
--- after a token at e that starts with x: `: UInt64` and z: 64; `: Nat` and z: 38; `: UInt8` and z: 56; else 0 (`ascHead`)
+-- after a token at e that starts with x: `: UInt64` and z: 64; `: Nat` and z: 38; `: UInt8` and z: 56; `: UInt32` and z: 50; else 0 (`ascHead`)
 def t132 (t : Buf) (e x z : UInt64) : UInt64 :=
   let j := t0 t e;
   if bget t e == x then if j == 0 then 0 else if bget t j == 8 then if bget t (j + 2) == z then
-    if bget t (j + 1) == 3 then 64 else if bget t (j + 1) == 38 then 56 else if bget t (j + 1) == 35 then 38 else 0 else 0 else 0 else 0
+    if bget t (j + 1) == 3 then 64 else if bget t (j + 1) == 38 then 56 else if bget t (j + 1) == 135 then 50 else if bget t (j + 1) == 35 then 38 else 0 else 0 else 0 else 0
 
 -- the ascription after the token at i, which ends at e (`asc1`)
 def t393 (t : Buf) (i e : UInt64) : UInt64 := if bget t i == 2 then t132 t e 14 9 else if bget t i == 6 then t132 t e 5 7 else 0
@@ -127,7 +127,7 @@ def t133 : Nat → Buf → UInt64 → UInt64 → UInt64
     else 1
 
 -- the identity's name for c
-def t134 (o : Buf) (c : UInt64) : Buf := t26 (t26 (t26 (if c == 56 then t26 (t26 (t26 o 14) 1) 64 else t26 o 14) 1) c) 0
+def t134 (o : Buf) (c : UInt64) : Buf := t26 (t26 (t26 (if c == 56 then t26 (t26 (t26 o 14) 1) 64 else if c == 50 then t26 (t26 (t26 (t26 (t26 o 14) 1) 64) 1) 51 else t26 o 14) 1) c) 0
 
 def t135 : Nat → Buf → UInt64 → UInt64 → Buf → Buf
   | 0, t, i, s, o => bnew
@@ -158,11 +158,12 @@ def t137 (t : Buf) : Buf :=
   let a := t133 16777216 t 0 64;
   let b := t133 16777216 t 0 38;
   let d := t133 16777216 t 0 56;
-  if a * b * d == 0 then bnew
-  else if a * b * d == 1 then t
+  let w := t133 16777216 t 0 50;
+  if a * b * d * w == 0 then bnew
+  else if a * b * d * w == 1 then t
   else
     let g := t390 16777216 t t366 0 0;
-    let o := t135 16777216 t (if g == 1 then k1 + 49 else 0) 1 (t136 (t136 (t136 (if g == 1 then t366 else bnew) a 64 3) b 38 35) d 56 38);
+    let o := t135 16777216 t (if g == 1 then k1 + 49 else 0) 1 (t136 (t136 (t136 (t136 (if g == 1 then t366 else bnew) a 64 3) b 38 35) d 56 38) w 50 135);
     if bsize o < 16777216 then o else bnew
 
 /-! the propositional spellings (`PropSpec.props`; proof: PropSound.lean), written in place: `d` the paren depth, `m` the family of connectives seen in

@@ -30,10 +30,10 @@ def apps (f : X) : List X → X := List.foldl X.app f
 def U : X := .c "UInt64" []
 
 def shTy : Sh → X
-  | .uw => U | .b8 | .big => U | .bf => .c "Buf" [] | .ls => .app (.c "List" [0]) (.c "UInt8" []) | .nt => .c "Nat" []
+  | .uw => U | .b8 | .big | .w32 | .huge | .any => U | .bf => .c "Buf" [] | .ls => .app (.c "List" [0]) (.c "UInt8" []) | .nt => .c "Nat" []
   | .p a b => apps (.c "Prod" [0, 0]) [shTy a, shTy b]
 /-- a byte is the `UInt64` that holds it -/
-def wSh : Sh → Sh | .b8 => .uw | .big => .uw | .p a b => .p (wSh a) (wSh b) | s => s
+def wSh : Sh → Sh | .b8 => .uw | .big => .uw | .w32 => .uw | .huge => .uw | .any => .uw | .p a b => .p (wSh a) (wSh b) | s => s
 def wPs : Ps → Ps | .sh s => .sh (wSh s) | p => p
 def DefI.words (d : DefI) : DefI := { d with params := d.params.map wPs, res := wSh d.res }
 def psSh : Ps → Sh | .inp => .ls | .fuel => .nt | .sh s => s

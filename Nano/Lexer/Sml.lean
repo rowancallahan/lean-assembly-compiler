@@ -285,7 +285,7 @@ def t528 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 → UInt64 → U
         else if a == 37 then (if (if j < e then bget t j else 0) == 38 then t528 n t e (j + 1) (t26 (t26 w 37) 38) h k c 1 else t26 w 0)
         else if t538 t e i == 1 then
           if (if (if j < e then bget t j else 0) == 37 then 1 else t538 t e j) == 1 then t26 w 0 else t528 n t e j (t6 16777216 t i j w) h k c 0
-        else if (if a == 14 then k1 else if a == 3 then k1 else if a == 4 then k1 else if a == 35 then k1 else if a == 36 then k1 else if a == 38 then k1 else if a == 96 then k1 else if a == 113 then 1 else 0) == 1 then
+        else if (if a == 14 then k1 else if a == 3 then k1 else if a == 4 then k1 else if a == 35 then k1 else if a == 36 then k1 else if a == 38 then k1 else if a == 135 then k1 else if a == 113 then 1 else 0) == 1 then
           t528 n t e j (t6 16777216 t i j w) h k c 1
         else t26 w 0
       else if a == 16 then t528 n t e (i + 1) (t26 (t26 (t26 w 2) k) c) h z (z + 3) 0

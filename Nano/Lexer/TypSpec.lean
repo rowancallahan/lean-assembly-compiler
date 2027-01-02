@@ -326,8 +326,8 @@ def close : List Fr → St → Option St
 def isOp (k : UInt64) : Bool := (10 ≤ k && k ≤ 12) || k == 22 || k == 24 || k == 25 || (26 ≤ k && k ≤ 29)
 /-- how many arguments a primitive has -/
 def prim (k : UInt64) : Option Nat :=
-  if k = 43 then some 0 else if k = 39 ∨ k = 41 ∨ k = 44 ∨ k = 129 ∨ k = 130 ∨ k = 131 then some 1 else if k = 46 then some 3
-  else if 40 ≤ k ∧ k ≤ 47 then some 2 else none
+  if k = 43 then some 0 else if k = 39 ∨ k = 41 ∨ k = 44 ∨ k = 129 ∨ k = 130 ∨ k = 131 ∨ k = 132 ∨ k = 133 then some 1 else if k = 46 then some 3
+  else if (40 ≤ k ∧ k ≤ 47) ∨ k = 134 then some 2 else none
 
 /-- the identity defs on `UInt64`, `Nat`, `Buf` and `List UInt8` (no Lean names) -/
 def UID : W := AscSpec.IDN
@@ -522,7 +522,7 @@ def plainTy : Nat → W → W × W
   | _, [] => ([], [])
   | d, k :: r =>
     if k = 7 ∧ d = 0 then ([], k :: r)
-    else if k = 3 ∨ k = 4 ∨ k = 6 ∨ k = 7 ∨ k = 16 ∨ (35 ≤ k ∧ k ≤ 38) then
+    else if k = 3 ∨ k = 4 ∨ k = 6 ∨ k = 7 ∨ k = 16 ∨ (35 ≤ k ∧ k ≤ 38) ∨ k = 135 then
       let (w, r') := plainTy (if k = 6 then d + 1 else if k = 7 then d - 1 else d) r
       (k :: w, r')
     else ([], k :: r)

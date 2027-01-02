@@ -28,12 +28,18 @@ def IDB : List UInt64 := [14, 1, 64, 1, 56, 0]
 /-- `def @8 ( a : UInt8 ) : UInt8 := a` -/
 def IDDEFB : List UInt64 := [1, 14, 1, 64, 1, 56, 0, 6, 14, 1, 97, 0, 8, 38, 7, 8, 38, 9, 14, 1, 97, 0]
 
+/-- the identifier `@32` -/
+def IDW : List UInt64 := [14, 1, 64, 1, 51, 1, 50, 0]
+/-- `def @32 ( a : UInt32 ) : UInt32 := a` -/
+def IDDEFW : List UInt64 := [1, 14, 1, 64, 1, 51, 1, 50, 0, 6, 14, 1, 97, 0, 8, 135, 7, 8, 135, 9, 14, 1, 97, 0]
+
 /-- a token that starts with `x`, then `: UInt64` or `: Nat`, then the token `z`: the first token, the identity of the type and the tokens after `z` -/
 def ascHead (x z : UInt64) (r : List UInt64) : Option (List UInt64 × List UInt64 × List UInt64) :=
   match splitTok r with
   | some (n, r1) =>
     if n.head? = some x ∧ r1.take 3 = [8, 3, z] then some (n, IDN, r1.drop 3)
     else if n.head? = some x ∧ r1.take 3 = [8, 38, z] then some (n, IDB, r1.drop 3)
+    else if n.head? = some x ∧ r1.take 3 = [8, 135, z] then some (n, IDW, r1.drop 3)
     else if n.head? = some x ∧ r1.take 3 = [8, 35, z] then some (n, IDK, r1.drop 3) else none
   | none => none
 
@@ -69,11 +75,12 @@ def noAsc (i : List UInt64) : Nat → List UInt64 → Bool
 def dsA (ts : List UInt64) : Option (List UInt64) :=
   let a := noAsc IDN (ts.length + 1) ts
   let c := noAsc IDB (ts.length + 1) ts
+  let w := noAsc IDW (ts.length + 1) ts
   let b := noAsc IDK (ts.length + 1) ts
-  if a && b && c then some ts
+  if a && b && c && w then some ts
   else
     let p := if DotSpec.OPT.isPrefixOf ts then DotSpec.OPT else []
-    let q := p ++ (if a then [] else IDDEF) ++ (if b then [] else IDDEFK) ++ (if c then [] else IDDEFB)
+    let q := p ++ (if a then [] else IDDEF) ++ (if b then [] else IDDEFK) ++ (if c then [] else IDDEFB) ++ (if w then [] else IDDEFW)
     (asc (ts.length + 1) (ts.drop p.length) []).bind fun o => if (q ++ o).length < 2 ^ 24 then some (q ++ o) else none
 
 end AscSpec

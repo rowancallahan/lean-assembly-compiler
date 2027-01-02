@@ -2,7 +2,7 @@
 Output Buf: tag bytes; tags: def 1, let 2, UInt64 3, Int64 4, number 5 (+ 8 LE value bytes), ( 6, ) 7, : 8, := 9, + 10, - 11, * 12, ; 13,
 ident 14 (+ (1,byte)* + 0), `,` 15, × 16, → 17, | 18, => 19, < 20, == 23, &&& 26, ||| 27, <<< 28, >>> 29, ^^^ 22, / 24, % 25 (restricted set: no ≤ ≠ && || Int64; the source itself uses only == and < in conditions, so build_self_S.py needs no desugaring),
 `<|` and `$` + space 52, `|>` 53 (pipeline sugar, removed by the desugar stage: t30),
-[ 30, ] 31, if 32, then 33, else 34, Nat 35, Buf 36, Bytes 4, List 37, UInt8 38, ↦ 71, fun 72, λ 73 (removed by the desugar stage: t126).  Whitespace = space, newline, CR before a newline.  A numeral with `_` separators or a prefix `0x`/`0X`, `0b`/`0B`, `0o`/`0O` (s36: its base; s34 checks, s35 values, both skip `_`) is a number token too.  Any other character: output empty.
+[ 30, ] 31, if 32, then 33, else 34, Nat 35, Buf 36, Bytes 4, List 37, UInt8 38, UInt32 135, ↦ 71, fun 72, λ 73 (removed by the desugar stage: t126).  Whitespace = space, newline, CR before a newline.  A numeral with `_` separators or a prefix `0x`/`0X`, `0b`/`0B`, `0o`/`0O` (s36: its base; s34 checks, s35 values, both skip `_`) is a number token too.  Any other character: output empty.
 An identifier that Lean would not accept (s84: it starts with ' or is a Lean keyword, KwRes.reserved; s83 the
 keyword table (s85-s88), s82/s81 the word's bytes packed 8 to a word): output empty.
 Internal kinds: 0 reject (also the word `open`), 90 skip, 91 end; trivia (SYNTAX_EXP.md): 92 namespace, 97 end, 98 section
@@ -49,7 +49,7 @@ def s3 (x : List UInt8) (p e : UInt64) : UInt64 :=
   else if d == 3 then (if a == 6710628 then 1 else if a == 7628140 then 2 else if a == 7627086 then 35 else if a == 6714690 then 36 else if a == 7234924 then 41 else if a == 7632240 then 42 else if a == 7239014 then 72 else if a == 6581861 then 97 else if a == 7423298 then 118 else 14)
   else if d == 4 then (if a == 1852139636 then 33 else if a == 1702063205 then 34 else if a == 1953720652 then 37 else if a == 661546348 then 39 else if a == 2003136098 then 43 else if a == 1952802658 then 45 else if a == 1952805730 then 46 else if a == 1702257000 then 2 else if a == 1852141679 then 0 else if a == 1702195828 then 111 else if a == 1819242306 then 113 else if a == 1919968594 then 119 else if a == 1937012080 then 122 else 14)
   else if d == 5 then (if a == 242471553365 then 38 else if a == 495623371074 then 4 else if a == 435845428066 then 44 else if a == 448613675106 then 47 else if a == 435710945399 then 106 else if a == 435728179558 then 112 else 14)
-  else if d == 6 then (if a == 57408486263125 then 3 else if a == 113723913172051 then 89 else 14)
+  else if d == 6 then (if a == 57408486263125 then 3 else if a == 55196578105685 then 135 else if a == 113723913172051 then 89 else 14)
   else if d == 7 then (if a == 31084746153092467 then 98 else if a == 28556934595048048 then 93 else 14)
   else if d == 8 then (if a == 7453010390640911716 then 116 else 14)
   else if d == 9 then (if a == 8247626263119950963 then (if s82 x (p + 8) e == 101 then 105 else 14) else if a == 8532478939550215785 then (if s82 x (p + 8) e == 101 then 107 else 14) else if a == 7161128523421016430 then (if s82 x (p + 8) e == 101 then 92 else 14) else if a == 7310583966391103049 then (if s82 x (p + 8) e == 100 then 120 else 14) else 14)

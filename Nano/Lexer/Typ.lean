@@ -200,7 +200,7 @@ def t231 : Nat → Buf → UInt64 → UInt64 → UInt64
     if q == 7 then (if d == 0 then i else t231 n t (i + 1) (d - 1))
     else if q == 6 then t231 n t (i + 1) (d + 1)
     else if q == 3 then t231 n t (i + 1) d else if q == 16 then t231 n t (i + 1) d
-    else if q == 4 then t231 n t (i + 1) d else if q < 35 then i else if q < 39 then t231 n t (i + 1) d else i
+    else if q == 4 then t231 n t (i + 1) d else if q < 35 then i else if q < 39 then t231 n t (i + 1) d else if q == 135 then t231 n t (i + 1) d else i
 -- the row of `Option` of the type c (0: `UInt64`), from h on, or 0
 def t377 : Nat → Buf → UInt64 → UInt64 → UInt64
   | 0, u, h, c => 0
@@ -390,7 +390,7 @@ def t220 (t u : Buf) (r i j w ia m : UInt64) (o : Buf) : Buf × Buf :=
 -- the number of arguments of the primitive q, 9: it is none
 def t221 (q : UInt64) : UInt64 :=
   if q == 43 then 0 else if q == 39 then 1 else if q == 41 then 1 else if q == 44 then 1 else if q == 46 then 3
-  else if q < 40 then 9 else if q < 48 then 2 else if q - 129 < 3 then 1 else 9
+  else if q < 40 then 9 else if q < 48 then 2 else if q - 129 < 5 then 1 else if q == 134 then 2 else 9
 
 -- a binary operator
 def t225 (q : UInt64) : UInt64 :=

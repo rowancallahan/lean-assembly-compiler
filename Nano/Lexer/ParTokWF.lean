@@ -36,7 +36,7 @@ inductive TokG (T : Nat → Bool) (P : List UInt64 → Prop) : List UInt64 → L
       TokG T P (14 :: nm.flatMap (fun c => [1, c]) ++ 0 :: r) (.id (nm.map UInt64.toNat) :: toks)
 
 /-- the tags of the types stage's output: a source text's, and the conversions 129, 130, 131 (`BldSpec.dot8`) -/
-def okTagB (t : Nat) : Bool := okTag t || (decide (129 ≤ t) && decide (t ≤ 131))
+def okTagB (t : Nat) : Bool := okTag t || (decide (129 ≤ t) && decide (t ≤ 135))
 theorem okTagB_M {t : Nat} (h : okTagB t = true) : okTagM t = true := by
   unfold okTagB at h; unfold okTagM; simp only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at h ⊢
   exact h.elim (fun h => .inl (.inl h)) .inr

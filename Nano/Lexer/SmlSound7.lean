@@ -40,7 +40,7 @@ variable {n : Nat} {e i h k c m : UInt64} {w : Buf}
 /-- the word at i -/
 def hd (t : Buf) (e i : UInt64) : UInt64 := if i < e then bget t i else 0
 /-- the single words of a type -/
-def one1 (a : UInt64) : Bool := (if a == 14 then k1 else if a == 3 then k1 else if a == 4 then k1 else if a == 35 then k1 else if a == 36 then k1 else if a == 38 then k1 else if a == 96 then k1 else if a == 113 then 1 else 0) == 1
+def one1 (a : UInt64) : Bool := (if a == 14 then k1 else if a == 3 then k1 else if a == 4 then k1 else if a == 35 then k1 else if a == 36 then k1 else if a == 38 then k1 else if a == 135 then k1 else if a == 113 then 1 else 0) == 1
 theorem gd (L : w.length < 2 ^ 60) (h0 : t528 n t e i w h k c m ≠ []) : w.length < 16777216 ∧ ∃ n', n = n' + 1 := by
   cases n with
   | zero => exact absurd rfl h0
@@ -107,12 +107,12 @@ def Ok (t : Buf) (e : UInt64) (w : Buf) (pre : W) (k : UInt64) (ts : List W) (c 
   | some (A, T1, r) => Done t e w pre k T1 (if c then A.flatten else wr pre A) r res ∧ Tks A ∧ A ≠ [] ∧ Tks r ∧ r.length < ts.length ∧ (c = true → r.head? ≠ some [16])
 
 theorem one_eq (T : t.length < 16777216) {a : W} {L : List W} (h : TokIn t e i (a :: L)) (h37 : hd t e i ≠ 37) :
-    one1 (hd t e i) = true ↔ (isNm a = true ∨ ([[3], [4], [35], [36], [38], [96], [113]] : List W).contains a = true) := by
+    one1 (hd t e i) = true ↔ (isNm a = true ∨ ([[3], [4], [35], [36], [38], [135], [113]] : List W).contains a = true) := by
   have o := fun (c : UInt64) (h1 : c ≠ 5) (h2 : c ≠ 14) => h.one T c h1 h2
   have e1 : hd t e i = bget t i := by unfold hd; rw [ite_eq_left h.lt]
   rw [e1, isNm_iff h]
   simp only [List.contains_cons, List.contains_nil, Bool.or_false, Bool.or_eq_true, beq_iff_eq, o 3 (by decide) (by decide), o 4 (by decide) (by decide), o 35 (by decide) (by decide), o 36 (by decide) (by decide),
-    o 38 (by decide) (by decide), o 96 (by decide) (by decide), o 113 (by decide) (by decide)]
+    o 38 (by decide) (by decide), o 135 (by decide) (by decide), o 113 (by decide) (by decide)]
   generalize bget t i = b
   unfold one1
   by_cases c1 : b = 14; · simp [c1, k1]
@@ -121,7 +121,7 @@ theorem one_eq (T : t.length < 16777216) {a : W} {L : List W} (h : TokIn t e i (
   by_cases c4 : b = 35; · simp [c4, k1]
   by_cases c5 : b = 36; · simp [c5, k1]
   by_cases c6 : b = 38; · simp [c6, k1]
-  by_cases c7 : b = 96; · simp [c7, k1]
+  by_cases c7 : b = 135; · simp [c7, k1]
   by_cases c8 : b = 113; · simp [c8, k1]
   simp [c1, c2, c3, c4, c5, c6, c7, c8]
 
@@ -295,11 +295,11 @@ theorem ty_ok (T : t.length < 16777216) (he : e.toNat ≤ t.length) : ∀ (f : N
       have n6 : a ≠ [6] := fun x => c6 ((hda 6 (by decide) (by decide) (by decide)).2 (by rw [x]; rfl))
       have n37 : a ≠ [37] := fun x => c37 ((hda 37 (by decide) (by decide) (by decide)).2 (by rw [x]; rfl))
       have no : a ≠ OP := fun x => co ((op_at T hi).2 (by rw [x]; rfl))
-      have et : ty (f + 1) false tb (a :: r) = if isNm a = true ∨ ([[3], [4], [35], [36], [38], [96], [113]] : List W).contains a = true then some ([a], tb, r) else none := by
+      have et : ty (f + 1) false tb (a :: r) = if isNm a = true ∨ ([[3], [4], [35], [36], [38], [135], [113]] : List W).contains a = true then some ([a], tb, r) else none := by
         rw [ty.eq_def]; simp only; split <;> simp_all
       rw [s_one L c6 c37 co] at hne ⊢
       rw [et]
-      by_cases x : isNm a = true ∨ ([[3], [4], [35], [36], [38], [96], [113]] : List W).contains a = true
+      by_cases x : isNm a = true ∨ ([[3], [4], [35], [36], [38], [135], [113]] : List W).contains a = true
       · rw [ite_eq_left ((one_eq T hi c37).2 x), ite_eq_left x, ite_eq_left hi.lt, cpa]
         refine ⟨⟨n, a, h, c, t0 t i, rfl, app1 _ (by omega), hr.app _ (by omega), h1, by rw [List.length_append]; omega, by rw [tail]; simp [wr], fun z => by have := hi.2.1; rw [z] at this; simp at this⟩, by rw [tks_cons]; exact ⟨ta, tks_nil⟩, by simp, tr, by simp, by simp⟩
       · rw [ite_eq_right (mt (one_eq T hi c37).1 x), ite_eq_right x]; exact bad

@@ -167,7 +167,7 @@ def ty : Nat → Bool → Tab → List W → Option (List W × Tab × List W)
       | [7] :: r => some (A, t', r)
       | _ => none
     | [37] :: [38] :: r => some ([[37], [38]], t, r)
-    | a :: r => if a = OP then (if r.head? = some [37] ∨ r.head? = some OP then none else (ty f false t r).map fun (A, t, r) => (OP :: (if A.length = 1 then A else [[6]] ++ A ++ [[7]]), t, r)) else if isNm a ∨ ([[3], [4], [35], [36], [38], [96], [113]] : List W).contains a then some ([a], t, r) else none
+    | a :: r => if a = OP then (if r.head? = some [37] ∨ r.head? = some OP then none else (ty f false t r).map fun (A, t, r) => (OP :: (if A.length = 1 then A else [[6]] ++ A ++ [[7]]), t, r)) else if isNm a ∨ ([[3], [4], [35], [36], [38], [135], [113]] : List W).contains a then some ([a], t, r) else none
     | [] => none
 /-- the table's structures from number `i` on -/
 def strs (t : Tab) (i : Nat) : List W := ((t.zipIdx).drop i).flatMap fun ((A, B), k) => [[105], tn k, [106], FA, [8]] ++ A ++ [FB, [8]] ++ B

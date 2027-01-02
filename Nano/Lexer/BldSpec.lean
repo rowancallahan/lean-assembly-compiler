@@ -24,6 +24,8 @@ def ONE : W := [5, 1, 0, 0, 0, 0, 0, 0, 0]
 def TOU8 : W := [1, 46, 1, 116, 1, 111, 1, 85, 1, 73, 1, 110, 1, 116, 1, 56, 0]     -- `.toUInt8`
 def LET : UInt64 := 2
 def PUT : UInt64 := 42
+/-- `put` of a list element: from a `UInt32` (`w.toUInt8`) too, which `put` itself does not take -/
+def PTE : UInt64 := 134
 
 /-- no name, and nano's own words (`rd`, `len`, `len'`, `put`, `bnew`, `bsize`, `bget`, `bset`, `bpush`, `Buf`): `put.toUInt8` is no element (no variable can have such a name) -/
 def RES : List W := [[14, 0], [14, 1, 114, 1, 100, 0], [14, 1, 108, 1, 101, 1, 110, 0], [14, 1, 108, 1, 101, 1, 110, 1, 39, 0], [14, 1, 112, 1, 117, 1, 116, 0], [14, 1, 98, 1, 110, 1, 101, 1, 119, 0], [14, 1, 98, 1, 115, 1, 105, 1, 122, 1, 101, 0], [14, 1, 98, 1, 103, 1, 101, 1, 116, 0], [14, 1, 98, 1, 115, 1, 101, 1, 116, 0], [14, 1, 98, 1, 112, 1, 117, 1, 115, 1, 104, 0], [14, 1, 66, 1, 117, 1, 102, 0]]
@@ -106,7 +108,7 @@ def puts : Nat → W → Nat → W
   | 0, _, _ => []
   | f + 1, ts, d => match splitTok ts with
     | none => []
-    | some (a, r) => if a = [31] then [] else (if a = [15] ∧ d = 0 then [6, PUT] else []) ++ puts f r (if a = [6] then d + 1 else if a = [7] then d - 1 else d)
+    | some (a, r) => if a = [31] then [] else (if a = [15] ∧ d = 0 then [6, PTE] else []) ++ puts f r (if a = [6] then d + 1 else if a = [7] then d - 1 else d)
 
 /-- THE REWRITE of a part of a text, and the rest.  `m`, the mode:
 0 `R`: a result place, behind `%q`; `let`s may be written.  4: the arms `| p => R ..` of a `match` there
@@ -121,14 +123,14 @@ def tr (cx : Cx) : Nat → Nat → UInt64 → W → W → W → Option (W × W)
     (tr cx f 0 z O [] r.tail).bind fun (w, r1) => if r1.head? = some 18 then (tr cx f 4 z [] [] r1).map fun (w', r2) => (p ++ [19] ++ w ++ w', r2) else some (p ++ [19] ++ w, r1)
   | f + 1, 8, _, q, _, ts =>
     if ts.head? = some 6 ∧ C.isPrefixOf ts.tail then (tr cx f 2 7 [] [] (ts.drop 7)).bind fun (w, r) =>
-      if r.head? = some 7 then some ([LET] ++ V ++ [9] ++ w ++ [13, LET] ++ q ++ [9, PUT] ++ q ++ V ++ [13], r.tail) else none
-    else (simple ts).map fun (e, r) => ([LET] ++ q ++ [9, PUT] ++ q ++ e ++ [13], r)
+      if r.head? = some 7 then some ([LET] ++ V ++ [9] ++ w ++ [13, LET] ++ q ++ [9, PTE] ++ q ++ V ++ [13], r.tail) else none
+    else (simple ts).map fun (e, r) => ([LET] ++ q ++ [9, PTE] ++ q ++ e ++ [13], r)
   | f + 1, 5, z, q, _, ts =>
     (tr cx f 8 z q [] ts).bind fun (w, r) => if r.head? = some 31 then some (w, r.tail) else if r.head? = some 15 then (tr cx f 5 z q [] r.tail).map fun (w', r1) => (w ++ w', r1) else none
   | f + 1, m, z, q, p, ts =>
     if m = 1 ∨ m = 7 then (splitTok ts).bind fun (a, r) =>
       if a = [30] then if r.head? = some 31 then some (q, r.tail) else               -- `[]`, `[e, .., e]`
-        (elems (r.length + 1) r).map fun (w, r1) => ([6, PUT] ++ puts (r.length + 1) r 0 ++ q ++ w, r1)
+        (elems (r.length + 1) r).map fun (w, r1) => ([6, PTE] ++ puts (r.length + 1) r 0 ++ q ++ w, r1)
       else if a = [6] then
         if T.isPrefixOf r then (PrjSpec.close (r.length + 1) r 0).map fun r1 => ([6] ++ CAI ++ sl (r.drop 6) (r1.length + 1) ++ q ++ [7], r1)
         else (tr cx f 1 7 q [] r).bind fun (w, r1) => if r1.head? = some 7 then some ([6] ++ w ++ [7], r1.tail) else none
@@ -306,13 +308,18 @@ def elms (ts : W) : Option W := if has 0 (ts.length + 1) ts = false then some ts
 
 /-- `.toUInt64` -/
 def TOU64 : W := [1, 46, 1, 116, 1, 111, 1, 85, 1, 73, 1, 110, 1, 116, 1, 54, 1, 52, 0]
-/-- `y.toUInt8` is `( %c y )`, `y.toUInt64` is `( %d y )`; the marks as words of their own, so that the types stage reads them as prims with one argument.
+def TOU32 : W := [1, 46, 1, 116, 1, 111, 1, 85, 1, 73, 1, 110, 1, 116, 1, 51, 1, 50, 0]
+/-- `%6`, `%3`: the user's `( e ).toUInt64`, `( e ).toUInt32` (`PrjSpec`) -/
+def M64 : W := [14, 1, 37, 1, 54, 0]
+def M32 : W := [14, 1, 37, 1, 51, 0]
+/-- `y.toUInt8` is `( %c y )`, `y.toUInt64` is `( %6 y )`, from a byte or a `UInt32`, `y.toUInt32` is `( %3 y )`; `%d`, only from a byte, is the one of `elm`; the marks as words of their own, so that the types stage reads them as prims with one argument.
 One of nano's own words in front (`rd.toUInt8`) stays: the types stage knows no such value and refuses it -/
 def dot8 : Nat → W → W
   | 0, _ => []
   | f + 1, ts => match splitTok ts with
     | none => []
     | some (a, r) => (if a.head? = some 14 ∧ TOU8.isSuffixOf a ∧ 18 < a.length ∧ RES.contains (a.take (a.length - 17) ++ [0]) = false then [6, 130] ++ a.take (a.length - 17) ++ [0, 7]
-      else if a.head? = some 14 ∧ TOU64.isSuffixOf a ∧ 20 < a.length ∧ RES.contains (a.take (a.length - 19) ++ [0]) = false then [6, 131] ++ a.take (a.length - 19) ++ [0, 7]
-      else if a = B then [129] else if a = C then [130] else if a = D then [131] else a) ++ dot8 f r
+      else if a.head? = some 14 ∧ TOU64.isSuffixOf a ∧ 20 < a.length ∧ RES.contains (a.take (a.length - 19) ++ [0]) = false then [6, 133] ++ a.take (a.length - 19) ++ [0, 7]
+      else if a.head? = some 14 ∧ TOU32.isSuffixOf a ∧ 20 < a.length ∧ RES.contains (a.take (a.length - 19) ++ [0]) = false then [6, 132] ++ a.take (a.length - 19) ++ [0, 7]
+      else if a = B then [129] else if a = C then [130] else if a = D then [131] else if a = M64 then [133] else if a = M32 then [132] else a) ++ dot8 f r
 end BldSpec

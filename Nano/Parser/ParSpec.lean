@@ -31,8 +31,8 @@ inductive Tok | k (t : Nat) | num (v : Nat) | id (n : List Nat)
 
 def okTag (t : Nat) : Bool :=
   (t = 1 || t = 2 || t = 3 || t = 4 || (6 ≤ t && t ≤ 13) || (15 ≤ t && t ≤ 20) || t = 22 || t = 23 || t = 24 || t = 25 || (26 ≤ t && t ≤ 47) || t = 60)
-/-- the parser also takes 21, a `def` whose first list is written `Bytes` (`BytSpec`), and the conversions 129, 130, 131 (`mark`); no word of a source text gives them -/
-def okTagM (t : Nat) : Bool := okTag t || t == 21 || (129 ≤ t && t ≤ 131)
+/-- the parser also takes 21, a `def` whose first list is written `Bytes` (`BytSpec`), the conversions 129 .. 134 (`mark`) and `UInt32`, 135; no word of a source text gives them -/
+def okTagM (t : Nat) : Bool := okTag t || t == 21 || (129 ≤ t && t ≤ 135)
 
 def idn : List Nat → Option (List Nat × List Nat)
   | 0 :: r => some ([], r)
@@ -57,9 +57,9 @@ def tokens (ts : List UInt64) : Option (List Tok) := detok (ts.length + 1) (ts.m
 
 /-! ## shapes, types, resolved nodes -/
 /-- leaves: `uw` UInt64, `bf` Buf, `ls` List UInt8 (as a value), `nt` Nat (fuel only: numerals and `len'`), `b8` UInt8 (the word that holds it, below 256); `big`: no type that
-a text can write, but a plain number from 256 on, which is no `UInt8`
-(`OpSpec` relies on it: 2^64 - 1 beside a `UInt8` must be refused, or `UInt64.add b b` for a `UInt8` `b` is accepted; test: type_place.py) -/
-inductive Sh | uw | bf | ls | nt | b8 | big | p (a b : Sh) deriving DecidableEq, Repr
+a text can write, but a plain number from 256 on, which is no `UInt8`; `w32` UInt32, below 2^32; `huge`: a number from 2^32 on; `any`: only asked for, any of these
+(`OpSpec` relies on both: 2^64 - 1 beside a `UInt8` or `UInt32` must be refused, or `UInt64.add b b` for a `UInt8` `b` is accepted; test: type_place.py) -/
+inductive Sh | uw | bf | ls | nt | b8 | big | w32 | huge | any | p (a b : Sh) deriving DecidableEq, Repr
 def Sh.width : Sh → Nat | .p a b => a.width + b.width | _ => 1
 
 /-- binding / parameter kinds -/
@@ -80,22 +80,28 @@ def Ty.join : Ty → Ty → Option Ty
   | .s .big, .s .uw | .s .uw, .s .big => some (.s .uw)
   | .s .big, .s .nt | .s .nt, .s .big => some (.s .nt)
   | .lit, .s .big | .s .big, .lit => some (.s .big)
+  | .lit, .s .w32 | .s .w32, .lit | .s .big, .s .w32 | .s .w32, .s .big => some (.s .w32)
+  | .s .huge, .s .uw | .s .uw, .s .huge => some (.s .uw)
+  | .s .huge, .s .nt | .s .nt, .s .huge => some (.s .nt)
+  | .lit, .s .huge | .s .huge, .lit | .s .big, .s .huge | .s .huge, .s .big => some (.s .huge)
+  | .lit, .s .any | .s .any, .lit | .s .uw, .s .any | .s .any, .s .uw | .s .b8, .s .any | .s .any, .s .b8 | .s .big, .s .any | .s .any, .s .big
+  | .s .w32, .s .any | .s .any, .s .w32 | .s .huge, .s .any | .s .any, .s .huge => some (.s .any)
   | a, b => if a = b then some a else none
 /-- a plain number -/
-def numTy (v : Nat) : Ty := if v < 256 then .lit else .s .big
+def numTy (v : Nat) : Ty := if v < 256 then .lit else if v < 2 ^ 32 then .s .big else .s .huge
 /-- a UInt64 operand -/
-def isU : Ty → Bool | .s .uw => true | .lit => true | .s .big => true | _ => false
+def isU : Ty → Bool | .s .uw => true | .lit => true | .s .big => true | .s .huge => true | _ => false
 /-- an operand of a comparison: a UInt64 or a Nat -/
-def isNum : Ty → Bool | .s .nt => true | .s .b8 => true | t => isU t
+def isNum : Ty → Bool | .s .nt => true | .s .b8 => true | .s .w32 => true | t => isU t
 /-- the shape of a tuple field of this type (a plain number: only where the tuple's type is known, `NumSpec`) -/
 def tyShape : Ty → Option Sh
-  | .s .big => some .uw
+  | .s .big | .s .huge => some .uw
   | .s s => some s
   | .lit => some .uw
   | _ => none
 
 /-- the shape a `let` gives its variable: a plain number is a Nat, for good (Lean decides at the `let`) -/
-def tyLet : Ty → Option Sh | .lit => some .nt | .s .big => some .nt | t => tyShape t
+def tyLet : Ty → Option Sh | .lit => some .nt | .s .big | .s .huge => some .nt | t => tyShape t
 
 inductive Nd
   | const (v : UInt64) | loc (slot w : Nat) | bin (op : Nat) (a b : Nd) | ite (cmp : Nat) (a b t e : Nd)
@@ -132,6 +138,10 @@ structure Cx where
 def byteOp (op : Nat) (a b : Nd) : Nd :=
   let r := Nd.bin op a (if op = 6 ∨ op = 7 then .bin 4 b (.const 7) else b)
   if op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 6 then .bin 4 r (.const 255) else r
+/-- the same for `UInt32`: mod 32, 32 bits -/
+def wordOp (op : Nat) (a b : Nd) : Nd :=
+  let r := Nd.bin op a (if op = 6 ∨ op = 7 then .bin 4 b (.const 31) else b)
+  if op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 6 then .bin 4 r (.const 4294967295) else r
 /-- an operator between two Nats, by the operator's code; `none`: Lean's has no form here (shifts and bits).  `+ - *` are the prims 11 12 13 (10 frees a list,
 `Own`): `+` and `*` stop when the result is 2^64 or more, `-` gives 0 below 0.  `/` and `%` are the ones of UInt64.  The pair with one field, which no source
 text gives, says that the operands are Nats: `ExprSpec` writes Lean's operator on Nat -/
@@ -143,13 +153,15 @@ def natNd (op : Nat) (a b : Nd) : Option Nd :=
 def binTy (op : Nat) (a : Nd) (ta : Ty) (b : Nd) (tb : Ty) : Option (Nd × Ty) :=
   if isU ta ∧ isU tb then some (.bin op a b, .s .uw)
   else if ta.join tb = some (.s .b8) then some (byteOp op a b, .s .b8)
+  else if ta.join tb = some (.s .w32) then some (wordOp op a b, .s .w32)
   else if isNum tb ∧ ta.join tb = some (.s .nt) then (natNd op a b).map fun e => (e, .s .nt) else none
 /-- the conversions, words that no text can write: 129 (`%b w`), a word known to be below 256, 130 `(w).toUInt8`, 131 `(b).toUInt64`.  The tuple of one hides the type
 outside from what is in it, as Lean does (`NumSpec.ty`); three deep, or around an operator, it is no `bltNd` -/
 def hide (a : Nd) : Nd := .pair [.pair [.pair [a]]]
 def mark (c : Nat) (a : Nd) (t : Ty) : Option (Nd × Ty) :=
-  if c = 129 ∧ t = .s .uw then some (hide a, .s .b8) else if c = 130 ∧ t = .s .uw then some (.pair [.bin 4 a (.const 255)], .s .b8)
-  else if c = 131 ∧ t = .s .b8 then some (hide a, .s .uw) else none
+  if c = 129 ∧ t = .s .uw then some (hide a, .s .b8) else if c = 130 ∧ (t = .s .uw ∨ t = .s .w32) then some (.pair [.bin 4 a (.const 255)], .s .b8)
+  else if (c = 131 ∧ t = .s .b8) ∨ (c = 133 ∧ (t = .s .b8 ∨ t = .s .w32)) then some (hide a, .s .uw)
+  else if c = 132 ∧ t = .s .uw then some (.pair [.bin 4 a (.const 4294967295)], .s .w32) else if c = 132 ∧ t = .s .b8 then some (hide a, .s .w32) else none
 
 abbrev Res := Option (Nd × Ty × List Tok × Nat)
 
@@ -174,6 +186,9 @@ def bltNd (pid : Nat) (as : List Nd) : Nd :=
 def tyMatch : Ps → Ty → Bool
   | .sh .uw, .s .big => true
   | .sh .nt, .s .big => true
+  | .sh .uw, .s .huge | .sh .nt, .s .huge | .fuel, .s .huge => true
+  | .sh .w32, .s .big | .sh .w32, .lit | .sh .huge, .lit | .sh .huge, .s .big => true
+  | .sh .any, .lit | .sh .any, .s .uw | .sh .any, .s .b8 | .sh .any, .s .big | .sh .any, .s .w32 | .sh .any, .s .huge => true
   | .fuel, .s .big => true
   | .inp, .inp => true
   | .sh s, .s t => s == t
@@ -275,7 +290,8 @@ def pLoop : Nat → Cx → Nat → Nd → Ty → List Tok → Nat → Res
 def pApp : Nat → Cx → Bool → List Tok → Nat → Res
   | 0, _, _, _, _ => none
   | f + 1, cx, tl, .k t :: r, nx =>
-    if 128 < t ∧ t < 132 then (pAtom f cx false r nx).bind fun (a, ta, r1, nx1) => (mark t a ta).map fun (n, t') => (n, t', r1, nx1) else
+    if 128 < t ∧ t < 134 then (pAtom f cx false r nx).bind fun (a, ta, r1, nx1) => (mark t a ta).map fun (n, t') => (n, t', r1, nx1) else
+    if t = 134 then (pArgs f cx [.sh .ls, .sh .any] r nx).bind fun (as, r1, nx1) => if (as.map (·.2)).getLast? = some (.s .b8) then none else some (.prim 4 (as.map (·.1)), .s .ls, r1, nx1) else
     match primSig t with
     | some (pid, ps, rs) =>
       match pArgs f cx ps r nx with
@@ -385,6 +401,7 @@ def pTyAtom : Nat → List Tok → Option (TyR × List Tok)
   | _ + 1, .k 3 :: r => some (.sh .uw, r)
   | _ + 1, .k 36 :: r => some (.sh .bf, r)
   | _ + 1, .k 38 :: r => some (.sh .b8, r)
+  | _ + 1, .k 135 :: r => some (.sh .w32, r)
   | _ + 1, .k 35 :: r => some (.sh .nt, r)
   | _ + 1, .k 37 :: .k 38 :: r => some (.lst, r)
   | f + 1, .k 6 :: r => (pTy f r).bind fun (t, r1) => match r1 with | .k 7 :: r2 => some (t, r2) | _ => none
@@ -486,7 +503,7 @@ def mkEnv (start : Nat) : List Ps → List (List Nat) → Option (List (List Nat
   | p :: ps, n :: ns => (mkEnv (start + p.width) ps ns).map fun e => (n, start, p) :: e
   | _, _ => none
 
-def tyOk (res : Sh) (t : Ty) : Bool := match t with | .s .big => res == .uw || res == .nt || res == .big | .s s => s == res | .lit => res == .uw || res == .nt || res == .b8 || res == .big | _ => false
+def tyOk (res : Sh) (t : Ty) : Bool := tyMatch (.sh res) t
 
 /-- the two tokens that start a def pass the check of the first token -/
 theorem defTok_ok (u : Bool) : (((if u then 21 else 1 : Nat) != 1) && !u) = false := by cases u <;> rfl

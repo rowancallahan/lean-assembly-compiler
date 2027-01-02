@@ -873,7 +873,7 @@ type of a typed group; `t117`: a clause of names; `t131`: no `match` or `let`
 in a value of the equations; `t118` emits `( a : T )`, `t119` `: R :=`, `t121` the header of equations
 on one or two parameters (`t129`: an identifier from its packed bytes). -/
 
-def t112 (k : UInt64) : UInt64 := if k < 64 then ((k - k + 515396272344) >>> k) &&& 1 else 0
+def t112 (k : UInt64) : UInt64 := if k < 64 then ((k - k + 515396272344) >>> k) &&& 1 else if k == 135 then 1 else 0
 
 def t113 : Nat → Buf → UInt64 → UInt64
   | 0, t, p => p
@@ -1635,7 +1635,8 @@ def t169 : Nat → Buf → UInt64 → Buf → Buf
           let x := if bget t (e + 1) == 14 then t0 t (e + 1) else 0;
           let p := t167 t j;
           if x == 0 then bnew else if t284 7 t (e + 2) 15890615721357172 == 1 then t169 n t j (t26 (t280 99 (t26 o 6)) 6)
-          else if t284 8 t (e + 2) 3762322555740188532 == 1 then t169 n t j (t26 (t280 100 (t26 o 6)) 6)
+          else if t284 8 t (e + 2) 3762322555740188532 == 1 then t169 n t j (t26 (t280 54 (t26 o 6)) 6)
+          else if t284 8 t (e + 2) 3617362942734200692 == 1 then t169 n t j (t26 (t280 51 (t26 o 6)) 6)
           else if p == 0 then bnew else t169 n t j (t26 (t168 t p (e + 1) (t26 o 6)) 6)
         else t169 n t j (t26 o 6)
       else if q == 105 then
@@ -2028,7 +2029,7 @@ def t431 : Nat → Buf → UInt64 → UInt64 → Buf → Buf
     let j := t147 t i;
     let k := bget t i;
     if j == 0 then o else if k == 31 then o
-    else t431 n t j (if k == 6 then d + 1 else if k == 7 then (if d == 0 then 0 else d - 1) else d) (if (if d == 0 then k else 0) == 15 then t26 (t26 o 6) 42 else o)
+    else t431 n t j (if k == 6 then d + 1 else if k == 7 then (if d == 0 then 0 else d - 1) else d) (if (if d == 0 then k else 0) == 15 then t26 (t26 o 6) 134 else o)
 -- `BldSpec.atom`, `argS`, `fnW` of the token [i, j)
 def t410 (t : Buf) (i j : UInt64) : UInt64 :=
   let k := bget t i;
@@ -2083,9 +2084,9 @@ def t415 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → U
     else if m == 8 then
       if (if k == 6 then t400 t j else 0) == 99 then
         let (r, o1) := t415 n t s 2 7 0 0 (j + 6) (t26 (t280 118 (t26 o 2)) 9);
-        if bget t r == 7 then (r + 1, t26 (t280 118 (t408 t q (t26 (t409 t q (t26 o1 13)) 42))) 13) else (0, o1)
+        if bget t r == 7 then (r + 1, t26 (t280 118 (t408 t q (t26 (t409 t q (t26 o1 13)) 134))) 13) else (0, o1)
       else
-        let (r, o1) := t407 t i (t408 t q (t26 (t409 t q o) 42));
+        let (r, o1) := t407 t i (t408 t q (t26 (t409 t q o) 134));
         (r, t26 o1 13)
     else if m == 5 then
       let (r, o1) := t415 n t s 8 z q 0 i o;
@@ -2094,7 +2095,7 @@ def t415 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → U
       if j == 0 then (0, o)
       else if k == 30 then
         if bget t j == 31 then (j + 1, t408 t q o)
-        else t429 16777216 t j (t408 t q (t431 16777216 t j 0 (t26 (t26 o 6) 42)))
+        else t429 16777216 t j (t408 t q (t431 16777216 t j 0 (t26 (t26 o 6) 134)))
       else if k == 6 then
         if t400 t j == 114 then
           let c := t164 16777216 t j 0;
@@ -2396,9 +2397,10 @@ def t448 : Nat → Buf → UInt64 → Buf → Buf
     let k := t400 t i;
     if j == 0 then o
     else if k - 98 < 3 then t448 n t j (t26 o (k + 31))
+    else if (if k == 54 then k1 else if k == 51 then 1 else 0) == 1 then t448 n t j (t26 o (if k == 54 then 133 else 132))
     else
       let a := t447 t i j 17;
       let b := t447 t i j 19;
-      let c := if (if a == 0 then 0 else t284 7 t a 15890615721357172) == 1 then k1 + 16 else if (if b == 0 then 0 else t284 8 t b 3762322555740188532) == 1 then k1 + 18 else 0;
-      t448 n t j (if c == 0 then t6 16777216 t i j o else t26 (t26 (t6 16777216 t i (j - c) (t26 (t26 o 6) (if c == 17 then 130 else 131))) 0) 7)
+      let c := if (if a == 0 then 0 else t284 7 t a 15890615721357172) == 1 then k1 + 16 else if b == 0 then k1 - 1 else if t284 8 t b 3762322555740188532 == 1 then k1 + 18 else if t284 8 t b 3617362942734200692 == 1 then k1 + 19 else 0;
+      t448 n t j (if c == 0 then t6 16777216 t i j o else t26 (t26 (t6 16777216 t i (j - (if c == 17 then 17 else 19)) (t26 (t26 o 6) (if c == 17 then 130 else if c == 19 then 133 else 132))) 0) 7)
 end C
