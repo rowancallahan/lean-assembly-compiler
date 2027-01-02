@@ -266,7 +266,7 @@ CHANGE ONLY WITH THE OWNER'S APPROVAL: what the headline theorems and their comp
         ConLeche.ConstantInfo.defnInfo cv (Bridge.Real.NanoDen.encL [0]) k ∈ ConLeche.constantsOf pre.toList →
           ConLeche.ConstantInfo.defnInfo cv (Bridge.Real.NanoDen.encL [1]) k ∈ ConLeche.constantsOf pre.toList → ¬Joint.PreludeOk V pre
 
-## JointCloseDM.nano_outcome_dm 639465318
+## JointCloseDM.nano_outcome_dm 2711622589
 ∀ (V : Type w) [inst : ConLeche.SetTheory V] (src : List UInt8) (o : List (String × ExprSpec.X × ExprSpec.X)) (pre : Array ConLeche.Declaration),
   ExprSpec.emitXs src = Except.ok o ∧ Joint.PreludeOk V pre →
     (∃ (model : ConLeche.Name → List Nat → V), ConLeche.IsModel V model (Joint.Consts pre o)) ∧
@@ -276,15 +276,19 @@ CHANGE ONLY WITH THE OWNER'S APPROVAL: what the headline theorems and their comp
               Proven.Top.Alloc.LoaderMaps Proven.Top.ArmDMExecutable Proven.Top.ArmDMWritable startState call compiled.code →
           (call.workLength < Proven.Top.Alloc.memoryNeeded compiled input ∧
               ∃ (finishState : Proven.Top.armDM.State), NanoMain.StopsWith Proven.Top.armDM Proven.Top.Alloc.oomFlag startState call finishState) ∨
-            ∃ (out : List UInt8),
-              (∀ (model : ConLeche.Name → List Nat → V), ConLeche.IsModel V model (Joint.Consts pre o) → Joint.MainIs model input out) ∧
-                out.length ≤ call.workLength / 8 ∧
-                  ((call.outputLength < out.length ∧
-                      ∃ (finishState : Proven.Top.armDM.State), NanoMain.StopsWith Proven.Top.armDM NanoMain.roomStatus startState call finishState) ∨
-                    out.length ≤ call.outputLength ∧
-                      ∃ (finishState : Proven.Top.armDM.State), NanoMain.EndsWith Proven.Top.armDM startState call out finishState)
+            (ExprSpec.UsesNat src = Bool.true ∧
+                ¬ExprSpec.NoBig src input ∧
+                  ∃ (finishState : Proven.Top.armDM.State), NanoMain.StopsWith Proven.Top.armDM NanoMain.bigStatus startState call finishState) ∨
+              ∃ (out : List UInt8),
+                (∀ (model : ConLeche.Name → List Nat → V), ConLeche.IsModel V model (Joint.Consts pre o) → Joint.MainIs model input out) ∧
+                  out.length ≤ call.workLength / 8 ∧
+                    ((call.outputLength < out.length ∧
+                        ∃ (finishState : Proven.Top.armDM.State),
+                          NanoMain.StopsWith Proven.Top.armDM NanoMain.roomStatus startState call finishState) ∨
+                      out.length ≤ call.outputLength ∧
+                        ∃ (finishState : Proven.Top.armDM.State), NanoMain.EndsWith Proven.Top.armDM startState call out finishState)
 
-## JointCloseDM.nano_outcome_full_dm 198110777
+## JointCloseDM.nano_outcome_full_dm 2036667602
 ∀ (V : Type w) [inst : ConLeche.SetTheory V] (src : List UInt8) (o : List (String × ExprSpec.X × ExprSpec.X)) (pre : Array ConLeche.Declaration),
   ExprSpec.emitXs src = Except.ok o ∧ Joint.PreludeOk V pre →
     (∃ (model : ConLeche.Name → List Nat → V), ConLeche.IsModel V model (Joint.Consts pre o)) ∧
@@ -299,7 +303,19 @@ CHANGE ONLY WITH THE OWNER'S APPROVAL: what the headline theorems and their comp
               (∃ (out : List UInt8),
                   (∀ (model : ConLeche.Name → List Nat → V), ConLeche.IsModel V model (Joint.Consts pre o) → Joint.MainIs model input out) ∧
                     call.outputLength < out.length ∧ NanoMain.StopsWith Proven.Top.armDM NanoMain.roomStatus startState call finishState) ∨
-                NanoMain.StopsWith Proven.Top.armDM Proven.Top.Alloc.oomFlag startState call finishState
+                ExprSpec.UsesNat src = Bool.true ∧
+                    ¬ExprSpec.NoBig src input ∧ NanoMain.StopsWith Proven.Top.armDM NanoMain.bigStatus startState call finishState ∨
+                  NanoMain.StopsWith Proven.Top.armDM Proven.Top.Alloc.oomFlag startState call finishState
+
+## JointCloseDM.nano_stop_big_dm 2895764777
+∀ (src : List UInt8) (compiled : Proven.Top.Alloc.CompiledA) (input : List UInt8) (startState : Proven.Top.armDM.State) (call : Proven.Top.Call),
+  NanoMain.compileNano { text := src } = Option.some compiled ∧
+      ¬ExprSpec.NoBig src input ∧
+        Proven.Top.StartCorrect Proven.Top.armDM startState call compiled.code input ∧
+          Proven.Top.Alloc.LoaderMaps Proven.Top.ArmDMExecutable Proven.Top.ArmDMWritable startState call compiled.code ∧
+            Proven.Top.Alloc.memoryNeeded compiled input ≤ call.workLength →
+    ExprSpec.UsesNat src = Bool.true ∧
+      ∃ (finishState : Proven.Top.armDM.State), NanoMain.StopsWith Proven.Top.armDM NanoMain.bigStatus startState call finishState
 
 ## JointCloseDM.nano_stop_memory_dm 3155892244
 ∀ (src : List UInt8) (compiled : Proven.Top.Alloc.CompiledA) (input : List UInt8) (startState : Proven.Top.armDM.State) (call : Proven.Top.Call),
@@ -309,36 +325,38 @@ CHANGE ONLY WITH THE OWNER'S APPROVAL: what the headline theorems and their comp
           call.workLength < Proven.Top.Alloc.memoryNeeded compiled input →
     ∃ (finishState : Proven.Top.armDM.State), NanoMain.StopsWith Proven.Top.armDM Proven.Top.Alloc.oomFlag startState call finishState
 
-## JointCloseDM.nano_theorem_compiled_dm 3926226594
+## JointCloseDM.nano_theorem_compiled_dm 4286148382
 ∀ (V : Type w) [inst : ConLeche.SetTheory V] (src : List UInt8) (compiled : Proven.Top.Alloc.CompiledA) (pre : Array ConLeche.Declaration),
   NanoMain.compileNano { text := src } = Option.some compiled ∧ Joint.PreludeOk V pre →
     ∃ (o : List (String × ExprSpec.X × ExprSpec.X)),
       ExprSpec.emitXs src = Except.ok o ∧
         (∃ (model : ConLeche.Name → List Nat → V), ConLeche.IsModel V model (Joint.Consts pre o)) ∧
           ∀ (input : List UInt8) (startState : Proven.Top.armDM.State) (call : Proven.Top.Call),
-            Proven.Top.StartCorrect Proven.Top.armDM startState call compiled.code input ∧
-                Proven.Top.Alloc.LoaderMaps Proven.Top.ArmDMExecutable Proven.Top.ArmDMWritable startState call compiled.code ∧
-                  Proven.Top.Alloc.memoryNeeded compiled input ≤ call.workLength →
+            (ExprSpec.UsesNat src = Bool.true → ExprSpec.NoBig src input) ∧
+                Proven.Top.StartCorrect Proven.Top.armDM startState call compiled.code input ∧
+                  Proven.Top.Alloc.LoaderMaps Proven.Top.ArmDMExecutable Proven.Top.ArmDMWritable startState call compiled.code ∧
+                    Proven.Top.Alloc.memoryNeeded compiled input ≤ call.workLength →
               ∃ (out : List UInt8),
                 (∀ (model : ConLeche.Name → List Nat → V), ConLeche.IsModel V model (Joint.Consts pre o) → Joint.MainIs model input out) ∧
                   (out.length ≤ call.outputLength →
                     ∃ (finishState : Proven.Top.armDM.State), ExprSpec.Finishes Proven.Top.armDM startState call out finishState)
 
-## JointCloseDM.nano_theorem_dm 4139802594
+## JointCloseDM.nano_theorem_dm 3313483546
 ∀ (V : Type w) [inst : ConLeche.SetTheory V] (src : List UInt8) (o : List (String × ExprSpec.X × ExprSpec.X)) (pre : Array ConLeche.Declaration),
   ExprSpec.emitXs src = Except.ok o ∧ Joint.PreludeOk V pre →
     (∃ (model : ConLeche.Name → List Nat → V), ConLeche.IsModel V model (Joint.Consts pre o)) ∧
       ∀ (compiled : Proven.Top.Alloc.CompiledA) (input : List UInt8) (startState : Proven.Top.armDM.State) (call : Proven.Top.Call),
         NanoMain.compileNano { text := src } = Option.some compiled ∧
-            Proven.Top.StartCorrect Proven.Top.armDM startState call compiled.code input ∧
-              Proven.Top.Alloc.LoaderMaps Proven.Top.ArmDMExecutable Proven.Top.ArmDMWritable startState call compiled.code ∧
-                Proven.Top.Alloc.memoryNeeded compiled input ≤ call.workLength →
+            (ExprSpec.UsesNat src = Bool.true → ExprSpec.NoBig src input) ∧
+              Proven.Top.StartCorrect Proven.Top.armDM startState call compiled.code input ∧
+                Proven.Top.Alloc.LoaderMaps Proven.Top.ArmDMExecutable Proven.Top.ArmDMWritable startState call compiled.code ∧
+                  Proven.Top.Alloc.memoryNeeded compiled input ≤ call.workLength →
           ∃ (out : List UInt8),
             (∀ (model : ConLeche.Name → List Nat → V), ConLeche.IsModel V model (Joint.Consts pre o) → Joint.MainIs model input out) ∧
               (out.length ≤ call.outputLength →
                 ∃ (finishState : Proven.Top.armDM.State), ExprSpec.Finishes Proven.Top.armDM startState call out finishState)
 
-## JointCloseRV.nano_outcome_full_rv 815882230
+## JointCloseRV.nano_outcome_full_rv 300761131
 ∀ (V : Type w) [inst : ConLeche.SetTheory V] (src : List UInt8) (o : List (String × ExprSpec.X × ExprSpec.X)) (pre : Array ConLeche.Declaration),
   ExprSpec.emitXs src = Except.ok o ∧ Joint.PreludeOk V pre →
     (∃ (model : ConLeche.Name → List Nat → V), ConLeche.IsModel V model (Joint.Consts pre o)) ∧
@@ -351,9 +369,11 @@ CHANGE ONLY WITH THE OWNER'S APPROVAL: what the headline theorems and their comp
               (∃ (out : List UInt8),
                   (∀ (model : ConLeche.Name → List Nat → V), ConLeche.IsModel V model (Joint.Consts pre o) → Joint.MainIs model input out) ∧
                     call.outputLength < out.length ∧ NanoMain.StopsWith Proven.Top.riscv NanoMain.roomStatus startState call finishState) ∨
-                NanoMain.StopsWith Proven.Top.riscv Proven.Top.Alloc.oomFlag startState call finishState
+                ExprSpec.UsesNat src = Bool.true ∧
+                    ¬ExprSpec.NoBig src input ∧ NanoMain.StopsWith Proven.Top.riscv NanoMain.bigStatus startState call finishState ∨
+                  NanoMain.StopsWith Proven.Top.riscv Proven.Top.Alloc.oomFlag startState call finishState
 
-## JointCloseRV.nano_outcome_rv 1718940339
+## JointCloseRV.nano_outcome_rv 3259780963
 ∀ (V : Type w) [inst : ConLeche.SetTheory V] (src : List UInt8) (o : List (String × ExprSpec.X × ExprSpec.X)) (pre : Array ConLeche.Declaration),
   ExprSpec.emitXs src = Except.ok o ∧ Joint.PreludeOk V pre →
     (∃ (model : ConLeche.Name → List Nat → V), ConLeche.IsModel V model (Joint.Consts pre o)) ∧
@@ -361,13 +381,26 @@ CHANGE ONLY WITH THE OWNER'S APPROVAL: what the headline theorems and their comp
         NanoMain.compileC { text := src } = Option.some compiled ∧ Proven.Top.StartCorrect Proven.Top.riscv startState call compiled.code input →
           (call.workLength < Proven.Top.Alloc.memoryNeeded compiled input ∧
               ∃ (finishState : Proven.Top.riscv.State), NanoMain.StopsWith Proven.Top.riscv Proven.Top.Alloc.oomFlag startState call finishState) ∨
-            ∃ (out : List UInt8),
-              (∀ (model : ConLeche.Name → List Nat → V), ConLeche.IsModel V model (Joint.Consts pre o) → Joint.MainIs model input out) ∧
-                out.length ≤ call.workLength / 8 ∧
-                  ((call.outputLength < out.length ∧
-                      ∃ (finishState : Proven.Top.riscv.State), NanoMain.StopsWith Proven.Top.riscv NanoMain.roomStatus startState call finishState) ∨
-                    out.length ≤ call.outputLength ∧
-                      ∃ (finishState : Proven.Top.riscv.State), NanoMain.EndsWith Proven.Top.riscv startState call out finishState)
+            (ExprSpec.UsesNat src = Bool.true ∧
+                ¬ExprSpec.NoBig src input ∧
+                  ∃ (finishState : Proven.Top.riscv.State), NanoMain.StopsWith Proven.Top.riscv NanoMain.bigStatus startState call finishState) ∨
+              ∃ (out : List UInt8),
+                (∀ (model : ConLeche.Name → List Nat → V), ConLeche.IsModel V model (Joint.Consts pre o) → Joint.MainIs model input out) ∧
+                  out.length ≤ call.workLength / 8 ∧
+                    ((call.outputLength < out.length ∧
+                        ∃ (finishState : Proven.Top.riscv.State),
+                          NanoMain.StopsWith Proven.Top.riscv NanoMain.roomStatus startState call finishState) ∨
+                      out.length ≤ call.outputLength ∧
+                        ∃ (finishState : Proven.Top.riscv.State), NanoMain.EndsWith Proven.Top.riscv startState call out finishState)
+
+## JointCloseRV.nano_stop_big_rv 196061089
+∀ (src : List UInt8) (compiled : Proven.Top.Alloc.CompiledA) (input : List UInt8) (startState : Proven.Top.riscv.State) (call : Proven.Top.Call),
+  NanoMain.compileC { text := src } = Option.some compiled ∧
+      ¬ExprSpec.NoBig src input ∧
+        Proven.Top.StartCorrect Proven.Top.riscv startState call compiled.code input ∧
+          Proven.Top.Alloc.memoryNeeded compiled input ≤ call.workLength →
+    ExprSpec.UsesNat src = Bool.true ∧
+      ∃ (finishState : Proven.Top.riscv.State), NanoMain.StopsWith Proven.Top.riscv NanoMain.bigStatus startState call finishState
 
 ## JointCloseRV.nano_stop_memory_rv 3733743591
 ∀ (src : List UInt8) (compiled : Proven.Top.Alloc.CompiledA) (input : List UInt8) (startState : Proven.Top.riscv.State) (call : Proven.Top.Call),
@@ -375,34 +408,36 @@ CHANGE ONLY WITH THE OWNER'S APPROVAL: what the headline theorems and their comp
       Proven.Top.StartCorrect Proven.Top.riscv startState call compiled.code input ∧ call.workLength < Proven.Top.Alloc.memoryNeeded compiled input →
     ∃ (finishState : Proven.Top.riscv.State), NanoMain.StopsWith Proven.Top.riscv Proven.Top.Alloc.oomFlag startState call finishState
 
-## JointCloseRV.nano_theorem_compiled_rv 3345375933
+## JointCloseRV.nano_theorem_compiled_rv 438593922
 ∀ (V : Type w) [inst : ConLeche.SetTheory V] (src : List UInt8) (compiled : Proven.Top.Alloc.CompiledA) (pre : Array ConLeche.Declaration),
   NanoMain.compileC { text := src } = Option.some compiled ∧ Joint.PreludeOk V pre →
     ∃ (o : List (String × ExprSpec.X × ExprSpec.X)),
       ExprSpec.emitXs src = Except.ok o ∧
         (∃ (model : ConLeche.Name → List Nat → V), ConLeche.IsModel V model (Joint.Consts pre o)) ∧
           ∀ (input : List UInt8) (startState : Proven.Top.riscv.State) (call : Proven.Top.Call),
-            Proven.Top.StartCorrect Proven.Top.riscv startState call compiled.code input ∧
-                Proven.Top.Alloc.memoryNeeded compiled input ≤ call.workLength →
+            (ExprSpec.UsesNat src = Bool.true → ExprSpec.NoBig src input) ∧
+                Proven.Top.StartCorrect Proven.Top.riscv startState call compiled.code input ∧
+                  Proven.Top.Alloc.memoryNeeded compiled input ≤ call.workLength →
               ∃ (out : List UInt8),
                 (∀ (model : ConLeche.Name → List Nat → V), ConLeche.IsModel V model (Joint.Consts pre o) → Joint.MainIs model input out) ∧
                   (out.length ≤ call.outputLength →
                     ∃ (finishState : Proven.Top.riscv.State), ExprSpec.Finishes Proven.Top.riscv startState call out finishState)
 
-## JointCloseRV.nano_theorem_rv 852395945
+## JointCloseRV.nano_theorem_rv 628041992
 ∀ (V : Type w) [inst : ConLeche.SetTheory V] (src : List UInt8) (o : List (String × ExprSpec.X × ExprSpec.X)) (pre : Array ConLeche.Declaration),
   ExprSpec.emitXs src = Except.ok o ∧ Joint.PreludeOk V pre →
     (∃ (model : ConLeche.Name → List Nat → V), ConLeche.IsModel V model (Joint.Consts pre o)) ∧
       ∀ (compiled : Proven.Top.Alloc.CompiledA) (input : List UInt8) (startState : Proven.Top.riscv.State) (call : Proven.Top.Call),
         NanoMain.compileC { text := src } = Option.some compiled ∧
-            Proven.Top.StartCorrect Proven.Top.riscv startState call compiled.code input ∧
-              Proven.Top.Alloc.memoryNeeded compiled input ≤ call.workLength →
+            (ExprSpec.UsesNat src = Bool.true → ExprSpec.NoBig src input) ∧
+              Proven.Top.StartCorrect Proven.Top.riscv startState call compiled.code input ∧
+                Proven.Top.Alloc.memoryNeeded compiled input ≤ call.workLength →
           ∃ (out : List UInt8),
             (∀ (model : ConLeche.Name → List Nat → V), ConLeche.IsModel V model (Joint.Consts pre o) → Joint.MainIs model input out) ∧
               (out.length ≤ call.outputLength →
                 ∃ (finishState : Proven.Top.riscv.State), ExprSpec.Finishes Proven.Top.riscv startState call out finishState)
 
-## JointCloseX86.nano_outcome_full_x86 586970944
+## JointCloseX86.nano_outcome_full_x86 3581159653
 ∀ (V : Type w) [inst : ConLeche.SetTheory V] (src : List UInt8) (o : List (String × ExprSpec.X × ExprSpec.X)) (pre : Array ConLeche.Declaration),
   ExprSpec.emitXs src = Except.ok o ∧ Joint.PreludeOk V pre →
     (∃ (model : ConLeche.Name → List Nat → V), ConLeche.IsModel V model (Joint.Consts pre o)) ∧
@@ -417,9 +452,11 @@ CHANGE ONLY WITH THE OWNER'S APPROVAL: what the headline theorems and their comp
               (∃ (out : List UInt8),
                   (∀ (model : ConLeche.Name → List Nat → V), ConLeche.IsModel V model (Joint.Consts pre o) → Joint.MainIs model input out) ∧
                     call.outputLength < out.length ∧ NanoMain.StopsWith Proven.Top.x86K NanoMain.roomStatus startState call finishState) ∨
-                NanoMain.StopsWith Proven.Top.x86K Proven.Top.Alloc.oomFlag startState call finishState
+                ExprSpec.UsesNat src = Bool.true ∧
+                    ¬ExprSpec.NoBig src input ∧ NanoMain.StopsWith Proven.Top.x86K NanoMain.bigStatus startState call finishState ∨
+                  NanoMain.StopsWith Proven.Top.x86K Proven.Top.Alloc.oomFlag startState call finishState
 
-## JointCloseX86.nano_outcome_x86 3688845201
+## JointCloseX86.nano_outcome_x86 3324014653
 ∀ (V : Type w) [inst : ConLeche.SetTheory V] (src : List UInt8) (o : List (String × ExprSpec.X × ExprSpec.X)) (pre : Array ConLeche.Declaration),
   ExprSpec.emitXs src = Except.ok o ∧ Joint.PreludeOk V pre →
     (∃ (model : ConLeche.Name → List Nat → V), ConLeche.IsModel V model (Joint.Consts pre o)) ∧
@@ -429,13 +466,26 @@ CHANGE ONLY WITH THE OWNER'S APPROVAL: what the headline theorems and their comp
               Proven.Top.Alloc.LoaderMaps Proven.Top.X86Executable Proven.Top.X86Writable startState call compiled.code →
           (call.workLength < Proven.Top.Alloc.memoryNeeded compiled input ∧
               ∃ (finishState : Proven.Top.x86K.State), NanoMain.StopsWith Proven.Top.x86K Proven.Top.Alloc.oomFlag startState call finishState) ∨
-            ∃ (out : List UInt8),
-              (∀ (model : ConLeche.Name → List Nat → V), ConLeche.IsModel V model (Joint.Consts pre o) → Joint.MainIs model input out) ∧
-                out.length ≤ call.workLength / 8 ∧
-                  ((call.outputLength < out.length ∧
-                      ∃ (finishState : Proven.Top.x86K.State), NanoMain.StopsWith Proven.Top.x86K NanoMain.roomStatus startState call finishState) ∨
-                    out.length ≤ call.outputLength ∧
-                      ∃ (finishState : Proven.Top.x86K.State), NanoMain.EndsWith Proven.Top.x86K startState call out finishState)
+            (ExprSpec.UsesNat src = Bool.true ∧
+                ¬ExprSpec.NoBig src input ∧
+                  ∃ (finishState : Proven.Top.x86K.State), NanoMain.StopsWith Proven.Top.x86K NanoMain.bigStatus startState call finishState) ∨
+              ∃ (out : List UInt8),
+                (∀ (model : ConLeche.Name → List Nat → V), ConLeche.IsModel V model (Joint.Consts pre o) → Joint.MainIs model input out) ∧
+                  out.length ≤ call.workLength / 8 ∧
+                    ((call.outputLength < out.length ∧
+                        ∃ (finishState : Proven.Top.x86K.State), NanoMain.StopsWith Proven.Top.x86K NanoMain.roomStatus startState call finishState) ∨
+                      out.length ≤ call.outputLength ∧
+                        ∃ (finishState : Proven.Top.x86K.State), NanoMain.EndsWith Proven.Top.x86K startState call out finishState)
+
+## JointCloseX86.nano_stop_big_x86 3690285871
+∀ (src : List UInt8) (compiled : Proven.Top.Alloc.CompiledA) (input : List UInt8) (startState : Proven.Top.x86K.State) (call : Proven.Top.Call),
+  X86K.compileNanoX86 { text := src } = Option.some compiled ∧
+      ¬ExprSpec.NoBig src input ∧
+        Proven.Top.StartCorrect Proven.Top.x86K startState call compiled.code input ∧
+          Proven.Top.Alloc.LoaderMaps Proven.Top.X86Executable Proven.Top.X86Writable startState call compiled.code ∧
+            Proven.Top.Alloc.memoryNeeded compiled input ≤ call.workLength →
+    ExprSpec.UsesNat src = Bool.true ∧
+      ∃ (finishState : Proven.Top.x86K.State), NanoMain.StopsWith Proven.Top.x86K NanoMain.bigStatus startState call finishState
 
 ## JointCloseX86.nano_stop_memory_x86 3292969926
 ∀ (src : List UInt8) (compiled : Proven.Top.Alloc.CompiledA) (input : List UInt8) (startState : Proven.Top.x86K.State) (call : Proven.Top.Call),
@@ -445,30 +495,32 @@ CHANGE ONLY WITH THE OWNER'S APPROVAL: what the headline theorems and their comp
           call.workLength < Proven.Top.Alloc.memoryNeeded compiled input →
     ∃ (finishState : Proven.Top.x86K.State), NanoMain.StopsWith Proven.Top.x86K Proven.Top.Alloc.oomFlag startState call finishState
 
-## JointCloseX86.nano_theorem_compiled_x86 1013410319
+## JointCloseX86.nano_theorem_compiled_x86 449822001
 ∀ (V : Type w) [inst : ConLeche.SetTheory V] (src : List UInt8) (compiled : Proven.Top.Alloc.CompiledA) (pre : Array ConLeche.Declaration),
   X86K.compileNanoX86 { text := src } = Option.some compiled ∧ Joint.PreludeOk V pre →
     ∃ (o : List (String × ExprSpec.X × ExprSpec.X)),
       ExprSpec.emitXs src = Except.ok o ∧
         (∃ (model : ConLeche.Name → List Nat → V), ConLeche.IsModel V model (Joint.Consts pre o)) ∧
           ∀ (input : List UInt8) (startState : Proven.Top.x86K.State) (call : Proven.Top.Call),
-            Proven.Top.StartCorrect Proven.Top.x86K startState call compiled.code input ∧
-                Proven.Top.Alloc.LoaderMaps Proven.Top.X86Executable Proven.Top.X86Writable startState call compiled.code ∧
-                  Proven.Top.Alloc.memoryNeeded compiled input ≤ call.workLength →
+            (ExprSpec.UsesNat src = Bool.true → ExprSpec.NoBig src input) ∧
+                Proven.Top.StartCorrect Proven.Top.x86K startState call compiled.code input ∧
+                  Proven.Top.Alloc.LoaderMaps Proven.Top.X86Executable Proven.Top.X86Writable startState call compiled.code ∧
+                    Proven.Top.Alloc.memoryNeeded compiled input ≤ call.workLength →
               ∃ (out : List UInt8),
                 (∀ (model : ConLeche.Name → List Nat → V), ConLeche.IsModel V model (Joint.Consts pre o) → Joint.MainIs model input out) ∧
                   (out.length ≤ call.outputLength →
                     ∃ (finishState : Proven.Top.x86K.State), ExprSpec.Finishes Proven.Top.x86K startState call out finishState)
 
-## JointCloseX86.nano_theorem_x86 3169099199
+## JointCloseX86.nano_theorem_x86 2499822283
 ∀ (V : Type w) [inst : ConLeche.SetTheory V] (src : List UInt8) (o : List (String × ExprSpec.X × ExprSpec.X)) (pre : Array ConLeche.Declaration),
   ExprSpec.emitXs src = Except.ok o ∧ Joint.PreludeOk V pre →
     (∃ (model : ConLeche.Name → List Nat → V), ConLeche.IsModel V model (Joint.Consts pre o)) ∧
       ∀ (compiled : Proven.Top.Alloc.CompiledA) (input : List UInt8) (startState : Proven.Top.x86K.State) (call : Proven.Top.Call),
         X86K.compileNanoX86 { text := src } = Option.some compiled ∧
-            Proven.Top.StartCorrect Proven.Top.x86K startState call compiled.code input ∧
-              Proven.Top.Alloc.LoaderMaps Proven.Top.X86Executable Proven.Top.X86Writable startState call compiled.code ∧
-                Proven.Top.Alloc.memoryNeeded compiled input ≤ call.workLength →
+            (ExprSpec.UsesNat src = Bool.true → ExprSpec.NoBig src input) ∧
+              Proven.Top.StartCorrect Proven.Top.x86K startState call compiled.code input ∧
+                Proven.Top.Alloc.LoaderMaps Proven.Top.X86Executable Proven.Top.X86Writable startState call compiled.code ∧
+                  Proven.Top.Alloc.memoryNeeded compiled input ≤ call.workLength →
           ∃ (out : List UInt8),
             (∀ (model : ConLeche.Name → List Nat → V), ConLeche.IsModel V model (Joint.Consts pre o) → Joint.MainIs model input out) ∧
               (out.length ≤ call.outputLength →
