@@ -780,7 +780,7 @@ def v223 (h : Buf) (p b : UInt64) : Buf :=
   if p == 15 then (if w == 16384 then bset h 0 0 else v5 h 9 4 0 3 0 b) else
   let k := if b == 1 then v224 p w else 0;
   if k == 0 then bset h 0 0 else
-  let s := if p == 13 then 16386 else if p < 12 then 16384 else 1;
+  let s := if p == 13 then k0 + 16386 else if p < 12 then 16384 else 1;
   let h := if k == 1 then v5 (v5 h 6 1 0 1 0 1) 6 1 0 1 0 1 else v221 h (if k == 2 then 255 else 4294967295) 1;
   v5 h 6 1 0 s 0 1
 def v123 (h : Buf) (a b : UInt64) : Buf :=

@@ -154,7 +154,7 @@ def go : Nat → List UInt64 → Bool → Bool → Option (List UInt64)
       else if a = [55] ∨ a = [108] then (go f r true false).map ([14, 1, 46] ++ ·)
       else if (a = [3] ∨ a = [7]) ∧ r.head? = some 55 then (go f r.tail false false).map (a ++ [55] ++ ·)
       else if r.head? = some 55 ∧ (a.head? = some 5 ∨ a = [31] ∨ a = [101] ∨ a = [103] ∨ 111 ≤ a.headD 0) then none
-      else if 116 ≤ a.headD 0 then none
+      else if 116 ≤ a.headD 0 ∧ a ≠ [135] then none
       else if 111 ≤ a.headD 0 ∧ a.headD 0 ≤ 113 then (go f r false false).map (bool (a.headD 0) ++ ·)
       else if a = [100] then
         (go f r false (isWith (r.length + 1) r)).map ([6, if isWith (r.length + 1) r then 104 else 100] ++ ·)

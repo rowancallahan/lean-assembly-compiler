@@ -1455,7 +1455,7 @@ def t161 : Nat → Buf → UInt64 → UInt64 → Buf → Buf
         else if (if bget t e == 55 then (if k == 3 then k1 else if k == 7 then 1 else 0) else 0) == 1 then t161 n t (e + 1) 0 (t26 (t26 o k) 55)
         else if (if bget t e == 55 then (if k == 5 then k1 else if k == 31 then 1 else if k == 101 then 1
           else if k == 103 then 1 else if 110 < k then 1 else 0) else 0) == 1 then bnew
-        else if 115 < k then bnew
+        else if (if 115 < k then (if k == 135 then k0 else 1) else 0) == 1 then bnew
         else if (if 110 < k then (if k < 114 then k1 else 0) else 0) == 1 then t161 n t e 0 (if k == 113 then t330 o else t331 k o)
         else if k == 100 then
           let w := t160 16777216 t e;

@@ -45,7 +45,7 @@ def s3 (x : List UInt8) (p e : UInt64) : UInt64 :=
   else if d == 3 then (if a == 6710628 then 1 else if a == 7628140 then 2 else if a == 7627086 then 35 else if a == 6714690 then 36 else if a == 7234924 then 41 else if a == 7632240 then 42 else if a == 7239014 then 72 else if a == 6581861 then 97 else if a == 7423298 then 118 else 14)
   else if d == 4 then (if a == 1852139636 then 33 else if a == 1702063205 then 34 else if a == 1953720652 then 37 else if a == 661546348 then 39 else if a == 2003136098 then 43 else if a == 1952802658 then 45 else if a == 1952805730 then 46 else if a == 1702257000 then 2 else if a == 1852141679 then 0 else if a == 1702195828 then 111 else if a == 1819242306 then 113 else if a == 1919968594 then 119 else if a == 1937012080 then 122 else 14)
   else if d == 5 then (if a == 242471553365 then 38 else if a == 495623371074 then 4 else if a == 435845428066 then 44 else if a == 448613675106 then 47 else if a == 435710945399 then 106 else if a == 435728179558 then 112 else 14)
-  else if d == 6 then (if a == 57408486263125 then 3 else if a == 113723913172051 then 89 else 14)
+  else if d == 6 then (if a == 57408486263125 then 3 else if a == 55196578105685 then 135 else if a == 113723913172051 then 89 else 14)
   else if d == 7 then (if a == 31084746153092467 then 98 else if a == 28556934595048048 then 93 else 14)
   else if d == 8 then (if a == 7453010390640911716 then 116 else 14)
   else if d == 9 then (if a == 8247626263119950963 then (if s82 x (p + 8) e == 101 then 105 else 14) else if a == 8532478939550215785 then (if s82 x (p + 8) e == 101 then 107 else 14) else if a == 7161128523421016430 then (if s82 x (p + 8) e == 101 then 92 else 14) else if a == 7310583966391103049 then (if s82 x (p + 8) e == 100 then 120 else 14) else 14)
@@ -1924,7 +1924,7 @@ type of a typed group; `t117`: a clause of names; `t131`: no `match` or `let`
 in a value of the equations; `t118` emits `( a : T )`, `t119` `: R :=`, `t121` the header of equations
 on one or two parameters (`t129`: an identifier from its packed bytes). -/
 
-def t112 (k : UInt64) : UInt64 := if k < 64 then ((k - k + 515396272344) >>> k) &&& 1 else 0
+def t112 (k : UInt64) : UInt64 := if k < 64 then ((k - k + 515396272344) >>> k) &&& 1 else if k == 135 then 1 else 0
 
 def t113 : Nat → Buf → UInt64 → UInt64
   | 0, t, p => p
@@ -2506,7 +2506,7 @@ def t161 : Nat → Buf → UInt64 → UInt64 → Buf → Buf
         else if (if bget t e == 55 then (if k == 3 then k1 else if k == 7 then 1 else 0) else 0) == 1 then t161 n t (e + 1) 0 (t26 (t26 o k) 55)
         else if (if bget t e == 55 then (if k == 5 then k1 else if k == 31 then 1 else if k == 101 then 1
           else if k == 103 then 1 else if 110 < k then 1 else 0) else 0) == 1 then bnew
-        else if 115 < k then bnew
+        else if (if 115 < k then (if k == 135 then k0 else 1) else 0) == 1 then bnew
         else if (if 110 < k then (if k < 114 then k1 else 0) else 0) == 1 then t161 n t e 0 (if k == 113 then t330 o else t331 k o)
         else if k == 100 then
           let w := t160 16777216 t e;
@@ -2686,7 +2686,8 @@ def t169 : Nat → Buf → UInt64 → Buf → Buf
           let x := if bget t (e + 1) == 14 then t0 t (e + 1) else 0;
           let p := t167 t j;
           if x == 0 then bnew else if t284 7 t (e + 2) 15890615721357172 == 1 then t169 n t j (t26 (t280 99 (t26 o 6)) 6)
-          else if t284 8 t (e + 2) 3762322555740188532 == 1 then t169 n t j (t26 (t280 100 (t26 o 6)) 6)
+          else if t284 8 t (e + 2) 3762322555740188532 == 1 then t169 n t j (t26 (t280 54 (t26 o 6)) 6)
+          else if t284 8 t (e + 2) 3617362942734200692 == 1 then t169 n t j (t26 (t280 51 (t26 o 6)) 6)
           else if p == 0 then bnew else t169 n t j (t26 (t168 t p (e + 1) (t26 o 6)) 6)
         else t169 n t j (t26 o 6)
       else if q == 105 then
@@ -3079,7 +3080,7 @@ def t431 : Nat → Buf → UInt64 → UInt64 → Buf → Buf
     let j := t147 t i;
     let k := bget t i;
     if j == 0 then o else if k == 31 then o
-    else t431 n t j (if k == 6 then d + 1 else if k == 7 then (if d == 0 then 0 else d - 1) else d) (if (if d == 0 then k else 0) == 15 then t26 (t26 o 6) 42 else o)
+    else t431 n t j (if k == 6 then d + 1 else if k == 7 then (if d == 0 then 0 else d - 1) else d) (if (if d == 0 then k else 0) == 15 then t26 (t26 o 6) 134 else o)
 -- `BldSpec.atom`, `argS`, `fnW` of the token [i, j)
 def t410 (t : Buf) (i j : UInt64) : UInt64 :=
   let k := bget t i;
@@ -3134,9 +3135,9 @@ def t415 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → U
     else if m == 8 then
       if (if k == 6 then t400 t j else 0) == 99 then
         let (r, o1) := t415 n t s 2 7 0 0 (j + 6) (t26 (t280 118 (t26 o 2)) 9);
-        if bget t r == 7 then (r + 1, t26 (t280 118 (t408 t q (t26 (t409 t q (t26 o1 13)) 42))) 13) else (0, o1)
+        if bget t r == 7 then (r + 1, t26 (t280 118 (t408 t q (t26 (t409 t q (t26 o1 13)) 134))) 13) else (0, o1)
       else
-        let (r, o1) := t407 t i (t408 t q (t26 (t409 t q o) 42));
+        let (r, o1) := t407 t i (t408 t q (t26 (t409 t q o) 134));
         (r, t26 o1 13)
     else if m == 5 then
       let (r, o1) := t415 n t s 8 z q 0 i o;
@@ -3145,7 +3146,7 @@ def t415 : Nat → Buf → Buf → UInt64 → UInt64 → UInt64 → UInt64 → U
       if j == 0 then (0, o)
       else if k == 30 then
         if bget t j == 31 then (j + 1, t408 t q o)
-        else t429 16777216 t j (t408 t q (t431 16777216 t j 0 (t26 (t26 o 6) 42)))
+        else t429 16777216 t j (t408 t q (t431 16777216 t j 0 (t26 (t26 o 6) 134)))
       else if k == 6 then
         if t400 t j == 114 then
           let c := t164 16777216 t j 0;
@@ -3447,11 +3448,12 @@ def t448 : Nat → Buf → UInt64 → Buf → Buf
     let k := t400 t i;
     if j == 0 then o
     else if k - 98 < 3 then t448 n t j (t26 o (k + 31))
+    else if (if k == 54 then k1 else if k == 51 then 1 else 0) == 1 then t448 n t j (t26 o (if k == 54 then 133 else 132))
     else
       let a := t447 t i j 17;
       let b := t447 t i j 19;
-      let c := if (if a == 0 then 0 else t284 7 t a 15890615721357172) == 1 then k1 + 16 else if (if b == 0 then 0 else t284 8 t b 3762322555740188532) == 1 then k1 + 18 else 0;
-      t448 n t j (if c == 0 then t6 16777216 t i j o else t26 (t26 (t6 16777216 t i (j - c) (t26 (t26 o 6) (if c == 17 then 130 else 131))) 0) 7)
+      let c := if (if a == 0 then 0 else t284 7 t a 15890615721357172) == 1 then k1 + 16 else if b == 0 then k1 - 1 else if t284 8 t b 3762322555740188532 == 1 then k1 + 18 else if t284 8 t b 3617362942734200692 == 1 then k1 + 19 else 0;
+      t448 n t j (if c == 0 then t6 16777216 t i j o else t26 (t26 (t6 16777216 t i (j - (if c == 17 then 17 else 19)) (t26 (t26 o 6) (if c == 17 then 130 else if c == 19 then 133 else 132))) 0) 7)
 
 -- ===== Sml =====
 -- `SmlSpec.amp`, the tokens from i to e: `@&` only behind `:` and `→` (k = 1)
@@ -3736,7 +3738,7 @@ def t528 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 → UInt64 → U
         else if a == 37 then (if (if j < e then bget t j else 0) == 38 then t528 n t e (j + 1) (t26 (t26 w 37) 38) h k c 1 else t26 w 0)
         else if t538 t e i == 1 then
           if (if (if j < e then bget t j else 0) == 37 then 1 else t538 t e j) == 1 then t26 w 0 else t528 n t e j (t6 16777216 t i j w) h k c 0
-        else if (if a == 14 then k1 else if a == 3 then k1 else if a == 4 then k1 else if a == 35 then k1 else if a == 36 then k1 else if a == 38 then k1 else if a == 96 then k1 else if a == 113 then 1 else 0) == 1 then
+        else if (if a == 14 then k1 else if a == 3 then k1 else if a == 4 then k1 else if a == 35 then k1 else if a == 36 then k1 else if a == 38 then k1 else if a == 135 then k1 else if a == 113 then 1 else 0) == 1 then
           t528 n t e j (t6 16777216 t i j w) h k c 1
         else t26 w 0
       else if a == 16 then t528 n t e (i + 1) (t26 (t26 (t26 w 2) k) c) h z (z + 3) 0
@@ -4078,15 +4080,15 @@ def t80 : Nat → Buf → UInt64 → UInt64 → Buf
 def t92 (t : Buf) : Buf := t80 16777216 (t54 (t58 (t50 t))) 0 0
 
 /-! the ascription stage (`AscSpec.dsA`; proof: AscSound.lean): `t133` finds whether a `let x : UInt64 :=` or `(8 : UInt64)` occurs
-(`c` = 64, `@`), or one with `Nat` (`c` = 38, `&`) or `UInt8` (`c` = 56, `@8`; `t393`; none: the tokens pass unchanged, no allocation); `t135` copies the tokens after the defs
-of `@`, `&` and `@8` (`t136`), without the type, with `@ (` after the `:=` and `)` before the `;` of an ascribed let, `@` (`t134`) before an ascribed number.  `s` is the stack of open lets
+(`c` = 64, `@`), or one with `Nat` (`c` = 38, `&`) `UInt8` (`c` = 56, `@8`) or `UInt32` (`c` = 50, `@32`; `t393`; none: the tokens pass unchanged, no allocation); `t135` copies the tokens after the defs
+of `@`, `&`, `@8` and `@32` (`t136`), without the type, with `@ (` after the `:=` and `)` before the `;` of an ascribed let, `@` (`t134`) before an ascribed number.  `s` is the stack of open lets
 as bits above a leading 1 (lowest bit: the innermost let, 1 = ascribed); more than 61 open lets are rejected. -/
 
--- after a token at e that starts with x: `: UInt64` and z: 64; `: Nat` and z: 38; `: UInt8` and z: 56; else 0 (`ascHead`)
+-- after a token at e that starts with x: `: UInt64` and z: 64; `: Nat` and z: 38; `: UInt8` and z: 56; `: UInt32` and z: 50; else 0 (`ascHead`)
 def t132 (t : Buf) (e x z : UInt64) : UInt64 :=
   let j := t0 t e;
   if bget t e == x then if j == 0 then 0 else if bget t j == 8 then if bget t (j + 2) == z then
-    if bget t (j + 1) == 3 then 64 else if bget t (j + 1) == 38 then 56 else if bget t (j + 1) == 35 then 38 else 0 else 0 else 0 else 0
+    if bget t (j + 1) == 3 then 64 else if bget t (j + 1) == 38 then 56 else if bget t (j + 1) == 135 then 50 else if bget t (j + 1) == 35 then 38 else 0 else 0 else 0 else 0
 
 -- the ascription after the token at i, which ends at e (`asc1`)
 def t393 (t : Buf) (i e : UInt64) : UInt64 := if bget t i == 2 then t132 t e 14 9 else if bget t i == 6 then t132 t e 5 7 else 0
@@ -4100,7 +4102,7 @@ def t133 : Nat → Buf → UInt64 → UInt64 → UInt64
     else 1
 
 -- the identity's name for c
-def t134 (o : Buf) (c : UInt64) : Buf := t26 (t26 (t26 (if c == 56 then t26 (t26 (t26 o 14) 1) 64 else t26 o 14) 1) c) 0
+def t134 (o : Buf) (c : UInt64) : Buf := t26 (t26 (t26 (if c == 56 then t26 (t26 (t26 o 14) 1) 64 else if c == 50 then t26 (t26 (t26 (t26 (t26 o 14) 1) 64) 1) 51 else t26 o 14) 1) c) 0
 
 def t135 : Nat → Buf → UInt64 → UInt64 → Buf → Buf
   | 0, t, i, s, o => bnew
@@ -4131,11 +4133,12 @@ def t137 (t : Buf) : Buf :=
   let a := t133 16777216 t 0 64;
   let b := t133 16777216 t 0 38;
   let d := t133 16777216 t 0 56;
-  if a * b * d == 0 then bnew
-  else if a * b * d == 1 then t
+  let w := t133 16777216 t 0 50;
+  if a * b * d * w == 0 then bnew
+  else if a * b * d * w == 1 then t
   else
     let g := t390 16777216 t t366 0 0;
-    let o := t135 16777216 t (if g == 1 then k1 + 49 else 0) 1 (t136 (t136 (t136 (if g == 1 then t366 else bnew) a 64 3) b 38 35) d 56 38);
+    let o := t135 16777216 t (if g == 1 then k1 + 49 else 0) 1 (t136 (t136 (t136 (t136 (if g == 1 then t366 else bnew) a 64 3) b 38 35) d 56 38) w 50 135);
     if bsize o < 16777216 then o else bnew
 
 /-! the propositional spellings (`PropSpec.props`; proof: PropSound.lean), written in place: `d` the paren depth, `m` the family of connectives seen in
@@ -4456,7 +4459,7 @@ def t231 : Nat → Buf → UInt64 → UInt64 → UInt64
     if q == 7 then (if d == 0 then i else t231 n t (i + 1) (d - 1))
     else if q == 6 then t231 n t (i + 1) (d + 1)
     else if q == 3 then t231 n t (i + 1) d else if q == 16 then t231 n t (i + 1) d
-    else if q == 4 then t231 n t (i + 1) d else if q < 35 then i else if q < 39 then t231 n t (i + 1) d else i
+    else if q == 4 then t231 n t (i + 1) d else if q < 35 then i else if q < 39 then t231 n t (i + 1) d else if q == 135 then t231 n t (i + 1) d else i
 -- the row of `Option` of the type c (0: `UInt64`), from h on, or 0
 def t377 : Nat → Buf → UInt64 → UInt64 → UInt64
   | 0, u, h, c => 0
@@ -4646,7 +4649,7 @@ def t220 (t u : Buf) (r i j w ia m : UInt64) (o : Buf) : Buf × Buf :=
 -- the number of arguments of the primitive q, 9: it is none
 def t221 (q : UInt64) : UInt64 :=
   if q == 43 then 0 else if q == 39 then 1 else if q == 41 then 1 else if q == 44 then 1 else if q == 46 then 3
-  else if q < 40 then 9 else if q < 48 then 2 else if q - 129 < 3 then 1 else 9
+  else if q < 40 then 9 else if q < 48 then 2 else if q - 129 < 5 then 1 else if q == 134 then 2 else 9
 
 -- a binary operator
 def t225 (q : UInt64) : UInt64 :=
@@ -5196,20 +5199,22 @@ def v87 (h : Buf) (p : UInt64) : Buf :=
   ||| ((bget h (d11 + (p + 5))) <<< 32) ||| ((bget h (d11 + (p + 6))) <<< 40) ||| ((bget h (d11 + (p + 7))) <<< 48) ||| ((bget h (d11 + (p + 8))) <<< 56);
   bset h 31 z9
 
--- shapes above all pairs: 16384 a byte, 16385 a number from 256 on
+-- shapes above all pairs: 16384 a byte, 16385 a number from 256 on, 16386 a `UInt32`, 16387 a number from 2^32 on, 16388 (only asked for) any one of these or a `UInt64`
 def v219 (n t : UInt64) : UInt64 :=
   if n == 0 then (if t == 1 then 2 else if t == 4 then 5 else if 16383 < t then t + 1 else 0)
-  else if n == 16385 then (if t == 1 then 2 else if t == 4 then 5 else 0) else 0
-def v91 (p : UInt64) : UInt64 := if p == 5 then 0 else if p == 8 then 3 else if p == 2 then 2 else if p == 4 then 2 else if p == 7 then 2 else if p == 9 then 2 else 1
+  else if n == 16385 then (if t == 1 then 2 else if t == 4 then 5 else if 16385 < t then t + 1 else 0)
+  else if n == 16387 then (if t == 1 then 2 else if t == 4 then 5 else if t == 16388 then 16389 else 0)
+  else if t == 16388 then (if n == 1 then 16389 else if 16383 < n then 16389 else 0) else 0
+def v91 (p : UInt64) : UInt64 := if p == 5 then 0 else if p == 8 then 3 else if p == 2 then 2 else if p == 4 then 2 else if p == 7 then 2 else if p == 9 then 2 else if p == 15 then 2 else 1
 def v92 (p : UInt64) : UInt64 := if p == 1 then 4 else if p == 4 then 3 else if p == 5 then 2 else if p == 8 then 2 else if p == 9 then 2 else 1
-def v90 (p j : UInt64) : UInt64 := if j == 0 then if p < 5 then 3 else if p < 10 then 2 else if p == 12 then 16384 else 1 else 1
+def v90 (p j : UInt64) : UInt64 := if j == 0 then if p < 5 then 3 else if p < 10 then 2 else if p == 15 then 3 else 16388 else if p == 15 then 16388 else 1
 def v0 (h : Buf) (p : UInt64) : Buf :=
   let t := bget h (d11 + p);
-  let z9 := if 38 < t then if t < 48 then t - 38 else if 128 < t then if t < 132 then t - 119 else 0 else 0 else 0;
+  let z9 := if 38 < t then if t < 48 then t - 38 else if 128 < t then if t < 135 then t - 119 else 0 else 0 else 0;
   bset h 31 z9
 def v94 (h : Buf) (p : UInt64) : Buf :=
   let t := bget h (d11 + p);
-  let z9 := if t == 3 then 1 else if t == 36 then 2 else if t == 37 then 3 else if t == 35 then 4 else if t == 38 then 16384 else k0;
+  let z9 := if t == 3 then 1 else if t == 36 then 2 else if t == 37 then 3 else if t == 35 then 4 else if t == 38 then 16384 else if t == 135 then 16386 else k0;
   bset h 31 z9
 def v95 (h : Buf) (p : UInt64) : UInt64 := 1
 def k40 : UInt64 := 15
@@ -5448,20 +5453,21 @@ def v400 (h : Buf) (a : UInt64) : Buf :=
     let h := v5 h 3 a 0 1 0 2;
     v5 h 6 1 0 4 0 1
 
--- `&&& k` around the last node, a byte
-def v221 (h : Buf) (k : UInt64) : Buf := v5 (v5 h 1 k 0 0 0 0) 3 4 0 16384 0 2
--- an operator on two bytes
-def v222 (h : Buf) (a : UInt64) : Buf :=
-  let h := if a - 6 < 2 then v221 h 7 else h;
-  let h := v5 h 3 a 0 16384 0 2;
-  if (if a - 1 < 3 then 1 else if a == 6 then 1 else k0) == 1 then v221 h 255 else h
+-- `&&& k` around the last node, of the shape s
+def v221 (h : Buf) (k s : UInt64) : Buf := v5 (v5 h 1 k 0 0 0 0) 3 4 0 s 0 2
+-- an operator on two bytes (s = 16384) or two `UInt32` (s = 16386)
+def v222 (h : Buf) (a s : UInt64) : Buf :=
+  let h := if a - 6 < 2 then v221 h (if s == 16384 then 7 else 31) s else h;
+  let h := v5 h 3 a 0 s 0 2;
+  if (if a - 1 < 3 then 1 else if a == 6 then 1 else k0) == 1 then v221 h (if s == 16384 then 255 else 4294967295) s else h
 def v103 (h : Buf) (a b : UInt64) : Buf :=
   let x := bget h ((d5 + 8 * (bget h (d3 + (bget h 8) - 2))) + 3);
   let y := bget h ((d5 + 8 * (bget h (d3 + (bget h 8) - 1))) + 3);
   let w := v216 x y;
   if w == 0 then bset h 0 0 else
   if w == 2 then v5 h 3 a 0 1 0 2 else
-  if w == 16385 then v222 h a else
+  if w == 16385 then v222 h a 16384 else
+  if w == 16387 then v222 h a 16386 else
   if w == 5 then v400 h a else
   if (if w == 1 then 1 else if 16385 < w then 1 else k0) == 1 then v5 h 3 a 0 1 0 2 else bset h 0 0
 def v104b (h : Buf) (a b : UInt64) : Buf :=
@@ -5485,7 +5491,7 @@ def v104b (h : Buf) (a b : UInt64) : Buf :=
         let v := z21;
         let z40 := ((bget h 3) + 9);
         let h := bset h (3) z40;
-        v5 h (1) (v) (0) (if v < 256 then 0 else 16385) (0) (0)
+        v5 h (1) (v) (0) (if v < 256 then 0 else if v < 4294967296 then 16385 else 16387) (0) (0)
       else
         if (bget h (d11 + (bget h 3) + 0)) == 6 then
           let z40 := ((bget h 3) + 1);
@@ -5587,8 +5593,8 @@ def v107 (h : Buf) (a b : UInt64) : Buf :=
     if (bget h ((d5 + 8 * (bget h (d3 + (bget h 8) - 1))) + 4)) == 0 then
       let z40 := (bget h ((d5 + 8 * (bget h (d3 + (bget h 8) - 2))) + 3));
       let z41 := (bget h ((d5 + 8 * (bget h (d3 + (bget h 8) - 1))) + 3));
-      let z40 := if z40 == 0 then 1 else if z40 == 16385 then 1 else z40;
-      let z41 := if z41 == 0 then 1 else if z41 == 16385 then 1 else z41;
+      let z40 := if z40 == 0 then 1 else if z40 == 16385 then 1 else if z40 == 16387 then 1 else z40;
+      let z41 := if z41 == 0 then 1 else if z41 == 16385 then 1 else if z41 == 16387 then 1 else z41;
       let h := v10 16777216 h z40 z41 0;
       let z40 := ((bget h 25));
       v5 h (6) (2) (0) z40 (0) (2)
@@ -5709,7 +5715,7 @@ def v116 (h : Buf) (a b : UInt64) : Buf :=
     let h := bset h (3) z40;
     let s := (bget h 11);
     let w := (bget h ((d5 + 8 * (bget h (d3 + (bget h 8) - 1))) + 3));
-    let w := if w == 0 then 4 else if w == 16385 then 4 else w;
+    let w := if w == 0 then 4 else if w == 16385 then 4 else if w == 16387 then 4 else w;
     let j := (bget h 4);
     let h := v1 h 12 (s) (j);
     let h := v1 h 1 (0) (b);
@@ -5864,12 +5870,20 @@ def v301 (h : Buf) (p b : UInt64) : Buf :=
     let h := v5 h 6 1 0 1 0 1;
     if p == 1 then v5 h 6 1 0 4 0 1 else h
 
--- a mark (10 `%b`, 11 `%c`, 12 `%d`) of the b operands: one, which must have the type exactly
+-- what the mark p gives for an operand of the shape w (0: refused): 1 the operand, 2 its lowest 8 bits, 3 its lowest 32 bits (`ParSpec.mark`)
+def v224 (p w : UInt64) : UInt64 :=
+  if w == 1 then (if p == 10 then 1 else if p == 11 then 2 else if p == 13 then 3 else 0)
+  else if w == 16384 then (if p == 10 then 0 else if p == 11 then 0 else 1)
+  else if w == 16386 then (if p == 11 then 2 else if p == 14 then 1 else 0) else 0
+-- a mark (10 `%b`, 11 `%c`, 12 `%d`, 13 `%3`, 14 `%6`) of the b operands: one, which must have the type exactly.  15: `put` of a list element, a `UInt64` or a `UInt32`
 def v223 (h : Buf) (p b : UInt64) : Buf :=
-  if (if b == 1 then bget h (d5 + 8 * bget h (d3 + (bget h 8) - 1) + 3) else 0) == (if p == 12 then 16384 else 1) then
-    let h := if p == 11 then v221 h 255 else v5 (v5 h 6 1 0 1 0 1) 6 1 0 1 0 1;
-    v5 h 6 1 0 (if p == 12 then 1 else 16384) 0 1
-  else bset h 0 0
+  let w := bget h (d5 + 8 * bget h (d3 + (bget h 8) - 1) + 3);
+  if p == 15 then (if w == 16384 then bset h 0 0 else v5 h 9 4 0 3 0 b) else
+  let k := if b == 1 then v224 p w else 0;
+  if k == 0 then bset h 0 0 else
+  let s := if p == 13 then k0 + 16386 else if p < 12 then 16384 else 1;
+  let h := if k == 1 then v5 (v5 h 6 1 0 1 0 1) 6 1 0 1 0 1 else v221 h (if k == 2 then 255 else 4294967295) 1;
+  v5 h 6 1 0 s 0 1
 def v123 (h : Buf) (a b : UInt64) : Buf :=
   if a < d2 then
     let z40 := ((bget h (d7 + 8 * (a) + 3)));
