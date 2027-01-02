@@ -26,6 +26,9 @@ theorem avoidC_inhS_close : ∀ s : Sh, avoidC closeName (inhS s) = true := by
   | uw => decide +kernel
   | b8 => decide +kernel
   | big => decide +kernel
+  | w32 => decide +kernel
+  | huge => decide +kernel
+  | any => decide +kernel
   | nt => decide +kernel
   | ls => decide +kernel
   | bf => decide +kernel

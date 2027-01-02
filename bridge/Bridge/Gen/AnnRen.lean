@@ -81,6 +81,9 @@ theorem annOk_ren_aux : ∀ (m : Nat) (x : X), sizeOf x < m → ∀ (k : Nat) (�
           | uw => rw [hv] at h; simp at h
           | b8 => rw [hv] at h; simp at h
           | big => rw [hv] at h; simp at h
+          | w32 => rw [hv] at h; simp at h
+          | huge => rw [hv] at h; simp at h
+          | any => rw [hv] at h; simp at h
           | nt => rw [hv] at h; simp at h
           | bf => rw [hv] at h; simp at h
           | ls => rw [hv] at h; simp at h

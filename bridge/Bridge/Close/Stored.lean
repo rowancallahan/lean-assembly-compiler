@@ -160,6 +160,9 @@ theorem base_or_it {s : Sh} {t : Thm} (ht : t ∈ iteThms s) :
   | p a b => exact .inr ⟨a, b, rfl⟩
   | b8 => left; apply List.contains_iff_mem.mpr; simp only [basePreEqs, List.mem_flatMap]; exact ⟨.uw, by simp, ht⟩
   | big => left; apply List.contains_iff_mem.mpr; simp only [basePreEqs, List.mem_flatMap]; exact ⟨.uw, by simp, ht⟩
+  | w32 => left; apply List.contains_iff_mem.mpr; simp only [basePreEqs, List.mem_flatMap]; exact ⟨.uw, by simp, ht⟩
+  | huge => left; apply List.contains_iff_mem.mpr; simp only [basePreEqs, List.mem_flatMap]; exact ⟨.uw, by simp, ht⟩
+  | any => left; apply List.contains_iff_mem.mpr; simp only [basePreEqs, List.mem_flatMap]; exact ⟨.uw, by simp, ht⟩
   | _ =>
     left; apply List.contains_iff_mem.mpr
     simp only [basePreEqs, List.mem_flatMap]
