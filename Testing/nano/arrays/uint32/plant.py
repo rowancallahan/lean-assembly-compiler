@@ -3,14 +3,16 @@
 import os,re,shutil,subprocess,sys
 from concurrent.futures import ThreadPoolExecutor
 H=os.path.dirname(os.path.abspath(__file__)); SRC,W=map(os.path.abspath,sys.argv[1:3]); NR=os.path.abspath(H+"/../../v2self/numrule"); A="Nano/Parser/ParSpec.lean"; B="Nano/Lexer/BldSpec.lean"; C="Nano/Lexer/PrjSpec.lean"
-WO="  let r := Nd.bin op a (if op = 6 ∨ op = 7 then .bin 4 b (.const 31) else b)\n  if op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 6 then .bin 4 r (.const 4294967295) else r"
+WO="byteOp 31 4294967295 op a b, .s .w32"
+WI="let r := Nd.bin op a (if op = 6 ∨ op = 7 then .bin 4 b (.const 31) else b); if op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 6 then .bin 4 r (.const 4294967295) else r"
+def W1(a,b): assert a in WI; return f"({WI.replace(a,b)}), .s .w32"
 P={
-"no cut after a sum":(A,WO,WO.replace("op = 1 ∨ ","")),"no cut after a difference":(A,WO,WO.replace("op = 2 ∨ ","")),"no cut after a product":(A,WO,WO.replace("op = 3 ∨ ","")),"no cut after <<<":(A,WO,WO.replace("∨ op = 6 then .bin 4 r","then .bin 4 r")),
-"cut to 31 bits":(A,WO,WO.replace("4294967295","2147483647")),"amount of >>> not mod 32":(A,WO,WO.replace("op = 6 ∨ op = 7","op = 6")),"amount mod 64":(A,WO,WO.replace("31","63")),
+"no cut after a sum":(A,WO,W1("op = 1 ∨ ","")),"no cut after a difference":(A,WO,W1("op = 2 ∨ ","")),"no cut after a product":(A,WO,W1("op = 3 ∨ ","")),"no cut after <<<":(A,WO,W1("∨ op = 6 then .bin 4 r","then .bin 4 r")),
+"cut to 31 bits":(A,WO,W1("4294967295","2147483647")),"amount of >>> not mod 32":(A,WO,W1("op = 6 ∨ op = 7","op = 6")),"amount mod 64":(A,WO,W1("31","63")),
 "toUInt32 without cut":(A,"c = 132 ∧ t = .s .uw then some (.pair [.bin 4 a (.const 4294967295)], .s .w32)","c = 132 ∧ t = .s .uw then some (hide a, .s .w32)"),"toUInt8 of UInt32 without cut":(A,"c = 130 ∧ (t = .s .uw ∨ t = .s .w32) then some (.pair [.bin 4 a (.const 255)], .s .b8)","c = 130 ∧ (t = .s .uw ∨ t = .s .w32) then some (if t = .s .w32 then hide a else .pair [.bin 4 a (.const 255)], .s .b8)"),
 "mix with UInt64":(A,"  | .s .huge, .s .uw | .s .uw, .s .huge => some (.s .uw)","  | .s .huge, .s .uw | .s .uw, .s .huge | .s .w32, .s .uw => some (.s .uw)"),
 "byte and UInt32 the same":(A,"  | .lit, .s .w32 | .s .w32, .lit |","  | .s .b8, .s .w32 | .s .w32, .s .b8 | .lit, .s .w32 | .s .w32, .lit |"),
-"element may be a UInt32":(A,"(c = 131 ∧ t = .s .b8)","(c = 131 ∧ (t = .s .b8 ∨ t = .s .w32))"),"put takes a UInt32":(A,"if t = 134 then ((","if t = 134 ∨ t = 42 then (("),
+"element may be a UInt32":(A,"(c = 131 ∧ t = .s .b8)","(c = 131 ∧ (t = .s .b8 ∨ t = .s .w32))"),"put takes a UInt32":(A,"if t = 134 then (pArgs","if t = 134 ∨ t = 42 then (pArgs"),
 "argument UInt32 for UInt64":(A,"  | .sh .w32, .s .big |","  | .sh .uw, .s .w32 | .sh .w32, .s .big |"),"2^32 is no large number":(A,"else if v < 2 ^ 32 then .s .big","else if v ≤ 2 ^ 32 then .s .big"),
 "toUInt32 of a UInt32":(A,"else if c = 132 ∧ t = .s .b8 then","else if c = 132 ∧ (t = .s .b8 ∨ t = .s .w32) then"),
 }
