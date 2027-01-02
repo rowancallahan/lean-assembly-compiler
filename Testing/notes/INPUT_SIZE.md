@@ -68,6 +68,17 @@ Tried with a runner without its own limit, RISC-V (M): a program that sums its i
 
 **Tests to add:** lengths around 2^20, 2^24 and 2^28 on three targets; an input that ends exactly at the end of the RAM; too little memory with a long input; a text of 2^20 and of 2^20 + 1 bytes; planted mistakes: a length cut to 32 bits, the compiler's check off by one.
 
-## Your decision
+## The decision
 
-The new line in `Spec/Top.lean`, and `2 ^ 20` written out in `CompileServes`. The names and words of the main theorems stay; what changes is what "a correct start" means: it allows more.
+2027-01-02: the coordinator showed the owner both changes word for word and passes on a yes: `Spec/Top.lean` (`maxInput` gone, `inputSmall : input.length < 2 ^ 64` with its comment), `Spec/Alloc.lean` (`2 ^ 20` twice), `Spec/FROZEN.sha256`.
+Exactly these lines, nothing else in `Spec/`. They go into a release after nat4, with a full gate.
+
+## Later: the sentence on how much memory is enough, beyond 1 MiB
+
+`CompileServes` (`Spec/Alloc.lean`) says for four named programs: up to 2^20 bytes of input the answer is right, and 64 KiB and 64 bytes for each input byte are enough. What a longer limit takes (read in the proofs, NOT tried):
+
+* **The formula has room.** Proved is 2631 + 40 bytes for each input byte (`copy_space`, `upper_space`), less than the 64 promised. It need not change.
+* **Below 2^24 bytes (2^23, 8 MiB): small.** The number stands in `Testing/membound` (Mean, Space, Serve), mostly as a hypothesis that is handed on; the only other limit met is `few : n < 2 ^ 24` in Push.lean. E: half a day with the builds.
+* **Up to 2^28 - 1 bytes: a day or two (E).** `few` has to become the capacity of a list. At 2^28 numbers a list ends (`NoCap`), so copy and upper cannot be served much beyond: no sentence of this form holds for every length.
+* **The end-to-end tests stay smaller.** `Ends` in Serve.lean builds a start state in 2^30 bytes of RAM with exactly 64 bytes for each input byte: that needs fewer than about 2^24 bytes of input. They keep a number of their own.
+* **Spec:** the number twice in `Spec/Alloc.lean`, and its FROZEN line. So it needs the owner's yes to the new text.
