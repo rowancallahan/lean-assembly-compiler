@@ -4945,10 +4945,26 @@ index b798dade9..2ad4f23e3 100644
  round% M2 x2 r2 out_2 in_2 M3 x3 0
  round% M3 x3 r3 out_3 in_3 M4 x4 0
 diff --git a/proofs/Boots1.lean b/proofs/Boots1.lean
-index 2ed1d8ca6..3b8126cbf 100644
+index 2ed1d8ca6..f01dea2a2 100644
 --- a/proofs/Boots1.lean
 +++ b/proofs/Boots1.lean
-@@ -30,11 +30,13 @@ def kd (r : Rec) : Nat := r.1.toNat % 4294967296
+@@ -21,6 +21,15 @@ theorem cut_in {J : Rs} {j lo hi to : Nat} (h : inJ J j) (a : lo ≤ j) (b : j <
+   obtain ⟨p, m, c, e⟩ := h
+   refine ⟨(max p.1 lo - lo + to, min p.2 hi - lo + to), List.mem_flatMap.2 ⟨p, m, ?_⟩, by dsimp only; omega, by dsimp only; omega⟩
+   rw [if_pos (by omega)]; exact List.mem_singleton.2 rfl
++/-- with `p`, once: the 136 sheets would else give thousands of copies of two ranges -/
++def add (p : Nat × Nat) (J : Rs) : Rs := if J.contains p then J else p :: J
++theorem add_mem {p q : Nat × Nat} {J : Rs} (h : q ∈ p :: J) : q ∈ add p J := by
++  unfold add; split
++  · rename_i c; exact (List.mem_cons.1 h).elim (fun e => e ▸ List.contains_iff_mem.1 c) id
++  · exact h
++theorem add_two {p q : Nat × Nat} {J : Rs} {i : Nat} (h : inJ (p :: q :: J) i) : inJ (add p (add q J)) i := by
++  obtain ⟨z, m, h⟩ := h
++  exact ⟨z, add_mem ((List.mem_cons.1 m).elim (fun e => e ▸ List.mem_cons_self) fun m => List.mem_cons_of_mem _ (add_mem m)), h⟩
+ /-- the memories are the same outside `J`, below 1 TiB: no record gets farther -/
+ def Agree (J : Rs) (m M : Mem) : Prop := ∀ (i : Nat), i < 2 ^ 40 → ¬ inJ J i → m i = M i
+ /-- the inputs of `sys` are the same outside `J` -/
+@@ -30,11 +39,13 @@ def kd (r : Rec) : Nat := r.1.toNat % 4294967296
  def ra (r : Rec) : Nat := r.2.1.toNat % 4294967296
  def rb (r : Rec) : Nat := r.2.2.1.toNat % 4294967296
  def rc (r : Rec) : Nat := r.2.2.2.toNat % 4294967296
@@ -4959,11 +4975,11 @@ index 2ed1d8ca6..3b8126cbf 100644
    if kd r = 1 then (sub s.1 (rb r) (rb r + rc r) ++ cut s.1 (ra r) (ra r + rc r) (rb r), s.2)
    else if kd r = 2 then (sub s.1 (ra r) (ra r + 8), s.2)
 -  else if kd r = 3 then (if ra r = 0 then (s.1, cut s.1 0 (rb r) 0) else if ra r = 1 then ((0x200000, 0x1200000) :: (CEL + 8, CEL + 16) :: s.1, s.2) else (sub (sub s.1 0x200000 (0x200000 + size' (ra r))) (CEL + 8) (CEL + 16), s.2))
-+  else if kd r = 3 then (if ra r = 0 then (s.1, cut s.1 0 (rb r) 0) else if same7 r s.1 = true then ((0x200010, 0x1200000) :: (CEL + 8, CEL + 16) :: sub s.1 0x200000 0x200010, s.2) else if ra r = 1 ∨ ra r = 6 ∨ ra r = 7 then ((0x200000, 0x1200000) :: (CEL + 8, CEL + 16) :: s.1, s.2) else (sub (sub s.1 0x200000 (0x200000 + size' (ra r))) (CEL + 8) (CEL + 16), s.2))
++  else if kd r = 3 then (if ra r = 0 then (s.1, cut s.1 0 (rb r) 0) else if same7 r s.1 = true then (add (0x200010, 0x1200000) (add (CEL + 8, CEL + 16) (sub s.1 0x200000 0x200010)), s.2) else if ra r = 1 ∨ ra r = 6 ∨ ra r = 7 then (add (0x200000, 0x1200000) (add (CEL + 8, CEL + 16) s.1), s.2) else (sub (sub s.1 0x200000 (0x200000 + size' (ra r))) (CEL + 8) (CEL + 16), s.2))
    else if kd r = 4 then (sub s.1 BLK (BLK + 512), s.2)
    else if kd r = 5 then (sub s.1 (CEL + 16) (CEL + 24), s.2)
    else if kd r = 11 then (sub s.1 (ra r) (ra r + rc r), s.2)
-@@ -42,12 +44,12 @@ def sim (r : Rec) (s : Rs × Rs) : Rs × Rs :=
+@@ -42,12 +53,12 @@ def sim (r : Rec) (s : Rs × Rs) : Rs × Rs :=
    else s
  /-- a record that this file can follow -/
  def okr (r : Rec) (J : Rs) : Bool :=
@@ -4979,7 +4995,7 @@ index 2ed1d8ca6..3b8126cbf 100644
  def sims (l : List Rec) (s : Rs × Rs) : Rs × Rs := l.foldl (fun s r => sim r s) s
  def okl : List Rec → Rs × Rs → Bool
    | [], _ => true
-@@ -101,18 +103,54 @@ theorem slice_agree {J : Rs} {m M : Mem} {b : Nat} (h : Agree J m M) (lt : b < 4
+@@ -101,18 +112,54 @@ theorem slice_agree {J : Rs} {m M : Mem} {b : Nat} (h : Agree J m M) (lt : b < 4
    unfold slice; refine List.map_congr_left fun i hi => h _ (by have := List.mem_range.1 hi; omega) fun c => ?_
    have := cut_in (lo := 0) (hi := b) (to := 0) c (by omega) (by simpa using List.mem_range.1 hi)
    rw [e] at this; obtain ⟨p, m, _⟩ := this; cases m
@@ -5037,7 +5053,7 @@ index 2ed1d8ca6..3b8126cbf 100644
    simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at ok
    have b1 : ra r < 4294967296 := Nat.mod_lt _ (by decide)
    have b2 : rb r < 4294967296 := Nat.mod_lt _ (by decide)
-@@ -158,12 +196,39 @@ theorem one_record {r : Rec} {J Jx : Rs} {t u : State} {M : Mem} {x : List UInt8
+@@ -158,14 +205,43 @@ theorem one_record {r : Rec} {J Jx : Rs} {t u : State} {M : Mem} {x : List UInt8
            have := cut_in (lo := 0) (hi := b) (to := 0) y (by omega) (by omega); rw [show 0 + i - 0 + 0 = i by omega] at this; exact this)
          simp [slice, List.getD_eq_getElem?_getD, q] at this ⊢; exact this
        · simp [slice, List.getD_eq_getElem?_getD, q]
@@ -5053,6 +5069,7 @@ index 2ed1d8ca6..3b8126cbf 100644
 +        rw [if_pos (by omega)]; unfold printed; rw [gives_7]
 +        refine ⟨d1.trans td, fun i lt hi => ?_, by rw [nx]; exact ax⟩
 +        try dsimp only at hi ⊢
++        replace hi := fun h => hi (add_two h)
 +        have i2 : ¬ (CEL + 8 ≤ i ∧ i < CEL + 16) := fun h => hi ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, h⟩
 +        rw [patch_out i (by omega)]
 +        by_cases q : 0x200000 ≤ i ∧ i < 0x200010
@@ -5080,8 +5097,11 @@ index 2ed1d8ca6..3b8126cbf 100644
 +      · simp only [if_pos one]; unfold printed
          refine ⟨d1.trans td, fun i lt hi => ?_, by rw [nx]; exact ax⟩
          try dsimp only at hi ⊢
++        replace hi := fun h => hi (add_two h)
          have i1 : ¬ (0x200000 ≤ i ∧ i < 0x1200000) := fun h => hi ⟨_, List.mem_cons_self, h⟩
-@@ -174,7 +239,7 @@ theorem one_record {r : Rec} {J Jx : Rs} {t u : State} {M : Mem} {x : List UInt8
+         have i2 : ¬ (CEL + 8 ≤ i ∧ i < CEL + 16) := fun h => hi ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, h⟩
+         rw [far i (by omega) (by omega), patch_out i (by omega), patch_out i (by omega)]
+@@ -174,7 +250,7 @@ theorem one_record {r : Rec} {J Jx : Rs} {t u : State} {M : Mem} {x : List UInt8
          have a45 : (a = 4 ∨ a = 5) ∧ cut J 0 b 0 = [] := by
            rcases a3 with (h | h) | ⟨h, h'⟩
            · exact absurd h z
@@ -5090,7 +5110,7 @@ index 2ed1d8ca6..3b8126cbf 100644
            · exact ⟨h, by simpa using h'⟩
          obtain ⟨a45, empty⟩ := a45
          have sl := slice_agree am (by omega) empty
-@@ -254,25 +319,26 @@ theorem one_record {r : Rec} {J Jx : Rs} {t u : State} {M : Mem} {x : List UInt8
+@@ -254,25 +330,26 @@ theorem one_record {r : Rec} {J Jx : Rs} {t u : State} {M : Mem} {x : List UInt8
        obtain ⟨p, m, h⟩ := sub_in (lo := BOS + b) (hi := BOS + b + n) z (by omega); exact ⟨p, List.mem_append_left _ m, h⟩
    · subst k16; simp only [Nat.reduceEqDiff, false_and, true_and, false_or, or_false, true_or, or_true, if_false] at o ⊢
      subst o; exact ⟨td, am, ax⟩
@@ -5124,7 +5144,7 @@ index 2ed1d8ca6..3b8126cbf 100644
  end
  /-! ## The 25 rounds -/
  /-- `m` gives the records `r` whatever the 8 bytes from 8 on are: cell 1, how long the last program's output was -/
-@@ -307,6 +373,19 @@ macro "blind% " n:ident x:ident r:ident : command => `(
+@@ -307,6 +384,19 @@ macro "blind% " n:ident x:ident r:ident : command => `(
      have l : 16 ≤ ($x).length := by decide +kernel
      obtain ⟨a, b, c, e, f, g, i, j, rfl⟩ := split8 h l
      kernel_rfl)
@@ -5144,16 +5164,16 @@ index 2ed1d8ca6..3b8126cbf 100644
  blind% b12 x12 r12
  blind% b13 x13 r13
  blind% b14 x14 r14
-@@ -358,7 +437,7 @@ theorem at_most {J : Rs} {y x : List UInt8} (h : XAg J y x) (e : J.all (fun p =>
+@@ -358,7 +448,7 @@ theorem at_most {J : Rs} {y x : List UInt8} (h : XAg J y x) (e : J.all (fun p =>
    refine ⟨h.1, fun i hi => h.2 i fun ⟨p, m, a, b⟩ => hi ⟨_, List.mem_singleton.2 rfl, ?_⟩⟩
    have := List.all_eq_true.1 e p m; simp only [Bool.and_eq_true, decide_eq_true_eq] at this; dsimp only; omega
  /-- the bytes that may differ at the end: cell 1, the 8 bytes of the input that show it, and the output of the screen program -/
 -def Junk (i : Nat) : Prop := (8 ≤ i ∧ i < 16) ∨ (0x200000 ≤ i ∧ i < 0x1200000) ∨ (CEL + 8 ≤ i ∧ i < CEL + 16)
-+def Junk (i : Nat) : Prop := (8 ≤ i ∧ i < 16) ∨ (0x200000 ≤ i ∧ i < 0x1200000) ∨ (CEL + 8 ≤ i ∧ i < CEL + 16) ∨ (0x13A8000 ≤ i ∧ i < 0x13B0080) ∨ (0x1500000 ≤ i ∧ i < 22688896)
++def Junk (i : Nat) : Prop := (8 ≤ i ∧ i < 16) ∨ (0x200000 ≤ i ∧ i < 0x1200000) ∨ (CEL + 8 ≤ i ∧ i < CEL + 16) ∨ (0x13A8000 ≤ i ∧ i < 0x13B0080) ∨ (0x1500000 ≤ i ∧ i < 0x1FD7C80)
  /-- the keys that the rounds 11 to 24 give: `r:2 w:2 S a x` and Enter -/
  def keyAt (i : Nat) : Nat := [114, 58, 50, 32, 119, 58, 50, 32, 83, 32, 97, 32, 120, 13].getD (i - 11) 0
  theorem n8_digits {m : Mem} {a v : Nat} (h : n8 m a = v) (i : Nat) (hi : i < 8) : m (a + i) = digit8 v i := by
-@@ -367,37 +446,38 @@ theorem n8_digits {m : Mem} {a v : Nat} (h : n8 m a = v) (i : Nat) (hi : i < 8)
+@@ -367,37 +457,38 @@ theorem n8_digits {m : Mem} {a v : Nat} (h : n8 m a = v) (i : Nat) (hi : i < 8)
    unfold n8 at h; unfold digit8; apply UInt8.toNat_inj.1; simp only [Nat.toUInt8_eq, UInt8.toNat_ofNat']
    have : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7 := by omega
    rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp only [Nat.reducePow, Nat.add_zero, Nat.div_one, Nat.reduceDvd] <;> omega
@@ -5214,11 +5234,11 @@ index 2ed1d8ca6..3b8126cbf 100644
 +  replace h := one_round (key := 32) (d := d) (s := S22) (M' := M23) (x' := x23) (run 22 (by decide)) (b22 _ (at_most h.2.2 (by decide +kernel))) (cans_easy same (by decide +kernel)) (congrArg Prod.fst in_22) (congrArg Prod.snd in_22) h (by decide +kernel) (by decide +kernel) (fun _ => n8_digits (keys 22 (by decide) (by decide)))
 +  replace h := one_round (key := 120) (d := d) (s := S23) (M' := M24) (x' := x24) (run 23 (by decide)) (b23 _ (at_most h.2.2 (by decide +kernel))) (cans_easy same (by decide +kernel)) (congrArg Prod.fst in_23) (congrArg Prod.snd in_23) h (by decide +kernel) (by decide +kernel) (fun _ => n8_digits (keys 23 (by decide) (by decide)))
 +  replace h := one_round (key := 13) (d := d) (s := S24) (M' := M25) (x' := x25) (run 24 (by decide)) (b24 _ (at_most h.2.2 (by decide +kernel))) (cans_easy same (by decide +kernel)) (congrArg Prod.fst in_24) (congrArg Prod.snd in_24) h (by decide +kernel) (by decide +kernel) (fun _ => n8_digits (keys 24 (by decide) (by decide)))
-+  have J : (sims r24 S24).1.all (fun p => (decide (8 ≤ p.1) && decide (p.2 ≤ 16)) || (decide (0x200000 ≤ p.1) && decide (p.2 ≤ 0x1200000)) || (decide (CEL + 8 ≤ p.1) && decide (p.2 ≤ CEL + 16)) || (decide (0x13A8000 ≤ p.1) && decide (p.2 ≤ 0x13B0080)) || (decide (0x1500000 ≤ p.1) && decide (p.2 ≤ 22688896))) = true := by decide +kernel
++  have J : (sims r24 S24).1.all (fun p => (decide (8 ≤ p.1) && decide (p.2 ≤ 16)) || (decide (0x200000 ≤ p.1) && decide (p.2 ≤ 0x1200000)) || (decide (CEL + 8 ≤ p.1) && decide (p.2 ≤ CEL + 16)) || (decide (0x13A8000 ≤ p.1) && decide (p.2 ≤ 0x13B0080)) || (decide (0x1500000 ≤ p.1) && decide (p.2 ≤ 0x1FD7C80))) = true := by decide +kernel
    refine ⟨h.1, fun i lt hi => h.2.1 i lt fun ⟨p, m, a, b⟩ => hi ?_, at_most h.2.2 (by decide +kernel)⟩
    have := List.all_eq_true.1 J p m; simp only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at this; unfold Junk; omega
  /-- the same cells but for cell 1, and the same line -/
-@@ -419,31 +499,31 @@ theorem boots_there {d : Nat → Nat → List UInt8} (same : ∀ (q : Nat), q 
+@@ -419,31 +510,31 @@ theorem boots_there {d : Nat → Nat → List UInt8} (same : ∀ (q : Nat), q 
    refine ⟨fun i => [⟨M0, d, x0⟩, ⟨M1, d, x1⟩, ⟨M2, d, x2⟩, ⟨M3, d, x3⟩, ⟨M4, d, x4⟩, ⟨M5, d, x5⟩, ⟨M6, d, x6⟩, ⟨M7, d, x7⟩, ⟨M8, d, x8⟩, ⟨M9, d, x9⟩, ⟨M10, d, x10⟩, ⟨M11, d, x11⟩, ⟨M12, d, x12⟩, ⟨M13, d, x13⟩, ⟨M14, d, x14⟩, ⟨M15, d, x15⟩, ⟨M16, d, x16⟩, ⟨M17, d, x17⟩, ⟨M18, d, x18⟩, ⟨M19, d, x19⟩, ⟨M20, d, x20⟩, ⟨M21, d, x21⟩, ⟨M22, d, x22⟩, ⟨M23, d, x23⟩, ⟨M24, d, x24⟩, ⟨M25, d, x25⟩].getD i ⟨M25, d, x25⟩, rfl, fun i hi => ?_, fun i a b => ?_⟩
    · have c : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7 ∨ i = 8 ∨ i = 9 ∨ i = 10 ∨ i = 11 ∨ i = 12 ∨ i = 13 ∨ i = 14 ∨ i = 15 ∨ i = 16 ∨ i = 17 ∨ i = 18 ∨ i = 19 ∨ i = 20 ∨ i = 21 ∨ i = 22 ∨ i = 23 ∨ i = 24 := by omega
      rcases c with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
@@ -5276,7 +5296,7 @@ index 2ed1d8ca6..3b8126cbf 100644
      rcases c with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
      · show n8 M12 (CEL + 16) = keyAt 11; decide +kernel
 diff --git a/proofs/Boots2.lean b/proofs/Boots2.lean
-index 1c4371078..ee392e940 100644
+index 1c4371078..bb7091837 100644
 --- a/proofs/Boots2.lean
 +++ b/proofs/Boots2.lean
 @@ -2,7 +2,7 @@
@@ -5332,8 +5352,8 @@ index 1c4371078..ee392e940 100644
 -  (decide (0x1300008 ≤ p.1) && decide (p.2 ≤ 0x1300010)) || (decide (0x1370000 ≤ p.1) && decide (p.2 ≤ 0x1370040)) || decide (0x2000000 ≤ p.1)
 -def Loose (i : Nat) : Prop := (8 ≤ i ∧ i < 16) ∨ (48 ≤ i ∧ i < 56) ∨ (0x200000 ≤ i ∧ i < 0x1200000) ∨ (CEL + 8 ≤ i ∧ i < CEL + 16) ∨ (CEL + 48 ≤ i ∧ i < CEL + 56) ∨ (0x1300008 ≤ i ∧ i < 0x1300010) ∨ (0x1370000 ≤ i ∧ i < 0x1370040) ∨ (0x2000000 ≤ i)
 -theorem loose_in {J : Rs} (h : loose J = true) {i : Nat} (g : inJ J i) : Loose i := by
-+  (decide (0x1300008 ≤ p.1) && decide (p.2 ≤ 0x1300010)) || (decide (0x1370000 ≤ p.1) && decide (p.2 ≤ 0x1370040)) || (decide (0x1380000 ≤ p.1) && decide (p.2 ≤ 0x13851A8)) || (decide (0x13A8000 ≤ p.1) && decide (p.2 ≤ 0x13B0080)) || (decide (0x1500000 ≤ p.1) && decide (p.2 ≤ 22688896)) || decide (0x2000000 ≤ p.1)
-+def Differs (i : Nat) : Prop := (8 ≤ i ∧ i < 16) ∨ (48 ≤ i ∧ i < 56) ∨ (0x200000 ≤ i ∧ i < 0x1200000) ∨ (CEL + 8 ≤ i ∧ i < CEL + 16) ∨ (CEL + 48 ≤ i ∧ i < CEL + 56) ∨ (0x1300008 ≤ i ∧ i < 0x1300010) ∨ (0x1370000 ≤ i ∧ i < 0x1370040) ∨ (0x1380000 ≤ i ∧ i < 0x13851A8) ∨ (0x13A8000 ≤ i ∧ i < 0x13B0080) ∨ (0x1500000 ≤ i ∧ i < 22688896) ∨ (0x2000000 ≤ i)
++  (decide (0x1300008 ≤ p.1) && decide (p.2 ≤ 0x1300010)) || (decide (0x1370000 ≤ p.1) && decide (p.2 ≤ 0x1370040)) || (decide (0x1380000 ≤ p.1) && decide (p.2 ≤ 0x13851A8)) || (decide (0x13A8000 ≤ p.1) && decide (p.2 ≤ 0x13B0080)) || (decide (0x1500000 ≤ p.1) && decide (p.2 ≤ 0x1FD7C80)) || decide (0x2000000 ≤ p.1)
++def Differs (i : Nat) : Prop := (8 ≤ i ∧ i < 16) ∨ (48 ≤ i ∧ i < 56) ∨ (0x200000 ≤ i ∧ i < 0x1200000) ∨ (CEL + 8 ≤ i ∧ i < CEL + 16) ∨ (CEL + 48 ≤ i ∧ i < CEL + 56) ∨ (0x1300008 ≤ i ∧ i < 0x1300010) ∨ (0x1370000 ≤ i ∧ i < 0x1370040) ∨ (0x1380000 ≤ i ∧ i < 0x13851A8) ∨ (0x13A8000 ≤ i ∧ i < 0x13B0080) ∨ (0x1500000 ≤ i ∧ i < 0x1FD7C80) ∨ (0x2000000 ≤ i)
 +theorem loose_in {J : Rs} (h : loose J = true) {i : Nat} (g : inJ J i) : Differs i := by
    obtain ⟨p, m, a, b⟩ := g
 -  have := List.all_eq_true.1 h p m; simp only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at this; unfold Loose; omega
@@ -15117,6 +15137,28 @@ index 548cc610d..968062b79 100644
    show Exec (m x25) _ _; rw [w]; exact e3
  end
  end Sys
+diff --git a/sandbox/again.sh b/sandbox/again.sh
+index 41a116893..c02f0eade 100755
+--- a/sandbox/again.sh
++++ b/sandbox/again.sh
+@@ -4,7 +4,7 @@
+ set -euo pipefail
+ H=$(cd "$(dirname "$0")" && pwd); cd "$1"; N=$2; F=$N/Testing/programs/drivers/nano
+ { cat "$N/Nano/Main/Prelude.lean"
+-  for p in sys:"$H/sys.lean" show:"$H/show.lean" words:"$H/words.lean" fat:"$F/fat.lean" boxtables:"$F/boxtables.lean" boxgates:"$F/boxgates.lean"; do echo "namespace P_${p%%:*}"; cat "${p#*:}"; echo "end P_${p%%:*}"; done
++  for p in sys:"$H/sys.lean" show:"$H/show.lean" words:"$H/words.lean" fat:"$F/fat.lean" boxtables:"$F/boxtables.lean" boxgates:"$F/boxgates.lean" ink:"$H/ink.lean" term:"$H/term.lean"; do echo "namespace P_${p%%:*}"; cat "${p#*:}"; echo "end P_${p%%:*}"; done
+   cat << 'L'
+ def main : IO Unit := do
+   let mut n := 0
+@@ -13,7 +13,7 @@ def main : IO Unit := do
+     if f.endsWith ".in" then
+       let x := (← IO.FS.readBinFile f).toList; let y ← IO.FS.readBinFile (((f.dropEnd 3).toString) ++ ".out")
+       let p := (e.fileName.splitOn ".")[1]!
+-      let some m := [("sys", P_sys.m), ("show", P_show.m), ("words", P_words.m), ("fat", P_fat.m), ("boxtables", P_boxtables.m), ("boxgates", P_boxgates.m)].lookup p | throw (.userError p)
++      let some m := [("sys", P_sys.m), ("show", P_show.m), ("words", P_words.m), ("fat", P_fat.m), ("boxtables", P_boxtables.m), ("boxgates", P_boxgates.m), ("ink", P_ink.m), ("term", P_term.m)].lookup p | throw (.userError p)
+       if ByteArray.mk (m x).toArray != y then throw (.userError s!"{f}: Lean says something else than the machine")
+       n := n + 1
+   IO.println s!"ok   {n} different runs of nano's programs, each with the output that Lean gives"
 diff --git a/sandbox/assumed.py b/sandbox/assumed.py
 index 42b228594..07609b1af 100644
 --- a/sandbox/assumed.py
@@ -15498,10 +15540,30 @@ index 11716a1b2..ef1ab12ff 100755
  print("ok   the table of the image says where these bytes lie (`low`, `high`, `bytes`)")
  P
 diff --git a/sandbox/obey.py b/sandbox/obey.py
-index 0cd673c18..6cd5e2f6d 100755
+index 0cd673c18..41e1071d4 100755
 --- a/sandbox/obey.py
 +++ b/sandbox/obey.py
-@@ -73,7 +73,7 @@ def main():
+@@ -9,7 +9,7 @@ H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, H); O = os.pa
+ import disk, test
+ from machine import Machine, reach
+ START = 0x80000000; REC, V, W, SIZE = 0x800000, 0xB00000, 0xE000000, 0x12000000; CEL, BLK, INF, OUT = 0x1200000, 0x1320000, 0x1300000, 0x200000
+-NAMES = ["sys", "show", "words", "fat", "boxtables", "boxgates"]; TAB = [0x1340000 + 16384 * j for j in range(4)]; MEM = [0x2000000 + 0x4000000 * j for j in range(4)]
++NAMES = ["sys", "show", "words", "fat", "boxtables", "boxgates", "ink", "term"]; TAB = [0x1340000 + 16384 * j for j in range(4)]; MEM = [0x2000000 + 0x4000000 * j for j in range(4)]
+ class Gdb:      # as much of GDB's protocol as we need
+     def __init__(self, path): self.s = reach(path); self.s.settimeout(60); self.b = b""
+     def answer(self):
+@@ -30,7 +30,9 @@ def programs():      # name -> rights, code: many reads, writes and flushes, all
+     io = [y for i in range(24) for y in (1, 84000 + i * 7 % 11, (out[0] + 4097 * i + 1, work[1] - 512 - 513 * i)[i % 2], 2, 84104 + i * 5 % 9, out[0] + 4097 * (i // 2 * 2) + 1 + i % 3, *((8, 5, 0) if i % 3 == 0 else ()))]
+     deep = [1, 84003, out[0] + 5, 2, 84104, out[0] + 5, 6, 0, 0]
+     for j in range(3): deep = [1, 84001 + j, out[0] + 9 * j + 1, *test.child(out[0] + 0x100000, q(*deep), [r], [w]), 2, 84105 + j, out[0] + 9 * j + 1, 8, 5, 0, 1, 84105 + j, work[0] + 3, 3, out[0], 5]
+-    return {"IO": (g, base + q(*io, 9, 0, 0)), "DEEP": (g, base + q(*deep, 9, 0, 0))} | {f"T{i}": (c[0], c[1]) for i, c in enumerate(test.cases_of("obey", 8))}
++    at = lambda r, c, n, k: (7, 0x80001800, n, r + 65536 * c, k)      # request 7, good and bad; then the end, by request 0
++    draw = test.program("paint").ljust(0x1000, b"\0") + q(*at(0, 0, 80, 7), *at(22, 75, 5, 127), *at(5, 76, 5, 1), *at(23, 0, 1, 1), *at(9, 9, 0, 0), *at(1, 0, 3, 99), 3, 0x80001800, 5, 0, 0, 0, 0, 0, 0, 0)
++    return {"DRAW": ("screen:", draw.ljust(0x1800, b"\0") + bytes(range(33, 113))), "IO": (g, base + q(*io, 9, 0, 0)), "DEEP": (g, base + q(*deep, 9, 0, 0))} | {f"T{i}": (c[0], c[1]) for i, c in enumerate(test.cases_of("obey", 8))}
+ def main():
+     t = tempfile.mkdtemp(prefix="obey", dir="/dev/shm"); img, img2, runs = f"{t}/disk", f"{t}/second", f"{t}/runs"; os.mkdir(runs)
+     names = ("mark", "script", "flushes", "x87"); [test.program(n) for n in names]; more = programs()
+@@ -73,7 +75,7 @@ def main():
                  assert k == 4 or said == (2 ** 64 - 5) * fails, bad("the disk says something else")
                  if k == 6: assert np.array_equal(D[f][q:q + 512], s[BLK:BLK + 512]), bad("not written"); d0[f][q:q + 512] = s[BLK:BLK + 512]
              elif k in (5, 12): may = [(CEL + 16, 8)]
