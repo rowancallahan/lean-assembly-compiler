@@ -155,7 +155,7 @@ def FB : W := [14, 1, 37, 1, 122, 0]
 /-- `%p`, `%pp`, ..: structure number `k` -/
 def tn (k : Nat) : W := T0 ++ (List.replicate (k + 1) [1, 112]).flatten ++ [0]
 abbrev Tab := List (List W × List W)
-/-- the type at the start: its words, the table with the new pairs, a tuple was in it, the rest.  `c`: a `×` may follow -/
+/-- the type at the start: its words (parentheses only behind `Option`), the table with the new pairs, the rest.  `c`: a `×` may follow.  `Option List UInt8` is an error in Lean -/
 def ty : Nat → Bool → Tab → List W → Option (List W × Tab × List W)
   | 0, _, _, _ => none
   | f + 1, true, t, ts => (ty f false t ts).bind fun (A, t, r) => match r with
@@ -164,10 +164,10 @@ def ty : Nat → Bool → Tab → List W → Option (List W × Tab × List W)
     | _ => some (A, t, r)
   | f + 1, false, t, ts => match ts with
     | [6] :: r => (ty f true t r).bind fun (A, t', r) => match r with
-      | [7] :: r => some (if t'.length = t.length ∧ (A.head?.any fun a => T0.isPrefixOf a) = false then [[6]] ++ A ++ [[7]] else A, t', r)
+      | [7] :: r => some (A, t', r)
       | _ => none
     | [37] :: [38] :: r => some ([[37], [38]], t, r)
-    | a :: r => if a = OP then (ty f false t r).map fun (A, t, r) => (OP :: A, t, r) else if isNm a ∨ ([[3], [4], [35], [36], [38], [96], [113]] : List W).contains a then some ([a], t, r) else none
+    | a :: r => if a = OP then (if r.head? = some [37] ∨ r.head? = some OP then none else (ty f false t r).map fun (A, t, r) => (OP :: (if A.length = 1 then A else [[6]] ++ A ++ [[7]]), t, r)) else if isNm a ∨ ([[3], [4], [35], [36], [38], [96], [113]] : List W).contains a then some ([a], t, r) else none
     | [] => none
 /-- the table's structures from number `i` on -/
 def strs (t : Tab) (i : Nat) : List W := ((t.zipIdx).drop i).flatMap fun ((A, B), k) => [[105], tn k, [106], FA, [8]] ++ A ++ [FB, [8]] ++ B
@@ -176,7 +176,7 @@ def tys : Nat → Tab → List W → List W × Tab
   | 0, t, ts => (ts, t)
   | _ + 1, t, [] => ([], t)
   | f + 1, t, a :: r =>
-    if a = [8] ∨ a = [17] then match ty (r.length + 1) true t r with
+    if a = [8] ∨ a = [17] then match ty (2 * r.length + 2) true t r with
       | some (A, t, r) => let (o, t) := tys f t r; (a :: A ++ o, t)
       | none => let (o, t) := tys f t r; (a :: o, t)
     else let (o, t) := tys f t r; (a :: o, t)
