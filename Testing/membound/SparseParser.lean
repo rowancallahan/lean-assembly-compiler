@@ -520,6 +520,17 @@ def v101 (h : SB) (a b : UInt64) : SB :=
   unfold C.v101 v101
   simp only [par_abs]
 
+def v400 (h : SB) (a : UInt64) : SB :=
+  if a - 1 < 3 then v5 h 9 (a + 10) 0 4 0 2
+  else if a < 9 then sset h 0 0
+  else
+    let h := v5 h 3 a 0 1 0 2;
+    v5 h 6 1 0 4 0 1
+
+@[par_abs] theorem v400_abs (h : SB) (a : UInt64) : C.v400 (abs h) a = abs (v400 h a) := by
+  unfold C.v400 v400
+  simp only [par_abs]
+
 def v221 (h : SB) (k : UInt64) : SB := v5 (v5 h 1 k 0 0 0 0) 3 4 0 16384 0 2
 
 @[par_abs] theorem v221_abs (h : SB) (k : UInt64) : C.v221 (abs h) k = abs (v221 h k) := by
@@ -542,6 +553,7 @@ def v103 (h : SB) (a b : UInt64) : SB :=
   if w == 0 then sset h 0 0 else
   if w == 2 then v5 h 3 a 0 1 0 2 else
   if w == 16385 then v222 h a else
+  if w == 5 then v400 h a else
   if (if w == 1 then 1 else if 16385 < w then 1 else k0) == 1 then v5 h 3 a 0 1 0 2 else sset h 0 0
 
 @[par_abs] theorem v103_abs (h : SB) (a : UInt64) (b : UInt64) : C.v103 (abs h) a b = abs (v103 h a b) := by
