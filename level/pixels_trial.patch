@@ -1,4 +1,4 @@
-NOT PROVED AS A WHOLE, NOT RECORDED: the screen with our own letters, screen: and request 7, work in progress. Apply to the commit of share: (2c911ad30): git apply level/pixels_trial.patch
+NOT PROVED AS A WHOLE, NOT RECORDED: the screen with our own letters, screen: and request 7, work in progress. Apply to the commit before this one: git apply level/pixels_trial.patch
 diff --git a/check.sh b/check.sh
 index 684e5a4be..9df8257e8 100755
 --- a/check.sh
@@ -854,6 +854,994 @@ pCeL)*f2}qJwy3rIl+%h+-4bDm1xhSXVu2D1lvtp|0*}H1{|3b!`0xM#
 literal 0
 HcmV?d00001
 
+diff --git a/pins/carry.defs b/pins/carry.defs
+index 1f32fc7ab..0a4c89cc7 100644
+--- a/pins/carry.defs
++++ b/pins/carry.defs
+@@ -2208,14 +2208,14 @@ Joined.Mid.mk 1096284869805063297
+ Joined.Must 12595021270813742814
+ Joined.Nine' 17450611557933736818
+ Joined.Now 14009266367305400146
+-Joined.Now.mk 4759936062685616978
++Joined.Now.mk 17320783930218236397
+ Joined.OnRun 11587438025334711637
+ Joined.Passed 1790941356244625555
+ Joined.Reaches 7153718875197966720
+ Joined.Reaches._f 4256247786266626912
+ Joined.Reaches.match_1 8490127193731188996
+ Joined.Running 10784142778670852543
+-Joined.Saves 2254177012230712514
++Joined.Saves 7258211180976216372
+ Joined.Settled 12358872255889729682
+ Joined.StepOf 7178503095654879054
+ Joined.Trace 8330116981105421719
+@@ -4136,12 +4136,9 @@ Sandbox.Meaning.badRight 10834415520350337703
+ Sandbox.Meaning.runs 462237314037380720
+ Sandbox.Rights 13226623997619605574
+ Sandbox.Rights.keys 10597817979251092923
+-Sandbox.Rights.mk 14436977825909154027
+-Sandbox.Rights.nothing 14172232502395746397
+-Sandbox.Rights.partOf 2554861150672948998
++Sandbox.Rights.mk 15607294931019486365
+ Sandbox.Rights.read 4597937542621941866
+ Sandbox.Rights.screen 14265032297004982617
+-Sandbox.Rights.share 3339263593855862532
+ Sandbox.Rights.within 1637518897656407422
+ Sandbox.Rights.write 17778815433047580401
+ Sandbox.Space 14533738212459241125
+@@ -4161,13 +4158,11 @@ Sandbox.World.mk 3336456551231078614
+ Sandbox.World.picture 11240435494950891976
+ Sandbox.World.procs 17956687383912959755
+ Sandbox.World.rows 7207209884588445999
+-Sandbox.allRights 941125960597807168
+-Sandbox.allRights.match_1 11451521494084950531
++Sandbox.allRights 712576783234676473
+ Sandbox.blocks 9576982297880209173
+ Sandbox.blocks.match_1 5339688174009560781
+ Sandbox.digit 1359228893946642345
+ Sandbox.entry 18051956494175309403
+-Sandbox.front 4155087773725695470
+ Sandbox.instDecidableDigit 1284805704060400664
+ Sandbox.instDecidableDigit._proof_1 13551359254365103517
+ Sandbox.instDecidableHas 679292592865848760
+@@ -4182,12 +4177,8 @@ Sandbox.instDecidableName 14321190646713636081
+ Sandbox.instDecidableName._proof_1 8491881960455954649
+ Sandbox.instDecidableName._proof_2 10967255610433166336
+ Sandbox.instDecidableName._proof_3 4847267196337509148
+-Sandbox.instDecidableNothing 7676141279044317349
+-Sandbox.instDecidableNothing._proof_1 824056048817159652
+ Sandbox.instDecidablePart 18130179823372439563
+ Sandbox.instDecidablePart._aux_1 3830525331117684140
+-Sandbox.instDecidablePartOf 5880126570071771872
+-Sandbox.instDecidablePartOf._proof_1 4690739094647487942
+ Sandbox.instDecidableWithin 3530225752054527789
+ Sandbox.instDecidableWithin._proof_1 24794176887047285
+ Sandbox.keysWord 5401331839475020395
+@@ -4207,14 +4198,13 @@ Sandbox.part 552127638235975928
+ Sandbox.program 11423946362655635751
+ Sandbox.program.match_1 14105585070803005899
+ Sandbox.rights 10403635579279156535
+-Sandbox.rights._f 9780578640336309480
++Sandbox.rights._f 6106056010841468962
+ Sandbox.rights.match_1 8206025003434438446
+ Sandbox.rights.match_3 6674807732840322824
+-Sandbox.serve 4079470019428569893
++Sandbox.serve 1205018509724060041
+ Sandbox.serve.match_1 16433699362248176327
+ Sandbox.serve.match_3 11029024931039332119
+ Sandbox.serve.match_5 10343837242749481483
+-Sandbox.shareWord 16650270135404107268
+ Sandbox.table 13824355531230953159
+ Sandbox.upper 9498866752058360291
+ Sandbox.value 4714128764490413324
+@@ -4358,14 +4348,13 @@ Sys.State.mk 14588489100057899152
+ Sys.State.next 10067790501605621569
+ Sys.Stays 2698237789125737427
+ Sys.TAB 16245750143900649588
+-Sys.WORD 5562970530950073601
+ Sys.aSK 17849945148415831177
+ Sys.again 6274353983626616413
+ Sys.alike 13845943859434830214
+ Sys.alike._f 6644302595992154062
+ Sys.answer 9450892783538712031
+ Sys.ask 1653655907282855050
+-Sys.asks 12011062422293597642
++Sys.asks 5621546484220130098
+ Sys.at' 6324728496222372357
+ Sys.b4 15113159535236425537
+ Sys.bLK 16746088678036058972
+@@ -4376,7 +4365,7 @@ Sys.begins 3515447199785698271
+ Sys.blocks1 10494143629997960824
+ Sys.cEL 11980884159514687458
+ Sys.ce 3838650951808192071
+-Sys.child 11590177175485711744
++Sys.child 6997869177047323478
+ Sys.clean 1467892459836273113
+ Sys.count1 8873372032823187380
+ Sys.cp 14993369138321051063
+@@ -4401,11 +4390,11 @@ Sys.file.match_1 7674645834311597349
+ Sys.fine 737683658015169828
+ Sys.fine._f 17780408199957222894
+ Sys.four 5827105234085802087
+-Sys.front 4389486517084961947
++Sys.front 1207609567176199175
+ Sys.g 12240749533234680705
+ Sys.gates 5292515156825571377
+-Sys.go 4973145246119180070
+-Sys.grant 8967795666332526190
++Sys.go 2234209172661863122
++Sys.grant 17909211278395382346
+ Sys.halt 16684611368848798676
+ Sys.hand 18365498590570079380
+ Sys.iNF 9640670449978146569
+@@ -4418,7 +4407,7 @@ Sys.lIM 15515760882004937437
+ Sys.lIN 17285569530431891235
+ Sys.layoutOf 3813124154519302043
+ Sys.leave 10418433928873052178
+-Sys.left 14629686727542970447
++Sys.left 1920722171100648134
+ Sys.letter 10407820475786414204
+ Sys.lies 10094222525024866575
+ Sys.limits 6125554743532778488
+@@ -4436,7 +4425,6 @@ Sys.many 4811796837779426631
+ Sys.mark 15792941366431662079
+ Sys.may 13211873503746343236
+ Sys.may._f 13493140251367932797
+-Sys.mayGive 14676824527818401911
+ Sys.more 7046531193296940772
+ Sys.n8 5818933455388662583
+ Sys.nEW 10791105567609395013
+@@ -4474,15 +4462,12 @@ Sys.rg 13448036162355593714
+ Sys.rights 2372010382555478331
+ Sys.rights._f 12780988958032763263
+ Sys.rights.match_1 9064881180949194530
+-Sys.rightsIn 2466843413901116052
+-Sys.rightsOf 10213948729377826978
+ Sys.run 17096224904843486788
+ Sys.running 2408802606039814514
+ Sys.said 555996138758794280
+ Sys.say 8439670059407380540
+-Sys.says 14288141196520805490
+ Sys.settled 17770839960504293823
+-Sys.shows 6491623494484053143
++Sys.shows 14263907724732137959
+ Sys.slice 5033664585307637486
+ Sys.sp 10770430753456007475
+ Sys.sp._f 9305886021778712402
+@@ -4491,15 +4476,15 @@ Sys.spot 15795602206452294697
+ Sys.starting 14598928500435430210
+ Sys.store 5366242849221875098
+ Sys.tAB 12117223627775685331
+-Sys.table 6127449318470966926
++Sys.table 17600565584471799944
+ Sys.tables 8951635299807573088
+-Sys.take 15887875743135106377
++Sys.take 1854381033329359220
+ Sys.tb 1118597727145481801
+ Sys.told 12950081998127820059
+ Sys.under 15013280476542820808
+ Sys.w4 17172064333217697135
+ Sys.wRD 13624487443542945190
+-Sys.waits 3806034526513918713
++Sys.waits 11180293877077482555
+ Sys.ways 6998409923129787269
+ Sys.wend 6538394587840364413
+ Sys.wend._f 1753920007488995327
+diff --git a/pins/carry.says b/pins/carry.says
+index 81e5642b6..ac7817fbd 100644
+--- a/pins/carry.says
++++ b/pins/carry.says
+@@ -30,7 +30,7 @@ Carry.saved
+     p.first + p.count ≤ 2 ^ 64 →
+       p.count < 2 ^ 32 →
+         Carry.Handed E comp d p cmd words s →
+-          w.procs = [{ read := [p], write := [p], keys := Bool.false, screen := Bool.false, share := Bool.false }] →
++          w.procs = [{ read := [p], write := [p], keys := Bool.false, screen := Bool.false }] →
+             w.disk = d →
+               Carry.Asked E n w s os →
+                 Files.Stop d os d' →
+@@ -88,7 +88,7 @@ Joined.typed_machine
+                         Sys.Round s t →
+                           Sys.Round t u →
+                             Sys.Round u v →
+-                              Sandbox.line (Sys.layoutOf s) (Sys.lineOf s) = Sandbox.Meaning.runs { read := [p], write := [p], keys := Bool.false, screen := Bool.false, share := Bool.false } w words →
++                              Sandbox.line (Sys.layoutOf s) (Sys.lineOf s) = Sandbox.Meaning.runs { read := [p], write := [p], keys := Bool.false, screen := Bool.false } w words →
+                                 Fat.file (Sys.part1 s) [Sandbox.entry w] = Option.some f →
+                                   Joined.Built f cmd comp →
+                                     ∀ {n0' : Nat},
+@@ -136,7 +136,7 @@ Joined.enter_machine
+                     (∀ (e : Nat), (s.disk (Sys.n8 s.mem (Sys.CEL + 72)) e).length = 512) →
+                       p.count < 2 ^ 32 →
+                         p.first + p.count ≤ 2 ^ 64 →
+-                          Sandbox.line (Sys.layoutOf s) (Sys.lineOf s) = Sandbox.Meaning.runs { read := [p], write := [p], keys := Bool.false, screen := Bool.false, share := Bool.false } w words →
++                          Sandbox.line (Sys.layoutOf s) (Sys.lineOf s) = Sandbox.Meaning.runs { read := [p], write := [p], keys := Bool.false, screen := Bool.false } w words →
+                             Sandbox.program (Sys.blocks1 s) (Sys.part1 s) w = Option.some f →
+                               Joined.Built f cmd comp →
+                                 Box.X64.Means F fetch →
+@@ -221,8 +221,7 @@ Example.enter_some
+                           (∀ (e : Nat), (s.disk (Sys.n8 s.mem (Sys.CEL + 72)) e).length = 512) ∧
+                             p.count < 2 ^ 32 ∧
+                               p.first + p.count ≤ 2 ^ 64 ∧
+-                                Sandbox.line (Sys.layoutOf s) (Sys.lineOf s) =
+-                                    Sandbox.Meaning.runs { read := [p], write := [p], keys := Bool.false, screen := Bool.false, share := Bool.false } w words ∧
++                                Sandbox.line (Sys.layoutOf s) (Sys.lineOf s) = Sandbox.Meaning.runs { read := [p], write := [p], keys := Bool.false, screen := Bool.false } w words ∧
+                                   Sandbox.program (Sys.blocks1 s) (Sys.part1 s) w = Option.some f ∧
+                                     Joined.Built f cmd comp ∧ Box.X64.Means F fetch ∧ Flat.Reads fetch (Joined.codeOf cmd comp) ∧ Joined.Ints fetch
+ 
+@@ -297,7 +296,7 @@ Joined.built_saves
+ Joined.foreign_saves_fail
+ ∀ {E : Carry.Env} {m : Nat} {cmd : Files.Cmd} {words : List Text} {s : Proven.Top.X86KState} {d : Nat → List UInt8} {p : Sandbox.Space} {w : Sandbox.World} {u v : List Files.Order} {b : Nat}
+   {x : List UInt8},
+-  w.procs = [{ read := [p], write := [p], keys := Bool.false, screen := Bool.false, share := Bool.false }] →
++  w.procs = [{ read := [p], write := [p], keys := Bool.false, screen := Bool.false }] →
+     w.disk = d → Carry.Asked E m w s (u ++ Files.Order.write b x :: v) → ¬p.has b → x ≠ d b → ¬Joined.Saves E d p cmd words s
+ 
+ Joined.cuts_fail
+diff --git a/pins/check.defs b/pins/check.defs
+index aa4f72f6d..6fa59d216 100644
+--- a/pins/check.defs
++++ b/pins/check.defs
+@@ -489,12 +489,9 @@ Sandbox.Meaning.runs 462237314037380720
+ Sandbox.Program 8055093715115607587
+ Sandbox.Rights 13226623997619605574
+ Sandbox.Rights.keys 10597817979251092923
+-Sandbox.Rights.mk 14436977825909154027
+-Sandbox.Rights.nothing 14172232502395746397
+-Sandbox.Rights.partOf 2554861150672948998
++Sandbox.Rights.mk 15607294931019486365
+ Sandbox.Rights.read 4597937542621941866
+ Sandbox.Rights.screen 14265032297004982617
+-Sandbox.Rights.share 3339263593855862532
+ Sandbox.Rights.within 1637518897656407422
+ Sandbox.Rights.write 17778815433047580401
+ Sandbox.Safe 15372146145974739775
+@@ -515,14 +512,12 @@ Sandbox.World.mk 3336456551231078614
+ Sandbox.World.picture 11240435494950891976
+ Sandbox.World.procs 17956687383912959755
+ Sandbox.World.rows 7207209884588445999
+-Sandbox.allRights 941125960597807168
+-Sandbox.allRights.match_1 11451521494084950531
++Sandbox.allRights 712576783234676473
+ Sandbox.blank 9963919735853431923
+ Sandbox.blocks 9576982297880209173
+ Sandbox.blocks.match_1 5339688174009560781
+ Sandbox.command 4538232549709049408
+ Sandbox.digit 1359228893946642345
+-Sandbox.front 4155087773725695470
+ Sandbox.instDecidableDigit 1284805704060400664
+ Sandbox.instDecidableDigit._proof_1 13551359254365103517
+ Sandbox.instDecidableHas 679292592865848760
+@@ -537,12 +532,8 @@ Sandbox.instDecidableName 14321190646713636081
+ Sandbox.instDecidableName._proof_1 8491881960455954649
+ Sandbox.instDecidableName._proof_2 10967255610433166336
+ Sandbox.instDecidableName._proof_3 4847267196337509148
+-Sandbox.instDecidableNothing 7676141279044317349
+-Sandbox.instDecidableNothing._proof_1 824056048817159652
+ Sandbox.instDecidablePart 18130179823372439563
+ Sandbox.instDecidablePart._aux_1 3830525331117684140
+-Sandbox.instDecidablePartOf 5880126570071771872
+-Sandbox.instDecidablePartOf._proof_1 4690739094647487942
+ Sandbox.instDecidableWithin 3530225752054527789
+ Sandbox.instDecidableWithin._proof_1 24794176887047285
+ Sandbox.keysWord 5401331839475020395
+@@ -562,14 +553,13 @@ Sandbox.play._f 5310389140916635321
+ Sandbox.play.match_1 6670529832747055436
+ Sandbox.play.match_3 1830312746853348445
+ Sandbox.rights 10403635579279156535
+-Sandbox.rights._f 9780578640336309480
++Sandbox.rights._f 6106056010841468962
+ Sandbox.rights.match_1 8206025003434438446
+ Sandbox.rights.match_3 6674807732840322824
+-Sandbox.serve 4079470019428569893
++Sandbox.serve 1205018509724060041
+ Sandbox.serve.match_1 16433699362248176327
+ Sandbox.serve.match_3 11029024931039332119
+ Sandbox.serve.match_5 10343837242749481483
+-Sandbox.shareWord 16650270135404107268
+ Sandbox.table 13824355531230953159
+ Sandbox.value 4714128764490413324
+ Sandbox.words 7103941876381376620
+@@ -718,7 +708,7 @@ Sys.alike 13845943859434830214
+ Sys.alike._f 6644302595992154062
+ Sys.answer 9450892783538712031
+ Sys.ask 1653655907282855050
+-Sys.asks 12011062422293597642
++Sys.asks 5621546484220130098
+ Sys.at' 6324728496222372357
+ Sys.b4 15113159535236425537
+ Sys.bLK 16746088678036058972
+@@ -730,7 +720,7 @@ Sys.behind 9552064024596280844
+ Sys.blocks1 10494143629997960824
+ Sys.cEL 11980884159514687458
+ Sys.ce 3838650951808192071
+-Sys.child 11590177175485711744
++Sys.child 6997869177047323478
+ Sys.clean 1467892459836273113
+ Sys.count1 8873372032823187380
+ Sys.cp 14993369138321051063
+@@ -756,14 +746,14 @@ Sys.file._f 8952625227598457086
+ Sys.file.match_1 7674645834311597349
+ Sys.fine 737683658015169828
+ Sys.fine._f 17780408199957222894
+-Sys.flat 2619500565414794418
++Sys.flat 12113778239422390941
+ Sys.four 5827105234085802087
+-Sys.front 4389486517084961947
++Sys.front 1207609567176199175
+ Sys.g 12240749533234680705
+ Sys.gates 5292515156825571377
+ Sys.gives' 7916222347148066647
+-Sys.go 4973145246119180070
+-Sys.grant 8967795666332526190
++Sys.go 2234209172661863122
++Sys.grant 17909211278395382346
+ Sys.halt 16684611368848798676
+ Sys.hand 18365498590570079380
+ Sys.iNF 9640670449978146569
+@@ -777,7 +767,7 @@ Sys.lIM 15515760882004937437
+ Sys.lIN 17285569530431891235
+ Sys.layoutOf 3813124154519302043
+ Sys.leave 10418433928873052178
+-Sys.left 14629686727542970447
++Sys.left 1920722171100648134
+ Sys.letter 10407820475786414204
+ Sys.lies 10094222525024866575
+ Sys.lim0 10585057204056263037
+@@ -798,7 +788,6 @@ Sys.mark 15792941366431662079
+ Sys.mark0 18028475304629950023
+ Sys.may 13211873503746343236
+ Sys.may._f 13493140251367932797
+-Sys.mayGive 14676824527818401911
+ Sys.more 7046531193296940772
+ Sys.n8 5818933455388662583
+ Sys.nEW 10791105567609395013
+@@ -847,7 +836,7 @@ Sys.r23 3244833265119261395
+ Sys.r24 7895511309968796711
+ Sys.r25 15903810594088953407
+ Sys.r26 4603291888412349455
+-Sys.r27 5215609991061682544
++Sys.r27 13326329242466265185
+ Sys.r3 17979222884687887897
+ Sys.r4 9710021926827884060
+ Sys.r5 2738890400758596631
+@@ -864,17 +853,16 @@ Sys.rev4 8423143874245943532
+ Sys.rev8 17108923796990724341
+ Sys.rg 13448036162355593714
+ Sys.rights 2372010382555478331
+-Sys.rights' 9620369766112956528
++Sys.rights' 8333673372583041953
+ Sys.rights._f 12780988958032763263
+ Sys.rights.match_1 9064881180949194530
+ Sys.run 17096224904843486788
+ Sys.running 2408802606039814514
+ Sys.s25 17990723120933850725
+ Sys.say 8439670059407380540
+-Sys.says 14288141196520805490
+ Sys.settled 17770839960504293823
+ Sys.shared 3189015861661124914
+-Sys.shows 6491623494484053143
++Sys.shows 14263907724732137959
+ Sys.size' 10240831117981180926
+ Sys.slice 5033664585307637486
+ Sys.sp 10770430753456007475
+@@ -887,23 +875,23 @@ Sys.spot 15795602206452294697
+ Sys.starting 14598928500435430210
+ Sys.store 5366242849221875098
+ Sys.tAB 12117223627775685331
+-Sys.table 6127449318470966926
++Sys.table 17600565584471799944
+ Sys.tables 8951635299807573088
+-Sys.take 15887875743135106377
++Sys.take 1854381033329359220
+ Sys.tb 1118597727145481801
+ Sys.told 12950081998127820059
+-Sys.typed 6301197036850821620
++Sys.typed 12378192851042352487
+ Sys.under 15013280476542820808
+ Sys.w4 17172064333217697135
+ Sys.wRD 13624487443542945190
+-Sys.waits 3806034526513918713
++Sys.waits 11180293877077482555
+ Sys.ways 6998409923129787269
+ Sys.wend 6538394587840364413
+ Sys.wend._f 1753920007488995327
+ Sys.whole 11497196828338943212
+ Sys.whole._f 8106278565805770695
+ Sys.why 4259100659862926827
+-Sys.withFile 9661108521031883378
++Sys.withFile 10959106104015686972
+ Sys.wordsOut 11811770048476182785
+ Sys.x0 13058445103181843943
+ Sys.x1 13265691241834818827
+diff --git a/pins/check.says b/pins/check.says
+index 293271420..24220dd76 100644
+--- a/pins/check.says
++++ b/pins/check.says
+@@ -192,7 +192,7 @@ Sys.entered_met
+   (∀ (q : Nat), q ≤ 1 → d 0 q = Sys.D0 0 q) →
+     (∀ (q : Nat), (d 0 q).length = 512) →
+       Sys.Entered { mem := Sys.M0, disk := d, next := Sys.x0 } { mem := Sys.M25, disk := d, next := Sys.x25 }
+-        { read := [{ first := 2568, count := 8 }], write := [{ first := 2568, count := 8 }], keys := Bool.false, screen := Bool.false, share := Bool.false } [83] [[97], [120]]
++        { read := [{ first := 2568, count := 8 }], write := [{ first := 2568, count := 8 }], keys := Bool.false, screen := Bool.false } [83] [[97], [120]]
+ 
+ Sys.given_met
+ ∀ {d : Nat → Nat → List UInt8},
+@@ -201,7 +201,7 @@ Sys.given_met
+       Sys.Start { mem := Sys.M0, disk := d, next := Sys.x0 } ∧
+         Sys.Rounds { mem := Sys.M0, disk := d, next := Sys.x0 } { mem := Sys.M28, disk := d, next := Sys.x28 } ∧
+           Sys.phase { mem := Sys.M28, disk := d, next := Sys.x28 } = 17 ∧
+-            Sys.typed Sys.x28 = { read := [{ first := 2568, count := 8 }], write := [{ first := 2568, count := 8 }], keys := Bool.false, screen := Bool.false, share := Bool.false }
++            Sys.typed Sys.x28 = { read := [{ first := 2568, count := 8 }], write := [{ first := 2568, count := 8 }], keys := Bool.false, screen := Bool.false }
+ 
+ Sand.tread
+ ∀ [P : Sand.Progs] [F : Sand.Firm] {d : Sand.Disks} {c : Asm.Cpu} [S : Sand.Scope] [Z : Sand.Hist] {s t : Sys.State} {o r : List UInt8} {p : Nat},
+diff --git a/pins/ring3.defs b/pins/ring3.defs
+index 808163513..d6fafcfda 100644
+--- a/pins/ring3.defs
++++ b/pins/ring3.defs
+@@ -936,7 +936,7 @@ Sand.strokeOf 6858624889799727298
+ Sand.view 1086302592335243750
+ Sand.whatever 3869128978845314137
+ Sandbox.Rights 13226623997619605574
+-Sandbox.Rights.mk 14436977825909154027
++Sandbox.Rights.mk 15607294931019486365
+ Sandbox.Rights.write 17778815433047580401
+ Sandbox.Space 14533738212459241125
+ Sandbox.Space.count 18227709820605221348
+@@ -1069,7 +1069,7 @@ Sys.alike 13845943859434830214
+ Sys.alike._f 6644302595992154062
+ Sys.answer 9450892783538712031
+ Sys.ask 1653655907282855050
+-Sys.asks 12011062422293597642
++Sys.asks 5621546484220130098
+ Sys.at' 6324728496222372357
+ Sys.b4 15113159535236425537
+ Sys.bLK 16746088678036058972
+@@ -1079,7 +1079,7 @@ Sys.begins 3515447199785698271
+ Sys.behind 9552064024596280844
+ Sys.cEL 11980884159514687458
+ Sys.ce 3838650951808192071
+-Sys.child 11590177175485711744
++Sys.child 6997869177047323478
+ Sys.clean 1467892459836273113
+ Sys.cp 14993369138321051063
+ Sys.dev 4090829455537817473
+@@ -1103,11 +1103,11 @@ Sys.file.match_1 7674645834311597349
+ Sys.fine 737683658015169828
+ Sys.fine._f 17780408199957222894
+ Sys.four 5827105234085802087
+-Sys.front 4389486517084961947
++Sys.front 1207609567176199175
+ Sys.g 12240749533234680705
+ Sys.gates 5292515156825571377
+-Sys.go 4973145246119180070
+-Sys.grant 8967795666332526190
++Sys.go 2234209172661863122
++Sys.grant 17909211278395382346
+ Sys.halt 16684611368848798676
+ Sys.hand 18365498590570079380
+ Sys.iNF 9640670449978146569
+@@ -1119,7 +1119,7 @@ Sys.l8 1900937326818455079
+ Sys.lIM 15515760882004937437
+ Sys.lIN 17285569530431891235
+ Sys.leave 10418433928873052178
+-Sys.left 14629686727542970447
++Sys.left 1920722171100648134
+ Sys.letter 10407820475786414204
+ Sys.lies 10094222525024866575
+ Sys.limits 6125554743532778488
+@@ -1136,7 +1136,6 @@ Sys.many 4811796837779426631
+ Sys.mark 15792941366431662079
+ Sys.may 13211873503746343236
+ Sys.may._f 13493140251367932797
+-Sys.mayGive 14676824527818401911
+ Sys.more 7046531193296940772
+ Sys.n8 5818933455388662583
+ Sys.nEW 10791105567609395013
+@@ -1174,7 +1173,6 @@ Sys.rights._f 12780988958032763263
+ Sys.rights.match_1 9064881180949194530
+ Sys.run 17096224904843486788
+ Sys.say 8439670059407380540
+-Sys.says 14288141196520805490
+ Sys.settled 17770839960504293823
+ Sys.slice 5033664585307637486
+ Sys.sp 10770430753456007475
+@@ -1187,15 +1185,15 @@ Sys.spot 15795602206452294697
+ Sys.starting 14598928500435430210
+ Sys.store 5366242849221875098
+ Sys.tAB 12117223627775685331
+-Sys.table 6127449318470966926
++Sys.table 17600565584471799944
+ Sys.tables 8951635299807573088
+-Sys.take 15887875743135106377
++Sys.take 1854381033329359220
+ Sys.tb 1118597727145481801
+ Sys.told 12950081998127820059
+-Sys.typed 6301197036850821620
++Sys.typed 12378192851042352487
+ Sys.w4 17172064333217697135
+ Sys.wRD 13624487443542945190
+-Sys.waits 3806034526513918713
++Sys.waits 11180293877077482555
+ Sys.ways 6998409923129787269
+ Sys.wend 6538394587840364413
+ Sys.wend._f 1753920007488995327
+diff --git a/pins/runs.defs b/pins/runs.defs
+index 0f2bb5635..f26370994 100644
+--- a/pins/runs.defs
++++ b/pins/runs.defs
+@@ -1417,27 +1417,26 @@ CtrSpec.upto.match_1 13959711690211224343
+ CtrSpec.upto.match_3 17522895900015450615
+ DataMem 5342284128968599290
+ Deal.Asked 17109793529233484691
+-Deal.Asked.mk 9524985688892332619
++Deal.Asked.mk 4331837837639179056
+ Deal.Fault 11512360842426804272
+-Deal.Fine 2068445206688021917
++Deal.Fine 18157471371146238888
+ Deal.Fresh 17577479084361624606
+-Deal.Fresh.mk 3850556205470233949
++Deal.Fresh.mk 6429020059561707581
+ Deal.Given 13145303750257326844
+ Deal.Hands 15295009253510871759
+ Deal.Its 7308414948442984549
+ Deal.Late 16209573199380594687
+ Deal.Lay 1782896892424929772
+-Deal.MayWait 14234511323326555138
++Deal.MayWait 16654515554469164691
+ Deal.Older 3834233740648875437
+ Deal.Right 5340616283534200826
+-Deal.Right.mk 608372080789951715
++Deal.Right.mk 10927378615267467802
+ Deal.Says 150627087444483848
+-Deal.Taken 12603510651486279627
+ Deal.err 7440748611074188975
+ Deal.instDecidableIts 8236657791150847380
+-Deal.instDecidableMayWait 11401468966613890263
++Deal.instDecidableMayWait 12552030254434493604
+ Deal.noByte 592733842323989676
+-Deal.note 1996895059009238411
++Deal.note 16350435398607681181
+ Disk1.disk 7220591433460483179
+ Disk1.prog 9996840317295161325
+ Disk1.secret 887282239684250289
+@@ -3422,8 +3421,8 @@ Sand.Bytes.Gave 12098658378751080610
+ Sand.Bytes.Gone 9478407308903356429
+ Sand.Bytes.Is 10838675964191882402
+ Sand.Bytes.Is.mk 7724331069851489295
+-Sand.Bytes.KeysBegin 7145197796102675460
+-Sand.Bytes.KeysStay 5801577523019243146
++Sand.Bytes.KeysBegin 13071921096838641441
++Sand.Bytes.KeysStay 5830420996692215242
+ Sand.Bytes.Later 3644406473406515725
+ Sand.Bytes.Long 18200733143721856803
+ Sand.Bytes.Mem 4444466688086510801
+@@ -3467,7 +3466,7 @@ Sand.Bytes.Served.started 17807587054213089681
+ Sand.Bytes.Silent 8023134306051812028
+ Sand.Bytes.Stands 11236935679693907093
+ Sand.Bytes.Started 1666286905714819679
+-Sand.Bytes.Started.begins 14335686824495431933
++Sand.Bytes.Started.begins 15574430354296010815
+ Sand.Bytes.Started.long 1407702741722852084
+ Sand.Bytes.Started.stopped 12587499209570754791
+ Sand.Bytes.Stopped 12388136630324221510
+@@ -3721,12 +3720,9 @@ Sandbox.Meaning.badRight 10834415520350337703
+ Sandbox.Meaning.runs 462237314037380720
+ Sandbox.Rights 13226623997619605574
+ Sandbox.Rights.keys 10597817979251092923
+-Sandbox.Rights.mk 14436977825909154027
+-Sandbox.Rights.nothing 14172232502395746397
+-Sandbox.Rights.partOf 2554861150672948998
++Sandbox.Rights.mk 15607294931019486365
+ Sandbox.Rights.read 4597937542621941866
+ Sandbox.Rights.screen 14265032297004982617
+-Sandbox.Rights.share 3339263593855862532
+ Sandbox.Rights.within 1637518897656407422
+ Sandbox.Rights.write 17778815433047580401
+ Sandbox.Space 14533738212459241125
+@@ -3736,13 +3732,11 @@ Sandbox.Space.has 4050665787826880105
+ Sandbox.Space.inside 9581315694050473833
+ Sandbox.Space.mk 10734924069887639204
+ Sandbox.Word 5665152245361116069
+-Sandbox.allRights 941125960597807168
+-Sandbox.allRights.match_1 11451521494084950531
++Sandbox.allRights 712576783234676473
+ Sandbox.blocks 9576982297880209173
+ Sandbox.blocks.match_1 5339688174009560781
+ Sandbox.digit 1359228893946642345
+ Sandbox.entry 18051956494175309403
+-Sandbox.front 4155087773725695470
+ Sandbox.input 11393690903462714737
+ Sandbox.instDecidableDigit 1284805704060400664
+ Sandbox.instDecidableDigit._proof_1 13551359254365103517
+@@ -3769,10 +3763,9 @@ Sandbox.part 552127638235975928
+ Sandbox.program 11423946362655635751
+ Sandbox.program.match_1 14105585070803005899
+ Sandbox.rights 10403635579279156535
+-Sandbox.rights._f 9780578640336309480
++Sandbox.rights._f 6106056010841468962
+ Sandbox.rights.match_1 8206025003434438446
+ Sandbox.rights.match_3 6674807732840322824
+-Sandbox.shareWord 16650270135404107268
+ Sandbox.table 13824355531230953159
+ Sandbox.upper 9498866752058360291
+ Sandbox.value 4714128764490413324
+@@ -3906,7 +3899,6 @@ Sys.State.mk 14588489100057899152
+ Sys.State.next 10067790501605621569
+ Sys.TAB 16245750143900649588
+ Sys.Unmarked 6331248274674715389
+-Sys.WORD 5562970530950073601
+ Sys.Waits 13477777127893273760
+ Sys.Way 8531452726707170893
+ Sys.Way.more 265091274275564199
+@@ -3917,7 +3909,7 @@ Sys.alike 13845943859434830214
+ Sys.alike._f 6644302595992154062
+ Sys.answer 9450892783538712031
+ Sys.ask 1653655907282855050
+-Sys.asks 12011062422293597642
++Sys.asks 5621546484220130098
+ Sys.at' 6324728496222372357
+ Sys.b4 15113159535236425537
+ Sys.bLK 16746088678036058972
+@@ -3929,7 +3921,7 @@ Sys.behind 9552064024596280844
+ Sys.blocks1 10494143629997960824
+ Sys.cEL 11980884159514687458
+ Sys.ce 3838650951808192071
+-Sys.child 11590177175485711744
++Sys.child 6997869177047323478
+ Sys.clean 1467892459836273113
+ Sys.count1 8873372032823187380
+ Sys.cp 14993369138321051063
+@@ -3954,12 +3946,13 @@ Sys.file.match_1 7674645834311597349
+ Sys.fine 737683658015169828
+ Sys.fine._f 17780408199957222894
+ Sys.first 18066890129512069255
++Sys.flat 12113778239422390941
+ Sys.four 5827105234085802087
+-Sys.front 4389486517084961947
++Sys.front 1207609567176199175
+ Sys.g 12240749533234680705
+ Sys.gates 5292515156825571377
+-Sys.go 4973145246119180070
+-Sys.grant 8967795666332526190
++Sys.go 2234209172661863122
++Sys.grant 17909211278395382346
+ Sys.halt 16684611368848798676
+ Sys.hand 18365498590570079380
+ Sys.iNF 9640670449978146569
+@@ -3975,7 +3968,7 @@ Sys.lIN 17285569530431891235
+ Sys.lay 5228855766267989624
+ Sys.layoutOf 3813124154519302043
+ Sys.leave 10418433928873052178
+-Sys.left 14629686727542970447
++Sys.left 1920722171100648134
+ Sys.letter 10407820475786414204
+ Sys.lies 10094222525024866575
+ Sys.lim0 10585057204056263037
+@@ -3995,7 +3988,6 @@ Sys.mark 15792941366431662079
+ Sys.mark0 18028475304629950023
+ Sys.may 13211873503746343236
+ Sys.may._f 13493140251367932797
+-Sys.mayGive 14676824527818401911
+ Sys.more 7046531193296940772
+ Sys.n8 5818933455388662583
+ Sys.nEW 10791105567609395013
+@@ -4032,11 +4024,8 @@ Sys.rg 13448036162355593714
+ Sys.rights 2372010382555478331
+ Sys.rights._f 12780988958032763263
+ Sys.rights.match_1 9064881180949194530
+-Sys.rightsIn 2466843413901116052
+-Sys.rightsOf 10213948729377826978
+ Sys.run 17096224904843486788
+ Sys.say 8439670059407380540
+-Sys.says 14288141196520805490
+ Sys.settled 17770839960504293823
+ Sys.shared 3189015861661124914
+ Sys.slice 5033664585307637486
+@@ -4047,21 +4036,21 @@ Sys.spot 15795602206452294697
+ Sys.starting 14598928500435430210
+ Sys.store 5366242849221875098
+ Sys.tAB 12117223627775685331
+-Sys.table 6127449318470966926
++Sys.table 17600565584471799944
+ Sys.tables 8951635299807573088
+-Sys.take 15887875743135106377
++Sys.take 1854381033329359220
+ Sys.tb 1118597727145481801
+ Sys.told 12950081998127820059
+ Sys.w4 17172064333217697135
+ Sys.wRD 13624487443542945190
+-Sys.waits 3806034526513918713
++Sys.waits 11180293877077482555
+ Sys.ways 6998409923129787269
+ Sys.wend 6538394587840364413
+ Sys.wend._f 1753920007488995327
+ Sys.whole 11497196828338943212
+ Sys.whole._f 8106278565805770695
+ Sys.why 4259100659862926827
+-Sys.withFile 9661108521031883378
++Sys.withFile 10959106104015686972
+ Sys.zer 14383772336181712709
+ Templates.Env 6161043867596307964
+ Templates.Fail 15442969805527093513
+diff --git a/pins/runs.says b/pins/runs.says
+index 15254dab5..7dc5151db 100644
+--- a/pins/runs.says
++++ b/pins/runs.says
+@@ -500,99 +500,6 @@ Sand.Bytes.since_first
+         Sand.Bytes.Counted j t v →
+           Sand.Home9 j' v.mem v.disk t' → Deal.Late t'.mem j' → 200 * UInt64.ofNat (Sys.n8 t.mem (Sys.CEL + 48)) < UInt64.ofNat (Sys.kept t'.mem j' 22) - UInt64.ofNat (Sys.kept t.mem j 22)
+ 
+-Sand.Bytes.no_right_bad
+-∀ [Pr : Sand.Progs] [B : Sand.Boots] {fails silent gone full : Prop} {found : Nat → Prop} {d j : Nat} {b t v : Sys.State} {r : Sand.Bytes.Real},
+-  Sand.Bytes.Away r.cpu.code →
+-    Sys.kept t.mem j 18 = 128 →
+-      Sys.kept t.mem j 0 = 6 → Sand.Bytes.Enters j v r → Sys.kept v.mem j 0 = 1 → (Sys.rightsOf t.mem j).keys = Bool.false → ¬Sand.Bytes.Served fails found silent gone full b d j t r
+-
+-Sand.Bytes.made_up_bad
+-∀ [Pr : Sand.Progs] [B : Sand.Boots] {fails silent gone full : Prop} {p : Nat → Sand.Bytes.Real} {m e d j k : Nat} {b t v : Sys.State} {r : Sand.Bytes.Real},
+-  Sand.Bytes.Away r.cpu.code →
+-    Sys.kept t.mem j 18 = 128 →
+-      Sys.kept t.mem j 0 = 6 →
+-        Sand.Bytes.Enters j v r →
+-          Sys.kept v.mem j 0 = 1 →
+-            Sys.kept v.mem j 2 = k → ¬Deal.Lay t.mem k → ¬Sand.Bytes.Struck p m e k ∨ k / 65536 = 3 → ¬Sand.Bytes.Served fails (Sand.Bytes.Reported p m e) silent gone full b d j t r
+-
+-Sand.Bytes.keeps_bad
+-∀ [Pr : Sand.Progs] [B : Sand.Boots] {p : Nat → Sand.Bytes.Real} {m e k : Nat} {t v : Sys.State},
+-  k ≠ 0 → ¬Deal.Lay t.mem k → Deal.Lay v.mem k → ¬Sand.Bytes.Struck p m e k ∨ k / 65536 = 3 → ¬Sand.Bytes.KeysStay (Sand.Bytes.Reported p m e) t v
+-
+-Sand.Bytes.hasty_bad
+-∀ [Pr : Sand.Progs] [B : Sand.Boots] {fails gone full : Prop} {found : Nat → Prop} {p : Nat → Sand.Bytes.Real} {m e d j : Nat} {b t v : Sys.State} {r : Sand.Bytes.Real},
+-  Sand.Bytes.Away r.cpu.code →
+-    Sys.kept t.mem j 18 = 128 →
+-      Sys.kept t.mem j 0 = 6 →
+-        Deal.MayWait t.mem j →
+-          Sys.kept t.mem j 7 ≠ 0 →
+-            Sand.Bytes.Enters j v r → Sys.kept v.mem j 0 = 0 → ¬Sand.Bytes.Rested p m e → ¬Sand.Bytes.Served fails found (Sand.Bytes.Silent p b m e (Sys.kept t.mem j 7)) gone full b d j t r
+-
+-Sand.Bytes.blindly_bad
+-∀ [Pr : Sand.Progs] [B : Sand.Boots] {fails silent gone full : Prop} {p : Nat → Sand.Bytes.Real} {m e d j : Nat} {b t v : Sys.State} {r : Sand.Bytes.Real},
+-  Sand.Bytes.Away r.cpu.code →
+-    Sys.kept t.mem j 18 = 128 →
+-      Sys.kept t.mem j 0 = 6 →
+-        Deal.MayWait t.mem j → Sand.Bytes.Enters j v r → (∀ (k : Nat), ¬Sand.Bytes.Struck p m e k) → ¬Sand.Bytes.Served fails (Sand.Bytes.Reported p m e) silent gone full b d j t r
+-
+-Sand.Bytes.forever_bad
+-∀ [Pr : Sand.Progs] [B : Sand.Boots] {fails silent gone full : Prop} {found : Nat → Prop} {d j : Nat} {b t : Sys.State} {r : Sand.Bytes.Real},
+-  (∀ (i : Nat) (v : Sys.State), ¬Sand.Bytes.Enters i v r) → ¬Sand.Bytes.Ended b r → ¬Sand.Bytes.Stopped r → ¬Sand.Bytes.Served fails found silent gone full b d j t r
+-
+-Sand.Bytes.child_forever_bad
+-∀ [Pr : Sand.Progs] [B : Sand.Boots] {fails silent gone full : Prop} {found : Nat → Prop} {d j : Nat} {b t : Sys.State} {r : Sand.Bytes.Real},
+-  Sys.kept t.mem (j + 1) 0 = 6 →
+-    (∀ (i : Nat) (v : Sys.State), ¬Sand.Bytes.Enters i v r) → ¬Sand.Bytes.Ended b r → ¬Sand.Bytes.Stopped r → ¬Sand.Bytes.Served fails found silent gone full b d (j + 1) t r
+-
+-Sand.Bytes.start_gives
+-∀ [Pr : Sand.Progs] [B : Sand.Boots] [Sand.Firm] {fails silent gone full : Prop} {found : Nat → Prop} {d j : Nat} {b t v : Sys.State} {r : Sand.Bytes.Real} {q' : Sandbox.Rights},
+-  Sand.Bytes.Away r.cpu.code →
+-    j ≤ 3 →
+-      Sys.kept t.mem j 0 = 4 →
+-        Sys.kept t.mem j 18 = 128 →
+-          Sand.Bytes.Enters (j + 1) v r →
+-            Sys.rightsOf v.mem (j + 1) = q' →
+-              Sand.Bytes.Served fails found silent gone full b d j t r →
+-                ((Sys.rightsOf t.mem j).share = Bool.true ∧ q'.partOf (Sys.rightsOf t.mem j) ∨ q'.nothing) ∧
+-                  Sys.n8 t.mem (Sys.lay j (Sys.kept t.mem j 7) + 304) ≤ 3 ∧ Sys.n8 v.mem (Sys.WORD j) = Sys.n8 t.mem (Sys.WORD j)
+-
+-Sand.Bytes.unshared_bad
+-∀ [Pr : Sand.Progs] [B : Sand.Boots] [Sand.Firm] {fails silent gone full : Prop} {found : Nat → Prop} {d j : Nat} {b t v : Sys.State} {r : Sand.Bytes.Real},
+-  Sand.Bytes.Away r.cpu.code →
+-    j ≤ 3 →
+-      Sys.kept t.mem j 0 = 4 →
+-        Sys.kept t.mem j 18 = 128 →
+-          Sand.Bytes.Enters (j + 1) v r → (Sys.rightsOf t.mem j).share = Bool.false → ¬(Sys.rightsOf v.mem (j + 1)).nothing → ¬Sand.Bytes.Served fails found silent gone full b d j t r
+-
+-Sand.Bytes.more_bad
+-∀ [Pr : Sand.Progs] [B : Sand.Boots] [Sand.Firm] {fails silent gone full : Prop} {found : Nat → Prop} {d j : Nat} {b t v : Sys.State} {r : Sand.Bytes.Real},
+-  Sand.Bytes.Away r.cpu.code →
+-    j ≤ 3 →
+-      Sys.kept t.mem j 0 = 4 →
+-        Sys.kept t.mem j 18 = 128 → Sand.Bytes.Enters (j + 1) v r → ¬(Sys.rightsOf v.mem (j + 1)).partOf (Sys.rightsOf t.mem j) → ¬Sand.Bytes.Served fails found silent gone full b d j t r
+-
+-Sand.Bytes.keyless_bad
+-∀ [Pr : Sand.Progs] [B : Sand.Boots] [Sand.Firm] {fails silent gone full : Prop} {found : Nat → Prop} {d j : Nat} {b t v : Sys.State} {r : Sand.Bytes.Real},
+-  Sand.Bytes.Away r.cpu.code →
+-    j ≤ 3 →
+-      Sys.kept t.mem j 0 = 4 →
+-        Sys.kept t.mem j 18 = 128 →
+-          Sand.Bytes.Enters (j + 1) v r → (Sys.rightsOf t.mem j).keys = Bool.false → (Sys.rightsOf v.mem (j + 1)).keys = Bool.true → ¬Sand.Bytes.Served fails found silent gone full b d j t r
+-
+-Sand.Bytes.parent_bad
+-∀ [Pr : Sand.Progs] [B : Sand.Boots] [Sand.Firm] {fails silent gone full : Prop} {found : Nat → Prop} {d j : Nat} {b t v : Sys.State} {r : Sand.Bytes.Real},
+-  Sand.Bytes.Away r.cpu.code →
+-    j ≤ 3 →
+-      Sys.kept t.mem j 0 = 4 →
+-        Sys.kept t.mem j 18 = 128 → Sand.Bytes.Enters (j + 1) v r → Sys.n8 v.mem (Sys.WORD j) ≠ Sys.n8 t.mem (Sys.WORD j) → ¬Sand.Bytes.Served fails found silent gone full b d j t r
+-
+-Sand.Bytes.word_bad
+-∀ [Pr : Sand.Progs] [B : Sand.Boots] [Sand.Firm] {fails silent gone full : Prop} {found : Nat → Prop} {d j : Nat} {b t v : Sys.State} {r : Sand.Bytes.Real},
+-  Sand.Bytes.Away r.cpu.code →
+-    j ≤ 3 →
+-      Sys.kept t.mem j 0 = 4 →
+-        Sys.kept t.mem j 18 = 128 → Sand.Bytes.Enters (j + 1) v r → 3 < Sys.n8 t.mem (Sys.lay j (Sys.kept t.mem j 7) + 304) → ¬Sand.Bytes.Served fails found silent gone full b d j t r
+-
+ Sand.Bytes.Believed.stands
+ ∀ [Pr : Sand.Progs] [B : Sand.Boots] {X : Type u_1} {P : X → Level.State MachineData → Level.State MachineData} {phys : Nat} {src : Nat → List UInt8} {comp : Nat → Proven.Top.Alloc.CompiledA}
+   {N : Nat → Sand.Bytes.Real → Sand.Bytes.Real → Prop} {s : Proven.Top.X86KState} {d : Sand.Disks} {p : Nat → Sand.Bytes.Real},
+@@ -647,11 +554,10 @@ Sand.Bytes.whole_run
+             Sand.Bytes.Unending (fun k => Sand.Bytes.Plays (K k)) (Sand.Bytes.ableOf comp s0) Disk1.disk p ∧
+               ((∃ e, Sand.Bytes.Gave src comp (p e)) ∨
+                 ∃ m b t,
+-                  Sand.Bytes.Typed p m b t { read := [{ first := 2568, count := 8 }], write := [{ first := 2568, count := 8 }], keys := Bool.false, screen := Bool.false, share := Bool.false } [83]
+-                      [[97], [120]] ∧
++                  Sand.Bytes.Typed p m b t { read := [{ first := 2568, count := 8 }], write := [{ first := 2568, count := 8 }], keys := Bool.false, screen := Bool.false } [83] [[97], [120]] ∧
+                     Sys.lineOf t = "r:2 w:2 S a x".toUTF8.toList ∧
+                       ((∃ e, Sand.Bytes.Gave src comp (p e)) ∨
+                         ∃ e0 e1 e2 e3 e4 e5 e6 v0 t1 v1 t2 v2 t3,
+-                          Sand.Bytes.Whole b { read := [{ first := 2568, count := 8 }], write := [{ first := 2568, count := 8 }], keys := Bool.false, screen := Bool.false, share := Bool.false }
++                          Sand.Bytes.Whole b { read := [{ first := 2568, count := 8 }], write := [{ first := 2568, count := 8 }], keys := Bool.false, screen := Bool.false }
+                             (Sandbox.input [[97], [120]]) Disk1.secret Disk1.disk p m e0 e1 e2 e3 e4 e5 e6 v0 t1 v1 t2 v2 t3))
+ 
+diff --git a/pins/sand86.defs b/pins/sand86.defs
+index b9698b970..a1f58c5b8 100644
+--- a/pins/sand86.defs
++++ b/pins/sand86.defs
+@@ -3180,10 +3180,9 @@ Sandbox.Meaning.badRight 10834415520350337703
+ Sandbox.Meaning.runs 462237314037380720
+ Sandbox.Rights 13226623997619605574
+ Sandbox.Rights.keys 10597817979251092923
+-Sandbox.Rights.mk 14436977825909154027
++Sandbox.Rights.mk 15607294931019486365
+ Sandbox.Rights.read 4597937542621941866
+ Sandbox.Rights.screen 14265032297004982617
+-Sandbox.Rights.share 3339263593855862532
+ Sandbox.Rights.write 17778815433047580401
+ Sandbox.Space 14533738212459241125
+ Sandbox.Space.count 18227709820605221348
+@@ -3191,12 +3190,10 @@ Sandbox.Space.first 16643106809072026316
+ Sandbox.Space.has 4050665787826880105
+ Sandbox.Space.mk 10734924069887639204
+ Sandbox.Word 5665152245361116069
+-Sandbox.allRights 941125960597807168
+-Sandbox.allRights.match_1 11451521494084950531
++Sandbox.allRights 712576783234676473
+ Sandbox.blocks 9576982297880209173
+ Sandbox.blocks.match_1 5339688174009560781
+ Sandbox.digit 1359228893946642345
+-Sandbox.front 4155087773725695470
+ Sandbox.instDecidableDigit 1284805704060400664
+ Sandbox.instDecidableDigit._proof_1 13551359254365103517
+ Sandbox.instDecidableLetter 17647190821874685762
+@@ -3217,10 +3214,9 @@ Sandbox.ofRight 11786177077842206045
+ Sandbox.ofRight._sparseCasesOn_1 2994681538302923582
+ Sandbox.ofRight.match_1 3822341212849469311
+ Sandbox.rights 10403635579279156535
+-Sandbox.rights._f 9780578640336309480
++Sandbox.rights._f 6106056010841468962
+ Sandbox.rights.match_1 8206025003434438446
+ Sandbox.rights.match_3 6674807732840322824
+-Sandbox.shareWord 16650270135404107268
+ Sandbox.table 13824355531230953159
+ Sandbox.value 4714128764490413324
+ Sandbox.words 7103941876381376620
+@@ -3391,7 +3387,7 @@ Sys.alike 13845943859434830214
+ Sys.alike._f 6644302595992154062
+ Sys.answer 9450892783538712031
+ Sys.ask 1653655907282855050
+-Sys.asks 12011062422293597642
++Sys.asks 5621546484220130098
+ Sys.at' 6324728496222372357
+ Sys.b4 15113159535236425537
+ Sys.bLK 16746088678036058972
+@@ -3403,7 +3399,7 @@ Sys.behind 9552064024596280844
+ Sys.blocks1 10494143629997960824
+ Sys.cEL 11980884159514687458
+ Sys.ce 3838650951808192071
+-Sys.child 11590177175485711744
++Sys.child 6997869177047323478
+ Sys.clean 1467892459836273113
+ Sys.count1 8873372032823187380
+ Sys.cp 14993369138321051063
+@@ -3429,12 +3425,12 @@ Sys.file.match_1 7674645834311597349
+ Sys.fine 737683658015169828
+ Sys.fine._f 17780408199957222894
+ Sys.four 5827105234085802087
+-Sys.front 4389486517084961947
++Sys.front 1207609567176199175
+ Sys.g 12240749533234680705
+ Sys.gates 5292515156825571377
+ Sys.gives' 7916222347148066647
+-Sys.go 4973145246119180070
+-Sys.grant 8967795666332526190
++Sys.go 2234209172661863122
++Sys.grant 17909211278395382346
+ Sys.halt 16684611368848798676
+ Sys.hand 18365498590570079380
+ Sys.iNF 9640670449978146569
+@@ -3448,7 +3444,7 @@ Sys.lIM 15515760882004937437
+ Sys.lIN 17285569530431891235
+ Sys.layoutOf 3813124154519302043
+ Sys.leave 10418433928873052178
+-Sys.left 14629686727542970447
++Sys.left 1920722171100648134
+ Sys.letter 10407820475786414204
+ Sys.lies 10094222525024866575
+ Sys.lim0 10585057204056263037
+@@ -3468,7 +3464,6 @@ Sys.mark 15792941366431662079
+ Sys.mark0 18028475304629950023
+ Sys.may 13211873503746343236
+ Sys.may._f 13493140251367932797
+-Sys.mayGive 14676824527818401911
+ Sys.more 7046531193296940772
+ Sys.n8 5818933455388662583
+ Sys.nEW 10791105567609395013
+@@ -3514,7 +3509,7 @@ Sys.r23 3244833265119261395
+ Sys.r24 7895511309968796711
+ Sys.r25 15903810594088953407
+ Sys.r26 4603291888412349455
+-Sys.r27 5215609991061682544
++Sys.r27 13326329242466265185
+ Sys.r3 17979222884687887897
+ Sys.r4 9710021926827884060
+ Sys.r5 2738890400758596631
+@@ -3537,7 +3532,6 @@ Sys.run 17096224904843486788
+ Sys.running 2408802606039814514
+ Sys.s25 17990723120933850725
+ Sys.say 8439670059407380540
+-Sys.says 14288141196520805490
+ Sys.settled 17770839960504293823
+ Sys.shared 3189015861661124914
+ Sys.size' 10240831117981180926
+@@ -3552,22 +3546,22 @@ Sys.spot 15795602206452294697
+ Sys.starting 14598928500435430210
+ Sys.store 5366242849221875098
+ Sys.tAB 12117223627775685331
+-Sys.table 6127449318470966926
++Sys.table 17600565584471799944
+ Sys.tables 8951635299807573088
+-Sys.take 15887875743135106377
++Sys.take 1854381033329359220
+ Sys.tb 1118597727145481801
+ Sys.told 12950081998127820059
+-Sys.typed 6301197036850821620
++Sys.typed 12378192851042352487
+ Sys.w4 17172064333217697135
+ Sys.wRD 13624487443542945190
+-Sys.waits 3806034526513918713
++Sys.waits 11180293877077482555
+ Sys.ways 6998409923129787269
+ Sys.wend 6538394587840364413
+ Sys.wend._f 1753920007488995327
+ Sys.whole 11497196828338943212
+ Sys.whole._f 8106278565805770695
+ Sys.why 4259100659862926827
+-Sys.withFile 9661108521031883378
++Sys.withFile 10959106104015686972
+ Sys.wordsOut 11811770048476182785
+ Sys.x0 13058445103181843943
+ Sys.x1 13265691241834818827
+diff --git a/pins/sand86.says b/pins/sand86.says
+index 7379b05ad..b1d7634e9 100644
+--- a/pins/sand86.says
++++ b/pins/sand86.says
+@@ -363,7 +363,7 @@ Sand.Bytes.enter_met
+               Sand.Bytes.Away (Sand.Bytes.codeOf comp) ∧
+                 Sand.Boxed Sand.Boots.firm ∧
+                   Sys.Entered { mem := Sys.M0, disk := d, next := Sys.x0 } { mem := Sys.M25, disk := d, next := Sys.x25 }
+-                      { read := [{ first := 2568, count := 8 }], write := [{ first := 2568, count := 8 }], keys := Bool.false, screen := Bool.false, share := Bool.false } [83] [[97], [120]] ∧
++                      { read := [{ first := 2568, count := 8 }], write := [{ first := 2568, count := 8 }], keys := Bool.false, screen := Bool.false } [83] [[97], [120]] ∧
+                     Sand.Head { mem := Sys.M0, disk := d, next := Sys.x0 } d (Sand.Bytes.cpuOf (Sand.Bytes.pressedOf comp Sys.M25 Sys.x25 s0)) { mem := Sys.M25, disk := d, next := Sys.x25 } []
+                         (Sand.Bytes.out Sys.x25) Sand.Code.REC ∧
+                       Sand.Bytes.Is (Sand.Bytes.pressedOf comp Sys.M25 Sys.x25 s0) (Sand.behind Sand.Code.loop) (Sand.Bytes.cpuOf (Sand.Bytes.pressedOf comp Sys.M25 Sys.x25 s0)) ∧
+@@ -381,7 +381,7 @@ Sand.Bytes.typed_met
+                 Sand.Boxed Sand.Boots.firm ∧
+                   Sys.Start { mem := Sys.M0, disk := d, next := Sys.x0 } ∧
+                     Sys.phase { mem := Sys.M28, disk := d, next := Sys.x28 } = 17 ∧
+-                      Sys.typed Sys.x28 = { read := [{ first := 2568, count := 8 }], write := [{ first := 2568, count := 8 }], keys := Bool.false, screen := Bool.false, share := Bool.false } ∧
++                      Sys.typed Sys.x28 = { read := [{ first := 2568, count := 8 }], write := [{ first := 2568, count := 8 }], keys := Bool.false, screen := Bool.false } ∧
+                         Sand.Turn { mem := Sys.M0, disk := d, next := Sys.x0 } { mem := Sys.M28, disk := d, next := Sys.x28 } d (Sand.Bytes.cpuOf (Sand.Bytes.pressedOf comp Sys.M28 Sys.x28 s0)) ∧
+                           Sand.Bytes.Is (Sand.Bytes.pressedOf comp Sys.M28 Sys.x28 s0) (Sand.behind Sand.Code.loop) (Sand.Bytes.cpuOf (Sand.Bytes.pressedOf comp Sys.M28 Sys.x28 s0)) ∧
+                             (Sand.Bytes.pressedOf comp Sys.M28 Sys.x28 s0).code = Sand.Bytes.codeOf comp
 diff --git a/proofs/Again.lean b/proofs/Again.lean
 index 2c71cacb6..063f9913d 100644
 --- a/proofs/Again.lean
@@ -1811,7 +2799,7 @@ index 70a56f312..f8cf6cb95 100644
  end
  end Sys
 diff --git a/proofs/Booted.lean b/proofs/Booted.lean
-index b798dade9..ed78e1acf 100644
+index b798dade9..c156b69cc 100644
 --- a/proofs/Booted.lean
 +++ b/proofs/Booted.lean
 @@ -1,5 +1,5 @@
@@ -1821,7 +2809,7 @@ index b798dade9..ed78e1acf 100644
  import Lean
  /-! # From the start to a typed line: a run of `sys` that is there
  `enter_machine` (code/Placed86.lean) speaks of a machine that has come from `Start` to a prompt where a line has been typed and Enter is pressed. Here is such a run: a disk with the mark, two partitions and limits (`mark0`, `lim0`); 12 rounds to the prompt, then the 13 keys of `r:2 w:2 S a x`, one round for each, and Enter. What `sys` gets in each round (`x1` to `x25`) and which records it gives (`r0` to `r24`) stands here as numbers, computed when this file is made; that they are right, Lean's kernel checks (`decide +kernel`). `boxtables` and `boxgates` are not computed: their theorems say that they say yes. -/
-@@ -24,40 +24,43 @@ def lim0 : List UInt8 := bytes% "SANDBOX LIMITS".toUTF8.toList ++ zeros 2 ++ num
+@@ -24,40 +24,45 @@ def lim0 : List UInt8 := bytes% "SANDBOX LIMITS".toUTF8.toList ++ zeros 2 ++ num
  def D0 (a b : Nat) : List UInt8 := if a = 0 then (if b = 0 then mark0 else if b = 1 then lim0 else []) else []
  /-- one disk; ticks; where BOSS and the memory of `sys` are; the disk is there, whole, not read only, with blocks of 512 bytes, and 2999 is the last one -/
  def inf0 : List UInt8 := bytes% num8 1 ++ num8 100000 ++ num8 0x10000000 ++ num8 0x100000000 ++ (zeros 5 ++ [1, 0, 0] ++ zeros 4 ++ num4 512 ++ num8 2999 ++ num8 0) ++ zeros 16
@@ -1830,6 +2818,8 @@ index b798dade9..ed78e1acf 100644
 +def M0 : Mem := patch 0x1300000 80 (fun i => inf0.getD i 0) (patch 0x13A8000 16 (fun i => bif Nat.beq i 0 then 80 else bif Nat.beq i 8 then 25 else 0) (fun _ => 0))
  def x0 : List UInt8 := []
  /-! ## Round after round -/
++-- to compute a round counts as work for Lean's limit, too
++set_option maxHeartbeats 0
  set_option hygiene false in
 -/-- round `i`: from the memory `M` and the input `x` to `M'` and `x'`, with the records `r`; `a`: that `sys` gives them, `b`: that `x'` is what comes next -/
 -macro "round% " M:ident x:ident r:ident a:ident b:ident M':ident x':ident key:num : command => `(
@@ -2058,10 +3048,81 @@ index a76e5d077..baff024df 100644
    start : StartRounds
    not_start : NotStarted
 diff --git a/proofs/Deals.lean b/proofs/Deals.lean
-index 11b0f133a..fa8725722 100644
+index 11b0f133a..d45c26b1a 100644
 --- a/proofs/Deals.lean
 +++ b/proofs/Deals.lean
-@@ -321,6 +321,6 @@ theorem flush_round : FlushRound := fun b s j a k0 => by
+@@ -2,6 +2,7 @@
+ import Deals4
+ import Guarded
+ import Unwritten
++import Draws
+ import Waits
+ /-! # One round of `sys` for each case: what a program asks for
+ Proofs of `ReadRound`, `WriteRound`, `RefusedRound`, `OtherRound`, `PrintRound` and `FlushRound` of proofs/Deal.lean. -/
+@@ -236,6 +237,11 @@ theorem errs {s : State} {j : Nat} {e : Nat} (h0 : 0 < e) (h1 : e < 4096) (h : G
+     GoesOn s j fun _ v => (v.disk = s.disk) ∧ ∃ (e : Nat), (0 < e) ∧ (e < 4096) ∧ Says j s v (err e) noByte := by
+   obtain ⟨p, c, m, l, k⟩ := h
+   exact ⟨p, c, m, l, fun bad v lo g => ⟨(k bad v lo g).1, e, h0, h1, (k bad v lo g).2⟩⟩
++/-- cell 28: was `screen:` typed? -/
++theorem full_at {b s : State} {j : Nat} (a : Asks b s j) : (Sys.full s.next == 1) = true ↔ Screened s.mem := by
++  have e : (g s.next 28).toNat = n8 s.mem (CEL + 224) := by
++    rw [(who_at a.start a.rounds a.who).2.2.2 28 (by decide), UInt64.toNat_ofNat']; exact Nat.mod_eq_of_lt (Sys.n8_lt _ _)
++  unfold Sys.full Screened; rw [beq_iff_eq, ← UInt64.toNat_inj, UInt64.toNat_mod, UInt64.toNat_div, e]; rfl
+ /-- **anything else** -/
+ theorem other_round : OtherRound := fun b s j a w => by
+   have S := seen a
+@@ -259,16 +265,20 @@ theorem other_round : OtherRound := fun b s j a w => by
+     have rg0 : rg s.next 0 = 3 := UInt64.toNat_inj.1 (S.r0.trans k0)
+     have c : ¬ (spot s.next (g s.next 14) (rg s.next 7) (rg s.next 6) 0 != 0 && decide (rg s.next 6 ≤ 4096)) = true := fun h => by
+       rw [Bool.and_eq_true, bne_iff_ne, decide_eq_true_eq, UInt64.le_iff_toNat_le, S.r6] at h; exact not ⟨s1.1 h.1, h.2⟩
++    by_cases fu : (Sys.full s.next == 1) = true
++    · have m' : Sys.m s.next = answer s.next (0 - 13) o := by
++        rw [mm]; unfold asks; dsimp only; rw [rg0, if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos (by decide), if_pos fu]
++      exact errs (e := 13) (by decide) (by decide) (says_goes S m' q keep)
+     have m' : Sys.m s.next = answer s.next (no (spot s.next (g s.next 14) (rg s.next 7) (rg s.next 6) 0) 22) o := by
+-      rw [mm]; unfold asks; dsimp only; rw [rg0, if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos (by decide), if_neg c]
++      rw [mm]; unfold asks; dsimp only; rw [rg0, if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos (by decide), if_neg fu, if_neg c]
+     by_cases I : Its (0 == 1) (kept s.mem j 7) (kept s.mem j 6)
+     · exact errs (e := 22) (by decide) (by decide) (no_says S s1 m' q keep (if_pos I).symm)
+     · exact errs (e := 14) (by decide) (by decide) (no_says S s1 m' q keep (if_neg I).symm)
+-  · have ne : ∀ (v : UInt64), v.toNat ≤ 5 → ¬ (rg s.next 0 == v) = true := fun v hv h => by
++  · have ne : ∀ (v : UInt64), v.toNat ≤ 7 → ¬ (rg s.next 0 == v) = true := fun v hv h => by
+       have := congrArg UInt64.toNat (beq_iff_eq.1 h); rw [S.r0] at this; omega
+     have m' : Sys.m s.next = answer s.next (0 - 38) o := by
+       rw [mm]; unfold asks; dsimp only
+-      rw [if_neg (ne 0 (by decide)), if_neg (ne 1 (by decide)), if_neg (ne 2 (by decide)), if_neg (ne 3 (by decide)), if_neg (ne 4 (by decide)), if_neg (ne 5 (by decide))]
++      rw [if_neg (ne 0 (by decide)), if_neg (ne 1 (by decide)), if_neg (ne 2 (by decide)), if_neg (ne 3 (by decide)), if_neg (ne 4 (by decide)), if_neg (ne 5 (by decide)), if_neg (ne 7 (by decide))]
+     exact errs (e := 38) (by decide) (by decide) (says_goes S m' q keep)
+ /-- **a text is printed** -/
+ theorem print_round : PrintRound := fun b s j a k0 its small => by
+@@ -279,17 +289,23 @@ theorem print_round : PrintRound := fun b s j a k0 its small => by
+   have rg0 : rg s.next 0 = 3 := UInt64.toNat_inj.1 (S.r0.trans k0)
+   have c : (spot s.next (g s.next 14) (rg s.next 7) (rg s.next 6) 0 != 0 && decide (rg s.next 6 ≤ 4096)) = true := by
+     rw [Bool.and_eq_true, bne_iff_ne, decide_eq_true_eq, UInt64.le_iff_toNat_le, S.r6]; exact ⟨s1.2 its, small⟩
++  by_cases fu : (Sys.full s.next == 1) = true
++  · rw [if_pos ((full_at a).1 fu)]
++    have m' : Sys.m s.next = answer s.next (0 - 13) o := by
++      rw [mm]; unfold asks; dsimp only; rw [rg0, if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos (by decide), if_pos fu]
++    exact says_goes S m' q keep
++  rw [if_neg fun h => fu ((full_at a).2 h)]
+   generalize ep : spot s.next (g s.next 14) (rg s.next 7) (rg s.next 6) 0 = p at c
+   have m' : Sys.m s.next = answer s.next 0 (raw s.next p (rg s.next 6) 7 o) := by
+-    rw [mm]; unfold asks; dsimp only; rw [rg0, if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos (by decide), ep, if_pos c]
++    rw [mm]; unfold asks; dsimp only; rw [rg0, if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos (by decide), if_neg fu, ep, if_pos c]
+   have E : CEL = 0x1200000 := rfl
+   have W : ∀ (i : Nat), Wide i → 0x1200038 ≤ i := fun i h => by unfold Wide Sys.Fixed at h; omega
+   have keep' : After (raw s.next p (rg s.next 6) 7 o) s (Keeps Wide s) := by
+     unfold raw
+-    refine r8_k (run_k (cp_k (pk_k keep fun i h => .inr ?_) fun i h => .inr ?_) fun i h => by have := W i h; unfold Wide Sys.Fixed at h; omega)
++    refine text_k (run_s (cp_k (pk_k keep fun i h => .inr ?_) fun i h => .inr ?_) wide_scrap) wide_scrap
+     · have := W i h; simp only [UInt64.reduceToNat]; omega
+     · have := W i h; have := S.r6; simp only [UInt64.reduceToNat]; omega
+-  exact says_goes S m' (rcd_q (rcd_q (rcd_q (rcd_q q)))) keep'
++  exact says_goes S m' (text_q (run_q (cp_q (pk_q q)))) keep'
+ /-- **a flush** -/
+ theorem flush_round : FlushRound := fun b s j a k0 => by
+   have S := seen a
+@@ -321,6 +337,6 @@ theorem flush_round : FlushRound := fun b s j a k0 => by
      rcases z2 (.inr (.inr rfl)) with z | z
      · exact .inl ⟨rax.trans z, frame⟩
      · exact .inr ⟨rax.trans z, frame⟩
@@ -2071,10 +3132,10 @@ index 11b0f133a..fa8725722 100644
 +theorem rounds : Rounds := ⟨read_round, write_round, refused_round, other_round, print_round, draw_round, flush_round, start_rounds, not_started, ended_round, on_round, look_round, wait_round, over_round, prompt_round⟩
  end Deal
 diff --git a/proofs/Deals2.lean b/proofs/Deals2.lean
-index 20d5ab332..ab3099084 100644
+index 20d5ab332..c65f19a2d 100644
 --- a/proofs/Deals2.lean
 +++ b/proofs/Deals2.lean
-@@ -22,10 +22,19 @@ theorem pk_q {a v : UInt64} (h : Quiets o) : Quiets (pk x a v o) := rcd_q h
+@@ -22,10 +22,20 @@ theorem pk_q {a v : UInt64} (h : Quiets o) : Quiets (pk x a v o) := rcd_q h
  theorem ce_q {i v : UInt64} (h : Quiets o) : Quiets (ce x i v o) := pk_q h
  theorem reg_q {i r v : UInt64} (h : Quiets o) : Quiets (reg x i r v o) := pk_q h
  theorem nxt_q {f a n : UInt64} (h : Quiets o) : Quiets (nxt x f a n o) := rcd_q (rcd_q (rcd_q (rcd_q h)))
@@ -2085,6 +3146,7 @@ index 20d5ab332..ab3099084 100644
 +theorem shown_q (h : Quiets o) : Quiets (Sys.shown x o) := by unfold Sys.shown; exact zer_q (zer_q (rcd_q (cp_q (run_q h))))
 +theorem empty_q (h : Quiets o) : Quiets (Sys.empty' x o) := by unfold Sys.empty'; exact shown_q (pk_q (cp_q h))
 +theorem clr_q (h : Quiets o) : Quiets (Sys.clr x o) := by unfold Sys.clr; split; exact empty_q h; exact h
++theorem text_q {c : UInt64} (h : Quiets o) : Quiets (Sys.text x c o) := by unfold Sys.text; exact shown_q (pk_q (pk_q (cp_q (cp_q h))))
 +theorem say_q {k a c : UInt64} (h : Quiets o) : Quiets (say x k a c o) := by unfold say Sys.text; exact shown_q (pk_q (pk_q (cp_q (cp_q (run_q (pk_q (pk_q h)))))))
 +theorem title_q {w : UInt64} (h : Quiets o) : Quiets (Sys.title x w o) := by unfold Sys.title; exact rcd_q (pk_q (pk_q (cp_q (run_q (pk_q (pk_q (cp_q (cp_q h))))))))
 +theorem named_q (h : Quiets o) : Quiets (Sys.named x o) := by unfold Sys.named; split; exact title_q (ce_q h); exact h
@@ -2097,7 +3159,7 @@ index 20d5ab332..ab3099084 100644
  end
  /-! ## What a record leaves as it was -/
  /-- of the bytes `F` none has changed, and nothing on a disk -/
-@@ -39,8 +48,13 @@ theorem cp_k {a b n : UInt64} (h : After o s (Keeps F s)) (q : ∀ (i : Nat), F
+@@ -39,8 +49,13 @@ theorem cp_k {a b n : UInt64} (h : After o s (Keeps F s)) (q : ∀ (i : Nat), F
  theorem pk_k {a v : UInt64} (h : After o s (Keeps F s)) (q : ∀ (i : Nat), F i → i < a.toNat % 4294967296 ∨ a.toNat % 4294967296 + 8 ≤ i) : After (pk x a v o) s (Keeps F s) := by
    refine Sys.after_rcd h fun t u ⟨k, d⟩ g => ?_; simp [Sys.Obey] at g; obtain ⟨g1, _, g3, _⟩ := g
    exact ⟨fun i hi => (g3 i (q i hi)).trans (k i hi), g1.trans d⟩
@@ -2113,7 +3175,7 @@ index 20d5ab332..ab3099084 100644
  theorem r12_k {a b c : UInt64} (h : After o s (Keeps F s)) (q : ∀ (i : Nat), F i → i < CEL + 16 ∨ CEL + 24 ≤ i) : After (rcd x 12 a b c o) s (Keeps F s) := by
    refine Sys.after_rcd h fun t u ⟨k, d⟩ g => ?_; simp [Sys.Obey] at g; obtain ⟨g1, _, g3⟩ := g
    exact ⟨fun i hi => (g3 i (by have := q i hi; omega)).trans (k i hi), g1.trans d⟩
-@@ -53,12 +67,34 @@ theorem run_k {k n : UInt64} (h : After o s (Keeps F s)) (q : ∀ (i : Nat), F i
+@@ -53,12 +68,34 @@ theorem run_k {k n : UInt64} (h : After o s (Keeps F s)) (q : ∀ (i : Nat), F i
    by_cases hk : k.toNat % 4294967296 = 0
    · simp [Sys.Obey, hk] at g; obtain ⟨g1, g2, _⟩ := g; exact ⟨fun i hi => by rw [g2]; exact m i hi, g1.trans d⟩
    · simp [Sys.Obey, hk] at g; obtain ⟨g1, _, _, g4⟩ := g; exact ⟨fun i hi => (g4 i (q i hi).1 (q i hi).2).trans (m i hi), g1.trans d⟩
@@ -2153,7 +3215,7 @@ index 20d5ab332..ab3099084 100644
  theorem nxt_k {f a n : UInt64} (hn : n.toNat ≤ 4096) (h : After o s (Keeps F s)) (q : ∀ (i : Nat), F i → ¬ Scrap i) : After (nxt x f a n o) s (Keeps F s) := by
    have e : CEL = 0x1200000 := rfl
    have q' : ∀ (i : Nat), F i → (0x1200000 ≤ i) ∧ (i < CEL + 8 ∨ CEL + 40 ≤ i) := fun i hi => by have := q i hi; unfold Scrap at this; omega
-@@ -67,8 +103,8 @@ theorem nxt_k {f a n : UInt64} (hn : n.toNat ≤ 4096) (h : After o s (Keeps F s
+@@ -67,8 +104,8 @@ theorem nxt_k {f a n : UInt64} (hn : n.toNat ≤ 4096) (h : After o s (Keeps F s
    · have := q' i hi; simp only [UInt64.reduceToNat]; omega
    · have := q' i hi; simp only [UInt64.reduceToNat]; omega
  theorem leave_k (h : After o s (Keeps F s)) (q : ∀ (i : Nat), F i → ¬ Scrap i) : After (leave x o) s (Keeps F s) :=
@@ -2164,7 +3226,7 @@ index 20d5ab332..ab3099084 100644
  end
  /-! ## What `sys` sees when a process has come back -/
  section
-@@ -111,10 +147,12 @@ theorem take_k {x o : List UInt8} {F : Nat → Prop} (h : After o s (Keeps F s))
+@@ -111,10 +148,12 @@ theorem take_k {x o : List UInt8} {F : Nat → Prop} (h : After o s (Keeps F s))
    unfold Sys.take; dsimp only; split
    · exact h
    · exact pk_k (pk_k h fun i hi => by rw [a]; have := q i hi; unfold Noted at this; omega) fun i hi => by rw [slot_at]; have := q i hi; unfold Noted at this; omega
@@ -2178,7 +3240,7 @@ index 20d5ab332..ab3099084 100644
    late : 32 ≤ Sys.kept s.mem j 18 → Late s.mem j → ∃ (q : List UInt8), (Sys.m s.next = quit s.next 8 q) ∧ (q = noted s.next ∨ q = rcd s.next 10 (rg s.next 18) 0 0 (noted s.next))
    look : 32 ≤ Sys.kept s.mem j 18 → Sys.kept s.mem j 18 ≠ 128 → ¬ Late s.mem j → Sys.m s.next = nxt s.next 11 0 0 (rcd s.next 12 0 0 0 (rcd s.next 10 (rg s.next 18) 0 0 (noted s.next)))
    due : Sys.kept s.mem j 18 = 128 → ¬ Late s.mem j → Due s.mem j → Sys.m s.next = nxt s.next 12 (Sys.pRC s.next (g s.next 14) + 832) 472 (rcd s.next 12 0 0 0 (ce s.next 40 0 (ce s.next 16 (rg s.next 22) (noted s.next))))
-@@ -139,7 +177,7 @@ theorem left_at (B : Sys.Start b) (r : Sys.Rounds b s) (f : phase s = 8) (e : n8
+@@ -139,7 +178,7 @@ theorem left_at (B : Sys.Start b) (r : Sys.Rounds b s) (f : phase s = 8) (e : n8
    have big : 32 ≤ Sys.kept s.mem j 18 → ¬ rg s.next 18 < 32 := fun h c => by have := UInt64.lt_iff_toNat_lt.1 c; rw [k18] at this; simp only [UInt64.reduceToNat] at this; omega
    refine ⟨fun h => ?_, fun ⟨h1, h2, h3, h4, h5⟩ => ?_, fun h l => ?_, fun h n l => ?_, fun h l d => ?_, fun h l d => ?_⟩
    · rw [mm]; unfold Sys.left; dsimp only; rw [first (by omega) (by omega) (by omega), if_neg (by simp), eq 15 h]; rfl
@@ -2187,7 +3249,7 @@ index 20d5ab332..ab3099084 100644
    all_goals
      rw [mm]; unfold Sys.left; dsimp only
      rw [first (by omega) (by omega) (by omega), if_neg (by simp), ne 15 (by simp only [UInt64.reduceToNat]; omega), if_neg (by simp), if_neg (big (by omega))]
-@@ -153,7 +191,7 @@ theorem left_at (B : Sys.Start b) (r : Sys.Rounds b s) (f : phase s = 8) (e : n8
+@@ -153,7 +192,7 @@ theorem left_at (B : Sys.Start b) (r : Sys.Rounds b s) (f : phase s = 8) (e : n8
    · rw [if_neg (by have := fun w => l (la.2 w); simpa using this), eq 128 h, if_neg (by decide), if_neg (by have := fun w => d (du.2 w); simpa using this)]
  end
  /-! ## The statements -/
@@ -2196,7 +3258,7 @@ index 20d5ab332..ab3099084 100644
  /-- **the prompt is back** -/
  theorem prompt_round : PromptRound := fun b s B r f => by
    obtain ⟨_, _, c4, _⟩ := who_at B r rfl
-@@ -183,7 +221,7 @@ theorem look_round : LookRound := fun b s j B r f e ring big l du => by
+@@ -183,7 +222,7 @@ theorem look_round : LookRound := fun b s j B r f e ring big l du => by
    have H := left_at B r f e ring
    have c : CEL = 0x1200000 := rfl
    let G : Nat → Prop := fun i => (Sys.Fixed i) ∨ ((CEL + 224 ≤ i) ∧ (i < CEL + 320))
@@ -2205,7 +3267,7 @@ index 20d5ab332..ab3099084 100644
    have keep : After (noted s.next) s (Keeps G s) := noted_k _ fun i h => by rcases h with h | h; unfold Sys.Fixed at h; omega; omega
    have c40 : (Sys.cEL s.next + 8 * 40).toNat % 4294967296 = CEL + 320 := by simp only [Sys.cEL]; decide
    have c16 : (Sys.cEL s.next + 8 * 16).toNat % 4294967296 = CEL + 128 := by simp only [Sys.cEL]; decide
-@@ -222,6 +260,8 @@ theorem reg_v {x o : List UInt8} {F : Nat → Prop} {P Q : Sys.Mem → Prop} {w
+@@ -222,6 +261,8 @@ theorem reg_v {x o : List UInt8} {F : Nat → Prop} {P Q : Sys.Mem → Prop} {w
    have y := Sys.pk_st (x := x) (a := Sys.pRC x w + 832 + 8 * r) (v := v) (Q := P) (R := Q) (fun t ht => (h t ht).2) fun m m' p g hv => q m m' p (fun a ha => g a (by rw [ea]; omega)) (by rw [ea] at hv; exact hv)
    exact fun t ht => ⟨k t ht, y t ht⟩
  end
@@ -2214,7 +3276,7 @@ index 20d5ab332..ab3099084 100644
  /-- what `over` is given when process `j` ends: the status, and the records before -/
  theorem over_at {b s : State} {j : Nat} (B : Sys.Start b) (r : Sys.Rounds b s) (e : n8 s.mem (CEL + 112) = j) (ring : Sys.kept s.mem j 21 % 4 = 3) (w : (Asks b s j ∧ Sys.kept s.mem j 0 = 0) ∨ (phase s = 8 ∧ Fault (Sys.kept s.mem j 18))) :
      ∃ (v : UInt64) (o : List UInt8), (Sys.m s.next = Sys.over s.next v o) ∧ (v.toNat = if Sys.kept s.mem j 18 = 128 then Sys.kept s.mem j 7 % 256 else 256) ∧ (Quiets o) ∧
-@@ -238,7 +278,7 @@ theorem over_at {b s : State} {j : Nat} (B : Sys.Start b) (r : Sys.Rounds b s) (
+@@ -238,7 +279,7 @@ theorem over_at {b s : State} {j : Nat} (B : Sys.Start b) (r : Sys.Rounds b s) (
        have g2 : ¬ (g s.next 2 / 65536 == 3) = true := fun h => n3 (by
          have := congrArg UInt64.toNat (beq_iff_eq.1 h); obtain ⟨_, _, _, _, G⟩ := (Sys.always r B).good; rw [UInt64.toNat_div, cell G 2 (by decide)] at this; exact this)
        exact ⟨_, _, by rw [Sys.m_12 (c4.trans f12), if_neg g2, if_neg (by rw [g0]; decide)]; exact end' _, st, take_q nil_q, fun F q => take_k nil_k fun i h => by have := (q i h).2; unfold Noted; omega⟩
@@ -2223,7 +3285,7 @@ index 20d5ab332..ab3099084 100644
  /-- **an interrupt: it goes on as it was** -/
  theorem on_round : OnRound := fun b s j B r e w => by
    obtain ⟨c14, j3, c4, _⟩ := who_at B r e
-@@ -261,7 +301,7 @@ theorem ended_round : EndedRound := fun b s j B r e j0 ring w => by
+@@ -261,7 +302,7 @@ theorem ended_round : EndedRound := fun b s j B r e j0 ring w => by
    obtain ⟨w1, e1⟩ : ∃ (w1 : UInt64), w1 = g s.next 14 - 1 := ⟨_, rfl⟩
    rw [← e1] at hw mm'; clear e1
    let F : Nat → Prop := fun i => ((PRC 0 ≤ i ∧ i < PRC j) ∨ (MEM 0 ≤ i ∧ i < MEM j)) ∧ (i < PRC (j - 1) + 832 ∨ PRC (j - 1) + 840 ≤ i) ∧ (i < PRC (j - 1) + 848 ∨ PRC (j - 1) + 856 ≤ i)
@@ -2232,7 +3294,7 @@ index 20d5ab332..ab3099084 100644
    have k1 := reg_v (x := s.next) (i := j - 1) (w := w1) (r := 0) (v := 0) (F := F) (P := fun _ => True) (Q := fun m => Sys.kept m (j - 1) 0 = 0) (by omega) hw (by decide) (fun t ht => ⟨k F low t ht, trivial⟩) (fun a h => by have := h.2.1; simp only [UInt64.reduceToNat]; omega) fun _ _ _ _ h => h
    have k2 := reg_v (x := s.next) (i := j - 1) (w := w1) (r := 2) (v := v) (F := F) (P := fun m => Sys.kept m (j - 1) 0 = 0) (Q := fun m => (Sys.kept m (j - 1) 0 = 0) ∧ (Sys.kept m (j - 1) 2 = v.toNat)) (by omega) hw (by decide) k1 (fun a h => by have := h.2.2; simp only [UInt64.reduceToNat]; omega)
      fun m m' p g hv => ⟨(Sys.n8_congr fun a ha => g _ (by simp only [UInt64.reduceToNat]; omega)).trans p, hv⟩
-@@ -294,19 +334,23 @@ theorem over_round : OverRound := fun b s j B r e w => by
+@@ -294,19 +335,23 @@ theorem over_round : OverRound := fun b s j B r e w => by
      refine ⟨_, by rw [mm]; unfold Sys.over; dsimp only; exact if_pos i0, ?_, ?_⟩
      · split
        · exact q
@@ -10724,7 +11786,7 @@ index 000000000..b0f2d62ca
 +  let t := s * w;
 +  blanks 16384 x (t + w * h - e) (new 20000 x 32896 c t (old 16384 x t c (head x (e - t) (if s == 0 then c / w else 0) (if s == 0 then e / w else h - 1))))
 diff --git a/sandbox/test.py b/sandbox/test.py
-index 70928816c..63d1337e3 100644
+index cc44ec126..05c9d94f7 100644
 --- a/sandbox/test.py
 +++ b/sandbox/test.py
 @@ -204,17 +204,17 @@ def left():      # what a command leaves behind: the memory of the system at the
