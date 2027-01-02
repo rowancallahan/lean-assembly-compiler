@@ -1023,9 +1023,12 @@ theorem t161_sound {t : Buf} (L : t.length < 16777216) (hB : By t) : ∀ (n f : 
           · rw [ite_eq_right (bn q)]
         rw [hd4, ite_eq_right (show ¬ ((0 : UInt64) == 1) = true by decide)] at h ⊢
         rw [ite_eq_right hno]
-        by_cases h116 : 116 ≤ bget t i
-        · rw [ite_eq_left (gt115.2 h116)] at h; exact absurd rfl h
-        rw [ite_eq_right (mt gt115.1 h116)] at h ⊢
+        have g116 : ((if 115 < bget t i then (if (bget t i == 135) = true then k0 else 1) else 0) == 1) = true ↔ (116 ≤ bget t i ∧ slice t i.toNat e.toNat ≠ [135]) := by
+          rw [Ne, one 135 (by decide) (by decide), ← gt115]
+          by_cases a : 115 < bget t i <;> by_cases b : bget t i = 135 <;> simp [a, b, k0]
+        by_cases h116 : 116 ≤ bget t i ∧ slice t i.toNat e.toNat ≠ [135]
+        · rw [ite_eq_left (g116.2 h116)] at h; exact absurd rfl h
+        rw [ite_eq_right (mt g116.1 h116)] at h ⊢
         rw [ite_eq_right h116]
         by_cases hb : 111 ≤ bget t i ∧ bget t i ≤ 113
         · rw [ite_eq_left (bt (bB hb))] at h ⊢

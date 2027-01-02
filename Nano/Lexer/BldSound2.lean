@@ -338,7 +338,7 @@ theorem t431_eq (L : t.length < 16777216) : ∀ (n f : Nat) (i d : UInt64) (o : 
                                                             all_goals omega), dep (by omega)]
     rw [← List.append_assoc]; congr 1
     by_cases hd : d = 0
-    · subst hd; by_cases k15 : k = 15 <;> simp [k15, bpush, PUT]
+    · subst hd; by_cases k15 : k = 15 <;> simp [k15, bpush, PTE]
     · have := dn0 hd; simp [hd, this]
 
 /-- **`t410` is `atom`** -/

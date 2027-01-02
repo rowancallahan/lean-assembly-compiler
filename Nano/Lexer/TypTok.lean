@@ -474,8 +474,10 @@ theorem tail_fg {s : S} (h : SOk s) {p : W} (hp : IdG p) (i : Nat) : Fg (tail s 
   exact (Fg.kws _ (by decide)).app (h.flds f (List.mem_of_mem_drop hf) p hp)
 
 theorem arity_tag {k : UInt64} {n : Nat} (h : prim k = some n) : ((k != 5) && (k != 14) && (k != 1) && okTagB k.toNat) = true := by
-  by_cases h8 : k = 129 ∨ k = 130 ∨ k = 131
-  · rcases h8 with rfl | rfl | rfl <;> decide
+  by_cases h8 : k = 129 ∨ k = 130 ∨ k = 131 ∨ k = 132 ∨ k = 133
+  · rcases h8 with rfl | rfl | rfl | rfl | rfl <;> decide
+  by_cases h9 : k = 134
+  · subst h9; decide
   have : 39 ≤ k ∧ k ≤ 47 := by
     unfold prim at h
     split at h
@@ -489,7 +491,7 @@ theorem arity_tag {k : UInt64} {n : Nat} (h : prim k = some n) : ((k != 5) && (k
     split at h
     · rename_i e; subst e; decide
     split at h
-    · rename_i e; exact ⟨UInt64.le_trans (by decide) e.1, e.2⟩
+    · rename_i e; have e := e.resolve_right h9; exact ⟨UInt64.le_trans (by decide) e.1, e.2⟩
     · cases h
   have a := UInt64.le_iff_toNat_le.1 this.1; have b := UInt64.le_iff_toNat_le.1 this.2
   simp only [UInt64.reduceToNat] at a b
@@ -867,7 +869,7 @@ theorem plain_g : ∀ (ts : W) (d : Nat), TokQ ts → Fg (plainTy d ts).1 ∧ To
     · split
       · rename_i hk
         have hk' : ((k != 5) && (k != 14) && (k != 1) && okTagB k.toNat) = true := by
-          rcases hk with rfl | rfl | rfl | rfl | rfl | ⟨a, b⟩
+          rcases hk with rfl | rfl | rfl | rfl | rfl | ⟨a, b⟩ | rfl
           · decide
           · decide
           · decide
@@ -879,6 +881,7 @@ theorem plain_g : ∀ (ts : W) (d : Nat), TokQ ts → Fg (plainTy d ts).1 ∧ To
             have n14 : k ≠ 14 := by intro e; subst e; simp at a
             have n1 : k ≠ 1 := by intro e; subst e; simp at a
             simp [n5, n14, n1, okTagB, okTag]; omega
+          · decide
         have g := plain_g r (if k = 6 then d + 1 else if k = 7 then d - 1 else d) (g_tail h (by simp only [Bool.and_eq_true] at hk' ⊢; exact hk'.1.1))
         exact ⟨.cons k hk' g.1, g.2⟩
       · exact ⟨.nil, h⟩

@@ -10,7 +10,7 @@ open ParSpec
 /-- the words of whole tokens that the stages before the types stage pass on: the parser's, and 100 to 120
 (`{` `}` `⟨` `⟩`, `with`, `structure`, `where`, enums, `deriving` and `Bool`), which `TypSpec.tyDs` removes -/
 def dsTag (k : Nat) : Bool := okTagB k || (decide (100 ≤ k) && decide (k ≤ 121))
-theorem dsTag_le {k : Nat} (h : dsTag k = true) : (k ≤ 47) ∨ k = 60 ∨ ((100 ≤ k) ∧ (k ≤ 121)) ∨ ((129 ≤ k) ∧ (k ≤ 131)) := by
+theorem dsTag_le {k : Nat} (h : dsTag k = true) : (k ≤ 47) ∨ k = 60 ∨ ((100 ≤ k) ∧ (k ≤ 121)) ∨ ((129 ≤ k) ∧ (k ≤ 135)) := by
   unfold dsTag okTagB okTag at h; simp at h; omega
 
 /-- the letters of a name: bytes, and not a prelude word.  `NmOK nm` is `nm ≠ [] ∧ NmB nm` -/

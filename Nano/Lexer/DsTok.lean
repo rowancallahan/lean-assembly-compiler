@@ -614,7 +614,7 @@ theorem ds0_tokWF {ts ts' : List UInt64} (ht : TokTW ts) (h : ds0 ts = some ts')
   · cases h
 
 
-theorem okTagB_le (k : UInt64) (h : okTagB k.toNat = true) : k.toNat ≤ 47 ∨ k.toNat = 60 ∨ (129 ≤ k.toNat ∧ k.toNat ≤ 131) := by
+theorem okTagB_le (k : UInt64) (h : okTagB k.toNat = true) : k.toNat ≤ 47 ∨ k.toNat = 60 ∨ (129 ≤ k.toNat ∧ k.toNat ≤ 135) := by
   unfold okTagB okTag at h; simp at h; omega
 theorem okTag_le (k : UInt64) (h : okTag k.toNat = true) : k.toNat ≤ 47 ∨ k.toNat = 60 := by
   unfold okTag at h; simp at h; omega
@@ -1642,7 +1642,11 @@ theorem prjgo_tok {tx : List UInt64} (htx : TokLO tx) : ∀ (f : Nat) (ts o : Li
           exact ((k6.app kc.fr).app k6) _ (prjgo_tok htx f _ _ hr h3)
         split at h
         · obtain ⟨o', h3, rfl⟩ := Option.map_eq_some_iff.1 h
-          have kc : NamO [14, 1, 37, 1, 100, 0] := ⟨[37, 100], by simp, by decide, rfl⟩
+          have kc : NamO [14, 1, 37, 1, 54, 0] := ⟨[37, 54], by simp, by decide, rfl⟩
+          exact ((k6.app kc.fr).app k6) _ (prjgo_tok htx f _ _ hr h3)
+        split at h
+        · obtain ⟨o', h3, rfl⟩ := Option.map_eq_some_iff.1 h
+          have kc : NamO [14, 1, 37, 1, 51, 0] := ⟨[37, 51], by simp, by decide, rfl⟩
           exact ((k6.app kc.fr).app k6) _ (prjgo_tok htx f _ _ hr h3)
         obtain ⟨T, h4, h⟩ := Option.bind_eq_some_iff.1 h
         obtain ⟨o', h3, rfl⟩ := Option.map_eq_some_iff.1 h
@@ -1922,7 +1926,7 @@ theorem tailF {k : UInt64} {r : List UInt64} (ht : TokLF (k :: r)) (h5 : k ≠ 5
 
 theorem isTy_ok {k : UInt64} (h : isTy k = true) : k ≠ 5 ∧ k ≠ 14 ∧ dsTag k.toNat = true := by
   simp only [isTy, Bool.or_eq_true, beq_iff_eq] at h
-  rcases h with (((((((((h | h) | h) | h) | h) | h) | h) | h) | h) | h) <;> subst h <;> decide
+  rcases h with ((((((((((h | h) | h) | h) | h) | h) | h) | h) | h) | h) | h) <;> subst h <;> decide
 
 theorem aftF : ∀ {l : List UInt64}, TokLF l → TokLF (aft l)
   | [], h => h
@@ -3135,6 +3139,10 @@ theorem frag_IDK : Frag AscSpec.IDK := fun r toks h => by
 theorem frag_IDB : Frag AscSpec.IDB := fun r toks h => by
   have := TokT.id [64, 56] (by simp) (by decide) h
   exact ⟨_, by simpa [AscSpec.IDB] using this⟩
+theorem frag_IDW : Frag AscSpec.IDW := fun r toks h => by
+  have := TokT.id [64, 51, 50] (by simp) (by decide) h
+  exact ⟨_, by simpa [AscSpec.IDW] using this⟩
+
 
 theorem frag_idDef {n : List UInt64} {k : UInt64} (hn : Frag n) (f3 : Frag [k]) :
     Frag ([1] ++ n ++ [6] ++ [14, 1, 97, 0] ++ [8] ++ [k] ++ [7] ++ [8] ++ [k] ++ [9] ++ [14, 1, 97, 0]) := by
@@ -3148,6 +3156,7 @@ theorem frag_idDef {n : List UInt64} {k : UInt64} (hn : Frag n) (f3 : Frag [k]) 
 theorem frag_IDDEF : Frag AscSpec.IDDEF := frag_idDef frag_IDN (frag_kw 3 (by decide) (by decide) (by decide))
 theorem frag_IDDEFK : Frag AscSpec.IDDEFK := frag_idDef frag_IDK (frag_kw 35 (by decide) (by decide) (by decide))
 theorem frag_IDDEFB : Frag AscSpec.IDDEFB := frag_idDef frag_IDB (frag_kw 38 (by decide) (by decide) (by decide))
+theorem frag_IDDEFW : Frag AscSpec.IDDEFW := frag_idDef frag_IDW (frag_kw 135 (by decide) (by decide) (by decide))
 
 theorem ascHead_tok {x z : UInt64} (z5 : z ≠ 5) (z14 : z ≠ 14) {r n id r2 : List UInt64} {tr : List Tok} (hr : TokT r tr)
     (hh : AscSpec.ascHead x z r = some (n, id, r2)) : Frag n ∧ Frag id ∧ ∃ t2, TokT r2 t2 := by
@@ -3172,8 +3181,10 @@ theorem ascHead_tok {x z : UInt64} (z5 : z ≠ 5) (z14 : z ≠ 14) {r n id r2 : 
     · split at hh
       · rename_i hc; exact go hc.2 (by decide) (by decide) frag_IDB hh
       · split at hh
-        · rename_i hc; exact go hc.2 (by decide) (by decide) frag_IDK hh
-        · cases hh
+        · rename_i hc; exact go hc.2 (by decide) (by decide) frag_IDW hh
+        · split at hh
+          · rename_i hc; exact go hc.2 (by decide) (by decide) frag_IDK hh
+          · cases hh
 
 theorem asc1_tok {a r n id r2 : List UInt64} {tr : List Tok} (hr : TokT r tr) (hh : AscSpec.asc1 a r = some (n, id, r2)) :
     Frag n ∧ Frag id ∧ ∃ t2, TokT r2 t2 := by
@@ -3268,8 +3279,8 @@ theorem dsA_tokWF {ts ts' : List UInt64} (ht : TokTW ts ∧ ts.length < 2 ^ 24) 
     TokTW ts' ∧ ts'.length < 2 ^ 24 := by
   obtain ⟨⟨toks, ht⟩, hl⟩ := ht
   unfold AscSpec.dsA at h
-  have fI : ∀ (a b c : Bool), Frag ((if a = true then [] else AscSpec.IDDEF) ++ (if b = true then [] else AscSpec.IDDEFK) ++ (if c = true then [] else AscSpec.IDDEFB)) := fun a b c =>
-    frag_app (frag_app (by split; exact frag_nil; exact frag_IDDEF) (by split; exact frag_nil; exact frag_IDDEFK)) (by split; exact frag_nil; exact frag_IDDEFB)
+  have fI : ∀ (a b c d : Bool), Frag ((if a = true then [] else AscSpec.IDDEF) ++ (if b = true then [] else AscSpec.IDDEFK) ++ (if c = true then [] else AscSpec.IDDEFB) ++ (if d = true then [] else AscSpec.IDDEFW)) := fun a b c d =>
+    frag_app (frag_app (frag_app (by split; exact frag_nil; exact frag_IDDEF) (by split; exact frag_nil; exact frag_IDDEFK)) (by split; exact frag_nil; exact frag_IDDEFB)) (by split; exact frag_nil; exact frag_IDDEFW)
   simp only at h
   split at h
   · cases h; exact ⟨⟨toks, ht⟩, hl⟩
@@ -3282,14 +3293,14 @@ theorem dsA_tokWF {ts ts' : List UInt64} (ht : TokTW ts ∧ ts.length < 2 ^ 24) 
       rw [List.drop_left] at h1
       obtain ⟨_, ht⟩ := OPT_off ⟨_, ht⟩
       obtain ⟨t1, h3⟩ := asc_tok _ _ _ _ _ ht h1
-      rw [List.append_assoc DotSpec.OPT, List.append_assoc DotSpec.OPT]
-      exact frag_app OPT_frag (fI _ _ _) _ _ h3
+      rw [List.append_assoc DotSpec.OPT, List.append_assoc DotSpec.OPT, List.append_assoc DotSpec.OPT]
+      exact frag_app OPT_frag (fI _ _ _ _) _ _ h3
     · rw [ite_eq_right hp] at h1 h2
       obtain ⟨hb, h2⟩ := Option.ite_none_right_eq_some.1 h2; cases h2
       refine ⟨?_, hb⟩
       obtain ⟨t1, h3⟩ := asc_tok _ _ _ _ _ ht h1
       rw [List.nil_append]
-      exact fI _ _ _ _ _ h3
+      exact fI _ _ _ _ _ _ h3
 
 end DsSpec
 

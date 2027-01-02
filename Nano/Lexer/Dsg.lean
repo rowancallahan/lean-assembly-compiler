@@ -2401,6 +2401,6 @@ def t448 : Nat → Buf → UInt64 → Buf → Buf
     else
       let a := t447 t i j 17;
       let b := t447 t i j 19;
-      let c := if (if a == 0 then 0 else t284 7 t a 15890615721357172) == 1 then k1 + 16 else if b == 0 then k1 - 1 else if t284 8 t b 3762322555740188532 == 1 then k1 + 18 else if t284 8 t b 3617362942734200692 == 1 then k1 + 19 else 0;
+      let c := if (if a == 0 then 0 else t284 7 t a 15890615721357172) == 1 then k1 + 16 else if (if b == 0 then 0 else t284 8 t b 3762322555740188532) == 1 then k1 + 18 else if (if b == 0 then 0 else t284 8 t b 3617362942734200692) == 1 then k1 + 19 else 0;
       t448 n t j (if c == 0 then t6 16777216 t i j o else t26 (t26 (t6 16777216 t i (j - (if c == 17 then 17 else 19)) (t26 (t26 o 6) (if c == 17 then 130 else if c == 19 then 133 else 132))) 0) 7)
 end C

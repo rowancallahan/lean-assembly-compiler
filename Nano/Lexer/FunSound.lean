@@ -16,11 +16,11 @@ theorem t112_eq (k : UInt64) : t112 k = if isTy k then 1 else 0 := by
     have := tab ⟨k.toNat, UInt64.lt_iff_toNat_lt.1 h⟩
     simpa using this
   · rw [ite_eq_right h]
-    have : isTy k = false := by
+    have : isTy k = (k == 135) := by
       unfold isTy
-      simp only [Bool.or_eq_false_iff, beq_eq_false_iff_ne, ne_eq]
-      refine ⟨⟨⟨⟨⟨⟨⟨⟨⟨?_, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩ <;> (intro e; subst e; exact h (by decide))
-    simp [this]
+      have q : ∀ c : UInt64, c < 64 → (k == c) = false := fun c hc => by rw [beq_eq_false_iff_ne]; rintro rfl; exact h hc
+      simp only [q 3 (by decide), q 4 (by decide), q 6 (by decide), q 7 (by decide), q 16 (by decide), q 17 (by decide), q 35 (by decide), q 36 (by decide), q 37 (by decide), q 38 (by decide), Bool.false_or]
+    rw [this]
 
 theorem t112_one (k : UInt64) : (t112 k == 1) = isTy k := by
   rw [t112_eq]; cases isTy k <;> rfl

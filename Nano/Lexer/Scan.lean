@@ -94,13 +94,13 @@ def two (r : List UInt64) : Option (List UInt64 × List UInt64 × List UInt64) :
 theorem two_eq (r : List UInt64) : two r = OpSpec.two r := by simp only [two, OpSpec.two, tk_eq]
 /-- `AscSpec.asc1` gives something -/
 def asc (a r : List UInt64) : Bool :=
-  if a = [2] ∨ a = [6] then (match tk r with | some (n, r1) => n.head? == some (if a = [2] then 14 else 5) && (r1.head? == some 8 && (r1.tail.head? == some 3 || r1.tail.head? == some 35 || r1.tail.head? == some 38) && (r1.drop 2).head? == some (if a = [2] then 9 else 7)) | none => false) else false
+  if a = [2] ∨ a = [6] then (match tk r with | some (n, r1) => n.head? == some (if a = [2] then 14 else 5) && (r1.head? == some 8 && (r1.tail.head? == some 3 || r1.tail.head? == some 35 || r1.tail.head? == some 38 || r1.tail.head? == some 135) && (r1.drop 2).head? == some (if a = [2] then 9 else 7)) | none => false) else false
 theorem asc_eq {a r : List UInt64} (h : asc a r = false) : AscSpec.asc1 a r = none := by
-  have H : ∀ (x z : UInt64) (l : List UInt64), (l.head? == some 8 && (l.tail.head? == some 3 || l.tail.head? == some 35 || l.tail.head? == some 38) && (l.drop 2).head? == some z) = false →
-      l.take 3 ≠ [8, 3, z] ∧ l.take 3 ≠ [8, 38, z] ∧ l.take 3 ≠ [8, 35, z] := by
+  have H : ∀ (x z : UInt64) (l : List UInt64), (l.head? == some 8 && (l.tail.head? == some 3 || l.tail.head? == some 35 || l.tail.head? == some 38 || l.tail.head? == some 135) && (l.drop 2).head? == some z) = false →
+      l.take 3 ≠ [8, 3, z] ∧ l.take 3 ≠ [8, 38, z] ∧ l.take 3 ≠ [8, 35, z] ∧ l.take 3 ≠ [8, 135, z] := by
     intro x z l h
     rcases l with _ | ⟨a, _ | ⟨b, _ | ⟨c, l⟩⟩⟩ <;> simp at h ⊢
-    refine ⟨?_, ?_, ?_⟩ <;> (intro h1 h2; subst h1 h2; simpa using h)
+    refine ⟨?_, ?_, ?_, ?_⟩ <;> (intro h1 h2; subst h1 h2; simpa using h)
   unfold AscSpec.asc1; unfold asc at h
   by_cases h2 : a = [2]
   · subst h2
@@ -109,7 +109,7 @@ theorem asc_eq {a r : List UInt64} (h : asc a r = false) : AscSpec.asc1 a r = no
     rcases hs : splitTok r with _ | ⟨n, r1⟩
     · rfl
     rw [hs] at h; by_cases hn : n.head? = some 14
-    · have := H 0 9 r1 (by simpa [hn] using h); simp [this.1, this.2.1, this.2.2]
+    · have := H 0 9 r1 (by simpa [hn] using h); simp [this.1, this.2.1, this.2.2.1, this.2.2.2]
     · simp [hn]
   by_cases h6 : a = [6]
   · subst h6
@@ -118,7 +118,7 @@ theorem asc_eq {a r : List UInt64} (h : asc a r = false) : AscSpec.asc1 a r = no
     rcases hs : splitTok r with _ | ⟨n, r1⟩
     · simp
     rw [hs] at h; by_cases hn : n.head? = some 5
-    · have := H 0 7 r1 (by simpa [hn] using h); simp [this.1, this.2.1, this.2.2]
+    · have := H 0 7 r1 (by simpa [hn] using h); simp [this.1, this.2.1, this.2.2.1, this.2.2.2]
     · simp [hn]
   simp [h2, h6]
 
@@ -315,7 +315,7 @@ def test (q : Q) (x r : List UInt64) : Bool :=
   && (val q x).isSome
   && (x != [1] || nmOk r)
   && SmlSpec.tst q.y x
-  && !(x == [86] || x == [87] || x == BldSpec.T || x == BldSpec.B || x == BldSpec.C || x == BldSpec.D || (x == [30] && r.head? != some 31)) && bdT q.b q.l q.p x r
+  && !(x == [86] || x == [87] || x == BldSpec.T || x == BldSpec.B || x == BldSpec.C || x == BldSpec.D || x == BldSpec.M64 || x == BldSpec.M32 || (x == [30] && r.head? != some 31)) && bdT q.b q.l q.p x r
 def next (q : Q) (x r : List UInt64) : Q :=
   { a := if x = [18] then false else q.a || x == [17]
     z := if x = [18] then 2 else if x = [2] then 1 else if x = [6] ∧ q.z = 1 then 2 else if x = [19] ∨ x = [9] then 0 else if q.z = 2 then 2 else 0
@@ -349,6 +349,7 @@ structure Sc (q : Q) (f : Nat) (ts : List UInt64) : Prop where
   a1 : AscSpec.noAsc AscSpec.IDN f ts = true
   a2 : AscSpec.noAsc AscSpec.IDK f ts = true
   a3 : AscSpec.noAsc AscSpec.IDB f ts = true
+  a4 : AscSpec.noAsc AscSpec.IDW f ts = true
   d8 : BldSpec.dot8 f ts = ts
   ty : TypSpec.noTy f ts = true
   bt : BytSpec.has f ts = false
@@ -426,9 +427,9 @@ theorem val_ok {q : Q} {f : Nat} {ts x r : List UInt64} {v : List Nat × Nat} (h
   rw [ite_eq_right c6] at hv ⊢
   obtain ⟨a, rfl⟩ := c hv; rw [decide_eq_true a]; exact h
 
-/-- a name without a dot does not end in `.toUInt8` or `.toUInt64` -/
+/-- a name without a dot does not end in `.toUInt8`, `.toUInt64` or `.toUInt32` -/
 theorem nodot {ts x r : List UInt64} (hs : splitTok ts = some (x, r)) (h : (x.head? == some 14 && (TypSpec.pieces x.tail).length != 1) = false) (h14 : x.head? = some 14) :
-    BldSpec.TOU8.isSuffixOf x ≠ true ∧ BldSpec.TOU64.isSuffixOf x ≠ true := by
+    BldSpec.TOU8.isSuffixOf x ≠ true ∧ BldSpec.TOU64.isSuffixOf x ≠ true ∧ BldSpec.TOU32.isSuffixOf x ≠ true := by
   rw [h14] at h; simp only [BEq.rfl, Bool.true_and, bne_eq_false_iff_eq] at h
   obtain ⟨m, rfl⟩ : ∃ m : List UInt64, x = 14 :: m.flatMap (fun c => [1, c]) ++ [0] := by
     rcases ts with _ | ⟨k, l⟩
@@ -455,7 +456,7 @@ theorem nodot {ts x r : List UInt64} (hs : splitTok ts = some (x, r)) (h : (x.he
     · exact absurd e (by decide)
     · exact nd (e ▸ hc)
     · exact absurd e (by decide)
-  exact ⟨no _ (by decide), no _ (by decide)⟩
+  exact ⟨no _ (by decide), no _ (by decide), no _ (by decide)⟩
 
 /-- one token -/
 theorem step {q : Q} {f : Nat} {ts x r : List UInt64} (hs : splitTok ts = some (x, r)) (ht : test q x r = true) (hf : ts.length < f + 1) (h : Sc (next q x r) f r) (hG : ts.length < G) : Sc q (f + 1) ts := by
@@ -483,10 +484,11 @@ theorem step {q : Q} {f : Nat} {ts x r : List UInt64} (hs : splitTok ts = some (
   · unfold AscSpec.noAsc; rw [hs]; simp only [h.a1, Bool.and_true]; rw [asc_eq (by simpa using t10)]; rfl
   · unfold AscSpec.noAsc; rw [hs]; simp only [h.a2, Bool.and_true]; rw [asc_eq (by simpa using t10)]; rfl
   · unfold AscSpec.noAsc; rw [hs]; simp only [h.a3, Bool.and_true]; rw [asc_eq (by simpa using t10)]; rfl
+  · unfold AscSpec.noAsc; rw [hs]; simp only [h.a4, Bool.and_true]; rw [asc_eq (by simpa using t10)]; rfl
   · simp only [Bool.or_eq_true, not_or, beq_iff_eq, Bool.not_eq_true', Bool.or_eq_false_iff, beq_eq_false_iff_ne] at t17
     have nd := nodot hs (by simp only [Bool.not_eq_true', Bool.or_eq_false_iff] at t12; exact t12.2)
     unfold BldSpec.dot8; rw [hs]; simp only [h.d8]
-    rw [ite_eq_right (fun c => (nd c.1).1 c.2.1), ite_eq_right (fun c => (nd c.1).2 c.2.1), ite_eq_right t17.1.1.1.2, ite_eq_right t17.1.1.2, ite_eq_right t17.1.2]
+    rw [ite_eq_right (fun c => (nd c.1).1 c.2.1), ite_eq_right (fun c => (nd c.1).2.1 c.2.1), ite_eq_right (fun c => (nd c.1).2.2 c.2.1), ite_eq_right t17.1.1.1.1.1.2, ite_eq_right t17.1.1.1.1.2, ite_eq_right t17.1.1.1.2, ite_eq_right t17.1.1.2, ite_eq_right t17.1.2]
     exact (splitTok_app hs).symm
   · unfold TypSpec.noTy; rw [hs]; simp only [h.ty, Bool.and_true]; exact t12
   · unfold BytSpec.has; rw [hs]; simp only [h.bt, Bool.or_false]; simpa using t13
@@ -541,7 +543,7 @@ theorem step {q : Q} {f : Nat} {ts x r : List UInt64} (hs : splitTok ts = some (
       · unfold nmOk at t16; rw [hd] at t16; simp at t16; simp [t16, hn]
     rw [ite_eq_right k1]; exact hn
   · unfold BldSpec.has; rw [ite_eq_right (by simp), hs]; simp only [h.bh, Bool.or_false]; simp only [Bool.not_eq_true', Bool.or_eq_false_iff] at t17 ⊢
-    exact ⟨⟨⟨t17.1.1.1.1.1.1, t17.1.1.1.1.1.2⟩, t17.1.1.1.1.2⟩, t17.2⟩
+    exact ⟨⟨⟨t17.1.1.1.1.1.1.1.1, t17.1.1.1.1.1.1.1.2⟩, t17.1.1.1.1.1.1.2⟩, t17.2⟩
   · unfold noBare; rw [hs]; simp only [t18, Bool.true_and]; exact h.bb
   · unfold SmlSpec.noSml; rw [hs]; simp only [t19, Bool.true_and]; exact h.sm
 
@@ -594,6 +596,6 @@ theorem good_def {t r : List UInt64} (h : one t = some r) (hr : Good r) (hG : (1
     have b : (TypSpec.pieces []).length = 1 := by decide
     have y : SmlSpec.tst q.y [1] = true := by unfold SmlSpec.tst; rw [h5, a]; simp [SmlSpec.isNm]
     simp only [hn, h1, h2, a, y]
-    simp [asc, isNew, MATCH, WITH, WILD, DotSpec.OPTW, DotSpec.NONEW, DotSpec.SOMEW, BldSpec.T, BldSpec.B, BldSpec.C, BldSpec.D, BldSpec.nm, bdT, lst]
+    simp [asc, isNew, MATCH, WITH, WILD, DotSpec.OPTW, DotSpec.NONEW, DotSpec.SOMEW, BldSpec.T, BldSpec.B, BldSpec.C, BldSpec.D, BldSpec.M64, BldSpec.M32, BldSpec.nm, bdT, lst]
   · cases h
 end Scan

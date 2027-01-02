@@ -39,7 +39,7 @@ theorem dot8_tok : ∀ (f : Nat) (ts : List UInt64) (t : List Tok), ts.length < 
       obtain ⟨t', g, d, hd⟩ := dot8_tok f r toks (by simp at hf; omega) h0 hr.tail
       have e : BldSpec.dot8 (f + 1) (k :: r) = k :: BldSpec.dot8 f r := by
         simp only [BldSpec.dot8, splitTok, h5, h14, ite_false]
-        rw [ite_eq_right (by simp [h14]), ite_eq_right (by simp [h14]), ite_eq_right (by simp [BldSpec.B, BldSpec.nm]), ite_eq_right (by simp [BldSpec.C, BldSpec.nm]), ite_eq_right (by simp [BldSpec.D, BldSpec.nm])]; rfl
+        rw [ite_eq_right (by simp [h14]), ite_eq_right (by simp [h14]), ite_eq_right (by simp [h14]), ite_eq_right (by simp [BldSpec.B, BldSpec.nm]), ite_eq_right (by simp [BldSpec.C, BldSpec.nm]), ite_eq_right (by simp [BldSpec.D, BldSpec.nm]), ite_eq_right (by simp [BldSpec.M64]), ite_eq_right (by simp [BldSpec.M32])]; rfl
       rw [e]
       refine ⟨_, .kw k h5 h14 hk g, fun n p hs => ?_, fun _ _ h => by cases h⟩
       rcases List.suffix_cons_iff.1 hs with e | e
@@ -53,7 +53,7 @@ theorem dot8_tok : ∀ (f : Nat) (ts : List UInt64) (t : List Tok), ts.length < 
         have e1 : (bs ++ r).take 8 = bs := List.take_left' h8
         have e2 : (bs ++ r).drop 8 = r := List.drop_left' h8
         simp only [BldSpec.dot8, List.cons_append, splitTok, ite_true, List.length_append, h8, show 8 ≤ 8 + r.length by omega, e1, e2]
-        rw [ite_eq_right (by simp), ite_eq_right (by simp), ite_eq_right (by simp [BldSpec.B, BldSpec.nm]), ite_eq_right (by simp [BldSpec.C, BldSpec.nm]), ite_eq_right (by simp [BldSpec.D, BldSpec.nm])]; rfl
+        rw [ite_eq_right (by simp), ite_eq_right (by simp), ite_eq_right (by simp), ite_eq_right (by simp [BldSpec.B, BldSpec.nm]), ite_eq_right (by simp [BldSpec.C, BldSpec.nm]), ite_eq_right (by simp [BldSpec.D, BldSpec.nm]), ite_eq_right (by simp [BldSpec.M64]), ite_eq_right (by simp [BldSpec.M32])]; rfl
       rw [e]
       refine ⟨_, .num bs h8 hb g, fun n p hs => ?_, fun _ _ h => by cases h⟩
       rcases List.suffix_cons_iff.1 hs with e | e
@@ -64,27 +64,33 @@ theorem dot8_tok : ∀ (f : Nat) (ts : List UInt64) (t : List Tok), ts.length < 
       have l : (14 :: m.flatMap (fun c => [1, c]) ++ [0]).length = 2 * m.length + 2 := by rw [List.length_append, List.length_cons, BldSpec.flat_len]; rfl
       simp only [BldSpec.dot8, List.cons_append, splitTok, show ¬ ((14 : UInt64) = 5) by decide, ite_false, ite_true, identTok_flat, Option.map_some]
       rw [← List.cons_append, l]
-      have cut : ∀ (k : Nat) (w : UInt64), (w = 130 ∨ w = 131) → 2 * k + 2 < 2 * m.length + 2 →
+      have cut : ∀ (k : Nat) (w : UInt64), (w = 130 ∨ w = 133 ∨ w = 132) → 2 * k + 2 < 2 * m.length + 2 →
           BldSpec.RES.contains ((14 :: m.flatMap (fun c => [1, c]) ++ [0]).take (2 * m.length + 2 - (2 * k + 1)) ++ [0]) = false →
           ∃ t', TokT ([6, w] ++ (14 :: m.flatMap (fun c => [1, c]) ++ [0]).take (2 * m.length + 2 - (2 * k + 1)) ++ [0, 7] ++ BldSpec.dot8 f r) t' ∧ TypSound.RootsOk t' ∧ (∀ n p, t' = .id n :: p → ∃ q, Tok.id (m.map UInt64.toNat) :: toks = .id n :: q) := fun k w hw hk hr => by
         obtain ⟨n0, nb, e⟩ := cut_id k hb hk hr
         rw [e]
-        have w5 : w ≠ 5 ∧ w ≠ 14 ∧ w.toNat ≠ 1 ∧ dsTag w.toNat = true := by rcases hw with rfl | rfl <;> decide
+        have w5 : w ≠ 5 ∧ w ≠ 14 ∧ w.toNat ≠ 1 ∧ dsTag w.toNat = true := by rcases hw with rfl | rfl | rfl <;> decide
         have := TokT.kw 6 (by decide) (by decide) (by decide) (TokT.kw w w5.1 w5.2.1 w5.2.2.2 (TokT.id _ n0 nb (TokT.kw 7 (by decide) (by decide) (by decide) g)))
         exact ⟨_, by simpa using this, ro (by decide) (ro w5.2.2.1 (ri (ro (by decide) d))), fun _ _ h => by cases h⟩
-      have mk : ∀ w : UInt64, (w = 129 ∨ w = 130 ∨ w = 131) → ∃ t', TokT ([w] ++ BldSpec.dot8 f r) t' ∧ TypSound.RootsOk t' ∧ (∀ n p, t' = .id n :: p → ∃ q, Tok.id (m.map UInt64.toNat) :: toks = .id n :: q) := fun w hw => by
-        have w5 : w ≠ 5 ∧ w ≠ 14 ∧ w.toNat ≠ 1 ∧ dsTag w.toNat = true := by rcases hw with rfl | rfl | rfl <;> decide
+      have mk : ∀ w : UInt64, (w = 129 ∨ w = 130 ∨ w = 131 ∨ w = 133 ∨ w = 132) → ∃ t', TokT ([w] ++ BldSpec.dot8 f r) t' ∧ TypSound.RootsOk t' ∧ (∀ n p, t' = .id n :: p → ∃ q, Tok.id (m.map UInt64.toNat) :: toks = .id n :: q) := fun w hw => by
+        have w5 : w ≠ 5 ∧ w ≠ 14 ∧ w.toNat ≠ 1 ∧ dsTag w.toNat = true := by rcases hw with rfl | rfl | rfl | rfl | rfl <;> decide
         exact ⟨_, .kw w w5.1 w5.2.1 w5.2.2.2 g, ro w5.2.2.1 d, fun _ _ h => by cases h⟩
       split
       · rename_i c; exact cut 8 130 (.inl rfl) (by omega) c.2.2.2
       split
-      · rename_i c; exact cut 9 131 (.inr rfl) (by omega) c.2.2.2
+      · rename_i c; exact cut 9 133 (.inr (.inl rfl)) (by omega) c.2.2.2
+      split
+      · rename_i c; exact cut 9 132 (.inr (.inr rfl)) (by omega) c.2.2.2
       split
       · exact mk 129 (.inl rfl)
       split
       · exact mk 130 (.inr (.inl rfl))
       split
-      · exact mk 131 (.inr (.inr rfl))
+      · exact mk 131 (.inr (.inr (.inl rfl)))
+      split
+      · exact mk 133 (.inr (.inr (.inr (.inl rfl))))
+      split
+      · exact mk 132 (.inr (.inr (.inr (.inr rfl))))
       · exact ⟨_, by simpa using TokT.id m hm hb g, ri d, fun n p h => ⟨toks, by injection h with h _; rw [h]⟩⟩
 
 /-- the stages before the def-name check: whole tokens, the words 100 to 106 still among them, every character a byte -/
@@ -116,7 +122,7 @@ theorem dsN_tokT {ts c0 : List UInt64} (ht : TokLM ts) (h : dsN ts = some c0) : 
 
 /-- the words before the desugaring are bytes -/
 theorem tokLB_byte {p : Bool} {ts : List UInt64} (h : TokLB p ts) : ∀ w ∈ ts, w.toNat < 256 := by
-  have one : ∀ {t : UInt64} {r : List UInt64}, t ≤ 131 → (∀ w ∈ r, w.toNat < 256) → ∀ w ∈ t :: r, w.toNat < 256 := by
+  have one : ∀ {t : UInt64} {r : List UInt64}, t ≤ 135 → (∀ w ∈ r, w.toNat < 256) → ∀ w ∈ t :: r, w.toNat < 256 := by
     intro t r ht hr w hw
     rcases List.mem_cons.1 hw with rfl | hw
     · have := UInt64.le_iff_toNat_le.1 ht; simp only [UInt64.reduceToNat] at this; omega
@@ -256,11 +262,11 @@ theorem ds_id {ts : List UInt64} {toks : List Tok} (ht : TokS ts toks) (hm : noM
     (hl : ts.length < 2 ^ 24) (hn : noNilLet (ts.length + 1) ts = true) (hc : noRw (ts.length + 1) ts = true)
     (hs : noSwap (ts.length + 1) ts false = true) (hw : noWild (ts.length + 1) ts = true) (hv : ValSpec.noVal (ts.length + 1) ts [0] 0 = true)
     (ho : OpSpec.noOp (ts.length + 1) ts [] = true) (hf : FunSpec.chk (ts.length + 1) ts 0 1 = 1) (hp : DotSpec.hasOpt (ts.length + 1) ts = false) (hb : BldSpec.has 0 (ts.length + 1) ts = false ∧ BldSpec.anyBare (ts.length + 1) ts = false)
-    (ha : AscSpec.noAsc AscSpec.IDN (ts.length + 1) ts = true ∧ AscSpec.noAsc AscSpec.IDK (ts.length + 1) ts = true ∧ AscSpec.noAsc AscSpec.IDB (ts.length + 1) ts = true) (h8 : BldSpec.dot8 (ts.length + 1) ts = ts) (hk : NameSpec.namesOk ts = true)
+    (ha : AscSpec.noAsc AscSpec.IDN (ts.length + 1) ts = true ∧ AscSpec.noAsc AscSpec.IDK (ts.length + 1) ts = true ∧ AscSpec.noAsc AscSpec.IDB (ts.length + 1) ts = true ∧ AscSpec.noAsc AscSpec.IDW (ts.length + 1) ts = true) (h8 : BldSpec.dot8 (ts.length + 1) ts = ts) (hk : NameSpec.namesOk ts = true)
     (hy : TypSpec.noTy (ts.length + 1) ts = true) (h1 : StrSpec.start ts = true) (hB : BytSpec.has (ts.length + 1) ts = false) (hT : StrSpec.has (ts.length + 1) ts = false)
     (hsm : SmlSpec.noSml (ts.length + 1) SmlSpec.s0 ts = true) : ds ts = some ts := by
   unfold ds PropSpec.props; rw [ite_eq_left h1, StrSpec.strs_id hT, Option.bind_some, props_id ht _ (by omega), Option.bind_some, dsN_id ht hm hl hn hc hs hw hv ho hf hp hb hsm, Option.bind_some]
-  unfold AscSpec.dsA; simp only [ha.1, ha.2.1, ha.2.2, Bool.and_self, ite_true]; rw [Option.bind_some]
+  unfold AscSpec.dsA; simp only [ha.1, ha.2.1, ha.2.2.1, ha.2.2.2, Bool.and_self, ite_true]; rw [Option.bind_some]
   unfold NameSpec.keep; rw [ite_eq_left hk, Option.bind_some]
   rw [h8]; unfold TypSpec.tyDs; rw [ite_eq_left hy, Option.bind_some]
   unfold BytSpec.byts; rw [hB]; rfl

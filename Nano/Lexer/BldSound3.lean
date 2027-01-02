@@ -139,7 +139,7 @@ theorem mode8 (L : t.length < 16777216) (h0 : bget t 0 = 14) {s : Buf} {cx : Cx}
     rw [ite_eq_left (bT k7), I1, Option.bind_some, ite_eq_left r1, r4]
     refine ⟨_, rfl, ?_, by dsimp only; omega, by dsimp only; omega, fun _ _ => by dsimp only; omega, fun c => absurd c (by decide)⟩
     dsimp only
-    rw [t408_eq L hq, t409_eq L hq, I2]; simp [bpush, t280_eq, V, nm, LET, PUT]
+    rw [t408_eq L hq, t409_eq L hq, I2]; simp [bpush, t280_eq, V, nm, LET, PTE]
   · rw [ite_eq_right (fun c => C0 (cond.1 c))] at h ⊢
     have nc : ¬ ((t.drop i.toNat).head? = some 6 ∧ C.isPrefixOf (t.drop i.toNat).tail = true) := by
       rintro ⟨c1, c2⟩
@@ -154,7 +154,7 @@ theorem mode8 (L : t.length < 16777216) (h0 : bget t 0 = 14) {s : Buf} {cx : Cx}
     rw [S1]
     refine ⟨_, rfl, ?_, S4, by omega, fun _ _ => S3, fun c => absurd c (by decide)⟩
     dsimp only
-    rw [S2, t408_eq L hq, t409_eq L hq]; simp [bpush, PUT]
+    rw [S2, t408_eq L hq, t409_eq L hq]; simp [bpush, PTE]
 
 theorem mode5 (L : t.length < 16777216) (h0 : bget t 0 = 14) {s : Buf} {cx : Cx} {n : Nat} (G : Good t s cx n) (f : Nat) (z q p i : UInt64) (o : Buf) (qw : W) (z5 : z ≠ 5) (z14 : z ≠ 14) (hq : Lq t q qw)
     (hi : i.toNat ≤ t.length) (hf : 2 * (t.length - i.toNat) + 1 < f) (h : (t415 (n + 1) t s 5 z q p i o).1 ≠ 0) : Res t cx f 5 z qw [] i o (t415 (n + 1) t s 5 z q p i o) := by
@@ -226,7 +226,7 @@ theorem modeQ (L : t.length < 16777216) (h0 : bget t 0 = 14) {s : Buf} {cx : Cx}
       rw [E1]
       refine ⟨_, rfl, ?_, E4, by omega, fun _ _ => by omega, fun c => absurd c m2⟩
       rw [E2, t408_eq L hq, t431_eq L 16777216 ((t.drop (t147 t i).toNat).length + 1) (t147 t i) 0 _ (by omega) (by simp) a2 (by simp)]
-      simp [bpush]
+      simp [bpush, PTE]
   rw [ite_eq_right (bN k30)] at h ⊢; rw [ite_eq_right k30]
   by_cases k6 : bget t i = 6
   · rw [ite_eq_left (bT k6)] at h ⊢; rw [ite_eq_left k6]

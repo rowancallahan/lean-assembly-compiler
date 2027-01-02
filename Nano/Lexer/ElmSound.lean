@@ -382,48 +382,69 @@ theorem t448_eq (L : t.length < 16777216) : ∀ (n f : Nat) (i : UInt64) (o : Bu
     rw [ite_eq_right (bN c0), sp]
     have IH := fun o => t448_eq L n f (t147 t i) o (by omega) (by omega) a2
     have n1 := nm_tokB L (c := 98) (by decide) a; have n2 := nm_tokB L (c := 99) (by decide) a; have n3 := nm_tokB L (c := 100) (by decide) a
+    have n4 := nm_tokB L (c := 54) (by decide) a; have n5 := nm_tokB L (c := 51) (by decide) a
     have E1 := t447_eq L (m := 17) (a := 15890615721357172) 7 a1 a2 (by decide) (by decide) TOU8 (by decide) (by decide)
     have E2 := t447_eq L (m := 19) (a := 3762322555740188532) 8 a1 a2 (by decide) (by decide) TOU64 (by decide) (by decide)
-    rw [sA] at E1 E2
+    have E3 := t447_eq L (m := 19) (a := 3617362942734200692) 8 a1 a2 (by decide) (by decide) TOU32 (by decide) (by decide)
+    rw [sA] at E1 E2 E3
     have lA : A.length = (t147 t i).toNat - i.toNat := by rw [← sA, slice_len (by omega) a2]
     have m1 : t400 t i - 98 < 3 ↔ (t400 t i = 98 ∨ t400 t i = 99 ∨ t400 t i = 100) := by
       have := (t400 t i).toNat_lt; simp only [← UInt64.toNat_inj, UInt64.lt_iff_toNat_lt, UInt64.toNat_sub, UInt64.reduceToNat]; omega
     dsimp only
-    -- the three marks are no names with a dot
-    have nd : ∀ c : UInt64, A = nm c → ¬ (A.head? = some 14 ∧ TOU8.isSuffixOf A = true ∧ 18 < A.length ∧ RES.contains (A.take (A.length - 17) ++ [0]) = false) ∧ ¬ (A.head? = some 14 ∧ TOU64.isSuffixOf A = true ∧ 20 < A.length ∧ RES.contains (A.take (A.length - 19) ++ [0]) = false) := fun c h => by
-      rw [h]; constructor <;> (rintro ⟨-, -, q, -⟩; exact absurd q (by simp [nm]))
+    -- the marks are no names with a dot
+    have nd : ∀ c : UInt64, A = nm c → ¬ (A.head? = some 14 ∧ TOU8.isSuffixOf A = true ∧ 18 < A.length ∧ RES.contains (A.take (A.length - 17) ++ [0]) = false) ∧ ¬ (A.head? = some 14 ∧ TOU64.isSuffixOf A = true ∧ 20 < A.length ∧ RES.contains (A.take (A.length - 19) ++ [0]) = false) ∧ ¬ (A.head? = some 14 ∧ TOU32.isSuffixOf A = true ∧ 20 < A.length ∧ RES.contains (A.take (A.length - 19) ++ [0]) = false) := fun c h => by
+      rw [h]; refine ⟨?_, ?_, ?_⟩ <;> (rintro ⟨-, -, q, -⟩; exact absurd q (by simp [nm]))
     by_cases q : t400 t i = 98 ∨ t400 t i = 99 ∨ t400 t i = 100
     · rw [ite_eq_left (m1.2 q), IH]
       rcases q with q | q | q <;> rw [q] at n1 n2 n3 ⊢
       · have h : A = B := eq_of_beq n1
-        rw [ite_eq_right (nd _ h).1, ite_eq_right (nd _ h).2, ite_eq_left h]; simp [t26, bpush]
+        rw [ite_eq_right (nd _ h).1, ite_eq_right (nd _ h).2.1, ite_eq_right (nd _ h).2.2, ite_eq_left h]; simp [t26, bpush]
       · have h : A = C := eq_of_beq n2
         have h1 : ¬ A = B := by rw [h]; decide
-        rw [ite_eq_right (nd _ h).1, ite_eq_right (nd _ h).2, ite_eq_right h1, ite_eq_left h]; simp [t26, bpush]
+        rw [ite_eq_right (nd _ h).1, ite_eq_right (nd _ h).2.1, ite_eq_right (nd _ h).2.2, ite_eq_right h1, ite_eq_left h]; simp [t26, bpush]
       · have h : A = D := eq_of_beq n3
         have h1 : ¬ A = B := by rw [h]; decide
         have h2 : ¬ A = C := by rw [h]; decide
-        rw [ite_eq_right (nd _ h).1, ite_eq_right (nd _ h).2, ite_eq_right h1, ite_eq_right h2, ite_eq_left h]; simp [t26, bpush]
+        rw [ite_eq_right (nd _ h).1, ite_eq_right (nd _ h).2.1, ite_eq_right (nd _ h).2.2, ite_eq_right h1, ite_eq_right h2, ite_eq_left h]; simp [t26, bpush]
     rw [ite_eq_right (mt m1.1 q)]
+    by_cases q' : t400 t i = 54 ∨ t400 t i = 51
+    · rw [ite_eq_left (by rcases q' with e | e <;> rw [e] <;> rfl), IH]
+      rcases q' with q' | q' <;> rw [q'] at n4 n5 ⊢
+      · have h : A = M64 := eq_of_beq n4
+        rw [ite_eq_right (nd _ h).1, ite_eq_right (nd _ h).2.1, ite_eq_right (nd _ h).2.2, h,
+          show (if M64 = B then ([129] : W) else if M64 = C then [130] else if M64 = D then [131] else if M64 = M64 then [133] else if M64 = M32 then [132] else M64) = [133] by decide]
+        simp [t26, bpush]
+      · have h : A = M32 := eq_of_beq n5
+        rw [ite_eq_right (nd _ h).1, ite_eq_right (nd _ h).2.1, ite_eq_right (nd _ h).2.2, h,
+          show (if M32 = B then ([129] : W) else if M32 = C then [130] else if M32 = D then [131] else if M32 = M64 then [133] else if M32 = M32 then [132] else M32) = [132] by decide]
+        simp [t26, bpush]
+    rw [ite_eq_right (by simp only [not_or] at q'; simp [q'.1, q'.2])]
+    have h4' : ¬ A = M64 := by intro h; rw [show (A == nm 54) = true from beq_iff_eq.2 h] at n4; exact q' (.inl (by simpa using n4.symm))
+    have h5' : ¬ A = M32 := by intro h; rw [show (A == nm 51) = true from beq_iff_eq.2 h] at n5; exact q' (.inr (by simpa using n5.symm))
     simp only [not_or] at q
     have h1 : ¬ A = B := by intro h; rw [show (A == nm 98) = true from beq_iff_eq.2 h] at n1; exact q.1 (by simpa using n1.symm)
     have h2 : ¬ A = C := by intro h; rw [show (A == nm 99) = true from beq_iff_eq.2 h] at n2; exact q.2.1 (by simpa using n2.symm)
     have h3' : ¬ A = D := by intro h; rw [show (A == nm 100) = true from beq_iff_eq.2 h] at n3; exact q.2.2 (by simpa using n3.symm)
-    rw [ite_eq_right h1, ite_eq_right h2, ite_eq_right h3']
+    rw [ite_eq_right h1, ite_eq_right h2, ite_eq_right h3', ite_eq_right h4', ite_eq_right h5']
     have cut : ∀ (m : UInt64) (o : Buf), m.toNat < A.length → t6 16777216 t i (t147 t i - m) o = o ++ A.take (A.length - m.toNat) := fun m o hm => by
       have s1 : (t147 t i - m).toNat = (t147 t i).toNat - m.toNat := subU (by omega)
       rw [t6_eq _ t _ _ _ L (by omega) (by omega) (by omega), s1, ← sA]
       simp only [slice, List.take_take, List.length_take, List.length_drop]; congr 2; omega
     by_cases g1 : A.head? = some 14 ∧ TOU8.isSuffixOf A = true ∧ 18 < A.length ∧ RES.contains (A.take (A.length - 17) ++ [0]) = false
     · rw [ite_eq_left (E1.2 g1), ite_eq_left g1, IH]
-      rw [ite_eq_right (by simp [C.k1]), cut _ _ (by have := g1.2.2.1; simp [C.k1]; omega)]
+      rw [ite_eq_right (by decide), ite_eq_left (by decide), cut _ _ (by have := g1.2.2.1; simp; omega)]
       simp [C.k1, t26, bpush]
     rw [ite_eq_right (mt E1.1 g1), ite_eq_right g1]
     by_cases g2 : A.head? = some 14 ∧ TOU64.isSuffixOf A = true ∧ 20 < A.length ∧ RES.contains (A.take (A.length - 19) ++ [0]) = false
     · rw [ite_eq_left (E2.2 g2), ite_eq_left g2, IH]
-      rw [ite_eq_right (by simp [C.k1]), cut _ _ (by have := g2.2.2.1; simp [C.k1]; omega)]
+      rw [ite_eq_right (by decide), ite_eq_right (by decide), cut _ _ (by have := g2.2.2.1; simp; omega)]
       simp [C.k1, t26, bpush]
-    rw [ite_eq_right (mt E2.1 g2), ite_eq_right g2, ite_eq_left (by rfl), IH, t6_eq _ t _ _ _ L a2 (by omega) (by omega), sA]; simp
+    rw [ite_eq_right (mt E2.1 g2), ite_eq_right g2]
+    by_cases g3 : A.head? = some 14 ∧ TOU32.isSuffixOf A = true ∧ 20 < A.length ∧ RES.contains (A.take (A.length - 19) ++ [0]) = false
+    · rw [ite_eq_left (E3.2 g3), ite_eq_left g3, IH]
+      rw [ite_eq_right (by decide), ite_eq_right (by decide), cut _ _ (by have := g3.2.2.1; simp; omega)]
+      simp [C.k1, t26, bpush]
+    rw [ite_eq_right (mt E3.1 g3), ite_eq_right g3, ite_eq_left (by rfl), IH, t6_eq _ t _ _ _ L a2 (by omega) (by omega), sA]; simp
 
 /-- the marks take no more words than the names -/
 theorem dot8_len : ∀ (f : Nat) (ts : W), (dot8 f ts).length ≤ ts.length
@@ -438,8 +459,11 @@ theorem dot8_len : ∀ (f : Nat) (ts : W), (dot8 f ts).length ≤ ts.length
     dsimp only
     rw [List.length_append]
     have : (if a.head? = some 14 ∧ TOU8.isSuffixOf a ∧ 18 < a.length ∧ RES.contains (a.take (a.length - 17) ++ [0]) = false then [6, 130] ++ a.take (a.length - 17) ++ [0, 7]
-      else if a.head? = some 14 ∧ TOU64.isSuffixOf a ∧ 20 < a.length ∧ RES.contains (a.take (a.length - 19) ++ [0]) = false then [6, 131] ++ a.take (a.length - 19) ++ [0, 7]
-      else if a = B then [129] else if a = C then [130] else if a = D then [131] else a).length ≤ a.length := by
+      else if a.head? = some 14 ∧ TOU64.isSuffixOf a ∧ 20 < a.length ∧ RES.contains (a.take (a.length - 19) ++ [0]) = false then [6, 133] ++ a.take (a.length - 19) ++ [0, 7]
+      else if a.head? = some 14 ∧ TOU32.isSuffixOf a ∧ 20 < a.length ∧ RES.contains (a.take (a.length - 19) ++ [0]) = false then [6, 132] ++ a.take (a.length - 19) ++ [0, 7]
+      else if a = B then [129] else if a = C then [130] else if a = D then [131] else if a = M64 then [133] else if a = M32 then [132] else a).length ≤ a.length := by
+      split
+      · simp; omega
       split
       · simp; omega
       split

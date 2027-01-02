@@ -22,7 +22,7 @@ theorem t221_ok (k : UInt64) : match prim k with
     | none => t221 k = 9
     | some n => n ≤ 3 ∧ t221 k = UInt64.ofNat n ∧ (n = 0 ↔ k = 43) := by
   have E : ∀ n : UInt64, k = n ↔ k.toNat = n.toNat := fun n => UInt64.toNat_inj.symm
-  have m : k - 129 < 3 ↔ (k = 129 ∨ k = 130 ∨ k = 131) := by
+  have m : k - 129 < 5 ↔ (k = 129 ∨ k = 130 ∨ k = 131 ∨ k = 132 ∨ k = 133) := by
     have := k.toNat_lt
     simp only [E, UInt64.lt_iff_toNat_lt, UInt64.toNat_sub, UInt64.reduceToNat]; omega
   simp only [t221, prim, beq_iff_eq, m]
@@ -40,12 +40,14 @@ theorem t221_ok (k : UInt64) : match prim k with
   · simp [e]
   simp only [a, b, c, d, e, false_or, ite_false]
   by_cases f : n < 40
-  · simp [f, show ¬ (40 ≤ n ∧ n ≤ 47) by omega, show ¬ (n = 129 ∨ n = 130 ∨ n = 131) by omega]
+  · simp [f, show ¬ (40 ≤ n ∧ n ≤ 47) by omega, show ¬ (n = 129 ∨ n = 130 ∨ n = 131 ∨ n = 132 ∨ n = 133) by omega, show n ≠ 134 by omega]
   by_cases g : n < 48
-  · simp [f, g, show (40 ≤ n ∧ n ≤ 47) by omega, show ¬ (n = 129 ∨ n = 130 ∨ n = 131) by omega]
-  by_cases h : n = 129 ∨ n = 130 ∨ n = 131
+  · simp [f, g, show (40 ≤ n ∧ n ≤ 47) by omega, show ¬ (n = 129 ∨ n = 130 ∨ n = 131 ∨ n = 132 ∨ n = 133) by omega]
+  by_cases h : n = 129 ∨ n = 130 ∨ n = 131 ∨ n = 132 ∨ n = 133
   · simp [f, g, h]
-  · simp [f, g, show ¬ (40 ≤ n ∧ n ≤ 47) by omega, h]
+  by_cases w : n = 134
+  · simp [w]
+  · simp [f, g, show ¬ (40 ≤ n ∧ n ≤ 47) by omega, h, w]
 
 theorem t220_rej (t u : Buf) (r i w ia m : UInt64) (o : Buf) : Rej u (t220 t u r i 0 w ia m o).1 := by
   simp only [t220]
