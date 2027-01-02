@@ -5,33 +5,25 @@ open ParSpec SrcLink
 
 set_option maxRecDepth 100000
 
-theorem lex663 : lexAll (x663.length + 1) x663 = some w663 := by decide +kernel
-theorem tok663 : tokens w663 = some S663 := by decide +kernel
-theorem nl663 : piece x663 = true := by decide +kernel
-theorem chk663 : chkDef (pDef F D663 T663) di663 d663 T664 = true := by decide +kernel
-theorem lex664 : lexAll (x664.length + 1) x664 = some w664 := by decide +kernel
-theorem tok664 : tokens w664 = some S664 := by decide +kernel
-theorem nl664 : piece x664 = true := by decide +kernel
-theorem chk664 : chkDef (pDef F D664 T664) di664 d664 T665 = true := by decide +kernel
-theorem lex665 : lexAll (x665.length + 1) x665 = some w665 := by decide +kernel
-theorem tok665 : tokens w665 = some S665 := by decide +kernel
-theorem nl665 : piece x665 = true := by decide +kernel
-theorem chk665 : chkDef (pDef F D665 T665) di665 d665 T666 = true := by decide +kernel
-theorem lex666 : lexAll (x666.length + 1) x666 = some w666 := by decide +kernel
-theorem tok666 : tokens w666 = some S666 := by decide +kernel
-theorem nl666 : piece x666 = true := by decide +kernel
-theorem chk666 : chkDef (pDef F D666 T666) di666 d666 T667 = true := by decide +kernel
-theorem lex667 : lexAll (x667.length + 1) x667 = some w667 := by decide +kernel
-theorem tok667 : tokens w667 = some S667 := by decide +kernel
-theorem nl667 : piece x667 = true := by decide +kernel
-theorem chk667 : chkDef (pDef F D667 T667) di667 d667 T668 = true := by decide +kernel
-theorem lex668 : lexAll (x668.length + 1) x668 = some w668 := by decide +kernel
-theorem tok668 : tokens w668 = some S668 := by decide +kernel
-theorem nl668 : piece x668 = true := by decide +kernel
-theorem chk668 : chkDef (pDef F D668 T668) di668 d668 T669 = true := by decide +kernel
-theorem lex669 : lexAll (x669.length + 1) x669 = some w669 := by decide +kernel
-theorem tok669 : tokens w669 = some S669 := by decide +kernel
-theorem nl669 : piece x669 = true := by decide +kernel
-theorem chk669 : chkDef (pDef F D669 T669) di669 d669 T670 = true := by decide +kernel
+theorem lex688 : lexAll (x688.length + 1) x688 = some w688 := by decide +kernel
+theorem tok688 : tokens w688 = some S688 := by decide +kernel
+theorem nl688 : piece x688 = true := by decide +kernel
+theorem chk688 : chkDef (pDef F D688 T688) di688 d688 T689 = true := by decide +kernel
+theorem lex689 : lexAll (x689.length + 1) x689 = some w689 := by decide +kernel
+theorem tok689 : tokens w689 = some S689 := by decide +kernel
+theorem nl689 : piece x689 = true := by decide +kernel
+theorem chk689 : chkDef (pDef F D689 T689) di689 d689 T690 = true := by decide +kernel
+theorem lex690 : lexAll (x690.length + 1) x690 = some w690 := by decide +kernel
+theorem tok690 : tokens w690 = some S690 := by decide +kernel
+theorem nl690 : piece x690 = true := by decide +kernel
+theorem chk690 : chkDef (pDef F D690 T690) di690 d690 T691 = true := by decide +kernel
+theorem lex691 : lexAll (x691.length + 1) x691 = some w691 := by decide +kernel
+theorem tok691 : tokens w691 = some S691 := by decide +kernel
+theorem nl691 : piece x691 = true := by decide +kernel
+theorem chk691 : chkDef (pDef F D691 T691) di691 d691 T692 = true := by decide +kernel
+theorem lex692 : lexAll (x692.length + 1) x692 = some w692 := by decide +kernel
+theorem tok692 : tokens w692 = some S692 := by decide +kernel
+theorem nl692 : piece x692 = true := by decide +kernel
+theorem chk692 : chkDef (pDef F D692 T692) di692 d692 T693 = true := by decide +kernel
 
 end SrcGen

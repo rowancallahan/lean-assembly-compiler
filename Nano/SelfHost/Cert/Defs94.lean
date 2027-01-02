@@ -8,60 +8,139 @@ set_option linter.unusedVariables false
 namespace Cert
 open NanoMain ParSpec
 
-theorem ok_565 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 565) :
-    Spec565 inp (defMean inp κC ms PC.d565) := by
-  intro a0 a1 a2
-  refine defMean_den (C.v122 a0 a1 a2) PC.b565 ([.b a0, .w a1, .w a2] ++ List.replicate 8 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b565
-  den_unfold
-  den
-
-theorem ok_566 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 566) :
-    Spec566 inp (defMean inp κC ms PC.d566) := by
-  intro a0 a1 a2
-  refine defMean_den (C.v300 a0 a1 a2) PC.b566 ([.b a0, .w a1, .w a2] ++ List.replicate 1 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b566
-  den_unfold
-  den
-
-theorem ok_567 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 567) :
-    Spec567 inp (defMean inp κC ms PC.d567) := by
-  intro a0 a1 a2
-  refine defMean_den (C.v301 a0 a1 a2) PC.b567 ([.b a0, .w a1, .w a2] ++ List.replicate 5 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b567
-  den_unfold
-  den
-
 theorem ok_568 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 568) :
     Spec568 inp (defMean inp κC ms PC.d568) := by
-  intro a0 a1 a2
-  refine defMean_den (C.v223 a0 a1 a2) PC.b568 ([.b a0, .w a1, .w a2] ++ List.replicate 1 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  intro a0
+  refine defMean_den (C.v91 a0) PC.b568 ([.w a0]) rfl rfl (by decide) rfl rfl rfl ?_
   unfold PC.b568
   den_unfold
   den
 
 theorem ok_569 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 569) :
     Spec569 inp (defMean inp κC ms PC.d569) := by
-  intro a0 a1 a2
-  refine defMean_den (C.v123 a0 a1 a2) PC.b569 ([.b a0, .w a1, .w a2] ++ List.replicate 1 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  intro a0
+  refine defMean_den (C.v92 a0) PC.b569 ([.w a0]) rfl rfl (by decide) rfl rfl rfl ?_
   unfold PC.b569
   den_unfold
   den
 
 theorem ok_570 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 570) :
     Spec570 inp (defMean inp κC ms PC.d570) := by
-  intro a0 a1 a2
-  refine defMean_den (C.v207 a0 a1 a2) PC.b570 ([.b a0, .w a1, .w a2] ++ List.replicate 2 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  intro a0 a1
+  refine defMean_den (C.v90 a0 a1) PC.b570 ([.w a0, .w a1]) rfl rfl (by decide) rfl rfl rfl ?_
   unfold PC.b570
   den_unfold
   den
 
 theorem ok_571 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 571) :
     Spec571 inp (defMean inp κC ms PC.d571) := by
-  intro a0 a1 a2
-  refine defMean_den (C.v124 a0 a1 a2) PC.b571 ([.b a0, .w a1, .w a2] ++ List.replicate 7 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  intro a0 a1
+  refine defMean_den (C.v0 a0 a1) PC.b571 ([.b a0, .w a1] ++ List.replicate 2 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
   unfold PC.b571
   den_unfold
   den
+
+theorem ok_572 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 572) :
+    Spec572 inp (defMean inp κC ms PC.d572) := by
+  intro a0 a1
+  refine defMean_den (C.v94 a0 a1) PC.b572 ([.b a0, .w a1] ++ List.replicate 2 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b572
+  den_unfold
+  den
+
+theorem ok_573 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 573) :
+    Spec573 inp (defMean inp κC ms PC.d573) := by
+  intro a0 a1
+  refine defMean_den (C.v95 a0 a1) PC.b573 ([.b a0, .w a1]) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b573
+  den_unfold
+  den
+
+theorem ok_574 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 574) :
+    Spec574 inp (defMean inp κC ms PC.d574) := by
+  refine defMean_den (C.k40) PC.b574 ([]) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b574
+  den_unfold
+  den
+
+theorem ok_575 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 575) :
+    Spec575 inp (defMean inp κC ms PC.d575) := by
+  refine defMean_den (C.k41) PC.b575 ([]) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b575
+  den_unfold
+  den
+
+theorem ok_576 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 576) :
+    Spec576 inp (defMean inp κC ms PC.d576) := by
+  refine defMean_den (C.k42) PC.b576 ([]) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b576
+  den_unfold
+  den
+
+theorem ok_577 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 577) :
+    Spec577 inp (defMean inp κC ms PC.d577) := by
+  refine defMean_den (C.k43) PC.b577 ([]) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b577
+  den_unfold
+  den
+
+theorem ok_578 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 578) :
+    Spec578 inp (defMean inp κC ms PC.d578) := by
+  refine defMean_den (C.k44) PC.b578 ([]) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b578
+  den_unfold
+  den
+
+theorem ok_579 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 579) :
+    Spec579 inp (defMean inp κC ms PC.d579) := by
+  have L : ∀ (n : Nat), n < 18446744073709551616 → ∀ (w0 : UInt64) (a1 : Buf) (a2 : UInt64) (a3 : UInt64) (a4 : UInt64),
+      Ref (loopRun (fun e => ev ⟨inp, κC, ms⟩ PC.z579 e) (fun e => ev ⟨inp, κC, ms⟩ PC.s579 e) n ([.w w0, .b a1, .w a2, .w a3, .w a4] ++ List.replicate 1 (.w 0))) (enc (C.v205 n a1 a2 a3 a4)) := by
+    intro n
+    induction n with
+    | zero => intro _ w0 a1 a2 a3 a4; rw [C.v205.eq_def]; den_match 0; unfold PC.z579; exact loop_zero (by den)
+    | succ n ih =>
+      intro hn w0 a1 a2 a3 a4
+      rw [C.v205.eq_def]
+      den_match 1
+      refine loop_succ (env1 := [.w (UInt64.ofNat n), .b a1, .w a2, .w a3, .w a4] ++ List.replicate 1 (.w 0)) rfl ?_
+      have hc : ∀ (a1' : Buf) (a2' : UInt64) (a3' : UInt64) (a4' : UInt64) {e : Nd} {env : List W}, DenT ⟨inp, κC, ms⟩ e env (a1', a2', a3', a4') →
+          DenK ⟨inp, κC, ms⟩ (KL ⟨inp, κC, ms⟩ (fun e => ev ⟨inp, κC, ms⟩ PC.z579 e) PC.s579 n ([.w (UInt64.ofNat n), .b a1, .w a2, .w a3, .w a4] ++ List.replicate 1 (.w 0))) (.cont e) env (C.v205 n a1' a2' a3' a4') :=
+        fun a1' a2' a3' a4' _ _ h => DenK.cont h ⟨_, rfl, ih (by omega) _ a1' a2' a3' a4'⟩
+      unfold PC.s579
+      den [hc]
+  intro a0 a1 a2 a3 a4 hn
+  refine defMean_loop (C.v205 a0 a1 a2 a3 a4) rfl rfl (by decide) rfl (loop_ref (w0 := UInt64.ofNat a0) ?_)
+  have h := L a0 hn (UInt64.ofNat a0) a1 a2 a3 a4
+  rwa [show (UInt64.ofNat a0).toNat = a0 from by simp [UInt64.toNat_ofNat', Nat.mod_eq_of_lt hn]]
+
+theorem ok_580 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 580) :
+    Spec580 inp (defMean inp κC ms PC.d580) := by
+  intro a0 a1
+  refine defMean_den (C.v303 a0 a1) PC.b580 ([.b a0, .w a1]) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b580
+  den_unfold
+  den
+
+theorem ok_581 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 581) :
+    Spec581 inp (defMean inp κC ms PC.d581) := by
+  have L : ∀ (n : Nat), n < 18446744073709551616 → ∀ (w0 : UInt64) (a1 : Buf) (a2 : UInt64) (a3 : UInt64) (a4 : UInt64) (a5 : UInt64) (a6 : UInt64),
+      Ref (loopRun (fun e => ev ⟨inp, κC, ms⟩ PC.z581 e) (fun e => ev ⟨inp, κC, ms⟩ PC.s581 e) n ([.w w0, .b a1, .w a2, .w a3, .w a4, .w a5, .w a6] ++ List.replicate 4 (.w 0))) (enc (C.v210 n a1 a2 a3 a4 a5 a6)) := by
+    intro n
+    induction n with
+    | zero => intro _ w0 a1 a2 a3 a4 a5 a6; rw [C.v210.eq_def]; den_match 0; unfold PC.z581; exact loop_zero (by den)
+    | succ n ih =>
+      intro hn w0 a1 a2 a3 a4 a5 a6
+      rw [C.v210.eq_def]
+      den_match 1
+      refine loop_succ (env1 := [.w (UInt64.ofNat n), .b a1, .w a2, .w a3, .w a4, .w a5, .w a6] ++ List.replicate 4 (.w 0)) rfl ?_
+      have hc : ∀ (a1' : Buf) (a2' : UInt64) (a3' : UInt64) (a4' : UInt64) (a5' : UInt64) (a6' : UInt64) {e : Nd} {env : List W}, DenT ⟨inp, κC, ms⟩ e env (a1', a2', a3', a4', a5', a6') →
+          DenK ⟨inp, κC, ms⟩ (KL ⟨inp, κC, ms⟩ (fun e => ev ⟨inp, κC, ms⟩ PC.z581 e) PC.s581 n ([.w (UInt64.ofNat n), .b a1, .w a2, .w a3, .w a4, .w a5, .w a6] ++ List.replicate 4 (.w 0))) (.cont e) env (C.v210 n a1' a2' a3' a4' a5' a6') :=
+        fun a1' a2' a3' a4' a5' a6' _ _ h => DenK.cont h ⟨_, rfl, ih (by omega) _ a1' a2' a3' a4' a5' a6'⟩
+      unfold PC.s581
+      den [hc]
+  intro a0 a1 a2 a3 a4 a5 a6 hn
+  refine defMean_loop (C.v210 a0 a1 a2 a3 a4 a5 a6) rfl rfl (by decide) rfl (loop_ref (w0 := UInt64.ofNat a0) ?_)
+  have h := L a0 hn (UInt64.ofNat a0) a1 a2 a3 a4 a5 a6
+  rwa [show (UInt64.ofNat a0).toNat = a0 from by simp [UInt64.toNat_ofNat', Nat.mod_eq_of_lt hn]]
 
 end Cert

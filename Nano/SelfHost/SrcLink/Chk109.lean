@@ -5,21 +5,37 @@ open ParSpec SrcLink
 
 set_option maxRecDepth 100000
 
-theorem lex801 : lexAll (x801.length + 1) x801 = some w801 := by decide +kernel
-theorem tok801 : tokens w801 = some S801 := by decide +kernel
-theorem nl801 : piece x801 = true := by decide +kernel
-theorem chk801 : chkDef (pDef F D801 T801) di801 d801 T802 = true := by decide +kernel
-theorem lex802 : lexAll (x802.length + 1) x802 = some w802 := by decide +kernel
-theorem tok802 : tokens w802 = some S802 := by decide +kernel
-theorem nl802 : piece x802 = true := by decide +kernel
-theorem chk802 : chkDef (pDef F D802 T802) di802 d802 T803 = true := by decide +kernel
-theorem lex803 : lexAll (x803.length + 1) x803 = some w803 := by decide +kernel
-theorem tok803 : tokens w803 = some S803 := by decide +kernel
-theorem nl803 : piece x803 = true := by decide +kernel
-theorem chk803 : chkDef (pDef F D803 T803) di803 d803 T804 = true := by decide +kernel
-theorem lex804 : lexAll (x804.length + 1) x804 = some w804 := by decide +kernel
-theorem tok804 : tokens w804 = some S804 := by decide +kernel
-theorem nl804 : piece x804 = true := by decide +kernel
-theorem chk804 : chkDef (pDef F D804 T804) di804 d804 T805 = true := by decide +kernel
+theorem lex822 : lexAll (x822.length + 1) x822 = some w822 := by decide +kernel
+theorem tok822 : tokens w822 = some S822 := by decide +kernel
+theorem nl822 : piece x822 = true := by decide +kernel
+theorem chk822 : chkDef (pDef F D822 T822) di822 d822 T823 = true := by decide +kernel
+theorem lex823 : lexAll (x823.length + 1) x823 = some w823 := by decide +kernel
+theorem tok823 : tokens w823 = some S823 := by decide +kernel
+theorem nl823 : piece x823 = true := by decide +kernel
+theorem chk823 : chkDef (pDef F D823 T823) di823 d823 T824 = true := by decide +kernel
+theorem lex824 : lexAll (x824.length + 1) x824 = some w824 := by decide +kernel
+theorem tok824 : tokens w824 = some S824 := by decide +kernel
+theorem nl824 : piece x824 = true := by decide +kernel
+theorem chk824 : chkDef (pDef F D824 T824) di824 d824 T825 = true := by decide +kernel
+theorem lex825 : lexAll (x825.length + 1) x825 = some w825 := by decide +kernel
+theorem tok825 : tokens w825 = some S825 := by decide +kernel
+theorem nl825 : piece x825 = true := by decide +kernel
+theorem chk825 : chkDef (pDef F D825 T825) di825 d825 T826 = true := by decide +kernel
+theorem lex826 : lexAll (x826.length + 1) x826 = some w826 := by decide +kernel
+theorem tok826 : tokens w826 = some S826 := by decide +kernel
+theorem nl826 : piece x826 = true := by decide +kernel
+theorem chk826 : chkDef (pDef F D826 T826) di826 d826 T827 = true := by decide +kernel
+theorem lex827 : lexAll (x827.length + 1) x827 = some w827 := by decide +kernel
+theorem tok827 : tokens w827 = some S827 := by decide +kernel
+theorem nl827 : piece x827 = true := by decide +kernel
+theorem chk827 : chkDef (pDef F D827 T827) di827 d827 T828 = true := by decide +kernel
+theorem lex828 : lexAll (x828.length + 1) x828 = some w828 := by decide +kernel
+theorem tok828 : tokens w828 = some S828 := by decide +kernel
+theorem nl828 : piece x828 = true := by decide +kernel
+theorem chk828 : chkDef (pDef F D828 T828) di828 d828 T829 = true := by decide +kernel
+theorem lex829 : lexAll (x829.length + 1) x829 = some w829 := by decide +kernel
+theorem tok829 : tokens w829 = some S829 := by decide +kernel
+theorem nl829 : piece x829 = true := by decide +kernel
+theorem chk829 : chkDef (pDef F D829 T829) di829 d829 T830 = true := by decide +kernel
 
 end SrcGen

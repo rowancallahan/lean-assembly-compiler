@@ -37,9 +37,5 @@ theorem lex347 : lexAll (x347.length + 1) x347 = some w347 := by decide +kernel
 theorem tok347 : tokens w347 = some S347 := by decide +kernel
 theorem nl347 : piece x347 = true := by decide +kernel
 theorem chk347 : chkDef (pDef F D347 T347) di347 d347 T348 = true := by decide +kernel
-theorem lex348 : lexAll (x348.length + 1) x348 = some w348 := by decide +kernel
-theorem tok348 : tokens w348 = some S348 := by decide +kernel
-theorem nl348 : piece x348 = true := by decide +kernel
-theorem chk348 : chkDef (pDef F D348 T348) di348 d348 T349 = true := by decide +kernel
 
 end SrcGen

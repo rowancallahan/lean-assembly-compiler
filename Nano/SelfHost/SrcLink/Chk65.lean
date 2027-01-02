@@ -5,14 +5,6 @@ open ParSpec SrcLink
 
 set_option maxRecDepth 100000
 
-theorem lex497 : lexAll (x497.length + 1) x497 = some w497 := by decide +kernel
-theorem tok497 : tokens w497 = some S497 := by decide +kernel
-theorem nl497 : piece x497 = true := by decide +kernel
-theorem chk497 : chkDef (pDef F D497 T497) di497 d497 T498 = true := by decide +kernel
-theorem lex498 : lexAll (x498.length + 1) x498 = some w498 := by decide +kernel
-theorem tok498 : tokens w498 = some S498 := by decide +kernel
-theorem nl498 : piece x498 = true := by decide +kernel
-theorem chk498 : chkDef (pDef F D498 T498) di498 d498 T499 = true := by decide +kernel
 theorem lex499 : lexAll (x499.length + 1) x499 = some w499 := by decide +kernel
 theorem tok499 : tokens w499 = some S499 := by decide +kernel
 theorem nl499 : piece x499 = true := by decide +kernel
@@ -25,21 +17,5 @@ theorem lex501 : lexAll (x501.length + 1) x501 = some w501 := by decide +kernel
 theorem tok501 : tokens w501 = some S501 := by decide +kernel
 theorem nl501 : piece x501 = true := by decide +kernel
 theorem chk501 : chkDef (pDef F D501 T501) di501 d501 T502 = true := by decide +kernel
-theorem lex502 : lexAll (x502.length + 1) x502 = some w502 := by decide +kernel
-theorem tok502 : tokens w502 = some S502 := by decide +kernel
-theorem nl502 : piece x502 = true := by decide +kernel
-theorem chk502 : chkDef (pDef F D502 T502) di502 d502 T503 = true := by decide +kernel
-theorem lex503 : lexAll (x503.length + 1) x503 = some w503 := by decide +kernel
-theorem tok503 : tokens w503 = some S503 := by decide +kernel
-theorem nl503 : piece x503 = true := by decide +kernel
-theorem chk503 : chkDef (pDef F D503 T503) di503 d503 T504 = true := by decide +kernel
-theorem lex504 : lexAll (x504.length + 1) x504 = some w504 := by decide +kernel
-theorem tok504 : tokens w504 = some S504 := by decide +kernel
-theorem nl504 : piece x504 = true := by decide +kernel
-theorem chk504 : chkDef (pDef F D504 T504) di504 d504 T505 = true := by decide +kernel
-theorem lex505 : lexAll (x505.length + 1) x505 = some w505 := by decide +kernel
-theorem tok505 : tokens w505 = some S505 := by decide +kernel
-theorem nl505 : piece x505 = true := by decide +kernel
-theorem chk505 : chkDef (pDef F D505 T505) di505 d505 T506 = true := by decide +kernel
 
 end SrcGen

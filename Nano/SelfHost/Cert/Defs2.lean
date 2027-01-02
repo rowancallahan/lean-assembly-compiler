@@ -84,12 +84,4 @@ theorem ok_17 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 184467440737
   den_unfold
   den
 
-theorem ok_18 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 18) :
-    Spec18 inp (defMean inp κC ms PC.d18) := by
-  intro a0 a1 a2
-  refine defMean_den (C.s39 a0 a1 a2) PC.b18 ([.w a0, .w a1, .w a2]) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b18
-  den_unfold
-  den
-
 end Cert

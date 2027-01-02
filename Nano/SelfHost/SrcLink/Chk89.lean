@@ -5,41 +5,25 @@ open ParSpec SrcLink
 
 set_option maxRecDepth 100000
 
-theorem lex646 : lexAll (x646.length + 1) x646 = some w646 := by decide +kernel
-theorem tok646 : tokens w646 = some S646 := by decide +kernel
-theorem nl646 : piece x646 = true := by decide +kernel
-theorem chk646 : chkDef (pDef F D646 T646) di646 d646 T647 = true := by decide +kernel
-theorem lex647 : lexAll (x647.length + 1) x647 = some w647 := by decide +kernel
-theorem tok647 : tokens w647 = some S647 := by decide +kernel
-theorem nl647 : piece x647 = true := by decide +kernel
-theorem chk647 : chkDef (pDef F D647 T647) di647 d647 T648 = true := by decide +kernel
-theorem lex648 : lexAll (x648.length + 1) x648 = some w648 := by decide +kernel
-theorem tok648 : tokens w648 = some S648 := by decide +kernel
-theorem nl648 : piece x648 = true := by decide +kernel
-theorem chk648 : chkDef (pDef F D648 T648) di648 d648 T649 = true := by decide +kernel
-theorem lex649 : lexAll (x649.length + 1) x649 = some w649 := by decide +kernel
-theorem tok649 : tokens w649 = some S649 := by decide +kernel
-theorem nl649 : piece x649 = true := by decide +kernel
-theorem chk649 : chkDef (pDef F D649 T649) di649 d649 T650 = true := by decide +kernel
-theorem lex650 : lexAll (x650.length + 1) x650 = some w650 := by decide +kernel
-theorem tok650 : tokens w650 = some S650 := by decide +kernel
-theorem nl650 : piece x650 = true := by decide +kernel
-theorem chk650 : chkDef (pDef F D650 T650) di650 d650 T651 = true := by decide +kernel
-theorem lex651 : lexAll (x651.length + 1) x651 = some w651 := by decide +kernel
-theorem tok651 : tokens w651 = some S651 := by decide +kernel
-theorem nl651 : piece x651 = true := by decide +kernel
-theorem chk651 : chkDef (pDef F D651 T651) di651 d651 T652 = true := by decide +kernel
-theorem lex652 : lexAll (x652.length + 1) x652 = some w652 := by decide +kernel
-theorem tok652 : tokens w652 = some S652 := by decide +kernel
-theorem nl652 : piece x652 = true := by decide +kernel
-theorem chk652 : chkDef (pDef F D652 T652) di652 d652 T653 = true := by decide +kernel
-theorem lex653 : lexAll (x653.length + 1) x653 = some w653 := by decide +kernel
-theorem tok653 : tokens w653 = some S653 := by decide +kernel
-theorem nl653 : piece x653 = true := by decide +kernel
-theorem chk653 : chkDef (pDef F D653 T653) di653 d653 T654 = true := by decide +kernel
-theorem lex654 : lexAll (x654.length + 1) x654 = some w654 := by decide +kernel
-theorem tok654 : tokens w654 = some S654 := by decide +kernel
-theorem nl654 : piece x654 = true := by decide +kernel
-theorem chk654 : chkDef (pDef F D654 T654) di654 d654 T655 = true := by decide +kernel
+theorem lex679 : lexAll (x679.length + 1) x679 = some w679 := by decide +kernel
+theorem tok679 : tokens w679 = some S679 := by decide +kernel
+theorem nl679 : piece x679 = true := by decide +kernel
+theorem chk679 : chkDef (pDef F D679 T679) di679 d679 T680 = true := by decide +kernel
+theorem lex680 : lexAll (x680.length + 1) x680 = some w680 := by decide +kernel
+theorem tok680 : tokens w680 = some S680 := by decide +kernel
+theorem nl680 : piece x680 = true := by decide +kernel
+theorem chk680 : chkDef (pDef F D680 T680) di680 d680 T681 = true := by decide +kernel
+theorem lex681 : lexAll (x681.length + 1) x681 = some w681 := by decide +kernel
+theorem tok681 : tokens w681 = some S681 := by decide +kernel
+theorem nl681 : piece x681 = true := by decide +kernel
+theorem chk681 : chkDef (pDef F D681 T681) di681 d681 T682 = true := by decide +kernel
+theorem lex682 : lexAll (x682.length + 1) x682 = some w682 := by decide +kernel
+theorem tok682 : tokens w682 = some S682 := by decide +kernel
+theorem nl682 : piece x682 = true := by decide +kernel
+theorem chk682 : chkDef (pDef F D682 T682) di682 d682 T683 = true := by decide +kernel
+theorem lex683 : lexAll (x683.length + 1) x683 = some w683 := by decide +kernel
+theorem tok683 : tokens w683 = some S683 := by decide +kernel
+theorem nl683 : piece x683 = true := by decide +kernel
+theorem chk683 : chkDef (pDef F D683 T683) di683 d683 T684 = true := by decide +kernel
 
 end SrcGen

@@ -5,6 +5,78 @@ open ParSpec SrcLink
 
 set_option maxRecDepth 100000
 
+theorem lex533 : lexAll (x533.length + 1) x533 = some w533 := by decide +kernel
+theorem tok533 : tokens w533 = some S533 := by decide +kernel
+theorem nl533 : piece x533 = true := by decide +kernel
+theorem chk533 : chkDef (pDef F D533 T533) di533 d533 T534 = true := by decide +kernel
+theorem lex534 : lexAll (x534.length + 1) x534 = some w534 := by decide +kernel
+theorem tok534 : tokens w534 = some S534 := by decide +kernel
+theorem nl534 : piece x534 = true := by decide +kernel
+theorem chk534 : chkDef (pDef F D534 T534) di534 d534 T535 = true := by decide +kernel
+theorem lex535 : lexAll (x535.length + 1) x535 = some w535 := by decide +kernel
+theorem tok535 : tokens w535 = some S535 := by decide +kernel
+theorem nl535 : piece x535 = true := by decide +kernel
+theorem chk535 : chkDef (pDef F D535 T535) di535 d535 T536 = true := by decide +kernel
+theorem lex536 : lexAll (x536.length + 1) x536 = some w536 := by decide +kernel
+theorem tok536 : tokens w536 = some S536 := by decide +kernel
+theorem nl536 : piece x536 = true := by decide +kernel
+theorem chk536 : chkDef (pDef F D536 T536) di536 d536 T537 = true := by decide +kernel
+theorem lex537 : lexAll (x537.length + 1) x537 = some w537 := by decide +kernel
+theorem tok537 : tokens w537 = some S537 := by decide +kernel
+theorem nl537 : piece x537 = true := by decide +kernel
+theorem chk537 : chkDef (pDef F D537 T537) di537 d537 T538 = true := by decide +kernel
+theorem lex538 : lexAll (x538.length + 1) x538 = some w538 := by decide +kernel
+theorem tok538 : tokens w538 = some S538 := by decide +kernel
+theorem nl538 : piece x538 = true := by decide +kernel
+theorem chk538 : chkDef (pDef F D538 T538) di538 d538 T539 = true := by decide +kernel
+theorem lex539 : lexAll (x539.length + 1) x539 = some w539 := by decide +kernel
+theorem tok539 : tokens w539 = some S539 := by decide +kernel
+theorem nl539 : piece x539 = true := by decide +kernel
+theorem chk539 : chkDef (pDef F D539 T539) di539 d539 T540 = true := by decide +kernel
+theorem lex540 : lexAll (x540.length + 1) x540 = some w540 := by decide +kernel
+theorem tok540 : tokens w540 = some S540 := by decide +kernel
+theorem nl540 : piece x540 = true := by decide +kernel
+theorem chk540 : chkDef (pDef F D540 T540) di540 d540 T541 = true := by decide +kernel
+theorem lex541 : lexAll (x541.length + 1) x541 = some w541 := by decide +kernel
+theorem tok541 : tokens w541 = some S541 := by decide +kernel
+theorem nl541 : piece x541 = true := by decide +kernel
+theorem chk541 : chkDef (pDef F D541 T541) di541 d541 T542 = true := by decide +kernel
+theorem lex542 : lexAll (x542.length + 1) x542 = some w542 := by decide +kernel
+theorem tok542 : tokens w542 = some S542 := by decide +kernel
+theorem nl542 : piece x542 = true := by decide +kernel
+theorem chk542 : chkDef (pDef F D542 T542) di542 d542 T543 = true := by decide +kernel
+theorem lex543 : lexAll (x543.length + 1) x543 = some w543 := by decide +kernel
+theorem tok543 : tokens w543 = some S543 := by decide +kernel
+theorem nl543 : piece x543 = true := by decide +kernel
+theorem chk543 : chkDef (pDef F D543 T543) di543 d543 T544 = true := by decide +kernel
+theorem lex544 : lexAll (x544.length + 1) x544 = some w544 := by decide +kernel
+theorem tok544 : tokens w544 = some S544 := by decide +kernel
+theorem nl544 : piece x544 = true := by decide +kernel
+theorem chk544 : chkDef (pDef F D544 T544) di544 d544 T545 = true := by decide +kernel
+theorem lex545 : lexAll (x545.length + 1) x545 = some w545 := by decide +kernel
+theorem tok545 : tokens w545 = some S545 := by decide +kernel
+theorem nl545 : piece x545 = true := by decide +kernel
+theorem chk545 : chkDef (pDef F D545 T545) di545 d545 T546 = true := by decide +kernel
+theorem lex546 : lexAll (x546.length + 1) x546 = some w546 := by decide +kernel
+theorem tok546 : tokens w546 = some S546 := by decide +kernel
+theorem nl546 : piece x546 = true := by decide +kernel
+theorem chk546 : chkDef (pDef F D546 T546) di546 d546 T547 = true := by decide +kernel
+theorem lex547 : lexAll (x547.length + 1) x547 = some w547 := by decide +kernel
+theorem tok547 : tokens w547 = some S547 := by decide +kernel
+theorem nl547 : piece x547 = true := by decide +kernel
+theorem chk547 : chkDef (pDef F D547 T547) di547 d547 T548 = true := by decide +kernel
+theorem lex548 : lexAll (x548.length + 1) x548 = some w548 := by decide +kernel
+theorem tok548 : tokens w548 = some S548 := by decide +kernel
+theorem nl548 : piece x548 = true := by decide +kernel
+theorem chk548 : chkDef (pDef F D548 T548) di548 d548 T549 = true := by decide +kernel
+theorem lex549 : lexAll (x549.length + 1) x549 = some w549 := by decide +kernel
+theorem tok549 : tokens w549 = some S549 := by decide +kernel
+theorem nl549 : piece x549 = true := by decide +kernel
+theorem chk549 : chkDef (pDef F D549 T549) di549 d549 T550 = true := by decide +kernel
+theorem lex550 : lexAll (x550.length + 1) x550 = some w550 := by decide +kernel
+theorem tok550 : tokens w550 = some S550 := by decide +kernel
+theorem nl550 : piece x550 = true := by decide +kernel
+theorem chk550 : chkDef (pDef F D550 T550) di550 d550 T551 = true := by decide +kernel
 theorem lex551 : lexAll (x551.length + 1) x551 = some w551 := by decide +kernel
 theorem tok551 : tokens w551 = some S551 := by decide +kernel
 theorem nl551 : piece x551 = true := by decide +kernel
@@ -21,5 +93,13 @@ theorem lex554 : lexAll (x554.length + 1) x554 = some w554 := by decide +kernel
 theorem tok554 : tokens w554 = some S554 := by decide +kernel
 theorem nl554 : piece x554 = true := by decide +kernel
 theorem chk554 : chkDef (pDef F D554 T554) di554 d554 T555 = true := by decide +kernel
+theorem lex555 : lexAll (x555.length + 1) x555 = some w555 := by decide +kernel
+theorem tok555 : tokens w555 = some S555 := by decide +kernel
+theorem nl555 : piece x555 = true := by decide +kernel
+theorem chk555 : chkDef (pDef F D555 T555) di555 d555 T556 = true := by decide +kernel
+theorem lex556 : lexAll (x556.length + 1) x556 = some w556 := by decide +kernel
+theorem tok556 : tokens w556 = some S556 := by decide +kernel
+theorem nl556 : piece x556 = true := by decide +kernel
+theorem chk556 : chkDef (pDef F D556 T556) di556 d556 T557 = true := by decide +kernel
 
 end SrcGen

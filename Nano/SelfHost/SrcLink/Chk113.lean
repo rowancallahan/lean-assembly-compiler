@@ -5,21 +5,9 @@ open ParSpec SrcLink
 
 set_option maxRecDepth 100000
 
-theorem lex836 : lexAll (x836.length + 1) x836 = some w836 := by decide +kernel
-theorem tok836 : tokens w836 = some S836 := by decide +kernel
-theorem nl836 : piece x836 = true := by decide +kernel
-theorem chk836 : chkDef (pDef F D836 T836) di836 d836 T837 = true := by decide +kernel
-theorem lex837 : lexAll (x837.length + 1) x837 = some w837 := by decide +kernel
-theorem tok837 : tokens w837 = some S837 := by decide +kernel
-theorem nl837 : piece x837 = true := by decide +kernel
-theorem chk837 : chkDef (pDef F D837 T837) di837 d837 T838 = true := by decide +kernel
-theorem lex838 : lexAll (x838.length + 1) x838 = some w838 := by decide +kernel
-theorem tok838 : tokens w838 = some S838 := by decide +kernel
-theorem nl838 : piece x838 = true := by decide +kernel
-theorem chk838 : chkDef (pDef F D838 T838) di838 d838 T839 = true := by decide +kernel
-theorem lex839 : lexAll (x839.length + 1) x839 = some w839 := by decide +kernel
-theorem tok839 : tokens w839 = some S839 := by decide +kernel
-theorem nl839 : piece x839 = true := by decide +kernel
-theorem chk839 : chkDef (pDef F D839 T839) di839 d839 T840 = true := by decide +kernel
+theorem lex847 : lexAll (x847.length + 1) x847 = some w847 := by decide +kernel
+theorem tok847 : tokens w847 = some S847 := by decide +kernel
+theorem nl847 : piece x847 = true := by decide +kernel
+theorem chk847 : chkDef (pDef F D847 T847) di847 d847 T848 = true := by decide +kernel
 
 end SrcGen
