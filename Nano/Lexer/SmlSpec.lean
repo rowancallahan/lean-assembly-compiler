@@ -121,22 +121,25 @@ def M1 : W := [14, 1, 37, 1, 103, 0]
 def M2 : W := [14, 1, 37, 1, 104, 0]
 /-- a word behind which a `min` is an argument, not a call -/
 def argPos (p : W) : Bool := p == [7] || p == [31] || p.head? == some 14 || p.head? == some 5 || (p.length == 1 && 39 ≤ p.headD 0 && p.headD 0 ≤ 47)
-/-- one operand: a single word, or a value in parentheses (no pair, no type, nothing behind the `)`): its `let` and the word that stands for it -/
+/-- one operand: a single word (`[]`, the word), or a value in parentheses (no pair, no type, nothing behind the `)`): the value and the name `n` for it; and the rest -/
 def opnd (n : W) (ts : List W) : Option (List W × W × List W) := match ts with
-  | [6] :: r => let (E, r1) := upTo [] r 0; match r1 with
-    | [7] :: r2 => if E = [] ∨ occ [[8], [15]] E 0 ∨ r2.head? = some [55] then none else some ([[LET], n, [9]] ++ E ++ [[13]], n, r2)
+  | [6] :: r => let (E, r1) := upTo [[8], [15]] r 0; match r1 with
+    | [7] :: r2 => if E = [] ∨ r2.head? = some [55] then none else some (E, n, r2)
     | _ => none
   | a :: r => if isNm a ∨ a.head? = some 5 then some ([], a, r) else none
   | [] => none
+/-- `let n := E;`, nothing for a single word -/
+def side (n : W) (E o : List W) : List W := if E = [] then [] else [[LET], n, [9]] ++ o ++ [[13]]
+/-- `p`: the word in front -/
 def mm : Nat → W → List W → Option (List W)
   | 0, _, _ => none
   | _ + 1, _, [] => some []
   | f + 1, p, a :: r =>
     if (OpSpec.fn a).isSome ∧ argPos p = false then
       match opnd M1 r with
-      | some (l1, x, r1) => match opnd M2 r1 with
-        | some (l2, y, r2) => if l1 = [] ∧ l2 = [] then (mm f a r).map (a :: ·) else
-            (mm f [13] (l1 ++ l2)).bind fun l => (mm f [7] r2).map fun o => [[6]] ++ l ++ [a, x, y, [7]] ++ o
+      | some (E1, x, r1) => match opnd M2 r1 with
+        | some (E2, y, r2) => if E1 = [] ∧ E2 = [] then (mm f a r).map (a :: ·) else
+            (mm f [9] E1).bind fun o1 => (mm f [9] E2).bind fun o2 => (mm f [7] r2).map fun o => [[6]] ++ side M1 E1 o1 ++ side M2 E2 o2 ++ [a, x, y, [7]] ++ o
         | none => (mm f a r).map (a :: ·)
       | none => (mm f a r).map (a :: ·)
     else (mm f a r).map (a :: ·)
