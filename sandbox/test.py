@@ -235,7 +235,12 @@ def around():      # while a program runs: all addresses that ring 3 can reach, 
 def hardware(what):      # an NMI, or an error of the hardware, while a program runs: the machine must stop, not go on
     img = f"{O}/hard{what[:3]}.img"; disk.make(img, f"{O}/sandbox.efi", {"LOOP": open(f"{O}/s/p_loop_", "rb").read()}); m = Machine(img, may_stop=True, cpu="max,family=6,model=94"); bad = []
     try:
-        m.until("\n$ "); m.send("loop"); m.until("loop"); m.send("\r"); m.read(1.5); m.monitor(what); m.read(12)
+        m.until("\n$ "); m.send("loop"); m.until("loop"); m.send("\r"); m.read(1)
+        for _ in range(100):      # not before the program runs: else it is the firmware's handler that stops the machine, and way.S is not tested
+            if "CPL=3" in m.monitor("info registers"): break
+            m.read(0.2)
+        else: assert False, "the program never ran"
+        m.monitor(what); m.read(12)
         r = m.monitor("info registers"); rip = int(r.split("RIP=")[1].split()[0], 16); n = {"nmi": 2, "mce": 18}[what[:3]]; stands = "HLT=1" in r and "CPL=0" in r and (rip % 0x200000 - 0x4000) // 16 == n      # way.S: piece n halts, with interrupts off, and says nothing: it must not touch the stack
         if not (m.text.strip() == "" and stands) and not (f"!!!! X64 Exception Type - {'02' if what == 'nmi' else '12'}" in m.text and "$ " not in m.text): bad.append(m.text[-900:])      # it may also come while the firmware has its clock interrupt: then its own handler stops the machine
     except AssertionError as e: bad.append(str(e)[-300:])
