@@ -97,7 +97,7 @@ theorem hd_eq (T : t.length < 16777216) {L : List W} (h : TokIn t e i L) {c : UI
 def Fail (w res : Buf) : Prop := ∃ X, res = w ++ X ++ [0] ∧ (w ++ X).length < 2 ^ 60
 /-- a type was read: the walk goes on behind it, and its words `Y` stand at the end, behind the words `pre` of the same part -/
 def Done (t : Buf) (e : UInt64) (w : Buf) (pre : W) (k : UInt64) (T1 : Tab) (Y : W) (r : List W) (res : Buf) : Prop :=
-  ∃ n' X h' c' i', res = t528 n' t e i' (w ++ X) h' k c' 1 ∧ (w ++ X).length < 2 ^ 60 ∧ RT (w ++ X) h' T1.reverse ∧ TokIn t e i' r ∧ c'.toNat ≤ (w ++ X).length ∧ slice (w ++ X) c'.toNat (w ++ X).length = pre ++ Y
+  ∃ n' X h' c' i', res = t528 n' t e i' (w ++ X) h' k c' 1 ∧ (w ++ X).length < 2 ^ 60 ∧ RT (w ++ X) h' T1.reverse ∧ TokIn t e i' r ∧ c'.toNat ≤ (w ++ X).length ∧ slice (w ++ X) c'.toNat (w ++ X).length = pre ++ Y ∧ i' ≠ 0
 theorem Fail.app {w Y res : Buf} (h : Fail (w ++ Y) res) : Fail w res := by obtain ⟨X, h1, h2⟩ := h; exact ⟨Y ++ X, by rw [h1, List.append_assoc w], by rw [← List.append_assoc]; exact h2⟩
 
 /-- behind `Option` a type of more than one word is in parentheses -/
@@ -176,7 +176,7 @@ theorem ty_ok (T : t.length < 16777216) (he : e.toNat ≤ t.length) : ∀ (f : N
         | some v =>
           obtain ⟨A, T1, r1⟩ := v
           rw [hx] at ih
-          obtain ⟨⟨n', X, h', c', i', g1, g2, g3, g4, g5, g6⟩, hA, hA0, hr1, hl1, h16⟩ := ih
+          obtain ⟨⟨n', X, h', c', i', g1, g2, g3, g4, g5, g6, gi⟩, hA, hA0, hr1, hl1, h16⟩ := ih
           simp only [ite_true, List.nil_append] at g6
           rw [g1] at hne ⊢
           obtain ⟨L2, m, rfl⟩ := gd g2 hne
@@ -224,7 +224,7 @@ theorem ty_ok (T : t.length < 16777216) (he : e.toNat ≤ t.length) : ∀ (f : N
           have fin : ∀ Y : W, Y.length ≤ 2 ^ 30 → Y = pre ++ wr pre A → Done t e w pre k T1 (wr pre A) r2 (t528 m t e (i' + 1) (w ++ [1, k, c] ++ X ++ Y) h' k (bsize (w ++ [1, k, c] ++ X)) 1) := by
             intro Y hY e
             have es2 : w ++ [1, k, c] ++ X ++ Y = w ++ ([1, k, c] ++ X ++ Y) := by simp
-            refine ⟨m, [1, k, c] ++ X ++ Y, h', bsize (w ++ [1, k, c] ++ X), i' + 1, by rw [es2], ?_, ?_, h2, ?_, ?_⟩
+            refine ⟨m, [1, k, c] ++ X ++ Y, h', bsize (w ++ [1, k, c] ++ X), i' + 1, by rw [es2], ?_, ?_, h2, ?_, ?_, fun z => by have := add1_lt T g4; rw [z] at this; simp at this⟩
             · rw [← es2, List.length_append]; omega
             · rw [← es2]; exact g3.app _ (by omega)
             · rw [← es2, zw]; simp only [List.length_append]; omega
@@ -251,7 +251,7 @@ theorem ty_ok (T : t.length < 16777216) (he : e.toNat ≤ t.length) : ∀ (f : N
           obtain ⟨-, -, h2⟩ := step1 T (by decide) (by decide) h1
           have tr2 := (tks_cons.1 tr).2
           rw [ite_eq_left (bT x), show ty (f + 1) false tb ([37] :: [38] :: r2) = some ([[37], [38]], tb, r2) by rw [ty]]
-          exact ⟨⟨n, [37, 38], h, c, _, rfl, app1 _ (by simp), hr.app _ (by omega), h2, by rw [List.length_append]; omega, by rw [tail, p0]; simp [wr]⟩,
+          exact ⟨⟨n, [37, 38], h, c, _, rfl, app1 _ (by simp), hr.app _ (by omega), h2, by rw [List.length_append]; omega, by rw [tail, p0]; simp [wr], fun z => by have := add1_lt T h1; rw [z] at this; simp at this⟩,
             by simp only [tks_cons]; exact ⟨tkW_one (by decide) (by decide), tkW_one (by decide) (by decide), tks_nil⟩, by simp, tr2, by simp; try omega, by simp⟩
         · have nr : ∀ r2, r ≠ [38] :: r2 := fun r2 y => x (h38.2 (by rw [y]; rfl))
           rw [ite_eq_right (by simpa using x), show ty (f + 1) false tb ([37] :: r) = none from by
@@ -281,14 +281,14 @@ theorem ty_ok (T : t.length < 16777216) (he : e.toNat ≤ t.length) : ∀ (f : N
         | some v =>
           obtain ⟨A, T1, r1⟩ := v
           rw [hx] at ih
-          obtain ⟨⟨n', X, h', c', i', g1, g2, g3, g4, g5, g6⟩, hA, hA0, hr1, hl1, h16⟩ := ih
+          obtain ⟨⟨n', X, h', c', i', g1, g2, g3, g4, g5, g6, gi⟩, hA, hA0, hr1, hl1, h16⟩ := ih
           have es : w ++ OP ++ X = w ++ (OP ++ X) := List.append_assoc ..
           rw [es] at g1 g2 g3 g5 g6
           have hA' : Tks (if A.length = 1 then A else [[6]] ++ A ++ [[7]]) := by
             split
             · exact hA
             · simp only [tks_app, tks_cons]; exact ⟨⟨⟨tkW_one (by decide) (by decide), tks_nil⟩, hA⟩, tkW_one (by decide) (by decide), tks_nil⟩
-          refine ⟨⟨n', OP ++ X, h', c', i', g1, g2, g3, g4, g5, ?_⟩, tks_cons.2 ⟨tk_op, hA'⟩, by simp, hr1, by simp; omega, by simp⟩
+          refine ⟨⟨n', OP ++ X, h', c', i', g1, g2, g3, g4, g5, ?_, gi⟩, tks_cons.2 ⟨tk_op, hA'⟩, by simp, hr1, by simp; omega, by simp⟩
           rw [g6, p0]; simp only [Bool.false_eq_true, ite_false, wr, show ¬ OP = ([] : W) by decide, false_or, true_or, ite_true, List.nil_append]
           split <;> simp
       -- a single word
@@ -301,7 +301,7 @@ theorem ty_ok (T : t.length < 16777216) (he : e.toNat ≤ t.length) : ∀ (f : N
       rw [et]
       by_cases x : isNm a = true ∨ ([[3], [4], [35], [36], [38], [96], [113]] : List W).contains a = true
       · rw [ite_eq_left ((one_eq T hi c37).2 x), ite_eq_left x, ite_eq_left hi.lt, cpa]
-        refine ⟨⟨n, a, h, c, t0 t i, rfl, app1 _ (by omega), hr.app _ (by omega), h1, by rw [List.length_append]; omega, by rw [tail]; simp [wr]⟩, by rw [tks_cons]; exact ⟨ta, tks_nil⟩, by simp, tr, by simp, by simp⟩
+        refine ⟨⟨n, a, h, c, t0 t i, rfl, app1 _ (by omega), hr.app _ (by omega), h1, by rw [List.length_append]; omega, by rw [tail]; simp [wr], fun z => by have := hi.2.1; rw [z] at this; simp at this⟩, by rw [tks_cons]; exact ⟨ta, tks_nil⟩, by simp, tr, by simp, by simp⟩
       · rw [ite_eq_right (mt (one_eq T hi c37).1 x), ite_eq_right x]; exact bad
   | f + 1, true, ts, tb, n, i, h, k, c, w, pre, hi, ht, hw, hw0, hr, hf, hc, hs, hcp, hp, hne => by
     have p0 := hcp rfl
@@ -317,7 +317,7 @@ theorem ty_ok (T : t.length < 16777216) (he : e.toNat ≤ t.length) : ∀ (f : N
     | some v =>
     obtain ⟨A, t1, r1⟩ := v
     rw [hx] at ih
-    obtain ⟨⟨n1, X1, h1, c1, i1, g1, g2, g3, g4, g5, g6⟩, hA, hA0, hr1, hl1, -⟩ := ih
+    obtain ⟨⟨n1, X1, h1, c1, i1, g1, g2, g3, g4, g5, g6, gi⟩, hA, hA0, hr1, hl1, -⟩ := ih
     have wA : wr [] A = A.flatten := by simp [wr]
     simp only [Bool.false_eq_true, ite_false, List.nil_append, wA] at g6
     have x16 := hd_eq T g4 (c := 16) (by decide) (by decide) (by decide)
@@ -325,7 +325,7 @@ theorem ty_ok (T : t.length < 16777216) (he : e.toNat ≤ t.length) : ∀ (f : N
     by_cases x : ¬ hd t e i1 = 16
     · split
       · exact absurd (x16.2 rfl) x
-      · exact ⟨⟨n1, X1, h1, c1, i1, g1, g2, g3, g4, g5, by simpa using g6⟩, hA, hA0, hr1, hl1, fun _ => mt x16.2 x⟩
+      · exact ⟨⟨n1, X1, h1, c1, i1, g1, g2, g3, g4, g5, by simpa using g6, gi⟩, hA, hA0, hr1, hl1, fun _ => mt x16.2 x⟩
     have x := Decidable.not_not.1 x
     obtain ⟨r2, rfl⟩ : ∃ r2, r1 = [16] :: r2 := by
       have := x16.1 x; cases r1 with
@@ -349,7 +349,7 @@ theorem ty_ok (T : t.length < 16777216) (he : e.toNat ≤ t.length) : ∀ (f : N
     | some v =>
     obtain ⟨B, t2, r3⟩ := v
     rw [hy] at ih2
-    obtain ⟨⟨n2, X2, h2, c2, i2, k1, k2, k3, k4, k5, k6⟩, hB, hB0, hr3, hl3, h16⟩ := ih2
+    obtain ⟨⟨n2, X2, h2, c2, i2, k1, k2, k3, k4, k5, k6, ki⟩, hB, hB0, hr3, hl3, h16⟩ := ih2
     simp only [ite_true, List.nil_append] at k6
     rw [k1] at hne ⊢
     obtain ⟨L2, m2, rfl⟩ := gd k2 hne
@@ -377,7 +377,7 @@ theorem ty_ok (T : t.length < 16777216) (he : e.toNat ≤ t.length) : ∀ (f : N
       rw [hf2] at q
       have q0 : ¬ (Q == 0) = true := by intro y; rw [beq_iff_eq.1 y] at q; simp at q
       rw [ite_eq_right q0, t527_eq q.1 (by have := q.2; rw [List.length_reverse] at this; omega)]
-      refine ⟨⟨m2, X1 ++ [2, k, c1] ++ X2 ++ tn j, h2, bsize w2, i2, by rw [eW]; simp, ?_, ?_, k4, ?_, ?_⟩, tk1 j, by simp, hr3, by omega, h16⟩
+      refine ⟨⟨m2, X1 ++ [2, k, c1] ++ X2 ++ tn j, h2, bsize w2, i2, by rw [eW]; simp, ?_, ?_, k4, ?_, ?_, ki⟩, tk1 j, by simp, hr3, by omega, h16⟩
       · rw [← List.append_assoc, ← eW, List.length_append, tn_len]; have := q.2; rw [List.length_reverse] at this; omega
       · rw [← List.append_assoc, ← eW]; exact k3.app _ (by omega)
       · rw [← List.append_assoc, ← eW, List.length_append]; omega
@@ -404,7 +404,7 @@ theorem ty_ok (T : t.length < 16777216) (he : e.toNat ≤ t.length) : ∀ (f : N
         · rw [at' 4 4 rfl (by decide), at' 5 5 rfl (by decide)]; exact rb.app _
         · intro y; have := List.findIdx?_eq_none_iff.1 hf2 _ (List.mem_reverse.1 y); simp at this
         · rw [bget_at (j := 0) (by rw [z2]; rfl)]; exact k3.app _ (by omega)
-      refine ⟨⟨m2, _, bsize w2, bsize w2 + 6, i2, by rw [eW3], ?_, ?_, k4, ?_, ?_⟩, tk1 _, by simp, hr3, by omega, h16⟩
+      refine ⟨⟨m2, _, bsize w2, bsize w2 + 6, i2, by rw [eW3], ?_, ?_, k4, ?_, ?_, ki⟩, tk1 _, by simp, hr3, by omega, h16⟩
       · rw [← eW3, List.length_append, List.length_append, tn_len]; simp; omega
       · rw [← eW3, List.reverse_append]; exact nr.app _ (by simp; omega)
       · rw [← eW3, g6']; simp

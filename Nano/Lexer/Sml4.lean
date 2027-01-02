@@ -104,7 +104,7 @@ def t534 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 → Buf → Buf
       let u := t531 16777216 t e j;
       let g := if h == 0 then 1 else bget w (h + 1) + 1;
       let (d, w, q) := t530 16777216 t u j w h bnew;
-      if (if bsize w == 0 then 0 else if bsize d < 16777216 then 1 else 0) == 1 then t534 n t e u w q (t6 16777216 d 0 (bsize d) (t6 16777216 t i j (t533 16777216 w q g o)))
+      if (if bsize w == 0 then 0 else if bsize w < 16777216 then (if bsize d < 16777216 then 1 else 0) else 0) == 1 then t534 n t e u w q (t6 16777216 d 0 (bsize d) (t6 16777216 t i j (t533 16777216 w q g o)))
       else bnew
     else o
 -- one of the words [i, e) is `Bool` or a name that is no number of a pair
@@ -127,7 +127,7 @@ def t536 : Nat → Buf → UInt64 → UInt64
 def t537 (t : Buf) : Buf :=
   let e := bsize t;
   let (d, w, h) := t530 16777216 t e 0 (bpush bnew 0) 0 bnew;
-  if bsize w == 0 then bnew
+  if (if bsize w < 16777216 then bsize w else 0) == 0 then bnew
   else if t536 16777216 w h == 1 then t534 16777216 t e 0 (bpush bnew 0) 0 bnew
   else t6 16777216 t 0 e bnew
 end C
