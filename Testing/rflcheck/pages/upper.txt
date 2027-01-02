@@ -1,7 +1,9 @@
+If the processor is as Sail says and this file is what nano made of this text, every run ends with Lean's answer or a named error.
+
 PROGRAM  Testing/programs/cli/tools/upper.lean
 LABEL    PROVED BY RFL
 text     sha256 bea64baa62d7552758806886a67abd3fa3afa44a8fe7ad4090bb49a1edb33303  (355 bytes: Testing/programs/cli/tools/upper.lean)
-code     riscv sha256 1f8e3b5032ec86498ea1d011b273aeccf0d997d477dec8e44546be82ba9314e9  (1132 bytes; nano: B2.bin 8bb190a32aaa)
+code     riscv sha256 4104b217f74f00a556db53fe9c73275e8e354b9a9d015f7fe0f1a4b0e2d98dd6  (1132 bytes; nano: B2.bin 5f976a35df34)
 
 THE TEXT
 -- upper < FILE: small letters to capitals, as `tr a-z A-Z`.
@@ -21,10 +23,10 @@ PROVED, in Lean's kernel
 
 2. Every run of the code ends with the answer or a named error:
 /-- **answer or a named error**: if `code` is what the compiler makes of `src`, every correctly started run of `code` ends in one of
-* too little work memory (status −1);
-* the answer `m input` in the output block (status 0; 1 if the answer is empty);
-* the answer is longer than the output block (status −3).
-Nano's own size limit (status −2) does not occur. `StopsWith` / `EndsWith` say that nothing else in memory changed.
+* too little work memory (status −12);
+* the answer `m input` in the output block (status 0, also if the answer is empty);
+* the answer is longer than the output block (status −34).
+Nano's own size limit (status −105) does not occur. `StopsWith` / `EndsWith` say that nothing else in memory changed.
 It does NOT say which runs get the answer. -/
 def AnswerOrError (M : Machine) (loaded : M.State → Call → List UInt8 → List UInt8 → Prop) (gen : List UInt8 → List UInt8)
     (src : List UInt8) (m : List UInt8 → List UInt8) : Prop :=
@@ -39,16 +41,17 @@ theorem answer : Rfl.AnswerOrError riscv (fun _ _ _ _ => True) mC User.src User.
 axioms: Classical.choice, Quot.sound, propext; and 74 functions that the Sail model declares without a definition (floating point, reservations, terminal output, random bits), all among the axioms of nano's own theorem (rfl/Final.lean lists them)
 
 To trust what it says, read the definitions of the statement (closure of the finished theorem, mC not opened):
-  Check                                            2 constants      2 lines
+  Check                                            1 constants      1 lines
   Final                                            1 constants      2 lines
   Last                                             1 constants     13 lines
-  Nano.Main.CleanStop                              3 constants     27 lines
+  Nano.Main.CleanStop                              3 constants     25 lines
   Nano.Main.SemDefs                                1 constants      4 lines
   Spec.Alloc                                       2 constants      5 lines
   Spec.Machines                                   14 constants     24 lines
   Spec.Riscv                                       4 constants     21 lines
-  Spec.RiscvMachine                               12 constants     33 lines
-  Spec.Top                                        40 constants     73 lines
+  Spec.RiscvMachine                               12 constants     34 lines
+  Spec.Top                                        40 constants     74 lines
+  UserText                                         1 constants      1 lines
   the processor model (LeanRV64D, Sail; 119 files)  5171 constants  64547 lines
   total, the compiler mC not opened             5251 constants  64751 lines
 
@@ -56,6 +59,8 @@ BELIEVED, not proved here
 * the processor model (Sail's RISC-V model, as Spec/Riscv uses it) is the processor;
 * the file's bytes are `mC` of the text. Checked only by running nano (B2.bin on the C interpreter nanorun) twice and
   comparing, which catches a run that is not deterministic, not a wrong compiler.
-  On x86-64 this link is proved in the kernel for two programs (branch keep_round1_sixtexts, texts/made/TREE.md; not rerun here).
+  On x86-64 this link is proved in the kernel for four programs (branch keep_round1_sixtexts, texts/made/TREE.md; not rerun here).
 
+WHICH RUNS GET THE ANSWER is not said by the theorem (a program that always ran out of memory would meet it). Measured, not proved:
 TEST (one run, not a theorem): input b'hello world\nb a\n', 16 MB: status 0, answer b'HELLO WORLD\nB A\n'
+memory (least power of two): an input of 16 bytes: 1 MB; an input of 64 KiB: 2 MB
