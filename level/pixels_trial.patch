@@ -656,10 +656,91 @@ index 5bbbf5535..540deef31 100644
    have d9 : t9.disk = s.disk := funext fun e => funext fun q => dk9 e q
    rintro d' l' c' (u' | ⟨rfl, z, l, fz, g⟩)
 diff --git a/code/Press86.lean b/code/Press86.lean
-index ca3807e69..739a56c1a 100644
+index ca3807e69..d48f5bbdb 100644
 --- a/code/Press86.lean
 +++ b/code/Press86.lean
-@@ -109,33 +109,24 @@ noncomputable local instance : Progs := six
+@@ -25,6 +25,8 @@ theorem act_tidy {key : Nat} {D : Nat → Nat → List UInt8} {r : Sys.Rec} {s :
+   rw [if_neg k2] at h ⊢; by_cases k3 : k = 3
+   · rw [if_pos k3]; split
+     · rfl
++    split
++    · unfold Sys.printed; dsimp only; rw [Sys.patch_out i (by omega), Sys.patch_out i (by omega)]
+     · have z : Sys.size' a ≤ 16384 := by unfold Sys.size'; split; omega; split <;> omega
+       dsimp only; rw [Sys.patch_out i (by omega), Sys.patch_out i (by omega)]
+   rw [if_neg k3]; by_cases k4 : k = 4
+@@ -43,40 +45,40 @@ theorem acts_tidy {key : Nat} {D : Nat → Nat → List UInt8} (i : Nat) (o : ¬
+ /-- the 28 rounds -/
+ theorem outside (i : Nat) (o : ¬ Inside i) : (Sys.M25 i = 0) ∧ (Sys.M28 i = 0) := by
+   have s := fun {key : Nat} {l : List Sys.Rec} {s : Sys.Mem × List UInt8} (h : l.all tidy = true) => acts_tidy (key := key) (D := Sys.D0) i o l s h
+-  have h1 : Sys.M1 i = Sys.M0 i := s (l := Sys.r0) (by decide +kernel)
+-  have h2 : Sys.M2 i = Sys.M1 i := s (l := Sys.r1) (by decide +kernel)
+-  have h3 : Sys.M3 i = Sys.M2 i := s (l := Sys.r2) (by decide +kernel)
+-  have h4 : Sys.M4 i = Sys.M3 i := s (l := Sys.r3) (by decide +kernel)
+-  have h5 : Sys.M5 i = Sys.M4 i := s (l := Sys.r4) (by decide +kernel)
+-  have h6 : Sys.M6 i = Sys.M5 i := s (l := Sys.r5) (by decide +kernel)
+-  have h7 : Sys.M7 i = Sys.M6 i := s (l := Sys.r6) (by decide +kernel)
+-  have h8 : Sys.M8 i = Sys.M7 i := s (l := Sys.r7) (by decide +kernel)
+-  have h9 : Sys.M9 i = Sys.M8 i := s (l := Sys.r8) (by decide +kernel)
+-  have h10 : Sys.M10 i = Sys.M9 i := s (l := Sys.r9) (by decide +kernel)
+-  have h11 : Sys.M11 i = Sys.M10 i := s (l := Sys.r10) (by decide +kernel)
+-  have h12 : Sys.M12 i = Sys.M11 i := s (l := Sys.r11) (by decide +kernel)
+-  have h13 : Sys.M13 i = Sys.M12 i := s (l := Sys.r12) (by decide +kernel)
+-  have h14 : Sys.M14 i = Sys.M13 i := s (l := Sys.r13) (by decide +kernel)
+-  have h15 : Sys.M15 i = Sys.M14 i := s (l := Sys.r14) (by decide +kernel)
+-  have h16 : Sys.M16 i = Sys.M15 i := s (l := Sys.r15) (by decide +kernel)
+-  have h17 : Sys.M17 i = Sys.M16 i := s (l := Sys.r16) (by decide +kernel)
+-  have h18 : Sys.M18 i = Sys.M17 i := s (l := Sys.r17) (by decide +kernel)
+-  have h19 : Sys.M19 i = Sys.M18 i := s (l := Sys.r18) (by decide +kernel)
+-  have h20 : Sys.M20 i = Sys.M19 i := s (l := Sys.r19) (by decide +kernel)
+-  have h21 : Sys.M21 i = Sys.M20 i := s (l := Sys.r20) (by decide +kernel)
+-  have h22 : Sys.M22 i = Sys.M21 i := s (l := Sys.r21) (by decide +kernel)
+-  have h23 : Sys.M23 i = Sys.M22 i := s (l := Sys.r22) (by decide +kernel)
+-  have h24 : Sys.M24 i = Sys.M23 i := s (l := Sys.r23) (by decide +kernel)
+-  have h25 : Sys.M25 i = Sys.M24 i := s (l := Sys.r24) (by decide +kernel)
++  have h1 : Sys.M1 i = Sys.M0 i := (congrFun (congrArg Prod.fst Sys.in_0) i).symm.trans (s (l := Sys.r0) (by decide +kernel))
++  have h2 : Sys.M2 i = Sys.M1 i := (congrFun (congrArg Prod.fst Sys.in_1) i).symm.trans (s (l := Sys.r1) (by decide +kernel))
++  have h3 : Sys.M3 i = Sys.M2 i := (congrFun (congrArg Prod.fst Sys.in_2) i).symm.trans (s (l := Sys.r2) (by decide +kernel))
++  have h4 : Sys.M4 i = Sys.M3 i := (congrFun (congrArg Prod.fst Sys.in_3) i).symm.trans (s (l := Sys.r3) (by decide +kernel))
++  have h5 : Sys.M5 i = Sys.M4 i := (congrFun (congrArg Prod.fst Sys.in_4) i).symm.trans (s (l := Sys.r4) (by decide +kernel))
++  have h6 : Sys.M6 i = Sys.M5 i := (congrFun (congrArg Prod.fst Sys.in_5) i).symm.trans (s (l := Sys.r5) (by decide +kernel))
++  have h7 : Sys.M7 i = Sys.M6 i := (congrFun (congrArg Prod.fst Sys.in_6) i).symm.trans (s (l := Sys.r6) (by decide +kernel))
++  have h8 : Sys.M8 i = Sys.M7 i := (congrFun (congrArg Prod.fst Sys.in_7) i).symm.trans (s (l := Sys.r7) (by decide +kernel))
++  have h9 : Sys.M9 i = Sys.M8 i := (congrFun (congrArg Prod.fst Sys.in_8) i).symm.trans (s (l := Sys.r8) (by decide +kernel))
++  have h10 : Sys.M10 i = Sys.M9 i := (congrFun (congrArg Prod.fst Sys.in_9) i).symm.trans (s (l := Sys.r9) (by decide +kernel))
++  have h11 : Sys.M11 i = Sys.M10 i := (congrFun (congrArg Prod.fst Sys.in_10) i).symm.trans (s (l := Sys.r10) (by decide +kernel))
++  have h12 : Sys.M12 i = Sys.M11 i := (congrFun (congrArg Prod.fst Sys.in_11) i).symm.trans (s (l := Sys.r11) (by decide +kernel))
++  have h13 : Sys.M13 i = Sys.M12 i := (congrFun (congrArg Prod.fst Sys.in_12) i).symm.trans (s (l := Sys.r12) (by decide +kernel))
++  have h14 : Sys.M14 i = Sys.M13 i := (congrFun (congrArg Prod.fst Sys.in_13) i).symm.trans (s (l := Sys.r13) (by decide +kernel))
++  have h15 : Sys.M15 i = Sys.M14 i := (congrFun (congrArg Prod.fst Sys.in_14) i).symm.trans (s (l := Sys.r14) (by decide +kernel))
++  have h16 : Sys.M16 i = Sys.M15 i := (congrFun (congrArg Prod.fst Sys.in_15) i).symm.trans (s (l := Sys.r15) (by decide +kernel))
++  have h17 : Sys.M17 i = Sys.M16 i := (congrFun (congrArg Prod.fst Sys.in_16) i).symm.trans (s (l := Sys.r16) (by decide +kernel))
++  have h18 : Sys.M18 i = Sys.M17 i := (congrFun (congrArg Prod.fst Sys.in_17) i).symm.trans (s (l := Sys.r17) (by decide +kernel))
++  have h19 : Sys.M19 i = Sys.M18 i := (congrFun (congrArg Prod.fst Sys.in_18) i).symm.trans (s (l := Sys.r18) (by decide +kernel))
++  have h20 : Sys.M20 i = Sys.M19 i := (congrFun (congrArg Prod.fst Sys.in_19) i).symm.trans (s (l := Sys.r19) (by decide +kernel))
++  have h21 : Sys.M21 i = Sys.M20 i := (congrFun (congrArg Prod.fst Sys.in_20) i).symm.trans (s (l := Sys.r20) (by decide +kernel))
++  have h22 : Sys.M22 i = Sys.M21 i := (congrFun (congrArg Prod.fst Sys.in_21) i).symm.trans (s (l := Sys.r21) (by decide +kernel))
++  have h23 : Sys.M23 i = Sys.M22 i := (congrFun (congrArg Prod.fst Sys.in_22) i).symm.trans (s (l := Sys.r22) (by decide +kernel))
++  have h24 : Sys.M24 i = Sys.M23 i := (congrFun (congrArg Prod.fst Sys.in_23) i).symm.trans (s (l := Sys.r23) (by decide +kernel))
++  have h25 : Sys.M25 i = Sys.M24 i := (congrFun (congrArg Prod.fst Sys.in_24) i).symm.trans (s (l := Sys.r24) (by decide +kernel))
+   have z : Sys.M25 i = 0 := by
+-    rw [h25, h24, h23, h22, h21, h20, h19, h18, h17, h16, h15, h14, h13, h12, h11, h10, h9, h8, h7, h6, h5, h4, h3, h2, h1]; unfold Sys.M0; refine Sys.patch_out i ?_; unfold Inside at o; omega
+-  have b : Sys.s25.1 i = Sys.M25 i := s (by decide +kernel)
++    rw [h25, h24, h23, h22, h21, h20, h19, h18, h17, h16, h15, h14, h13, h12, h11, h10, h9, h8, h7, h6, h5, h4, h3, h2, h1]; unfold Sys.M0; rw [Sys.patch_out i (by unfold Inside at o; omega), Sys.patch_out i (by unfold Inside at o; omega)]
++  have b : Sys.M25a i = Sys.M25 i := (congrFun (congrArg Prod.fst Sys.in_25a) i).symm.trans (s (l := Sys.r25a) (by decide +kernel))
+   have l : Sys.wordsOut.length = 15 := by decide +kernel
+   have e1 : Sys.CEL = 0x1200000 := rfl
+-  have w : Sys.after25 i = Sys.s25.1 i := by unfold Sys.after25; rw [Sys.patch_out i (by unfold Inside at o; omega), Sys.patch_out i (by unfold Inside at o; omega)]
+-  have h26 : Sys.M26 i = Sys.after25 i := s (by decide +kernel)
+-  have h27 : Sys.M27 i = Sys.M26 i := s (l := Sys.r26) (by decide +kernel)
+-  have h28 : Sys.M28 i = Sys.M27 i := s (l := Sys.r27) (by decide +kernel)
++  have w : Sys.after25 i = Sys.M25a i := by unfold Sys.after25; rw [Sys.patch_out i (by unfold Inside at o; omega), Sys.patch_out i (by unfold Inside at o; omega)]
++  have h26 : Sys.M26 i = Sys.after25 i := (congrFun (congrArg Prod.fst Sys.in_25) i).symm.trans (s (l := Sys.r25b) (by decide +kernel))
++  have h27 : Sys.M27 i = Sys.M26 i := (congrFun (congrArg Prod.fst Sys.in_26) i).symm.trans (s (l := Sys.r26) (by decide +kernel))
++  have h28 : Sys.M28 i = Sys.M27 i := (congrFun (congrArg Prod.fst Sys.in_27) i).symm.trans (s (l := Sys.r27) (by decide +kernel))
+   exact ⟨z, by rw [h28, h27, h26, w, b, z]⟩
+ /-! ## The numbers of the base -/
+ /-- numbers of 8 bytes at their addresses -/
+@@ -109,33 +111,24 @@ noncomputable local instance : Progs := six
  def out (x : List UInt8) : List UInt8 := Sys.m x
  /-- where the base has its numbers (`Home`, `At`), and what stands there -/
  noncomputable def base0 : List (Nat × UInt64) := [(Code.V, UInt64.ofNat Code.REC), (Code.V + 216, UInt64.ofNat (Code.REC + (out x).length)), (Code.V + 16, firm.add), (Code.V + 32, firm.gate), (Code.V + 48, firm.copy), (Code.V + 4248, firm.handle), (Code.V + 112, firm.boss), (Code.V + 72, firm.keys), (Code.V + 56, firm.stroke),
@@ -700,7 +781,7 @@ index ca3807e69..739a56c1a 100644
    have m : Mine a := by unfold Mine; ns at h ⊢; omega
    have l : a < 2 ^ 64 := by ns at h; omega
    have o : Own (F := firm) a := by unfold Own canRead; ns at h ⊢; omega
-@@ -153,8 +144,8 @@ theorem pressed_view (out0 : ∀ (i : Nat), ¬ Inside i → M i = 0) (s0 : X86KS
+@@ -153,8 +146,8 @@ theorem pressed_view (out0 : ∀ (i : Nat), ¬ Inside i → M i = 0) (s0 : X86KS
      · rename_i g; exact (out0 i (by unfold Inside; rw [num_W, eb] at g; rw [eb]; omega)).symm
  theorem keys0 : (base0 x).map (·.1) = (base0 []).map (·.1) := by simp only [base0, List.map_cons, List.map_nil]
  theorem apart0 : apart ((base0 x).map (·.1)) = true := by rw [keys0]; decide +kernel
@@ -711,7 +792,7 @@ index ca3807e69..739a56c1a 100644
    have := List.all_eq_true.1 this z.1 (List.mem_map_of_mem h); simp only [Bool.or_eq_true, Bool.and_eq_true] at this
    exact this.imp (fun q => ⟨Nat.le_of_ble_eq_true q.1, Nat.le_of_ble_eq_true q.2⟩) fun q => ⟨Nat.le_of_ble_eq_true q.1, Nat.le_of_ble_eq_true q.2⟩
  theorem pressed_number (s0 : X86KState) {a : Nat} {v : UInt64} (h : (a, v) ∈ (base0 x)) : Asm.ld8 (memOf (F := firm) (pressedOf comp M x s0)) a = v := by
-@@ -169,7 +160,7 @@ theorem pressed_records (s0 : X86KState) : Base.slice (memOf (F := firm) (presse
+@@ -169,7 +162,7 @@ theorem pressed_records (s0 : X86KState) : Base.slice (memOf (F := firm) (presse
    exact numbers_off _ i (base0 x) fun z hz => by have := all_places x z hz; rw [num_V, num_W] at this; ns at this h1 h2; omega
  variable {comp} {M} {x} {src : Nat → List UInt8} {d : Disks}
  /-- for every state of `sys` to which rounds lead: a state of Kraken at the head of the loop that has it. As in `loaded_met`, only nano's compiler is left open -/
@@ -720,12 +801,12 @@ index ca3807e69..739a56c1a 100644
      (Programs six src comp (codeOf comp)) ∧ (Away (codeOf comp)) ∧ (Boxed (Boots.firm (B := small))) ∧
        (Head ⟨Sys.M0, d, Sys.x0⟩ d (cpuOf (F := firm) (pressedOf comp M x s0)) ⟨M, d, x⟩ [] (out x) Code.REC) ∧ (Is (F := firm) (pressedOf comp M x s0) (behind Code.loop) (cpuOf (F := firm) (pressedOf comp M x s0))) ∧ ((pressedOf comp M x s0).code = codeOf comp) := by
    have A := loaded_met comp s0 made sem fit
-@@ -182,32 +173,34 @@ theorem pressed_met (s0 : X86KState) (made : ∀ k < 6, compileNanoX86 (SrcC.mk
+@@ -182,32 +175,34 @@ theorem pressed_met (s0 : X86KState) (made : ∀ k < 6, compileNanoX86 (SrcC.mk
        · rw [if_neg o]; exact ⟨fun h => (by cases h), fun h => absurd h o⟩
    refine ⟨A.programs, A.away, A.box, ?_, ?_, rfl⟩
    · have n := fun {a : Nat} {v : UInt64} (h : (a, v) ∈ base0 x) => pressed_number comp M x s0 h
 -    refine ⟨R, (List.nil_append _).symm, rfl, ?_, ⟨n (by simp [base0]), n (by simp [base0]), Nat.le_refl _, by have := out_len x; omega, pressed_records comp M x s0, fun k hk => ?_⟩, ⟨n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (v := UInt64.ofNat 2) (by simp [base0]), by decide, fun i hi => ?_⟩, rfl, fun e => absurd e f8, fun _ => by show (Sys.n8 M (Sys.CEL + 72) < _) ∧ _; rw [f9]; exact ⟨by decide +kernel, by unfold Firm.whole; decide +kernel⟩⟩
-+    refine ⟨R, (List.nil_append _).symm, rfl, ?_, ⟨n (by simp [base0]), n (by simp [base0]), Nat.le_refl _, by have := out_len x; omega, pressed_records comp M x s0, fun k hk => ?_⟩, ⟨n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (v := UInt64.ofNat 2) (by simp [base0]), by decide, fun i hi => ?_⟩, rfl, fun e => absurd e f8, fun _ => by show (Sys.n8 M (Sys.CEL + 72) < _) ∧ _; rw [f9]; exact ⟨by decide +kernel, by unfold Firm.whole; decide +kernel⟩, ⟨sz.1.trans small_fits.2.1.symm, sz.2.trans small_fits.2.2.symm⟩⟩
++    refine ⟨R, (List.nil_append _).symm, rfl, ?_, ⟨n (by simp [base0]), n (by simp [base0]), Nat.le_refl _, by have := out_len x; omega, pressed_records comp M x s0, fun k hk => ?_⟩, ⟨n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (by simp [base0]), n (v := UInt64.ofNat 2) (by simp [base0]), by decide, fun i hi => ?_⟩, rfl, fun e => absurd e f8, fun _ => by show (Sys.n8 M (Sys.CEL + 72) < _) ∧ _; rw [f9]; exact ⟨by decide +kernel, by unfold Firm.whole; decide +kernel⟩, ⟨(show Sys.n8 Sys.M0 Sys.PIC = 80 by decide +kernel).trans (show (80 : Nat) = firm.cols from ((if_pos small_fits.1).trans small_fits.2.1).symm), (show Sys.n8 Sys.M0 (Sys.PIC + 8) = 25 by decide +kernel).trans (show (25 : Nat) = firm.rows from ((if_pos small_fits.1).trans small_fits.2.2).symm)⟩⟩
      · rw [show view (cpuOf (F := firm) (pressedOf comp M x s0)).mem = M from pressed_view comp M x out0 s0]; exact .nil _
 -    · have : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 := by omega
 -      rcases this with rfl | rfl | rfl | rfl | rfl | rfl
@@ -1157,7 +1238,7 @@ index e9b172e69..a43b773ad 100644
    · rw [able_mem]; exact b7 k hk
  end Sand.Bytes
 diff --git a/level/Begins.lean b/level/Begins.lean
-index 3aa101da4..9475a1dc7 100644
+index 3aa101da4..def9fec5f 100644
 --- a/level/Begins.lean
 +++ b/level/Begins.lean
 @@ -49,7 +49,8 @@ theorem Believed.starts (A : Believed P phys src comp N s) (full : Full512 d) (R
@@ -1205,6 +1286,15 @@ index 3aa101da4..9475a1dc7 100644
        have out' : Sys.m x.next = Sys.go x.next 0 o5 := out
        obtain ⟨_, e6, l6, h6⟩ := A.lap_on R S T5 (.inr (by rw [px]; unfold Sys.starting; decide)) sz (.inr ⟨0, o5, out'⟩)
        have nx : n8 x.mem (CEL + 72) = n8 t.mem (CEL + 72) := G5.inv.ours
+@@ -141,7 +142,7 @@ theorem Believed.starts (A : Believed P phys src comp N s) (full : Full512 d) (R
+       · obtain ⟨rfl, rfl⟩ := one_nine (h4 ▸ sz) (h4.symm.trans cutx) h5 ev k9 k1
+         obtain rfl : i = 0 := by have := ka.symm.trans k2; unfold PRC at this; omega
+         obtain ⟨M, _, dz, el⟩ := aft z (Sys.log_exec h7.log)
+-        have un : n8 z.mem (CEL + 48) = n8 t.mem (CEL + 48) := el.1.1.2.2.2.2.trans (Sys.unit_kept r0 S (by rw [show n8 t.mem (CEL + 32) = 3 from f3]; decide)).symm
++        have un : n8 z.mem (CEL + 48) = n8 t.mem (CEL + 48) := el.1.1.2.2.2.2.1.trans (Sys.unit_kept r0 S (by rw [show n8 t.mem (CEL + 32) = 3 from f3]; decide)).symm
+         have key28 := Sys.typed_keys28 S r0 f3 En.key En.some En.most En.whole En.last r1 r2 r3 En.means
+         have kb : KeysBegin z := by
+           have same : ∀ (a : Nat), 0x12000E0 ≤ a → a + 8 ≤ 0x1200140 → n8 z.mem a = n8 v.mem a := fun a h1 h2 => Sys.n8_congr fun j hj => ((um z (Sys.log_exec h7.log)).2 _ (by unfold Sys.Held; omega)).trans (Sys.given_off _ _ (by omega))
 @@ -153,7 +154,7 @@ theorem Believed.starts (A : Believed P phys src comp N s) (full : Full512 d) (R
          refine ⟨e6, ?_, .begins z E1 (dz.trans dx) ⟨fun i hi => (M.mem i hi).trans (Sys.image_congr (fun j hj => (pg j hj).symm) (fun j hj => (row j hj).symm) i), M.regs, ⟨M.mx, M.low⟩, ?_⟩ (um z (Sys.log_exec h7.log)).1 un kb, h8⟩
          · omega
@@ -2154,7 +2244,7 @@ index 15083d911..36000df9e 100644
      · exact .now (.inl (.inl u))
      · refine .code (first_why (d := d) u) fun l c2 v => .now ?_
 diff --git a/level/Whole1.lean b/level/Whole1.lean
-index 4e236e7f3..720efbbc5 100644
+index 4e236e7f3..a843b3d1d 100644
 --- a/level/Whole1.lean
 +++ b/level/Whole1.lean
 @@ -8,10 +8,10 @@ A machine that has everything of `Believed`, a disk with a program of 36 bytes,
@@ -2209,6 +2299,15 @@ index 4e236e7f3..720efbbc5 100644
    unfold Sys.gives' Sys.size' at g
    rcases h with rfl | rfl
    · rw [if_pos rfl, if_pos rfl, ← g4, z, List.length_nil] at g; omega
+@@ -84,7 +83,7 @@ theorem safe1 {n : Nat} {t : Sys.State} (h : Begins1 Disk1.disk n t) (hn : n < 2
+       refine Nat.lt_of_not_le fun l => ?_
+       have a : ∀ n < 25, 11 ≤ n → (Rcs n).any (fun r => kd r == 5) = true := by decide +kernel
+       rw [a n hn l] at no5; cases no5
+-    have g := Sys.calls_give (key := 0) (s := ((Sys.Ts n).1, Sys.gap n)) ⟨h.disk, h.mem, h.next⟩ (Sys.does (fun q hq => Disk1.first2 q hq) hn 0 (.inr (.inr rfl))) (Sys.okl_all n hn) no5 l1 l2 q ⟨m, D, t.next⟩ e1 g12 (by rw [g0]; exact k45) (by rw [← e2]; exact E)
++    have g := Sys.calls_give (key := 0) (s := ((Sys.Ts n).1, Sys.gap n)) ⟨h.disk, h.mem, h.next⟩ (Sys.does (fun q hq => Disk1.first2 q hq) hn 0 (.inr (.inr rfl))) (Sys.okl_all n hn) (Sys.modes_all n hn 0) no5 l1 l2 q ⟨m, D, t.next⟩ e1 g12 (by rw [g0]; exact k45) (by rw [← e2]; exact E)
+     rw [g0, g4] at g
+     exact some_give k45 g z
+ theorem want_small (i : Nat) : Sys.want i < 65536 := by
 @@ -97,7 +96,7 @@ theorem line_typed {b t : Sys.State} (S : Sys.Start b) (r : Sys.Rounds b t) (h :
      (Sys.Entered b t ⟨[⟨2568, 8⟩], [⟨2568, 8⟩], false, false, false⟩ [83] [[97], [120]]) ∧ (Deal.Given t ⟨[⟨2568, 8⟩], [⟨2568, 8⟩], false, false, false⟩) ∧ (Sys.lineOf t = "r:2 w:2 S a x".toUTF8.toList) ∧ (Sys.part1 t = Disk1.part) ∧ (Sys.blocks1 t = 2560) := by
    have C : CEL = 0x1200000 := rfl
@@ -2245,7 +2344,7 @@ index 4e236e7f3..720efbbc5 100644
      ∃ (K : Nat → Option Nat), (letI : Progs := named src comp; (Believed Level.mover 36 src comp (fun k => Plays (K k)) (ableOf comp s0)) ∧
        (let p := play K ⟨ableOf comp s0, Disk1.disk⟩; (Unending (fun k => Plays (K k)) (ableOf comp s0) Disk1.disk p) ∧
          ((∃ (e : Nat), Gave src comp (p e)) ∨
-@@ -151,7 +150,7 @@ theorem whole_run (s0 : X86KState) (made : ∀ k < 6, compileNanoX86 (SrcC.mk (s
+@@ -151,11 +150,11 @@ theorem whole_run (s0 : X86KState) (made : ∀ k < 6, compileNanoX86 (SrcC.mk (s
    have b0 : Begins1 Disk1.disk 0 ⟨view c1.mem, (play (fun _ => none) r0 0).disks, Base.slice (view c1.mem) 0 512⟩ := by
      refine ⟨rfl, fun i lt ni => known i ?_, ?_, fun i _ => ?_⟩
      · have q : ∀ (a b : Nat), (a, b) ∈ (Sys.Ts 0).1 → ¬ (a ≤ i ∧ i < b) := fun a b m z => ni ⟨_, m, z⟩
@@ -2254,6 +2353,11 @@ index 4e236e7f3..720efbbc5 100644
        unfold Known1; omega
      · rw [Base.slice_len]; decide +kernel
      · by_cases h : i < 512
+-      · have z : view c1.mem i = 0 := (known i (by unfold Known1; omega)).trans (by unfold M0; exact Sys.patch_out i (by omega))
++      · have z : view c1.mem i = 0 := (known i (by unfold Known1; omega)).trans (by unfold M0; rw [Sys.patch_out i (by omega), Sys.patch_out i (by omega)])
+         have l : i < (Base.slice (view c1.mem) 0 512).length := by rw [Base.slice_len]; exact h
+         have g := Base.slice_get (view c1.mem) 0 512 i h
+         rw [g, Nat.zero_add, z]; show _ = Sys.z0.getD i 0; unfold Sys.z0; rw [List.getD_eq_getElem?_getD, List.getElem?_replicate, if_pos h]; rfl
 diff --git a/look/demo/edit.c b/look/demo/edit.c
 new file mode 100644
 index 000000000..50a323a57
