@@ -45,7 +45,7 @@ theorem cw_none : cw none = 1 := rfl
 
 theorem width_ntS (o : Option Sh) : (ntS o).width = cw o := by unfold ntS; split <;> rfl
 theorem width_uwS (o : Option Sh) : (uwS o).width = cw o := by unfold uwS; split <;> rfl
-theorem cw_numS (v : Nat) : cw (numS v) = 1 := by unfold numS; split <;> rfl
+theorem cw_numS (v : Nat) : cw (numS v) = 1 := by unfold numS; split <;> (try split) <;> rfl
 theorem width_getD (o : Option Sh) : (o.getD .nt).width = cw o := by cases o <;> rfl
 
 theorem joinS_small {a b w : Option Sh} (h : joinS a b = some w) (ha : cw a < 2 ^ 20) (hb : cw b < 2 ^ 20) : cw w < 2 ^ 20 := by
@@ -179,10 +179,10 @@ theorem small_pr {p n : Nat} {fs k : List Frame} {st st' : St} (hi : Small (.mkC
 
 theorem small_bin {op : Nat} {fs k : List Frame} {st st' : St} (hi : Small (.mkBin op :: fs, st)) (h : stepF (.mkBin op) st = some (k, st')) : Small (k ++ fs, st') := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := hi.tail
-  obtain ⟨rfl, y, x, r, e, ⟨-, rfl⟩ | ⟨-, -, rfl⟩ | ⟨-, -, rfl⟩⟩ := mkBin_inv h <;>
+  obtain ⟨rfl, y, x, r, e, ⟨-, rfl⟩ | ⟨-, w, hw, -, rfl⟩ | ⟨-, -, rfl⟩⟩ := mkBin_inv h <;>
     refine ⟨h1, h2, h3, h4, h5, fun u hu => ?_, h7, h8, h9⟩ <;>
     (rcases List.mem_cons.mp hu with rfl | hu
-     · first | (show 1 < 2 ^ 20; decide) | (unfold byteRN; simp only; split <;> (show 1 < 2 ^ 20; decide)) | (unfold natRN; split <;> (show 1 < 2 ^ 20; decide))
+     · first | (show 1 < 2 ^ 20; decide) | (rename_i hw _; unfold byteRN; simp only; rcases hw with rfl | rfl <;> split <;> (show 1 < 2 ^ 20; decide)) | (unfold natRN; split <;> (show 1 < 2 ^ 20; decide))
      · exact h6 u (by rw [e]; simp [hu]))
 
 /-- the frames in four groups: `small_step` is proved per group (`small_step_0` … `small_step_3`), so that Lean elaborates

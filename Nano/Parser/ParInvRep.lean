@@ -60,7 +60,7 @@ theorem ShOpt.det' {h : Buf} {c : UInt64} {o o' : Option Sh} (r : ShOpt h c o) (
 
 theorem ShapeCode.low {h : Buf} {c : UInt64} {s : Sh} (r : ShapeCode h c s) (hc : ¬ 16383 < c) : c.toNat < 5 + 8192 := by
   cases r <;> first | decide | omega | exact absurd (by decide) hc
-theorem ShapeCode.bound {h : Buf} {c : UInt64} {s : Sh} (r : ShapeCode h c s) : c.toNat < 16386 := by
+theorem ShapeCode.bound {h : Buf} {c : UInt64} {s : Sh} (r : ShapeCode h c s) : c.toNat < 16389 := by
   cases r <;> first | decide | omega
 
 
@@ -68,22 +68,38 @@ theorem ShapeCode.bound {h : Buf} {c : UInt64} {s : Sh} (r : ShapeCode h c s) : 
 theorem ShOpt.zero {h : Buf} {o : Option Sh} (r : ShOpt h 0 o) : o = none := ShOpt.det' (o' := none) r rfl
 
 /-- a plain number becomes a UInt64 (code 1) -/
-theorem ShOpt.toUw {h : Buf} {c : UInt64} {o : Option Sh} (r : ShOpt h c o) : ShapeCode h (if c = 0 ∨ c = 16385 then 1 else c) (ParRun.uwS o) := by
+theorem ShOpt.toUw {h : Buf} {c : UInt64} {o : Option Sh} (r : ShOpt h c o) : ShapeCode h (if c = 0 ∨ c = 16385 ∨ c = 16387 then 1 else c) (ParRun.uwS o) := by
   cases o with
   | none => simp only [ShOpt] at r; subst r; exact .uw
   | some s =>
     by_cases e : c = 16385
-    · subst e; rw [show s = .big from ShapeCode.det r .big, ite_eq_left (.inr rfl)]; exact .uw
-    · rw [ite_eq_right (by simp [ShapeCode.ne0 r, e]), show ParRun.uwS (some s) = s by cases s <;> first | rfl | (cases r; exact absurd rfl e)]; exact r
+    · subst e; rw [show s = .big from ShapeCode.det r .big, ite_eq_left (.inr (.inl rfl))]; exact .uw
+    by_cases e' : c = 16387
+    · subst e'; rw [show s = .huge from ShapeCode.det r .huge, ite_eq_left (.inr (.inr rfl))]; exact .uw
+    · rw [ite_eq_right (by simp [ShapeCode.ne0 r, e, e'])]
+      have : ParRun.uwS (some s) = s := by
+        cases s <;> first
+          | rfl
+          | (exact absurd (by cases r; rfl) e)
+          | (exact absurd (by cases r; rfl) e')
+      rw [this]; exact r
 
 /-- a plain number becomes a Nat (code 4) -/
-theorem ShOpt.toNt {h : Buf} {c : UInt64} {o : Option Sh} (r : ShOpt h c o) : ShapeCode h (if c = 0 ∨ c = 16385 then 4 else c) (ParRun.ntS o) := by
+theorem ShOpt.toNt {h : Buf} {c : UInt64} {o : Option Sh} (r : ShOpt h c o) : ShapeCode h (if c = 0 ∨ c = 16385 ∨ c = 16387 then 4 else c) (ParRun.ntS o) := by
   cases o with
   | none => simp only [ShOpt] at r; subst r; exact .nt
   | some s =>
     by_cases e : c = 16385
-    · subst e; rw [show s = .big from ShapeCode.det r .big, ite_eq_left (.inr rfl)]; exact .nt
-    · rw [ite_eq_right (by simp [ShapeCode.ne0 r, e]), show ParRun.ntS (some s) = s by cases s <;> first | rfl | (cases r; exact absurd rfl e)]; exact r
+    · subst e; rw [show s = .big from ShapeCode.det r .big, ite_eq_left (.inr (.inl rfl))]; exact .nt
+    by_cases e' : c = 16387
+    · subst e'; rw [show s = .huge from ShapeCode.det r .huge, ite_eq_left (.inr (.inr rfl))]; exact .nt
+    · rw [ite_eq_right (by simp [ShapeCode.ne0 r, e, e'])]
+      have : ParRun.ntS (some s) = s := by
+        cases s <;> first
+          | rfl
+          | (exact absurd (by cases r; rfl) e)
+          | (exact absurd (by cases r; rfl) e')
+      rw [this]; exact r
 
 /-- a loop's counter (no code) is a Nat -/
 theorem ShOpt.toNt0 {h : Buf} {c : UInt64} {o : Option Sh} (r : ShOpt h c o) : ShapeCode h (if c = 0 then 4 else c) (o.getD .nt) := by
@@ -93,17 +109,10 @@ theorem ShOpt.toNt0 {h : Buf} {c : UInt64} {o : Option Sh} (r : ShOpt h c o) : S
 
 theorem v219_num {h : Buf} {a b : UInt64} {sa sb : Option Sh} (ha : ShOpt h a sa) (hb : ShOpt h b sb) (hn : v219 a b ≠ 0) : ParRun.numJ sa sb = true ∧ v219 a b = b + 1 := by
   have B : ∀ {c : UInt64} {s : Sh}, ShapeCode h c s → b = c → sb = some s := fun r e => ShOpt.det' hb (e ▸ r : ShOpt h b (some _))
-  have hbig : 16383 < b → b = 16384 ∨ b = 16385 := by
-    intro hl
-    cases sb with
-    | none => simp only [ShOpt] at hb; subst hb; simp at hl
-    | some s =>
-      simp only [ShOpt] at hb
-      cases hb with
-      | pr _ h6 => rw [UInt64.lt_iff_toNat_lt] at hl; simp at hl; omega
-      | b8 => exact .inl rfl
-      | big => exact .inr rfl
-      | _ => simp at hl
+  have r4 : b - 16384 < 4 ↔ (b = 16384 ∨ b = 16385 ∨ b = 16386 ∨ b = 16387) := by
+    have := b.toNat_lt; simp only [← UInt64.toNat_inj, UInt64.lt_iff_toNat_lt, UInt64.toNat_sub, UInt64.reduceToNat]; omega
+  have r2 : b - 16386 < 2 ↔ (b = 16386 ∨ b = 16387) := by
+    have := b.toNat_lt; simp only [← UInt64.toNat_inj, UInt64.lt_iff_toNat_lt, UInt64.toNat_sub, UInt64.reduceToNat]; omega
   unfold v219 at hn ⊢
   by_cases a0 : a = 0
   · subst a0; rw [show sa = none from ha.zero]
@@ -111,10 +120,12 @@ theorem v219_num {h : Buf} {a b : UInt64} {sa sb : Option Sh} (ha : ShOpt h a sa
     · rw [B .uw b1, b1]; decide
     by_cases b4 : b = 4
     · rw [B .nt b4, b4]; decide
-    by_cases bb : 16383 < b
-    · rcases hbig bb with e | e
+    by_cases bb : b - 16384 < 4
+    · rcases r4.1 bb with e | e | e | e
       · rw [B .b8 e, e]; decide
       · rw [B .big e, e]; decide
+      · rw [B .w32 e, e]; decide
+      · rw [B .huge e, e]; decide
     · simp [b1, b4, bb] at hn
   by_cases a5 : a = 16385
   · subst a5; rw [show sa = some .big from ShOpt.det' (o' := some .big) ha ShapeCode.big]
@@ -122,8 +133,19 @@ theorem v219_num {h : Buf} {a b : UInt64} {sa sb : Option Sh} (ha : ShOpt h a sa
     · rw [B .uw b1, b1]; decide
     by_cases b4 : b = 4
     · rw [B .nt b4, b4]; decide
+    by_cases bb : b - 16386 < 2
+    · rcases r2.1 bb with e | e
+      · rw [B .w32 e, e]; decide
+      · rw [B .huge e, e]; decide
+    · simp [b1, b4, bb] at hn
+  by_cases a7 : a = 16387
+  · subst a7; rw [show sa = some .huge from ShOpt.det' (o' := some .huge) ha ShapeCode.huge]
+    by_cases b1 : b = 1
+    · rw [B .uw b1, b1]; decide
+    by_cases b4 : b = 4
+    · rw [B .nt b4, b4]; decide
     · simp [b1, b4] at hn
-  · simp [a0, a5] at hn
+  · simp [a0, a5, a7] at hn
 
 /-- **the common type** (`v216` ↔ `joinS`) -/
 theorem v216_join {h : Buf} {a b : UInt64} {sa sb : Option Sh} (ha : ShOpt h a sa) (hb : ShOpt h b sb) (hne : v216 a b ≠ 0) :
@@ -149,14 +171,13 @@ theorem v216_join {h : Buf} {a b : UInt64} {sa sb : Option Sh} (ha : ShOpt h a s
     rw [ite_eq_left p, ite_eq_left h1, h2]; exact ⟨sb, rfl, by simpa using hb⟩
   · rename_i p
     obtain ⟨h1, h2⟩ := v219_num hb ha hne
-    have h3 : ParRun.numJ sa sb = false := by
-      cases sa <;> cases sb <;> simp_all [ParRun.numJ]
+    have h3 := ParRun.numJ_anti e h1
     rw [ite_eq_right p, h3, ite_eq_right (by simp), ite_eq_left h1, h2]; exact ⟨sa, rfl, by simpa using ha⟩
 
 /-- the test `v216 a b == b + 1`: a value of type `a` fits the type `b` -/
 theorem v216_fits {h : Buf} {a b : UInt64} {sa sb : Option Sh} (ha : ShOpt h a sa) (hb : ShOpt h b sb) (e : v216 a b = b + 1) :
     ParRun.joinS sa sb = some sb := by
-  have hlt : b.toNat < 16386 := by
+  have hlt : b.toNat < 16389 := by
     cases sb with
     | none => simp only [ShOpt] at hb; subst hb; decide
     | some s => exact ShapeCode.bound hb
@@ -209,6 +230,9 @@ theorem ShapeCode.frame {h h' : Buf} {c : UInt64} {s : Sh} (r : ShapeCode h c s)
   | nt => exact .nt
   | b8 => exact .b8
   | big => exact .big
+  | w32 => exact .w32
+  | huge => exact .huge
+  | any => exact .any
   | pr h1 h2 hl hr hw _ _ il ir =>
     have r0 := shapeRow _ h1 h2 0 (by decide)
     have r1 := shapeRow _ h1 h2 1 (by decide)

@@ -152,9 +152,9 @@ theorem ch_all (f : Nat) :
     show Ch _ (bnds _) _
     rw [e]; exact na.app nb
   case L.bin8 =>
-    intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ nb nl n0 na
+    intro cx minp a ta t r nx op p b tb r' nx2 w m k hw e ty rr nxr _ _ _ _ _ nb nl n0 na
     refine nl n0 ?_
-    have e : bnds (byteOp op a b) = bnds a ++ bnds b := by unfold byteOp; simp only; (repeat' split) <;> simp [bnds]
+    have e : bnds (byteOp m k op a b) = bnds a ++ bnds b := by unfold byteOp; simp only; (repeat' split) <;> simp [bnds]
     show Ch _ (bnds _) _
     rw [e]; exact na.app nb
   case A.mark =>
@@ -165,6 +165,7 @@ theorem ch_all (f : Nat) :
     show Ch _ (bnds _) _
     rw [e]; exact na
   case A.prim => intro cx tl t r nx pid ps rs as r1 nx1 _ _ ng; exact ng ps
+  case A.pte => intro cx tl r nx as r1 nx1 _ _ ng; exact ng [.sh .ls, .sh .any]
   case A.blt =>
     intro cx tl t r nx pid ps rs as r1 nx1 _ _ _ hg ng
     have h := ng (bltSig t)

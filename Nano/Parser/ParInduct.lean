@@ -143,19 +143,19 @@ structure LoopCl (ML : Nat → MotL) (MB : Nat → MotB) (f : Nat) : Prop where
       (hl : pLoop f cx minp c (.s .nt) r' nx2 = some (e, ty, rr, nxr)),
     MB f cx false (p + 1) r nx b tb r' nx2 → ML f cx minp c (.s .nt) r' nx2 e ty rr nxr →
     ML (f + 1) cx minp a ta (.k t :: r) nx e ty rr nxr
-  /-- on two bytes -/
+  /-- on two bytes or two `UInt32` -/
   bin8 : ∀ (cx : Cx) (minp : Nat) (a : Nd) (ta : Ty) (t : Nat) (r : List Tok) (nx op p : Nat) (b : Nd) (tb : Ty)
-      (r' : List Tok) (nx2 : Nat) (e : Nd) (ty : Ty) (rr : List Tok) (nxr : Nat)
-      (hop : opInfo t = some (op, p)) (hp : ¬ p < minp) (hj : ta.join tb = some (.s .b8))
+      (r' : List Tok) (nx2 : Nat) (w : Sh) (m k : UInt64) (hw : (w = .b8 ∧ m = 7 ∧ k = 255) ∨ (w = .w32 ∧ m = 31 ∧ k = 4294967295)) (e : Nd) (ty : Ty) (rr : List Tok) (nxr : Nat)
+      (hop : opInfo t = some (op, p)) (hp : ¬ p < minp) (hj : ta.join tb = some (.s w))
       (hb : pBin f cx false (p + 1) r nx = some (b, tb, r', nx2))
-      (hl : pLoop f cx minp (byteOp op a b) (.s .b8) r' nx2 = some (e, ty, rr, nxr)),
-    MB f cx false (p + 1) r nx b tb r' nx2 → ML f cx minp (byteOp op a b) (.s .b8) r' nx2 e ty rr nxr →
+      (hl : pLoop f cx minp (byteOp m k op a b) (.s w) r' nx2 = some (e, ty, rr, nxr)),
+    MB f cx false (p + 1) r nx b tb r' nx2 → ML f cx minp (byteOp m k op a b) (.s w) r' nx2 e ty rr nxr →
     ML (f + 1) cx minp a ta (.k t :: r) nx e ty rr nxr
 
 /-- `pApp`: a conversion (`mark`), a prim application, an atom, a tail self-call (CONTINUE), a non-tail self-call (G5), a call of an earlier def -/
 structure AppCl (MA : Nat → MotE) (MG : Nat → MotG) (MT : Nat → MotE) (MC : Nat → MotC) (f : Nat) : Prop where
   mark : ∀ (cx : Cx) (tl : Bool) (t : Nat) (r : List Tok) (nx : Nat) (a : Nd) (ta : Ty) (r1 : List Tok) (nx1 : Nat) (e : Nd) (ty : Ty)
-      (ht : 128 < t ∧ t < 132) (ha : pAtom f cx false r nx = some (a, ta, r1, nx1)) (hm : ParSpec.mark t a ta = some (e, ty)),
+      (ht : 128 < t ∧ t < 134) (ha : pAtom f cx false r nx = some (a, ta, r1, nx1)) (hm : ParSpec.mark t a ta = some (e, ty)),
     MT f cx false r nx a ta r1 nx1 → MA (f + 1) cx tl (.k t :: r) nx e ty r1 nx1
   prim : ∀ (cx : Cx) (tl : Bool) (t : Nat) (r : List Tok) (nx pid : Nat) (ps : List Ps) (rs : Sh) (as : List (Nd × Ty))
       (r1 : List Tok) (nx1 : Nat)
@@ -166,6 +166,10 @@ structure AppCl (MA : Nat → MotE) (MG : Nat → MotG) (MT : Nat → MotE) (MC 
       (hp : primSig t = some (pid, ps, rs)) (h0 : pArgs f cx ps r nx = none) (ht : 38 < t ∧ t < 42)
       (hg : pArgs f cx (bltSig t) r nx = some (as, r1, nx1)),
     MG f cx (bltSig t) r nx as r1 nx1 → MA (f + 1) cx tl (.k t :: r) nx (bltNd pid (as.map (·.1))) (.s rs) r1 nx1
+  /-- `put` of a list element: a UInt64 or a UInt32 -/
+  pte : ∀ (cx : Cx) (tl : Bool) (r : List Tok) (nx : Nat) (as : List (Nd × Ty)) (r1 : List Tok) (nx1 : Nat)
+      (hg : pArgs f cx [.sh .ls, .sh .any] r nx = some (as, r1, nx1)) (hb : (as.map (·.2)).getLast? ≠ some (.s .b8)),
+    MG f cx [.sh .ls, .sh .any] r nx as r1 nx1 → MA (f + 1) cx tl (.k 134 :: r) nx (.prim 4 (dropInp [.sh .ls, .sh .any] (as.map (·.1)))) (.s .ls) r1 nx1
   atom : ∀ (cx : Cx) (tl : Bool) (ts : List Tok) (nx : Nat) (e : Nd) (ty : Ty) (r : List Tok) (nx' : Nat)
       (ht : pAtom f cx tl ts nx = some (e, ty, r, nx'))
       (hft : ∀ (tl' : Bool), pApp (f + 1) cx tl' ts nx = pAtom f cx tl' ts nx),
@@ -350,7 +354,11 @@ theorem pLoop_step {ML : Nat → MotL} {MB : Nat → MotB} {f : Nat} (c : LoopCl
           split at hn
           · rename_i hj
             simp only [Option.some.injEq, Prod.mk.injEq] at hn; obtain ⟨rfl, rfl⟩ := hn
-            exact c.bin8 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hop hp hj hb h (hB _ _ _ _ _ _ _ _ _ hb) (hL _ _ _ _ _ _ _ _ _ _ h)
+            exact c.bin8 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ (.inl ⟨rfl, rfl, rfl⟩) _ _ _ _ hop hp hj hb h (hB _ _ _ _ _ _ _ _ _ hb) (hL _ _ _ _ _ _ _ _ _ _ h)
+          split at hn
+          · rename_i hj
+            simp only [Option.some.injEq, Prod.mk.injEq] at hn; obtain ⟨rfl, rfl⟩ := hn
+            exact c.bin8 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ (.inr ⟨rfl, rfl, rfl⟩) _ _ _ _ hop hp hj hb h (hB _ _ _ _ _ _ _ _ _ hb) (hL _ _ _ _ _ _ _ _ _ _ h)
           split at hn
           · rename_i hj
             obtain ⟨e1, hc, h9⟩ := Option.map_eq_some_iff.1 hn
@@ -376,6 +384,16 @@ theorem pApp_step {MA : Nat → MotE} {MG : Nat → MotG} {MT : Nat → MotE} {M
       exact c.mark _ _ _ _ _ _ _ _ _ _ _ ht ha hm (hT _ _ _ _ _ _ _ _ ha)
     rename_i hnm
     split at h
+    · rename_i h134; subst h134
+      obtain ⟨⟨as, r1, nx1⟩, hg, h⟩ := Option.bind_eq_some_iff.1 h
+      simp only at h
+      split at h
+      · cases h
+      rename_i hb
+      simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl, rfl, rfl⟩ := h
+      exact c.pte _ _ _ _ _ _ _ hg hb (hG _ _ _ _ _ _ _ hg)
+    rename_i h134
+    split at h
     · rename_i hp
       split at h
       · rename_i hg
@@ -389,7 +407,7 @@ theorem pApp_step {MA : Nat → MotE} {MG : Nat → MotG} {MT : Nat → MotE} {M
           exact c.blt _ _ _ _ _ _ _ _ _ _ _ hp h0 ht hg (hG _ _ _ _ _ _ _ hg)
         · cases h
     · rename_i hp
-      exact c.atom _ _ _ _ _ _ _ _ h (fun _ => by simp only [pApp, hnm, hp, ite_false]) (hT _ _ _ _ _ _ _ _ h)
+      exact c.atom _ _ _ _ _ _ _ _ h (fun _ => by simp only [pApp, hnm, h134, hp, ite_false]) (hT _ _ _ _ _ _ _ _ h)
   · fuel_eq
     split at h
     · rename_i hn
@@ -727,42 +745,47 @@ theorem blt_of {P : Nd → Prop} (h1 : ∀ e, P e → P (.pair [e])) (hb : ∀ a
     | [a], _ => exact h1 _ (hp 44 6 _ _ [a] rfl rfl h)
 
 /-! ### the clauses of `pApp` for a token `t`, forward -/
-theorem primSig_nm {t : Nat} {x : Nat × List Ps × Sh} (h : primSig t = some x) : ¬ (128 < t ∧ t < 132) := by
+theorem primSig_nm {t : Nat} {x : Nat × List Ps × Sh} (h : primSig t = some x) : ¬ (128 < t ∧ t < 134) ∧ t ≠ 134 := by
+  refine ⟨?_, by rintro rfl; cases h⟩
   rintro ⟨h1, h2⟩
-  have : t = 129 ∨ t = 130 ∨ t = 131 := by omega
-  rcases this with rfl | rfl | rfl <;> cases h
+  have : t = 129 ∨ t = 130 ∨ t = 131 ∨ t = 132 ∨ t = 133 := by omega
+  rcases this with rfl | rfl | rfl | rfl | rfl <;> cases h
 theorem pApp_mark {f : Nat} {cx : Cx} {tl : Bool} {t : Nat} {r : List Tok} {nx : Nat} {a : Nd} {ta : Ty} {r1 : List Tok} {nx1 : Nat} {e : Nd} {ty : Ty}
-    (ht : 128 < t ∧ t < 132) (ha : pAtom f cx false r nx = some (a, ta, r1, nx1)) (hm : ParSpec.mark t a ta = some (e, ty)) :
+    (ht : 128 < t ∧ t < 134) (ha : pAtom f cx false r nx = some (a, ta, r1, nx1)) (hm : ParSpec.mark t a ta = some (e, ty)) :
     pApp (f + 1) cx tl (.k t :: r) nx = some (e, ty, r1, nx1) := by
   simp only [pApp, ht, and_self, ite_true, ha, Option.bind_some, hm, Option.map_some]
 theorem pApp_prim {f : Nat} {cx : Cx} {tl : Bool} {t : Nat} {r : List Tok} {nx pid : Nat} {ps : List Ps} {rs : Sh} {as : List (Nd × Ty)} {r1 : List Tok} {nx1 : Nat}
     (hp : primSig t = some (pid, ps, rs)) (hg : pArgs f cx ps r nx = some (as, r1, nx1)) :
     pApp (f + 1) cx tl (.k t :: r) nx = some (.prim pid (dropInp ps (as.map (·.1))), .s rs, r1, nx1) := by
-  simp only [pApp, primSig_nm hp, ite_false, hp, hg]
+  simp only [pApp, (primSig_nm hp).1, (primSig_nm hp).2, ite_false, hp, hg]
 theorem pApp_blt {f : Nat} {cx : Cx} {tl : Bool} {t : Nat} {r : List Tok} {nx pid : Nat} {ps : List Ps} {rs : Sh} {as : List (Nd × Ty)} {r1 : List Tok} {nx1 : Nat}
     (hp : primSig t = some (pid, ps, rs)) (h0 : pArgs f cx ps r nx = none) (ht : 38 < t ∧ t < 42) (hg : pArgs f cx (bltSig t) r nx = some (as, r1, nx1)) :
     pApp (f + 1) cx tl (.k t :: r) nx = some (bltNd pid (as.map (·.1)), .s rs, r1, nx1) := by
-  simp only [pApp, primSig_nm hp, ite_false, hp, h0, ht, and_self, ite_true, hg, Option.map_some]
+  simp only [pApp, (primSig_nm hp).1, (primSig_nm hp).2, ite_false, hp, h0, ht, and_self, ite_true, hg, Option.map_some]
 
-theorem byteOp_of {P : Nd → Prop} (hb : ∀ op a b, P a → P b → P (.bin op a b)) (hc : ∀ v, P (.const v)) {op : Nat} {a b : Nd} (h1 : P a) (h2 : P b) : P (byteOp op a b) := by
-  have h : P (if op = 6 ∨ op = 7 then .bin 4 b (.const 7) else b) := by split <;> first | exact h2 | exact hb _ _ _ h2 (hc _)
+theorem pApp_pte {f : Nat} {cx : Cx} {tl : Bool} {r : List Tok} {nx : Nat} {as : List (Nd × Ty)} {r1 : List Tok} {nx1 : Nat}
+    (hg : pArgs f cx [.sh .ls, .sh .any] r nx = some (as, r1, nx1)) (hb : (as.map (·.2)).getLast? ≠ some (.s .b8)) :
+    pApp (f + 1) cx tl (.k 134 :: r) nx = some (.prim 4 (dropInp [.sh .ls, .sh .any] (as.map (·.1))), .s .ls, r1, nx1) := by
+  rw [pApp, ite_eq_right (by decide), ite_eq_left rfl, hg, Option.bind_some]; simp only; rw [ite_eq_right hb]
+
+theorem byteOp_of {P : Nd → Prop} (hb : ∀ op a b, P a → P b → P (.bin op a b)) (hc : ∀ v, P (.const v)) {m k : UInt64} {op : Nat} {a b : Nd} (h1 : P a) (h2 : P b) : P (byteOp m k op a b) := by
+  have h : P (if op = 6 ∨ op = 7 then .bin 4 b (.const m) else b) := by split <;> first | exact h2 | exact hb _ _ _ h2 (hc _)
   unfold byteOp; simp only
   split
   · exact hb _ _ _ (hb _ _ _ h1 h) (hc _)
   · exact hb _ _ _ h1 h
-/-- a conversion gives a byte or a UInt64 -/
-theorem mark_s {t : Nat} {a e : Nd} {ta ty : Ty} (hm : ParSpec.mark t a ta = some (e, ty)) : ty = .s .b8 ∨ ty = .s .uw := by
+/-- a conversion gives a byte, a UInt64 or a UInt32 -/
+theorem mark_s {t : Nat} {a e : Nd} {ta ty : Ty} (hm : ParSpec.mark t a ta = some (e, ty)) : ty = .s .b8 ∨ ty = .s .uw ∨ ty = .s .w32 := by
   unfold ParSpec.mark at hm; repeat' split at hm
   all_goals first | (cases hm; simp) | cases hm
 theorem mark_of {P : Nd → Prop} (h1 : ∀ e, P e → P (ParSpec.hide e)) (h2 : ∀ op a b, P (.bin op a b) → P (.pair [.bin op a b])) (hb : ∀ op a b, P a → P b → P (.bin op a b)) (hc : ∀ v, P (.const v)) {t : Nat} {a e : Nd} {ta ty : Ty}
     (hm : ParSpec.mark t a ta = some (e, ty)) (h : P a) : P e := by
   unfold ParSpec.mark at hm
-  split at hm
-  · cases hm; exact h1 _ h
-  split at hm
-  · cases hm; exact h2 _ _ _ (hb _ _ _ h (hc _))
-  split at hm <;> cases hm
-  exact h1 _ h
+  repeat' split at hm
+  all_goals first
+    | (cases hm; done)
+    | (cases hm; exact h1 _ h)
+    | (cases hm; exact h2 _ _ _ (hb _ _ _ h (hc _)))
 
 /-- **every node of a successful parse is `P`** (`pLoop`: given that its left operand is; `pArgs`: one `P` node per
 parameter) -/
@@ -791,7 +814,7 @@ theorem nd_all {P : Nd → Prop} (c : NdCl P) (f : Nat) :
   case L.nat =>
     intro cx minp a ta t r nx op p b tb r' nx2 c' e ty rr nxr _ _ _ _ _ _ hc _ nb nl na; exact nl (c.nat _ _ _ _ hc na nb)
   case L.bin8 =>
-    intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ nb nl na; exact nl (byteOp_of c.bin c.const na nb)
+    intro cx minp a ta t r nx op p b tb r' nx2 w m k hw e ty rr nxr _ _ _ _ _ nb nl na; exact nl (byteOp_of c.bin c.const na nb)
   case A.mark =>
     intro cx tl t r nx a ta r1 nx1 e ty _ _ hm na; exact mark_of c.hid c.one c.bin c.const hm na
   case A.prim =>
@@ -802,6 +825,12 @@ theorem nd_all {P : Nd → Prop} (c : NdCl P) (f : Nat) :
     intro cx tl t r nx pid ps rs as r1 nx1 hp _ ht _ ng
     exact c.blt _ _ _ _ _ hp ht (by simp [ng.1]) (fun x hx => by
       obtain ⟨y, hy, rfl⟩ := List.mem_map.1 hx; exact ng.2 y hy)
+  case A.pte =>
+    intro cx tl r nx as r1 nx1 _ _ ng
+    match as, ng with
+    | [a, b], ng =>
+      exact c.prim 42 4 [.sh .ls, .sh .uw] .ls [a.1, b.1] rfl rfl (fun x hx => by
+        simp only [List.mem_cons, List.mem_nil_iff, or_false] at hx; rcases hx with rfl | rfl <;> exact ng.2 _ (by simp))
   case A.cont =>
     intro cx n fn r r1 nx sn sps s0 as0 nx0 as r2 nx2 _ _ _ _ _ _ _ ng0 ng
     exact c.cont _ (c.mkPairFlat _ (NdCl.args (fun x hx => (List.mem_append.1 hx).elim (ng0.2 x) (ng.2 x)) _))

@@ -80,8 +80,8 @@ theorem len_all (f : Nat) :
     rcases natNd_cases hc with ⟨-, rfl⟩ | ⟨-, rfl⟩ <;>
       (simp only [L, Nd.ser, serL, List.length_cons, List.length_append, List.length_nil] at nl nb ⊢; omega)
   case L.bin8 =>
-    intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ nb nl
-    have : L (byteOp op a b) ≤ L a + L b + 10 := by unfold byteOp; simp only; (repeat' split) <;> simp [L, Nd.ser] <;> omega
+    intro cx minp a ta t r nx op p b tb r' nx2 w m k hw e ty rr nxr _ _ _ _ _ nb nl
+    have : L (byteOp m k op a b) ≤ L a + L b + 10 := by unfold byteOp; simp only; (repeat' split) <;> simp [L, Nd.ser] <;> omega
     simp only [List.length_cons] at *; omega
   case A.mark =>
     intro cx tl t r nx a ta r1 nx1 e ty _ _ hm na
@@ -92,6 +92,10 @@ theorem len_all (f : Nat) :
   case A.prim =>
     intro cx tl t r nx pid ps rs as r1 nx1 _ _ ng
     have := serL_dropInp ps (as.map (·.1))
+    simp only [L, Nd.ser, List.length_cons] at *; omega
+  case A.pte =>
+    intro cx tl r nx as r1 nx1 _ _ ng
+    have := serL_dropInp [.sh .ls, .sh .any] (as.map (·.1))
     simp only [L, Nd.ser, List.length_cons] at *; omega
   case A.blt =>
     intro cx tl t r nx pid ps rs as r1 nx1 _ _ _ hg ng

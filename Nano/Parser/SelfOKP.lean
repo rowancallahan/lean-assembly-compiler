@@ -137,7 +137,7 @@ theorem sm_all (f : Nat) :
       · rw [List.mem_singleton.1 hx]; exact nb.anti hn0
     · exact SM_pair fun x hx => by rw [List.mem_singleton.1 hx]; exact SM_bin na (nb.anti hn0)
   case L.bin8 =>
-    intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ hb _ nb nl n0 hn0 na
+    intro cx minp a ta t r nx op p b tb r' nx2 w m k hw e ty rr nxr _ _ _ hb _ nb nl n0 hn0 na
     have m1 := mB hb
     exact nl n0 (by omega) (byteOp_of (fun _ _ _ => SM_bin) (SM_const _ _) na (nb.anti hn0))
   case A.mark =>
@@ -146,6 +146,8 @@ theorem sm_all (f : Nat) :
     exact mark_of (fun _ he => h1 _ (h1 _ (h1 _ he))) (fun _ _ _ he => h1 _ he) (fun _ _ _ => SM_bin) (SM_const _ _) hm na
   case A.prim =>
     intro cx tl t r nx pid ps rs as r1 nx1 _ _ ng; exact SM_prim (SML_dropInp (SML_map ng))
+  case A.pte =>
+    intro cx tl r nx as r1 nx1 _ _ ng; exact SM_prim (SML_dropInp (SML_map ng))
   case A.blt =>
     intro cx tl t r nx pid ps rs as r1 nx1 hp _ ht hg ng
     exact blt_of (fun _ he => SM_pair (fun x hx => by rw [List.mem_singleton.1 hx]; exact he)) (fun _ _ => SM_bin) (SM_const _ _ _) (fun _ _ _ _ _ _ _ h => SM_prim (SML_dropInp h)) hp ht

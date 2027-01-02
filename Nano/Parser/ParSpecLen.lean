@@ -39,7 +39,7 @@ theorem lenTy_all (f : Nat) :
     · intro as' e; injection e with e _; omega
     · nofun
   case L.bin8 =>
-    intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ nl _
+    intro cx minp a ta t r nx op p b tb r' nx2 w m k hw e ty rr nxr _ _ _ _ _ _ nl _
     exact nl (by intro _ e; simp only [byteOp] at e; split at e <;> cases e)
   case A.mark =>
     intro cx tl t r nx a ta r1 nx1 e ty _ _ hm _ _ _ e'
@@ -48,6 +48,8 @@ theorem lenTy_all (f : Nat) :
   case A.prim =>
     intro cx tl t r nx pid ps rs as r1 nx1 hp _ _ _ as' e
     simp only [Nd.prim.injEq] at e; obtain ⟨rfl, _⟩ := e; exact congrArg _ (primSig_one hp)
+  case A.pte =>
+    intros; intro _ e; simp only [Nd.prim.injEq] at e; omega
   case A.blt =>
     intros; intro _ e; dsimp only [bltNd] at e; (repeat' split at e) <;> cases e
 

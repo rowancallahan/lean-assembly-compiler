@@ -203,20 +203,10 @@ theorem iteNode_toNd {c : Nat} {sh : Option Sh} {p : Bool} {a b t e : RN}
 
 theorem bm_eq (tl : Bool) : (bm tl == 1) = tl := by cases tl <;> rfl
 
-theorem joinS_some {a b w : Option Sh} (h : joinS a b = some w) : (a = b ∧ w = a) ∨ (numJ a b = true ∧ w = b) ∨ (numJ b a = true ∧ w = a) := by
-  unfold joinS at h
-  split at h
-  · cases h; exact .inl ⟨‹_›, rfl⟩
-  split at h
-  · cases h; exact .inr (.inl ⟨‹_›, rfl⟩)
-  split at h
-  · cases h; exact .inr (.inr ⟨‹_›, rfl⟩)
-  · cases h
-
 /-- what the type says of the shape (`p`: a CONTINUE inside) -/
 def ShT (p : Bool) (sh : Option Sh) : Ty → Prop
-  | .s s => sh = some s ∨ (s = .big ∧ p = true ∧ (sh = some .uw ∨ sh = some .nt))
-  | .lit => sh = none ∨ (p = true ∧ (sh = some .uw ∨ sh = some .nt ∨ sh = some .b8 ∨ sh = some .big))
+  | .s s => sh = some s ∨ (p = true ∧ numJ (some s) sh = true)
+  | .lit => sh = none ∨ (p = true ∧ numJ none sh = true)
   | .inp => False
   | .bot => p = true
 
@@ -227,70 +217,34 @@ theorem TyRel.shT {v : RN} {t : Ty} (h : TyRel v t) (hi : t ≠ .inp) : ShT v.pe
   | inp => exact absurd rfl hi
   | bot => exact h
 
-/-- a shape that is no number's joins only itself -/
-theorem joinS_other {s : Sh} {b w : Option Sh} (hs : s ≠ .uw ∧ s ≠ .nt ∧ s ≠ .b8 ∧ s ≠ .big) (h : joinS (some s) b = some w ∨ joinS b (some s) = some w) :
-    b = some s ∧ w = some s := by
-  have n1 : ∀ b, numJ (some s) b = false := fun b => by simp [numJ, hs]
-  have n2 : ∀ b, numJ b (some s) = false := fun b => by unfold numJ; split <;> (try split) <;> simp [hs]
-  rcases h with h | h <;> rcases joinS_some h with ⟨h1, h2⟩ | ⟨h1, -⟩ | ⟨h1, -⟩
-  · exact ⟨h1.symm, h2⟩
-  · rw [n1] at h1; cases h1
-  · rw [n2] at h1; cases h1
-  · exact ⟨h1, h2.trans h1⟩
-  · rw [n2] at h1; cases h1
-  · rw [n1] at h1; cases h1
-
-theorem Sh.num_or (s : Sh) : s = .uw ∨ s = .nt ∨ s = .b8 ∨ s = .big ∨ (s ≠ .uw ∧ s ≠ .nt ∧ s ≠ .b8 ∧ s ≠ .big) := by
-  cases s <;> simp
+theorem ShT.cases {p : Bool} {sh : Option Sh} {t : Ty} (h : ShT p sh t) : (t = .bot ∧ p = true) ∨ ∃ x, t = tyO x ∧ (sh = x ∨ (p = true ∧ numJ x sh = true)) := by
+  cases t with
+  | s s => exact .inr ⟨some s, rfl, h⟩
+  | lit => exact .inr ⟨none, rfl, h⟩
+  | inp => exact h.elim
+  | bot => exact .inl ⟨rfl, h⟩
+theorem ShT.of {p : Bool} {sh x : Option Sh} (h : sh = x ∨ (p = true ∧ numJ x sh = true)) : ShT p sh (tyO x) := by cases x <;> exact h
 
 /-- the join of the shapes is that of the types -/
 theorem ShT.join {p q : Bool} {a b w : Option Sh} {ta tb : Ty} (ha : ShT p a ta) (hb : ShT q b tb) (h : joinS a b = some w) :
     ∃ t, ta.join tb = some t ∧ ShT (p || q) w t := by
-  have other : ∀ {s : Sh} {p : Bool} {c : Option Sh} {t : Ty}, (s ≠ .uw ∧ s ≠ .nt ∧ s ≠ .b8 ∧ s ≠ .big) → ShT p c t → c = some s → t = .s s ∨ t = .bot := by
-    intro s p c t hs h e; subst e
-    cases t with
-    | s s' => rcases h with h | ⟨-, -, h | h⟩; cases h; exact .inl rfl; cases h; simp at hs; cases h; simp at hs
-    | lit => rcases h with h | ⟨-, h⟩; cases h; simp [hs] at h
-    | inp => exact h.elim
-    | bot => exact .inr rfl
-  by_cases ho : ∃ s : Sh, (s ≠ .uw ∧ s ≠ .nt ∧ s ≠ .b8 ∧ s ≠ .big) ∧ (a = some s ∨ b = some s)
-  · obtain ⟨s, hs, hab⟩ := ho
-    have : a = some s ∧ b = some s ∧ w = some s := by
-      rcases hab with rfl | rfl
-      · have := joinS_other hs (.inl h); exact ⟨rfl, this⟩
-      · have := joinS_other hs (.inr h); exact ⟨this.1, rfl, this.2⟩
-    obtain ⟨rfl, rfl, rfl⟩ := this
-    rcases other hs ha rfl with rfl | rfl <;> rcases other hs hb rfl with rfl | rfl
-    · exact ⟨.s s, by cases s <;> simp [Ty.join], .inl rfl⟩
-    · exact ⟨.s s, by cases s <;> rfl, .inl rfl⟩
-    · exact ⟨.s s, by cases s <;> rfl, .inl rfl⟩
-    · exact ⟨.bot, rfl, by simp only [ShT] at ha ⊢; simp [ha]⟩
-  · have fin : ∀ {c : Option Sh}, (∀ s, c = some s → s ≠ .uw ∧ s ≠ .nt ∧ s ≠ .b8 ∧ s ≠ .big → False) → c = none ∨ c = some .uw ∨ c = some .nt ∨ c = some .b8 ∨ c = some .big := by
-      intro c hc; cases c with
-      | none => exact .inl rfl
-      | some s => rcases Sh.num_or s with rfl | rfl | rfl | rfl | h <;> simp; exact (hc s rfl h).elim
-    have fa := fin (c := a) (fun s e h => ho ⟨s, h, .inl e⟩)
-    have fb := fin (c := b) (fun s e h => ho ⟨s, h, .inr e⟩)
-    have ft : ∀ {p : Bool} {c : Option Sh} {t : Ty}, (c = none ∨ c = some .uw ∨ c = some .nt ∨ c = some .b8 ∨ c = some .big) → ShT p c t →
-        t = .bot ∨ t = .lit ∨ t = .s .uw ∨ t = .s .nt ∨ t = .s .b8 ∨ t = .s .big := by
-      intro p c t hc h
-      cases t with
-      | bot => simp
-      | lit => simp
-      | inp => exact h.elim
-      | s s => rcases h with h | ⟨rfl, -⟩
-               · subst h; simp at hc; rcases hc with rfl | rfl | rfl | rfl <;> simp
-               · simp
-    have ga := ft fa ha; have gb := ft fb hb
-    clear fin ft other ho
-    rcases fa with rfl | rfl | rfl | rfl | rfl <;> rcases fb with rfl | rfl | rfl | rfl | rfl <;>
-      simp only [joinS, numJ, reduceCtorEq, ite_true, ite_false, Option.some.injEq, decide_true, decide_false, Bool.or_false, Bool.or_true, Bool.false_or, Bool.true_or,
-        Bool.false_eq_true] at h <;>
-      first
-      | (cases h; done)
-      | (subst h
-         rcases ga with rfl | rfl | rfl | rfl | rfl | rfl <;> simp [ShT] at ha <;> rcases gb with rfl | rfl | rfl | rfl | rfl | rfl <;> simp [ShT] at hb <;>
-           exact ⟨_, rfl, by simp_all [ShT]⟩)
+  have up : ∀ {p : Bool} {a b x : Option Sh}, b = w ∨ numJ b w = true → (b = x ∨ (p = true ∧ numJ x b = true)) → w = x ∨ numJ x w = true := fun h h' => by
+    rcases h with rfl | h <;> rcases h' with rfl | ⟨-, h'⟩
+    · exact .inl rfl
+    · exact .inr h'
+    · exact .inr h
+    · exact .inr (numJ_trans h' h)
+  have sides : (a = w ∨ numJ a w = true) ∧ (b = w ∨ numJ b w = true) := by
+    rcases joinS_some h with ⟨rfl, rfl⟩ | ⟨n, rfl⟩ | ⟨n, rfl⟩
+    · exact ⟨.inl rfl, .inl rfl⟩
+    · exact ⟨.inr n, .inl rfl⟩
+    · exact ⟨.inl rfl, .inr n⟩
+  rcases ha.cases with ⟨rfl, rfl⟩ | ⟨x, rfl, hx⟩ <;> rcases hb.cases with ⟨rfl, rfl⟩ | ⟨y, rfl, hy⟩
+  · exact ⟨.bot, rfl, rfl⟩
+  · exact ⟨tyO y, by cases y <;> rfl, .of ((up sides.2 hy).imp_right fun h => ⟨rfl, h⟩)⟩
+  · exact ⟨tyO x, by cases x <;> rfl, .of ((up sides.1 hx).imp_right fun h => ⟨by simp, h⟩)⟩
+  · obtain ⟨z, h1, h2⟩ := join_le hx hy h
+    exact ⟨tyO z, by rw [tyO_join, h1]; rfl, .of h2⟩
 
 /-- the join of the branch types, when neither branch is the input and the branch shapes agree -/
 theorem join_rel {a b t e : RN} {tt te : Ty} (htt : TyRel t tt) (hte : TyRel e te) (hti : tt ≠ .inp) (hei : te ≠ .inp)

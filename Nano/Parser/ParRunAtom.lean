@@ -40,9 +40,9 @@ structure CxRel (st : St) (cx : Cx) : Prop where
 
 /-- node ↔ ParSpec type -/
 def TyRel (v : RN) : Ty → Prop
-  | .s s => (v.sh = some s ∨ (s = .big ∧ v.pend = true ∧ (v.sh = some .uw ∨ v.sh = some .nt))) ∧ (v.isInp = true → ∃ l r, s = .p l r) ∧ (v.tag = 1 → s = .big)
+  | .s s => (v.sh = some s ∨ (v.pend = true ∧ numJ (some s) v.sh = true)) ∧ (v.isInp = true → ∃ l r, s = .p l r) ∧ (v.tag = 1 → s = .big ∨ s = .huge)
   -- a plain number; with a CONTINUE in the other branch the node has the def's result shape
-  | .lit => v.isInp = false ∧ v.tag ≠ 6 ∧ (v.sh = none ∨ (v.pend = true ∧ (v.sh = some .uw ∨ v.sh = some .nt ∨ v.sh = some .b8 ∨ v.sh = some .big)))
+  | .lit => v.isInp = false ∧ v.tag ≠ 6 ∧ (v.sh = none ∨ (v.pend = true ∧ numJ none v.sh = true))
   | .inp => v.isInp = true ∧ v.sh = some .ls
   | .bot => v.pend = true
 
@@ -54,7 +54,9 @@ theorem numTy_rel (v : Nat) : TyRel (.mk 1 v 0 (numS v) false []) (numTy v) := b
   unfold numTy numS
   split
   · exact ⟨rfl, by simp [RN.tag], .inl rfl⟩
-  · exact ⟨.inl rfl, by simp [RN.isInp, RN.tag], fun _ => rfl⟩
+  by_cases h : v < 2 ^ 32
+  · rw [ite_eq_left h, ite_eq_left h]; exact ⟨.inl rfl, by simp [RN.isInp, RN.tag], fun _ => .inl rfl⟩
+  · rw [ite_eq_right h, ite_eq_right h]; exact ⟨.inl rfl, by simp [RN.isInp, RN.tag], fun _ => .inr rfl⟩
 
 theorem atomLeaf_spec {st st1 : St} {cx : Cx} (hc : CxRel st cx) (h : AtomLeaf st st1) (tl : Bool) (nx : Nat) :
     ∃ v ty r, st1 = { st with toks := r, vals := v :: st.vals, arena := st.arena ++ [v] } ∧ TyRel v ty ∧ v.pend = false ∧

@@ -613,7 +613,7 @@ theorem sh_all (f : Nat) :
       exact nl bs st n0 (.bin op a0 b1) false (hE.mono (mB hb)) (by rw [annot_bin (no255 _ _ _ _ _ _ _ _ _ _ hb), h1]; simp only [Option.bind_some, h4]; rfl)
         (fun tl' _ => .bin (NanoMain.opInfo_rng hop) (h2 false (by simp)) (wTy_isU hu) (h5 false (by simp)) (wTy_isU hub)) (by simp)
   case L.bin8 =>
-    intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr hop _ hj hb _ nb nl bs st n0 a0 tl hE h1 h2 h3
+    intro cx minp a ta t r nx op p b tb r' nx2 w m k hw e ty rr nxr hop _ hj hb _ nb nl bs st n0 a0 tl hE h1 h2 h3
     cases tl with
     | true => have := h3 rfl t r rfl; rw [this] at hop; cases hop
     | false =>

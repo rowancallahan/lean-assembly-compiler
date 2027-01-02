@@ -15,6 +15,9 @@ inductive ShapeCode (h : Buf) : UInt64 → Sh → Prop
   | nt : ShapeCode h 4 .nt
   | b8 : ShapeCode h 16384 .b8
   | big : ShapeCode h 16385 .big
+  | w32 : ShapeCode h 16386 .w32
+  | huge : ShapeCode h 16387 .huge
+  | any : ShapeCode h 16388 .any
   | pr {c : UInt64} {l r : UInt64} {a b : Sh} :
       5 ≤ c.toNat → c.toNat < 5 + 8192 → bget h (d6 + d8 + 3 * (c - 5)) = l → bget h (d6 + d8 + 3 * (c - 5) + 1) = r →
       bget h (d6 + d8 + 3 * (c - 5) + 2) = (a.width + b.width).toUInt64 →

@@ -39,6 +39,7 @@ theorem tyAtom_inv {st k st'} (h : stepF .tyAtom st = some (k, st')) :
   next => exact Or.inr ⟨.sh .bf, _, rfl, rfl, by simp [*], fun f => by rw [‹st.toks = _›]; simp only [pTyAtom], rfl⟩
   next => exact Or.inr ⟨.sh .nt, _, rfl, rfl, by simp [*], fun f => by rw [‹st.toks = _›]; simp only [pTyAtom], rfl⟩
   next => exact Or.inr ⟨.sh .b8, _, rfl, rfl, by simp [*], fun f => by rw [‹st.toks = _›]; simp only [pTyAtom], rfl⟩
+  next => exact Or.inr ⟨.sh .w32, _, rfl, rfl, by simp [*], fun f => by rw [‹st.toks = _›]; simp only [pTyAtom], rfl⟩
   next => exact Or.inr ⟨.lst, _, rfl, rfl, by simp [*]; omega, fun f => by rw [‹st.toks = _›]; simp only [pTyAtom], rfl⟩
 
 theorem rparen_inv {st k st'} (h : stepF .rparen st = some (k, st')) :

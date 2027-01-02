@@ -84,8 +84,6 @@ def Ty.join : Ty → Ty → Option Ty
   | .s .huge, .s .uw | .s .uw, .s .huge => some (.s .uw)
   | .s .huge, .s .nt | .s .nt, .s .huge => some (.s .nt)
   | .lit, .s .huge | .s .huge, .lit | .s .big, .s .huge | .s .huge, .s .big => some (.s .huge)
-  | .lit, .s .any | .s .any, .lit | .s .uw, .s .any | .s .any, .s .uw | .s .b8, .s .any | .s .any, .s .b8 | .s .big, .s .any | .s .any, .s .big
-  | .s .w32, .s .any | .s .any, .s .w32 | .s .huge, .s .any | .s .any, .s .huge => some (.s .any)
   | a, b => if a = b then some a else none
 /-- a plain number -/
 def numTy (v : Nat) : Ty := if v < 256 then .lit else if v < 2 ^ 32 then .s .big else .s .huge
@@ -134,14 +132,10 @@ structure Cx where
   /-- the place of the counter among the loop's parameters -/
   sj : Nat := 0
 
-/-- an operator on two bytes: a shift amount counts mod 8, and `+ - * <<<` are cut to 8 bits -/
-def byteOp (op : Nat) (a b : Nd) : Nd :=
-  let r := Nd.bin op a (if op = 6 ∨ op = 7 then .bin 4 b (.const 7) else b)
-  if op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 6 then .bin 4 r (.const 255) else r
-/-- the same for `UInt32`: mod 32, 32 bits -/
-def wordOp (op : Nat) (a b : Nd) : Nd :=
-  let r := Nd.bin op a (if op = 6 ∨ op = 7 then .bin 4 b (.const 31) else b)
-  if op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 6 then .bin 4 r (.const 4294967295) else r
+/-- an operator on two bytes (`m` = 7, `k` = 255) or two `UInt32` (31, 2^32 - 1): a shift amount counts mod 8 or 32, and `+ - * <<<` are cut to 8 or 32 bits -/
+def byteOp (m k : UInt64) (op : Nat) (a b : Nd) : Nd :=
+  let r := Nd.bin op a (if op = 6 ∨ op = 7 then .bin 4 b (.const m) else b)
+  if op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 6 then .bin 4 r (.const k) else r
 /-- an operator between two Nats, by the operator's code; `none`: Lean's has no form here (shifts and bits).  `+ - *` are the prims 11 12 13 (10 frees a list,
 `Own`): `+` and `*` stop when the result is 2^64 or more, `-` gives 0 below 0.  `/` and `%` are the ones of UInt64.  The pair with one field, which no source
 text gives, says that the operands are Nats: `ExprSpec` writes Lean's operator on Nat -/
@@ -152,8 +146,8 @@ def natNd (op : Nat) (a b : Nd) : Option Nd :=
 /-- the type and the node of an operator on `ta` and `tb` -/
 def binTy (op : Nat) (a : Nd) (ta : Ty) (b : Nd) (tb : Ty) : Option (Nd × Ty) :=
   if isU ta ∧ isU tb then some (.bin op a b, .s .uw)
-  else if ta.join tb = some (.s .b8) then some (byteOp op a b, .s .b8)
-  else if ta.join tb = some (.s .w32) then some (wordOp op a b, .s .w32)
+  else if ta.join tb = some (.s .b8) then some (byteOp 7 255 op a b, .s .b8)
+  else if ta.join tb = some (.s .w32) then some (byteOp 31 4294967295 op a b, .s .w32)
   else if isNum tb ∧ ta.join tb = some (.s .nt) then (natNd op a b).map fun e => (e, .s .nt) else none
 /-- the conversions, words that no text can write: 129 (`%b w`), a word known to be below 256, 130 `(w).toUInt8`, 131 `(b).toUInt64`.  The tuple of one hides the type
 outside from what is in it, as Lean does (`NumSpec.ty`); three deep, or around an operator, it is no `bltNd` -/
@@ -291,7 +285,7 @@ def pApp : Nat → Cx → Bool → List Tok → Nat → Res
   | 0, _, _, _, _ => none
   | f + 1, cx, tl, .k t :: r, nx =>
     if 128 < t ∧ t < 134 then (pAtom f cx false r nx).bind fun (a, ta, r1, nx1) => (mark t a ta).map fun (n, t') => (n, t', r1, nx1) else
-    if t = 134 then (pArgs f cx [.sh .ls, .sh .any] r nx).bind fun (as, r1, nx1) => if (as.map (·.2)).getLast? = some (.s .b8) then none else some (.prim 4 (as.map (·.1)), .s .ls, r1, nx1) else
+    if t = 134 then (pArgs f cx [.sh .ls, .sh .any] r nx).bind fun (as, r1, nx1) => if (as.map (·.2)).getLast? = some (.s .b8) then none else some (.prim 4 (dropInp [.sh .ls, .sh .any] (as.map (·.1))), .s .ls, r1, nx1) else
     match primSig t with
     | some (pid, ps, rs) =>
       match pArgs f cx ps r nx with

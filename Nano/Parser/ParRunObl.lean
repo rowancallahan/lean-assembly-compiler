@@ -12,7 +12,7 @@ theorem mkNode_eqO {st st' : St} {t a b : Nat} {s : Option Sh} {p : Bool} {n : N
 theorem locOf_eqO {st st' : St} {bd : Bd} (h : locOf st bd = some st') : ∃ v ar, st' = { st with vals := v, arena := ar } := by
   unfold locOf at h; cases h; exact ⟨_, _, rfl⟩
 
-theorem byteNode_eqO {st st' : St} {op : Nat} (h : byteNode st op = some st') : ∃ v ar, st' = { st with vals := v, arena := ar } :=
+theorem byteNode_eqO {st st' : St} {op : Nat} {w : Sh} (h : byteNode st op w = some st') : ∃ v ar, st' = { st with vals := v, arena := ar } :=
   byteNode_ind (P := fun s => ∃ v ar, s = { st with vals := v, arena := ar }) h
     (fun _ _ _ _ _ _ _ _ hn ⟨_, _, e⟩ => by obtain ⟨v, ar, h⟩ := mkNode_eqO hn; exact ⟨v, ar, by rw [h, e]⟩) ⟨_, _, rfl⟩
 theorem natNode_eqO {st st' : St} {op : Nat} (h : natNode st op = some st') : ∃ v ar, st' = { st with vals := v, arena := ar } :=

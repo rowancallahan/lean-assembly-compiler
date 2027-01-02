@@ -9,6 +9,7 @@ and a slot allocation (letSemi, letPairSemi, assign, stateTy) reaching 2^20 fail
 (= ParSpec.pDef).  `ParRunSmall`: every reachable state has nx, npw and all shapes < 2^20, so Par1's 64-bit cells never wrap.  Reads of the machine that are only meaningful under an invariant (operand stack deep
 enough, `ty` set, …) are `none` here; `WF` (ParRunWF) states the invariant that makes them `some`. -/
 import Nano.Parser.ParSpec
+import Nano.Parser.ShOrd
 namespace ParRun
 open ParSpec
 
@@ -188,9 +189,9 @@ theorem findD_snoc (l : List DefR) (d : DefR) (x : List Nat) :
 def rows (st : St) : List DefR := st.defs ++ [st.cur]
 
 /-- `v91` / `v92` / `v90`: prim arity, result code, parameter code -/
-def primAr (p : Nat) : Nat := if p = 5 then 0 else if p = 8 then 3 else if p = 2 ∨ p = 4 ∨ p = 7 ∨ p = 9 then 2 else 1
+def primAr (p : Nat) : Nat := if p = 5 then 0 else if p = 8 then 3 else if p = 2 ∨ p = 4 ∨ p = 7 ∨ p = 9 ∨ p = 15 then 2 else 1
 def primRes (p : Nat) : Sh := if p = 1 then .nt else if p = 4 then .ls else if p = 5 ∨ p = 8 ∨ p = 9 then .bf else .uw
-def primPar (p j : Nat) : Sh := if j = 0 then (if p < 5 then .ls else if p < 10 then .bf else if p = 12 then .b8 else .uw) else .uw
+def primPar (p j : Nat) : Sh := if j = 0 then (if p < 5 then .ls else if p < 10 then .bf else if p = 15 then .ls else .any) else if p = 15 then .any else .uw
 
 def arity (st : St) : Callee → Nat
   | .df j => ((rows st)[j]?.map fun d => d.params.length).getD 0
@@ -261,20 +262,13 @@ theorem bltNode_inv {st st' : St} {p n : Nat} (h : bltNode st p n = some st') :
     · rename_i e1; simp [mkNode, hn] at h; rw [← h]; simp [bltRN, bltAr, e1]
     · rename_i e1; simp [mkNode, hn] at h; rw [← h]; simp [bltRN, bltAr, e, e1]
 
-/-- `v219`: a plain number of the shape `a` can have the type `b` -/
-def numJ (a b : Option Sh) : Bool :=
-  if a = none then b = some .uw || b = some .nt || b = some .b8 || b = some .big else if a = some .big then b = some .uw || b = some .nt else false
-/-- `v216`: the common shape of two nodes; a plain number takes UInt64, Nat or, below 256, UInt8 from the other -/
-def joinS (a b : Option Sh) : Option (Option Sh) :=
-  if a = b then some a else if numJ a b then some b else if numJ b a then some a else none
-
 /-- the shape of a UInt64 operand -/
-def isUS (s : Option Sh) : Bool := s = none || s = some .uw || s = some .big
+def isUS (s : Option Sh) : Bool := s = none || s = some .uw || s = some .big || s = some .huge
 /-- the shape code of a plain number -/
-def numS (v : Nat) : Option Sh := if v < 256 then none else some .big
+def numS (v : Nat) : Option Sh := if v < 256 then none else if v < 4294967296 then some .big else some .huge
 /-- the shape of a tuple's field, of a `let`'s variable: a plain number is a UInt64, a Nat -/
-def uwS : Option Sh → Sh | none => .uw | some .big => .uw | some s => s
-def ntS : Option Sh → Sh | none => .nt | some .big => .nt | some s => s
+def uwS : Option Sh → Sh | none => .uw | some .big => .uw | some .huge => .uw | some s => s
+def ntS : Option Sh → Sh | none => .nt | some .big => .nt | some .huge => .nt | some s => s
 
 /-- a leaf node -/
 def leaf (st : St) (tag a b : Nat) (sh : Option Sh) : St :=
@@ -282,30 +276,42 @@ def leaf (st : St) (tag a b : Nat) (sh : Option Sh) : St :=
   { st with vals := nd :: st.vals, arena := st.arena ++ [nd] }
 
 /-- `v221`: `&&& k` around the last node -/
-def andNode (st : St) (k : Nat) : Option St := mkNode (leaf st 1 k 0 none) 3 4 0 (some .b8) false 2
-/-- `v222`: an operator on two bytes -/
-def byteNode (st : St) (op : Nat) : Option St :=
-  (if op = 6 ∨ op = 7 then andNode st 7 else some st).bind fun st => (mkNode st 3 op 0 (some .b8) false 2).bind fun st =>
-  if op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 6 then andNode st 255 else some st
+def andNode (st : St) (k : Nat) (w : Sh) : Option St := mkNode (leaf st 1 k 0 none) 3 4 0 (some w) false 2
+/-- the largest shift amount and the largest value of a byte (`.b8`) or a `UInt32` -/
+def shM (w : Sh) : Nat := if w = .b8 then 7 else 31
+def cutM (w : Sh) : Nat := if w = .b8 then 255 else 4294967295
+/-- `v222`: an operator on two bytes or two `UInt32` -/
+def byteNode (st : St) (op : Nat) (w : Sh) : Option St :=
+  (if op = 6 ∨ op = 7 then andNode st (shM w) w else some st).bind fun st => (mkNode st 3 op 0 (some w) false 2).bind fun st =>
+  if op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 6 then andNode st (cutM w) w else some st
 /-- `v400`: an operator on two Nats -/
 def natNode (st : St) (op : Nat) : Option St :=
   if op = 1 ∨ op = 2 ∨ op = 3 then mkNode st 9 (op + 10) 0 (some .nt) false 2
   else if op < 9 then none else (mkNode st 3 op 0 (some .uw) false 2).bind fun st => mkNode st 6 1 0 (some .nt) false 1
-/-- the shape a conversion's operand must have -/
-def markIn (p : Nat) : Sh := if p = 12 then .b8 else .uw
-/-- `v223`: a conversion (10 `%b`, 11 `%c`, 12 `%d`) of the last node (`n` operands: one) -/
+/-- `v224`: what a conversion (10 `%b`, 11 `%c`, 12 `%d`, 13 `%3`, 14 `%6`) gives for an operand of this shape: 0 refused, 1 the operand, 2 its lowest 8 bits, 3 its lowest 32 bits -/
+def markK (p : Nat) : Option Sh → Nat
+  | some .uw => if p = 10 then 1 else if p = 11 then 2 else if p = 13 then 3 else 0
+  | some .b8 => if p = 10 then 0 else if p = 11 then 0 else 1
+  | some .w32 => if p = 11 then 2 else if p = 14 then 1 else 0
+  | _ => 0
+def markOut (p : Nat) : Sh := if p = 13 then .w32 else if p < 12 then .b8 else .uw
+def markM (k : Nat) : Nat := if k = 2 then 255 else 4294967295
+/-- `v223`: a conversion of the last node (`n` operands: one) -/
 def markNode (st : St) (p n : Nat) : Option St :=
-  if n = 1 ∧ (st.vals.head?.any fun v => v.sh == some (markIn p)) = true then
-    (if p = 11 then andNode st 255 else (mkNode st 6 1 0 (some .uw) false 1).bind fun st => mkNode st 6 1 0 (some .uw) false 1).bind fun st =>
-      mkNode st 6 1 0 (some (if p = 12 then .uw else .b8)) false 1
-  else none
+  match st.vals with
+  | v :: _ =>
+    if n = 1 ∧ markK p v.sh ≠ 0 then
+      (if markK p v.sh = 1 then (mkNode st 6 1 0 (some .uw) false 1).bind fun st => mkNode st 6 1 0 (some .uw) false 1 else andNode st (markM (markK p v.sh)) .uw).bind fun st =>
+        mkNode st 6 1 0 (some (markOut p)) false 1
+    else none
+  | [] => none
 
 /-- what every node made here keeps, `andNode`, `byteNode` and `markNode` keep -/
-theorem andNode_ind {P : St → Prop} {st st' : St} {k : Nat} (h : andNode st k = some st')
+theorem andNode_ind {P : St → Prop} {st st' : St} {k : Nat} {w : Sh} (h : andNode st k w = some st')
     (hm : ∀ (s : St) (t a b : Nat) (sh : Option Sh) (k : Nat) (s' : St), (t = 1 ∧ k = 0) ∨ (t = 3 ∧ k = 2) ∨ t = 6 ∨ (t = 9 ∧ 4 ≤ a) →
       mkNode s t a b sh false k = some s' → P s → P s') (hi : P st) : P st' :=
   hm _ _ _ _ _ _ _ (by simp) h (hm st 1 k 0 none 0 _ (by simp) (by simp [mkNode, leaf]) hi)
-theorem byteNode_ind {P : St → Prop} {st st' : St} {op : Nat} (h : byteNode st op = some st')
+theorem byteNode_ind {P : St → Prop} {st st' : St} {op : Nat} {w : Sh} (h : byteNode st op w = some st')
     (hm : ∀ (s : St) (t a b : Nat) (sh : Option Sh) (k : Nat) (s' : St), (t = 1 ∧ k = 0) ∨ (t = 3 ∧ k = 2) ∨ t = 6 ∨ (t = 9 ∧ 4 ≤ a) →
       mkNode s t a b sh false k = some s' → P s → P s') (hi : P st) : P st' := by
   unfold byteNode at h
@@ -329,39 +335,41 @@ theorem markNode_ind {P : St → Prop} {st st' : St} {p n : Nat} (h : markNode s
       mkNode s t a b sh false k = some s' → P s → P s') (hi : P st) : P st' := by
   unfold markNode at h
   split at h
+  case h_2 => cases h
+  split at h
   · obtain ⟨s1, a1, h⟩ := Option.bind_eq_some_iff.mp h
     refine hm _ _ _ _ _ _ _ (by simp) h ?_
     split at a1
-    · exact andNode_ind a1 hm hi
     · obtain ⟨s2, a2, a1⟩ := Option.bind_eq_some_iff.mp a1
       exact hm _ _ _ _ _ _ _ (by simp) a1 (hm _ _ _ _ _ _ _ (by simp) a2 hi)
+    · exact andNode_ind a1 hm hi
   · cases h
 
-/-- the nodes: `&&& k` around `x`, an operator on two bytes, a conversion; and all new ones, in the order they are made -/
+/-- the nodes: `&&& k` around `x`, an operator on two bytes or two `UInt32`, a conversion; and all new ones, in the order they are made -/
 def lfRN (k : Nat) : RN := .mk 1 k 0 none false []
-def andRN (k : Nat) (x : RN) : RN := .mk 3 4 0 (some .b8) false [x, lfRN k]
-def byteRN (op : Nat) (x y : RN) : RN :=
-  let r := RN.mk 3 op 0 (some .b8) false [x, if op = 6 ∨ op = 7 then andRN 7 y else y]
-  if op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 6 then andRN 255 r else r
-def byteAr (op : Nat) (x y : RN) : List RN :=
-  let r := RN.mk 3 op 0 (some .b8) false [x, if op = 6 ∨ op = 7 then andRN 7 y else y]
-  (if op = 6 ∨ op = 7 then [lfRN 7, andRN 7 y] else []) ++ r :: (if op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 6 then [lfRN 255, andRN 255 r] else [])
+def andRN (k : Nat) (w : Sh) (x : RN) : RN := .mk 3 4 0 (some w) false [x, lfRN k]
+def byteRN (op : Nat) (w : Sh) (x y : RN) : RN :=
+  let r := RN.mk 3 op 0 (some w) false [x, if op = 6 ∨ op = 7 then andRN (shM w) w y else y]
+  if op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 6 then andRN (cutM w) w r else r
+def byteAr (op : Nat) (w : Sh) (x y : RN) : List RN :=
+  let r := RN.mk 3 op 0 (some w) false [x, if op = 6 ∨ op = 7 then andRN (shM w) w y else y]
+  (if op = 6 ∨ op = 7 then [lfRN (shM w), andRN (shM w) w y] else []) ++ r :: (if op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 6 then [lfRN (cutM w), andRN (cutM w) w r] else [])
 def natRN (op : Nat) (x y : RN) : RN :=
   if op = 1 ∨ op = 2 ∨ op = 3 then .mk 9 (op + 10) 0 (some .nt) false [x, y] else .mk 6 1 0 (some .nt) false [.mk 3 op 0 (some .uw) false [x, y]]
 def natAr (op : Nat) (x y : RN) : List RN :=
   if op = 1 ∨ op = 2 ∨ op = 3 then [natRN op x y] else [.mk 3 op 0 (some .uw) false [x, y], natRN op x y]
 def oneRN (s : Sh) (x : RN) : RN := .mk 6 1 0 (some s) false [x]
-def markRN (p : Nat) (x : RN) : RN := oneRN (if p = 12 then .uw else .b8) (if p = 11 then andRN 255 x else oneRN .uw (oneRN .uw x))
-def markAr (p : Nat) (x : RN) : List RN := (if p = 11 then [lfRN 255, andRN 255 x] else [oneRN .uw x, oneRN .uw (oneRN .uw x)]) ++ [markRN p x]
-theorem andNode_inv {st st' : St} {k : Nat} {x : RN} {r : List RN} (hv : st.vals = x :: r) (h : andNode st k = some st') :
-    st' = { st with vals := andRN k x :: r, arena := st.arena ++ [lfRN k, andRN k x] } := by
+def markRN (p : Nat) (x : RN) : RN := oneRN (markOut p) (if markK p x.sh = 1 then oneRN .uw (oneRN .uw x) else andRN (markM (markK p x.sh)) .uw x)
+def markAr (p : Nat) (x : RN) : List RN := (if markK p x.sh = 1 then [oneRN .uw x, oneRN .uw (oneRN .uw x)] else [lfRN (markM (markK p x.sh)), andRN (markM (markK p x.sh)) .uw x]) ++ [markRN p x]
+theorem andNode_inv {st st' : St} {k : Nat} {w : Sh} {x : RN} {r : List RN} (hv : st.vals = x :: r) (h : andNode st k w = some st') :
+    st' = { st with vals := andRN k w x :: r, arena := st.arena ++ [lfRN k, andRN k w x] } := by
   simp [andNode, mkNode, leaf, hv] at h; rw [← h]; simp [andRN, lfRN]
-theorem byteNode_inv {st st' : St} {op : Nat} {x y : RN} {r : List RN} (hv : st.vals = y :: x :: r) (h : byteNode st op = some st') :
-    st' = { st with vals := byteRN op x y :: r, arena := st.arena ++ byteAr op x y } := by
+theorem byteNode_inv {st st' : St} {op : Nat} {w : Sh} {x y : RN} {r : List RN} (hv : st.vals = y :: x :: r) (h : byteNode st op w = some st') :
+    st' = { st with vals := byteRN op w x y :: r, arena := st.arena ++ byteAr op w x y } := by
   unfold byteNode at h
   obtain ⟨s1, a1, h⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨s2, a2, h⟩ := Option.bind_eq_some_iff.mp h
-  have e1 : s1 = { st with vals := (if op = 6 ∨ op = 7 then andRN 7 y else y) :: x :: r, arena := st.arena ++ (if op = 6 ∨ op = 7 then [lfRN 7, andRN 7 y] else []) } := by
+  have e1 : s1 = { st with vals := (if op = 6 ∨ op = 7 then andRN (shM w) w y else y) :: x :: r, arena := st.arena ++ (if op = 6 ∨ op = 7 then [lfRN (shM w), andRN (shM w) w y] else []) } := by
     split at a1
     · rw [andNode_inv hv a1]; simp [*]
     · cases a1; simp [*]; rw [← hv]
@@ -381,22 +389,21 @@ theorem natNode_inv {st st' : St} {op : Nat} {x y : RN} {r : List RN} (hv : st.v
   · rename_i c c'; refine ⟨.inr (by omega), ?_⟩
     simp [mkNode, hv] at h; rw [← h]; simp [natRN, natAr, c]
 theorem markNode_inv {st st' : St} {p n : Nat} (h : markNode st p n = some st') :
-    n = 1 ∧ ∃ v r, st.vals = v :: r ∧ v.sh = some (markIn p) ∧ st' = { st with vals := markRN p v :: r, arena := st.arena ++ markAr p v } := by
+    n = 1 ∧ ∃ v r, st.vals = v :: r ∧ markK p v.sh ≠ 0 ∧ st' = { st with vals := markRN p v :: r, arena := st.arena ++ markAr p v } := by
   unfold markNode at h
+  split at h
+  case h_2 => cases h
+  rename_i v r e
   split at h
   case isFalse => cases h
   rename_i hv
-  refine ⟨hv.1, ?_⟩
-  cases e : st.vals with
-  | nil => simp [e] at hv
-  | cons v r =>
-    refine ⟨v, r, rfl, by simpa [e] using hv.2, ?_⟩
-    split at h
-    · rename_i c
-      obtain ⟨s1, a1, h⟩ := Option.bind_eq_some_iff.mp h
-      rw [andNode_inv e a1] at h; simp [mkNode] at h; rw [← h]; simp [markRN, markAr, oneRN, c]
-    · rename_i c
-      simp [mkNode, e] at h; rw [← h]; simp [markRN, markAr, oneRN, c]
+  refine ⟨hv.1, v, r, e, hv.2, ?_⟩
+  split at h
+  · rename_i c
+    simp [mkNode, e] at h; rw [← h]; simp [markRN, markAr, oneRN, c]
+  · rename_i c
+    obtain ⟨s1, a1, h⟩ := Option.bind_eq_some_iff.mp h
+    rw [andNode_inv e a1] at h; simp [mkNode] at h; rw [← h]; simp [markRN, markAr, oneRN, c]
 
 /-- a loop's counter (no code) is read as a Nat: the same width -/
 theorem cw_nt (o : Option Sh) : cw (some (o.getD .nt)) = cw o := by cases o <;> rfl
@@ -512,7 +519,7 @@ def stepF : Frame → St → Option (List Frame × St)
     | .k 30 :: .k 31 :: r => some ([], leaf { st with toks := r } 9 5 0 (some .ls))
     | .k t :: r =>
       if t ≠ 30 ∧ 38 < t ∧ t < 48 then some ([.args (.pr (t - 38)) (primAr (t - 38)), .mkCallN (.pr (t - 38)) st.vals.length], { st with toks := r })
-      else if 128 < t ∧ t < 132 then some ([.args (.pr (t - 119)) (primAr (t - 119)), .mkCallN (.pr (t - 119)) st.vals.length], { st with toks := r })
+      else if 128 < t ∧ t < 135 then some ([.args (.pr (t - 119)) (primAr (t - 119)), .mkCallN (.pr (t - 119)) st.vals.length], { st with toks := r })
       else none
     | _ => none
   | .binLoop m, st =>
@@ -531,7 +538,8 @@ def stepF : Frame → St → Option (List Frame × St)
   | .mkBin op, st =>
     match st.vals with
     | y :: x :: _ => if isUS x.sh ∧ isUS y.sh then (mkNode st 3 op 0 (some .uw) false 2).map fun st => ([], st)
-      else if joinS x.sh y.sh = some (some .b8) then (byteNode st op).map fun st => ([], st)
+      else if joinS x.sh y.sh = some (some .b8) then (byteNode st op .b8).map fun st => ([], st)
+      else if joinS x.sh y.sh = some (some .w32) then (byteNode st op .w32).map fun st => ([], st)
       else if joinS x.sh y.sh = some (some .nt) then (natNode st op).map fun st => ([], st) else none
     | _ => none
   | .parenClose, st =>
@@ -576,7 +584,7 @@ def stepF : Frame → St → Option (List Frame × St)
     | e :: t :: b :: a :: _ =>
       match joinS a.sh b.sh, joinS t.sh e.sh with
       | some c1, some w =>
-        if c1 = none ∨ c1 = some .uw ∨ c1 = some .nt ∨ c1 = some .b8 ∨ c1 = some .big then
+        if c1 = none ∨ c1 = some .uw ∨ c1 = some .nt ∨ c1 = some .b8 ∨ c1 = some .big ∨ c1 = some .w32 ∨ c1 = some .huge then
           (mkNode st 4 c 0 w (t.pend || e.pend) 4).map fun st => ([], st)
         else none
       | _, _ => none
@@ -653,7 +661,7 @@ def stepF : Frame → St → Option (List Frame × St)
     | k + 1 =>
       match st.vals[k]?, parCode st c (arity st c - (k + 1)) with
       | some v, some w =>
-        if joinS v.sh (some w) = some (some w) then some ([.argCheck c k], st) else none
+        if fitS v.sh w = true then some ([.argCheck c k], st) else none
       | _, _ => none
   | .mkCall c n, st => match c with
     | .df j => match (rows st)[j]? with
@@ -661,6 +669,7 @@ def stepF : Frame → St → Option (List Frame × St)
       | none => none
     | .pr p =>
       if (p = 1 ∨ p = 2 ∨ p = 3) ∧ ((st.vals.take n).reverse.head?.any fun v => !v.isInp) then (bltNode st p n).map fun st => ([], st)
+      else if p = 15 then (if st.vals.head?.any fun v => v.sh == some .b8 then none else (mkNode st 9 4 0 (some .ls) false n).map fun st => ([], st))
       else if 9 < p then (markNode st p n).map fun st => ([], st)
       else (mkNode st 9 p 0 (some (primRes p)) false n).map fun st => ([], st)
   | .selfArgs nt, st =>
@@ -702,6 +711,7 @@ def stepF : Frame → St → Option (List Frame × St)
     | .k 36 :: r => some ([.tyCross], { st with toks := r, ty := some .bf })
     | .k 35 :: r => some ([.tyCross], { st with toks := r, ty := some .nt })
     | .k 38 :: r => some ([.tyCross], { st with toks := r, ty := some .b8 })
+    | .k 135 :: r => some ([.tyCross], { st with toks := r, ty := some .w32 })
     | .k 37 :: .k 38 :: r => some ([.tyCross], { st with toks := r, ty := some .ls })
     | _ => none
   | .tyCross, st =>
@@ -833,18 +843,25 @@ theorem mkCall_pr {p n : Nat} {st st' : St} {k : List Frame} (h : stepF (.mkCall
   · obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3
     obtain ⟨hn, rfl⟩ := bltNode_inv h2; refine ⟨rfl, hn, _, _, rfl, ?_⟩; unfold bltRN; split; exact ⟨_, rfl, rfl⟩; split <;> exact ⟨_, rfl, rfl⟩
   split at h
+  · split at h
+    · cases h
+    obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3
+    unfold mkNode at h2; split at h2
+    · rename_i hn; cases h2; exact ⟨rfl, hn, _, _, rfl, _, rfl, rfl⟩
+    · cases h2
+  split at h
   · obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3
-    obtain ⟨rfl, v, r, e, -, rfl⟩ := markNode_inv h2; exact ⟨rfl, by simp [e], markRN p v, markAr p v, by simp [e], _, rfl, by split <;> rfl⟩
+    obtain ⟨rfl, v, r, e, -, rfl⟩ := markNode_inv h2; exact ⟨rfl, by simp [e], markRN p v, markAr p v, by simp [e], _, rfl, by unfold markOut; split <;> (try split) <;> rfl⟩
   · obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3
     unfold mkNode at h2; split at h2
     · rename_i hn; cases h2; exact ⟨rfl, hn, _, _, rfl, _, rfl, by unfold primRes; split <;> (try split) <;> (try split) <;> rfl⟩
     · cases h2
 
-/-- an operator's node: on two UInt64, on two bytes, or on two Nats -/
+/-- an operator's node: on two UInt64, on two bytes or two `UInt32`, or on two Nats -/
 theorem mkBin_inv {op : Nat} {st st' : St} {k : List Frame} (h : stepF (.mkBin op) st = some (k, st')) :
     k = [] ∧ ∃ y x r, st.vals = y :: x :: r ∧
       (((isUS x.sh = true ∧ isUS y.sh = true) ∧ st' = { st with vals := .mk 3 op 0 (some .uw) false [x, y] :: r, arena := st.arena ++ [.mk 3 op 0 (some .uw) false [x, y]] }) ∨
-       (¬(isUS x.sh = true ∧ isUS y.sh = true) ∧ joinS x.sh y.sh = some (some .b8) ∧ st' = { st with vals := byteRN op x y :: r, arena := st.arena ++ byteAr op x y }) ∨
+       (¬(isUS x.sh = true ∧ isUS y.sh = true) ∧ ∃ w, (w = .b8 ∨ w = .w32) ∧ joinS x.sh y.sh = some (some w) ∧ st' = { st with vals := byteRN op w x y :: r, arena := st.arena ++ byteAr op w x y }) ∨
        (joinS x.sh y.sh = some (some .nt) ∧ ((op = 1 ∨ op = 2 ∨ op = 3) ∨ 9 ≤ op) ∧ st' = { st with vals := natRN op x y :: r, arena := st.arena ++ natAr op x y })) := by
   simp only [stepF] at h
   split at h
@@ -858,7 +875,11 @@ theorem mkBin_inv {op : Nat} {st st' : St} {k : List Frame} (h : stepF (.mkBin o
   split at h
   · rename_i c c'
     obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3
-    exact ⟨rfl, y, x, r, e, .inr (.inl ⟨c, c', byteNode_inv e h2⟩)⟩
+    exact ⟨rfl, y, x, r, e, .inr (.inl ⟨c, .b8, .inl rfl, c', byteNode_inv e h2⟩)⟩
+  split at h
+  · rename_i c _ c'
+    obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3
+    exact ⟨rfl, y, x, r, e, .inr (.inl ⟨c, .w32, .inr rfl, c', byteNode_inv e h2⟩)⟩
   split at h
   · rename_i c'
     obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3

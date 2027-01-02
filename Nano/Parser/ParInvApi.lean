@@ -21,6 +21,9 @@ theorem shapeCode3 {h : Buf} {s : Sh} (r : ShapeCode h 3 s) : s = .ls := by
   | nt => simp at hc
   | b8 => simp at hc
   | big => simp at hc
+  | w32 => simp at hc
+  | huge => simp at hc
+  | any => simp at hc
   | pr h5 => subst hc; simp at h5
 
 /-- the main-def cells (incl. the arity cell `= 1`) give `mainOK` -/

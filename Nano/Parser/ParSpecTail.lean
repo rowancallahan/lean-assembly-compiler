@@ -7,6 +7,7 @@ token and slot counter (they can differ: a self-call is a CALL without the flag,
 one does.  The two-parse facts evaluate the other parse forward, clause by clause (the motives are indexed by the fuel).
 Used by the Layer-2 refinement for `pBin`'s re-parse and the tuple re-parse. -/
 import Nano.Parser.ParInduct
+import Nano.Parser.ShOrd
 namespace ParSpec
 
 /-- the operator loop returns its left operand as it is when no operator token follows -/
@@ -18,7 +19,7 @@ theorem pLoop_noop {f cx m a ta ts nx res} (hts : ∀ t r', ts = .k t :: r' → 
     · intros; rfl
     · intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr hop _ _ _ _ _ _ _ hts; rw [hts t _ rfl] at hop; cases hop
     · intro cx minp a ta t r nx op p b tb r' nx2 c e ty rr nxr hop _ _ _ _ _ _ _ _ _ hts; rw [hts t _ rfl] at hop; cases hop
-    · intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr hop _ _ _ _ _ _ hts; exact absurd hop (by rw [hts t _ rfl]; simp)
+    · intro cx minp a ta t r nx op p b tb r' nx2 w m k hw e ty rr nxr hop _ _ _ _ _ _ hts; exact absurd hop (by rw [hts t _ rfl]; simp)
   exact key _ _ _ _ _ _ _ _ _ _ h hts
 
 /-- … and does so for any left operand (forward: the one place here that unfolds `pLoop`) -/
@@ -71,6 +72,7 @@ theorem flip_all (f : Nat) :
     | skip
   case A.mark => intro cx tl t r nx a ta r1 nx1 e ty ht ha hm _ _; exact .inr ⟨_, _, pApp_mark ht ha hm⟩
   case A.prim => intro cx tl t r nx pid ps rs as r1 nx1 hp hg _ _; exact .inr ⟨_, _, pApp_prim hp hg⟩
+  case A.pte => intro cx tl r nx as r1 nx1 hg hb _ _; exact .inr ⟨_, _, pApp_pte hg hb⟩
   case A.blt => intro cx tl t r nx pid ps rs as r1 nx1 hp h0 ht hg _ _; exact .inr ⟨_, _, pApp_blt hp h0 ht hg⟩
   case A.cont =>
     intro cx n fn r r1 nx sn sps s0 as0 nx0 as r2 nx2 hn hself hsn hg0 hfn hg _ _ _ _
@@ -135,6 +137,7 @@ def Nd.tailCont : Nd → Bool
   | .ite _ _ _ t e => t.tailCont || e.tailCont
   | .letE _ _ _ b => b.tailCont
   | _ => false
+theorem byteOp_tc (m k : UInt64) (op : Nat) (a b : Nd) : (byteOp m k op a b).tailCont = false := by unfold byteOp; simp only; split <;> rfl
 
 /-- a `tl = true` parse with no CONTINUE on its tail spine is the `tl = false` parse, per parse function -/
 theorem down_all (f : Nat) :
@@ -213,9 +216,9 @@ theorem nobot_all (f : Nat) :
   case L.nat =>
     intro cx minp a ta t r nx op p b tb r' nx2 c e ty rr nxr _ _ _ _ _ _ _ _ _ nl _; exact nl (by simp)
   case L.bin8 =>
-    intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ nl _; exact nl (by simp)
-  case A.mark => intro cx tl t r nx a ta r1 nx1 e ty _ _ hm _ _; rcases mark_s hm with rfl | rfl <;> simp
-  case T.num => intro cx tl k r nx _; unfold numTy; split <;> simp
+    intro cx minp a ta t r nx op p b tb r' nx2 w m k hw e ty rr nxr _ _ _ _ _ _ nl _; exact nl (by simp)
+  case A.mark => intro cx tl t r nx a ta r1 nx1 e ty _ _ hm _ _; rcases mark_s hm with rfl | rfl | rfl <;> simp
+  case T.num => intro cx tl k r nx _; unfold numTy; split <;> (try split) <;> simp
 
 /-- with the tail flag off, no parse has type `bot` (a CONTINUE needs the flag) -/
 theorem nobot (f : Nat) : (∀ cx ts nx r, pExpr f cx false ts nx = some r → r.2.1 ≠ .bot) ∧
@@ -246,7 +249,7 @@ theorem notail_all (f : Nat) :
     intro cx minp a ta t r nx op p b tb r' nx2 c e ty rr nxr hop hp hu hb hub hj hc hl _ nl _
     refine nl ?_
     rcases natNd_cases hc with ⟨-, rfl⟩ | ⟨-, rfl⟩ <;> rfl
-  case L.bin8 => intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ nl _; exact nl (by unfold byteOp; simp only; split <;> rfl)
+  case L.bin8 => intro cx minp a ta t r nx op p b tb r' nx2 w m k hw e ty rr nxr _ _ _ _ _ _ nl _; exact nl (byteOp_tc _ _ _ _ _)
   case A.mark =>
     intro cx tl t r nx a ta r1 nx1 e ty _ _ hm _ _
     unfold mark at hm; repeat' split at hm
@@ -261,8 +264,8 @@ theorem notail (f : Nat) : (∀ cx ts nx r, pExpr f cx false ts nx = some r → 
 
 /-! ## G5: the tail parse exists whenever the non-tail parse does (and no tail-spine self-call is empty) -/
 
-/-- `x` is a type a tail parse may give where the non-tail parse gives `y`: a CONTINUE is `bot`; `lit` below the number types, `big` below UInt64 and Nat -/
-def Ty.R (x y : Ty) : Prop := x = y ∨ x = .bot ∨ (x = .lit ∧ (y = .s .uw ∨ y = .s .nt ∨ y = .s .b8 ∨ y = .s .big)) ∨ (x = .s .big ∧ (y = .s .uw ∨ y = .s .nt))
+/-- `x` is a type a tail parse may give where the non-tail parse gives `y`: a CONTINUE is `bot`; else a smaller number type -/
+def Ty.R (x y : Ty) : Prop := x = y ∨ x = .bot ∨ ∃ a b, x = ParRun.tyO a ∧ y = ParRun.tyO b ∧ ParRun.numJ a b = true
 
 /-- the left spine of a node (the first operand of an operator, the branches of an `if`, the body of a `let`, the first
 element of a tuple) holds no self-call (`dl` = the number of earlier defs) with only the fuel argument: such a self-call
@@ -285,14 +288,71 @@ theorem prim_SP {p : Nat} (h : p ≤ 10) (as : List Nd) (d : Nat) : (Nd.prim p a
 theorem Ty.R_refl (x : Ty) : Ty.R x x := Or.inl rfl
 
 theorem Ty.R.ne_inp {x' x : Ty} (h : Ty.R x' x) (hx : x ≠ .inp) : x' ≠ .inp := by
-  rcases h with rfl | rfl | ⟨rfl, _⟩ | ⟨rfl, _⟩ <;> simp_all
+  rcases h with rfl | rfl | ⟨a, b, rfl, rfl, _⟩
+  · exact hx
+  · simp
+  · cases a <;> simp [ParRun.tyO]
 
+open ParRun in
+theorem Ty.R.view {x' : Ty} {a : Option Sh} (h : Ty.R x' (tyO a)) : x' = .bot ∨ ∃ a', x' = tyO a' ∧ (a = a' ∨ (true = true ∧ numJ a' a = true)) := by
+  have inj : ∀ {a b}, tyO a = tyO b → a = b := fun {a b} e => by cases a <;> cases b <;> simp [tyO] at e ⊢; exact e
+  rcases h with rfl | rfl | ⟨b, c, rfl, e, n⟩
+  · exact .inr ⟨a, rfl, .inl rfl⟩
+  · exact .inl rfl
+  · rw [inj e]; exact .inr ⟨b, rfl, .inr ⟨rfl, n⟩⟩
+open ParRun in
+theorem Ty.R.bot {x' : Ty} (h : Ty.R x' .bot) : x' = .bot := by
+  rcases h with rfl | rfl | ⟨a, b, -, e, -⟩
+  · rfl
+  · rfl
+  · cases b <;> cases e
+open ParRun in
+theorem Ty.R.below {a b : Option Sh} (h : b = a ∨ (true = true ∧ numJ a b = true)) : Ty.R (tyO a) (tyO b) := h.elim (fun e => .inl (by rw [e])) fun h => .inr (.inr ⟨_, _, rfl, rfl, h.2⟩)
+open ParRun in
 theorem join_R {x' x y' y z : Ty} (hx : Ty.R x' x) (hy : Ty.R y' y) (h : x.join y = some z) :
     ∃ z', x'.join y' = some z' ∧ Ty.R z' z := by
-  unfold Ty.R at *
-  rcases x with (_|_|_|_|_|_|⟨a,b⟩) | _ | _ | _ <;> rcases y with (_|_|_|_|_|_|⟨c,d⟩) | _ | _ | _ <;> (try (simp [Ty.join] at h; done)) <;>
-  rcases hx with rfl | rfl | ⟨rfl, h1⟩ | ⟨rfl, h1⟩ <;> rcases hy with rfl | rfl | ⟨rfl, h2⟩ | ⟨rfl, h2⟩ <;>
-    (first | (simp_all [Ty.join]; done) | (simp_all [Ty.join] <;> (try subst_vars) <;> (try simp_all) <;> (obtain ⟨_, rfl⟩ := h; simp_all)))
+  have v : ∀ t : Ty, t = .bot ∨ t = .inp ∨ ∃ o, t = tyO o := fun t => by
+    cases t with
+    | s s => exact .inr (.inr ⟨some s, rfl⟩)
+    | lit => exact .inr (.inr ⟨none, rfl⟩)
+    | inp => exact .inr (.inl rfl)
+    | bot => exact .inl rfl
+  have jb : ∀ o, (tyO o).join .bot = some (tyO o) := fun o => by cases o <;> rfl
+  have bj : ∀ o, Ty.bot.join (tyO o) = some (tyO o) := fun o => by cases o <;> rfl
+  rcases v x with rfl | rfl | ⟨a, rfl⟩ <;> rcases v y with rfl | rfl | ⟨b, rfl⟩
+  · cases h; rw [hx.bot, hy.bot]; exact ⟨_, rfl, .inl rfl⟩
+  · cases h
+  · rw [bj] at h; cases h; rw [hx.bot]
+    rcases hy.view with rfl | ⟨b', rfl, n⟩
+    · exact ⟨_, rfl, .inr (.inl rfl)⟩
+    · exact ⟨_, bj _, hy⟩
+  · cases h
+  · cases h
+  · cases h
+  · rw [jb] at h; cases h; rw [hy.bot]
+    rcases hx.view with rfl | ⟨a', rfl, n⟩
+    · exact ⟨_, rfl, .inr (.inl rfl)⟩
+    · exact ⟨_, jb _, hx⟩
+  · cases a <;> cases h
+  · rw [tyO_join] at h; obtain ⟨w, hw, rfl⟩ := Option.map_eq_some_iff.1 h
+    have up : ∀ {c d : Option Sh}, c = d ∨ (true = true ∧ numJ d c = true) → c = w ∨ numJ c w = true → Ty.R (tyO d) (tyO w) := fun {c d} h1 h2 => by
+      refine .below ?_
+      rcases h1 with rfl | ⟨-, h1⟩ <;> rcases h2 with rfl | h2
+      · exact .inl rfl
+      · exact .inr ⟨rfl, h2⟩
+      · exact .inr ⟨rfl, h1⟩
+      · exact .inr ⟨rfl, numJ_trans h1 h2⟩
+    have sides : (a = w ∨ numJ a w = true) ∧ (b = w ∨ numJ b w = true) := by
+      rcases joinS_some hw with ⟨rfl, rfl⟩ | ⟨n, rfl⟩ | ⟨n, rfl⟩
+      · exact ⟨.inl rfl, .inl rfl⟩
+      · exact ⟨.inr n, .inl rfl⟩
+      · exact ⟨.inl rfl, .inr n⟩
+    rcases hx.view with rfl | ⟨a', rfl, na⟩ <;> rcases hy.view with rfl | ⟨b', rfl, nb⟩
+    · exact ⟨_, rfl, .inr (.inl rfl)⟩
+    · exact ⟨_, bj _, up nb sides.2⟩
+    · exact ⟨_, jb _, up na sides.1⟩
+    · obtain ⟨z, h1, h2⟩ := join_le na nb hw
+      exact ⟨tyO z, by rw [tyO_join, h1]; rfl, .below (h2.imp_right fun h => ⟨rfl, h.2⟩)⟩
 
 /-- the tail parse exists whenever the non-tail parse does and its node has no empty self-call on the left spine; it
 stops at the same token and slot counter, with a type below (`pLoop`: the left spine of the result holds the left
@@ -316,10 +376,11 @@ theorem up_all (f : Nat) :
     | (intros; refine ⟨?_, _, ?h, Ty.R_refl _⟩; case h => (simp only [pApp, pAtom, *]; first | done | rfl))
     | skip
   case L.bin8 =>
-    intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ nl hsp
+    intro cx minp a ta t r nx op p b tb r' nx2 w m k hw e ty rr nxr _ _ _ _ _ _ nl hsp
     have h := nl hsp; unfold byteOp at h; simp only at h; split at h <;> simpa only [Nd.SP] using h
   case A.mark => intro cx tl t r nx a ta r1 nx1 e ty ht ha hm _ _ _; exact ⟨_, _, pApp_mark ht ha hm, Ty.R_refl _⟩
   case A.prim => intro cx tl t r nx pid ps rs as r1 nx1 hp hg _ _ _; exact ⟨_, _, pApp_prim hp hg, Ty.R_refl _⟩
+  case A.pte => intro cx tl r nx as r1 nx1 hg hb _ _ _; exact ⟨_, _, pApp_pte hg hb, Ty.R_refl _⟩
   case A.blt => intro cx tl t r nx pid ps rs as r1 nx1 hp h0 ht hg _ _ _; exact ⟨_, _, pApp_blt hp h0 ht hg, Ty.R_refl _⟩
   case E.let_ =>
     intro cx tl x r nx w tw r2 nx1 s b tb r3 nx3 hw hs _ hni _ nb htl hsp
