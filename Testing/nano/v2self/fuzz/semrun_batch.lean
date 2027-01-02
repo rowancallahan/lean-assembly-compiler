@@ -1,6 +1,6 @@
 /- semrun_batch: runs nano programs under the proved semantics (the reference of the fuzzers and of the run-time tests).  The stages: `prog`, proved to be `NanoMain.pOf`; then `Sem κC`.
    many: MANIFEST=list.txt RESULTS=res.txt lake env lean Testing/nano/v2self/fuzz/semrun_batch.lean
-     manifest line: SRC INP OUT (paths without spaces).  Result line i: OK | REJ lex | REJ desugar | REJ parse | REJ num | REJ layout | REJ own | STOP cap | STOP stuck.
+     manifest line: SRC INP OUT (paths without spaces).  Result line i: OK | REJ lex | REJ desugar | REJ parse | REJ num | REJ layout | REJ own | STOP cap | STOP big (a Nat reached 2^64) | STOP stuck.
    one: SRC=prog.nano INP=input.bin OUT=out.bin lake env lean ..: anything but OK is a Lean error (nonzero exit) that names it.
    (An #eval, not `--run`: the Sail model imported by Main already defines `main`.)  OUT is written only on OK.  Any other exception stops the whole run. -/
 import Nano.Main.Sem

@@ -109,10 +109,10 @@ def lean(a):
     return R
 def prove(a):
     """per pair (program, rewritten): True, or the error"""
-    k, P = a; f = f"{W}/p{os.getpid()}.lean"; s = "import LoopsEq\nset_option linter.all false\n"; st = []
+    k, P = a; f = f"{W}/p{os.getpid()}.lean"; s = "import LoopsEq\nset_option linter.all false\nset_option maxHeartbeats 2000000\n"; st = []
     for i, (t, r) in enumerate(P):
         st.append(s.count("\n") + 1); s += f"namespace U{i}\n{t}\nend U{i}\nnamespace N{i}\n{r}\nend N{i}\ntheorem ok{i} (n v a) : U{i}.f n v a = N{i}.f n v a := by unfold U{i}.f N{i}.f; loops_eq\n#print axioms ok{i}\n"
-    open(f, "w").write(s); o = subprocess.run(["lean", "-DmaxErrors=1000000", f], capture_output=True, text=True, timeout=3600, env=dict(os.environ, LEAN_PATH=W)).stdout; E = {}
+    open(f, "w").write(s); o = subprocess.run(["lean", "-M", "4000", "-DmaxErrors=1000000", f], capture_output=True, text=True, timeout=3600, env=dict(os.environ, LEAN_PATH=W)).stdout; E = {}
     for m in re.finditer(r"^\S*\.lean:(\d+):\d+: error(.*(?:\n(?!\S*\.lean:\d|'ok).*)*)", o, re.M): E.setdefault(max(i for i, x in enumerate(st) if x <= int(m[1])), m[2])
     A = {int(m[1]): m[2] for m in re.finditer(r"'ok(\d+)' (does not depend on any axioms|depends on axioms: \[[^\]]*\])", o)}
     return [E.get(i) or (True if i in A and set(re.findall(r"[\w.]+", A[i].partition("[")[2])) <= {"propext", "Classical.choice", "Quot.sound"} else "axioms: " + str(A.get(i))) for i in range(len(P))]
@@ -151,6 +151,6 @@ if __name__ == "__main__":
             G_ = [i for i in ok if L[i] is not None and not re.search(r"for \w+ in [ab] do", T[i])]   # `for x in array`: no rule in LoopsEq.lean yet
             with Pool(int(os.environ.get("J", 3))) as p: Q = [x for l in p.imap(prove, [(k, [(T[i], R[i]) for i in G_[k:k + 20]]) for k in range(0, len(G_), 20)]) for x in l]
             X = [(i, q) for i, q in zip(G_, Q) if q is not True]; bad += len(X); print(f"{part}, proved equal for all inputs: {len(G_) - len(X)} of {len(G_)} ({sum(L[i] is not None for i in ok) - len(G_)} with `for x in array` left out)", flush=True)
-            for i, q in sorted(X, key=lambda x: len(T[x[0]]))[:int(os.environ.get("SHOW", 4))]: print("   NOT PROVED EQUAL", str(q)[:600], "\n" + T[i] + "--- becomes\n" + R[i])
+            for i, q in sorted(X, key=lambda x: len(T[x[0]]))[:int(os.environ.get("SHOW", 4))]: print("   NOT PROVED EQUAL", str(q)[:1500], "\n" + T[i] + "--- becomes\n" + R[i])
         if os.environ.get("NANO"): G_ = [i for i in ok if L[i] is not None]; bad += nano(part, [T[i] for i in G_], [R[i] for i in G_])
     sys.exit(bad > 0)

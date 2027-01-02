@@ -2,7 +2,7 @@
 """Reference model (Python) of the ownership stage `Linear` (Testing/notes/archive/NANO_V2_OWN.md) over a Par1 AST dump.
 usage: own_ref.py AST.bin [--verbose]  -> prints accept/reject (+ first violation). Kinds: True = may hold a buffer."""
 import struct, sys
-PA = {1: 0, 2: 1, 3: 0, 4: 2, 5: 0, 6: 1, 7: 2, 8: 3, 9: 2, 11: 2, 12: 2, 13: 2}
+PA = {1: 0, 2: 1, 3: 0, 4: 2, 5: 0, 6: 1, 7: 2, 8: 3, 9: 2, 11: 2, 12: 2, 13: 2}   # 11 to 13: + - * on Nat
 def decode(w):
     i = [1]
     def node():
@@ -28,7 +28,7 @@ def decode(w):
 
 class Rej(Exception): pass
 
-DSP = {1: [], 2: [0], 3: [], 4: [1, 0], 5: [], 6: [2], 7: [2, 0], 8: [1, 0, 0], 9: [1, 0]}
+DSP = {1: [], 2: [0], 3: [], 4: [1, 0], 5: [], 6: [2], 7: [2, 0], 8: [1, 0, 0], 9: [1, 0], 11: [0, 0], 12: [0, 0], 13: [0, 0]}
 
 def width(n, R):
     t = n[0]
