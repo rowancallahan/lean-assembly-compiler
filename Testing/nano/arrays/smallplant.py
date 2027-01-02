@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""smallplant.py SRC W [NAME ..]: mistakes planted in the rules of the small forms and of the tuples with enums (SmlSpec.lean, TypSpec.lean in the source tree SRC); small.py or tuples.py must report each as a wrong program.  UNPROVEN test glue."""
+"""smallplant.py SRC W [NAME ..]: mistakes planted in the rules of the small forms and of the tuples with enums (SmlSpec.lean in the source tree SRC); small.py or tuples.py must report each as a wrong program.  UNPROVEN test glue."""
 import os,re,shutil,subprocess,sys
 from concurrent.futures import ThreadPoolExecutor
 H=os.path.dirname(os.path.abspath(__file__)); SRC,W=map(os.path.abspath,sys.argv[1:3]); L="Nano/Lexer/"; NR=os.path.abspath(H+"/../v2self/numrule")
@@ -15,10 +15,12 @@ P={
 "min as an argument":("(OpSpec.fn a).isSome ∧ argPos p = false","(OpSpec.fn a).isSome"),
 "min, first operand twice":("[a, x, y, [7]]","[a, x, x, [7]]"),
 "tuple types, only the first part compared":("t.findIdx? (· == (A, B))","t.findIdx? (·.1 == A)"),
-"any structure is a tuple":("| some s => [14, 1, 37, 1, 112].isPrefixOf s.name |","| some s => s.ctrs.isEmpty |"),
-"parts of a tuple, types swapped":("after s1 [(y, g.ty), (x, f.ty)]","after s1 [(y, f.ty), (x, g.ty)]"),
-"parts of a tuple, names swapped":("[13] ++ splitW ss f.ty x ++ splitW ss g.ty y, after s1 [(y, g.ty), (x, f.ty)]","[13, 2, 6] ++ x ++ [15] ++ y ++ [7, 9, 6] ++ y ++ [15] ++ x ++ [7, 13] ++ splitW ss f.ty x ++ splitW ss g.ty y, after s1 [(y, g.ty), (x, f.ty)]"),
-"part of a tuple, any type":("(row ss (want s)).bind fun t => (t.flds.head?).map fun f =>\n        let b := wrap ss s.l f.ty; ([6] ++ opn f.ty b, push s (.tup (want s) (want s) 0 0) f.ty","(row ss (want s)).bind fun t => (t.flds.head?).map fun f =>\n        let b := wrap ss s.l f.ty; ([6] ++ opn f.ty b, push s (.tup (want s) (want s) 0 0) 0"),
+"pair as any structure":("(prs f (.br 1 :: st) r).map ([[100], FA, [9]] ++ ·)","(prs f (.br 1 :: st) r).map ([[102]] ++ ·)"),
+"parts of a pair, one name for both":("| .br (n + 1) :: st => if comma 0 r then (prs f (.br (n + 2) :: st) r).map ([[15], FB, [9], [100], FA, [9]] ++ ·) else (prs f (.br (n + 1) :: st) r).map ([[15], FB, [9]] ++ ·)","| .br (n + 1) :: st => if comma 0 r then (prs f (.br (n + 1) :: st) r).map ([[15], FB, [9]] ++ ·) else (prs f (.br (n + 1) :: st) r).map ([[15], FB, [9]] ++ ·)"),
+"let of a pair, parts swapped":("[[LET], a, [9], PY, [13], [LET], PT, [9], PZ, [13]]","[[LET], a, [9], PZ, [13], [LET], PT, [9], PY, [13]]"),
+"let of a pair, names may be equal":("if dist (x :: y :: ns) = false then none\n","if false then none\n"),
+"pair pattern, names may be equal":("| some (x :: y :: ns, [19] :: r2) => if dist (x :: y :: ns) then","| some (x :: y :: ns, [19] :: r2) => if true then"),
+"pair pattern ends its match":("([[18], PT, [19]] ++ parts (x :: y :: ns) ++ ·)","([[18], PT, [19]] ++ parts [y, x] ++ ·)"),
 }
 REFUSES={"comparison with && not a Bool"}  # no wrong program, but programs that must be taken are refused
 def one(n):

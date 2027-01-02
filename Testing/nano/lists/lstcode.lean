@@ -7,7 +7,7 @@ open DsSpec
 def main (a : List String) : IO Unit := do
   for f in (← IO.FS.lines a[0]!) do
     let b := (← IO.FS.readBinFile f).toList
-    let w := do let t ← ExprSpec.lexN b; let t ← PropSpec.props t; let t ← frame (t.length + 1) t 0 []; let t ← DotSpec.dots t; let t ← PrjSpec.prj t; OpSpec.ops t
+    let w := do let t ← ExprSpec.lexN b; let t ← PropSpec.props t; let t ← frame (t.length + 1) t 0 []; let t ← SmlSpec.sml t; let t ← DotSpec.dots t; let t ← PrjSpec.prj t; OpSpec.ops t
     match w with
     | none => IO.println s!"{f} no words"
     | some w =>

@@ -47,7 +47,7 @@
 | `LaySpec.lean` | Lean's layout (offside) rules on the raw source: the specification `LaySpec.layOk`, and `LaySpec.sites` (the offsets where the body of a `let` without `;` starts) (trusted) |
 | `LaySound1.lean` … `LaySound3.lean`, `LaySoundNl.lean`, `LaySound.lean` | `l28_eq : C.l28 x = sites x (as words) ++ [bv (scanOk x)]`, `l40_eq` (a line feed follows every carriage return: `crLf`) and `l10_eq : C.l10 x = bv (LaySpec.layOk x)` for `x.length + 8 < 2^32`; the scan `l9_eq` is a table "byte → case lemma" (`step_nl`, `step_op`, `step_doc`, …) over `Next` (induction hypothesis) and `At` (where the scan is) |
 
-## Number blocks (Dsg def names, lexer token tags)
+## Number blocks (Dsg, Sml, Dsm def names, lexer token tags)
 
 Each stage owns a block, so parallel branches do not pick the same numbers; take new ones from "next free" and
 extend this table in the same commit.  `LexSpec.tags_distinct` (Lex2Spec.lean) fails the build on a reused tag.
@@ -69,11 +69,12 @@ extend this table in the same commit.  `LexSpec.tags_distinct` (Lex2Spec.lean) f
 | propositional spellings (`t138`, propcond; `PropSpec.props`, the first pass of `ds`) | t138, t139 | 77–84 |
 | counter match (`t152`; `CtrSpec`) | t140–t156 | – |
 | counter at any place (`t157` `hasNat`, `t158` `plusP`; `t159` `TypSpec.pre`, Typ.lean) | t157–t159 | – |
-| free | t105–t111 | 56–59, 67–70, 74–76 |
+| small forms (`t545`, `SmlSpec.sml`, Sml.lean, the first stage after the frame) | t500–t559 | 67 (`@&`) |
+| free | t105–t111 | 56–59, 68–70, 74–76 |
 | lists taken apart (`t309`, `LstSpec.lst`, between the operator forms and the definition forms) | t279–t309 (t292, t308 free) | 86 (`::`) |
-| next free | above the highest number in use (`grep -o 'def t[0-9]*' Dsg.lean Typ.lean`; numbers between t354 and t399 are partly used) | 87–89 (90–99: lexer-internal kinds) |
+| next free | above the highest number in use (`grep -o 'def t[0-9]*' Dsg.lean Sml.lean Dsm.lean Typ.lean`; numbers between t354 and t399 are partly used) | 87–89 (90–99: lexer-internal kinds) |
 
-`Lex2.lean`, `Lay.lean`, `NameTab.lean`, `NameC.lean`, `Dsg.lean`, `Typ.lean` are hash-pinned generator inputs (the compiler's own source).
+`Lex2.lean`, `Lay.lean`, `NameTab.lean`, `NameC.lean`, `Dsg.lean`, `Sml.lean`, `Dsm.lean`, `Typ.lean` are hash-pinned generator inputs (the compiler's own source).
 
 Where it sits: the gate and the first two stages of the driver (Nano/Main/SemDefs.lean)
 

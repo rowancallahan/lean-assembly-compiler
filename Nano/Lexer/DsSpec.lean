@@ -21,6 +21,8 @@ the separator; an open two-scrutinee match has cell 3; the arms of a match have 
 STAGE ORDER (`ds`, one fixed order; each stage's proof assumes only what the earlier stages guarantee):
 0. `PropSpec.props`: the spellings `=` `≠` `≤` `≥` `∧` `∨` `¬` become `==` `!=` `<=` `>=` `&&` `||` `!`;
 1. `frame`: the scope markers (sections, namespaces) are checked and removed;
+   `SmlSpec.sml`: the small forms (`@&`, parameters before the `:` of a fuel loop, `let (a, b, c) :=`, `let c := a < b`, `min` of values in parentheses, tuple types with
+   enums, structures, `Bool` or `Option`) become forms that the later stages read;
 2. `DotSpec.dots`: dotted names become one token, the brackets of structure values become parentheses; then
    `OpSpec.ops`: the operator forms (`~~~`, prefix `-`, `UInt64.add a b`, `max`, `min`) become binary operators and `if`s;
 3. `FunSpec.fnDs`: defs written with `fun` or equations get named parameters (Nano/Lexer/FunSpec.lean), and the names in

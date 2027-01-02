@@ -8,7 +8,7 @@ open DsSpec
 def main (a : List String) : IO Unit := do
   for f in (← IO.FS.lines a[0]!) do
     let b := (← IO.FS.readBinFile f).toList
-    let w := do let t ← ExprSpec.lexN b; let t ← PropSpec.props t; let t ← frame (t.length + 1) t 0 []; let t ← DotSpec.dots t; pure t
+    let w := do let t ← ExprSpec.lexN b; let t ← PropSpec.props t; let t ← frame (t.length + 1) t 0 []; let t ← SmlSpec.sml t; let t ← DotSpec.dots t; pure t
     let st (n : String) (c : List UInt64) (r : Option (List UInt64)) : IO Unit := unless r == some c || (r == none && c == []) do IO.println s!"{f} DIFFERENT {n} code {c.length} rules {(r.map (·.length))} at {(r.map fun r => ((c.zip r).takeWhile fun (a, b) => a == b).length)}: {(r.map fun r => let k := ((c.zip r).takeWhile fun (a, b) => a == b).length; (c.drop (k - 8) |>.take 20, r.drop (k - 8) |>.take 20))}"
     match w with
     | none => IO.println s!"{f} no words"
