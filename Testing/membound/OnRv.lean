@@ -71,7 +71,7 @@ theorem compileC_returns_two (input : List UInt8) (h : input.length ≤ 2 ^ 20) 
   have g := rv_gives _ hp
   have compiles := compiled_of rv_gives _ hp
   refine ⟨_, compiles, ?_⟩
-  obtain ⟨s, call, hs, here, two, ho, hw⟩ := StartWitness.riscv_return_two (mC copyProgram.text.toUTF8.toList) input input.length (memoryRoom input.length) h
+  obtain ⟨s, call, hs, here, two, ho, hw⟩ := StartWitness.riscv_return_two (mC copyProgram.text.toUTF8.toList) input input.length (memoryRoom input.length) (by omega)
     (by have := g.2; unfold StartWitness.Fits memoryRoom; omega)
   obtain ⟨finish, run, ok, out, -⟩ := C_correctLO (α := { l : List UInt8 // l.length ≤ 2 ^ 20 }) (β := List UInt8)
     ⟨copyProgram.text.toUTF8.toList⟩ _ (fun a => copyProgram.meaning a.val) Subtype.val id ⟨input, h⟩ s call compiles
