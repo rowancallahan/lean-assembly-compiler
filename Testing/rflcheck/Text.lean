@@ -14,15 +14,13 @@ elab "rfl_abstract " f:ident g:ident "[" ks:num,* "]" : command => liftTermElabM
     (List.range ks.length).toArray.map fun i => ((`k).appendIndexAfter i, fun _ => pure (mkConst ``Nat))
   Meta.withLocalDeclsD decls fun vars => do
     let body ← Meta.transform info.value (pre := fun e => do
-      match e.nat? with
-      | some n => if e.getAppArgs[0]!.isConstOf ``Nat then
-          if let some i := ks.idxOf? n then return .done vars[i]!
-          return .continue
-        else return .continue
-      | none => return .continue)
+      let some n := e.nat? | return .continue
+      unless e.getAppArgs[0]!.isConstOf ``Nat do return .continue
+      let some i := ks.idxOf? n | return .continue
+      return .done vars[i]!)
     let value ← mkLambdaFVars vars body
     let name := (← getCurrNamespace) ++ g.getId
-    addDecl (.defnDecl (← mkDefinitionValInferringUnsafe name info.levelParams (← inferType value) value .abbrev))
+    addDecl (.defnDecl (← mkDefinitionValInferringUnsafe name info.levelParams (← inferType value) value .«abbrev»))
 
 elab "rfl_text " n:ident f:str t:term : command => liftTermElabM do
   let bytes ← IO.FS.readBinFile f.getString

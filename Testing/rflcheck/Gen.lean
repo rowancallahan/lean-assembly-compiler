@@ -396,6 +396,17 @@ def bigNats (c : Name) : MetaM (List Nat) := do
       if e.getAppArgs[0]!.isConstOf ``Nat && BIG ≤ k then found.modify (·.insert k)
   found.get
 
+/-- `slow`: the Lean defs (with the index of their rflcheck def) that have a big numeral or call one that does.  The
+kernel would unfold them while it checks a caller, so the caller's theorem first makes them variables, and states
+that in an auxiliary lemma (`as_aux_lemma`; without it the variables are beta-reduced away) -/
+def hideS (i : Nat) (full : Name) (slow : List (Name × Nat)) : MetaM (Option String) := do
+  let used := (← getConstInfoDefn full).value.getUsedConstants
+  let called := slow.filter fun c => used.contains c.1
+  if called.isEmpty then return none
+  let low := called.foldl (fun l c => min l c.2) i
+  let deltas := (List.range (i + 1 - low)).map fun k => s!"delta F_{i - k}"
+  pure (some ("; ".intercalate (s!"delta {full}" :: deltas ++ called.map fun c => s!"generalize {c.1} = f_{c.2}")))
+
 def gen (textFile out : String) (userText : String) : CommandElabM Unit := do
   let bytes ← IO.FS.readBinFile textFile
   let table ← IO.ofExcept (ExprSpec.emitXs bytes.toList)
@@ -405,6 +416,7 @@ def gen (textFile out : String) (userText : String) : CommandElabM Unit := do
   let mut prog := ".nil"
   let mut holds := "trivial"
   let mut report : Array String := #[]
+  let mut slow : List (Name × Nat) := []
   body := body ++ "def F_0 : Rfl.FEnv [] := PUnit.unit\n"
   let n := table.length
   for h : i in [0:n] do
@@ -463,10 +475,15 @@ def gen (textFile out : String) (userText : String) : CommandElabM Unit := do
     let target := if d.user then targetS full.toString d else s!"(d_{i}.fn F_{i})"
     let fname := if d.user then full.toString else s!"(d_{i}.fn F_{i})"
     let args := names "a" d.ps.length
+    let hide ← if d.user && !loop then liftTermElabM (hideS i full slow) else pure none
+    -- a plain or main theorem's tactic: first with the slow callees as variables
+    let check := match hide with
+      | none => s!"  CHECK_{i}"
+      | some h => s!"  first\n  | ({h}; as_aux_lemma => exact rfl)\n  | CHECK_{i}"
     -- the proof of `lhs d_i = rhs f`: with big counts, for every count first
     let proof (lhs : String → String) (rhs : String → String) : String :=
-      if lits.isEmpty then "  CHECK_" ++ toString i else
-      s!"  have key : ∀ ({" ".intercalate ks} : Nat), {lhs s!"(dk_{i} {" ".intercalate ks})"} = {rhs s!"(rfl_abs_{i} {" ".intercalate ks})"} := by\n    intros\n    exact rfl\n  exact key {numerals}"
+      if lits.isEmpty then check else
+      s!"  have key : ∀ ({" ".intercalate ks} : Nat), {lhs s!"(dk_{i} {" ".intercalate ks})"} = {rhs s!"(rfl_abs_{i} {" ".intercalate ks})"} := by\n    intros\n{match hide with | none => "" | some h => s!"    delta rfl_abs_{i}; {h.replace s!"delta {full}; " ""}\n"}    {if hide.isSome then "as_aux_lemma => " else ""}exact rfl\n  exact key {numerals}"
     if isMain then
       body := body ++ s!"theorem same_{i} (a0 : List UInt8) (_h : a0.length < 2 ^ 64) : d_{i}.den F_{i} (a0, PUnit.unit) = {full} a0 := by\n{proof (fun t => s!"{t}.den F_{i} (a0, PUnit.unit)") (fun f => s!"{f} a0")}\n"
     else if !loop then
@@ -495,6 +512,9 @@ def gen (textFile out : String) (userText : String) : CommandElabM Unit := do
       prog := s!"(.snoc {prog} d_{i})"
       body := body ++ s!"theorem holds_{i} : Rfl.Program.Holds {prog} ({target}, F_{i}) := Rfl.Program.Holds.cons (s := {sig}) {holds} def_{i}\n"
       holds := s!"holds_{i}"
+    if d.user then
+      let mine ← liftTermElabM (bigNats full)
+      if !mine.isEmpty || (← liftTermElabM (hideS i full slow)).isSome then slow := (full, i + 1) :: slow
     report := report.push s!"{i} {q} {if isMain then "main" else if loop then "loop" else "plain"} {if d.user then full.toString else "-"}"
     defs := d :: defs
     sigs := sig :: sigs

@@ -66,7 +66,9 @@ def main(out, files, lean_side=None, in_kernel=True):
     while True:
         s = gen
         for (i, part), h in how.items():
-            s = re.sub(rf"CHECK_{i}{part}\b", lambda _: tactic(i, h, user[i], kind[i], extra), s)
+            t = tactic(i, h, user[i], kind[i], extra)
+            # after `| ` (inside `first`) the tactic's later lines are indented two more
+            s = re.sub(rf"(\| )?CHECK_{i}{part}\b", lambda m: m[1] + t.replace("\n  ", "\n    ") if m[1] else t, s)
         open(out + "/Check.lean", "w").write(s)
         t0 = time.time()
         rc, log = lean(out + "/Check.lean")
