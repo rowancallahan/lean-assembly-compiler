@@ -44,6 +44,7 @@ def one (s i o : String) : IO String := do
       IO.FS.writeBinFile o (ByteArray.mk out.toArray)
       return "OK"
   | .error .cap => return "STOP cap"
+  | .error .big => return "STOP big"
   | .error .stuck => return "STOP stuck"
 
 def batch : IO Unit := do
