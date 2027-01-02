@@ -151,6 +151,9 @@ theorem shPres_alloc {g G : Buf} (n : Nat) (hz : ∀ k : Nat, n ≤ k → k < 81
   | nt => exact .nt
   | b8 => exact .b8
   | big => exact .big
+  | w32 => exact .w32
+  | huge => exact .huge
+  | any => exact .any
   | @pr c l r a b h5 hlt el er ew sa sb iha ihb =>
     have ck : c - 5 = (c.toNat - 5).toUInt64 := by
       apply UInt64.toNat_inj.mp

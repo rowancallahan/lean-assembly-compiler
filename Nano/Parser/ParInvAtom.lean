@@ -30,6 +30,9 @@ theorem v9_cw {h : Buf} {w : UInt64} {o : Option Sh} (r : ShOpt h w o) :
     | nt => rfl
     | b8 => rfl
     | big => rfl
+    | w32 => rfl
+    | huge => rfl
+    | any => rfl
     | pr h5 h6 _ _ hw _ _ =>
       have : ¬ w < 5 := by rw [UInt64.lt_iff_toNat_lt]; simp; omega
       have t2 : ¬ 16383 < w := by rw [UInt64.lt_iff_toNat_lt]; simp; omega

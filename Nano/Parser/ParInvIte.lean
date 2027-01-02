@@ -26,7 +26,7 @@ theorem h_mkIte {h ts : Buf} {st : St} {c : Nat} {fs : List Frame} (r : Rep h ts
   generalize e1 : bget h1 (d5 + 8 * bget h1 (d3 + bget h1 8 - 1) + 3) = cE
   generalize p2 : bget h1 (d5 + 8 * bget h1 (d3 + bget h1 8 - 2) + 4) = pT
   generalize p1 : bget h1 (d5 + 8 * bget h1 (d3 + bget h1 8 - 1) + 4) = pE
-  have ev : step h = (if v216 cA cB = 1 ∨ v216 cA cB = 2 ∨ v216 cA cB = 5 ∨ 16384 < v216 cA cB then
+  have ev : step h = (if v216 cA cB = 1 ∨ v216 cA cB = 2 ∨ v216 cA cB = 5 ∨ (16384 < v216 cA cB ∧ v216 cA cB < 16389) then
       if v216 cT cE = 0 then bset h1 0 0 else v5 h1 4 c.toUInt64 0 (v216 cT cE - 1) (pT ||| pE) 4 else bset h1 0 0) := by
     rw [E]; simp only [Frame.code, v96, v111, e4, e3, e2, e1, p2, p1, beq_iff_eq]
     by_cases q1 : v216 cA cB = 1
@@ -36,11 +36,11 @@ theorem h_mkIte {h ts : Buf} {st : St} {c : Nat} {fs : List Frame} (r : Rep h ts
     by_cases q3 : v216 cA cB = 5
     · simp [q3, k1]
     by_cases q4 : 16384 < v216 cA cB
-    · simp [q1, q2, q3, q4, k1]
+    · by_cases q5 : v216 cA cB < 16389 <;> simp [q1, q2, q3, q4, q5, k1, k0]
     · simp [q1, q2, q3, q4, k0]
   rw [ev] at hs ⊢
   have dead : ∀ g : Buf, g = bset h1 0 0 → bget g 0 ≠ 0 → False := fun g e hg => hg (by rw [e]; exact stat0 _ (by omega))
-  by_cases ca : v216 cA cB = 1 ∨ v216 cA cB = 2 ∨ v216 cA cB = 5 ∨ 16384 < v216 cA cB
+  by_cases ca : v216 cA cB = 1 ∨ v216 cA cB = 2 ∨ v216 cA cB = 5 ∨ (16384 < v216 cA cB ∧ v216 cA cB < 16389)
   · by_cases ct : ¬ v216 cT cE = 0
     · · rw [ite_eq_left ca, ite_eq_right ct] at hs ⊢
         obtain ⟨_, g2, _⟩ := v5_guards _ _ _ _ _ _ _ (by omega) hs
@@ -67,26 +67,20 @@ theorem h_mkIte {h ts : Buf} {st : St} {c : Nat} {fs : List Frame} (r : Rep h ts
         rw [e1, p1] at fE; rw [e2, p2] at fT; rw [e3] at fB; rw [e4] at fA
         simp only [evs, List.getElem_cons_zero, List.getElem_cons_succ] at fE fT fB fA
         obtain ⟨c1, j1, r1⟩ := v216_join fA.2.2.2.1 fB.2.2.2.1 (by rintro z; rw [z] at ca; revert ca; decide)
-        have hc1 : c1 = none ∨ c1 = some .uw ∨ c1 = some .nt ∨ c1 = some .b8 ∨ c1 = some .big := by
-          rcases ca with e | e | e | e <;> try rw [e] at r1
+        have hc1 : c1 = none ∨ c1 = some .uw ∨ c1 = some .nt ∨ c1 = some .b8 ∨ c1 = some .big ∨ c1 = some .w32 ∨ c1 = some .huge := by
+          rcases ca with e | e | e | ⟨e, e'⟩ <;> try rw [e] at r1
           · exact .inl (ShOpt.det' (o' := none) r1 rfl)
           · exact .inr (.inl (ShOpt.det' (o' := some .uw) r1 ShapeCode.uw))
           · exact .inr (.inr (.inl (ShOpt.det' (o' := some .nt) r1 ShapeCode.nt)))
           · have hl := UInt64.lt_iff_toNat_lt.mp e
-            have hs1 : (v216 cA cB - 1).toNat = (v216 cA cB).toNat - 1 := UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (by simp at hl ⊢; omega))
-            generalize v216 cA cB - 1 = m at r1 hs1
-            simp at hl
-            cases c1 with
-            | none => simp only [ShOpt] at r1; rw [r1] at hs1; simp at hs1; omega
-            | some s =>
-              have hb := ShapeCode.bound r1
-              have hm : m = 16384 ∨ m = 16385 := by
-                rcases (by omega : m.toNat = 16384 ∨ m.toNat = 16385) with h | h
-                · exact .inl (UInt64.toNat_inj.mp h)
-                · exact .inr (UInt64.toNat_inj.mp h)
-              rcases hm with rfl | rfl
-              · exact .inr (.inr (.inr (.inl (ShOpt.det' (o' := some .b8) r1 ShapeCode.b8))))
-              · exact .inr (.inr (.inr (.inr (ShOpt.det' (o' := some .big) r1 ShapeCode.big))))
+            have hl' := UInt64.lt_iff_toNat_lt.mp e'
+            simp only [show (16384 : UInt64).toNat = 16384 from rfl, show (16389 : UInt64).toNat = 16389 from rfl] at hl hl'
+            have lit : ∀ k : UInt64, (v216 cA cB).toNat = k.toNat → v216 cA cB = k := fun k h => UInt64.toNat_inj.mp h
+            rcases (by omega : (v216 cA cB).toNat = 16385 ∨ (v216 cA cB).toNat = 16386 ∨ (v216 cA cB).toNat = 16387 ∨ (v216 cA cB).toNat = 16388) with h | h | h | h
+            · rw [lit 16385 h] at r1; exact .inr (.inr (.inr (.inl (ShOpt.det' (o' := some .b8) r1 ShapeCode.b8))))
+            · rw [lit 16386 h] at r1; exact .inr (.inr (.inr (.inr (.inl (ShOpt.det' (o' := some .big) r1 ShapeCode.big)))))
+            · rw [lit 16387 h] at r1; exact .inr (.inr (.inr (.inr (.inr (.inl (ShOpt.det' (o' := some .w32) r1 ShapeCode.w32))))))
+            · rw [lit 16388 h] at r1; exact .inr (.inr (.inr (.inr (.inr (.inr (ShOpt.det' (o' := some .huge) r1 ShapeCode.huge))))))
         obtain ⟨w, j2, r2⟩ := v216_join fT.2.2.2.1 fE.2.2.2.1 ct
         rw [fT.2.2.2.2, fE.2.2.2.2, b01_or] at hs ⊢
         obtain ⟨st', em, R2⟩ := rep_v5g R1 hnf 4 4 c 0 w (vt.pend || ve.pend) _ r2 (by decide)

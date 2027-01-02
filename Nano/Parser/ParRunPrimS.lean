@@ -13,10 +13,10 @@ def PrimConcl (n md : Nat) (ks : List Frame) (st fin : St) (cx : Cx) : Prop :=
 
 /-- the call-like heads of a primary (box G / box B: `args` runs) -/
 def HCall (n : Nat) : Prop := ∀ md ks st fin cx, StarN n (.prim md :: ks, st) ([], fin) → CxRel st cx → CxNN st →
-  ((∃ x r, st.toks = .id x :: r ∧ findB st.binds x = none) ∨ (∃ t r, st.toks = .k t :: r ∧ 38 < t ∧ t < 48) ∨ (∃ t r, st.toks = .k t :: r ∧ 128 < t ∧ t < 132)) →
+  ((∃ x r, st.toks = .id x :: r ∧ findB st.binds x = none) ∨ (∃ t r, st.toks = .k t :: r ∧ 38 < t ∧ t < 48) ∨ (∃ t r, st.toks = .k t :: r ∧ 128 < t ∧ t < 135)) →
   PrimConcl n md ks st fin cx
 
-theorem numS_nnt (v : Nat) : ShNN (numS v) := fun s h => by unfold numS at h; split at h <;> cases h; rfl
+theorem numS_nnt (v : Nat) : ShNN (numS v) := fun s h => by unfold numS at h; (split at h <;> try split at h) <;> cases h <;> rfl
 
 theorem leaf_tc {v : RN} (h : v.kids = []) : v.toNd.tailCont = false := by
   obtain ⟨t, a, b, s, p, ks⟩ := v

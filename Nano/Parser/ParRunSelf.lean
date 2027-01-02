@@ -396,8 +396,9 @@ theorem hcall_self {n : Nat} (hE : ∀ n' < n, ExprSpec n') {md : Nat} {ks : Lis
     obtain ⟨rfl, hc5⟩ := mkCall_inv hs5
     obtain ⟨j', dd, hjj, hrow5, hm5⟩ : ∃ j' dd, (Callee.df st.defs.length) = .df j' ∧ (rows st3)[j']? = some dd ∧
         mkNode st3 8 j' (st.cur.params.length - 1 + 1) dd.res false (st.cur.params.length - 1 + 1) = some st5 := by
-      rcases hc5 with ⟨j', dd, hjj, h1, h2⟩ | ⟨p, hp, _⟩ | ⟨p, hp, _⟩ | ⟨p, hp, _⟩
+      rcases hc5 with ⟨j', dd, hjj, h1, h2⟩ | ⟨p, hp, _⟩ | ⟨p, hp, _⟩ | ⟨hp, _⟩ | ⟨p, hp, _⟩
       · exact ⟨j', dd, hjj, h1, h2⟩
+      · cases hp
       · cases hp
       · cases hp
       · cases hp
@@ -572,7 +573,10 @@ theorem hcall_all (n : Nat) (hE : ∀ n' < n, ExprSpec n') : HCall n := by
   | self ht hb hj harm => exact hcall_self hE h hc hnn ht hb hj harm
   | call ht hb hj hne => exact hcall_def hE h hc hnn ht hb hj hne
   | primTok ht h1 h2 => exact hcall_prim hE h hc hnn ht h1 h2
-  | mark ht h1 => exact hcall_mark hE h hc hnn ht h1
+  | @mark t r ht h1 =>
+    by_cases c : t = 134
+    · subst c; exact hcall_pte hE h hc hnn ht
+    · exact hcall_mark hE h hc hnn ht (by omega)
 
 /-- **the expression refinement** (Layer 2 → ParSpec), for every run length -/
 theorem expr_specs : ∀ n, BinSpec n ∧ LoopSpec n ∧ PrimSpec n ∧ ExprSpec n := all_specs hcall_all

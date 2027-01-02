@@ -48,8 +48,6 @@ theorem lenTy_all (f : Nat) :
   case A.prim =>
     intro cx tl t r nx pid ps rs as r1 nx1 hp _ _ _ as' e
     simp only [Nd.prim.injEq] at e; obtain ⟨rfl, _⟩ := e; exact congrArg _ (primSig_one hp)
-  case A.pte =>
-    intros; intro _ e; simp only [Nd.prim.injEq] at e; omega
   case A.blt =>
     intros; intro _ e; dsimp only [bltNd] at e; (repeat' split at e) <;> cases e
 

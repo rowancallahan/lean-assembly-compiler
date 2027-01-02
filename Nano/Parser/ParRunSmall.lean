@@ -182,7 +182,7 @@ theorem small_bin {op : Nat} {fs k : List Frame} {st st' : St} (hi : Small (.mkB
   obtain ⟨rfl, y, x, r, e, ⟨-, rfl⟩ | ⟨-, w, hw, -, rfl⟩ | ⟨-, -, rfl⟩⟩ := mkBin_inv h <;>
     refine ⟨h1, h2, h3, h4, h5, fun u hu => ?_, h7, h8, h9⟩ <;>
     (rcases List.mem_cons.mp hu with rfl | hu
-     · first | (show 1 < 2 ^ 20; decide) | (rename_i hw _; unfold byteRN; simp only; rcases hw with rfl | rfl <;> split <;> (show 1 < 2 ^ 20; decide)) | (unfold natRN; split <;> (show 1 < 2 ^ 20; decide))
+     · first | (show 1 < 2 ^ 20; decide) | (unfold byteRN; simp only; rcases hw with rfl | rfl <;> split <;> (show 1 < 2 ^ 20; decide)) | (unfold natRN; split <;> (show 1 < 2 ^ 20; decide))
      · exact h6 u (by rw [e]; simp [hu]))
 
 /-- the frames in four groups: `small_step` is proved per group (`small_step_0` … `small_step_3`), so that Lean elaborates

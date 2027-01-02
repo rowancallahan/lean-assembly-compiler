@@ -22,7 +22,7 @@ theorem ifElse_inv {st k st'} (h : stepF .ifElse st = some (k, st')) :
   inv_auto
 
 theorem mkIte_inv {c st k st'} (h : stepF (.mkIte c) st = some (k, st')) :
-    ∃ e t b a rest w, st.vals = e :: t :: b :: a :: rest ∧ (∃ c1, joinS a.sh b.sh = some c1 ∧ (c1 = none ∨ c1 = some .uw ∨ c1 = some .nt ∨ c1 = some .b8 ∨ c1 = some .big)) ∧ joinS t.sh e.sh = some w ∧ k = [] ∧
+    ∃ e t b a rest w, st.vals = e :: t :: b :: a :: rest ∧ (∃ c1, joinS a.sh b.sh = some c1 ∧ (c1 = none ∨ c1 = some .uw ∨ c1 = some .nt ∨ c1 = some .b8 ∨ c1 = some .big ∨ c1 = some .w32 ∨ c1 = some .huge)) ∧ joinS t.sh e.sh = some w ∧ k = [] ∧
       st' = { st with vals := RN.mk 4 c 0 w (t.pend || e.pend) [a, b, t, e] :: rest,
                       arena := st.arena ++ [RN.mk 4 c 0 w (t.pend || e.pend) [a, b, t, e]] } := by
   simp only [stepF] at h
@@ -125,7 +125,7 @@ inductive PrimCase (md : Nat) (st : St) : List Frame → St → Prop
       PrimCase md st [.args (.df j) (arity st (.df j)), .mkCallN (.df j) st.vals.length] { st with toks := r }
   | primTok {t r} : st.toks = .k t :: r → 38 < t → t < 48 →
       PrimCase md st [.args (.pr (t - 38)) (primAr (t - 38)), .mkCallN (.pr (t - 38)) st.vals.length] { st with toks := r }
-  | mark {t r} : st.toks = .k t :: r → 128 < t ∧ t < 132 →
+  | mark {t r} : st.toks = .k t :: r → 128 < t ∧ t < 135 →
       PrimCase md st [.args (.pr (t - 119)) (primAr (t - 119)), .mkCallN (.pr (t - 119)) st.vals.length] { st with toks := r }
 
 theorem prim_inv {md st k st'} (h : stepF (.prim md) st = some (k, st')) : PrimCase md st k st' := by

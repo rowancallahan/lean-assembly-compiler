@@ -45,6 +45,9 @@ theorem ShapeCode.pair_inv {h : Buf} {w : UInt64} {s : Sh} (r : ShapeCode h w s)
   | nt => exact absurd hw' (by decide)
   | b8 => exact absurd hw2 (by decide)
   | big => exact absurd hw2 (by decide)
+  | w32 => exact absurd hw2 (by decide)
+  | huge => exact absurd hw2 (by decide)
+  | any => exact absurd hw2 (by decide)
   | pr _ _ e0 e1 _ sa sb => exact ⟨_, _, rfl, by rw [e0]; exact sa, by rw [e1]; exact sb⟩
 
 /-! ## task 53: `letPairSemi y tl` (v117) -/

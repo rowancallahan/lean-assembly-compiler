@@ -190,6 +190,7 @@ theorem tyLet_fits {t : Ty} {s : Sh} (h : tyLet t = some s) : t.fits s.kinds := 
   split at h
   · cases h; rfl
   · cases h; rfl
+  · cases h; rfl
   · exact tyShape_fits h
 
 theorem isNum_fits {t : Ty} (h : isNum t = true) : t.fits [.w] := by
@@ -213,7 +214,7 @@ theorem join_fits {a b t : Ty} {ks : List Kd} (h : a.join b = some t) (hk : t.fi
   · cases h
   · cases h; exact ⟨trivial, hk⟩
   · cases h; exact ⟨hk, trivial⟩
-  iterate 12 (· cases h; simp [Ty.fits] at hk ⊢; simp [hk, Sh.kinds])
+  iterate 24 (· cases h; simp [Ty.fits] at hk ⊢; simp [hk, Sh.kinds])
   · split at h
     · cases h; subst_vars; exact ⟨hk, hk⟩
     · cases h
@@ -427,7 +428,7 @@ theorem p_all : ∀ (f : Nat), (PE f) ∧ (PB f) ∧ (PL f) ∧ (PA f) ∧ (PC f
     | zero => exact ⟨tyMatch_fits _ _ hm, fun ks hk => t1 Γ hΓ (by omega) none ks (.inl rfl) hk⟩
     | succ i => exact t2 Γ (hΓ.mono m1) hl i (by simpa using h1) (by simpa using h2)
   case T.num =>
-    intro cx tl k r nx; exact ⟨Nat.le_refl _, fun Γ hΓ hl S ks hS hk => by unfold numTy at hk; split at hk <;> cases hk <;> exact .const⟩
+    intro cx tl k r nx; exact ⟨Nat.le_refl _, fun Γ hΓ hl S ks hS hk => by unfold numTy at hk; (split at hk <;> try split at hk) <;> cases hk <;> exact .const⟩
   case T.lnil =>
     intro cx tl r nx; exact ⟨Nat.le_refl _, fun Γ hΓ hl S ks hS hk => by cases hk; exact .prim .nil rfl (fun _ => rfl)⟩
   case T.bnew =>

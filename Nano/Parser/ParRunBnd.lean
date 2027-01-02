@@ -323,6 +323,11 @@ theorem stepF_p9 {f : Frame} {r k : List Frame} {st st' : St} (hw : WF (f :: r) 
           refine bltNode_ind h2 (fun s t a b sh k s' ht hn => p9_mkNode hn fun e ha => ?_) hi
           omega
         split at h
+        · split at h
+          · cases h
+          obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3
+          exact p9_mkNode h2 (fun _ ha => by simp at ha) hi
+        split at h
         · obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3
           exact markNode_ind h2 (fun s t a b sh k s' ht hn => p9_mkNode hn fun e ha => by omega) hi
         · obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3

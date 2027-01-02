@@ -285,7 +285,15 @@ theorem call_tail {c : Callee} {d n : Nat} {ks : List Frame} {st fin : St} {as b
   · obtain ⟨_, rfl⟩ := mkNode_inv hm
     simp only [ht, hdr] at h3
     have nb : ¬ isBlt 15 kids := fun e => by have := e.1; omega
-    sorry
+    have gl : (kids.getLast?.any fun v => v.sh == some .b8) = false := by
+      cases hk : kids.reverse with
+      | nil => rw [List.reverse_eq_nil_iff.1 hk]; rfl
+      | cons x xs =>
+        have e : kids.getLast? = some x := by rw [← List.head?_reverse, hk]; rfl
+        rw [e]; have h8' := h8; simp only [hk, List.cons_append, List.head?_cons] at h8'; exact h8'
+    have cn : callNode st (.pr 15) as.length kids = some (RN.mk 9 4 0 (some .ls) false kids) := by
+      unfold callNode; simp only [nb, gl, ite_true, ite_false, Bool.false_eq_true]
+    exact ⟨RN.mk 9 4 0 (some .ls) false kids, n2, cn, by omega, by simpa only [callAr, nb, cn, ite_true, ite_false, Option.toList, List.nil_append] using h3⟩
   · obtain ⟨_, rfl⟩ := bltNode_inv hm
     simp only [ht, hdr] at h3 hb
     exact ⟨bltRN p kids, n2, by simp [callNode, hb], by omega, by simpa [callAr, hb] using h3⟩

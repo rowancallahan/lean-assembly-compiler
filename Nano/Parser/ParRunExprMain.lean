@@ -73,6 +73,8 @@ theorem binTy_SP {dl op : Nat} {a b e : Nd} {ta tb t : Ty} (h : binTy op a ta b 
   split at h
   · cases h; unfold byteOp; simp only; split <;> simpa [Nd.SP] using ha
   split at h
+  · cases h; unfold byteOp; simp only; split <;> simpa [Nd.SP] using ha
+  split at h
   · obtain ⟨c, hc, h9⟩ := Option.map_eq_some_iff.1 h; cases h9
     rcases natNd_cases hc with ⟨-, rfl⟩ | ⟨-, rfl⟩ <;> simp [Nd.SP, ha]
   · cases h
@@ -228,7 +230,7 @@ theorem ShT.of {p : Bool} {sh x : Option Sh} (h : sh = x ∨ (p = true ∧ numJ 
 /-- the join of the shapes is that of the types -/
 theorem ShT.join {p q : Bool} {a b w : Option Sh} {ta tb : Ty} (ha : ShT p a ta) (hb : ShT q b tb) (h : joinS a b = some w) :
     ∃ t, ta.join tb = some t ∧ ShT (p || q) w t := by
-  have up : ∀ {p : Bool} {a b x : Option Sh}, b = w ∨ numJ b w = true → (b = x ∨ (p = true ∧ numJ x b = true)) → w = x ∨ numJ x w = true := fun h h' => by
+  have up : ∀ {p : Bool} {b x : Option Sh}, b = w ∨ numJ b w = true → (b = x ∨ (p = true ∧ numJ x b = true)) → w = x ∨ numJ x w = true := fun h h' => by
     rcases h with rfl | h <;> rcases h' with rfl | ⟨-, h'⟩
     · exact .inl rfl
     · exact .inr h'
@@ -263,25 +265,15 @@ theorem join_rel {a b t e : RN} {tt te : Ty} (htt : TyRel t tt) (hte : TyRel e t
 
 /-- the operands of a comparison: two numbers of one type -/
 theorem cmp_rel {a b : RN} {ta tb : Ty} (hta : TyRel a ta) (htb : TyRel b tb) (hna : ta ≠ .bot) (hnb : tb ≠ .bot) (hpa : a.pend = false) (hpb : b.pend = false)
-    {c1 : Option Sh} (hj : joinS a.sh b.sh = some c1) (h1 : c1 = none ∨ c1 = some .uw ∨ c1 = some .nt ∨ c1 = some .b8 ∨ c1 = some .big) :
+    {c1 : Option Sh} (hj : joinS a.sh b.sh = some c1) (h1 : c1 = none ∨ c1 = some .uw ∨ c1 = some .nt ∨ c1 = some .b8 ∨ c1 = some .big ∨ c1 = some .w32 ∨ c1 = some .huge) :
     isNum ta = true ∧ (isNum tb && (ta.join tb).isSome) = true := by
-  have ea := hta.shE hna hpa
-  have eb := htb.shE hnb hpb
-  rw [ea, eb] at hj
-  clear ea eb hta htb hpa hpb
-  have key : ∀ {t : Ty} {s : Sh}, tyS t = some s → (s ≠ .uw ∧ s ≠ .nt ∧ s ≠ .b8 ∧ s ≠ .big) → (joinS (tyS ta) (tyS tb) = some (some s)) → False := by
-    intro t s _ hs h; rw [hj] at h; cases h; simp [hs] at h1
-  have num : ∀ {t : Ty}, t ≠ .bot → (∀ s, tyS t = some s → ¬(s ≠ .uw ∧ s ≠ .nt ∧ s ≠ .b8 ∧ s ≠ .big)) → t = .lit ∨ t = .s .uw ∨ t = .s .nt ∨ t = .s .b8 ∨ t = .s .big := by
-    intro t hb h
-    cases t with
-    | bot => exact absurd rfl hb
-    | lit => simp
-    | inp => exact absurd (by simp) (h _ rfl)
-    | s s => rcases Sh.num_or s with rfl | rfl | rfl | rfl | h' <;> simp; exact (h s rfl h').elim
-  have na := num hna (fun s e hs => by rw [e] at hj; have := joinS_other hs (.inl hj); rw [this.2] at h1; simp [hs] at h1)
-  have nb := num hnb (fun s e hs => by rw [e] at hj; have := joinS_other hs (.inr hj); rw [this.2] at h1; simp [hs] at h1)
-  clear key num
-  rcases na with rfl | rfl | rfl | rfl | rfl <;> rcases nb with rfl | rfl | rfl | rfl | rfl <;> first | exact ⟨rfl, rfl⟩ | (simp [tyS, joinS, numJ] at hj; done)
+  rw [hta.shE hna hpa, htb.shE hnb hpb] at hj
+  obtain ⟨n1, n2⟩ := joinS_num hj h1
+  have back : ∀ {t : Ty}, t ≠ .bot → isNum (tyO (tyS t)) = true → t = tyO (tyS t) := fun {t} h n => by
+    cases t <;> first | rfl | exact absurd rfl h | exact absurd n (by decide)
+  have ea := back hna n1; have eb := back hnb n2
+  have j : (ta.join tb).isSome = true := by rw [ea, eb, tyO_join, hj]; rfl
+  exact ⟨by rw [ea]; exact n1, by rw [j, Bool.and_true, eb]; exact n2⟩
 
 theorem ShNN.join {a b w : Option Sh} (ha : ShNN a) (hb : ShNN b) (h : joinS a b = some w) : ShNN w := by
   rcases joinS_some h with ⟨_, rfl⟩ | ⟨_, rfl⟩ | ⟨_, rfl⟩ <;> assumption

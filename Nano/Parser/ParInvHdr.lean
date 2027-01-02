@@ -256,6 +256,9 @@ theorem ShapeCode.ls_iff {h : Buf} {c : UInt64} {s : Sh} (r : ShapeCode h c s) :
   | nt => decide
   | b8 => decide
   | big => decide
+  | w32 => decide
+  | huge => decide
+  | any => decide
   | pr h5 _ _ _ _ _ _ => constructor
                          · intro e; subst e; simp at h5
                          · intro e; cases e

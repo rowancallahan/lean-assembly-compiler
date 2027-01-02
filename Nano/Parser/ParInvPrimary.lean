@@ -11,7 +11,7 @@ theorem v104b_cell (g : Buf) (a b : UInt64) :
       (if bget g (d11 + bget g 3) == 32 then v1 (v1 (bset g 3 (bget g 3 + 1)) 6 0 b) 1 0 2
       else if bget g (d11 + bget g 3) == 2 then v1 (bset g 3 (bget g 3 + 1)) 41 0 b
       else if bget g (d11 + bget g 3) == 5 then
-        v5 (bset (v87 g (bget g 3)) 3 (bget (v87 g (bget g 3)) 3 + 9)) 1 (bget (v87 g (bget g 3)) 31) 0 (if bget (v87 g (bget g 3)) 31 < 256 then 0 else 16385) 0 0
+        v5 (bset (v87 g (bget g 3)) 3 (bget (v87 g (bget g 3)) 3 + 9)) 1 (bget (v87 g (bget g 3)) 31) 0 (if bget (v87 g (bget g 3)) 31 < 256 then 0 else if bget (v87 g (bget g 3)) 31 < 4294967296 then 16385 else 16387) 0 0
       else if bget g (d11 + bget g 3) == 6 then v1 (v1 (bset g 3 (bget g 3 + 1)) 40 0 0) 1 0 b
       else if bget g (d11 + bget g 3) == 14 then v104b g a b
       else if bget g (d11 + bget g 3) == 30 then
@@ -111,14 +111,14 @@ theorem prim_nonid {g ts : Buf} {st : St} {fs : List Frame} {a : UInt64} {md : N
     simp only [v93, v0, hT] at hs ⊢
     have g31 : ∀ z : UInt64, bget (bset g 31 z) 31 = z := fun z => bget_bset_eq _ _ _ _ rfl (by simp; omega)
     simp only [g31] at hs ⊢
-    generalize hz : (if 38 < T then if T < 48 then T - 38 else if 128 < T then if T < 132 then T - 119 else 0 else 0 else 0 : UInt64) = z at hs ⊢
+    generalize hz : (if 38 < T then if T < 48 then T - 38 else if 128 < T then if T < 135 then T - 119 else 0 else 0 else 0 : UInt64) = z at hs ⊢
     -- a primitive's word or a conversion's
-    have hoff : z = 0 ∨ ∃ off : UInt64, z = T - off ∧ off.toNat < T.toNat ∧ 38 ≤ off.toNat ∧ T.toNat < 132 ∧
+    have hoff : z = 0 ∨ ∃ off : UInt64, z = T - off ∧ off.toNat < T.toNat ∧ 38 ≤ off.toNat ∧ T.toNat < 135 ∧
         ∀ rest, st.toks = .k T.toNat :: rest → stepF (.prim md) st =
           some ([.args (.pr (T.toNat - off.toNat)) (primAr (T.toNat - off.toNat)), .mkCallN (.pr (T.toNat - off.toNat)) st.vals.length], { st with toks := rest }) := by
       have stp : ∀ rest, st.toks = .k T.toNat :: rest → 38 < T.toNat → stepF (.prim md) st =
           (if T.toNat ≠ 30 ∧ 38 < T.toNat ∧ T.toNat < 48 then some ([.args (.pr (T.toNat - 38)) (primAr (T.toNat - 38)), .mkCallN (.pr (T.toNat - 38)) st.vals.length], { st with toks := rest })
-           else if 128 < T.toNat ∧ T.toNat < 132 then some ([.args (.pr (T.toNat - 119)) (primAr (T.toNat - 119)), .mkCallN (.pr (T.toNat - 119)) st.vals.length], { st with toks := rest })
+           else if 128 < T.toNat ∧ T.toNat < 135 then some ([.args (.pr (T.toNat - 119)) (primAr (T.toNat - 119)), .mkCallN (.pr (T.toNat - 119)) st.vals.length], { st with toks := rest })
            else none) := by
         intro rest et t1'
         have nm : ¬ (md = 2 ∧ (some (Tok.k T.toNat) = some (.k 32) ∨ some (Tok.k T.toNat) = some (.k 2))) := by
@@ -142,9 +142,9 @@ theorem prim_nonid {g ts : Buf} {st : St} {fs : List Frame} {a : UInt64} {md : N
           refine .inr ⟨38, by rw [← hz]; simp only [t1, t2, ite_true], t1', by decide, by omega, fun rest et => ?_⟩
           rw [stp rest et t1', ite_eq_left ⟨by omega, t1', t2'⟩]; rfl
         · by_cases t3 : 128 < T
-          · by_cases t4 : T < 132
+          · by_cases t4 : T < 135
             · have t3' := UInt64.lt_iff_toNat_lt.mp t3; have t4' := UInt64.lt_iff_toNat_lt.mp t4
-              simp only [show (128 : UInt64).toNat = 128 from rfl, show (132 : UInt64).toNat = 132 from rfl] at t3' t4'
+              simp only [show (128 : UInt64).toNat = 128 from rfl, show (135 : UInt64).toNat = 135 from rfl] at t3' t4'
               refine .inr ⟨119, by rw [← hz]; simp only [t1, t2, t3, t4, ite_true, ite_false], by simp; omega, by decide, by omega, fun rest et => ?_⟩
               rw [stp rest et t1', ite_eq_right (by omega), ite_eq_left ⟨t3', t4'⟩]; rfl
             · exact .inl (by rw [← hz]; simp only [t1, t2, t3, t4, ite_true, ite_false])

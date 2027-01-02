@@ -240,21 +240,28 @@ theorem RNRep.fields {h : Buf} {u : UInt64} {n : RN} {ids : List UInt64} (r : RN
 /-! ## `&&& k` around the last node, an operator on two bytes -/
 theorem v5_ne {h : Buf} {c a b w t n : UInt64} (hs : bget (v5 h c a b w t n) 0 ≠ 0) : bget h 0 ≠ 0 := fun h0 => hs (v5_stat h c a b w t n h0)
 
-theorem v221_ne {h : Buf} {k : UInt64} (hs : bget (v221 h k) 0 ≠ 0) : bget h 0 ≠ 0 := v5_ne (v5_ne hs)
+theorem v221_ne {h : Buf} {k c : UInt64} (hs : bget (v221 h k c) 0 ≠ 0) : bget h 0 ≠ 0 := v5_ne (v5_ne hs)
+
+/-- the code of a byte or a `UInt32` -/
+inductive WC : UInt64 → Sh → Prop
+  | b8 : WC 16384 .b8
+  | w32 : WC 16386 .w32
+  | uw : WC 1 .uw
+theorem WC.shape {h : Buf} {c : UInt64} {w : Sh} (x : WC c w) : ShapeCode h c w := by cases x; exact .b8; exact .w32; exact .uw
 
 /-- `v221` is `andNode` -/
-theorem rep_v221 {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) (hnf : fs.all (fun f => !f.isFlat)) {k : Nat} (hk : k < 2 ^ 64)
-    (hs : bget (v221 h k.toUInt64) 0 ≠ 0) : ∃ st', andNode st k = some st' ∧ Rep (v221 h k.toUInt64) ts st' fs := by
+theorem rep_v221 {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) (hnf : fs.all (fun f => !f.isFlat)) {k : Nat} (hk : k < 2 ^ 64) {c : UInt64} {w : Sh} (x : WC c w)
+    (hs : bget (v221 h k.toUInt64 c) 0 ≠ 0) : ∃ st', andNode st k w = some st' ∧ Rep (v221 h k.toUInt64 c) ts st' fs := by
   unfold v221 at hs ⊢
   obtain ⟨s1, e1, r1⟩ := rep_v5 r hnf 0 1 k 0 none false 0 rfl (by decide) hk (by decide) (by decide) (by simpa [b01] using v5_ne hs)
   have e : s1 = leaf st 1 k 0 none := by simp [mkNode] at e1; rw [← e1]; simp [leaf]
   subst e
-  obtain ⟨s2, e2, r2⟩ := rep_v5 r1 hnf 2 3 4 0 (some .b8) false 16384 .b8 (by decide) (by decide) (by decide) (by decide) (by simpa [b01] using hs)
+  obtain ⟨s2, e2, r2⟩ := rep_v5 r1 hnf 2 3 4 0 (some w) false c x.shape (by decide) (by decide) (by decide) (by decide) (by simpa [b01] using hs)
   exact ⟨s2, e2, by simpa [b01] using r2⟩
 
 /-- `v222` is `byteNode` -/
-theorem rep_v222 {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) (hnf : fs.all (fun f => !f.isFlat)) {op : Nat} (hop : op < 2 ^ 64)
-    (hs : bget (v222 h op.toUInt64) 0 ≠ 0) : ∃ st', byteNode st op = some st' ∧ Rep (v222 h op.toUInt64) ts st' fs := by
+theorem rep_v222 {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) (hnf : fs.all (fun f => !f.isFlat)) {op : Nat} (hop : op < 2 ^ 64) {c : UInt64} {w : Sh} (x : WC c w) (hx : w ≠ .uw)
+    (hs : bget (v222 h op.toUInt64 c) 0 ≠ 0) : ∃ st', byteNode st op w = some st' ∧ Rep (v222 h op.toUInt64 c) ts st' fs := by
   have t : op.toUInt64.toNat = op := by simp; omega
   have c1 : (op.toUInt64 - 6 < 2) = (op = 6 ∨ op = 7) := by
     rw [UInt64.lt_iff_toNat_lt, UInt64.toNat_sub, t]; simp; omega
@@ -267,28 +274,32 @@ theorem rep_v222 {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) (
     by_cases x : op = 1 ∨ op = 2 ∨ op = 3
     · rw [ite_eq_left x]; simp; omega
     · rw [ite_eq_right x]; by_cases y : op = 6 <;> simp [y]; omega
-  have ev : v222 h op.toUInt64 = (if op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 6 then v221 (v5 (if op = 6 ∨ op = 7 then v221 h 7 else h) 3 op.toUInt64 0 16384 0 2) 255
-      else v5 (if op = 6 ∨ op = 7 then v221 h 7 else h) 3 op.toUInt64 0 16384 0 2) := by
-    unfold v222; simp only [c1]; exact ite_congr c2 (fun _ => rfl) (fun _ => rfl)
+  have c3 : (if c == 16384 then 7 else 31) = (shM w).toUInt64 := by cases x <;> first | rfl | exact absurd rfl hx
+  have c4 : (if c == 16384 then 255 else 4294967295) = (cutM w).toUInt64 := by cases x <;> first | rfl | exact absurd rfl hx
+  have l1 : shM w < 2 ^ 64 := by unfold shM; split <;> decide
+  have l2 : cutM w < 2 ^ 64 := by unfold cutM; split <;> decide
+  have ev : v222 h op.toUInt64 c = (if op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 6 then v221 (v5 (if op = 6 ∨ op = 7 then v221 h (shM w).toUInt64 c else h) 3 op.toUInt64 0 c 0 2) (cutM w).toUInt64 c
+      else v5 (if op = 6 ∨ op = 7 then v221 h (shM w).toUInt64 c else h) 3 op.toUInt64 0 c 0 2) := by
+    unfold v222; simp only [c1, c3, c4]; exact ite_congr c2 (fun _ => rfl) (fun _ => rfl)
   rw [ev] at hs ⊢
   unfold byteNode
-  have s2 : bget (v5 (if op = 6 ∨ op = 7 then v221 h 7 else h) 3 op.toUInt64 0 16384 0 2) 0 ≠ 0 := by
+  have s2 : bget (v5 (if op = 6 ∨ op = 7 then v221 h (shM w).toUInt64 c else h) 3 op.toUInt64 0 c 0 2) 0 ≠ 0 := by
     split at hs
     · exact v221_ne hs
     · exact hs
   have s1 := v5_ne s2
-  obtain ⟨st1, e1, r1⟩ : ∃ st1, (if op = 6 ∨ op = 7 then andNode st 7 else some st) = some st1 ∧ Rep (if op = 6 ∨ op = 7 then v221 h 7 else h) ts st1 fs := by
-    by_cases c : op = 6 ∨ op = 7
-    · simp only [c, ite_true] at s1 ⊢; exact rep_v221 r hnf (k := 7) (by decide) s1
-    · simp only [c, ite_false]; exact ⟨st, rfl, r⟩
+  obtain ⟨st1, e1, r1⟩ : ∃ st1, (if op = 6 ∨ op = 7 then andNode st (shM w) w else some st) = some st1 ∧ Rep (if op = 6 ∨ op = 7 then v221 h (shM w).toUInt64 c else h) ts st1 fs := by
+    by_cases y : op = 6 ∨ op = 7
+    · simp only [y, ite_true] at s1 ⊢; exact rep_v221 r hnf l1 x s1
+    · simp only [y, ite_false]; exact ⟨st, rfl, r⟩
   rw [e1]
-  generalize (if op = 6 ∨ op = 7 then v221 h 7 else h) = g at hs s2 r1 ⊢
-  obtain ⟨st2, e2, r2⟩ := rep_v5 r1 hnf 2 3 op 0 (some .b8) false 16384 .b8 (by decide) hop (by decide) (by decide) (by simpa [b01] using s2)
+  generalize (if op = 6 ∨ op = 7 then v221 h (shM w).toUInt64 c else h) = g at hs s2 r1 ⊢
+  obtain ⟨st2, e2, r2⟩ := rep_v5 r1 hnf 2 3 op 0 (some w) false c x.shape (by decide) hop (by decide) (by decide) (by simpa [b01] using s2)
   simp only [Option.bind_some, e2]
-  replace r2 : Rep (v5 g 3 op.toUInt64 0 16384 0 2) ts st2 fs := by simpa [b01] using r2
-  by_cases c : op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 6
-  · simp only [c, ite_true] at hs ⊢; exact rep_v221 r2 hnf (k := 255) (by decide) hs
-  · simp only [c, ite_false]; exact ⟨st2, rfl, r2⟩
+  replace r2 : Rep (v5 g 3 op.toUInt64 0 c 0 2) ts st2 fs := by simpa [b01] using r2
+  by_cases y : op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 6
+  · simp only [y, ite_true] at hs ⊢; exact rep_v221 r2 hnf l2 x hs
+  · simp only [y, ite_false]; exact ⟨st2, rfl, r2⟩
 
 /-- `v400` is `natNode` -/
 theorem rep_v400 {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) (hnf : fs.all (fun f => !f.isFlat)) (h0 : bget h 0 ≠ 0) {op : Nat} (hop : op < 2 ^ 64)
@@ -314,32 +325,23 @@ theorem rep_v400 {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) (
   obtain ⟨s2, e2, r2⟩ := rep_v5 r1 hnf 1 6 1 0 (some .nt) false 4 .nt (by decide) (by decide) (by decide) (by decide) (by simpa [b01] using hs)
   exact ⟨s2, e2, by simpa [b01] using r2⟩
 
-theorem numJ_us {a b : Option Sh} (e : numJ a b = true) : isUS a = true := by
-  unfold numJ at e
-  split at e
-  · rename_i e'; rw [e']; rfl
-  · split at e
-    · rename_i e'; rw [e']; rfl
-    · cases e
-
-theorem joinS_us {a b o : Option Sh} (h : joinS a b = some o) (ho : isUS o = true) : isUS a = true ∧ isUS b = true := by
-  unfold joinS at h
-  split at h
-  · rename_i e; cases h; exact ⟨ho, e ▸ ho⟩
-  split at h
-  · rename_i e; cases h; exact ⟨numJ_us e, ho⟩
-  split at h
-  · rename_i e; cases h; exact ⟨ho, numJ_us e⟩
-  · cases h
-
-theorem joinS_nt {a b : Option Sh} (h : joinS a b = some (some .nt)) : ¬(isUS a = true ∧ isUS b = true) := by
-  rintro ⟨h1, h2⟩
-  simp only [isUS, Bool.or_eq_true, decide_eq_true_eq] at h1 h2
-  rcases h1 with (rfl | rfl) | rfl <;> rcases h2 with (rfl | rfl) | rfl <;> simp [joinS, numJ] at h
-theorem joinS_b8 {a b : Option Sh} (h : joinS a b = some (some .b8)) : ¬(isUS a = true ∧ isUS b = true) := by
-  rintro ⟨h1, h2⟩
-  simp only [isUS, Bool.or_eq_true, decide_eq_true_eq] at h1 h2
-  rcases h1 with (rfl | rfl) | rfl <;> rcases h2 with (rfl | rfl) | rfl <;> simp [joinS, numJ] at h
+/-- two numbers with a plain common type are plain, and the other way round -/
+theorem joinS_us {a b o : Option Sh} (h : joinS a b = some o) : isUS o = true ↔ isUS a = true ∧ isUS b = true := by
+  have up : ∀ {x y : Option Sh}, numJ x y = true → isUS x = true := fun {x y} n => by
+    unfold numJ at n
+    split at n
+    · rename_i e; rw [e]; rfl
+    split at n
+    · rename_i e; rw [e]; rfl
+    split at n
+    · rename_i e; rw [e]; rfl
+    · cases n
+  rcases joinS_some h with ⟨rfl, rfl⟩ | ⟨n, rfl⟩ | ⟨n, rfl⟩
+  · simp
+  · simp [up n]
+  · simp [up n]
+theorem joinS_noUS {a b : Option Sh} {w : Sh} (h : joinS a b = some (some w)) (hw : isUS (some w) = false) : ¬(isUS a = true ∧ isUS b = true) := fun e => by
+  rw [(joinS_us h).2 e] at hw; cases hw
 
 /-! ## task 5: `mkBin op` (v103) -/
 theorem h_mkBin {h ts : Buf} {st : St} {op : Nat} {fs : List Frame} (r : Rep h ts st (.mkBin op :: fs))
@@ -391,15 +393,16 @@ theorem h_mkBin {h ts : Buf} {st : St} {op : Nat} {fs : List Frame} (r : Rep h t
     obtain ⟨st', em, R2⟩ := rep_v5 R1 hnf 2 3 op 0 (some .uw) false 1 .uw (by decide) hop (by decide) (by decide) (by simpa [b01] using k)
     obtain ⟨y, x, rest, ev2, o', hj, ho'⟩ := two (by unfold mkNode at em; split at em; assumption; cases em)
     rw [ShOpt.det' ho' ho] at hj
-    obtain ⟨u1, u2⟩ := joinS_us hj hu
+    obtain ⟨u1, u2⟩ := (joinS_us hj).1 hu
     exact ⟨[], st', by simp only [stepF, ev2, u1, u2, and_self, ite_true]; rw [em]; rfl, by simpa [b01] using R2⟩
   by_cases w2 : w = 2
   · rw [ite_eq_left w2] at hs ⊢; subst w2; exact us (o := some .uw) .uw rfl hs
   rw [ite_eq_right w2] at hs ⊢
-  by_cases w3 : w = 16385
-  · rw [ite_eq_left w3] at hs ⊢; subst w3
-    obtain ⟨st', em, R2⟩ := rep_v222 R1 hnf hop hs
-    obtain ⟨y, x, rest, ev2, o', hj, ho'⟩ := two (by
+  -- two bytes or two `UInt32`: `byteNode`
+  have wd : ∀ {c : UInt64} {z : Sh}, WC c z → z ≠ .uw → isUS (some z) = false → w - 1 = c → bget (v222 h1 op.toUInt64 c) 0 ≠ 0 →
+      ∃ k st', stepF (.mkBin op) st = some (k, st') ∧ Rep (v222 h1 op.toUInt64 c) ts st' (k ++ fs) := fun {c z} x hz hu hc k => by
+    obtain ⟨st', em, R2⟩ := rep_v222 R1 hnf hop x hz k
+    obtain ⟨y, x', rest, ev2, o', hj, ho'⟩ := two (by
       unfold byteNode at em
       obtain ⟨s1, e1, e2⟩ := Option.bind_eq_some_iff.mp em
       obtain ⟨s2, e3, e4⟩ := Option.bind_eq_some_iff.mp e2
@@ -409,9 +412,19 @@ theorem h_mkBin {h ts : Buf} {st : St} {op : Nat} {fs : List Frame} (r : Rep h t
         · rename_i c; cases e1; simp [leaf] at c l1 ⊢; omega
         · cases e1
       · cases e1; exact l1)
-    rw [ShOpt.det' ho' (o' := some .b8) .b8] at hj
-    exact ⟨[], st', by simp only [stepF, ev2]; rw [ite_eq_right (joinS_b8 hj), ite_eq_left hj, em]; rfl, R2⟩
+    rw [ShOpt.det' ho' (o' := some z) (by rw [hc]; exact x.shape)] at hj
+    refine ⟨[], st', ?_, R2⟩
+    simp only [stepF, ev2]; rw [ite_eq_right (joinS_noUS hj hu), hj]
+    cases x
+    · rw [ite_eq_left rfl, em]; rfl
+    · rw [ite_eq_right (by decide), ite_eq_left rfl, em]; rfl
+    · exact absurd rfl hz
+  by_cases w3 : w = 16385
+  · rw [ite_eq_left w3] at hs ⊢; exact wd .b8 (by decide) rfl (by rw [w3]; rfl) hs
   rw [ite_eq_right w3] at hs ⊢
+  by_cases w6 : w = 16387
+  · rw [ite_eq_left w6] at hs ⊢; exact wd .w32 (by decide) rfl (by rw [w6]; rfl) hs
+  rw [ite_eq_right w6] at hs ⊢
   by_cases w5 : w = 5
   · rw [ite_eq_left w5] at hs ⊢; subst w5
     obtain ⟨st', em, R2⟩ := rep_v400 R1 hnf (by
@@ -429,30 +442,15 @@ theorem h_mkBin {h ts : Buf} {st : St} {op : Nat} {fs : List Frame} (r : Rep h t
       · obtain ⟨s1, e1, e2⟩ := Option.bind_eq_some_iff.mp em
         unfold mkNode at e1; split at e1; assumption; cases e1)
     rw [ShOpt.det' ho' (o' := some .nt) .nt] at hj
-    exact ⟨[], st', by simp only [stepF, ev2]; rw [ite_eq_right (joinS_nt hj), ite_eq_right (by rw [hj]; simp), ite_eq_left hj, em]; rfl, R2⟩
+    exact ⟨[], st', by simp only [stepF, ev2]; rw [ite_eq_right (joinS_noUS hj rfl), hj, ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_left rfl, em]; rfl, R2⟩
   rw [ite_eq_right w5] at hs ⊢
-  by_cases w4 : (if w = 1 then 1 else if 16385 < w then 1 else k0) = 1
-  · rw [ite_eq_left w4] at hs ⊢
-    by_cases w1 : w = 1
-    · subst w1; exact us (o := none) rfl rfl hs
-    · rw [ite_eq_right w1] at w4
-      have hl : 16385 < w := by by_cases c : 16385 < w; exact c; rw [ite_eq_right c] at w4; exact absurd w4 (by decide)
-      obtain ⟨_, _, _, _, o, _, ho⟩ := two (by
-        obtain ⟨_, g2, _⟩ := v5_guards _ _ _ _ _ _ _ (by omega) hs
-        have g2' := UInt64.lt_iff_toNat_lt.mp g2
-        rw [U64.toNat_add _ _ (by simp; omega)] at g2'
-        simp only [show (2 : UInt64).toNat = 2 from rfl, show (1 : UInt64).toNat = 1 from rfl, h8] at g2'; omega)
-      have hlt := UInt64.lt_iff_toNat_lt.mp hl
-      have hs1 : (w - 1).toNat = w.toNat - 1 := UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (by simp at hlt ⊢; omega))
-      have hb : o = some .big := by
-        cases o with
-        | none => simp only [ShOpt] at ho; rw [ho] at hs1; simp at hs1 hlt; omega
-        | some s =>
-          have b := ShapeCode.bound ho
-          have e : w - 1 = 16385 := UInt64.toNat_inj.mp (by simp at hlt ⊢; omega)
-          rw [e] at ho; exact ShOpt.det' (h := h1) (c := 16385) ho (o' := some .big) .big
-      subst hb; exact us ho rfl hs
-  · rw [ite_eq_right w4] at hs; exact (no _ rfl hs).elim
+  by_cases w1 : w = 1
+  · rw [ite_eq_left (by rw [ite_eq_left w1])] at hs ⊢; subst w1; exact us (o := none) rfl rfl hs
+  by_cases w7 : w = 16386
+  · rw [ite_eq_left (by rw [ite_eq_right w1, ite_eq_left w7])] at hs ⊢; subst w7; exact us (o := some .big) .big rfl hs
+  by_cases w8 : w = 16388
+  · rw [ite_eq_left (by rw [ite_eq_right w1, ite_eq_right w7, ite_eq_left w8])] at hs ⊢; subst w8; exact us (o := some .huge) .huge rfl hs
+  · rw [ite_eq_right (by rw [ite_eq_right w1, ite_eq_right w7, ite_eq_right w8]; decide)] at hs; exact (no _ rfl hs).elim
 
 /-! ## the cursor -/
 /-- the token at the cursor, by its first cell -/

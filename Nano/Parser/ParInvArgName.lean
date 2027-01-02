@@ -7,7 +7,7 @@ open C BufL ParSpec ParRun
 theorem mkNode_leaf (st : St) (t a b : Nat) (s : Option Sh) : mkNode st t a b s false 0 = some (leaf st t a b s) := by
   simp [mkNode, leaf]
 
-theorem v0_ne (t : UInt64) (h : t ≠ 43) : (if 38 < t then if t < 48 then t - 38 else if 128 < t then if t < 132 then t - 119 else 0 else 0 else 0 : UInt64) ≠ 5 := by
+theorem v0_ne (t : UInt64) (h : t ≠ 43) : (if 38 < t then if t < 48 then t - 38 else if 128 < t then if t < 135 then t - 119 else 0 else 0 else 0 : UInt64) ≠ 5 := by
   split
   · split
     · rename_i h1 _
@@ -136,7 +136,7 @@ theorem h_argName {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st (.ar
     exact ⟨[], _, by simp [stepF, et], R4⟩
   · have hz := v0_ne _ c43
     have ev : step h = bset (bset g 31 (if 38 < bget g (d11 + bget g 3) then if bget g (d11 + bget g 3) < 48 then
-        bget g (d11 + bget g 3) - 38 else if 128 < bget g (d11 + bget g 3) then if bget g (d11 + bget g 3) < 132 then bget g (d11 + bget g 3) - 119 else 0 else 0 else 0)) 0 0 := by
+        bget g (d11 + bget g 3) - 38 else if 128 < bget g (d11 + bget g 3) then if bget g (d11 + bget g 3) < 135 then bget g (d11 + bget g 3) - 119 else 0 else 0 else 0)) 0 0 := by
       rw [E]; simp [v96, v126, v0, c30, c14, bb31 g hl31, hz]
     rw [ev] at hs; exact absurd (stat0 _ (by simp [length_bset]; omega)) hs
 

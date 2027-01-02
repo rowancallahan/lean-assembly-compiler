@@ -68,9 +68,9 @@ theorem v87_tok {h : Buf} {p : UInt64} {v : Nat} {rest : List Tok} (r : TokAt h 
 /-- a numeral at the cursor becomes a CONST leaf (v87, cursor + 9, `v5 … 1 v 0 0 0 0`) -/
 theorem rep_const {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) (hnf : fs.all (fun f => !f.isFlat))
     (hc : bget h (d11 + bget h 3) = 5)
-    (hs : bget (v5 (bset (v87 h (bget h 3)) 3 (bget (v87 h (bget h 3)) 3 + 9)) 1 (bget (v87 h (bget h 3)) 31) 0 (if bget (v87 h (bget h 3)) 31 < 256 then 0 else 16385) 0 0) 0 ≠ 0) :
+    (hs : bget (v5 (bset (v87 h (bget h 3)) 3 (bget (v87 h (bget h 3)) 3 + 9)) 1 (bget (v87 h (bget h 3)) 31) 0 (if bget (v87 h (bget h 3)) 31 < 256 then 0 else if bget (v87 h (bget h 3)) 31 < 4294967296 then 16385 else 16387) 0 0) 0 ≠ 0) :
     ∃ v rest, st.toks = .num v :: rest ∧
-      Rep (v5 (bset (v87 h (bget h 3)) 3 (bget (v87 h (bget h 3)) 3 + 9)) 1 (bget (v87 h (bget h 3)) 31) 0 (if bget (v87 h (bget h 3)) 31 < 256 then 0 else 16385) 0 0) ts
+      Rep (v5 (bset (v87 h (bget h 3)) 3 (bget (v87 h (bget h 3)) 3 + 9)) 1 (bget (v87 h (bget h 3)) 31) 0 (if bget (v87 h (bget h 3)) 31 < 256 then 0 else if bget (v87 h (bget h 3)) 31 < 4294967296 then 16385 else 16387) 0 0) ts
         (leaf { st with toks := rest } 1 v 0 (numS v)) fs := by
   rcases tok_cases r.toks r.tokens with ⟨_, h0⟩ | ⟨v, rest, et, _⟩ | ⟨_, _, _, h14⟩ | ⟨t, _, _, ht, _, t5, _, _⟩
   · rw [hc] at h0; exact absurd h0 (by decide)
@@ -87,11 +87,14 @@ theorem rep_const {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) 
       tokAt_frame ⟨bget_bset_other _ _ _ _ (by decide), fun i hi => bget_bset_other _ _ _ _ (by rw [show (31 : UInt64).toNat = 31 from rfl]; omega)⟩ hn7 tr
     have R2 := rep_set3 R1 tr'
     have lt : (v.toUInt64 < 256) = (v < 256) := by rw [UInt64.lt_iff_toNat_lt]; simp [Nat.mod_eq_of_lt vl]
-    simp only [lt] at hs ⊢
-    have hsh : ShOpt (bset (bset h 31 v.toUInt64) 3 (bget h 3 + 9)) (if v < 256 then 0 else 16385) (numS v) := by
+    have lt2 : (v.toUInt64 < 4294967296) = (v < 4294967296) := by rw [UInt64.lt_iff_toNat_lt]; simp [Nat.mod_eq_of_lt vl]
+    simp only [lt, lt2] at hs ⊢
+    have hsh : ShOpt (bset (bset h 31 v.toUInt64) 3 (bget h 3 + 9)) (if v < 256 then 0 else if v < 4294967296 then 16385 else 16387) (numS v) := by
       unfold numS; split
       · rfl
-      · exact ShapeCode.big
+      by_cases c : v < 4294967296
+      · rw [ite_eq_left c, ite_eq_left c]; exact ShapeCode.big
+      · rw [ite_eq_right c, ite_eq_right c]; exact ShapeCode.huge
     obtain ⟨st', em, R3⟩ := rep_v5g R2 hnf 0 1 v 0 (numS v) false _ hsh (by decide) (fun _ _ => ⟨vl, by decide⟩) (by decide)
       (by simpa [b01] using hs)
     rw [mkNode_leaf] at em

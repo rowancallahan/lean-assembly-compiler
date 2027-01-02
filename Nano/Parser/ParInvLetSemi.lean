@@ -44,15 +44,15 @@ theorem h_letSemi {h ts : Buf} {st : St} {x : List Nat} {tl : Bool} {fs : List F
       have := rt.fields.2.2.2.1; simp only [fld] at this; rw [o0]; simpa [evs] using this
     generalize ew : bget H2 (d5 + 8 * bget H2 (d3 + bget H2 8 - 1) + 3) = w at hs ft ⊢
     · simp only [beq_iff_eq] at hs ⊢
-      have ft : ShOpt H2 (if w = 0 ∨ w = 16385 then 4 else w) (some (ntS top.sh)) := ft.toNt
+      have ft : ShOpt H2 (if w = 0 ∨ w = 16385 ∨ w = 16387 then 4 else w) (some (ntS top.sh)) := ft.toNt
       have hcw : cw (some (ntS top.sh)) = cw top.sh := by
         cases top.sh with
         | none => rfl
         | some s => cases s <;> rfl
-      have e2 : (if w = 0 then (4 : UInt64) else if w = 16385 then 4 else w) = (if w = 0 ∨ w = 16385 then 4 else w) := by
-        by_cases a : w = 0 <;> by_cases b : w = 16385 <;> simp [a, b]
+      have e2 : (if w = 0 then (4 : UInt64) else if w = 16385 then 4 else if w = 16387 then 4 else w) = (if w = 0 ∨ w = 16385 ∨ w = 16387 then 4 else w) := by
+        by_cases a : w = 0 <;> by_cases b : w = 16385 <;> by_cases d : w = 16387 <;> simp [a, b, d]
       rw [e2] at hs ⊢
-      generalize (if w = 0 ∨ w = 16385 then 4 else w) = w at hs ft ⊢
+      generalize (if w = 0 ∨ w = 16385 ∨ w = 16387 then 4 else w) = w at hs ft ⊢
       have s11 : bget H2 11 = st.nx.toUInt64 := R2.nx
       have j4 : (bget H2 4).toNat = st.binds.length := R2.binds.1
       rw [s11] at hs ⊢

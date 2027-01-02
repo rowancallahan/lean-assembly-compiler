@@ -26,11 +26,36 @@ def arW (g : Buf) (a b : UInt64) : UInt64 :=
 /-- the heap after the two scratch writes -/
 def arG (g : Buf) (a b : UInt64) : Buf := bset (bset g 31 (arAr g a)) 31 (arW g a b)
 
+/-- the test of task 47: a value of type `j` can be given where `w` is asked for -/
+def fitU (j w : UInt64) : UInt64 := if w = 16388 then v225 j else if v216 j w = w + 1 then 1 else 0
+theorem fitU_fits {h : Buf} {j w : UInt64} {sa : Option Sh} {s : Sh} (ha : ShOpt h j sa) (hb : ShOpt h w (some s)) (e : fitU j w = 1) : fitS sa s = true := by
+  unfold fitU at e
+  by_cases c : w = 16388
+  · rw [ite_eq_left c] at e; subst c
+    have es : s = .any := ShapeCode.det hb .any
+    subst es
+    rcases sa with _ | sa
+    · rfl
+    · simp only [ShOpt] at ha
+      cases ha with
+      | pr h5 h6 =>
+        refine absurd e ?_
+        have h16 : (16383 : UInt64) < j ↔ 16383 < j.toNat := UInt64.lt_iff_toNat_lt
+        have j0 : j ≠ 0 := by rintro rfl; simp at h5
+        have j1 : j ≠ 1 := by rintro rfl; simp at h5
+        simp [v225, j0, j1, h16]; omega
+      | _ => first | rfl | exact absurd e (by decide)
+  · rw [ite_eq_right c] at e
+    have hs : s ≠ .any := fun z => c (by subst z; simp only [ShOpt] at hb; cases hb; rfl)
+    by_cases d : v216 j w = w + 1
+    · unfold fitS; rw [ite_eq_right hs]; exact decide_eq_true (v216_fits ha hb d)
+    · rw [ite_eq_right d] at e; exact absurd e (by decide)
+
 /-- task 47 as one expression -/
 theorem v122_eq (g : Buf) (a b : UInt64) (hb : b ≠ 0) (hl : 31 < g.length) :
     v122 g a b =
-      if v216 (bget g ((d5 + 8 * (bget g (d3 + (bget g 8) - b))) + 3)) (arW g a b) == arW g a b + 1 then v1 (arG g a b) 47 a (b - 1) else bset (arG g a b) 0 0 := by
-  unfold v122 v15 v14 arG arW arAr
+      if fitU (bget g ((d5 + 8 * (bget g (d3 + (bget g 8) - b))) + 3)) (arW g a b) = 1 then v1 (arG g a b) 47 a (b - 1) else bset (arG g a b) 0 0 := by
+  unfold v122 v15 v14 arG arW arAr fitU
   simp only [beq_iff_eq, hb, ite_false, bb31 g hl, bb31' g hl]
 
 theorem arG_get (g : Buf) (a b i : UInt64) (hi : i.toNat ≠ 31) : bget (arG g a b) i = bget g i := by
@@ -189,14 +214,13 @@ theorem h_argCheck {h ts : Buf} {st : St} {c : Callee} {k : Nat} {fs : List Fram
     obtain ⟨wS, hpc, hw⟩ := arW_code R1 hD ea eb hka hc
     have ev : step h = v122 g a b := by rw [E]; simp [v96]
     rw [ev, v122_eq g a b bne (by omega)] at hs ⊢
-    simp only [beq_iff_eq] at hs ⊢
-    by_cases c1 : v216 (bget g (d5 + 8 * bget g (d3 + bget g 8 - b) + 3)) (arW g a b) = arW g a b + 1
+    by_cases c1 : fitU (bget g (d5 + 8 * bget g (d3 + bget g 8 - b) + 3)) (arW g a b) = 1
     · rw [ite_eq_left c1] at hs ⊢
       have R2 : Rep (arG g a b) ts st fs := rep_scratch R1 (fun i _ h31 => arG_get g a b i h31) (arG_drop g a b)
       have R3 := rep_push (.argCheck c k) a (b - 1) R2 rfl ⟨ea, eb1⟩ hs
       refine ⟨[.argCheck c k], st, ?_, R3⟩
       simp only [stepF, hv, hpc, RN.sh]
-      exact ite_eq_left (v216_fits (sb := some wS) fsh hw c1)
+      exact ite_eq_left (fitU_fits fsh hw c1)
     · rw [ite_eq_right c1] at hs
       exact absurd (stat0 _ (by rw [arG_len]; omega)) hs
 
@@ -248,56 +272,89 @@ theorem rep_v301 {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) (
       obtain ⟨a2, m2, r2⟩ := rep_v5 r1 hnf 1 6 1 0 (some .uw) false 1 ShapeCode.uw (by decide) (by decide) (by decide) (by decide) hs
       exact ⟨a2, by rw [m1]; simp only [Option.bind_some]; rw [m2]; rfl, r2⟩
 
-/-- `v223` is `markNode` -/
-theorem rep_v223 {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) (hnf : fs.all (fun f => !f.isFlat)) {p n : Nat}
-    (hp : p < 2 ^ 64) (hn : n ≤ 4096) (hvn : n ≤ st.vals.length) (hs : bget (v223 h p.toUInt64 n.toUInt64) 0 ≠ 0) :
-    ∃ st', markNode st p n = some st' ∧ Rep (v223 h p.toUInt64 n.toUInt64) ts st' fs := by
-  have e12 : (p.toUInt64 = 12) ↔ p = 12 := toU_lit hp (c := 12) (by decide)
+/-- `v224` is `markK` -/
+theorem v224_eq {h : Buf} {w : UInt64} {o : Option Sh} (r : ShOpt h w o) {p : Nat} (hp : p < 2 ^ 64) : v224 p.toUInt64 w = (markK p o).toUInt64 := by
+  have e10 : (p.toUInt64 = 10) ↔ p = 10 := toU_lit hp (c := 10) (by decide)
   have e11 : (p.toUInt64 = 11) ↔ p = 11 := toU_lit hp (c := 11) (by decide)
+  have e13 : (p.toUInt64 = 13) ↔ p = 13 := toU_lit hp (c := 13) (by decide)
+  have e14 : (p.toUInt64 = 14) ↔ p = 14 := toU_lit hp (c := 14) (by decide)
+  have no : w ≠ 1 → w ≠ 16384 → w ≠ 16386 → v224 p.toUInt64 w = 0 := fun a b c => by simp [v224, a, b, c]
+  rcases o with _ | o
+  · simp only [ShOpt] at r; subst r; exact no (by decide) (by decide) (by decide)
+  simp only [ShOpt] at r
+  cases r with
+  | uw => simp only [v224, beq_iff_eq, e10, e11, e13, markK, ite_true]; repeat' split
+          all_goals rfl
+  | b8 => simp only [v224, beq_iff_eq, e10, e11, markK]; repeat' split
+          all_goals first | rfl | (rename_i z _ _; exact absurd z (by decide)) | (rename_i z _ _ _; exact absurd z (by decide)) | contradiction
+  | w32 => simp only [v224, beq_iff_eq, e11, e14, markK]; rw [ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_left True.intro]; repeat' split
+           all_goals rfl
+  | pr h5 h6 => exact no (by rintro rfl; simp at h5) (by rintro rfl; simp at h6) (by rintro rfl; simp at h6)
+  | _ => exact no (by decide) (by decide) (by decide)
+
+/-- the shape of the last node, as the code reads it -/
+theorem top_shape {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) {x : RN} {rest : List RN} (e : st.vals = x :: rest) :
+    ShOpt h (bget h (d5 + 8 * bget h (d3 + bget h 8 - 1) + 3)) x.sh := by
+  have rA := r.arena
+  have l : 0 < st.vals.length := by rw [e]; simp
+  have o0 := opCell rA.nVals rA.valsLe 0 (by omega)
+  simp only [show ((0 : Nat) + 1).toUInt64 = 1 from rfl] at o0
+  obtain ⟨_, rx⟩ := val_rep rA 0 l
+  have fx : ShOpt h (bget h (d5 + 8 * opAt h (st.vals.length - 1 - 0) + 3)) (st.vals[0]'l).sh := rx.fields.2.2.2.1
+  rw [← o0] at fx
+  simpa only [e, List.getElem_cons_zero] using fx
+
+/-- `v223` is `markNode` (15: `put` of a list element) -/
+theorem rep_v223 {h ts : Buf} {st : St} {fs : List Frame} (r : Rep h ts st fs) (hnf : fs.all (fun f => !f.isFlat)) {p n : Nat}
+    (hp : p < 2 ^ 64) (h15 : p ≠ 15) (hn : n ≤ 4096) (hvn : n ≤ st.vals.length) (hs : bget (v223 h p.toUInt64 n.toUInt64) 0 ≠ 0) :
+    ∃ st', markNode st p n = some st' ∧ Rep (v223 h p.toUInt64 n.toUInt64) ts st' fs := by
+  have e15 : ¬ (p.toUInt64 = 15) := fun z => h15 ((toU_lit hp (c := 15) (by decide)).1 z)
+  have e13 : (p.toUInt64 = 13) ↔ p = 13 := toU_lit hp (c := 13) (by decide)
+  have l12 : (p.toUInt64 < 12) ↔ p < 12 := by rw [UInt64.lt_iff_toNat_lt]; simp; omega
   have en : (n.toUInt64 = 1) ↔ n = 1 := toU_lit (by omega) (c := 1) (by decide)
   obtain ⟨_, hl, _⟩ := rep_bounds r
   unfold v223 at hs ⊢
-  simp only [beq_iff_eq, e11, e12, en] at hs ⊢
-  by_cases c : (if n = 1 then bget h (d5 + 8 * bget h (d3 + bget h 8 - 1) + 3) else 0) = (if p = 12 then 16384 else 1 : UInt64)
-  · rw [ite_eq_left c] at hs ⊢
-    have n1 : n = 1 := by
-      by_cases n1 : n = 1; exact n1
-      rw [ite_eq_right n1] at c; split at c <;> exact absurd c (by decide)
-    rw [ite_eq_left n1] at c
-    have rA := r.arena
-    have o0 := opCell rA.nVals rA.valsLe 0 (by omega)
-    simp only [show ((0 : Nat) + 1).toUInt64 = 1 from rfl] at o0
-    obtain ⟨_, rx⟩ := val_rep rA 0 (by omega)
-    have fx : ShOpt h (bget h (d5 + 8 * opAt h (st.vals.length - 1 - 0) + 3)) (st.vals[0]'(by omega)).sh := rx.fields.2.2.2.1
-    rw [← o0, c] at fx
-    have hsh : (st.vals[0]'(by omega)).sh = some (markIn p) := by
-      unfold markIn
-      by_cases q : p = 12
-      · simp only [q, ite_true] at fx ⊢; exact ShOpt.det' fx (o' := some .b8) .b8
-      · simp only [q, ite_false] at fx ⊢; exact ShOpt.det' fx (o' := some .uw) .uw
-    have hm : n = 1 ∧ (st.vals.head?.any fun v => v.sh == some (markIn p)) = true := by
-      refine ⟨n1, ?_⟩
-      rw [List.head?_eq_getElem?, List.getElem?_eq_getElem (by omega), Option.any_some, hsh]; simp
-    unfold markNode
-    rw [ite_eq_left hm]
-    have s2 := v5_ne hs
-    obtain ⟨s1, e1, r1⟩ : ∃ s1, (if p = 11 then andNode st 255 else (mkNode st 6 1 0 (some .uw) false 1).bind fun st => mkNode st 6 1 0 (some .uw) false 1) = some s1 ∧
-        Rep (if p = 11 then v221 h 255 else v5 (v5 h 6 1 0 1 0 1) 6 1 0 1 0 1) ts s1 fs := by
-      by_cases q : p = 11
-      · simp only [q, ite_true] at s2 ⊢; exact rep_v221 r hnf (k := 255) (by decide) s2
-      · simp only [q, ite_false] at s2 ⊢
-        have s3 := v5_ne s2
-        obtain ⟨a1, m1, r1⟩ := rep_v5 r hnf 1 6 1 0 (some .uw) false 1 ShapeCode.uw (by decide) (by decide) (by decide) (by decide) s3
-        obtain ⟨a2, m2, r2⟩ := rep_v5 r1 hnf 1 6 1 0 (some .uw) false 1 ShapeCode.uw (by decide) (by decide) (by decide) (by decide) s2
-        exact ⟨a2, by rw [m1]; exact m2, r2⟩
-    rw [e1]
-    generalize (if p = 11 then v221 h 255 else v5 (v5 h 6 1 0 1 0 1) 6 1 0 1 0 1) = g at hs r1 ⊢
-    by_cases q : p = 12
-    · simp only [q, ite_true] at hs ⊢
-      exact rep_v5 r1 hnf 1 6 1 0 (some .uw) false 1 ShapeCode.uw (by decide) (by decide) (by decide) (by decide) hs
-    · simp only [q, ite_false] at hs ⊢
-      exact rep_v5 r1 hnf 1 6 1 0 (some .b8) false 16384 ShapeCode.b8 (by decide) (by decide) (by decide) (by decide) hs
-  · rw [ite_eq_right c] at hs; exact absurd (stat0 _ (by omega)) hs
+  simp only [beq_iff_eq, e15, e13, l12, en, ite_false] at hs ⊢
+  by_cases n1 : n = 1
+  case neg => simp only [n1, ite_false, ite_true] at hs; exact absurd (stat0 _ (by omega)) hs
+  simp only [n1, ite_true] at hs ⊢
+  obtain ⟨x, rest, ex⟩ : ∃ x rest, st.vals = x :: rest := by
+    match hv : st.vals with
+    | x :: rest => exact ⟨x, rest, rfl⟩
+    | [] => rw [hv] at hvn; simp at hvn; omega
+  rw [v224_eq (top_shape r ex) hp] at hs ⊢
+  unfold markNode; rw [ex]; simp only
+  have k4 : markK p x.sh ≤ 3 := by unfold markK; repeat' split
+                                   all_goals omega
+  have kc : ∀ c : Nat, c < 2 ^ 64 → ((markK p x.sh).toUInt64 = c.toUInt64 ↔ markK p x.sh = c) := fun c hc => toU_lit (by omega) hc
+  have k0' := kc 0 (by decide); have k1' := kc 1 (by decide); have k2' := kc 2 (by decide)
+  simp only [show (0 : Nat).toUInt64 = 0 from rfl, show (1 : Nat).toUInt64 = 1 from rfl, show (2 : Nat).toUInt64 = 2 from rfl] at k0' k1' k2'
+  simp only [k0', k1', k2'] at hs ⊢
+  generalize markK p x.sh = k at hs k4 ⊢
+  by_cases c : k = 0
+  · rw [ite_eq_left c] at hs; exact absurd (stat0 _ (by omega)) hs
+  rw [ite_eq_right c] at hs ⊢; rw [ite_eq_left ⟨True.intro, c⟩]
+  have em : (if k = 2 then 255 else 4294967295) = (markM k).toUInt64 := by unfold markM; split <;> rfl
+  have lm : markM k < 2 ^ 64 := by unfold markM; split <;> decide
+  simp only [em] at hs ⊢
+  have s2 := v5_ne hs
+  obtain ⟨s1, e1, r1⟩ : ∃ s1, (if k = 1 then (mkNode st 6 1 0 (some .uw) false 1).bind fun st => mkNode st 6 1 0 (some .uw) false 1 else andNode st (markM k) .uw) = some s1 ∧
+      Rep (if k = 1 then v5 (v5 h 6 1 0 1 0 1) 6 1 0 1 0 1 else v221 h (markM k).toUInt64 1) ts s1 fs := by
+    by_cases q : k = 1
+    · simp only [q, ite_true] at s2 ⊢
+      have s3 := v5_ne s2
+      obtain ⟨a1, m1, r1⟩ := rep_v5 r hnf 1 6 1 0 (some .uw) false 1 ShapeCode.uw (by decide) (by decide) (by decide) (by decide) s3
+      obtain ⟨a2, m2, r2⟩ := rep_v5 r1 hnf 1 6 1 0 (some .uw) false 1 ShapeCode.uw (by decide) (by decide) (by decide) (by decide) s2
+      exact ⟨a2, by rw [m1]; exact m2, r2⟩
+    · simp only [q, ite_false] at s2 ⊢; exact rep_v221 r hnf lm .uw s2
+  rw [e1]
+  generalize (if k = 1 then v5 (v5 h 6 1 0 1 0 1) 6 1 0 1 0 1 else v221 h (markM k).toUInt64 1) = g at hs r1 ⊢
+  have sc : ShapeCode g (if p = 13 then k0 + 16386 else if p < 12 then 16384 else 1) (markOut p) := by
+    unfold markOut; repeat' split
+    · exact .w32
+    · exact .b8
+    · exact .uw
+  exact rep_v5 r1 hnf 1 6 1 0 (some (markOut p)) false _ sc (by decide) (by decide) (by decide) (by decide) hs
 
 theorem h_mkCall {h ts : Buf} {st : St} {c : Callee} {n : Nat} {fs : List Frame} (r : Rep h ts st (.mkCall c n :: fs))
     (hD : inDefF fs = true) (hnf : fs.all (fun f => !f.isFlat)) (hn : n ≤ 4096) (hc : calleeOK st c)
@@ -359,14 +416,32 @@ theorem h_mkCall {h ts : Buf} {st : St} {c : Callee} {n : Nat} {fs : List Frame}
       exact ⟨[], st', by simp only [stepF, ite_eq_left (hb.mp hbl), hm]; rfl, R2⟩
     have ev := ev0
     rw [ite_eq_right hbl] at ev
+    by_cases h15 : p = 15
+    · subst h15
+      rw [ite_eq_left (by decide)] at ev; rw [ev] at hs ⊢
+      have n1 : st.vals.head?.any (fun v => v.sh == some .b8) = true → bget g (d5 + 8 * bget g (d3 + bget g 8 - 1) + 3) = 16384 := fun z => by
+        match hv : st.vals with
+        | [] => rw [hv] at z; cases z
+        | x :: rest =>
+          rw [hv] at z; simp only [List.head?_cons, Option.any_some, beq_iff_eq] at z
+          have t := top_shape R1 hv
+          rw [z] at t; generalize bget g (d5 + 8 * bget g (d3 + bget g 8 - 1) + 3) = q at t ⊢
+          simp only [ShOpt] at t; cases t; rfl
+      unfold v223 at hs ⊢
+      rw [ite_eq_left (by decide)] at hs ⊢
+      by_cases c : bget g (d5 + 8 * bget g (d3 + bget g 8 - 1) + 3) = 16384
+      · rw [ite_eq_left (by rw [c]; rfl)] at hs; exact absurd (stat0 _ (by have := (rep_bounds R1).2.1; omega)) hs
+      rw [ite_eq_right (by rw [beq_iff_eq]; exact c)] at hs ⊢
+      obtain ⟨st', hm, R2⟩ := rep_v5 R1 hnf n 9 4 0 (some .ls) false 3 .ls (by decide) (by decide) (by decide) hn hs
+      exact ⟨[], st', by simp only [stepF, ite_eq_right (fun e => hbl (hb.mpr e)), ite_true]; rw [ite_eq_right (fun z => c (n1 z)), hm]; rfl, R2⟩
     by_cases h9 : 9 < p
     · rw [ite_eq_left h9] at ev; rw [ev] at hs ⊢
-      obtain ⟨st', hm, R2⟩ := rep_v223 R1 hnf (by omega) hn hvn hs
-      exact ⟨[], st', by simp only [stepF, ite_eq_right (fun e => hbl (hb.mpr e)), ite_eq_left h9, hm]; rfl, R2⟩
+      obtain ⟨st', hm, R2⟩ := rep_v223 R1 hnf (by omega) h15 hn hvn hs
+      exact ⟨[], st', by simp only [stepF, ite_eq_right (fun e => hbl (hb.mpr e)), ite_eq_right h15, ite_eq_left h9, hm]; rfl, R2⟩
     rw [ite_eq_right h9] at ev
     rw [ev] at hs ⊢
     obtain ⟨st', hm, R2⟩ := rep_v5 R1 hnf n 9 p 0 (some (primRes p)) false _ (v92_code g (by omega)) (by decide) (by omega)
       (by decide) hn hs
-    exact ⟨[], st', by simp only [stepF, ite_eq_right (fun e => hbl (hb.mpr e)), ite_eq_right h9, hm]; rfl, R2⟩
+    exact ⟨[], st', by simp only [stepF, ite_eq_right (fun e => hbl (hb.mpr e)), ite_eq_right h15, ite_eq_right h9, hm]; rfl, R2⟩
 
 end ParInv

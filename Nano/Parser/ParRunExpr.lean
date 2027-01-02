@@ -192,8 +192,9 @@ theorem natRN_rel (op : Nat) (x y : RN) : TyRel (natRN op x y) (.s .nt) ∧ (nat
   unfold natRN; split <;> exact ⟨⟨.inl rfl, by simp [RN.isInp, RN.tag], by simp [RN.tag]⟩, rfl, rfl⟩
 
 /-- the operator of the rules -/
-def opW (w : Sh) : Nat → Nd → Nd → Nd := if w = .b8 then byteOp else wordOp
-theorem byteRN_toNd {op : Nat} {w : Sh} {x y : RN} (hw : w = .b8 ∨ w = .w32) (hx : x.isInp = false) (hy : y.isInp = false) : (byteRN op w x y).toNd = opW w op x.toNd y.toNd := by
+def opW (w : Sh) : Nat → Nd → Nd → Nd := if w = .b8 then byteOp 7 255 else byteOp 31 4294967295
+theorem opW_eq (w : Sh) : opW w = byteOp (shM w).toUInt64 (cutM w).toUInt64 := by unfold opW shM cutM; split <;> rfl
+theorem byteRN_toNd {op : Nat} {w : Sh} {x y : RN} (hx : x.isInp = false) (hy : y.isInp = false) : (byteRN op w x y).toNd = opW w op x.toNd y.toNd := by
   have a : ∀ {k : Nat} {z : RN}, z.isInp = false → (andRN k w z).toNd = .bin 4 z.toNd (.const k.toUInt64) := fun {k z} hz => by
     have hl : (lfRN k).isInp = false := by simp [lfRN, RN.isInp, RN.tag]
     have hl2 : (lfRN k).toNd = .const k.toUInt64 := by simp [lfRN, RN.toNd]
@@ -202,19 +203,14 @@ theorem byteRN_toNd {op : Nat} {w : Sh} {x y : RN} (hw : w = .b8 ∨ w = .w32) (
   have b : ∀ {z : RN}, z.isInp = false → (RN.mk 3 op 0 (some w) false [x, z]).toNd = .bin op x.toNd z.toNd := fun hz => by
     rw [RN.toNd_mk]; simp [RN.toNdL, hx, hz]
   have bi : ∀ {z : RN}, (RN.mk 3 op 0 (some w) false [x, z]).isInp = false := by intros; simp [RN.isInp, RN.tag]
-  rcases hw with rfl | rfl <;> unfold byteRN opW <;> simp only [ite_true, ite_false, reduceCtorEq] <;> unfold byteOp wordOp <;>
-    by_cases c : op = 6 ∨ op = 7 <;> by_cases d : op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 6 <;> simp only [c, d, ite_true, ite_false]
-  · rw [a bi, b ai, a hy]; rfl
-  · rw [b ai, a hy]; rfl
-  · rw [a bi, b hy]; rfl
-  · rw [b hy]
-  · rw [a bi, b ai, a hy]; rfl
-  · rw [b ai, a hy]; rfl
-  · rw [a bi, b hy]; rfl
+  rw [opW_eq]; unfold byteRN byteOp; simp only
+  by_cases c : op = 6 ∨ op = 7 <;> by_cases d : op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 6 <;> simp only [c, d, ite_true, ite_false]
+  · rw [a bi, b ai, a hy]
+  · rw [b ai, a hy]
+  · rw [a bi, b hy]
   · rw [b hy]
 
-theorem byteOp_noTail (w : Sh) (op : Nat) (a b : Nd) : (opW w op a b).tailCont = false := by
-  unfold opW; split <;> (first | unfold byteOp | unfold wordOp) <;> simp only <;> split <;> rfl
+theorem byteOp_noTail (w : Sh) (op : Nat) (a b : Nd) : (opW w op a b).tailCont = false := by rw [opW_eq]; exact byteOp_tc _ _ _ _ _
 
 theorem byteRN_rel (op : Nat) (w : Sh) (x y : RN) : TyRel (byteRN op w x y) (.s w) ∧ (byteRN op w x y).sh = some w ∧ (byteRN op w x y).pend = false := by
   unfold byteRN; simp only; split <;> exact ⟨⟨.inl rfl, by simp [andRN, RN.isInp, RN.tag], by simp [andRN, RN.tag]⟩, rfl, rfl⟩
@@ -261,12 +257,12 @@ theorem mkBin_node {op : Nat} {st st' : St} {k : List Frame} (h10 : op ≤ 10) (
     obtain ⟨rfl, x3⟩ := rx.num bx px n1
     obtain ⟨rfl, y3⟩ := ry.num by' py n2
     refine ⟨n1, .s w, ?_, hr, ?_⟩
-    · rw [byteRN_toNd hw x3 y3]; unfold binTy opW; rw [ite_eq_right n3]
+    · rw [byteRN_toNd x3 y3]; unfold binTy opW; rw [ite_eq_right n3]
       rcases hw with rfl | rfl
       · rw [ite_eq_left n4]; rfl
       · rw [ite_eq_right (by rw [n4]; decide), ite_eq_left n4]; rfl
     · show _ = _
-      rw [byteRN_toNd hw x3 y3, byteOp_noTail, hp]
+      rw [byteRN_toNd x3 y3, byteOp_noTail, hp]
   · obtain ⟨hr, hs, hp⟩ := natRN_rel op x y
     refine ⟨rfl, y, x, r, _, _, e, rfl, fun s h => by rw [hs] at h; cases h; rfl, hp, fun u h => natRN_nodes h, fun {tx ty} rx ry px py bx by' => ?_⟩
     obtain ⟨n1, n2⟩ := joinS_num hj (by simp)
@@ -277,7 +273,7 @@ theorem mkBin_node {op : Nat} {st st' : St} {k : List Frame} (h10 : op ≤ 10) (
     obtain ⟨k1, k2⟩ := natRN_toNd (op := op) (by omega) x3 y3
     refine ⟨n1, .s .nt, ?_, hr, ?_⟩
     · unfold binTy
-      rw [ite_eq_right n4, n3, ite_eq_right (by simp), ite_eq_left ⟨n2, rfl⟩, k1]; rfl
+      rw [ite_eq_right n4, n3, ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_left ⟨n2, rfl⟩, k1]; rfl
     · show _ = _
       rw [k2, hp]
 
