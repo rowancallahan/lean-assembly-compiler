@@ -1,5 +1,5 @@
 # Files in LeanBox, the first version: a draft for the owner to change
-**DRAFT. Nothing is approved or built.** To be gone through with the owner (2027-01-02). Reasons and later ideas: PROCESSES_AND_FILES_IDEAS.md, FILE_SYSTEMS.md.
+**The owner, 2027-01-01: a bad but proven version may be built first, if it is without opinions, flexible and super basic; they shape it afterwards.** So the proposals below are only for that version. The promises are shown to the owner before they are recorded. Reasons and later ideas: PROCESSES_AND_FILES_IDEAS.md, FILE_SYSTEMS.md.
 
 ## How it feels
 ```
@@ -28,7 +28,11 @@ The rights are typed, as today. New: a name instead of a partition or blocks.
 ## Decided by the owner (2027-01-01)
 Locks as on Linux; a new file takes the rights of its folder; two programs may read one file; big folders can have a partition of their own; no finer way of rights unless it is proved as safe as partitions.
 
-## Open, for tomorrow
+## The super basic version
+Only: `r:NAME` and `w:NAME` for single files on a FAT32 partition, typed at the start; read, and replace the whole file. No folders as rights, no new files, no links, no users, no locks (one program at a time).
+**Kept apart, so that it can be changed later,** each behind one definition: (a) name -> list of blocks (FAT32 today, another file system or a table with rights tomorrow); (b) who may do what (typed today); (c) how a save is stored. The core and the promises speak of "the blocks of this file" only, never of FAT32.
+
+## Open; until the owner says otherwise, the proposal holds
 | | question | proposal |
 |---|---|---|
 | 1 | FAT32 first, or a small file system of our own at once? | FAT32: it exists, and any computer can read it. It cannot store who may do what, so the typed rights are all there is until then |
