@@ -4,19 +4,8 @@ import Nano.Parser.ParRunStar
 namespace ParRun
 open ParSpec
 
-/-- no `Nat` inside a pair (Par1 rejects code 4 as a pair component, v10) -/
-def _root_.ParSpec.Sh.nnt : Sh → Bool
-  | .p a b => a != .nt && b != .nt && a.nnt && b.nnt
-  | _ => true
-
-theorem _root_.ParSpec.Sh.hasN_of_nnt {s : Sh} (h : s.nnt = true) (hn : s ≠ .nt) : s.hasN = false := by
-  induction s with
-  | p a b iha ihb =>
-    simp only [Sh.nnt, Bool.and_eq_true, bne_iff_ne, ne_eq] at h
-    obtain ⟨⟨⟨ha, hb⟩, ha'⟩, hb'⟩ := h
-    simp [Sh.hasN, iha ha' ha, ihb hb' hb]
-  | nt => exact absurd rfl hn
-  | _ => rfl
+/-- nothing any more: before part 3c of Testing/notes/NAT_STEP3.md, no `Nat` inside a pair -/
+def _root_.ParSpec.Sh.nnt : Sh → Bool := fun _ => true
 
 /-- the state after a type: only the tokens and `ty` change -/
 def St.withTy (st : St) (r : List Tok) (s : Sh) : St := { st with toks := r, ty := some s }
@@ -35,6 +24,10 @@ def crossK (f : Nat) (a : TyR) (r : List Tok) : Option (TyR × List Tok) :=
 theorem pTy_succ' (f : Nat) (ts : List Tok) : pTy (f + 1) ts = (pTyAtom f ts).bind fun (a, r) => crossK f a r := by
   rw [pTy]; rfl
 
+theorem pTy_nat_arrow (f : Nat) (r : List Tok) : pTy (f + 2) (.k 35 :: .k 17 :: r) = some (.sh .nt, .k 17 :: r) := by
+  rw [pTy_succ']
+  simp [pTyAtom, crossK]
+
 theorem tyAtom_inv {st k st'} (h : stepF .tyAtom st = some (k, st')) :
     (∃ r, st.toks = .k 6 :: r ∧ k = [.tyAtom, .rparen, .tyCross] ∧ st' = { st with toks := r }) ∨
     (∃ a r, k = [.tyCross] ∧ st' = st.withTy r (trRes a) ∧ r.length < st.toks.length ∧ (∀ f, pTyAtom (f + 1) st.toks = some (a, r)) ∧
@@ -45,6 +38,7 @@ theorem tyAtom_inv {st k st'} (h : stepF .tyAtom st = some (k, st')) :
   next => exact Or.inr ⟨.sh .uw, _, rfl, rfl, by simp [*], fun f => by rw [‹st.toks = _›]; simp only [pTyAtom], rfl⟩
   next => exact Or.inr ⟨.sh .bf, _, rfl, rfl, by simp [*], fun f => by rw [‹st.toks = _›]; simp only [pTyAtom], rfl⟩
   next => exact Or.inr ⟨.sh .nt, _, rfl, rfl, by simp [*], fun f => by rw [‹st.toks = _›]; simp only [pTyAtom], rfl⟩
+  next => exact Or.inr ⟨.sh .b8, _, rfl, rfl, by simp [*], fun f => by rw [‹st.toks = _›]; simp only [pTyAtom], rfl⟩
   next => exact Or.inr ⟨.lst, _, rfl, rfl, by simp [*]; omega, fun f => by rw [‹st.toks = _›]; simp only [pTyAtom], rfl⟩
 
 theorem rparen_inv {st k st'} (h : stepF .rparen st = some (k, st')) :
@@ -63,17 +57,14 @@ theorem tyCross_inv {st k st'} (h : stepF .tyCross st = some (k, st')) :
     simp at h; obtain ⟨rfl, rfl⟩ := h; exact Or.inr ⟨fun r h => heq r h, rfl, rfl⟩
 
 theorem tyPair_inv {st k st' l} (h : stepF (.tyPair l) st = some (k, st')) :
-    ∃ r, st.ty = some r ∧ k = [] ∧ st' = { st with ty := some (.p l r) } ∧ l ≠ .nt ∧ r ≠ .nt := by
+    ∃ r, st.ty = some r ∧ k = [] ∧ st' = { st with ty := some (.p l r) } := by
   simp only [stepF] at h
   split at h
   · rename_i r hr
     split at h
     · simp at h
-    · rename_i hn
-      split at h
-      · simp at h
-      simp at h; obtain ⟨rfl, rfl⟩ := h
-      exact ⟨_, hr, rfl, rfl, fun h => hn (Or.inl h), fun h => hn (Or.inr h)⟩
+    · simp at h; obtain ⟨rfl, rfl⟩ := h
+      exact ⟨_, hr, rfl, rfl⟩
   · simp at h
 
 theorem St.withTy_self {st : St} {s : Sh} (h : st.ty = some s) : st.withTy st.toks s = st := by
@@ -141,12 +132,10 @@ theorem ty_sound : ∀ n, (∀ {ks st fin}, StarN n (.tyAtom :: ks, st) ([], fin
       | 0, h2 => exact absurd h2.zero_nil.1 (by simp)
       | n2 + 1, h2 =>
       obtain ⟨k3, st3, hs3, h3⟩ := h2.head
-      obtain ⟨r3, hr3, rfl, rfl, hln, hrn⟩ := tyPair_inv hs3
+      obtain ⟨r3, hr3, rfl, rfl⟩ := tyPair_inv hs3
       simp only [St.withTy_ty, Option.some.injEq] at hr3
       subst hr3
-      refine ⟨.sh (.p (trRes a) (trRes t1)), r1, n2, by omega, by rw [hts]; simp; omega, ?_, h3,
-        by show (Sh.p (trRes a) (trRes t1)).nnt = true
-           simp only [Sh.nnt, Bool.and_eq_true, bne_iff_ne, ne_eq]; exact ⟨⟨⟨hln, hrn⟩, hann⟩, hnn1⟩⟩
+      refine ⟨.sh (.p (trRes a) (trRes t1)), r1, n2, by omega, by rw [hts]; simp; omega, ?_, h3, rfl⟩
       intro f hf
       rw [hts] at hf ⊢
       simp at hf

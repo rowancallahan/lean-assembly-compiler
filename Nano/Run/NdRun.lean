@@ -6,7 +6,7 @@ namespace Templates
 open CallProbe ParSpec
 
 /-- operand count of a prim -/
-def arity (pn : Nat) : Nat := if pn = 1 ∨ pn = 3 ∨ pn = 5 then 0 else if pn = 2 ∨ pn = 6 then 1 else if pn = 8 then 3 else 2
+def arity (pn : Nat) : Nat := if pn = 1 ∨ pn = 3 ∨ pn = 5 then 0 else if pn = 2 ∨ pn = 6 ∨ pn = 10 then 1 else if pn = 8 then 3 else 2
 
 mutual
 def OkV (K : SC) : Nd → Prop
@@ -35,7 +35,7 @@ def OkT (K : SC) : Nd → Nat → Prop
   | e, w => OkV K e ∧ wd K e = w
 def OkL (K : SC) : List Nd → Prop
   | [] => True
-  | c :: cs => OkV K c ∧ OkL K cs ∧ (∀ k, rdL cs k → ¬ wr K.p c k)
+  | c :: cs => OkV K c ∧ OkL K cs ∧ (∀ k, rdL cs k → ¬ wr K.p c k) ∧ 0 < wd K c
 end
 
 

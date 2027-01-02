@@ -1,0 +1,2 @@
+def min (a : UInt64) : UInt64 := a
+def m (x : List UInt8) : List UInt8 := put [] (rd x 0)

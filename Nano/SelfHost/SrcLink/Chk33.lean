@@ -5,13 +5,25 @@ open ParSpec SrcLink
 
 set_option maxRecDepth 100000
 
-theorem lex256 : lexAll (x256.length + 1) x256 = some w256 := by decide +kernel
-theorem tok256 : tokens w256 = some S256 := by decide +kernel
-theorem nl256 : x256.getLast? = some 10 := by decide +kernel
-theorem chk256 : chkDef (pDef F D256 T256) di256 d256 T257 = true := by decide +kernel
-theorem lex257 : lexAll (x257.length + 1) x257 = some w257 := by decide +kernel
-theorem tok257 : tokens w257 = some S257 := by decide +kernel
-theorem nl257 : x257.getLast? = some 10 := by decide +kernel
-theorem chk257 : chkDef (pDef F D257 T257) di257 d257 T258 = true := by decide +kernel
+theorem lex244 : lexAll (x244.length + 1) x244 = some w244 := by decide +kernel
+theorem tok244 : tokens w244 = some S244 := by decide +kernel
+theorem nl244 : piece x244 = true := by decide +kernel
+theorem chk244 : chkDef (pDef F D244 T244) di244 d244 T245 = true := by decide +kernel
+theorem lex245 : lexAll (x245.length + 1) x245 = some w245 := by decide +kernel
+theorem tok245 : tokens w245 = some S245 := by decide +kernel
+theorem nl245 : piece x245 = true := by decide +kernel
+theorem chk245 : chkDef (pDef F D245 T245) di245 d245 T246 = true := by decide +kernel
+theorem lex246 : lexAll (x246.length + 1) x246 = some w246 := by decide +kernel
+theorem tok246 : tokens w246 = some S246 := by decide +kernel
+theorem nl246 : piece x246 = true := by decide +kernel
+theorem chk246 : chkDef (pDef F D246 T246) di246 d246 T247 = true := by decide +kernel
+theorem lex247 : lexAll (x247.length + 1) x247 = some w247 := by decide +kernel
+theorem tok247 : tokens w247 = some S247 := by decide +kernel
+theorem nl247 : piece x247 = true := by decide +kernel
+theorem chk247 : chkDef (pDef F D247 T247) di247 d247 T248 = true := by decide +kernel
+theorem lex248 : lexAll (x248.length + 1) x248 = some w248 := by decide +kernel
+theorem tok248 : tokens w248 = some S248 := by decide +kernel
+theorem nl248 : piece x248 = true := by decide +kernel
+theorem chk248 : chkDef (pDef F D248 T248) di248 d248 T249 = true := by decide +kernel
 
 end SrcGen

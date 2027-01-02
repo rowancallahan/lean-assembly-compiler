@@ -26,9 +26,8 @@ def CompileCorrectLoaded {P : Type} [Program P] (machine : Machine) (X W : machi
     LoaderMaps X W startState call compiled.code →
     (encodeOutput (f argument)).length ≤ call.outputLength →
     memoryNeeded compiled (encodeInput argument) ≤ call.workLength →
-    ∃ finishState, Runs machine startState finishState ∧
-      (machine.observe finishState).programCounter = call.returnAddress ∧
-      (machine.observe finishState).register machine.mapping.status ≠ oomFlag ∧
+    ∃ finishState, RunsTo machine call.returnAddress startState finishState ∧
+      (machine.observe finishState).register machine.mapping.status = 0 ∧
       readMemory (machine.observe finishState) call.outputAddress (encodeOutput (f argument)).length
         = some (encodeOutput (f argument)) ∧
       (machine.observe finishState).register machine.mapping.outputLength = (encodeOutput (f argument)).length.toUInt64 ∧
@@ -47,13 +46,30 @@ def CompileRunsLoaded {P : Type} [Program P] (machine : Machine) (X W : machine.
     StartCorrect machine startState call compiled.code (encodeInput argument) →
     LoaderMaps X W startState call compiled.code →
     (encodeOutput (f argument)).length ≤ call.outputLength →
-    ∃ finishState, Runs machine startState finishState ∧
-      (machine.observe finishState).programCounter = call.returnAddress ∧
+    ∃ finishState, RunsTo machine call.returnAddress startState finishState ∧
       (∀ address, Outside address (call.outputAddress, (encodeOutput (f argument)).length) →
         Outside address (call.workAddress, call.workLength) →
         (machine.observe finishState).memory address = (machine.observe startState).memory address) ∧
       ((machine.observe finishState).register machine.mapping.status = oomFlag ↔
         OutOfMemory compiled (encodeInput argument) call.workLength) ∧
+      KeptRegisters machine startState finishState ∧ machine.configured finishState
+
+/-- `CompileReports` for start states that also meet `LoaderMaps X W`. -/
+def CompileReportsLoaded {P : Type} [Program P] (machine : Machine) (X W : machine.State → Nat → Prop)
+    (compile : P → Option CompiledA) : Prop :=
+  ∀ {α β : Type} (program : P) (compiled : CompiledA) (f : α → β) (encodeInput : α → List UInt8)
+    (encodeOutput : β → List UInt8) (argument : α) (startState : machine.State) (call : Call),
+    compile program = some compiled →
+    Computes program f encodeInput encodeOutput →
+    StartCorrect machine startState call compiled.code (encodeInput argument) →
+    LoaderMaps X W startState call compiled.code →
+    (call.workLength < memoryNeeded compiled (encodeInput argument) ∨ call.outputLength < (encodeOutput (f argument)).length) →
+    ∃ finishState, RunsTo machine call.returnAddress startState finishState ∧
+      (machine.observe finishState).register machine.mapping.status =
+        (if call.workLength < memoryNeeded compiled (encodeInput argument) then oomFlag else outputFlag) ∧
+      (machine.observe finishState).register machine.mapping.outputLength = 0 ∧
+      (∀ address, Outside address (call.workAddress, call.workLength) →
+        (machine.observe finishState).memory address = (machine.observe startState).memory address) ∧
       KeptRegisters machine startState finishState ∧ machine.configured finishState
 
 end Proven.Top.Alloc

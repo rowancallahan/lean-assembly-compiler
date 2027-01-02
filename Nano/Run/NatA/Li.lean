@@ -1,6 +1,7 @@
 /- T01 round 2: the atoms `li d v` and `addi d 0 imm` (J: `liT d v` / one `addi`; A64: `liL`, run by `n_li`). -/
 import Nano.Run.NatA.Base
 import Nano.Run.NatT.Li
+import Nano.Run.NatImgLaws
 namespace JT
 open Proven.Top SimW CallProbe ArmEnc
 
@@ -51,36 +52,13 @@ private theorem run_adv {C : List J} : ∀ (j : Nat) {pc : Nat} {s : CallProbe.S
         have := ih hC' hl' (by simp at hj; omega) c h
         exact ⟨by rw [this.1]; omega, by rw [this.2, wr_ly]⟩
 
-private theorem liB_kind (d v : Nat) : ∀ k, ∀ x ∈ liB d v k,
-    (∃ rd rs imm, x = .addi rd rs imm) ∨ ∃ rd rs sh, x = .slli rd rs sh := by
-  intro k
-  induction k with
-  | zero => simp [liB]
-  | succ k ih =>
-    intro x hx
-    simp only [liB, liJ, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hx
-    rcases hx with hx | rfl | rfl
-    · exact ih x hx
-    · right; exact ⟨_, _, _, rfl⟩
-    · left; exact ⟨_, _, _, rfl⟩
-
 private theorem liT_kind (d : Nat) (v : UInt64) : ∀ x ∈ liT d v,
-    (∃ rd rs imm, x = .addi rd rs imm) ∨ ∃ rd rs sh, x = .slli rd rs sh := by
-  intro x hx
-  unfold liT at hx
-  split at hx
-  · simp at hx; left; exact ⟨_, _, _, hx⟩
-  · simp only [List.mem_cons] at hx
-    rcases hx with rfl | hx
-    · left; exact ⟨_, _, _, rfl⟩
-    · exact liB_kind d _ 8 x hx
+    (∃ rd rs imm, x = .addi rd rs imm) ∨ ∃ rd rs sh, x = .slli rd rs sh := fun _ hx => by
+  rcases liT_mem hx with ⟨s, h⟩ | ⟨n, c, h⟩
+  · exact .inr ⟨_, _, _, h⟩
+  · exact .inl ⟨_, _, _, h⟩
 
-private theorem liT_pos (d : Nat) (v : UInt64) : 1 ≤ (liT d v).length := by
-  by_cases h : v.toNat < 2048
-  · rw [liT_len_small d v h]; omega
-  · rw [liT_len_big d v h]; omega
-
-/-- **atom `li d v`** (J: `liT d v`, 1 or 17 steps; A64: `liL`, by `n_li`) -/
+/-- **atom `li d v`** (J: `liT d v`, 1 to 11 steps; A64: `liL`, by `n_li`) -/
 theorem asim_li (S : A64SemN M X W) {d : Nat} {val : UInt64} (hok : (NTm.li d val).ok = true) :
     ASim M X W (NTm.li d val) := by
   intro K C A s0 s v st z n π q h D hJ hA hB hL hM hag hrd hb hft hlo htg hlk hrun hz

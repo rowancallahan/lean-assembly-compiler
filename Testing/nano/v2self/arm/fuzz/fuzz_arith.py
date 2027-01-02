@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Differential fuzzer for UInt64 arithmetic in nano (UNPROVEN glue, report-only).
 
-Random programs over + - * &&& ||| <<< >>> , literals up to 2^64-1, shift amounts 0..70 and variable shifts,
+Random programs over + - * &&& ||| ^^^ / % <<< >>> , literals up to 2^64-1, shift amounts 0..70 and variable shifts,
 comparisons < == (and <=, != as swapped / negated forms the compiler accepts). Each program is checked three ways:
   model : a Python evaluator of the generated AST (UInt64, shifts mod 64, unsigned compare)
   rv    : B2 compiles it (nanorun), nanorun runs the RISC-V code
@@ -12,6 +12,8 @@ usage: fuzz_arith.py WORKDIR SEED COUNT     (WORKDIR gets: nanorun, shim_arm, lo
 needs: cc, aarch64-linux-gnu-gcc, qemu-aarch64, python3; repo layout of Testing/nano/v2self/
 """
 import json, os, random, subprocess, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import typed as ty
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 V2 = os.path.abspath(os.path.join(HERE, '..', '..'))      # Testing/nano/v2self
@@ -22,7 +24,7 @@ QEMU_RV = '/usr/bin/qemu-riscv64-static'
 CONSTS = [0, 1, 2, 3, 5, 7, 8, 15, 16, 31, 32, 33, 63, 64, 65, 70, 127, 128, 255, 256, 2047, 2048, 4095, 4096,
           65535, 65536, 2**31 - 1, 2**31, 2**32 - 1, 2**32, 2**52, 2**63 - 1, 2**63, 2**64 - 2, 2**64 - 1]
 SHIFT_AMTS = list(range(0, 71))
-BIN = ['+', '-', '*', '&&&', '|||', '<<<', '>>>']
+BIN = ['+', '-', '*', '&&&', '|||', '<<<', '>>>', '^^^', '/', '%']
 
 
 def rnd_const(r):
@@ -39,7 +41,7 @@ def gen_expr(r, depth, avail):
         return ('if', cmp, gen_expr(r, depth - 1, avail), gen_expr(r, depth - 1, avail),
                 gen_expr(r, depth - 1, avail), gen_expr(r, depth - 1, avail))
     op = r.choice(BIN)
-    if op in ('<<<', '>>>'):               # the compiler accepts only literal shift amounts
+    if op in ('<<<', '>>>'):               # literal amounts here (variable amounts: Testing/nano/varshift, fuzz/*.py)
         return ('bin', op, gen_expr(r, depth - 1, avail), ('const', r.choice(SHIFT_AMTS)))
     return ('bin', op, gen_expr(r, depth - 1, avail), gen_expr(r, depth - 1, avail))
 
@@ -54,7 +56,7 @@ def ev(e, env):
         a, b = ev(e[2], env), ev(e[3], env)
         op = e[1]
         return {'+': (a + b) & M, '-': (a - b) & M, '*': (a * b) & M, '&&&': a & b, '|||': a | b,
-                '<<<': (a << (b % 64)) & M, '>>>': a >> (b % 64)}[op]
+                '<<<': (a << (b % 64)) & M, '>>>': a >> (b % 64), '^^^': a ^ b, '/': a // b if b else 0, '%': a % b if b else a}[op]
     a, b = ev(e[2], env), ev(e[3], env)
     t, f = ev(e[4], env), ev(e[5], env)
     if e[1] == 'lt':
@@ -73,15 +75,15 @@ def render(e):
     if k == 'const':
         return str(e[1])
     if k == 'bin':
-        return '(%s %s %s)' % (render(e[2]), e[1], render(e[3]))
+        return '(%s)' % (ty.shift if e[1] in ('<<<', '>>>') else ty.pair)(render(e[2]), e[1], render(e[3]))
     a, b, t, f = (render(x) for x in e[2:])
     if e[1] == 'lt':
-        return '(if %s < %s then %s else %s)' % (a, b, t, f)
+        return '(if %s %s)' % (ty.pair(a, '<', b), ty.branches(t, f))
     if e[1] == 'eq':
-        return '(if %s == %s then %s else %s)' % (a, b, t, f)
+        return '(if %s %s)' % (ty.pair(a, '==', b), ty.branches(t, f))
     if e[1] == 'le':
-        return '(if %s < %s then %s else %s)' % (b, a, f, t)
-    return '(if %s == %s then %s else %s)' % (a, b, f, t)
+        return '(if %s %s)' % (ty.pair(b, '<', a), ty.branches(f, t))
+    return '(if %s %s)' % (ty.pair(a, '==', b), ty.branches(f, t))
 
 
 def program_src(lets):
@@ -91,12 +93,12 @@ def program_src(lets):
         for s in range(8):
             o = 'put (%s) %s' % (o, v if s == 0 else '(%s >>> %d)' % (v, 8 * s))
         return o
-    body = ['  let w0 := %s;' % word(0), '  let w1 := %s;' % word(1)]
-    body += ['  let t%d := %s;' % (i, render(e)) for i, e in enumerate(lets)]
+    body = ['  let w0 : UInt64 := %s;' % word(0), '  let w1 : UInt64 := %s;' % word(1)]
+    body += ['  let t%d : UInt64 := %s;' % (i, render(e)) for i, e in enumerate(lets)]
     out = '[]'
     for i in range(len(lets)):
         out = emit(out, 't%d' % i)
-    return 'def m (x : List UInt8) : List UInt8 :=\n' + '\n'.join(body) + '\n  ' + out + '\n'
+    return ty.K + 'def m (x : List UInt8) : List UInt8 :=\n' + '\n'.join(body) + '\n  ' + out + '\n'
 
 
 def expected(lets, x):
@@ -143,9 +145,9 @@ def check(lets, xs, W):
         if rrc == 'HANG':
             return 'HANG-rv-run'
         o_rv = open(os.path.join(W, 'o.rv'), 'rb').read() if os.path.exists(os.path.join(W, 'o.rv')) else b''
-        if 'a0 = ' not in rerr:
+        if 'status ' not in rerr:
             return 'rv-trap'
-        a0 = int(rerr.split('a0 = ')[1].split(' ')[0])
+        a0 = int(rerr.split('status ')[1].split(' ')[0])
         arc, aout, aerr = run([QEMU, W + '/shim_arm', arm], stdin=x)
         if arc == 'HANG':
             return 'HANG-arm-run'
@@ -211,7 +213,7 @@ def main():
             stats['ok'] += 1
         else:
             stats['fail'] += 1
-            small = shrink(lets, xs, W, label)
+            small = lets if label == 'B2-rejects' else shrink(lets, xs, W, label)   # a refusal says nothing about the values
             name = os.path.join(W, 'fails', '%d_%d_%s' % (seed, n, label))
             json.dump({'label': label, 'src': program_src(small), 'inputs': [x.hex() for x in xs],
                        'expected': [expected(small, x).hex() for x in xs]}, open(name + '.json', 'w'), indent=1)
@@ -219,6 +221,7 @@ def main():
         if (n + 1) % 50 == 0:
             print('progress seed=%d done=%d ok=%d fail=%d' % (seed, n + 1, stats['ok'], stats['fail']), flush=True)
     print('END seed=%d ok=%d fail=%d' % (seed, stats['ok'], stats['fail']), flush=True)
+    sys.exit(stats['fail'] > 0)
 
 
 if __name__ == '__main__':

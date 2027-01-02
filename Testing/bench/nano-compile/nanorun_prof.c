@@ -94,7 +94,7 @@ int main(int argc, char **argv) {
     x[1] = sentinel;
     x[2] = BASE + work_off + work_len;              /* sp = work top */
     x[10] = BASE + in_off; x[11] = in_len;
-    x[12] = BASE + work_off; x[13] = BASE + out_off;
+    x[12] = BASE + work_off; x[13] = BASE + out_off; x[14] = OUT_CAP;
     uint64_t pc = BASE + CODE_OFF, steps = 0;
     const char *prof_path = getenv("NANORUN_PROF");
     if (prof_path) { prof = calloc(code_len / 4, sizeof *prof); assert(prof && "out of host memory"); }
@@ -215,11 +215,11 @@ int main(int argc, char **argv) {
     }
     int64_t status = (int64_t)x[10];
     uint64_t out_len = x[11];
-    const char *meaning = status == 0 ? "ok" : status == 1 ? "ok, empty output" : status == -1 ? "out of work memory"
-                        : status == -2 ? "buffer capacity reached" : "unknown status";
-    fprintf(stderr, "nanorun: a0 = %lld (%s), a1 = %llu output bytes, %llu instructions\n", (long long)status, meaning,
+    const char *meaning = status == 0 ? "ok" : status == -12 ? "out of work memory"
+                        : status == -105 ? "buffer capacity reached" : "unknown status";
+    fprintf(stderr, "nanorun: status %lld (%s), %llu output bytes, %llu instructions\n", (long long)status, meaning,
             (unsigned long long)out_len, (unsigned long long)steps);
-    if (status == 0 || status == 1) {
+    if (status == 0) {
         assert(out_len <= OUT_CAP && "output longer than the output block");
         write_output(argv[3], mem + out_off, out_len);
         return 0;

@@ -1,0 +1,31 @@
+def nano_push : Nat → Buf → Buf
+  | 0, b => b
+  | n + 1, b => nano_push n (bpush b 0)
+
+def nano_trap (a : UInt64) : UInt64 := bsize (nano_push 268435457 bnew)
+
+def nano_nadd (a b : UInt64) : UInt64 := (let c := a + b; if c < a then nano_trap c else c)
+
+def nano_nmul (a b : UInt64) : UInt64 := if (a ||| b) < 4294967296 then a * b else if a == 0 then 0 else (let c := a * b; if c / a == b then c else nano_trap c)
+
+def nano_nsub (a b : UInt64) : UInt64 := if a < b then 0 else a - b
+
+def nano_iabs (a : UInt64) : UInt64 := if a < 9223372036854775808 then a else 0 - a
+
+def nano_ipos (a : UInt64) : UInt64 := if a < 9223372036854775808 then a else nano_trap a
+
+def nano_imin (a : UInt64) : UInt64 := if 9223372036854775808 < a then nano_trap a else 0 - a
+
+def nano_iadd (a b : UInt64) : UInt64 := (let c := a + b; if b < 9223372036854775808 then (if (c + 9223372036854775808) < (a + 9223372036854775808) then nano_trap c else c) else (if (c + 9223372036854775808) < (a + 9223372036854775808) then c else nano_trap c))
+
+def nano_isub (a b : UInt64) : UInt64 := (let c := a - b; if b < 9223372036854775808 then (if (a + 9223372036854775808) < (c + 9223372036854775808) then nano_trap c else c) else (if (a + 9223372036854775808) < (c + 9223372036854775808) then c else nano_trap c))
+
+def nano_imul (a b : UInt64) : UInt64 := (let p := nano_nmul (nano_iabs a) (nano_iabs b); if a < 9223372036854775808 then (if b < 9223372036854775808 then nano_ipos p else nano_imin p) else (if b < 9223372036854775808 then nano_imin p else nano_ipos p))
+
+def nano_idiv (a b : UInt64) : UInt64 := if b == 0 then 0 else if a < 9223372036854775808 then (if b < 9223372036854775808 then a / b else 0 - a / (0 - b)) else (let q := (0 - a - 1) / nano_iabs b + 1; if b < 9223372036854775808 then 0 - q else nano_ipos q)
+
+def nano_imod (a b : UInt64) : UInt64 := if b == 0 then a else (let k := nano_iabs b; if a < 9223372036854775808 then a % k else k - 1 - (0 - a - 1) % k)
+
+def nano_itonat (a : UInt64) : UInt64 := if a < 9223372036854775808 then a else 0
+
+def m (x : List UInt8) : List UInt8 := put [] 1

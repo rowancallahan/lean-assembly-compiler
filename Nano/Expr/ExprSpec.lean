@@ -1,9 +1,13 @@
-/- Nano/Expr/ExprSpec: the REFERENCE Expr emitter (Testing/notes/EXPR.md). `X` = the Lean `Expr` fragment, `ser` = the
+/- Nano/Expr/ExprSpec: the REFERENCE Expr emitter (Testing/notes/archive/EXPR.md). `X` = the Lean `Expr` fragment, `ser` = the
 S format, `emitProg` = for each def of `pDefs`'s output, the Expr its AST means. The IR erases three things the Expr
 needs; they come from the token stream in source order (= the IR's pre-order): `let x` vs `let (a, b)`, `[]` vs `bnew`,
 and the def names / parameter shapes (`DefI`). -/
 import Nano.Parser.ParSpec
 import Nano.Parser.NumSpec
+import Nano.Lexer.DsSpec
+import Nano.Lexer.LaySpec
+import Nano.Base.OpTab
+import Nano.Base.CmpTab
 namespace ExprSpec
 open ParSpec
 
@@ -26,8 +30,12 @@ def apps (f : X) : List X → X := List.foldl X.app f
 def U : X := .c "UInt64" []
 
 def shTy : Sh → X
-  | .uw => U | .bf => .c "Buf" [] | .ls => .app (.c "List" [0]) (.c "UInt8" []) | .nt => .c "Nat" []
+  | .uw => U | .b8 | .big => U | .bf => .c "Buf" [] | .ls => .app (.c "List" [0]) (.c "UInt8" []) | .nt => .c "Nat" []
   | .p a b => apps (.c "Prod" [0, 0]) [shTy a, shTy b]
+/-- a byte is the `UInt64` that holds it -/
+def wSh : Sh → Sh | .b8 => .uw | .big => .uw | .p a b => .p (wSh a) (wSh b) | s => s
+def wPs : Ps → Ps | .sh s => .sh (wSh s) | p => p
+def DefI.words (d : DefI) : DefI := { d with params := d.params.map wPs, res := wSh d.res }
 def psSh : Ps → Sh | .inp => .ls | .fuel => .nt | .sh s => s
 
 def lit (s : Sh) (k : Nat) : X :=
@@ -35,14 +43,9 @@ def lit (s : Sh) (k : Nat) : X :=
   | .nt => apps (.c "OfNat.ofNat" [0]) [.c "Nat" [], .nat k, .app (.c "instOfNatNat" []) (.nat k)]
   | _ => apps (.c "OfNat.ofNat" [0]) [U, .nat k, .app (.c "UInt64.instOfNat" []) (.nat k)]
 
-/-- `.bin` op codes 1..7 → (class op, instance) -/
+/-- `.bin` op code → (class op, instance): the operator table's `lc` column (Nano/Base/OpTab) -/
 def binX (op : Nat) (a b : X) : X :=
-  let (f, i, j) := match op with
-    | 1 => ("HAdd.hAdd", "instHAdd", "instAddUInt64") | 2 => ("HSub.hSub", "instHSub", "instSubUInt64")
-    | 3 => ("HMul.hMul", "instHMul", "instMulUInt64") | 4 => ("HAnd.hAnd", "instHAndOfAndOp", "instAndOpUInt64")
-    | 5 => ("HOr.hOr", "instHOrOfOrOp", "instOrOpUInt64")
-    | 6 => ("HShiftLeft.hShiftLeft", "instHShiftLeftOfShiftLeft", "instShiftLeftUInt64")
-    | _ => ("HShiftRight.hShiftRight", "instHShiftRightOfShiftRight", "instShiftRightUInt64")
+  let (f, i, j) := (OpTab.row op).lc
   apps (.c f [0, 0, 0]) [U, U, U, apps (.c i [0]) [U, .c j []], a, b]
 
 /-- shift free bvars ≥ `c` by `d` -/
@@ -74,20 +77,29 @@ def X.dropHead : X → X
   | .lt nd t v b => if b.uses 0 then .lt nd t v b else X.inst (.bv 0) 0 b.dropHead
   | e => e
 
+/-- the BEq instance Lean 4.35.0-rc3 elaborates for `==` on UInt64 (through `Std.LinearOrderPackage`; the instance is
+private in `Init.Data.UInt.Package`, its name has a numeric component); `Nat` keeps `instBEqOfDecidableEq` -/
+def beqInstU : X :=
+  apps (.c "Std.PreorderPackage.toBEq" [0]) [U, apps (.c "Std.LinearPreorderPackage.toPreorderPackage" [0]) [U,
+    apps (.c "Std.LinearOrderPackage.toLinearPreorderPackage" [0]) [U,
+      .c "instLinearOrderPackageUInt64" []]]]
+
 /-- for `<`, Lean's `UInt64.decLt` instance takes the operands with their LEADING unused `have`s dropped (observed on fuzz
 programs with `let` inside a condition); for `==` the `instDecidableEqBool` instance keeps them as they are -/
-def iteX (r : Sh) (n : Bool) (cmp : Nat) (a b t e : X) : X :=
+def iteC (r : Sh) (n : Bool) (cmp : Nat) (a b t e : X) : X :=
   let T := if n then X.c "Nat" [] else U
   if cmp = 1 then
-    let q := apps (.c "BEq.beq" [0]) [T, apps (.c "instBEqOfDecidableEq" [0])
-      [T, .c (if n then "instDecidableEqNat" else "instDecidableEqUInt64") []], a, b]
+    let q := apps (.c "BEq.beq" [0]) [T, if n then apps (.c "instBEqOfDecidableEq" [0]) [T, .c "instDecidableEqNat" []]
+      else beqInstU, a, b]
     apps (.c "ite" [1]) [shTy r, apps (.c "Eq" [1]) [.c "Bool" [], q, .c "Bool.true" []],
       apps (.c "instDecidableEqBool" []) [q, .c "Bool.true" []], t, e]
   else
     apps (.c "ite" [1]) [shTy r, apps (.c "LT.lt" [0]) [T, .c (if n then "instLTNat" else "instLTUInt64") [], a, b],
       apps (.c (if n then "Nat.decLt" else "UInt64.decLt") []) [a.dropHead, b.dropHead], t, e]
+/-- code 4, `a > b`: Lean's `b < a` -/
+def iteX (r : Sh) (n : Bool) (cmp : Nat) (a b t e : X) : X := if cmp = 4 then iteC r n 2 b a t e else iteC r n cmp a b t e
 
-/-- prim ids 1..9 (ParSpec.primSig): name, parameter kinds incl. the input, result -/
+/-- prim ids 1..9 (ParSpec.primSig; `.blt` 1..3: the same names for a built list): name, parameter kinds incl. the input, result -/
 def primInfo : Nat → String × List Ps × Sh
   | 1 => ("len'", [.inp], .nt) | 2 => ("rd", [.inp, .sh .uw], .uw) | 3 => ("len", [.inp], .uw)
   | 4 => ("put", [.sh .ls, .sh .uw], .ls) | 6 => ("bsize", [.sh .bf], .uw) | 7 => ("bget", [.sh .bf, .sh .uw], .uw)
@@ -109,13 +121,15 @@ def sideNils : List Tok → List Bool
 inductive Na
   | const (v : UInt64) | loc (slot w : Nat) | bin (op : Nat) (a b : Na) | ite (cmp : Nat) (a b t e : Na)
   | letE (pr : Bool) (slot w : Nat) (v b : Na) | pair (cs : List Na) | call (id : Nat) (args : List Na)
-  | prim (p : Nat) (args : List Na) | nil (lst : Bool) | loop (z s : Na) | cont (e : Na)
+  | prim (p : Nat) (args : List Na) | blt (p : Nat) (args : List Na) | con (h : Bool) (e : Na) | nil (lst : Bool) | loop (z s : Na) | cont (e : Na)
 
 mutual
 def Na.erase : Na → Nd
   | .const v => .const v | .loc s w => .loc s w | .bin op a b => .bin op a.erase b.erase
   | .ite c a b t e => .ite c a.erase b.erase t.erase e.erase | .letE _ s w v b => .letE s w v.erase b.erase
   | .pair cs => .pair (Na.eraseL cs) | .call i as => .call i (Na.eraseL as) | .prim p as => .prim p (Na.eraseL as)
+  | .blt p as => bltNd p (Na.eraseL as)
+  | .con h e => if h then hide e.erase else .pair [e.erase]
   | .nil _ => .prim 5 [] | .loop z s => .loop z.erase s.erase | .cont e => .cont e.erase
 def Na.eraseL : List Na → List Nd
   | [] => [] | a :: as => a.erase :: Na.eraseL as
@@ -128,6 +142,11 @@ mutual
 /-- annotate in pre-order, consuming the side flags -/
 def annot : Nd → Sd → Option (Na × Sd)
   | .const v, st => some (.const v, st)
+  | .bin 4 (.prim 7 as) (.pair [.const 255]), st => do let (as', st) ← annotL as st; pure (.blt 2 as', st)
+  | .pair [.pair [.pair [a]]], st => do let (a', st) ← annot a st; pure (.con true a', st)   -- the conversions, `ParSpec.mark`
+  | .pair [.bin op a b], st => do let (e, st) ← annot (.bin op a b) st; pure (.con false e, st)
+  | .pair [.pair [.prim 6 as]], st => do let (as', st) ← annotL as st; pure (.blt 1 as', st)
+  | .pair [.prim 6 as], st => do let (as', st) ← annotL as st; pure (.blt 3 as', st)
   | .loc s w, st => some (.loc s w, st)
   | .bin op a b, st => do let (a', st) ← annot a st; let (b', st) ← annot b st; pure (.bin op a' b', st)
   | .ite c a b t e, st => do
@@ -160,6 +179,7 @@ def findB (q : Nat × Ps → Bool) : Bs → Option Nat
 def findSlot (s : Nat) : Bs → Option (Nat × Sh)
   | [] => none
   | (s', .sh sh) :: bs => if s' = s then some (0, sh) else (findSlot s bs).map fun (i, sh) => (i + 1, sh)
+  | (s', .fuel) :: bs => if s' = s then some (0, .nt) else (findSlot s bs).map fun (i, sh) => (i + 1, sh)
   | _ :: bs => (findSlot s bs).map fun (i, sh) => (i + 1, sh)
 
 def inpX (bs : Bs) : Option X := (findB (fun b => b.2 == .inp) bs).map .bv
@@ -178,21 +198,24 @@ def expSplit : Option Sh → Option Sh × Option Sh
 structure Cx where
   defs : List DefI
   self : String × List Ps   -- the loop's name and state kinds (CONTINUE)
-  nat : Nat → Bool          -- slot has numeral class Nat (NumSpec.slotNat)
+  res : Sh := .uw           -- the def's result shape: a CONTINUE (the self call) has it, so it is accepted only there
+  j : Nat := 0              -- the counter's place among the loop's parameters in the source (`DefI.cj`)
+  loop : Bool := false      -- the def's first parameter is the fuel (a CONTINUE is the self call of a fuel loop)
 
-/-- a literal-only term of numeral class Nat: literals and Nat-bound slots under `if` branches and `let`s (a `let` of
-a Nat slot `s` to such a value binds a Nat) -/
-def natE (nat : Nat → Bool) (bs : Bs) : Na → Bool
+/-- a Nat, or a plain number that nothing outside decides (a comparison's side, a `let`'s value): then Lean makes it a Nat -/
+def natE (ds : List DefI) (bs : Bs) : Na → Bool
   | .const _ => true
-  | .loc s w => w == 1 && (match findSlot s bs with | some (_, .nt) => true | _ => false)
-  | .ite _ _ _ t e => natE nat bs t && natE nat bs e
-  | .letE pr s _ v b => natE nat (if !pr && nat s && natE nat bs v then (s, .sh .nt) :: bs else bs) b
+  | .loc s _ => (match findSlot s bs with | some (_, .nt) => true | _ => false)
+  | .ite _ _ _ t e => natE ds bs t && natE ds bs e
+  | .call i _ => (match ds[i]? with | some d => d.res == .nt | none => false)
+  | .prim p _ => p == 1
+  | .blt p _ => p == 1
   | _ => false
 
-/-- a tuple value with a Nat-class literal field (`let p := (1, ..)`): Lean types the field Nat; not supported -/
-def natPair (nat : Nat → Bool) (bs : Bs) (s : Nat) : Na → Bool
-  | .pair cs => cs.zipIdx.any fun (c, i) => nat (s + i) && natE nat bs c
-  | _ => false
+/-- the shapes to ask a tuple's fields for: `expSplit`; if none is known, Nat for a Nat: `(if c then 3 else k, a)` -/
+def expP (ds : List DefI) (bs : Bs) (exp : Option Sh) (a b : Na) : Option Sh × Option Sh :=
+  let n (e : Na) := if natE ds bs e then some Sh.nt else none
+  ((expSplit exp).1 <|> n a, (expSplit exp).2 <|> n b)
 
 def nameS (n : List Nat) : String := String.ofList (n.map Char.ofNat)
 
@@ -207,6 +230,11 @@ def inps (bs : Bs) : List Ps → Option (List X)
   | .inp :: ps => do some ((← inpX bs) :: (← inps bs ps))
   | _ => none
 
+/-- G5: the fuel argument of a non-tail self-call is the fuel binder's slot, `LOCAL s 1` -/
+def isFuelAt (s : Nat) : Na → Bool
+  | .loc s' w => s' == s && w == 1
+  | _ => false
+
 mutual
 /-- emit `e` at expected shape `exp` (none: no expected type, as for a `let` value): the Expr and the shape of its
 value (none for a CONTINUE). Every typing / slot fact the correctness proof uses is CHECKED here (none = reject):
@@ -219,20 +247,19 @@ def emit (cx : Cx) (bs : Bs) (exp : Option Sh) : Na → Option (X × Option Sh)
   | .bin op a b => do
     let (x, sa) ← emit cx bs (some .uw) a
     let (y, sb) ← emit cx bs (some .uw) b
-    if sa = some .uw ∧ sb = some .uw ∧ 1 ≤ op ∧ op ≤ 7 then some (binX op x y, some .uw) else none
+    if sa = some .uw ∧ sb = some .uw ∧ OpTab.OpOk op then some (binX op x y, some .uw) else none
   | .ite cmp a b t e => do
-    let n := natE cx.nat bs a && natE cx.nat bs b
+    let n := natE cx.defs bs a && natE cx.defs bs b
     let o := if n then Sh.nt else .uw
     let (x, sa) ← emit cx bs (some o) a
     let (y, sb) ← emit cx bs (some o) b
     let (tx, ts) ← emit cx bs exp t
     let (ex, es) ← emit cx bs exp e
     let r ← exp <|> ts <|> es
-    if sa = some o ∧ sb = some o ∧ (cmp = 1 ∨ cmp = 2) ∧ agree r ts ∧ agree r es then
+    if sa = some o ∧ sb = some o ∧ CmpTab.CmpOk cmp ∧ agree r ts ∧ agree r es then
       some (iteX r n cmp x y tx ex, some r) else none
   | .letE pr s w v b => do
-    let n := !pr && cx.nat s && natE cx.nat bs v
-    if natPair cx.nat bs s v then none else
+    let n := !pr && natE cx.defs bs v
     let (vx, vs) ← emit cx bs (if n then some .nt else none) v
     let vsh ← vs
     if ¬ (vsh.width = w ∧ fresh s bs ∧ (n → vsh = .nt)) then none else
@@ -249,7 +276,7 @@ def emit (cx : Cx) (bs : Bs) (exp : Option Sh) : Na → Option (X × Option Sh)
       let (bx, bsh) ← emit cx ((s, .sh vsh) :: bs) exp b
       some (.lt true (shTy vsh) vx bx, bsh)
   | .pair [a, b] => do
-    let (ea, eb) := expSplit exp
+    let (ea, eb) := expP cx.defs bs exp a b
     let (ax, sa) ← emit cx bs ea a
     let (bx, sb) ← emit cx bs eb b
     let A ← sa
@@ -259,15 +286,28 @@ def emit (cx : Cx) (bs : Bs) (exp : Option Sh) : Na → Option (X × Option Sh)
   | .pair _ => none
   | .call i as => do
     let d ← cx.defs[i]?
+    if nameS d.name = cx.self.1 then
+      -- G5: a non-tail self-call of a fuel loop, `CALL self (LOCAL 0 1, args..)`: the X of a CONTINUE, as a value
+      if cx.loop = false then none else
+      emitSelf cx bs d as
+    else
     let xs ← args cx bs d.params as
-    some (apps (.c (nameS d.name) []) xs, some d.res)
+    some (apps (.c (nameS d.name) []) (mv d.cj xs), some d.res)
   | .nil lst => some (if lst then (.app (.c "List.nil" [0]) (.c "UInt8" []), some .ls) else (.c "bnew" [], some .bf))
   | .prim p as => do
     if p = 5 ∨ p = 0 ∨ 9 < p then none else
     let (n, ps, r) := primInfo p
     some (apps (.c n []) (← args cx bs ps as), some r)
+  | .blt p as => do
+    if p = 0 ∨ 3 < p then none else
+    let (n, ps, r) := primInfo p
+    some (apps (.c n []) (← args cx bs (ps.map fun q => if q == .inp then .sh .ls else q) as), some r)
+  | .con _ e => do   -- a conversion between UInt8 and UInt64: a byte is the word that holds it
+    let (x, s) ← emit cx bs (some .uw) e
+    if s = some .uw then some (x, some .uw) else none
   | .loop _ _ => none
   | .cont e => do
+    if exp ≠ some cx.res ∨ cx.loop = false then none else
     let (n, sps) := cx.self
     let fi ← findB (fun b => b.2 == .fuel) bs
     if (sps.filter (· != .inp)).length = 1 then
@@ -275,10 +315,10 @@ def emit (cx : Cx) (bs : Bs) (exp : Option Sh) : Na → Option (X × Option Sh)
       let (x, sx) ← emit cx bs (some (psSh p)) e
       if sx ≠ some (psSh p) then none else
       let xs ← sps.mapM fun q => if q == .inp then inpX bs else some x
-      some (apps (.c n []) (.bv fi :: xs), none)
+      some (apps (.c n []) (mv cx.j (.bv fi :: xs)), none)
     else
       match e with
-      | .pair cs => do some (apps (.c n []) (.bv fi :: (← args cx bs sps cs)), none)
+      | .pair cs => do some (apps (.c n []) (mv cx.j (.bv fi :: (← args cx bs sps cs))), none)
       | _ => none
 
 /-- arguments for parameter kinds `ps` (the input re-inserted), each of its parameter's shape; structural on the
@@ -293,6 +333,17 @@ def args (cx : Cx) (bs : Bs) : List Ps → List Na → Option (List X)
       if sx ≠ some (psSh p) then none else
       some (List.replicate n ix ++ x :: (← args cx bs ps' as))
     | (_, []) => none
+/-- G5: a non-tail self-call `CALL self (LOCAL s 1, args..)` (`s` = the fuel binder's slot): the def applied to the
+fuel binder (the step's predecessor) and the arguments -/
+def emitSelf (cx : Cx) (bs : Bs) (d : DefI) : List Na → Option (X × Option Sh)
+  | [] => none
+  | a0 :: rest =>
+    if d.params.head? ≠ some .fuel then none else do
+    let fi ← findB (fun b => b.2 == .fuel) bs
+    let b ← bs[fi]?
+    if isFuelAt b.1 a0 = false then none else do
+    let xs ← args cx bs (d.params.drop 1) rest
+    some (apps (.c (nameS d.name) []) (mv d.cj (.bv fi :: xs)), some d.res)
 end
 
 /-- parameter binders from slot `s` -/
@@ -304,65 +355,91 @@ def piX (ps : List Ps) (r : X) : X := ps.foldr (fun p a => .pi (shTy (psSh p)) a
 def lamX (ps : List Ps) (b : X) : X := ps.foldr (fun p a => .lam (shTy (psSh p)) a) b
 
 /-- one def: (type, value); the body's shape must be the result shape -/
-def emitDef (defs : List DefI) (nat : Nat → Bool) (di : DefI) (b : Na) : Option (X × X) := do
-  let ty := piX di.params (shTy di.res)
-  let cx : Cx := { defs, self := (nameS di.name, di.params.drop 1), nat }
-  let bs := binders 0 di.params []
+def emitDef (defs : List DefI) (di : DefI) (b : Na) : Option (X × X) := do
+  let ty := piX (mv di.cj di.params) (shTy di.res)
+  let cx : Cx := { defs, self := (nameS di.name, di.params.drop 1), res := di.res, j := di.cj, loop := di.params.head? == some .fuel }
+  let bs := (mv di.cj (binders 0 di.params []).reverse).reverse
   match b with
   | .loop z s =>
     if di.params.head? ≠ some .fuel then none else
     let (zx, zs) ← emit cx bs (some di.res) z
     let (sx, ss) ← emit cx ((0, .fuel) :: bs) (some di.res) s
     if agree di.res zs ∧ agree di.res ss ∧ zs.isSome then
-      some (ty, lamX di.params (apps (.c "Nat.casesOn" [1]) [.lam (.c "Nat" []) (shTy di.res), .bv (bs.length - 1), zx,
+      some (ty, lamX (mv di.cj di.params) (apps (.c "Nat.casesOn" [1]) [.lam (.c "Nat" []) (shTy di.res), .bv (bs.length - 1 - di.cj), zx,
         .lam (.c "Nat" []) sx])) else none
   | b =>
     let (bx, bsh) ← emit cx bs (some di.res) b
-    if bsh = some di.res then some (ty, lamX di.params bx) else none
-
-/-- the def's slots of numeral class Nat: `NumSpec.slotNat ks ws da` on slots 0..nslots, the groups computed once -/
-def natList (ks ws : List Nat) (da : DefA) : List Nat :=
-  let gs := (NumSpec.colD ks ws da).1
-  let u := NumSpec.markD 1 gs da
-  (List.range (da.nslots + 1)).filter fun s => gs.any (·.vs.contains s) && !u.contains s
-theorem natList_eq (ks ws : List Nat) (da : DefA) (s : Nat) (hs : s ≤ da.nslots) :
-    (natList ks ws da).contains s = NumSpec.slotNat ks ws da s := by
-  have hr : s ∈ List.range (da.nslots + 1) := List.mem_range.2 (by omega)
-  simp only [natList, NumSpec.slotNat]
-  rw [Bool.eq_iff_iff, List.contains_iff_mem, List.mem_filter]
-  simp [hr]
+    if bsh = some di.res then some (ty, lamX (mv di.cj di.params) bx) else none
 
 /-- names a program may not use for its defs: the fragment's fixed constants -/
 def reserved (n : String) : Bool :=
-  n.any (· == '.') || n ∈ ["ite", "rd", "len", "len'", "put", "bnew", "bsize", "bget", "bset", "bpush"]
+  n.toList.any (· == '.') || n ∈ ["ite", "rd", "len", "len'", "put", "bnew", "bsize", "bget", "bset", "bpush",
+    "Nat", "instOfNatNat", "cond", "instHMod", "instHAdd", "instAddNat", "outParam", "instHMul", "instMulUInt64", "instAddUInt64", "instMulNat", "instHSub", "instSubUInt64", "List", "UInt8", "UInt64", "Bool", "instHAndOfAndOp", "instAndOpUInt64", "instHOrOfOrOp", "instOrOpUInt64", "instHShiftLeftOfShiftLeft", "instShiftLeftUInt64", "instHShiftRightOfShiftRight", "instShiftRightUInt64", "instHDiv",
+    "instHXorOfXorOp", "instXorOpUInt64", "instDivUInt64", "instModUInt64", "Eq", "DecidableEq", "instBEqOfDecidableEq", "instDecidableEqUInt64", "instDecidableEqNat", "Prod", "instLTNat", "instLTUInt64", "Buf", "bgetN", "bsetN", "instHAppendOfAppend", "instDecidableEqBool", "instLinearOrderPackageUInt64"]
 
 /-- the Exprs of a parsed program (defs `ds`, bodies `as` from position `i`, side flags `st`): (name, type, value)
 per def; def `i` must have id `i` -/
-def emitAllL (ds : List DefI) (i : Nat) : List (List Nat) → List DefA → Sd → Option (List (String × X × X))
-  | _, [], ([], []) => some []
-  | _, [], _ => none
-  | n :: ns, (da :: as), st => do
+def emitAll (ds : List DefI) (i : Nat) : List DefA → Sd → Option (List (String × X × X))
+  | [], ([], []) => some []
+  | [], _ => none
+  | da :: as, st => do
     if da.id ≠ i then none else
     let (b, st) ← annot da.body st
     let di ← ds[i]?
-    let (t, v) ← emitDef ds (fun s => n.contains s) di b
-    let rest ← emitAllL ds (i + 1) ns as st
+    let (t, v) ← emitDef ds di b
+    let rest ← emitAll ds (i + 1) as st
     some ((nameS di.name, t, v) :: rest)
-  | [], _ :: _, _ => none
 
-/-- with each def's Nat slots (`natList`, i.e. `NumSpec.slotNat`) -/
-def emitAll (ds : List DefI) (ks ws : List Nat) (i : Nat) (as : List DefA) (st : Sd) : Option (List (String × X × X)) :=
-  emitAllL ds i (as.map (natList ks ws)) as st
+def binNames : List String := ["HAdd.hAdd", "HSub.hSub", "HMul.hMul", "HAnd.hAnd", "HOr.hOr", "HShiftLeft.hShiftLeft",
+  "HShiftRight.hShiftRight", "HXor.hXor", "HDiv.hDiv", "HMod.hMod"]
+def primNames : List String := ["rd", "len", "len'", "put", "bnew", "bsize", "bget", "bset", "bpush"]
+/-- the constant names `Ev`'s rules read -/
+def fragNames : List String := ["OfNat.ofNat", "ite", "Prod.mk", "Prod.casesOn", "Nat.casesOn", "List.nil"] ++ binNames ++
+  primNames
+
+/-- the decidable form of `NamesOK` -/
+def namesB (e : List (String × X × X)) : Bool := (e.map (·.1)).all fun n => !(fragNames.contains n)
+
+/-- an `ite`'s decision term is the emitter's (`iteX`): `<` with the operands' leading unused `let`s dropped, or
+`instDecidableEqBool` on the `Eq`'s sides -/
+def ddShapeB : X → X → Bool
+  | .app (.app (.app (.app (.c "LT.lt" _) _) _) a) b, .app (.app (.c dn []) a') b' =>
+    (dn == "UInt64.decLt" || dn == "Nat.decLt") && a' == a.dropHead && b' == b.dropHead
+  | .app (.app (.app (.c "Eq" _) _) q) tt, .app (.app (.c "instDecidableEqBool" []) q') tt' => q' == q && tt' == tt
+  | _, _ => false
+
+/-- every `ite` node (through applications, `let` values / bodies, `λ` bodies) has the emitter's decision term -/
+def ddAllB : X → Bool
+  | .app (.app (.app (.app (.app (.c "ite" _) T) c) dd) t) f =>
+    ddShapeB c dd && ddAllB T && ddAllB c && ddAllB dd && ddAllB t && ddAllB f
+  | .app f a => ddAllB f && ddAllB a
+  | .lt _ _ v b => ddAllB v && ddAllB b
+  | .lam _ b => ddAllB b
+  | _ => true
+
+/-- the lexer's token words of a text, computed (`LexSpec.LexesN`: the reference lexer on the text, with a `;` token
+at each of `LaySpec.sites` when a `let` has no `;`) -/
+def lexN (src : List UInt8) : Option (List UInt64) :=
+  (lexAll (src.length + 1) src).bind fun w =>
+    if LexSpec.bal w then some w else LexSpec.lexS src.length (2 * src.length + 2) (LaySpec.sites src) src
 
 /-- the Exprs of a program text -/
 def emitXs (src : List UInt8) : Except String (List (String × X × X)) := do
-  let some ws := lexAll (src.length + 1) src | throw "lex"
-  let some toks := tokens ws | throw "tokens"
+  let some ws := lexN src | throw "lex"
+  let some ts := DsSpec.ds ws | throw "desugar"
+  let some toks := tokens ts | throw "tokens"
   let some (ds, as) := pDefs (8 * toks.length + 8) (toks.length + 1) [] toks | throw "parse"
+  let ds := ds.map ExprSpec.DefI.words
+  unless (match ds.getLast? with | some d => isMain d | none => false) do throw "main"
   if !NumSpec.numOkP as then throw "num"
-  let some o := emitAll ds (as.map (·.kind)) (as.map (·.nres)) 0 as (sideLets toks, sideNils toks) | throw "emit"
+  let some o := emitAll ds 0 as (sideLets toks, sideNils toks) | throw "emit"
   let ns := o.map (·.1)
-  if ns.eraseDups.length ≠ ns.length ∨ ns.any reserved then throw "names" else pure o
+  if ns.eraseDups.length ≠ ns.length ∨ ns.any reserved then throw "names"
+  unless namesB o do throw "frag names"
+  unless (ds[as.length - 1]?.map fun d => (d.name, d.params, d.res)) == some ([109], [.inp], .ls) do throw "main sig"
+  unless o.all (fun e => ddAllB e.2.2) do throw "dd"
+  unless LaySpec.layOk src do throw "layout"
+  pure o
 
 /-- the S text of a program: one `D name type value` line per def -/
 def emitProg (src : List UInt8) : Except String String := do

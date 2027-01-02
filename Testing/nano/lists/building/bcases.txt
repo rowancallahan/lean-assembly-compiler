@@ -1,0 +1,96 @@
+up|def f : List UInt8 → List UInt8@  | [] => []@  | b :: t => b :: f t
+upm|def f (x : List UInt8) : List UInt8 := match x with@  | [] => []@  | b :: t => b :: f t
+rev|def f : List UInt8 → List UInt8@  | [] => []@  | b :: t => f t ++ [b]
+two|def f : List UInt8 → List UInt8@  | [] => []@  | b :: t => b :: b :: f t
+lit|def f : List UInt8 → List UInt8@  | [] => [1, 2]@  | b :: t => 300 :: b :: f t
+el|def f : List UInt8 → List UInt8@  | [] => []@  | b :: t => (b.toUInt64 + 1).toUInt8 :: f t
+el57|def f : List UInt8 → List UInt8@  | [] => []@  | b :: t => (5 - 7).toUInt8 :: f t
+el57n|def f : List UInt8 → List UInt8@  | [] => []@  | b :: t => (5 - 7 : UInt64).toUInt8 :: f t
+elw|def f : List UInt8 → List UInt8@  | [] => []@  | b :: t => let w := b.toUInt64 * 3; w.toUInt8 :: f t
+elif|def f : List UInt8 → List UInt8@  | [] => []@  | b :: t => if b.toUInt64 < 100 then b :: f t else f t
+ifmid|def f : List UInt8 → List UInt8@  | [] => []@  | b :: t => (if b.toUInt64 < 100 then [b] else []) ++ f t
+iftail|def f : List UInt8 → List UInt8@  | [] => []@  | b :: t => b :: if b.toUInt64 < 100 then f t else []
+twice|def f : List UInt8 → List UInt8@  | [] => [9]@  | b :: t => f t ++ b :: f t
+prec|def f : List UInt8 → List UInt8@  | [] => []@  | b :: t => b :: t ++ f t
+rest|def f : List UInt8 → List UInt8@  | [] => []@  | b :: t => if b.toUInt64 == 10 then t else f t
+many|def f : List UInt8 → List UInt8@  | [] => []@  | b :: t => [b, 10, b] ++ f t ++ [b, 0]
+par|def f : List UInt8 → List UInt8@  | [] => []@  | b :: t => (b :: f t)
+parmid|def f : List UInt8 → List UInt8@  | [] => []@  | b :: t => (b :: f t) ++ [1]
+arg|def f : List UInt8 → UInt64 → List UInt8@  | [], a => [a.toUInt8]@  | b :: t, a => a.toUInt8 :: f t (a + b.toUInt64)@def m (x : List UInt8) : List UInt8 := f x 3
+acc|def f : List UInt8 → Bytes → List UInt8@  | [], a => a@  | b :: t, a => f t (a ++ [b])@def m (x : List UInt8) : List UInt8 := f x []
+acc2|def f : List UInt8 → Bytes → List UInt8@  | [], a => a ++ a@  | b :: t, a => b :: f t (a ++ [b])@def m (x : List UInt8) : List UInt8 := f x [7]
+revacc|def f : List UInt8 → Bytes → List UInt8@  | [], a => a@  | b :: t, a => f t (b :: a)@def m (x : List UInt8) : List UInt8 := f x []
+letrec|def f : List UInt8 → List UInt8@  | [] => []@  | b :: t => let r := f t; b :: r
+two defs|def g : List UInt8 → List UInt8@  | [] => []@  | b :: t => b :: b :: g t@def f : List UInt8 → List UInt8@  | [] => []@  | b :: t => g t ++ f t
+m only|def m (x : List UInt8) : List UInt8 := [1, 2] ++ x ++ (3 :: [])
+m let|def f : List UInt8 → List UInt8@  | [] => []@  | b :: t => b :: f t@def m (x : List UInt8) : List UInt8 := let y := f x; y ++ [len y |>.toUInt8] ++ y
+m let2|def f : List UInt8 → List UInt8@  | [] => []@  | b :: t => b :: f t@def m (x : List UInt8) : List UInt8 := let y := f x; let z := y ++ [1]; z ++ f x ++ z
+prec app|def g (y : Bytes) : List UInt8 := y ++ [5]@def m (x : List UInt8) : List UInt8 := let y := put [] 3; let z := g y ++ [1]; z
+counter|def f : Nat → List UInt8@  | 0 => []@  | n + 1 => 65 :: f n@def m (x : List UInt8) : List UInt8 := f (len' x)
+fuelm|def f (n : Nat) (a : UInt64) : List UInt8 := match n with@  | 0 => []@  | k + 1 => a.toUInt8 :: f k (a + 1)@def m (x : List UInt8) : List UInt8 := f 5 (rd x 0)
+matchr|def f (a : UInt64) : List UInt8 := match a with@  | 1 => [1]@  | 2 | 3 => [2, 3]@  | _ => a.toUInt8 :: []@def m (x : List UInt8) : List UInt8 := f (rd x 0) ++ f 2
+put mix|def f : List UInt8 → List UInt8@  | [] => []@  | b :: t => put (f t) b.toUInt64 ++ [1]
+section|section@variable (q : UInt64)@def f : List UInt8 → List UInt8@  | [] => []@  | b :: t => b :: f t@end
+ns|namespace A@def f : List UInt8 → List UInt8@  | [] => []@  | b :: t => b :: f t@end A@def m (x : List UInt8) : List UInt8 := A.f x
+bool|def f (c : Bool) : List UInt8 := if c then [1] else []@def m (x : List UInt8) : List UInt8 := f true ++ f false ++ f (rd x 0 == 7)
+boolel|def f (c : Bool) : List UInt8 := [c.toUInt8]@def m (x : List UInt8) : List UInt8 := f true
+natel|def f (n : Nat) : List UInt8 := [n.toUInt8]@def m (x : List UInt8) : List UInt8 := f (len' x)
+enum|inductive C where@  | red@  | blue@def f (c : C) : List UInt8 := match c with@  | .red => [1]@  | .blue => 2 :: []@def m (x : List UInt8) : List UInt8 := f .red ++ f C.blue
+idx|def f : List UInt8 → List UInt8@  | [] => []@  | b :: t => f t[b]
+plus|def f : List UInt8 → List UInt8@  | [] => []@  | b :: t => b.toUInt64 + 1 :: f t
+bplus|def f : List UInt8 → List UInt8@  | [] => []@  | b :: t => b + 1 :: f t
+shadow|def f : List UInt8 → List UInt8@  | [] => []@  | b :: t => let f := 3; [f.toUInt8]
+shadow2|def g (y : Bytes) : List UInt8 := y ++ [5]@def m (x : List UInt8) : List UInt8 := let g := 1; g.toUInt8 :: []
+letlist|def f (y : Bytes) : UInt64 := let z := y ++ [4]; rd z 0 + len z@def m (x : List UInt8) : List UInt8 := [(f [8]).toUInt8]
+sum|def f : List UInt8 → UInt64@  | [] => 0@  | b :: t => b.toUInt64 + f t@def m (x : List UInt8) : List UInt8 := (f x).toUInt8 :: x
+nested if|def f (a : UInt64) : List UInt8 := (if a < 5 then (if a < 2 then [1] else [2]) else [3]) ++ [4]@def m (x : List UInt8) : List UInt8 := f 1 ++ f 3 ++ f 9
+newline|def f : List UInt8 → List UInt8@  | [] => []@  | b :: t =>@    b ::@  b@:: f t@ ++ [@1]
+lam|def f : List UInt8 → List UInt8@  | [] => []@  | b :: t => (b :: []) ++ f t
+rest2|def f : List UInt8 → List UInt8@  | [] => []@  | b :: t => t ++ [b]
+rest3|def f : List UInt8 → List UInt8@  | [] => []@  | b :: t => b :: t
+let g|def g : List UInt8 → List UInt8@  | [] => []@  | b :: t => b :: g t@def f : List UInt8 → List UInt8@  | [] => []@  | b :: t => let r := g t; b :: r ++ f t ++ r
+self arg|def f : List UInt8 → Bytes → List UInt8@  | [], a => a@  | b :: t, a => f t (f t [b])@def m (x : List UInt8) : List UInt8 := f x []
+app prec|def h (y : Bytes) : UInt64 := len y@def f (a : UInt64) (y : Bytes) : List UInt8 := put y a@def m (x : List UInt8) : List UInt8 := let y := put [] 3; let z := f (h y) y ++ [1]; z
+app prec2|def h (y : Bytes) : UInt64 := len y@def m (x : List UInt8) : List UInt8 := let y := put [] 3; [(h y ++ [1]).toUInt8]
+ab|def f (y : Bytes) (z : Bytes) : UInt64 := if len y == len z then 1 else 2@def m (x : List UInt8) : List UInt8 := let y := put [] 3; [(f (y ++ [2]) (y ++ [3])).toUInt8] ++ y
+shift1|def f (r : UInt64) : List UInt8 := [511] ++ let i : UInt64 := r <<< 300; []@def m (x : List UInt8) : List UInt8 := f 1
+shift2|def m (x : List UInt8) : List UInt8 := [10, ((rd x 0) >>> 10).toUInt8] ++ 0 :: 256 :: []
+shift3|def m (x : List UInt8) : List UInt8 := 1 :: ((rd x 0) >>> 4).toUInt8 :: x
+shift4|def m (x : List UInt8) : List UInt8 := ((rd x 0) >>> 4).toUInt8 :: x ++ [1]
+letS|def f (y : Bytes) : List UInt8 := let z := 0 :: 10 :: []; let w := [1, 2] ++ z ++ y; z ++ w@def m (x : List UInt8) : List UInt8 := f [8, 9] ++ x
+letS2|def f : List UInt8 → List UInt8@  | [] => []@  | b :: t => let z := 1 :: f t; z
+letS3|def m (x : List UInt8) : List UInt8 := let z := (rd x 0 + 1).toUInt8 :: 65 :: []; z ++ z
+mx|def f (r : UInt64) : List UInt8 := [1]@def m (x : List UInt8) : List UInt8 := x
+m self|def m : List UInt8 → List UInt8@  | [] => []@  | b :: t => b :: m t
+m self2|def m (x : List UInt8) : List UInt8 := match x with@  | [] => []@  | b :: t => b :: t
+x1|def m (x : List UInt8) : List UInt8 := let z := x; put z 1
+x2|def m (x : List UInt8) : List UInt8 := if len x < 2 then x else put [] 1
+x3|def f (a : UInt64) (y : List UInt8) : List UInt8 := y@def m (x : List UInt8) : List UInt8 := f 1 x
+x4|def m (x : List UInt8) : List UInt8 := let n := len x; let y := x; let x := 3; put y x
+x5|def m (x : List UInt8) : List UInt8 := let x := put [] 3; x
+t1|def f : List UInt8 → List UInt8@  | [] => [1]@  | b :: t => let w := t; w ++ [b] ++ w
+pp|def f (y : Bytes) : List UInt8 := (y ++ [1]) ++ (2 :: y) ++ ((y ++ [3, 4]) ++ y) ++ [5]@def m (x : List UInt8) : List UInt8 := let y := x; f y
+if1|def m (x : List UInt8) : List UInt8 := (if 7 == (rd x 0) then [] else x ++ x) ++ []
+if2|def m (x : List UInt8) : List UInt8 := let z := if rd x 0 == 7 then [] else x ++ x; z ++ [9]
+if3|def m (x : List UInt8) : List UInt8 := let y := put [] 4; let z := y ++ if rd x 0 == 7 then [] else y ++ y; z ++ [9]
+if4|def m (x : List UInt8) : List UInt8 := let y := put [] 4; let z := y ++ if rd x 0 == 7 then y else y ++ [1]; z
+if5|def m (x : List UInt8) : List UInt8 := [2] ++ if rd x 0 == 7 then [1] else x ++ [3]
+if6|def g (y : Bytes) : List UInt8 := y@def m (x : List UInt8) : List UInt8 := g (if rd x 0 == 7 then [1] else [2] ++ [3])
+if7|def m (x : List UInt8) : List UInt8 := (5).toUInt8 :: (if rd x 0 == 7 then [1] else [2]) ++ [3]
+if8|def m (x : List UInt8) : List UInt8 := ((if rd x 0 == 7 then [1] else [2] ++ x) ++ [3]) ++ [4]
+mt1|def m (x : List UInt8) : List UInt8 := [1] ++ match rd x 0 with | 7 => [2] | _ => [3]
+mt2|def m (x : List UInt8) : List UInt8 := 1 :: match rd x 0 with | 7 => [2] ++ x | _ => [3]
+mt3|def m (x : List UInt8) : List UInt8 := let w := match rd x 0 with | 7 => 2 | n => n; w.toUInt8 :: x
+mt4|def m (x : List UInt8) : List UInt8 := if len x < 9 then [1] ++ if rd x 0 == 7 then [2] else match rd x 1 with | 7 => x | _ => x else []
+el2|def f : List UInt8 → List UInt8@  | [] => []@  | b :: t => (if b.toUInt64 == 10 then [13, 10] else [b]) ++ f t
+el3|def g (y : Bytes) : List UInt8 := y@def m (x : List UInt8) : List UInt8 := g [1, 2, 3] ++ g (put [4, 5] 6)
+par2|def m (x : List UInt8) : List UInt8 := let z := ([1] ++ x) ++ ([2] ++ x); z
+letarg|def h (y : Bytes) : Bytes := y@def m (x : List UInt8) : List UInt8 := h (let z := [11]; if rd x 0 < 3 then match rd x 1 with | 3 => [12] | _ => [13] else z)
+letarg2|def h (y : Bytes) : Bytes := y@def m (x : List UInt8) : List UInt8 := h (let w := rd x 0; [w.toUInt8, 2])
+wild|def f : List UInt8 → List UInt8@  | [] => []@  | _ :: t => _ :: f t
+own words|def f (x : List UInt8) : List UInt8 := put.toUInt8 :: x
+hole|def f : List UInt8 → List UInt8@  | [] => []@  | _ :: t => if 1 == _ then t else f t
+open 1|def f (x : List UInt8) (c : UInt64) : List UInt8 := let y := [10]; y ++ [(c >>> 4).toUInt8]@def m (x : List UInt8) : List UInt8 := f x 77
+open 2|def f (x : List UInt8) (c : UInt64) : List UInt8 := let y := [1] ++ [2]; (c >>> 4).toUInt8 :: y@def m (x : List UInt8) : List UInt8 := f x 77
+open 3|def f (x : List UInt8) (c : UInt64) : List UInt8 := let y := 10 :: []; let z := y ++ y; z ++ [(c >>> 4).toUInt8]@def m (x : List UInt8) : List UInt8 := f x 77
+structure behind|def v : List UInt8 → List UInt8@  | [] => []@  | b :: t => b :: v t@structure S where@  x : UInt64@  y : UInt64@def m (i : List UInt8) : List UInt8 := v i

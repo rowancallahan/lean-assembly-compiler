@@ -1,0 +1,8 @@
+Exports by DENOTES-3 of DENOTES-4's genl sources @2301b97 (lean 4.35.0-rc3, lean4export v4.35.0-rc3, con-leche @3b37939 --verified).
+Command, per tag: lean <tag>.lean -o out/<tag>.olean; lean4export <tag> -- $(cat <tag>.names) > <tag>.ndjson; con-leche <tag>.ndjson
+frag1: accepted 2453 declarations (1.17 s)
+rdite: accepted 2450 declarations (1.13 s)
+loopl: accepted 2452 declarations (1.20 s)
+pair:  accepted 2448 declarations (1.16 s)
+beq:   accepted 2450 declarations (1.15 s)
+Elaboration: 0 errors for every tag. Export stderr was empty.

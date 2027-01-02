@@ -2,7 +2,9 @@
 # gen(seed) → source text (nano subset, no comments). Helpers h<j> and fuel recursions g<j> form a DAG
 # (helpers call only lower helpers; fuel functions call helpers and themselves once); entry m is one of:
 # a fuel-driven accumulator loop writing output (o1), or a single fuel-recursion result as one byte.
-import random
+import os, random, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import typed as ty
 
 PARAMS = "abcdpqstuvw"   # UInt64 parameters (single letters, as the nano lexer requires)
 LETS = "yzr"            # let-bound locals
@@ -42,10 +44,10 @@ class Body:
         if k < 0.46:
             op = r.choice(["+", "-", "*", "&&&", "|||", "+", "-"])
             a, ca = self.expr(d - 1); b, cb = self.expr(d - 1)
-            return "(%s %s %s)" % (a, op, b), ca + cb
+            return "(%s)" % ty.pair(a, op, b), ca + cb
         if k < 0.54:
             a, ca = self.expr(d - 1)
-            return "(%s %s %d)" % (a, r.choice(["<<<", ">>>"]), r.randint(0, 70)), ca
+            return "(%s)" % ty.shift(a, r.choice(["<<<", ">>>"]), r.randint(0, 70)), ca
         if k < 0.66 and self.helpers:
             return self.call(d)
         if k < 0.78:
@@ -55,18 +57,18 @@ class Body:
             return "len x", 0
         c1, cc1 = self.cond(d - 1)
         t, ct = self.expr(d - 1); f, cf = self.expr(d - 1)
-        return "(if %s then %s else %s)" % (c1, t, f), cc1 + max(ct, cf)
+        return "(if %s %s)" % (c1, ty.branches(t, f)), cc1 + max(ct, cf)
 
     def cond(self, d):
         a, ca = self.expr(d); b, cb = self.expr(d)
-        return "%s %s %s" % (a, self.rng.choice(["==", "<", "=="]), b), ca + cb
+        return ty.pair(a, self.rng.choice(["==", "<", "=="]), b), ca + cb
 
     def let_body(self, d, names):
         # optional lets, then final expression
         lines, c = [], 0
         for nm in names:
             s, cs = self.expr(d)
-            lines.append("let %s := %s;" % (nm, s)); c += cs
+            lines.append("let %s : UInt64 := %s;" % (nm, s)); c += cs
             self.scope.append(nm)
         e, ce = self.expr(d)
         return "\n    ".join(lines + [e]) if lines else e, c + ce
@@ -149,4 +151,4 @@ def gen(seed):
         else:
             body = "put (put [] (g%d %s x %s)) ((g%d %s x %s) >>> 8)" % (fuel_name, fuel, fa, fuel_name, fuel, fa)
         out.append("def m (x : List UInt8) : List UInt8 := %s" % body)
-    return "\n".join(out) + "\n"
+    return ty.K + "\n".join(out) + "\n"

@@ -11,101 +11,47 @@ theorem primSig_one {t : Nat} {ps : List Ps} {rs : Sh} (h : primSig t = some (1,
   split at h <;> simp at h
   exact h.2.symm
 
-theorem pLoop_len : ∀ f cx m a ta ts nx r, pLoop f cx m a ta ts nx = some r → LenTy (a, ta, ts, nx) → LenTy r := by
-  intro f
-  induction f with
-  | zero => intros; simp_all [pLoop]
-  | succ f ih =>
-    intro cx m a ta ts nx r h hta
-    rw [pLoop.eq_def] at h
-    (repeat' split at h) <;> (try simp_all [-Prod.forall]) <;> (try subst_vars)
-    all_goals (first
-      | (exact hta)
-      | (subst h; exact hta)
-      | (exact ih _ _ _ _ _ _ _ h (fun as e => by cases e))
-      | (obtain ⟨_, _, h⟩ := Option.bind_eq_some_iff.mp h; split at h; exact ih _ _ _ _ _ _ _ h (fun as e => by cases e); simp at h))
-
-theorem pCallDef_len {f cx n ts nx r} (h : pCallDef f cx n ts nx = some r) : LenTy r := by
-  cases f with
-  | zero => simp [pCallDef] at h
-  | succ f =>
-    simp only [pCallDef] at h
-    split at h
-    · obtain ⟨_, _, rfl⟩ := Option.map_eq_some_iff.mp h; intro as e; cases e
-    · simp at h
+/-- per parse function, with the tail flag off (`pLoop`: when its left operand is; `pCallDef`: a call node, never `len'`) -/
+theorem lenTy_all (f : Nat) :
+    (HE (fun _ _ tl _ _ e ty r nx' => tl = false → LenTy (e, ty, r, nx')) f) ∧
+    (HB (fun _ _ tl _ _ _ e ty r nx' => tl = false → LenTy (e, ty, r, nx')) f) ∧
+    (HL (fun _ _ _ a ta ts nx e ty r nx' => LenTy (a, ta, ts, nx) → LenTy (e, ty, r, nx')) f) ∧
+    (HA (fun _ _ tl _ _ e ty r nx' => tl = false → LenTy (e, ty, r, nx')) f) ∧
+    (HC (fun _ _ _ _ _ e ty r nx' => LenTy (e, ty, r, nx')) f) ∧ (HG (fun _ _ _ _ _ _ _ _ => True) f) ∧
+    (HT (fun _ _ tl _ _ e ty r nx' => tl = false → LenTy (e, ty, r, nx')) f) ∧ (HU (fun _ _ _ _ _ _ _ _ => True) f) := by
+  refine p_induct ?E ?B ?L ?A ?C ?G ?T ?U f <;> intro f <;> constructor
+  -- by default: nothing is asked, or the tail flag is on, or the result is a sub-result's (`n`), or visibly not `len'`
+  all_goals first
+    | (intros; trivial)
+    | (intros; rename_i n h; exact n h)
+    | (intros; rename_i n _; exact n)
+    | (intros; intro _ h; cases h; done)
+    | (intros; intro _ h; simp at h; done)
+    | skip
+  case B.one =>
+    intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr _ _ _ na nl h; exact nl (na h)
+  case L.bin =>
+    intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ _ nl _; exact nl nofun
+  case L.bin8 =>
+    intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ nl _
+    exact nl (by intro _ e; simp only [byteOp] at e; split at e <;> cases e)
+  case A.mark =>
+    intro cx tl t r nx a ta r1 nx1 e ty _ _ hm _ _ _ e'
+    simp only [mark] at hm; repeat' split at hm
+    all_goals first | (cases hm; cases e') | cases hm
+  case A.prim =>
+    intro cx tl t r nx pid ps rs as r1 nx1 hp _ _ _ as' e
+    simp only [Nd.prim.injEq] at e; obtain ⟨rfl, _⟩ := e; exact congrArg _ (primSig_one hp)
+  case A.blt =>
+    intros; intro _ e; dsimp only [bltNd] at e; (repeat' split at e) <;> cases e
 
 /-- with the tail flag off: a parse whose node is `len' …` has type Nat -/
-theorem lenTy : ∀ f, (∀ cx ts nx r, pExpr f cx false ts nx = some r → LenTy r) ∧
+theorem lenTy (f : Nat) : (∀ cx ts nx r, pExpr f cx false ts nx = some r → LenTy r) ∧
     (∀ cx m ts nx r, pBin f cx false m ts nx = some r → LenTy r) ∧
     (∀ cx ts nx r, pApp f cx false ts nx = some r → LenTy r) ∧
-    (∀ cx ts nx r, pAtom f cx false ts nx = some r → LenTy r) := by
-  intro f
-  induction f with
-  | zero => refine ⟨?_, ?_, ?_, ?_⟩ <;> intros <;> simp_all [pExpr, pBin, pApp, pAtom]
-  | succ f ih =>
-    obtain ⟨iE, iB, iP, iA⟩ := ih
-    refine ⟨?_, ?_, ?_, ?_⟩
-    · intro cx ts nx r h
-      rw [pExpr.eq_def] at h
-      (repeat' split at h) <;> (try simp_all [-Prod.forall])
-      all_goals (repeat' (first
-        | (split at h <;> (try (simp at h; done)))
-        | (rw [Option.bind_eq_some_iff] at h; obtain ⟨_, _, h⟩ := h)
-        | (rw [Option.map_eq_some_iff] at h; obtain ⟨_, _, rfl⟩ := h)))
-      all_goals (try (obtain ⟨_, _, _, _, rfl⟩ := h))
-      all_goals (try (obtain ⟨_, _, _, _, _, rfl⟩ := h))
-      all_goals (try simp only)
-      all_goals (first
-        | (intro as e; cases e; done)
-        | (intro as e; simp at e; done)
-        | exact iE _ _ _ _ ‹_› | exact iB _ _ _ _ _ ‹_› | exact iP _ _ _ _ ‹_› | exact iA _ _ _ _ ‹_›
-        | exact iE _ _ _ _ h | exact iB _ _ _ _ _ h | exact iP _ _ _ _ h | exact iA _ _ _ _ h
-        | exact pCallDef_len h
-        | (have q := iE _ _ _ _ ‹_›; unfold LenTy at q ⊢; exact q)
-        | (intro as e; simp only [Nd.prim.injEq] at e; obtain ⟨rfl, _⟩ := e; exact congrArg _ (primSig_one ‹_›))
-        | (subst h; intro as e; cases e; done))
-    · intro cx m ts nx r h
-      rw [pBin.eq_def] at h
-      simp only at h
-      obtain ⟨x, hx, h⟩ := Option.bind_eq_some_iff.mp h
-      exact pLoop_len _ _ _ _ _ _ _ _ h (iP _ _ _ _ hx)
-    · intro cx ts nx r h
-      rw [pApp.eq_def] at h
-      (repeat' split at h) <;> (try simp_all [-Prod.forall])
-      all_goals (repeat' (first
-        | (split at h <;> (try (simp at h; done)))
-        | (rw [Option.bind_eq_some_iff] at h; obtain ⟨_, _, h⟩ := h)
-        | (rw [Option.map_eq_some_iff] at h; obtain ⟨_, _, rfl⟩ := h)))
-      all_goals (try (obtain ⟨_, _, _, _, rfl⟩ := h))
-      all_goals (try (obtain ⟨_, _, _, _, _, rfl⟩ := h))
-      all_goals (try simp only)
-      all_goals (first
-        | (intro as e; cases e; done)
-        | (intro as e; simp at e; done)
-        | exact iE _ _ _ _ ‹_› | exact iB _ _ _ _ _ ‹_› | exact iP _ _ _ _ ‹_› | exact iA _ _ _ _ ‹_›
-        | exact iE _ _ _ _ h | exact iB _ _ _ _ _ h | exact iP _ _ _ _ h | exact iA _ _ _ _ h
-        | exact pCallDef_len h
-        | (have q := iE _ _ _ _ ‹_›; unfold LenTy at q ⊢; exact q)
-        | (intro as e; simp only [Nd.prim.injEq] at e; obtain ⟨rfl, _⟩ := e; exact congrArg _ (primSig_one ‹_›))
-        | (subst h; intro as e; cases e; done))
-    · intro cx ts nx r h
-      rw [pAtom.eq_def] at h
-      (repeat' split at h) <;> (try simp_all [-Prod.forall])
-      all_goals (repeat' (first
-        | (split at h <;> (try (simp at h; done)))
-        | (rw [Option.bind_eq_some_iff] at h; obtain ⟨_, _, h⟩ := h)
-        | (rw [Option.map_eq_some_iff] at h; obtain ⟨_, _, rfl⟩ := h)))
-      all_goals (try (obtain ⟨_, _, _, _, rfl⟩ := h))
-      all_goals (try (obtain ⟨_, _, _, _, _, rfl⟩ := h))
-      all_goals (try simp only)
-      all_goals (first
-        | (intro as e; cases e; done)
-        | (intro as e; simp at e; done)
-        | exact iE _ _ _ _ ‹_› | exact iB _ _ _ _ _ ‹_› | exact iP _ _ _ _ ‹_› | exact iA _ _ _ _ ‹_›
-        | exact iE _ _ _ _ h | exact iB _ _ _ _ _ h | exact iP _ _ _ _ h | exact iA _ _ _ _ h
-        | exact pCallDef_len h
-        | (have q := iE _ _ _ _ ‹_›; unfold LenTy at q ⊢; exact q)
-        | (intro as e; simp only [Nd.prim.injEq] at e; obtain ⟨rfl, _⟩ := e; exact congrArg _ (primSig_one ‹_›))
-        | (subst h; intro as e; cases e; done))
+    (∀ cx ts nx r, pAtom f cx false ts nx = some r → LenTy r) :=
+  have h := lenTy_all f
+  ⟨fun _ _ _ _ hr => h.1 _ _ _ _ _ _ _ _ hr rfl, fun _ _ _ _ _ hr => h.2.1 _ _ _ _ _ _ _ _ _ hr rfl,
+    fun _ _ _ _ hr => h.2.2.2.1 _ _ _ _ _ _ _ _ hr rfl, fun _ _ _ _ hr => h.2.2.2.2.2.2.1 _ _ _ _ _ _ _ _ hr rfl⟩
 
 end ParSpec

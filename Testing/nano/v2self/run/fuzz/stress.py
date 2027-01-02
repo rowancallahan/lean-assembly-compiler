@@ -21,7 +21,7 @@ fails = 0
 
 def status(err):
     assert 'Sanitizer' not in err and 'runtime error' not in err, err[:500]
-    m = re.search(r'(?:a0 = |status )(-?\d+)', err)
+    m = re.search(r'status (-?\d+)', err)
     return int(m.group(1)) if m else None
 
 
@@ -118,7 +118,7 @@ for n in (CAP // 2 - 1, CAP // 2, CAP // 2 + 1):
     rc_p, out_p, st_p = run_pipe(RV + [str(T / 'rev.rv')], data, chunked=True, seed=n)
     rc_a, out_a, st_a = run_pipe(ARM + [str(rev_arm)], data, chunked=True, seed=n + 1)
     ok = nr[2] is not None and out_p == nr[2] and out_a == nr[2] and nr[2] == data[::-1] and st_p == st_a == nr[1]
-    check(f'reverse n={n} (exact output length {n})', ok or nr[1] == -2 and rc_p == rc_a == 1,
+    check(f'reverse n={n} (exact output length {n})', ok or nr[1] == -105 and rc_p == rc_a == 1,
           f'nanorun st={nr[1]} rv st={st_p} arm st={st_a} len={len(out_p)}')
 
 # D. stdout to a file vs a pipe; stdout to /dev/full (must not report success)
@@ -132,13 +132,13 @@ nr_full = subprocess.run(NR + [str(T / 'count.rv'), str(T / 'cnt.in'), '/dev/ful
 check('stdout /dev/full: both fail visibly (nonzero exit)', full.returncode != 0 and nr_full.returncode != 0,
       f'shim rc={full.returncode} nanorun rc={nr_full.returncode}')
 
-# E. work memory exhaustion: self-compile needs more than 1 MiB; both must report -1 (exit 1), no output
+# E. work memory exhaustion: self-compile needs more than 1 MiB; both must report -12 (exit 1), no output
 src_bytes = src.read_bytes()
 (T / 'self.src').write_bytes(src_bytes)
 rc_w, out_w, st_w = run_pipe(RV_1M + [str(B2)], src_bytes, chunked=False)
-check('work memory 1 MiB: shim_rv status -1 and exit 1', rc_w == 1 and st_w == -1 and out_w == b'', f'rc={rc_w} st={st_w}')
+check('work memory 1 MiB: shim_rv status -12 and exit 1', rc_w == 1 and st_w == -12 and out_w == b'', f'rc={rc_w} st={st_w}')
 w1 = subprocess.run(NR + [str(B2), str(T / 'self.src'), str(T / 'w1.bin'), '1'], capture_output=True, env=ENV)
-check('work memory 1 MiB: nanorun status -1 and exit 1 (same as shim)', w1.returncode == 1 and status(w1.stderr.decode()) == -1,
+check('work memory 1 MiB: nanorun status -12 and exit 1 (same as shim)', w1.returncode == 1 and status(w1.stderr.decode()) == -12,
       f'rc={w1.returncode}')
 
 # F. malformed code files: nanorun refuses (assert or trap); the shims run the bytes as they are
@@ -152,28 +152,43 @@ print(f'INFO odd-size code on shim_rv: rc={rc_o} (no check: shim has no code-siz
 rc_e = subprocess.run(RV + [str(T / 'empty.rv')], input=b'x', capture_output=True, env=ENV).returncode
 print(f'INFO empty code on shim_rv: rc={rc_e} (nanorun asserts on empty code)')
 
-# G. work-limit boundary: self-compile needs 73 MiB (nanorun); 72 MiB must give -1, 73 MiB must give B2.bin
-for mb in (72, 73):
+# G. work-limit boundary: the least MiB with which nanorun self-compiles (it changes with every compiler, so it is searched); the shim must
+# give -12 with one MiB less and B2.bin with exactly that much
+lo, hi = 1, 1024
+while hi - lo > 1:
+    mid = (lo + hi) // 2
+    p = subprocess.run([str(W / 'nanorun_fast'), str(B2), str(src), str(T / 'nr.out'), str(mid)], capture_output=True, env=ENV)
+    st = status(p.stderr.decode()); assert st in (0, -12), st
+    lo, hi = (lo, mid) if st == 0 else (mid, hi)
+for mb in (hi - 1, hi):
+    c = (V / 'run' / 'shim' / 'shim_rv.c').read_text(); assert c.count('WORK = 1 << 30') == 1
+    (W / f'shim_rv_{mb}M.c').write_text(c.replace('WORK = 1 << 30', f'WORK = {mb} << 20'))
+    subprocess.run(['riscv64-linux-gnu-gcc', '-O2', '-static', '-I', str(V / 'run' / 'shim'), str(W / f'shim_rv_{mb}M.c'), '-o', str(W / f'shim_rv_{mb}M')], check=True)
     rc, out, st = run_pipe(['qemu-riscv64-static', str(W / f'shim_rv_{mb}M'), str(B2)], src.read_bytes(), seed=mb)
-    if mb == 72:
-        check(f'work {mb} MiB: self-compile gives -1, exit 1, no output', rc == 1 and st == -1 and out == b'', f'rc={rc} st={st}')
+    if mb == hi - 1:
+        check(f'work {mb} MiB: self-compile gives -12, exit 1, no output', rc == 1 and st == -12 and out == b'', f'rc={rc} st={st}')
     else:
         check(f'work {mb} MiB: self-compile gives B2.bin', rc == 0 and st == 0 and out == want, f'rc={rc} st={st} n={len(out)}')
 rc, out, st = run_pipe(RV + [str(B2)], src.read_bytes(), seed=1024)
 check('work 1 GiB (shipped): self-compile gives B2.bin', rc == 0 and st == 0 and out == want, f'rc={rc} st={st} n={len(out)}')
 
-# H. fresh-list work-memory programs (workmem_fresh.lean, ~4 MiB per input byte): 50 bytes needs 205 MiB,
-# 300 bytes needs more than 1.1 GiB. At the shipped 1 GiB: 50 bytes gives 1 output byte, 300 bytes gives -1.
-wm = compile_nano((V / 'run' / 'fuzz' / 'workmem_fresh.lean').read_bytes(), 'wm')
-for n, want_st in ((50, 0), (300, -1)):
+# H. work memory at the shipped 1 GiB.  fresh: workmem_fresh.lean makes one new list for each input byte and drops it (4 MiB each while nothing was freed): freed, it ends.
+# alive: 80 lists of 2^20 + 1 numbers (8 MiB at least), all of them read at the end, so none can be freed: -12.
+LIVE = 80
+alive = ('def f : Nat → List UInt8 → UInt64 → Buf → Buf\n  | 0, x, i, o => o\n  | n + 1, x, i, o => f n x (i + 1) (bpush o i)\ndef m (x : List UInt8) : List UInt8 :=\n'
+         + ''.join(f'  let b{k} := f 1048577 x {k} (bpush bnew {k});\n' for k in range(LIVE)) + '  put [] (' + ' + '.join(f'bget b{k} 1' for k in range(LIVE)) + ')\n')
+fresh = (V / 'run' / 'fuzz' / 'workmem_fresh.lean').read_bytes()
+for what, prog, n, want_st in (('fresh', fresh, 50, 0), ('fresh', fresh, 300, 0), ('alive', alive.encode(), 50, -12)):
+    wm = compile_nano(prog, 'wm')
     data = random.Random(n).randbytes(n)
     (T / 'wm.in').write_bytes(data)
     nr = nano(T / 'wm.rv', T / 'wm.in', 1024)
     rc_p, out_p, st_p = run_pipe(RV + [str(T / 'wm.rv')], data, seed=n)
     arm = translate(T / 'wm.rv', 'wm')
     rc_a, out_a, st_a = run_pipe(ARM + [str(arm)], data, seed=n + 1)
-    ok = nr[1] == st_p == st_a == want_st and out_p == out_a and (nr[2] or b'') == out_p
-    check(f'fresh-list {n} bytes at 1 GiB: nanorun == shim_rv == shim_arm (status {want_st})', ok,
+    ok = nr[1] == st_p == st_a == want_st and out_p == out_a == (nr[2] or b'') and len(out_p) == (want_st == 0)
+    check(f'{what} lists, {n} bytes at 1 GiB: nanorun == shim_rv == shim_arm (status {want_st})', ok,
           f'nanorun st={nr[1]} rv st={st_p} arm st={st_a} len={len(out_p)}')
 
 print(f'done: {fails} DIFF', flush=True)
+sys.exit(1 if fails else 0)

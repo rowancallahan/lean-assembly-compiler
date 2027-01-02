@@ -5,13 +5,13 @@ PROOF NOTES.
   of its immediate v, through `(v >>> 20) &&& 1`, `(v >>> 1) &&& 1023`, `(v >>> 11) &&& 1` and `(v >>> 12) &&& 255`.
   Since `jw o ≡ o (mod 2^19)`, `4·jw o ≡ 4·o (mod 2^21)`, so those four fields agree, each by `toNat` and omega.
 * Why safe runs do not change (`getN`, `safeX_norm`, `sstarX_norm`): `SafeX K C (pc, s)` for a jal requires
-  `−2^18 ≤ o < 2^18` (JLay.SafeX), and on that range `jw o = o` (`jw_id`). So at every state of an `SStarX` run,
+  `−2^18 ≤ o < 2^18` (`SimW.SafeX`), and on that range `jw o = o` (`jw_id`). So at every state of an `SStarX` run,
   `(C.map norm)[pc]? = C[pc]?`, with the same `SafeX` (the length is unchanged) and the same `step`.
 * What this buys: every instruction of `C.map norm` is `JOK` (`jok_norm`: `GoodX` ∧ jal offset in [−2^18, 2^18)).
   That is the range in which rv2arm's decoder (21-bit J-type immediate) reads the offset back exactly. Gen itself
   refuses jumps beyond ±1 MiB (C.g14), but that check is not exported by the Gen proof; this route needs no layout
   lemma. `GenMainN.gen_mainN` = `gen_main` for `C.map norm`. -/
-import Nano.Run.ArmRA
+import Nano.Run.JBits
 namespace SimW
 open CallProbe
 
@@ -34,13 +34,13 @@ theorem encG_norm (j : J) : encG (norm j) = encG j := by
     simp only [norm, encG]
     have e : ((4 * jw o) % 2 ^ 64).toNat % 2 ^ 21 = ((4 * o) % 2 ^ 64).toNat % 2 ^ 21 := by unfold jw; omega
     unfold C.g5
-    have h1 : (iu (4 * jw o) >>> 20) &&& C.g_1 = (iu (4 * o) >>> 20) &&& C.g_1 := ArmRA.u64 (by
+    have h1 : (iu (4 * jw o) >>> 20) &&& C.g_1 = (iu (4 * o) >>> 20) &&& C.g_1 := JBits.u64 (by
       simp only [show C.g_1 = 1 from rfl]; wnorm; rw [CallProbe.iu_toNat, CallProbe.iu_toNat]; omega)
-    have h2 : (iu (4 * jw o) >>> 1) &&& C.g_1023 = (iu (4 * o) >>> 1) &&& C.g_1023 := ArmRA.u64 (by
+    have h2 : (iu (4 * jw o) >>> 1) &&& C.g_1023 = (iu (4 * o) >>> 1) &&& C.g_1023 := JBits.u64 (by
       simp only [show C.g_1023 = 1023 from rfl]; wnorm; rw [CallProbe.iu_toNat, CallProbe.iu_toNat]; omega)
-    have h3 : (iu (4 * jw o) >>> 11) &&& C.g_1 = (iu (4 * o) >>> 11) &&& C.g_1 := ArmRA.u64 (by
+    have h3 : (iu (4 * jw o) >>> 11) &&& C.g_1 = (iu (4 * o) >>> 11) &&& C.g_1 := JBits.u64 (by
       simp only [show C.g_1 = 1 from rfl]; wnorm; rw [CallProbe.iu_toNat, CallProbe.iu_toNat]; omega)
-    have h4 : (iu (4 * jw o) >>> 12) &&& C.g_255 = (iu (4 * o) >>> 12) &&& C.g_255 := ArmRA.u64 (by
+    have h4 : (iu (4 * jw o) >>> 12) &&& C.g_255 = (iu (4 * o) >>> 12) &&& C.g_255 := JBits.u64 (by
       simp only [show C.g_255 = 255 from rfl]; wnorm; rw [CallProbe.iu_toNat, CallProbe.iu_toNat]; omega)
     rw [h1, h2, h3, h4]
   | _ => rfl

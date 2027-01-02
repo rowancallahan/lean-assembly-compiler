@@ -1,11 +1,12 @@
-/- Astra-11 probe 2 (codegen): a NON-LEAF CALL with a LIVE expression-stack value, for C's fused code generator
-(Nano/Codegen/Gen.lean, convention in Testing/notes/NANO_V2_CG.md).  Abstract machine: instruction-indexed pc,
-64-bit registers, a word memory `Nat → UInt64` (8-byte cells; addresses are Nats, every address computation is
-proved non-wrapping first).  The callee BODY is abstract (a hypothesis `Body`): it ends at the epilogue with the
-result on top and writes only below its frame or into its own argument slots.  Statement: after the call returns,
-t6 is exactly below the result, the result words are the body's, and EVERY cell at or above the caller's
-pre-argument stack pointer (the live value and the caller's frame) is unchanged; s0 and the return pc are restored.
+/- The J machine: the abstract jump machine that the code of C's code generator (Nano/Codegen/Gen.lean; calling
+convention in Testing/notes/archive/NANO_V2_CG.md) is proved on.  Instruction-indexed pc, 64-bit registers, a word
+memory `Nat → UInt64` (8-byte cells; addresses are Nats, every address computation is proved non-wrapping first).
+Contents: the instructions `J`, the link layout `LinkLay`, the state `St`, one step `step`, runs `Star` / `run`,
+code placement `At`, and the first templates with their runs: `push` (`push_run`), the epilogue's copy loop `copy`
+(`copy_run`, memory `Mc`) and the epilogue `epi` (`epi_run`: t6 ends exactly below the q result words, s0 is
+restored, the pc is the saved return address read back through the link layout).
 Registers: ra 1, t0 5, s0 8, a4 14, a5 15, t5 30 (heap top), t6 31 (expression stack). -/
+import Nano.Base.OpTab
 namespace CallProbe
 
 inductive J where
@@ -27,6 +28,9 @@ inductive J where
   | srli (rd rs sh : Nat)
   | bne (a b : Nat) (off : Int)
   | sb (rs2 rs1 : Nat) (off : Int)
+  /-- signed branch (A2', Testing/notes/archive/BACKEND_GROWTH.md §4): Gen's IF on the biased compare
+  `a + 2^63 < b + 2^63` emits `blt a, b, +8` (Nano/Run/SignedCmp.lean) -/
+  | blt (a b : Nat) (off : Int)
 
 /-- a link layout: `off n` is the byte offset of J instruction `n` in the target's code, `un` reads it back -/
 structure LinkLay where
@@ -41,7 +45,7 @@ def LinkLay.lin (k : Nat) : LinkLay :=
 structure St where
   x : Nat → UInt64
   m : Nat → UInt64
-  /-- the code base (byte address of instruction 0): return addresses are byte addresses `b + 4·pc` -/
+  /-- the code base (byte address of instruction 0): return addresses are byte addresses `b + ly.off pc` -/
   b : Nat
   /-- the target's link layout: the return address of J instruction `n` is `b + ly.off n` (RISC-V `4n`; AArch64
   blocks of 4 words `16n`; a variable-length target: the byte offset of `n` in its code) -/
@@ -69,16 +73,33 @@ def upd {α} (f : Nat → α) (k : Nat) (v : α) : Nat → α := fun i => if i =
 
 def wr (s : St) (r : Nat) (v : UInt64) : St := if r = 0 then s else { s with x := upd s.x r v }
 def ea (b : UInt64) (off : Int) : Nat := ((b.toNat : Int) + off).toNat
+theorem ea_zero (b : UInt64) : ea b 0 = b.toNat := by unfold ea; omega
 
-def aluf (op : Nat) (a b : UInt64) : UInt64 :=
-  if op = 1 then a + b else if op = 2 then a - b else if op = 3 then a * b else if op = 4 then a &&& b
-  else if op = 5 then a ||| b else if op = 6 then a <<< b else if op = 7 then a >>> b else a ^^^ b
+/-- J's `.alu op` value (= the RISC-V instruction's): the table's `alu` column (Nano/Base/OpTab) -/
+def aluf (op : Nat) (a b : UInt64) : UInt64 := (OpTab.row op).alu a b
+/-- BIN's value as its template computes it: Lean's (the table's `lean` column; op 9 is `divu` plus the zero guard, A4) -/
+def binR (op : Nat) (a b : UInt64) : UInt64 := (OpTab.row op).lean a b
+/-- the zero guard: `divu t0,t0,t1; divu t1,t1,t1; srl t1,t1,t1; add t0,t0,t1` gives Lean's `/` (t1/t1 is 1, or all ones
+when t1 = 0; shifted by itself that is 0, or 1, which turns divu's all-ones into 0) -/
+theorem guard_div (a b : UInt64) : aluf 1 (aluf 9 a b) (aluf 7 (aluf 9 b b) (aluf 9 b b)) = a / b := by
+  simp only [aluf, OpTab.row]
+  by_cases h : b = 0
+  · subst h; rw [ite_eq_left rfl, ite_eq_left rfl, UInt64.div_zero]; decide
+  · rw [ite_eq_right h, ite_eq_right h]
+    have e : b / b = 1 := by
+      apply UInt64.toNat_inj.mp; rw [UInt64.toNat_div]
+      have : b.toNat ≠ 0 := fun h' => h (UInt64.toNat_inj.mp (by simpa using h'))
+      simp [Nat.div_self (Nat.pos_of_ne_zero this)]
+    rw [e, show (1 : UInt64) >>> 1 = 0 from by decide]; simp
 def lbm (m : Nat → UInt64) (a : Nat) : UInt64 := (m (a - a % 8) >>> (8 * (a % 8)).toUInt64) &&& 255
 /-- byte store: the low byte of v into byte a of the (aligned, little-endian) word cells -/
 def sbm (m : Nat → UInt64) (a : Nat) (v : UInt64) : Nat → UInt64 :=
   fun c => if c = a - a % 8 then
     (m c &&& ~~~((255 : UInt64) <<< (8 * (a % 8)).toUInt64)) ||| ((v &&& 255) <<< (8 * (a % 8)).toUInt64)
     else m c
+/-- a byte store leaves every other word cell -/
+theorem sbm_other (m : Nat → UInt64) (a c : Nat) (v : UInt64) (h : c ≠ a - a % 8) : sbm m a v c = m c := by
+  unfold sbm; rw [ite_eq_right h]
 
 def step (C : List J) : Nat × St → Option (Nat × St)
   | (pc, s) => match C[pc]? with
@@ -96,6 +117,9 @@ def step (C : List J) : Nat × St → Option (Nat × St)
     | some (.srli rd rs sh) => some (pc + 1, wr s rd (s.x rs >>> sh.toUInt64))
     | some (.bne a b off) => some (if s.x a ≠ s.x b then ((pc : Int) + off).toNat else pc + 1, s)
     | some (.sb r2 r1 off) => some (pc + 1, { s with m := sbm s.m (ea (s.x r1) off) (s.x r2) })
+    /- signed `<`, stated as the biased unsigned compare (= `BitVec.slt`, SignedCmp.bias_lt_iff_slt) -/
+    | some (.blt a b off) => some (if (s.x a + 9223372036854775808).toNat < (s.x b + 9223372036854775808).toNat
+        then ((pc : Int) + off).toNat else pc + 1, s)
     | none => none
 
 inductive Star (C : List J) : Nat × St → Nat × St → Prop
@@ -160,13 +184,16 @@ theorem s_bgeu_t {a b off} (h : C[pc]? = some (.bgeu a b off)) (hc : (s.x b).toN
     step C (pc, s) = some (((pc : Int) + off).toNat, s) := by simp [step, h, hc]
 end
 
-theorem At.get {C pos l} (h : At C pos l) {i} (hi : i < l.length) : C[pos + i]? = l[i]? := h i hi
-
-/-! ## the push template (`g21`/`g22`): t6 -= 8; if t6 ≥ t5 skip; jal OOM; [t6] := r -/
-def push (r : Nat) (oom : Int) : List J := [.addi 31 31 (-8), .bgeu 31 30 2, .jal 0 oom, .sd r 31 0]
+/-! ## the push (`g21`): t6 -= 8; [t6] := r.  It does not ask for room: the start of the def did (Nano/Run/Open.lean) -/
+def push (r : Nat) : List J := [.addi 31 31 (-8), .sd r 31 0]
+/-- the push that asks (`g84`), at word `q`: t6 -= 8; if t6 ≥ t5 skip; jal to the stub `tgt`; [t6] := r.  Only the routine that takes a block has it -/
+def pushR (tgt q r : Nat) : List J := [.addi 31 31 (-8), .bgeu 31 30 2, .jal 0 ((tgt : Int) - ((q : Int) + 2)), .sd r 31 0]
+theorem pushR_len (tgt q r : Nat) : (pushR tgt q r).length = 4 := rfl
 
 theorem upd_same {α} (f : Nat → α) (k v) : upd f k v k = v := by simp [upd]
 theorem upd_other {α} (f : Nat → α) {k i} (v : α) (h : i ≠ k) : upd f k v i = f i := by simp [upd, h]
+theorem upd_upd {α} (f : Nat → α) (k : Nat) (a b : α) : upd (upd f k a) k b = upd f k b := by
+  funext i; by_cases h : i = k <;> simp [upd, h]
 
 /-- deterministic runs: `run C k a = some b` gives `Star C a b` -/
 def run (C : List J) : Nat → Nat × St → Option (Nat × St)
@@ -191,31 +218,22 @@ theorem run_add {C} : ∀ {k l a b}, run C k a = some b → run C (k + l) a = ru
 
 theorem At.at {C pos l} (h : At C pos l) (i) (hi : i < l.length) : C[pos + i]? = l[i]? := h i hi
 
-/-- push of register `r` (≠ 31, ≠ 0): needs t6 − 8 ≥ t5 (no out-of-memory) and t6 ≥ 8 -/
-theorem push_run {C pc s r oom} (hC : At C pc (push r oom)) (hr : r ≠ 31) (hr0 : r ≠ 0)
-    (hh : (s.x 30).toNat + 8 ≤ (s.x 31).toNat) :
-    run C 3 (pc, s) = some (pc + 4, ⟨upd s.x 31 (UInt64.ofNat ((s.x 31).toNat - 8)),
-                                     upd s.m ((s.x 31).toNat - 8) (s.x r), s.b, s.ly⟩) := by
+/-- push of register `r` (≠ 31, ≠ 0): needs t6 ≥ 8 -/
+theorem push_run {C pc s r} (hC : At C pc (push r)) (hr : r ≠ 31) (hh : 8 ≤ (s.x 31).toNat) :
+    run C 2 (pc, s) = some (pc + 2, ⟨upd s.x 31 (UInt64.ofNat ((s.x 31).toNat - 8)), upd s.m ((s.x 31).toNat - 8) (s.x r), s.b, s.ly⟩) := by
   have lt : (s.x 31).toNat < 2 ^ 64 := (s.x 31).toNat_lt
   have e : ea (s.x 31) (-8) = (s.x 31).toNat - 8 := by simp [ea]; omega
-  have t6' : (UInt64.ofNat ((s.x 31).toNat - 8)).toNat = (s.x 31).toNat - 8 := by
-    simp [UInt64.toNat_ofNat]; omega
+  have t6' : (UInt64.ofNat ((s.x 31).toNat - 8)).toNat = (s.x 31).toNat - 8 := by simp; omega
   have e0 : ea (UInt64.ofNat ((s.x 31).toNat - 8)) 0 = (s.x 31).toNat - 8 := by simp [ea, t6']
   have h0 := hC.at 0 (by simp [push]); have h1 := hC.at 1 (by simp [push])
-  have h2 := hC.at 2 (by simp [push]); have h3 := hC.at 3 (by simp [push])
-  simp only [push, Nat.add_zero] at h0 h1 h2 h3
-  simp at h0 h1 h2 h3
-  have c1 : (s.x 30).toNat ≤ (UInt64.ofNat ((s.x 31).toNat - 8)).toNat := by rw [t6']; omega
-  have md : ((s.x 31).toNat - 8) % 18446744073709551616 = (s.x 31).toNat - 8 := by omega
-  have c2 : (s.x 30).toNat ≤ (s.x 31).toNat - 8 := by omega
-  have p3 : pc + 1 + 1 + 1 = pc + 3 := by omega
-  simp [run, step, h0, h1, h3, e, wr, upd_same, upd_other _ _ (show (30:Nat) ≠ 31 by decide), md, c2, p3,
-    show ((pc : Int) + 1 + 2).toNat = pc + 3 by omega]
+  simp [push] at h0 h1
+  simp [run, step, h0, h1, e, wr, upd_same]
   rw [e0, upd_other _ _ hr]
 
-/-! ## the epilogue's result copy (`g29`): for j < q, t0 := [t6 + 8(q−1−j)]; [s0 + 8p + 16 − 8(j+1)] := t0 -/
+/-! ## the epilogue's result copy (`g29`): for j < q − 1, t1 := [t6 + 8(q−1−j)]; [s0 + 8p + 16 − 8(j+1)] := t1;
+the top word (j = q − 1) is in t0 -/
 def copyJ (p q j : Nat) : List J :=
-  [.ld 5 31 (8 * ((q - 1 - j : Nat) : Int)), .sd 5 8 (8 * (p : Int) + 16 - 8 * ((j + 1 : Nat) : Int))]
+  [.ld 6 31 (8 * ((q - 1 - j : Nat) : Int)), .sd 6 8 (8 * (p : Int) + 16 - 8 * ((j + 1 : Nat) : Int))]
 def copy (p q : Nat) : Nat → List J
   | 0 => []
   | k + 1 => copy p q k ++ copyJ p q k
@@ -236,24 +254,24 @@ theorem Mc_src (m : Nat → UInt64) (T D q : Nat) (hD : T + 8 * q ≤ D) :
   | k + 1, i, hk, hi => by
     simp only [Mc]; rw [upd_other _ _ (by omega)]; exact Mc_src m T D q hD k i (by omega) hi
 
-theorem copy_run {C pc p q} (s : St) (hq : ∀ k, k ≤ q → At C pc (copy p q k))
+theorem copy_run {C pc p q n} (s : St) (hn : n ≤ q) (hq : ∀ k, k ≤ n → At C pc (copy p q k))
     (hD : (s.x 31).toNat + 8 * q ≤ (s.x 8).toNat + 8 * p + 16) :
-    ∀ k, k ≤ q → ∃ s', run C (2 * k) (pc, s) = some (pc + 2 * k, s') ∧ (∀ r, r ≠ 5 → s'.x r = s.x r) ∧
+    ∀ k, k ≤ n → ∃ s', run C (2 * k) (pc, s) = some (pc + 2 * k, s') ∧ (∀ r, r ≠ 6 → s'.x r = s.x r) ∧
       s'.m = Mc s.m (s.x 31).toNat ((s.x 8).toNat + 8 * p + 16) q k ∧ s'.b = s.b
   | 0, _ => ⟨s, by simp [run], fun _ _ => rfl, rfl, rfl⟩
   | k + 1, hk => by
-    obtain ⟨s', hr, hx, hm, hb⟩ := copy_run s hq hD k (by omega)
+    obtain ⟨s', hr, hx, hm, hb⟩ := copy_run s hn hq hD k (by omega)
     have hA := hq (k + 1) hk
-    have h0 : C[pc + 2 * k]? = some (.ld 5 31 (8 * ((q - 1 - k : Nat) : Int))) := by
+    have h0 : C[pc + 2 * k]? = some (.ld 6 31 (8 * ((q - 1 - k : Nat) : Int))) := by
       have := hA.at (2 * k) (by simp only [copy_len]; omega); simp [copy, copy_len, copyJ] at this; exact this
-    have h1 : C[pc + 2 * k + 1]? = some (.sd 5 8 (8 * (p : Int) + 16 - 8 * ((k + 1 : Nat) : Int))) := by
+    have h1 : C[pc + 2 * k + 1]? = some (.sd 6 8 (8 * (p : Int) + 16 - 8 * ((k + 1 : Nat) : Int))) := by
       have := hA.at (2 * k + 1) (by simp only [copy_len]; omega)
       simp [copy, copy_len, copyJ] at this; rw [← Nat.add_assoc] at this; exact this
     have x31 := hx 31 (by decide); have x8 := hx 8 (by decide)
     have e1 : ea (s'.x 31) (8 * ((q - 1 - k : Nat) : Int)) = (s.x 31).toNat + 8 * (q - 1 - k) := by simp [ea, x31]; omega
     have e2 : ea (s'.x 8) (8 * (p : Int) + 16 - 8 * ((k + 1 : Nat) : Int)) = (s.x 8).toNat + 8 * p + 16 - 8 * (k + 1) := by
       simp [ea, x8]; omega
-    refine ⟨⟨upd s'.x 5 (s.m ((s.x 31).toNat + 8 * (q - 1 - k))), Mc s.m (s.x 31).toNat ((s.x 8).toNat + 8 * p + 16) q (k + 1), s'.b, s'.ly⟩, ?_, ?_, rfl, hb⟩
+    refine ⟨⟨upd s'.x 6 (s.m ((s.x 31).toNat + 8 * (q - 1 - k))), Mc s.m (s.x 31).toNat ((s.x 8).toNat + 8 * p + 16) q (k + 1), s'.b, s'.ly⟩, ?_, ?_, rfl, hb⟩
     · rw [show 2 * (k + 1) = 2 * k + 2 by omega, run_add hr]
       have rd : s'.m ((s.x 31).toNat + 8 * (q - 1 - k)) = s.m ((s.x 31).toNat + 8 * (q - 1 - k)) := by
         rw [hm]; exact Mc_src s.m _ _ q (by omega) k k (Nat.le_refl _) (by omega)
@@ -270,9 +288,12 @@ theorem At.left {C pos l1 l2} (h : At C pos (l1 ++ l2)) : At C pos l1 := fun i h
 theorem At.right {C pos l1 l2} (h : At C pos (l1 ++ l2)) : At C (pos + l1.length) l2 := fun i hi => by
   have := h (l1.length + i) (by simp; omega); rw [Nat.add_assoc, this, List.getElem?_append_right (by omega)]; simp
 
-/-! ## the prologue (`g38`): push ra, push s0, s0 := t6, t6 −= 8r (r = nslots − npw), checked -/
-def pro (r : Nat) (oom : Int) : List J :=
-  push 1 oom ++ (push 8 oom ++ [.addi 8 31 0, .addi 31 31 (-8 * (r : Int)), .bgeu 31 30 2, .jal 0 oom])
+theorem At.head {C pc a l} (h : At C pc (a :: l)) : C[pc]? = some a := by
+  have := h.at 0 (by simp); simpa using this
+theorem At.cons_tail {C pc a l} (h : At C pc (a :: l)) : At C (pc + 1) l := by
+  have := h.right (l1 := [a]); simpa using this
+
+/-! ## the epilogue's copy, one word at a time (the prologue is in CallA.lean) -/
 
 theorem copy_prefix (p q : Nat) : ∀ n k, k ≤ n → ∃ l, copy p q n = copy p q k ++ l
   | 0, k, h => ⟨[], by rw [show k = 0 by omega]; simp [copy]⟩
@@ -284,22 +305,44 @@ theorem copy_prefix (p q : Nat) : ∀ n k, k ≤ n → ∃ l, copy p q n = copy 
 theorem copy_at {C pc p q n k} (h : At C pc (copy p q n)) (hk : k ≤ n) : At C pc (copy p q k) := by
   obtain ⟨l, hl⟩ := copy_prefix p q n k hk; rw [hl] at h; exact h.left
 
+/-- the whole copy: the top word comes from t0 -/
+def copyS (p : Nat) : Nat → List J
+  | 0 => []
+  | q + 1 => copy p (q + 1) q ++ [.sd 5 8 (8 * (p : Int) + 16 - 8 * ((q + 1 : Nat) : Int))]
+theorem copyS_len (p q : Nat) : (copyS p q).length = 2 * q - 1 := by cases q <;> simp [copyS, copy_len]; omega
+
+theorem copyS_run {C pc p q} (s : St) (hC : At C pc (copyS p q)) (hD : (s.x 31).toNat + 8 * q ≤ (s.x 8).toNat + 8 * p + 16)
+    (h5 : 0 < q → s.x 5 = s.m (s.x 31).toNat) :
+    ∃ s', run C (2 * q - 1) (pc, s) = some (pc + (2 * q - 1), s') ∧ (∀ r, r ≠ 6 → s'.x r = s.x r) ∧
+      s'.m = Mc s.m (s.x 31).toNat ((s.x 8).toNat + 8 * p + 16) q q ∧ s'.b = s.b := by
+  rcases q with _ | q
+  · exact ⟨s, by simp [run], fun _ _ => rfl, rfl, rfl⟩
+  obtain ⟨s', hr, hx, hm, hb⟩ := copy_run s (Nat.le_succ q) (fun k hk => copy_at hC.left hk) hD q (Nat.le_refl _)
+  have c0 := hC.right.at 0 (by simp); rw [copy_len] at c0; simp at c0
+  have x5 := hx 5 (by decide); have x8 := hx 8 (by decide)
+  refine ⟨⟨s'.x, Mc s.m (s.x 31).toNat ((s.x 8).toNat + 8 * p + 16) (q + 1) (q + 1), s'.b, s'.ly⟩, ?_, hx, rfl, hb⟩
+  rw [show 2 * (q + 1) - 1 = 2 * q + 1 by omega, run_add hr]
+  have e2 : ea (s'.x 8) (8 * (p : Int) + 16 - 8 * ((q : Int) + 1)) = (s.x 8).toNat + 8 * p + 16 - 8 * (q + 1) := by
+    simp only [ea, x8]; omega
+  simp [run, step, c0, e2, x5, h5, Mc, hm, Nat.add_assoc]
+
 /-! ## the epilogue (`g37` end + `g29`): a4 := [s0+8], a5 := [s0], copy, t6 := s0 + 8p + 16 − 8q, s0 := a5, jalr a4 -/
 def epi (p q : Nat) : List J :=
-  [.ld 14 8 8, .ld 15 8 0] ++ (copy p q q ++ [.addi 31 8 (8 * (p : Int) + 16 - 8 * (q : Int)), .addi 8 15 0, .jalr 0 14])
+  [.ld 14 8 8, .ld 15 8 0] ++ (copyS p q ++ [.addi 31 8 (8 * (p : Int) + 16 - 8 * (q : Int)), .addi 8 15 0, .jalr 0 14])
 
 theorem epi_run {C e p q} (s : St) (hC : At C e (epi p q))
-    (hD : (s.x 31).toNat + 8 * q ≤ (s.x 8).toNat + 8 * p + 16) (hlt : (s.x 8).toNat + 8 * p + 16 < 2 ^ 63) :
-    ∃ s3, run C (2 + 2 * q + 3) (e, s) = some (s.ly.un ((s.m ((s.x 8).toNat + 8)).toNat - s.b), s3) ∧ s3.b = s.b ∧
+    (hD : (s.x 31).toNat + 8 * q ≤ (s.x 8).toNat + 8 * p + 16) (hlt : (s.x 8).toNat + 8 * p + 16 < 2 ^ 63)
+    (h5 : 0 < q → s.x 5 = s.m (s.x 31).toNat) :
+    ∃ s3, run C (2 + (2 * q - 1) + 3) (e, s) = some (s.ly.un ((s.m ((s.x 8).toNat + 8)).toNat - s.b), s3) ∧ s3.b = s.b ∧
       (s3.x 31).toNat = (s.x 8).toNat + 8 * p + 16 - 8 * q ∧ s3.x 8 = s.m (s.x 8).toNat ∧
-      (∀ i, i ≠ 31 → i ≠ 8 → i ≠ 5 → i ≠ 14 → i ≠ 15 → s3.x i = s.x i) ∧
+      (∀ i, i ≠ 31 → i ≠ 8 → i ≠ 6 → i ≠ 14 → i ≠ 15 → s3.x i = s.x i) ∧
       s3.m = Mc s.m (s.x 31).toNat ((s.x 8).toNat + 8 * p + 16) q q := by
   have a0 := hC.at 0 (by simp [epi]); have a1 := hC.at 1 (by simp [epi])
   simp [epi] at a0 a1
-  have R : At C (e + 2) (copy p q q ++ [.addi 31 8 (8 * (p : Int) + 16 - 8 * (q : Int)), .addi 8 15 0, .jalr 0 14]) := by
+  have R : At C (e + 2) (copyS p q ++ [.addi 31 8 (8 * (p : Int) + 16 - 8 * (q : Int)), .addi 8 15 0, .jalr 0 14]) := by
     simpa [epi] using hC.right (l1 := [.ld 14 8 8, .ld 15 8 0])
   have T3 := R.right
-  rw [copy_len] at T3
+  rw [copyS_len] at T3
   have c0 := T3.at 0 (by simp); have c1 := T3.at 1 (by simp); have c2 := T3.at 2 (by simp)
   simp at c0 c1 c2
   have e8 : ea (s.x 8) 8 = (s.x 8).toNat + 8 := by simp [ea]; omega
@@ -310,9 +353,9 @@ theorem epi_run {C e p q} (s : St) (hC : At C e (epi p q))
     simp [run, step, a0, a1, wr, e8, e0, upd_other _ _ (show (8:Nat) ≠ 14 by decide), s']
   have x31 : s'.x 31 = s.x 31 := by simp [s', upd]
   have x8 : s'.x 8 = s.x 8 := by simp [s', upd]
-  obtain ⟨s'', hr, hx, hm, hbb⟩ := copy_run (C := C) (pc := e + 2) (p := p) (q := q) s'
-    (fun k hk => copy_at R.left hk) (by rw [x31, x8]; exact hD) q (Nat.le_refl _)
-  have r22 : run C (2 + 2 * q) (e, s) = some (e + 2 + 2 * q, s'') := by rw [run_add r2]; exact hr
+  obtain ⟨s'', hr, hx, hm, hbb⟩ := copyS_run (C := C) (pc := e + 2) (p := p) (q := q) s' R.left (by rw [x31, x8]; exact hD)
+    (by rw [x31]; simpa [s', upd] using h5)
+  have r22 : run C (2 + (2 * q - 1)) (e, s) = some (e + 2 + (2 * q - 1), s'') := by rw [run_add r2]; exact hr
   have y8 : s''.x 8 = s.x 8 := by rw [hx 8 (by decide), x8]
   have y14 : s''.x 14 = s.m ((s.x 8).toNat + 8) := by rw [hx 14 (by decide)]; simp [s', upd]
   have y15 : s''.x 15 = s.m (s.x 8).toNat := by rw [hx 15 (by decide)]; simp [s', upd]
@@ -325,8 +368,8 @@ theorem epi_run {C e p q} (s : St) (hC : At C e (epi p q))
     ?_, ?_, ?_, ?_, ?_, ?_⟩
   · have b2 : s''.b = s.b := hbb
     have w2 : s''.ly = s.ly := (run_star hr).w
-    rw [show 2 + 2 * q + 3 = (2 + 2 * q) + 3 by omega, run_add r22]
-    simp [run, step, c0, c1, c2, wr, y8, eA, upd_same, upd_other _ _ (show (15:Nat) ≠ 31 by decide),
+    rw [run_add r22]
+    simp [run, step, c0, c1, c2, wr, y8, eA, upd_other _ _ (show (15:Nat) ≠ 31 by decide),
       upd_other _ _ (show (14:Nat) ≠ 8 by decide), upd_other _ _ (show (14:Nat) ≠ 31 by decide), y14, y15, eB, b2, w2, St.lo]
   · exact hbb
   · simp [upd, tA]

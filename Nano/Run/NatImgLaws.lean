@@ -19,8 +19,7 @@ theorem alenL_append (a b : List NAt) : alenL (a ++ b) = alenL a + alenL b := by
   | nil => simp [alenL]
   | cons x l ih => simp only [List.cons_append, alenL, ih]; omega
 
-theorem liT_pos (d : Nat) (v : UInt64) : 1 ≤ (liT d v).length := by
-  unfold liT; split <;> simp
+theorem liT_pos (d : Nat) (v : UInt64) : 1 ≤ (liT d v).length := by rw [liT_len]; omega
 
 /-- every atom has a J instruction -/
 theorem NTm.j_pos (t : NTm) : 1 ≤ t.j.length := by
@@ -173,11 +172,6 @@ theorem at_inner (e : tl = pre ++ x :: suf) {i : Nat} (h0 : 0 < i) (hi : i < x.t
   have := bnd_split pre x suf 0 0 _ w hm
   omega
 
-/-- the atom's words lie in the code -/
-theorem at_le (e : tl = pre ++ x :: suf) : alenL pre + x.t.alen ≤ (wordsOf tl).length := by
-  subst e
-  rw [wordsOf_len, alenL_append]; simp only [alenL]; omega
-
 end
 
 /-! ## every atom has a word -/
@@ -197,11 +191,11 @@ theorem walk0_nil {t V e : Nat} (h : walk0 t V e 4 0 = []) :
 theorem liL_pos (t : Nat) {V : Nat} (hV : V < 2 ^ 64) : 1 ≤ (liL t V).length := by
   unfold liL
   by_cases h1 : V < 65536
-  · rw [if_pos h1]; simp
-  · rw [if_neg h1]
+  · rw [ite_eq_left h1]; simp
+  · rw [ite_eq_right h1]
     by_cases h2 : 2 ^ 64 - 1 - V < 65536
-    · rw [if_pos h2]; simp
-    · rw [if_neg h2]
+    · rw [ite_eq_left h2]; simp
+    · rw [ite_eq_right h2]
       split
       · cases hl : walk0 t V 65535 4 0 with
         | nil =>
@@ -235,7 +229,7 @@ theorem NTm.alen_pos (t : NTm) : 1 ≤ t.alen := by
     split
     · exact liL_pos _ (UInt64.toNat_lt _)
     · split <;> simp
-  case alu op d x y => split <;> simp
+  case alu op d x y => repeat (first | split | simp)
   case ld d n off => exact memW_pos _ _ _ _
   case sd s n off =>
     split
@@ -286,7 +280,7 @@ theorem vis_off {tl : List NAt} {p : Nat} (h : nVis tl p) (hs : (wordsOf tl).len
   unfold nOff
   split
   · omega
-  · rw [if_pos (by omega)]; omega
+  · rw [ite_eq_left (by omega)]; omega
 
 /-- the byte offset of a return point (a link value) -/
 theorem ret_off {tl : List NAt} {p : Nat} (h : nVis tl p) (hr : p ∈ rets tl 0) (hs : (wordsOf tl).length < 2 ^ 18) :
@@ -295,7 +289,7 @@ theorem ret_off {tl : List NAt} {p : Nat} (h : nVis tl p) (hr : p ∈ rets tl 0)
   have hle := vis_le h
   show nOff (bnd tl 0 0) (rets tl 0) p = _
   unfold nOff
-  rw [if_pos]
+  rw [ite_eq_left]
   refine ⟨hr, by omega, ?_⟩
   cases hf : (bnd tl 0 0).find? (fun y => 4 * y.2 == 4 * widx (bnd tl 0 0) p) with
   | none => exact absurd (by simp) (List.find?_eq_none.1 hf _ hm)
@@ -320,17 +314,6 @@ theorem off_low {tl : List NAt} {p : Nat} (h : (imgOf tl).off p < 2 ^ 64) : p �
 theorem isCall_eq {t : NTm} (h : t.isCall = true) : ∃ off, t = .jal 1 off := by
   cases t <;> simp [NTm.isCall] at h
   subst h; exact ⟨_, rfl⟩
-
-theorem rets_ge : ∀ (l : List NAt) (q p : Nat), p ∈ rets l q → q + 1 ≤ p
-  | [], _, _, h => by simp [rets] at h
-  | x :: l, q, p, h => by
-    have hp := x.t.j_pos
-    unfold rets at h
-    split at h
-    · rcases List.mem_cons.1 h with rfl | h
-      · omega
-      · have := rets_ge l _ p h; omega
-    · have := rets_ge l _ p h; omega
 
 /-- a return point is the J pc after a call atom -/
 theorem rets_mem : ∀ (l : List NAt) (q p : Nat), p ∈ rets l q →
@@ -420,29 +403,23 @@ theorem jOf_at : ∀ (tl : List NAt) (n : Nat), n < (jOf tl).length →
       obtain ⟨pre, y, suf, i, e, e2, hi⟩ := jOf_at l (n - x.t.j.length) (by omega)
       exact ⟨x :: pre, y, suf, i, by rw [e]; rfl, by rw [jOf_cons, List.length_append]; omega, hi⟩
 
-theorem liB_mem (d v : Nat) : ∀ (k : Nat) (jj : J), jj ∈ liB d v k → (∃ s, jj = .slli d d s) ∨ ∃ c, jj = .addi d d c
-  | 0, jj, h => by simp [liB] at h
+theorem liQ_mem (d v : Nat) : ∀ (k : Nat) (jj : J), jj ∈ liQ d v k → (∃ s, jj = .slli d d s) ∨ ∃ c, jj = .addi d d c
+  | 0, jj, h => by simp [liQ] at h
   | k + 1, jj, h => by
-    simp only [liB, List.mem_append] at h
-    rcases h with h | h
-    · exact liB_mem d v k jj h
-    · simp only [liJ, List.mem_cons, List.mem_nil_iff, or_false] at h
-      rcases h with rfl | rfl
-      · exact .inl ⟨_, rfl⟩
-      · exact .inr ⟨_, rfl⟩
+    simp only [liQ, List.mem_cons] at h
+    rcases h with rfl | rfl | h
+    · exact .inl ⟨_, rfl⟩
+    · exact .inr ⟨_, rfl⟩
+    · exact liQ_mem d v k jj h
 
 theorem liT_mem {d : Nat} {v : UInt64} {jj : J} (h : jj ∈ liT d v) :
     (∃ s, jj = .slli d d s) ∨ ∃ n c, jj = .addi d n c := by
-  unfold liT at h
-  split at h
-  · simp only [List.mem_cons, List.mem_nil_iff, or_false] at h
-    exact .inr ⟨_, _, h⟩
-  · simp only [List.mem_cons] at h
-    rcases h with rfl | h
+  simp only [liT, List.mem_cons] at h
+  rcases h with rfl | h
+  · exact .inr ⟨_, _, rfl⟩
+  · rcases liQ_mem _ _ _ _ h with ⟨s, rfl⟩ | ⟨c, rfl⟩
+    · exact .inl ⟨s, rfl⟩
     · exact .inr ⟨_, _, rfl⟩
-    · rcases liB_mem _ _ _ _ h with ⟨s, rfl⟩ | ⟨c, rfl⟩
-      · exact .inl ⟨s, rfl⟩
-      · exact .inr ⟨_, _, rfl⟩
 
 /-- a call (`jal` with a link register) or a `jalr` is an atom of its own -/
 theorem NTm.j_single {t : NTm} {jj : J} (h : jj ∈ t.j)

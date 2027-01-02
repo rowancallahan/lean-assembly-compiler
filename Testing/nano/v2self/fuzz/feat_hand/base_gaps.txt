@@ -1,0 +1,25 @@
+  let (p, q) := (match a with | 0 => (0, 0) | _ => (1, 1)); p
+====
+  let (p, q) := (match a with | 0 => (a, 0) | _ => (1, 1)); p + q
+====
+  let t := (match a with | 0 => (0, 0) | _ => (1, 1)); let (p, q) := t; p
+====
+  let (p, q) := (match a with | 0 => (0, 0) | _ => (1, 1)); h p
+====
+  let p := (match a with | 63 => (match b with | 2 => 63 | _ => 3) | _ => a); b
+====
+  let (p, q) := (a, if a < b then (match b with | 64 => 65 | _ => a) else 64, b); b
+====
+  let p := (match 64 with | 64 => a | _ => b); if 5 < p then 1 else 2
+====
+  let p := (let q := (match b with | 7 => a | _ => b); q + 0); (b >>> 5) + p
+====
+  let p := 0; (match 3 with | _ => p)
+====
+  let (p, q) := (b, a); let t := (let d := (match p with | 63 => b | e => 0); d + 65); 2
+====
+  let k := (match 3 with | 63 => 3 | _ => 64); if k < 5 then 1 else 2
+====
+  let p := (a, c); let (k1, k2) := if a < b then (3, b <<< 3) else p; k2
+====
+  let (k1, k2) := if a < b then (3, b <<< 3) else (a, b); k2

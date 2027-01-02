@@ -111,14 +111,10 @@ theorem rel_toG (L : T.Laws) {K : LayW} {C : List J} {s0 : T.M.State} {p : Nat Ã
   cfg := h.cfg
   pc := (h.pc : _ = UInt64.ofNat (T.addr K.base p.1)).trans (by rw [uoff L]; rfl)
   code := bytes_of L h.code
-  x0 := h.x0
+  toObsRel := h.toObsRel
   bb := h.bb
   lk := h.ww
   x := fun j h0 h32 _ => h.x j h0 h32
-  keep := h.keep
-  w := h.w
-  bw := h.bw
-  fr := h.fr
   inv := h.inv
 
 theorem rel_ofG (L : T.Laws) {K : LayW} {C : List J} {s0 : T.M.State} {p : Nat Ã— CallProbe.St} {s : T.M.State}
@@ -126,14 +122,10 @@ theorem rel_ofG (L : T.Laws) {K : LayW} {C : List J} {s0 : T.M.State} {p : Nat Ã
   cfg := h.cfg
   pc := (h.pc : (T.M.observe s).programCounter = _).trans (by rw [uoff L]; rfl)
   code := ucode_of L h.code
-  x0 := h.x0
+  toObsRel := h.toObsRel
   bb := h.bb
   ww := h.lk
   x := fun j h0 h32 => h.x j h0 h32 (fun h => h)
-  keep := h.keep
-  w := h.w
-  bw := h.bw
-  fr := h.fr
   inv := h.inv
 
 /-- **a uniform target's laws give the general laws** -/

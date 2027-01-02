@@ -1,0 +1,70 @@
+  match 31 with
+  | 5 => a
+  | p => p
+====
+  let v := 3; match v with
+  | 2 => a
+  | _ => v
+====
+  let v := 0; a >>> 8 + v
+====
+  let v := 0; (a >>> 8) + v
+====
+  let v1 := 64;
+  let v2 := b >>> 9;
+  v1
+====
+  let v1 := 64;
+  let v2 := (if b < a then b >>> 1 else a);
+  b + v1
+====
+  have v := 3;
+  match v with
+  | 3 => a
+  | p => p
+====
+  have v := 0; a >>> 8 + v
+====
+def f : Nat → UInt64 → UInt64 → UInt64
+  | 0, _, s => _
+  | n + 1, a, s => f n (a + 1) (s + a)
+def m (x : List UInt8) : List UInt8 := put (put [] (f 3 (rd x 0) (rd x 8))) (f (len' x) (rd x 1) 2)
+====
+def f : Nat → UInt64 → UInt64 → UInt64
+  | 0, _, s => s
+  | n + 1, _, s => f n _ (s + 1)
+def m (x : List UInt8) : List UInt8 := put (put [] (f 3 (rd x 0) (rd x 8))) (f (len' x) (rd x 1) 2)
+====
+def g (_ : UInt64) : UInt64 := _
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+def g (a : UInt64) : UInt64 := let _ := a; _
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+====
+  let v : UInt64 := match b + 1 with | 1 => b | _ => a; if 1 < v then 9 else b
+====
+  let v : UInt64 := match b + 1 with | 1 => b | _ => a; if v < 1 then 9 else b
+====
+  let v : UInt64 := match 1 + b with | 1 => b | _ => a; if 1 < v then 9 else b
+====
+  let v : UInt64 := match 1 + b with | 1 => b | _ => a; if v < 1 then 9 else b
+====
+  let v : UInt64 := match b - 3 with | 1 => b | _ => a; if 1 < v then 9 else b
+====
+  let v : UInt64 := match b - 3 with | 1 => b | _ => a; if v < 1 then 9 else b
+====
+  let v : UInt64 := match a + b + 1 with | 1 => b | _ => a; if 1 < v then 9 else b
+====
+  let v : UInt64 := match a + b + 1 with | 1 => b | _ => a; if v < 1 then 9 else b
+====
+  let v : UInt64 := match b + 1 with | 1 => b | _ => a; if 1 = v then 9 else b
+====
+  let v : UInt64 := match b + 1 with | 1 => b | _ => a; if v = 1 then 9 else b
+====
+  let v : UInt64 := match b + 1 with | 1 => b | _ => a; if v ≠ 1 then 9 else b
+====
+  let v : UInt64 := match b + 1 with | 1 => b | _ => a; if 1 ≤ v then 9 else b
+====
+  let v : UInt64 := match b + 1 with | 1 => b | _ => a; if v ≥ 1 then 9 else b
+====
+  let v : UInt64 := match b + 1 with | 1 => b | _ => a; if v == 1 ∧ v = b then 9 else b

@@ -11,7 +11,7 @@ Unproven glue, like `examples/run_examples.sh`. Not part of the correctness theo
   `lexAll → refParse → C.o41 → Sem κC`).
 - `results/summary_*.txt`: the summaries of the runs reported below.
 
-Run (Lean 4.29.0 on PATH, `lake build Nano.Main.Sem` done, `../deps/sail-riscv-lean` at opencompl/sail-riscv-lean 51c635c):
+Run (the repo's toolchain, Lean 4.35.0-rc3, on PATH; `lake build Nano.Main.Sem` done; the root package needs the Sail RV model at `../deps/sail-riscv-lean-435`. This line was written for Lean 4.29.0 / sail-riscv-lean 51c635c and the commands below were not re-run for this note):
 
 ```
 python3 Testing/nano/v2self/fuzz/nanofuzz.py 2 400 /tmp/work
@@ -57,3 +57,23 @@ Notes:
 
 The generator and driver only call `nanorun`-style executables: `B2` and the run step are the two places to replace
 with an ARM back end (`shim_arm` under qemu-aarch64) and the same reference.
+
+## type_place.py: every value type in every place
+
+`python3 type_place.py [WORKDIR]` writes values of every type (numbers, buffers, byte lists, pairs, nested pairs, comparisons, Nats,
+2^64, functions) into about 600 places, directly or through a `let`, a typed `let` or a pattern, used and unused afterwards. Lean
+alone decides what is well typed. It fails if nano accepts a text Lean rejects, or if the outputs differ. RISC-V `B2.bin` only.
+
+| kind | what it adds | step of `main_checks.sh` | default | all |
+|---|---|---|---|---|
+| plain | | `type_place` (`TPSTEP=1`: all) | every 7th, about 4 min | about half an hour |
+| `STRUCT=1` | two structures of one shape, one with a single field, a nested one: as values, as places (every field in every way to build one), as ways a value travels | `type_place_struct` (`TPSTRUCT=1`: all) | every 61st, about 2 min | about 85 min |
+| `ENUM=1` | two enums of one shape, Bool, a structure of an enum, a Bool and a number; needs a nano with enums | none yet | every 61st | not run |
+
+Floors: `type_place_good.txt` holds one accepted program for each place that has one (406 plain, 713 with structures); every run
+includes them all and each must stay accepted. `UPDATE=1` rewrites the list of its kind. Two planted faults must be found in every
+run. The places without an accepted program are printed: they test nothing but the refusal.
+
+Results: plain, all 85,921 programs without the Nat rows, on 90c03b76: 8,105 accepted, 0 findings. Structures, all 243,250 without
+the Nat rows, on struct2 23c8399c: 14,739 accepted, 0 findings. On struct1c 91947aa4, which let a buffer into a `UInt64` field,
+every 17th structure program gave 215 wrong accepts.

@@ -1,0 +1,60 @@
+# The groups unified on keep_round1_dupnano (input of dup_unify.py; see Testing/notes/DUP_NANO.md).
+# (canonical full name, its file, ["FILE:OLD FULL NAME[:OP]", ...])
+U, B, S = "Nano/Base/U64.lean", "Nano/Base/BufLemmas.lean", "Nano/Parser/NdSerLen.lean"
+R, P, O, L = "Nano/Run/", "Nano/Parser/", "Nano/Ownership/", "Nano/Lexer/"
+GROUPS = [
+    # --- Nano/Base/U64.lean
+    ("U64.toU_toNat", U, ["Nano/Codegen/GenRef.lean:GenRef.u_toNat", P + "ParInvInit.lean:ParInv.tn24:hole=1",
+                          R + "ArmRA.lean:ArmRA.toU_toNat:hole=1", R + "ArmRA.lean:ArmRA.tU:hole=1",
+                          R + "ExprBridge.lean:CallProbe.toU_toNat", R + "JArmBitsL4a.lean:JT.tN:hole=1",
+                          R + "JArmBitsL4b.lean:JT.tU:hole=1"]),
+    ("U64.toNat_toU", U, ["Nano/Codegen/GenWidth.lean:GenRef.toNat_toUInt64", R + "JArmStepC.lean:JT.c_toU_self",
+                          R + "NdDef.lean:Templates.toNat_toU"]),
+    ("U64.toU_inj", U, [R + "JArmStepA.lean:JT.tU_inj:hole=2", R + "JArmStepB.lean:JT.bTUInj:hole=2",
+                        R + "JArmStepC.lean:JT.c_toU_inj:hole=2"]),
+    ("U64.toU_lt", U, [L + "LaySound2.lean:LaySpec.nlt:hole=2", R + "JArmCand.lean:JT.tU_lt:hole=2"]),
+    ("U64.toNat_add", U, [L + "LaySound1.lean:LaySpec.uadd:hole=2", P + "ParInvOps.lean:ParInv.tn_add"]),
+    ("U64.toU_add", U, [P + "ParInvInit.lean:ParInv.tu_add", R + "JArmPass.lean:JT.tU_add:hole=2"]),
+    ("U64.toU_succ", U, [R + "ArmRA3.lean:ArmRA.succU:hole=1", R + "JArmCand.lean:JT.tU_succ:hole=1"]),
+    ("U64.mul_ne", U, [R + "JArmStepA.lean:JT.mul_ne!:hole=2", R + "JArmStepC.lean:JT.c_mul_ne!:hole=2"]),
+    ("U64.land255", U, [L + "Lex2Sound.lean:LexSpec.andm", R + "Bridge.lean:Bridge.land255", R + "ExprExact.lean:CallProbe.andm"]),
+    ("U64.getLsbD_255", U, [R + "SimX.lean:SimW.g255'", R + "StartCode.lean:CallProbe.g255"]),
+    ("U64.ofInt_bv", U, ["Nano/Base/V2/Sim.lean:Nano.V2B.ofInt_bv", R + "RvEnc.lean:SimW.ofInt_bv'"]),
+    # --- Nano/Base/BufLemmas.lean (the former Nano/Codegen/BufL.lean, namespace BufL)
+    ("BufL.bget_bset_other", B, [P + "ParInvOps.lean:ParInv.bget_bset'"]),
+    ("BufL.bget_bset", B, [O + "OwnPProg.lean:OwnP.bget_bset"]),
+    ("BufL.length_bset", B, [L + "LaySound2.lean:LaySpec.len_bset", O + "OwnPLoops.lean:OwnP.len_bset",
+                             O + "OwnPProg.lean:OwnP.bset_len"]),
+    ("BufL.getD_set", B, ["Nano/Codegen/GenRef.lean:GenRef.getD_set!", O + "OwnPBase.lean:OwnP.getD_set!"]),
+    ("BufL.bget_eq_getD", B, ["Nano/Codegen/GenWidth.lean:GenRef.bget_eq_getD", L + "DsSound.lean:DsSpec.bget_eq"]),
+    ("BufL.getD_app_left", B, [O + "OwnPProg.lean:OwnP.getD_app_left:hole=3", P + "NumPLw.lean:NumP.getD_app_lt:hole=3"]),
+    ("BufL.getD_app_right", B, [O + "OwnPProg.lean:OwnP.getD_app_right:hole=3", P + "NumPBase.lean:NumP.getD_app_right"]),
+    ("BufL.bget_bset_zero", B, [P + "ParInvCont.lean:ParInv.stat0'", P + "ParInvTop.lean:ParInv.status_bset0"]),
+    # --- Nano/Parser/NdSerLen.lean
+    ("ParSpec.ser_pos", S, [O + "OwnPFrame.lean:OwnP.ser_len_pos", P + "NumPBase.lean:NumP.ser_pos", R + "NdWidthB.lean:Templates.ser_pos"]),
+    ("ParSpec.len_le_serL", S, [O + "OwnPFrame.lean:OwnP.serL_len_ge", P + "NumPBase.lean:NumP.len_le_serL"]),
+    ("ParSpec.mem_serL_len", S, [P + "NumPBase.lean:NumP.mem_serL_len", R + "NdWidthB.lean:Templates.serL_mem_le"]),
+    # --- one copy already below the others: keep it
+    ("OwnP.u_add", O + "OwnPBase.lean", [P + "NumPBase.lean:NumP.uadd"]),
+    ("OwnP.u_sub", O + "OwnPBase.lean", [P + "NumPBase.lean:NumP.usub"]),
+    ("OwnP.u_beq", O + "OwnPBase.lean", [P + "NumPBase.lean:NumP.ueq"]),
+    ("OwnP.u_lt'", O + "OwnPBase.lean", [P + "NumPBase.lean:NumP.ult"]),
+    ("OwnP.bget_u", O + "OwnPBase.lean", [P + "NumPClass.lean:NumP.bget_slot:hole=1"]),
+    ("LexSpec.lt_len", L + "Lex2Sound.lean", [L + "LaySound.lean:LaySpec.toNat_lt_len"]),
+    ("LexSpec.blockEnd_le", L + "Lex2Sound.lean", ["Nano/Main/Sem.lean:NanoMain.blockEnd_len"]),
+    ("ArmRA.armReg_lt", R + "ArmRA.lean", [R + "JArmStepA.lean:JT.aR_lt"]),
+    ("ArmRA.shr_eq", R + "ArmRA.lean", [R + "JArmBitsL2.lean:JT.xsh"]),
+    ("ArmRA.u_split", R + "ArmRA.lean", [R + "CjUnique.lean:CjU.recJ"]),
+    ("ArmRA.flat_len", R + "ArmRA3.lean", [R + "JArmBits.lean:NanoMain.flat_len"]),
+    ("NanoMain.setK_length", P + "MainTyP.lean", ["Nano/Codegen/DBNode.lean:Templates.setK_length:drop=Γ,s,ks"]),
+    ("ParRun.RN.toNdL_cons", P + "ParRunFlat.lean", [P + "ParRunCallSpec.lean:ParRun.toNdL_cons"]),
+    ("ParInv.mkNode_leaf", P + "ParInvArgName.lean", [P + "ParInvNum.lean:ParInv.mkNode_leaf0"]),
+    ("ParInv.ShOpt.det'", P + "ParInvIte.lean", [P + "ParInvArm.lean:ParInv.ShOpt.same"]),
+    # --- moved next to the definition they are about
+    ("CallProbe.ea_zero", R + "Call.lean", [R + "NatA/Ldp.lean:JT.ea0!", R + "NatA/Ldrbx.lean:JT.ea_zero!"]),
+    ("CallProbe.sbm_other", R + "Call.lean", [R + "SimX.lean:CallProbe.sbm_other'", R + "StartCode.lean:CallProbe.sbm_other"]),
+    ("NanoMain.kinds_cases", "Nano/SelfHost/Bridge/MainTy.lean",
+     ["Nano/SelfHost/Bridge/MainBridgeNode.lean:NanoMain.kinds_cases", "Nano/SelfHost/Bridge/MainShift3.lean:NanoMain.kinds_cases'"]),
+    ("ParInv.ShapeCode.ne0", P + "ParRep.lean", [P + "ParInvArg.lean:ParInv.ShapeCode.ne0", P + "ParInvValRep.lean:ParInv.shapeCode_ne0"]),
+    ("ParRun.pTy_nat_arrow", P + "ParRunTy.lean", [P + "ParRunDef.lean:ParRun.pTy_nat_arrow", P + "ParRunLoop.lean:ParRun.pTy_nat"]),
+]

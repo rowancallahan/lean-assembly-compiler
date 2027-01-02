@@ -7,13 +7,16 @@ open ParSpec
 /-- the conclusion of `PrimSpec` -/
 def PrimConcl (n md : Nat) (ks : List Frame) (st fin : St) (cx : Cx) : Prop :=
   ∃ v st' n', n' < n ∧ Post st st' st.vals v ∧ st'.toks.length < st.toks.length ∧ StarN n' (ks, st') ([], fin) ∧ ShNN v.sh ∧
-    (VT (rows st) v → ∃ ty, TyRel v ty ∧ (v.toNd.tailCont = true → v.pend = true) ∧
-      ∀ f, 4 * st.toks.length + 2 ≤ f → pApp f cx (md == 1) st.toks st.nx = some (v.toNd, ty, st'.toks, st'.nx))
+    (VT (rows st) v → ∃ ty, TyRel v ty ∧ PT v ∧ (md = 1 → v.toNd.SP cx.defs.length) ∧
+      ∀ f, 4 * st.toks.length + 2 ≤ f → Gd md v st'.toks →
+        pApp f cx (tlS md st'.toks) st.toks st.nx = some (v.toNd, ty, st'.toks, st'.nx))
 
 /-- the call-like heads of a primary (box G / box B: `args` runs) -/
 def HCall (n : Nat) : Prop := ∀ md ks st fin cx, StarN n (.prim md :: ks, st) ([], fin) → CxRel st cx → CxNN st →
-  ((∃ x r, st.toks = .id x :: r ∧ findB st.binds x = none) ∨ (∃ t r, st.toks = .k t :: r ∧ 38 < t ∧ t < 48)) →
+  ((∃ x r, st.toks = .id x :: r ∧ findB st.binds x = none) ∨ (∃ t r, st.toks = .k t :: r ∧ 38 < t ∧ t < 48) ∨ (∃ t r, st.toks = .k t :: r ∧ 128 < t ∧ t < 132)) →
   PrimConcl n md ks st fin cx
+
+theorem numS_nnt (v : Nat) : ShNN (numS v) := fun s h => by unfold numS at h; split at h <;> cases h; rfl
 
 theorem leaf_tc {v : RN} (h : v.kids = []) : v.toNd.tailCont = false := by
   obtain ⟨t, a, b, s, p, ks⟩ := v
@@ -49,43 +52,56 @@ theorem prim_leaf {n md ks st st1 fin cx} (hc : CxRel st cx) (hnn : CxNN st) (hl
   refine ⟨v, st1, n, by omega, ?_, by rw [hst]; exact hlt, h1, ?_, fun _ => ?_⟩
   · rw [hst]; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, by simp; omega, Nat.le_refl _, rfl⟩
   · cases hl with
-    | num ht => simp [leaf] at hst; obtain ⟨_, rfl, _⟩ := hst; exact ⟨.uw, rfl, rfl⟩
-    | nil ht => simp [leaf] at hst; obtain ⟨_, rfl, _⟩ := hst; exact ⟨.ls, rfl, rfl⟩
-    | bnew ht => simp [leaf] at hst; obtain ⟨_, rfl, _⟩ := hst; exact ⟨.bf, rfl, rfl⟩
+    | num ht => simp [leaf] at hst; obtain ⟨_, rfl, _⟩ := hst; exact numS_nnt _
+    | nil ht => simp [leaf] at hst; obtain ⟨_, rfl, _⟩ := hst; exact fun s h => by cases h; rfl
+    | bnew ht => simp [leaf] at hst; obtain ⟨_, rfl, _⟩ := hst; exact fun s h => by cases h; rfl
     | loc ht hbd hlo =>
-      unfold locOf at hlo; split at hlo
-      · cases hlo
-      · simp at hlo; subst hlo; simp at hst; obtain ⟨_, rfl, _⟩ := hst
-        exact hnn.1 _ (findB_mem hbd)
+      unfold locOf at hlo; simp at hlo; subst hlo; simp at hst; obtain ⟨_, rfl, _⟩ := hst
+      exact getD_nnt (hnn.1 _ (findB_mem hbd))
     | cst ht hbd hd hj hpar hm =>
       obtain ⟨_, rfl⟩ := mkNode_inv hm; simp at hst; obtain ⟨_, rfl, _⟩ := hst
       exact (hnn.2 _ (defs_sub_rows (List.mem_of_getElem? hj))).1
-  · obtain ⟨v', ty, r', hst', hty, hp', hf⟩ := atomLeaf_spec hc hl (md == 1) st.nx
+  · obtain ⟨v', ty, r', hst', hty, hp', hf⟩ := atomLeaf_spec hc hl (tlS md st1.toks) st.nx
     rw [hst] at hst'
     have hv : v' = v := by
       have := congrArg St.vals hst'; simp at this; exact this.symm
     have hr : r' = r := by
       have := congrArg St.toks hst'; simp at this; exact this.symm
     subst hv hr
-    refine ⟨ty, hty, (fun h' => by rw [leaf_tc hk] at h'; cases h'), fun f hf' => ?_⟩
+    refine ⟨ty, hty, (leaf_tc hk).trans hp'.symm, fun _ => ?_, fun f hf' _ => ?_⟩
+    · cases hl with
+      | num ht => simp [leaf] at hst; obtain ⟨_, rfl, _⟩ := hst; simp [RN.toNd, Nd.SP]
+      | nil ht => simp [leaf] at hst; obtain ⟨_, rfl, _⟩ := hst; simp [RN.toNd, RN.toNdL, Nd.SP]
+      | bnew ht => simp [leaf] at hst; obtain ⟨_, rfl, _⟩ := hst; simp [RN.toNd, RN.toNdL, Nd.SP]
+      | loc ht hbd hlo =>
+        unfold locOf at hlo
+        · simp at hlo; subst hlo; simp at hst; obtain ⟨_, rfl, _⟩ := hst; simp [RN.toNd, Nd.SP]
+      | @cst x r0 j d _ ht hb hd hj hp hm =>
+        obtain ⟨_, rfl⟩ := mkNode_inv hm; simp at hst; obtain ⟨_, rfl, _⟩ := hst
+        have hdf := hc.defs x; rw [hd] at hdf
+        obtain ⟨⟨j', di⟩, hfd, hj'⟩ := Option.map_eq_some_iff.mp hdf
+        simp only at hj'; subst hj'
+        have h1 := findD_lt hd; have h2 := hc.dlen
+        simp [RN.toNd, RN.toNdL, Nd.SP]; omega
     obtain ⟨g, rfl⟩ : ∃ g, f = g + 2 := ⟨f - 2, by omega⟩
     have hst1 : st1.toks = r' ∧ st1.nx = st.nx := by rw [hst]; exact ⟨rfl, rfl⟩
+    have hf' : ∀ g, pAtom (g + 1) cx (tlS md r') st.toks st.nx = some (v'.toNd, ty, r', st.nx) :=
+      fun g => by have := hf g; rwa [hst1.1] at this
     rw [hst1.1, hst1.2]
     cases hl with
-    | num ht => rw [ht, pApp_num, ← ht]; exact hf g
-    | nil ht => rw [ht, pApp_nil, ← ht]; exact hf g
+    | num ht => rw [ht, pApp_num, ← ht]; exact hf' g
+    | nil ht => rw [ht, pApp_nil, ← ht]; exact hf' g
     | bnew ht =>
-      rw [ht, pApp_bnew]; have := hf (g + 1); rw [ht] at this; simp [pAtom] at this
+      rw [ht, pApp_bnew]; have := hf' (g + 1); rw [ht] at this; simp [pAtom] at this
       obtain ⟨h1', h2', h3'⟩ := this; rw [← h1', ← h2', ← h3']
     | @loc x r0 bd _ ht hbd _ =>
       have henv := hc.env x; rw [hbd] at henv
-      obtain ⟨s, hs⟩ := Option.isSome_iff_exists.mp (hc.typed x bd hbd)
       have hps : (bdPs bd).isSome := by
         unfold bdPs; split
         · rfl
-        · rw [hs]; cases s <;> rfl
+        · split <;> rfl
       obtain ⟨p, hp⟩ := Option.isSome_iff_exists.mp hps
-      rw [ht, pApp_bound (p := (bd.slot, p)) (by rw [henv]; simp [hp]), ← ht]; exact hf g
+      rw [ht, pApp_bound (p := (bd.slot, p)) (by rw [henv]; simp [hp]), ← ht]; exact hf' g
     | cst ht hbd => exact absurd (hb _ _ ht) (by simp [hbd])
 
 
@@ -121,11 +137,15 @@ theorem prim_paren {n md ks st fin cx r} (hE : ∀ n' ≤ n, ExprSpec n') (hc : 
     have l1 : r2.length + 1 = stE.toks.length := by simp [hr2]
     refine ⟨e, { stE with toks := r2 }, nE, by omega, ⟨hpE.vals, hpE.binds, hpE.defs, hpE.cur, hpE.arm, hpE.all,
       by have := hpE.toks; simp at this ⊢; omega, hpE.nx, hpE.out⟩, by simp; omega, h2, hnvE, fun hvt => ?_⟩
-    obtain ⟨t, ht', hpt, hf⟩ := hspE (by simpa [ParRun.rows] using hvt)
-    refine ⟨t, ht', hpt, fun f hf' => ?_⟩
+    obtain ⟨t, ht', hpt, hSP, hf⟩ := hspE (by simpa [ParRun.rows] using hvt)
+    refine ⟨t, ht', hpt, fun hm => hSP (bm_eq_one.mpr hm), fun f hf' hG => ?_⟩
     obtain ⟨g, rfl⟩ : ∃ g, f = g + 2 := ⟨f - 2, by omega⟩
-    have pE := hf g (by simp; omega)
-    rw [bm_eq] at pE; simp only at pE
+    have hGE : Gd (bm (md == 1)) e stE.toks := by
+      intro ⟨h1, h2', h3⟩; apply hG; refine ⟨bm_eq_one.mp h1, ?_, h3⟩
+      rw [hr2] at h2'; simpa [opNext] using h2'
+    have pE := hf g (by simp; omega) hGE
+    have e1 : tlS (bm (md == 1)) stE.toks = tlS md r2 := by rw [hr2]; simp [tlS, bm_eq, opNext]
+    rw [e1] at pE; simp only at pE
     rw [ht, pApp_paren, pAtom_paren, pE]; simp [hr2]
   · -- `( e , … )`
     simp only [List.cons_append, List.nil_append] at h2
@@ -137,7 +157,7 @@ theorem prim_paren {n md ks st fin cx r} (hE : ∀ n' ≤ n, ExprSpec n') (hc : 
     | 0, h3 => exact absurd h3.zero_nil.1 (by simp)
     | n2 + 1, h3 =>
     obtain ⟨k4, st3, hs4, h4⟩ := h3.head
-    obtain ⟨y, x, rest, l, rr, hv4, hxl, hyr, hxp, _, hl, hrr, rfl, hst3⟩ := mkPair_inv hs4
+    obtain ⟨y, x, rest, l, rr, hv4, hxl, hyr, hxp, _, rfl, hst3⟩ := mkPair_inv hs4
     rw [hp2.vals] at hv4; simp only [List.cons.injEq] at hv4; obtain ⟨rfl, hv4⟩ := hv4
     rw [hpE.vals] at hv4; simp only [List.cons.injEq] at hv4; obtain ⟨rfl, rfl⟩ := hv4
     simp only [List.nil_append] at h4
@@ -153,38 +173,42 @@ theorem prim_paren {n md ks st fin cx r} (hE : ∀ n' ≤ n, ExprSpec n') (hc : 
     · rw [hst3]; simp; omega
     · rw [hst3]; have := hpE.nx; simp at this ⊢; omega
     · rw [hst3]; simp; omega
-    · obtain ⟨s1, hs1, hnn1⟩ := hnvE; obtain ⟨s2, hs2, hnn2⟩ := hnv2
-      rw [hxl] at hs1; cases hs1; rw [hyr] at hs2; cases hs2
-      exact ⟨.p l rr, by simp [RN.sh], by simp [Sh.nnt, hl, hrr, hnn1, hnn2]⟩
+    · intro s _; rfl
     have hok := hvt.self
     have hni := nodeOK_pair_noInp hok
     have hne := hni e (by simp); have hnw := hni w (by simp)
-    obtain ⟨s1, hs1, hnn1⟩ := hnvE
-    rw [hxl] at hs1; cases hs1
-    obtain ⟨t, ht', hpt, hf⟩ := hspE (by have := hvt.kid (k := e) (by simp); simpa [ParRun.rows] using this)
-    obtain ⟨sr, hsr, hf2⟩ := hsp2 (by have := hvt.kid (k := w) (by simp); simpa [ParRun.rows, hpE.defs, hpE.cur] using this)
-      (by intro s hs; rw [hyr] at hs; cases hs; exact hrr) hnw
-    rw [hyr] at hsr; cases hsr
-    have htc : e.toNd.tailCont = false := by
-      cases hc' : e.toNd.tailCont
-      · rfl
-      · have := hpt hc'; rw [hxp] at this; cases this
-    refine ⟨.s (.p l rr), ⟨by simp [RN.sh], by simp [RN.isInp, RN.tag], by simp [RN.tag]⟩,
-      (fun h' => by rw [pairNode_toNd hne hnw] at h'; simp [Nd.tailCont] at h'), fun f hf' => ?_⟩
+    obtain ⟨t, ht', hpt, hSPe, hf⟩ := hspE (by have := hvt.kid (k := e) (by simp); simpa [ParRun.rows] using this)
+    have hf2 := hsp2 (by have := hvt.kid (k := w) (by simp); simpa [ParRun.rows, hpE.defs, hpE.cur] using this) hnw
+    refine ⟨.s (.p l rr), ⟨.inl (by simp [RN.sh]), by simp [RN.isInp, RN.tag], by simp [RN.tag]⟩,
+      (by show _ = false; rw [pairNode_toNd hne hnw]; rfl),
+      fun hm => by rw [pairNode_toNd hne hnw]; exact hSPe (bm_eq_one.mpr hm), fun f hf' _ => ?_⟩
     obtain ⟨g, rfl⟩ : ∃ g, f = g + 2 := ⟨f - 2, by omega⟩
-    have pE := hf g (by simp; omega)
-    rw [bm_eq] at pE; simp only at pE
-    have pE' : pExpr g cx false r st.nx = some (e.toNd, t, stE.toks, stE.nx) := by
-      cases hmd : (md == 1)
-      · rw [hmd] at pE; exact pE
-      · rw [hmd] at pE; exact (tl_down g).1 _ _ _ _ pE htc
+    have hGe : Gd (bm (md == 1)) e stE.toks := by
+      intro ⟨_, _, h3⟩; rw [hxp] at h3; cases h3
+    have pE := hf g (by simp; omega) hGe
+    have e1 : tlS (bm (md == 1)) stE.toks = false := by rw [hr2]; simp [tlS, opNext]
+    rw [e1] at pE
+    have pE' : pExpr g cx false r st.nx = some (e.toNd, t, stE.toks, stE.nx) := by simpa using pE
     have hb : t ≠ .bot := (nobot g).1 _ _ _ _ pE'
     have p2 := hf2 g (by simp; omega)
     simp only at p2
-    rw [ht, pApp_paren, pAtom_paren, pE]; simp only [Option.bind_some, hr2]
-    rw [pE']; simp only [Option.bind_some, comp_shape ht' hxl hnn1 hl hb hne, hr2]
+    have hfirst : ∃ a' t', pExpr g cx (tlS md ({ st3 with toks := st3.toks }).toks) r st.nx = some (a', t', stE.toks, stE.nx) := by
+      cases htl : tlS md st3.toks
+      · exact ⟨_, _, by simpa [htl] using pE'⟩
+      · have hm : md = 1 := by
+          by_cases hne : md = 1
+          · exact hne
+          · have : tlS md st3.toks = false := tlS_not_one hne _
+            rw [this] at htl; cases htl
+        obtain ⟨r', hr', hrem, _⟩ := (tl_up_ex g).1 cx _ _ _ pE' (hSPe (bm_eq_one.mpr hm))
+        obtain ⟨a', t', rr, nx'⟩ := r'
+        simp only [Prod.mk.injEq] at hrem; obtain ⟨rfl, rfl⟩ := hrem
+        exact ⟨a', t', by simpa [htl] using hr'⟩
+    obtain ⟨a', t', hfirst⟩ := hfirst
+    rw [ht, pApp_paren, pAtom_paren, hfirst]; simp only [Option.bind_some, hr2]
+    rw [pE']; simp only [Option.bind_some, fld_shape ht' hb hne hxp, hr2]
     rw [p2]
-    simp [pairNode_toNd hne hnw, hst3]
+    simp only [hxl, hyr, Option.map_some, pairNode_toNd hne hnw, hst3]
 
 
 theorem prim_sound {n : Nat} (hE : ∀ n' < n, ExprSpec n') (hcall : HCall n) : PrimSpec n := by
@@ -202,9 +226,10 @@ theorem prim_sound {n : Nat} (hE : ∀ n' < n, ExprSpec n') (hcall : HCall n) : 
                    · exact absurd ht (h2' _)
   | leaf hl hb => exact prim_leaf hc hnn hl hb (by simpa using h1)
   | paren ht => exact prim_paren (fun n' hn' => hE n' (by omega)) hc hnn ht (by simpa using h1)
-  | self ht hb _ _ _ => exact hcall md ks st fin cx h hc hnn (Or.inl ⟨_, _, ht, hb⟩)
+  | self ht hb _ _ => exact hcall md ks st fin cx h hc hnn (Or.inl ⟨_, _, ht, hb⟩)
   | call ht hb _ _ => exact hcall md ks st fin cx h hc hnn (Or.inl ⟨_, _, ht, hb⟩)
-  | primTok ht h1' h2' => exact hcall md ks st fin cx h hc hnn (Or.inr ⟨_, _, ht, h1', h2'⟩)
+  | primTok ht h1' h2' => exact hcall md ks st fin cx h hc hnn (Or.inr (Or.inl ⟨_, _, ht, h1', h2'⟩))
+  | mark ht h1' => exact hcall md ks st fin cx h hc hnn (Or.inr (Or.inr ⟨_, _, ht, h1'⟩))
 
 /-- the expression refinement, given the call-like heads -/
 theorem all_specs (hcallOf : ∀ n, (∀ n' < n, ExprSpec n') → HCall n) :

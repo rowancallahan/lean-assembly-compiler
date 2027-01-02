@@ -1,0 +1,143 @@
+  if a >>>= b then 1 else 2
+====
+  if a>>=b then 1 else 2
+====
+  if a >>= b then 1 else 2
+====
+  if a >> = b then 1 else 2
+====
+  if a <<= b then 1 else 2
+====
+  if a <== b then 1 else 2
+====
+  if a <=== b then 1 else 2
+====
+  if a === b then 1 else 2
+====
+  if a !== b then 1 else 2
+====
+  if a =! b then 1 else 2
+====
+  if a => b then 1 else 2
+====
+  if a =< b then 1 else 2
+====
+  if a <> b then 1 else 2
+====
+  if a < b |||| c < a then 1 else 2
+====
+  if a < b &&&& c < a then 1 else 2
+====
+  if a ||| b || c then 1 else 2
+====
+  if a && b then 1 else 2
+====
+  if a || b then 1 else 2
+====
+  if !a then 1 else 2
+====
+  if a < b & c < a then 1 else 2
+====
+  if a < b | c < a then 1 else 2
+====
+  if a < b and c < a then 1 else 2
+====
+  if a < b or c < a then 1 else 2
+====
+  if not (a < b) then 1 else 2
+====
+  if a < b && c then 1 else 2
+====
+  if a < b || 1 then 1 else 2
+====
+  if a<b&&c<a then 1 else 2
+====
+  if a<b||c<a then 1 else 2
+====
+  if a<b|||c<a then 1 else 2
+====
+  if a <b then 1 else 2
+====
+  if a>b then 1 else 2
+====
+  if a>=b then 1 else 2
+====
+  if a>=b&&!(a<=c)||!(b>c) then 1 else 2
+====
+  if a ≠b then 1 else 2
+====
+  if a≠b then 1 else 2
+====
+  if a≤b∧b≥c then 1 else 2
+====
+  if !a<b then 1 else 2
+====
+  if!(a<b) then 1 else 2
+====
+  if !(a<b)then 1 else 2
+====
+  if a<b then 1 else 2
+====
+  if a<b then h<|a else h$ c
+====
+  if a<b then a|>h else c |>h|>h
+====
+  h<|k a<|b
+====
+  a|>k b
+====
+  k a$b
+====
+  k a$ b
+====
+  k a $b
+====
+  a + b|> h
+====
+  a|> h + b
+====
+  a <| b
+====
+  h |> a
+====
+  let v' := a; v' + 1
+====
+  let v? := a; v? + 1
+====
+  let v! := a; v! + 1
+====
+  let v := a; v!=b
+====
+  a!
+====
+  a?
+====
+  a !
+====
+  h a!
+====
+  h! a
+====
+  h (a)!=b
+====
+  if a ! = b then 1 else 2
+====
+  if a! =b then 1 else 2
+====
+  if a != b then 1 else 2
+====
+  if a!=!b then 1 else 2
+====
+  if a != !b then 1 else 2
+====
+  if a == !b then 1 else 2
+====
+  if a<b!=c<a then 1 else 2
+====
+  if (a<b)!=(c<a) then 1 else 2
+====
+  if (a < b) != (c < a) then 1 else 2
+====
+  if (a < b) == (c < a) then 1 else 2
+====
+  if (a < b) && (c < a) == (a < c) then 1 else 2

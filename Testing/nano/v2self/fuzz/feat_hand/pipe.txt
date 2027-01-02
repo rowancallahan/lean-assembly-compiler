@@ -1,0 +1,107 @@
+  h <| a + b
+====
+  h $ a + b
+====
+  a + b |> h
+====
+  k a <| b + c
+====
+  k a $ b + c
+====
+  b + c |> k a
+====
+  h <| h <| a
+====
+  h $ h $ a
+====
+  a |> h |> h
+====
+  a |> h <| b
+====
+  h <| a |> h
+====
+  a + h <| b
+====
+  a + (h <| b)
+====
+  h <| if a < b then a else c
+====
+  h $ if a < b then a else c
+====
+  (if a < b then a else c) |> h
+====
+  if a < b then a else c |> h
+====
+  if a < b then h <| a else h $ c
+====
+  if h <| a < b then 1 else 2
+====
+  if (h <| a) < b then 1 else 2
+====
+  let v := h <| a; v + 1
+====
+  let v := a |> h; v |> h
+====
+  h<|a
+====
+  h$a
+====
+  a|>h
+====
+  h <|a
+====
+  h $a
+====
+  a |>h
+====
+  a |>.h
+====
+  h <|> a
+====
+  k <| a <| b
+====
+  k a <| h <| k b <| c
+====
+  a |> k b |> k c
+====
+  k (h <| a) <| b
+====
+  k (h <| a) b
+====
+  k a b |> h
+====
+  h <| k a b
+====
+  h <| match a with | 0 => b | _ => c
+====
+  match a with
+  | 0 => h <| b
+  | _ => c |> h
+====
+  h <| let v := a; v + b
+====
+  a + b * c |> h
+====
+  a <<< 3 |> h
+====
+  h <| a ||| b
+====
+  h $ k a $ h b
+====
+  a |> h $ b
+====
+  h <|
+    a + b
+====
+  a + b
+  |> h
+====
+  a
+    |> h
+    |> h
+====
+  h <| a
+  + b
+====
+  h $
+  a

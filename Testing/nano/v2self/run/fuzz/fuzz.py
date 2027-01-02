@@ -43,7 +43,7 @@ def sh(cmd, inp=b'', env=ENV):
 
 
 def status(err):
-    m = re.search(r'(?:a0 = |status )(-?\d+)', err)
+    m = re.search(r'status (-?\d+)', err)
     return int(m.group(1)) if m else None
 
 
@@ -58,7 +58,7 @@ def nano(code, inp):
     out.unlink(missing_ok=True)
     rc, _, err = sh(NANORUN + [str(code), str(CASE / 'in.bin'), str(out)])
     st = status(err)
-    return rc, st, out.read_bytes() if rc == 0 and st in (0, 1) else b''
+    return rc, st, out.read_bytes() if rc == 0 and st == 0 else b''
 
 
 def verdict(nr, sr, inp):
@@ -95,7 +95,9 @@ def case(src, inputs):
     code.unlink(missing_ok=True)
     rc, _, err = sh(NANORUN + [str(B2), str(prog), str(code)])
     st = status(err)
-    if rc != 0 or st != 0 or not code.exists() or code.stat().st_size == 0:
+    size = code.stat().st_size if code.exists() else 0
+    assert (rc, st, size > 0) in ((0, 0, True), (4, None, False), (1, -12, False)), f'the compiler crashed: exit {rc}, status {st}, {size} bytes: {err[-300:]}'   # 4: refused
+    if not size:
         stats['compile-rejected'] += 1
         return
     code_b = code.read_bytes()
@@ -151,9 +153,10 @@ while time.time() < END:
     if n % 50 == 0:                                   # exact-capacity output sizes (reverse: out = in)
         case(progs['reverse'], [rng.randbytes(s) for s in (CAP // 2 - 1, CAP // 2)])
     src = rng.choice(list(progs.values()))
-    if rng.random() < 0.7:
+    if rng.random() < 0.5:
         src = mutate(src)
     case(src, [rng.randbytes(rng.choice(SIZES)) for _ in range(3)])
     if n % 20 == 0:
         print(f'progress programs={n} {dict(sorted(stats.items()))}', flush=True)
+assert n < 20 or 3 * stats['compiled'] >= n, f"nano accepts {stats['compiled']} of {n} programs, half of them mutants: the test covers little"
 print(f'done programs={n} {dict(sorted(stats.items()))}', flush=True)

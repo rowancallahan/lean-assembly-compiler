@@ -5,17 +5,33 @@ open ParSpec SrcLink
 
 set_option maxRecDepth 100000
 
-theorem lex148 : lexAll (x148.length + 1) x148 = some w148 := by decide +kernel
-theorem tok148 : tokens w148 = some S148 := by decide +kernel
-theorem nl148 : x148.getLast? = some 10 := by decide +kernel
-theorem chk148 : chkDef (pDef F D148 T148) di148 d148 T149 = true := by decide +kernel
-theorem lex149 : lexAll (x149.length + 1) x149 = some w149 := by decide +kernel
-theorem tok149 : tokens w149 = some S149 := by decide +kernel
-theorem nl149 : x149.getLast? = some 10 := by decide +kernel
-theorem chk149 : chkDef (pDef F D149 T149) di149 d149 T150 = true := by decide +kernel
-theorem lex150 : lexAll (x150.length + 1) x150 = some w150 := by decide +kernel
-theorem tok150 : tokens w150 = some S150 := by decide +kernel
-theorem nl150 : x150.getLast? = some 10 := by decide +kernel
-theorem chk150 : chkDef (pDef F D150 T150) di150 d150 T151 = true := by decide +kernel
+theorem lex132 : lexAll (x132.length + 1) x132 = some w132 := by decide +kernel
+theorem tok132 : tokens w132 = some S132 := by decide +kernel
+theorem nl132 : piece x132 = true := by decide +kernel
+theorem chk132 : chkDef (pDef F D132 T132) di132 d132 T133 = true := by decide +kernel
+theorem lex133 : lexAll (x133.length + 1) x133 = some w133 := by decide +kernel
+theorem tok133 : tokens w133 = some S133 := by decide +kernel
+theorem nl133 : piece x133 = true := by decide +kernel
+theorem chk133 : chkDef (pDef F D133 T133) di133 d133 T134 = true := by decide +kernel
+theorem lex134 : lexAll (x134.length + 1) x134 = some w134 := by decide +kernel
+theorem tok134 : tokens w134 = some S134 := by decide +kernel
+theorem nl134 : piece x134 = true := by decide +kernel
+theorem chk134 : chkDef (pDef F D134 T134) di134 d134 T135 = true := by decide +kernel
+theorem lex135 : lexAll (x135.length + 1) x135 = some w135 := by decide +kernel
+theorem tok135 : tokens w135 = some S135 := by decide +kernel
+theorem nl135 : piece x135 = true := by decide +kernel
+theorem chk135 : chkDef (pDef F D135 T135) di135 d135 T136 = true := by decide +kernel
+theorem lex136 : lexAll (x136.length + 1) x136 = some w136 := by decide +kernel
+theorem tok136 : tokens w136 = some S136 := by decide +kernel
+theorem nl136 : piece x136 = true := by decide +kernel
+theorem chk136 : chkDef (pDef F D136 T136) di136 d136 T137 = true := by decide +kernel
+theorem lex137 : lexAll (x137.length + 1) x137 = some w137 := by decide +kernel
+theorem tok137 : tokens w137 = some S137 := by decide +kernel
+theorem nl137 : piece x137 = true := by decide +kernel
+theorem chk137 : chkDef (pDef F D137 T137) di137 d137 T138 = true := by decide +kernel
+theorem lex138 : lexAll (x138.length + 1) x138 = some w138 := by decide +kernel
+theorem tok138 : tokens w138 = some S138 := by decide +kernel
+theorem nl138 : piece x138 = true := by decide +kernel
+theorem chk138 : chkDef (pDef F D138 T138) di138 d138 T139 = true := by decide +kernel
 
 end SrcGen

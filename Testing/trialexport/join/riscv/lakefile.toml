@@ -1,0 +1,35 @@
+# TRIAL: the joining theorem: a program's `nano.correct` with the RISC-V compiler theorem `NanoMain.C_correctLO`, on the Sail model.
+# Needs the Sail model at ../deps/sail-riscv-lean-435 beside the repo (as the root package): branch keep_round1_deps-rv-regen435 @ dc3e7a5e.
+# Its own package, so that the tool itself (../../lakefile.toml) stays free of the model. No con-leche.
+name = "trialjoin"
+defaultTargets = ["RiscvJoin", "ProofGen"]
+moreLeanArgs = ["--tstack=400000"]
+
+[[require]]
+name = "Lean_RV64D"
+path = "../../../../../deps/sail-riscv-lean-435"
+
+[[lean_lib]]
+name = "NanoSrc"
+srcDir = "../../../.."
+roots = ["Nano.Main.RvTop"]
+globs = ["Nano.+", "Spec.+"]
+
+[[lean_lib]]
+name = "TermLemmas"
+srcDir = "../../../nano/expr"
+roots = ["terms_lemmas"]
+
+[[lean_lib]]
+name = "Trial"
+srcDir = "../.."
+roots = ["Companion", "ProofLemmas", "ListRules", "TextFast", "TextCheck", "Names", "Terms", "NatFinal", "ProofGen"]
+
+[[lean_lib]]
+name = "NatRules"
+srcDir = "../../../nattrial"
+roots = ["CapEv", "Res", "NatDefs", "NatLemmas", "IntLemmas"]
+
+[[lean_lib]]
+name = "Join"
+roots = ["RiscvJoin"]

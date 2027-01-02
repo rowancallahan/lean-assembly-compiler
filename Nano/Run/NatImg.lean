@@ -2,8 +2,8 @@
 An atom `NTm` is a minimal group of J instructions whose machine code has an A64 boundary at both ends: its J
 instructions `NTm.j` (position independent) and its A64 words `NTm.a π q h` (`q` = J pc of the atom, `h` = its word
 index, `π` = word index of a J pc, used for branch targets).  Every GenArm template is a list of atoms
-(Testing/notes/NATIVE_ARM_TEMPLATES.md); fused pairs (`bgeu; jal` → `subs; b.lo`, `ld; ld` → `ldp`, …) are ONE atom,
-so their interior J pcs are not anchors.
+(Testing/notes/archive/NATIVE_ARM_TEMPLATES.md); fused pairs (`bgeu; jal` → `subs; b.lo`, `ld; ld` → `ldp`, …)
+are ONE atom, so their interior J pcs are not anchors.
 * `NAt`: an atom with the flags "J register 5 / 6 (t0 / t1) is not related at the atom's start" (`Img.dead`).
 * `jOf`, `wordsOf`, `imgOf` (bytes little-endian; layout: anchor ↦ 4·word index, any other J pc ↦ `2^64 + pc`;
   anchors = atom boundaries), `NWf` (size, per-atom side conditions `NTm.ok`, targets are anchors, the dead flags
@@ -26,7 +26,7 @@ inductive NTm where
   | li (d : Nat) (v : UInt64)
   /-- `addi d n imm` ↔ `add` / `sub` immediate; `n = 0`: `li` of the (sign-extended) immediate -/
   | addi (d n : Nat) (imm : Int)
-  /-- `alu op d a b` ↔ one 3-register word; mul (`op = 3`): `movz x17, #0; madd` -/
+  /-- `alu op d a b` ↔ one 3-register word; mul (`op = 3`): `movz x17, #0; madd`; divu / remu (9, 10): 4 words -/
   | alu (op d a b : Nat)
   /-- `ld d n off` ↔ `ldr` / `ldur` / `sub x16; ldr [x16]` by the offset -/
   | ld (d n : Nat) (off : Int)
@@ -38,6 +38,8 @@ inductive NTm where
   | cj (c : NCmp) (a b : Nat) (off : Int)
   /-- `bgeu a b off` ↔ `subs x16, xa, xb; b.hs target` (RD, BGET, BSET, start code) -/
   | bgeu (a b : Nat) (off : Int)
+  /-- `blt a b off` (signed) ↔ `subs x16, xa, xb; b.lt target` (the signed IF head; its `jal` is the next atom) -/
+  | blt (a b : Nat) (off : Int)
   /-- `beq r 0 2; jal 0 off` ↔ `cbnz xr, target` (LOOP head) -/
   | lpz (r : Nat) (off : Int)
   /-- `bne r 0 off` ↔ `cbnz xr, target` -/
@@ -76,6 +78,7 @@ def j : NTm → List J
   | .ldp a b n sw => if sw then [.ld b n 8, .ld a n 0] else [.ld a n 0, .ld b n 8]
   | .cj c a b off => [match c with | .geu => .bgeu a b 2 | .ltu => .bltu a b 2 | .eq => .beq a b 2, .jal 0 off]
   | .bgeu a b off => [.bgeu a b off]
+  | .blt a b off => [.blt a b off]
   | .lpz r off => [.beq r 0 2, .jal 0 off]
   | .bnez r off => [.bne r 0 off]
   | .beqz r off => [.beq r 0 off]
@@ -96,6 +99,7 @@ def jt (q : Nat) (off : Int) : Nat := ((q : Int) + off).toNat
 def tg (q : Nat) : NTm → List Nat
   | .cj _ _ _ off => [jt q (1 + off)]
   | .bgeu _ _ off => [jt q off]
+  | .blt _ _ off => [jt q off]
   | .lpz _ off => [jt q (1 + off)]
   | .bnez _ off => [jt q off]
   | .beqz _ off => [jt q off]
@@ -129,12 +133,19 @@ def a (π : Nat → Nat) (q h : Nat) : NTm → List Nat
     else [ArmEnc.addi (armReg d) (armReg n) imm.toNat]
   | .alu op d x y =>
     if op = 3 then [ArmEnc.movz 17 0, ArmEnc.rr (aluC 3) (armReg d) (armReg x) (armReg y)]
+    -- divu (x / 0 = all ones): x16 := x / y; x17 := y / y − 1 (0, or all ones when y = 0); d := x16 + x17
+    else if op = 9 then [ArmEnc.rr (aluC 9) 16 (armReg x) (armReg y), ArmEnc.rr (aluC 9) 17 (armReg y) (armReg y),
+      ArmEnc.subi 17 17 1, ArmEnc.rr (aluC 1) (armReg d) 16 17]
+    -- remu: x − (x / y)·y (as rv2arm's `blk_rem`)
+    else if op = 10 then [ArmEnc.rr (aluC 9) 16 (armReg x) (armReg y), ArmEnc.movz 17 0,
+      ArmEnc.rr (aluC 3) 16 16 (armReg y), ArmEnc.rr (aluC 2) (armReg d) (armReg x) 16]
     else [ArmEnc.rr (aluC op) (armReg d) (armReg x) (armReg y)]
   | .ld d n off => memW false (armReg d) (armReg n) off
   | .sd s n off => if s = 0 then ArmEnc.movz 17 0 :: memW true 17 (armReg n) off else memW true (armReg s) (armReg n) off
   | .ldp x y n _ => [ArmEnc.ldp (armReg x) (armReg y) (armReg n)]
   | .cj c x y off => [ArmEnc.subsR (armReg x) (armReg y), ArmEnc.bc (cjC c) ((π (jt q (1 + off)) : Int) - ((h : Int) + 1))]
   | .bgeu x y off => [ArmEnc.subsR (armReg x) (armReg y), ArmEnc.bc 2 ((π (jt q off) : Int) - ((h : Int) + 1))]
+  | .blt x y off => [ArmEnc.subsR (armReg x) (armReg y), ArmEnc.bc 11 ((π (jt q off) : Int) - ((h : Int) + 1))]
   | .lpz r off => [ArmEnc.cbnz (armReg r) ((π (jt q (1 + off)) : Int) - (h : Int))]
   | .bnez r off => [ArmEnc.cbnz (armReg r) ((π (jt q off) : Int) - (h : Int))]
   | .beqz r off => [ArmEnc.cbz (armReg r) ((π (jt q off) : Int) - (h : Int))]
@@ -162,12 +173,13 @@ def ok : NTm → Bool
   | .li d _ => mr d && (d == 5 || d == 6 || d == 7)
   | .addi d n imm => mr d && mapped n && decide (-4096 < imm ∧ imm < 4096) &&
       decide (n = 0 → -2048 ≤ imm ∧ imm < 2048)
-  | .alu _ d x y => mr d && mr x && mr y
+  | .alu op d x y => mr d && mr x && mr y && decide (op ≤ 10)
   | .ld d n off => mr d && mr n && decide (-4096 < off ∧ off < 32768 ∧ (0 ≤ off → off % 8 = 0))
   | .sd s n off => mapped s && mr n && decide (-4096 < off ∧ off < 32768 ∧ (0 ≤ off → off % 8 = 0))
   | .ldp x y n _ => mr x && mr y && mr n && decide (x ≠ y ∧ x ≠ n ∧ y ≠ n)
   | .cj _ x y _ => mr x && mr y
   | .bgeu x y _ => mr x && mr y
+  | .blt x y _ => mr x && mr y
   | .lpz r _ => mr r
   | .bnez r _ => mr r
   | .beqz r _ => mr r
@@ -191,6 +203,7 @@ def reads (r : Nat) : NTm → Bool
   | .ldp _ _ n _ => n == r
   | .cj _ x y _ => x == r || y == r
   | .bgeu x y _ => x == r || y == r
+  | .blt x y _ => x == r || y == r
   | .lpz x _ => x == r
   | .bnez x _ => x == r
   | .beqz x _ => x == r
@@ -288,9 +301,9 @@ theorem nInv (B : List (Nat × Nat)) (R : List Nat) (pc : Nat) : nUn B (nOff B R
   split
   · rename_i h
     unfold nUn
-    rw [if_pos h.2.1, h.2.2]; rfl
+    rw [ite_eq_left h.2.1, h.2.2]; rfl
   · unfold nUn
-    split <;> (rw [if_neg (by omega)]; omega)
+    split <;> (rw [ite_eq_right (by omega)]; omega)
 
 /-- the dead flags at the atom starts, from J pc `q` -/
 def dl : List NAt → Nat → List (Nat × NAt)

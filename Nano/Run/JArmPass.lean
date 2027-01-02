@@ -22,11 +22,6 @@ def Tr (Cj : List J) : Nat → List NTm → Prop
       e37 (gw Cj) (bsize (gw Cj)) q.toUInt64 (candC (Cj.drop q)) ≠ 0 ∧
       mkAtom (candC (Cj.drop q)) (Cj.drop q) = some T ∧ Tr Cj (q + T.j.length) ts
 
-theorem tU_add {a b : Nat} (h : a + b < 2 ^ 64) : a.toUInt64 + b.toUInt64 = (a + b).toUInt64 := by
-  apply ArmRA.u64
-  rw [UInt64.toNat_add, ArmRA.toU_toNat (by omega), ArmRA.toU_toNat (by omega), ArmRA.toU_toNat h]
-  omega
-
 theorem getD_set_same (l : List UInt64) (i : Nat) (v : UInt64) (h : i < l.length) : (l.set i v).getD i 0 = v := by
   simp [List.getD_eq_getElem?_getD, h]
 
@@ -35,10 +30,8 @@ theorem getD_set_ne (l : List UInt64) (i j : Nat) (v : UInt64) (h : i ≠ j) : (
 
 theorem bsize_gw (Cj : List J) : bsize (gw Cj) = Cj.length.toUInt64 := by simp [bsize, gw]
 
-theorem bsize_tU (o : Buf) : bsize o = o.length.toUInt64 := rfl
-
 theorem bset_tU (z : Buf) (q : Nat) (v : UInt64) (hq : q < 2 ^ 64) : bset z q.toUInt64 v = z.set q v := by
-  unfold bset; rw [ArmRA.toU_toNat hq]
+  unfold bset; rw [U64.toU_toNat _ hq]
 
 section
 variable (B : JArmBits) (S : StepOK) {Cj : List J} (hJ : ∀ j ∈ Cj, JOK j) (hl : Cj.length < 2 ^ 18)
@@ -53,21 +46,21 @@ theorem e46_s (k q : Nat) (z o : Buf) (hq : q < Cj.length) (h0 : candC (Cj.drop 
         (bset z q.toUInt64 (bsize o + 1))
         (e40 (gw Cj) (bsize (gw Cj)) (bset z q.toUInt64 (bsize o + 1)) o q.toUInt64 (candC (Cj.drop q))) := by
   have hi : q.toUInt64 < bsize (gw Cj) := by
-    rw [bsize_gw]; exact (tU_lt (by omega) (by omega)).2 hq
+    rw [bsize_gw]; exact (U64.toU_lt _ _ (by omega) (by omega)).2 hq
   have he := e35_eq B hJ hl q (by omega)
   simp only [e46]
-  rw [if_pos hi]
+  rw [ite_eq_left hi]
   simp only [he]
-  rw [if_neg (by simpa using h0), if_neg (by simpa using h37)]
+  rw [ite_eq_right (by simpa using h0), ite_eq_right (by simpa using h37)]
 
 /-- pass 1 rejects where no atom is selected -/
 theorem e46_f0 (k q : Nat) (z o : Buf) (hq : q < Cj.length) (h0 : candC (Cj.drop q) = 0) :
     (e46 (k + 1) (gw Cj) (bsize (gw Cj)) q.toUInt64 z o).1 = [] := by
   have hi : q.toUInt64 < bsize (gw Cj) := by
-    rw [bsize_gw]; exact (tU_lt (by omega) (by omega)).2 hq
+    rw [bsize_gw]; exact (U64.toU_lt _ _ (by omega) (by omega)).2 hq
   have he := e35_eq B hJ hl q (by omega)
   simp only [e46]
-  rw [if_pos hi]
+  rw [ite_eq_left hi]
   simp only [he, h0]
   rfl
 
@@ -76,12 +69,12 @@ theorem e46_f37 (k q : Nat) (z o : Buf) (hq : q < Cj.length) (h0 : candC (Cj.dro
     (h37 : e37 (gw Cj) (bsize (gw Cj)) q.toUInt64 (candC (Cj.drop q)) = 0) :
     (e46 (k + 1) (gw Cj) (bsize (gw Cj)) q.toUInt64 z o).1 = [] := by
   have hi : q.toUInt64 < bsize (gw Cj) := by
-    rw [bsize_gw]; exact (tU_lt (by omega) (by omega)).2 hq
+    rw [bsize_gw]; exact (U64.toU_lt _ _ (by omega) (by omega)).2 hq
   have he := e35_eq B hJ hl q (by omega)
   simp only [e46]
-  rw [if_pos hi]
+  rw [ite_eq_left hi]
   simp only [he]
-  rw [if_neg (by simpa using h0), h37]
+  rw [ite_eq_right (by simpa using h0), h37]
   rfl
 
 /-- pass 1 at the end of the program -/
@@ -115,7 +108,7 @@ theorem pass1 : ∀ (k q : Nat) (z o : Buf), q ≤ Cj.length → z.length = Cj.l
             omega
           have hjp := T.j_pos
           have es := e46_s B S hJ hl k q z o hlt h0 h37
-          rw [h36, tU_add (by omega), h40 _ o, bsize_tU o, tU_succ (by omega), bset_tU z q _ (by omega)] at es
+          rw [h36, U64.toU_add _ _ (by omega), h40 _ o, GenRef.bsize_u o, U64.toU_succ _ (by omega), bset_tU z q _ (by omega)] at es
           rw [es] at h ⊢
           have hlen : (o ++ (T.a (zpi (z.set q (o.length + 1).toUInt64)) q o.length).map Nat.toUInt64).length
               = o.length + T.alen := by
@@ -143,12 +136,12 @@ theorem pass1 : ∀ (k q : Nat) (z o : Buf), q ≤ Cj.length → z.length = Cj.l
       rw [← bsize_gw] at h ⊢
       rw [ee] at h ⊢
       by_cases hs : bsize o < 262144
-      · rw [if_pos hs] at h ⊢
+      · rw [ite_eq_left hs] at h ⊢
         have hs' : o.length < 262144 := by
           have := UInt64.lt_iff_toNat_lt.1 hs
-          rw [bsize_tU, ArmRA.toU_toNat (by omega)] at this
+          rw [GenRef.bsize_u, U64.toU_toNat _ (by omega)] at this
           exact this
-        rw [bsize_gw, bsize_tU o, tU_succ (by omega), bset_tU z _ _ (by omega)]
+        rw [bsize_gw, GenRef.bsize_u o, U64.toU_succ _ (by omega), bset_tU z _ _ (by omega)]
         refine ⟨[], rfl, by rw [List.length_set]; exact hz, ?_, ?_, by simp only [ats, List.map_nil, alenL]; omega⟩
         · intro p w hm
           simp only [ats, List.map_nil, bnd, List.mem_singleton, Prod.mk.injEq] at hm
@@ -157,7 +150,7 @@ theorem pass1 : ∀ (k q : Nat) (z o : Buf), q ≤ Cj.length → z.length = Cj.l
         · intro p hp
           have hpq : Cj.length ≠ p := fun e => hp o.length (by rw [← e]; simp [ats, bnd])
           exact getD_set_ne _ _ _ _ hpq
-      · rw [if_neg hs] at h
+      · rw [ite_eq_right hs] at h
         exact absurd rfl h
 
 end

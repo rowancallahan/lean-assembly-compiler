@@ -1,6 +1,5 @@
-/- Nano/Parser/ParInvCall: Layer-3 handler preservation, ARGUMENTS / CALLS (box G): tasks 44 `args` (v119), 45 `mkCallN` (v121).
+/- Nano/Parser/ParInvCall: Layer-3 handler preservation, ARGUMENTS / CALLS (box G): task 44 `args` (v119); task 45 is in ParInvRot.
 Shape as ParInvExpr: `Rep h ts st (f :: fs) → bget (step h) 0 ≠ 0 → ∃ k st', stepF f st = some (k, st') ∧ Rep (step h) ts st' (k ++ fs)`,
-with the side fact the top glue has from `WF`: `d ≤ |vals|` (task 45).
 Generic: `rep_pop` (the popped heap still represents `fs`), `rep_push` (one `v1` push that did not fail). -/
 import Nano.Parser.ParInvExpr
 import Nano.Parser.ParRunCall
@@ -15,8 +14,8 @@ theorem rep_pop {h ts : Buf} {st : St} {f : Frame} {fs : List Frame} (r : Rep h 
       Rep (bset h 5 fs.length.toUInt64) ts st fs := by
   intro t
   obtain ⟨hn, hl, har⟩ := rep_bounds r
-  obtain ⟨E, A, T1⟩ := step_top (ts := ts) r.2.2.2.2.2.2.2.2.2.2.2.2.2 (by omega) hn har
-  refine ⟨E, A, rep_tasks r (by simp [length_bset]) (fun i h5 _ => bget_bset' _ _ _ _ (by simp; omega)) (drop_bset0 _ _ _ (by simp)) T1 hD⟩
+  obtain ⟨E, A, T1⟩ := step_top r.tasks (by omega) hn har
+  refine ⟨E, A, rep_tasks r (fun i h5 _ => bget_bset_other _ _ _ _ (by simp; omega)) (drop_bset0 _ _ _ (by simp)) T1 hD⟩
 
 /-- **push**: a `v1` that leaves the status nonzero extends the represented stack by its frame -/
 theorem rep_push {h ts : Buf} {st : St} {fs : List Frame} (f : Frame) (a b : UInt64) (r : Rep h ts st fs)
@@ -24,10 +23,10 @@ theorem rep_push {h ts : Buf} {st : St} {fs : List Frame} (f : Frame) (a b : UIn
     Rep (v1 h f.code.toUInt64 a b) ts st (f :: fs) := by
   obtain ⟨hn, hl, har⟩ := rep_bounds r
   have hg := v1_ok _ _ _ _ hs
-  have rT := r.2.2.2.2.2.2.2.2.2.2.2.2.2
+  have rT := r.tasks
   obtain ⟨L, _, _, U⟩ := v1_eff h f.code.toUInt64 a b hg (by omega)
   have T := tasks_push f a b rT (by rw [← rT.1]; exact hg) (by omega) hn har hf
-  exact rep_tasks r L (fun i h5 hi => U i h5 (by omega)) (drop_v1 _ _ _ _ hl) T hD
+  exact rep_tasks r (fun i h5 hi => U i h5 (by omega)) (drop_v1 _ _ _ _) T hD
 
 /-! ## task 44: `args c k` (v119) -/
 theorem h_args {h ts : Buf} {st : St} {c : Callee} {k : Nat} {fs : List Frame} (r : Rep h ts st (.args c k :: fs))
@@ -53,24 +52,5 @@ theorem h_args {h ts : Buf} {st : St} {c : Callee} {k : Nat} {fs : List Frame} (
     have R2 := rep_push (.args c k) a (b - 1) R1 (by simp [inDefF, Frame.isDefs]) ⟨ea, eb1⟩ (fun z => hs (v1_zero _ _ _ _ z))
     have R3 := rep_push .argAtom 0 0 R2 rfl trivial hs
     exact ⟨[.argAtom, .args c k], st, args_succ c k st, R3⟩
-
-/-! ## task 45: `mkCallN c d` (v121) -/
-theorem h_mkCallN {h ts : Buf} {st : St} {c : Callee} {d : Nat} {fs : List Frame} (r : Rep h ts st (.mkCallN c d :: fs))
-    (hd : d ≤ st.vals.length) (hs : bget (step h) 0 ≠ 0) :
-    ∃ fr st', stepF (.mkCallN c d) st = some (fr, st') ∧ Rep (step h) ts st' (fr ++ fs) := by
-  obtain ⟨E, ⟨ea, eb⟩, R1⟩ := rep_pop r (by simp [inDefF, Frame.isDefs])
-  simp only [Frame.code] at E
-  generalize (taskAt h fs.length).a = a at E ea
-  generalize (taskAt h fs.length).b = b at E eb
-  have e8 : (bget h 8).toNat = st.vals.length := r.2.2.2.2.2.2.2.1.2.2.1
-  have e8' : bget (bset h 5 fs.length.toUInt64) 8 = bget h 8 := bget_bset' _ _ _ _ (by decide)
-  have en : (bget h 8 - b).toNat = st.vals.length - d := by
-    rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (by omega))]; omega
-  have ev : step h = v1 (v1 (bset h 5 fs.length.toUInt64) 48 a (bget h 8 - b)) 47 a (bget h 8 - b) := by
-    rw [E]; simp [v96, v121, e8']
-  rw [ev] at hs ⊢
-  have R2 := rep_push (.mkCall c (st.vals.length - d)) a (bget h 8 - b) R1 (by simp [inDefF, Frame.isDefs]) ⟨ea, en⟩ (fun z => hs (v1_zero _ _ _ _ z))
-  have R3 := rep_push (.argCheck c (st.vals.length - d)) a (bget h 8 - b) R2 rfl ⟨ea, en⟩ hs
-  exact ⟨_, st, mkCallN_eq c d st, R3⟩
 
 end ParInv

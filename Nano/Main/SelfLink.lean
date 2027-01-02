@@ -1,5 +1,5 @@
-/- Opus box E: the FINAL LINK: C compiled by itself.  For C's own source text `x` (whose parse is the certified AST
-`Cert.PC.all`, hypothesis `hsrc` until D's source link lands): the meaning of `x` is the driver `mC`, except where the
+/- The final link, generic form: C compiled by itself.  For a source text `x` whose parse is the certified AST
+`Cert.PC.all` (hypothesis `hsrc`, discharged in SelfC.lean): the meaning of `x` is the driver `mC`, except where the
 meaning hits Gen's buffer capacity (2^19 words); hence the code `compileC` emits for `x` computes `mC` on every such
 input, in the owner's `CompileCorrect` terms (via `C_correctLO`). -/
 import Nano.Main.RvTop
@@ -47,9 +47,8 @@ theorem self_correct (x : List UInt8) (hsrc : ∃ ts, DsSpec.LexesD x ts ∧ Par
     (startsRight : StartCorrect riscv startState call compiled.code a.1)
     (outputFits : (mC a.1).length ≤ call.outputLength)
     (enough : memoryNeeded compiled a.1 ≤ call.workLength) :
-    ∃ finishState, Runs riscv startState finishState ∧
-      (riscv.observe finishState).programCounter = call.returnAddress ∧
-      (riscv.observe finishState).register riscv.mapping.status ≠ oomFlag ∧
+    ∃ finishState, RunsTo riscv call.returnAddress startState finishState ∧
+      (riscv.observe finishState).register riscv.mapping.status = 0 ∧
       readMemory (riscv.observe finishState) call.outputAddress (mC a.1).length = some (mC a.1) ∧
       (riscv.observe finishState).register riscv.mapping.outputLength = (mC a.1).length.toUInt64 ∧
       (∀ address, Outside address (call.outputAddress, (mC a.1).length) →

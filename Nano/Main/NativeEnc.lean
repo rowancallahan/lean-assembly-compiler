@@ -46,12 +46,12 @@ theorem genOKG_enc (U : CjUnique) {enc : List UInt8 → List UInt8} (hE : EncOKN
 /-- **the native compile is correct on AArch64** (option E), for any machine with the A64 steps and any translator
 that meets `EncOKN` -/
 theorem C_correct_nativeE (S : A64SemN M X W) (enc : List UInt8 → List UInt8) (hE : EncOKN enc)
-    (hwin : 2 ^ 31 ≤ M.ramStart) : CompileCorrectP M (ArmLoader X W) (compileOn enc) :=
+    (hwin : 2 ^ 31 ≤ M.ramStart) : CompileCorrectP M (PermLoader X W) (compileOn enc) :=
   C_correct_g (natLaws S (natLawsOK S)) (enc ∘ mC) (genOKG_enc cjUnique hE) hwin
 
 /-- **the native compile runs correctly on AArch64, with any work block** (option E) -/
 theorem C_runs_nativeE (S : A64SemN M X W) (enc : List UInt8 → List UInt8) (hE : EncOKN enc)
-    (hwin : 2 ^ 31 ≤ M.ramStart) : CompileRunsP M (ArmLoader X W) (compileOn enc) :=
+    (hwin : 2 ^ 31 ≤ M.ramStart) : CompileRunsP M (PermLoader X W) (compileOn enc) :=
   C_runs_g (natLaws S (natLawsOK S)) (enc ∘ mC) (genOKG_enc cjUnique hE) hwin
 
 end NanoMain

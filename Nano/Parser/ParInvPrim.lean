@@ -6,30 +6,6 @@ import Nano.Parser.ParRunPrim
 namespace ParInv
 open C BufL ParSpec ParRun
 
-theorem ShapeCode.det {h : Buf} {c : UInt64} {s s' : Sh} (r : ShapeCode h c s) (r' : ShapeCode h c s') : s = s' := by
-  induction r generalizing s' with
-  | uw => cases r' with
-    | uw => rfl
-    | pr h5 => simp at h5
-  | bf => cases r' with
-    | bf => rfl
-    | pr h5 => simp at h5
-  | ls => cases r' with
-    | ls => rfl
-    | pr h5 => simp at h5
-  | nt => cases r' with
-    | nt => rfl
-    | pr h5 => simp at h5
-  | pr h5 _ el er _ _ _ iha ihb =>
-    cases r' with
-    | uw => simp at h5
-    | bf => simp at h5
-    | ls => simp at h5
-    | nt => simp at h5
-    | pr _ _ el' er' _ ra rb =>
-      subst el er el' er'
-      rw [iha ra, ihb rb]
-
 /-- a small Nat as a machine word compares like the Nat -/
 theorem u_beq {p : Nat} (hp : p < 2 ^ 64) (c : Nat) (hc : c < 2 ^ 64) : (p.toUInt64 == c.toUInt64) = decide (p = c) := by
   by_cases e : p = c
@@ -69,9 +45,13 @@ theorem v92_code (h : Buf) {p : Nat} (hp : p < 2 ^ 64) : ShapeCode h (v92 p.toUI
 theorem v90_code (h : Buf) {p j : Nat} (hp : p < 2 ^ 64) (hj : j < 2 ^ 64) : ShapeCode h (v90 p.toUInt64 j.toUInt64) (primPar p j) := by
   have e0 := u_beq hj 0 (by decide)
   have l5 := u_lt hp 5 (by decide)
-  simp only [show (0 : Nat).toUInt64 = 0 from rfl, show (5 : Nat).toUInt64 = 5 from rfl] at e0 l5
+  have l10 := u_lt hp 10 (by decide)
+  have e12 := u_beq hp 12 (by decide)
+  simp only [show (0 : Nat).toUInt64 = 0 from rfl, show (5 : Nat).toUInt64 = 5 from rfl, show (10 : Nat).toUInt64 = 10 from rfl,
+    show (12 : Nat).toUInt64 = 12 from rfl] at e0 l5 l10 e12
   unfold v90 primPar
-  simp only [e0, decide_eq_true_eq, l5]
-  by_cases h0 : j = 0 <;> by_cases h5 : p < 5 <;> simp [h0, h5] <;> first | exact .uw | exact .bf | exact .ls
+  simp only [e0, decide_eq_true_eq, l5, l10, e12]
+  by_cases h0 : j = 0 <;> by_cases h5 : p < 5 <;> by_cases h10 : p < 10 <;> by_cases h12 : p = 12 <;> simp only [h0, h5, h10, h12, ite_true, ite_false] <;>
+    first | exact .uw | exact .bf | exact .ls | exact .b8 | omega
 
 end ParInv

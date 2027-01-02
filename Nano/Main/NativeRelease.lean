@@ -11,10 +11,10 @@ variable {M : Machine} {X W : M.State → Nat → Prop}
 
 /-- **the native compile is correct on AArch64** -/
 theorem C_correct_native_release (A : A64SemN M X W) (hwin : 2 ^ 31 ≤ M.ramStart) :
-    CompileCorrectP M (ArmLoader X W) compileNano := C_correct_nano A stepOK hwin
+    CompileCorrectP M (PermLoader X W) compileNano := C_correct_nano A stepOK hwin
 
 /-- **the native compile runs correctly on AArch64, with any work block** -/
 theorem C_runs_native_release (A : A64SemN M X W) (hwin : 2 ^ 31 ≤ M.ramStart) :
-    CompileRunsP M (ArmLoader X W) compileNano := C_runs_nano A stepOK hwin
+    CompileRunsP M (PermLoader X W) compileNano := C_runs_nano A stepOK hwin
 
 end NanoMain

@@ -90,5 +90,6 @@ noncomputable def armSail : Machine where
   mapping := armMapping
   ramStart := 0x80000000
   ramEnd := 0xC0000000
+  returnAlignment := 4
 
 end Proven.Top

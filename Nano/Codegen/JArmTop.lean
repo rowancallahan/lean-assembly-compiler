@@ -1,7 +1,8 @@
-/- Nano/Codegen/JArmTop: C with the J → ARM translator as its native back end (PROTOTYPE, UNPROVEN): Gen's word
-buffer (as `g42`, before `g40`'s byte output) → `e64` (Nano/Codegen/JArm.lean) → bytes. -/
+/- Nano/Codegen/JArmTop: C with the J → ARM translator as its back end: Gen's words (`g42` before `g40`'s bytes) →
+`e64` (JArm.lean) → bytes.  Proved: `C_correct_nano` (Nano/Main/NativeNano.lean); release theorem in Arm/apc/Blocks. -/
 import Nano.Codegen.Gen
 import Nano.Codegen.JArm
+set_option linter.unusedVariables false
 namespace C
 
 /-- Gen's RISC-V words for the AST x (`g42` without the byte output), EMPTY on reject -/
@@ -11,7 +12,7 @@ def e70 (x : Buf) (u : UInt64) : Buf :=
     let (x2, w) := g53 x;
     if w == 0 then bnew else
     let r := bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush bnew 1) 0) 0) 0) 0) 0) 0) 0) 0) u;
-    let (r1, o) := g39 16777216 x2 r (g34 bnew) bnew bnew bnew;
+    let (r1, o) := g39 16777216 x2 r (g34 bnew u) bnew bnew bnew;
     if bget r1 4 == 1 then bnew else if 16777215 < bsize o then bnew else if 262143 < bsize o then bnew else o
   else bnew
 

@@ -9,6 +9,7 @@ import Nano.Run.Call
 import Nano.Run.JLay
 import Nano.Run.RvEnc
 import Nano.Run.Bridge
+import Nano.Run.SignedCmp
 
 namespace Bridge
 open Nano.V2B
@@ -96,7 +97,7 @@ theorem rel_regW {K : LayRv} {pc : Nat} {s : CallProbe.St} {t t' : Proven.St} (h
       · have : j.val ≠ 0 := fun e => h0 (Fin.ext e)
         simp [h0, CallProbe.wr, this, CallProbe.upd]
     · have : j.val ≠ rd.val := fun e => hj (Fin.ext e)
-      simp only [hj, false_and, if_false]; rw [hR.x j]; unfold CallProbe.wr; split <;> simp [CallProbe.upd, this]
+      simp only [hj, false_and, ite_false]; rw [hR.x j]; unfold CallProbe.wr; split <;> simp [CallProbe.upd, this]
   w := fun a ha k hk => by
     rw [hN.mem]; have := hR.w a ha k hk; unfold CallProbe.wr; split <;> simpa using this
   bw := fun a ha => by
@@ -107,7 +108,7 @@ theorem rel_regW {K : LayRv} {pc : Nat} {s : CallProbe.St} {t t' : Proven.St} (h
 theorem addi_val (b : UInt64) (imm : Int) (h0 : 0 ≤ (b.toNat : Int) + imm) (h1 : (b.toNat : Int) + imm < 2 ^ 64) :
     UInt64.ofNat (CallProbe.ea b imm) = b + UInt64.ofInt imm := by
   apply UInt64.toBitVec_inj.mp
-  rw [UInt64.toBitVec_add, ofInt_bv]
+  rw [UInt64.toBitVec_add, U64.ofInt_bv]
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_add, BitVec.toNat_ofInt]
   simp [CallProbe.ea]
@@ -197,7 +198,7 @@ theorem sim_sd {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K
     bb := hR.bb
     ww := hR.ww
     x := fun j => by
-      rw [hN.x j]; simp only [show ¬ (j = 0 ∧ j ≠ 0) from fun h => h.2 h.1, if_false]; exact hR.x j
+      rw [hN.x j]; simp only [show ¬ (j = 0 ∧ j ≠ 0) from fun h => h.2 h.1, ite_false]; exact hR.x j
     w := fun c hc k hk => by
       rw [hN.mem]
       by_cases e : c = CallProbe.ea (s.x a) off
@@ -246,7 +247,7 @@ theorem rel_jumpW {K : LayRv} {pc pc' : Nat} {s : CallProbe.St} {t t' : Proven.S
       · have : j.val ≠ 0 := fun e => h0 (Fin.ext e)
         simp [h0, CallProbe.wr, this, CallProbe.upd]
     · have : j.val ≠ rd.val := fun e => hj (Fin.ext e)
-      simp only [hj, false_and, if_false]; rw [hR.x j]; unfold CallProbe.wr; split <;> simp [CallProbe.upd, this]
+      simp only [hj, false_and, ite_false]; rw [hR.x j]; unfold CallProbe.wr; split <;> simp [CallProbe.upd, this]
   w := fun a ha k hk => by
     rw [hN.mem]; have := hR.w a ha k hk; unfold CallProbe.wr; split <;> simpa using this
   bw := fun a ha => by
@@ -271,12 +272,12 @@ theorem sim_bgeu8 {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK 
   · obtain ⟨t', hN⟩ := G.bgeu_n hR.cfg hR.pc hok A B _ hi2 (by rw [xa, xb]; exact hc)
     rw [ofNat_pc4] at hN
     have := rel_jumpW hR 0 0 (by simpa using hN)
-    rw [w0, if_neg (by omega)] at *; exact ⟨t', hN.ret, this⟩
+    rw [w0, ite_eq_right (by omega)] at *; exact ⟨t', hN.ret, this⟩
   · obtain ⟨t', hN⟩ := G.bgeu_t hR.cfg hR.pc hok A B _ hi2 (by rw [xa, xb]; exact hc)
     rw [boff8, pc_plus8] at hN
     have := rel_jumpW hR 0 0 (by simpa using hN)
     rw [w0] at this
-    rw [if_pos (by omega), show ((pc : Int) + 2).toNat = pc + 2 by omega]; exact ⟨t', hN.ret, this⟩
+    rw [ite_eq_left (by omega), show ((pc : Int) + 2).toNat = pc + 2 by omega]; exact ⟨t', hN.ret, this⟩
 
 set_option maxRecDepth 100000 in
 theorem encBt12_eq (f3 : Nat) (hf : f3 < 8) (rs1 rs2 : Fin 32) :
@@ -313,12 +314,12 @@ theorem sim_bgeu12 {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK
   · obtain ⟨t', hN⟩ := G.bgeu_n hR.cfg hR.pc hok A B _ hi2 (by rw [xa, xb]; exact hc)
     rw [ofNat_pc4] at hN
     have := rel_jumpW hR 0 0 (by simpa using hN)
-    rw [w0, if_neg (by omega)] at *; exact ⟨t', hN.ret, this⟩
+    rw [w0, ite_eq_right (by omega)] at *; exact ⟨t', hN.ret, this⟩
   · obtain ⟨t', hN⟩ := G.bgeu_t hR.cfg hR.pc hok A B _ hi2 (by rw [xa, xb]; exact hc)
     rw [boff12, pc_plus12] at hN
     have := rel_jumpW hR 0 0 (by simpa using hN)
     rw [w0] at this
-    rw [if_pos (by omega), show ((pc : Int) + 3).toNat = pc + 3 by omega]; exact ⟨t', hN.ret, this⟩
+    rw [ite_eq_left (by omega), show ((pc : Int) + 3).toNat = pc + 3 by omega]; exact ⟨t', hN.ret, this⟩
 
 /-- **bgeu a, b, +16** (BGET / BSET range checks) -/
 theorem sim_bgeu16 {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K (pc, s) t)
@@ -338,12 +339,12 @@ theorem sim_bgeu16 {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK
   · obtain ⟨t', hN⟩ := G.bgeu_n hR.cfg hR.pc hok A B _ hi2 (by rw [xa, xb]; exact hc)
     rw [ofNat_pc4] at hN
     have := rel_jumpW hR 0 0 (by simpa using hN)
-    rw [w0, if_neg (by omega)] at *; exact ⟨t', hN.ret, this⟩
+    rw [w0, ite_eq_right (by omega)] at *; exact ⟨t', hN.ret, this⟩
   · obtain ⟨t', hN⟩ := G.bgeu_t hR.cfg hR.pc hok A B _ hi2 (by rw [xa, xb]; exact hc)
     rw [boff16, pc_plus16] at hN
     have := rel_jumpW hR 0 0 (by simpa using hN)
     rw [w0] at this
-    rw [if_pos (by omega), show ((pc : Int) + 4).toNat = pc + 4 by omega]; exact ⟨t', hN.ret, this⟩
+    rw [ite_eq_left (by omega), show ((pc : Int) + 4).toNat = pc + 4 by omega]; exact ⟨t', hN.ret, this⟩
 
 /-- **beq a, b, +8** (IF on `==`) -/
 theorem sim_beq8 {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K (pc, s) t)
@@ -363,11 +364,11 @@ theorem sim_beq8 {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK :
     rw [boff8, pc_plus8] at hN
     have := rel_jumpW hR 0 0 (by simpa using hN)
     rw [w0] at this
-    rw [if_pos hc, show ((pc : Int) + 2).toNat = pc + 2 by omega]; exact ⟨t', hN.ret, this⟩
+    rw [ite_eq_left hc, show ((pc : Int) + 2).toNat = pc + 2 by omega]; exact ⟨t', hN.ret, this⟩
   · obtain ⟨t', hN⟩ := G.beq_n hR.cfg hR.pc hok A B _ hi2 (by rw [xa, xb]; exact fun h => hc (UInt64.toBitVec_inj.1 h))
     rw [ofNat_pc4] at hN
     have := rel_jumpW hR 0 0 (by simpa using hN)
-    rw [w0] at this; rw [if_neg hc]; exact ⟨t', hN.ret, this⟩
+    rw [w0] at this; rw [ite_eq_right hc]; exact ⟨t', hN.ret, this⟩
 
 /-- **bltu a, b, +8** (IF on `<`) -/
 theorem sim_bltu8 {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K (pc, s) t)
@@ -387,16 +388,42 @@ theorem sim_bltu8 {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK 
     rw [boff8, pc_plus8] at hN
     have := rel_jumpW hR 0 0 (by simpa using hN)
     rw [w0] at this
-    rw [if_pos hc, show ((pc : Int) + 2).toNat = pc + 2 by omega]; exact ⟨t', hN.ret, this⟩
+    rw [ite_eq_left hc, show ((pc : Int) + 2).toNat = pc + 2 by omega]; exact ⟨t', hN.ret, this⟩
   · obtain ⟨t', hN⟩ := G.bltu_n hR.cfg hR.pc hok A B _ hi2 (by rw [xa, xb]; exact hc)
     rw [ofNat_pc4] at hN
     have := rel_jumpW hR 0 0 (by simpa using hN)
-    rw [w0] at this; rw [if_neg hc]; exact ⟨t', hN.ret, this⟩
+    rw [w0] at this; rw [ite_eq_right hc]; exact ⟨t', hN.ret, this⟩
+
+/-- **blt a, b, +8** (signed IF: the biased compare `a + 2^63 <u b + 2^63`) -/
+theorem sim_blt8 {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K (pc, s) t)
+    {a b : Nat} (hC : K.W[pc]? = some (encBt 4 a b 8)) (ha : a < 32) (hb : b < 32) :
+    ∃ t', Retires t t' ∧ RelW K (if (s.x a + 9223372036854775808).toNat < (s.x b + 9223372036854775808).toNat
+      then ((pc : Int) + 2).toNat else pc + 1, s) t' := by
+  obtain ⟨hi, hok⟩ := codeW hK hR hC
+  let A : Fin 32 := ⟨a, ha⟩
+  let B : Fin 32 := ⟨b, hb⟩
+  have xa : getX t A = (s.x a).toBitVec := hR.x A
+  have xb : getX t B = (s.x b).toBitVec := hR.x B
+  have e := encBt8_eq 4 (by decide) A B
+  have hi2 : instrAt t _ (BitVec.ofNat 32 (encBt 4 A.val B.val 8)) := hi
+  rw [e] at hi2
+  have w0 : CallProbe.wr s (0 : Fin 32).val (0 : UInt64) = s := by simp [CallProbe.wr]
+  have hs := (UInt64.lt_iff_toNat_lt).symm.trans (SignedCmp.bias_lt_iff (s.x a) (s.x b))
+  by_cases hc : (s.x a + 9223372036854775808).toNat < (s.x b + 9223372036854775808).toNat
+  · obtain ⟨t', hN⟩ := G.blt_t hR.cfg hR.pc hok A B _ hi2 (by rw [xa, xb]; exact hs.1 hc)
+    rw [boff8, pc_plus8] at hN
+    have := rel_jumpW hR 0 0 (by simpa using hN)
+    rw [w0] at this
+    rw [ite_eq_left hc, show ((pc : Int) + 2).toNat = pc + 2 by omega]; exact ⟨t', hN.ret, this⟩
+  · obtain ⟨t', hN⟩ := G.blt_n hR.cfg hR.pc hok A B _ hi2 (by rw [xa, xb]; exact fun h => hc (hs.2 h))
+    rw [ofNat_pc4] at hN
+    have := rel_jumpW hR 0 0 (by simpa using hN)
+    rw [w0] at this; rw [ite_eq_right hc]; exact ⟨t', hN.ret, this⟩
 
 /-- **jal rd, off** (C's `g5 d (4·off)`; J offsets are in instructions): writes the byte return address -/
 theorem sim_jal {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K (pc, s) t)
     {d : Nat} {off : Int} (hd : d < 32) (hC : K.W[pc]? = some (C.g5 (UInt64.ofNat d) (UInt64.ofInt (4 * off))).toNat)
-    (ho1 : -2 ^ 18 ≤ off) (ho2 : off < 2 ^ 18) (ht0 : 0 ≤ (pc : Int) + off) (ht1 : ((pc : Int) + off) < K.W.length) :
+    (ho1 : -2 ^ 18 ≤ off) (ho2 : off < 2 ^ 18) (ht0 : 0 ≤ (pc : Int) + off) :
     ∃ t', Retires t t' ∧
       RelW K (((pc : Int) + off).toNat, CallProbe.wr s d (UInt64.ofNat (s.b + s.lo (pc + 1)))) t' := by
   obtain ⟨hi, hok⟩ := codeW hK hR hC
@@ -487,11 +514,17 @@ theorem sim_rW {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K
   | sltu =>
     obtain ⟨t', hN⟩ := G.step_sltu hR.cfg hR.pc hok RD A B hi
     rw [xa, xb, ← sltu_bv] at hN; exact ⟨t', hN.ret, rel_regW hR RD _ hN⟩
+  | divu =>
+    obtain ⟨t', hN⟩ := G.step_divu hR.cfg hR.pc hok RD A B hi
+    rw [xa, xb, ← divu_bv] at hN; exact ⟨t', hN.ret, rel_regW hR RD _ hN⟩
+  | remu =>
+    obtain ⟨t', hN⟩ := G.step_remu hR.cfg hR.pc hok RD A B hi
+    rw [xa, xb, ← UInt64.toBitVec_mod] at hN; exact ⟨t', hN.ret, rel_regW hR RD _ hN⟩
 
-/-- **alu** (Gen's BIN numbering 1..8) -/
+/-- **alu** (Gen's BIN numbering 1..10; 9 divu, 10 remu) -/
 theorem sim_aluW {K : LayRv} {pc : Nat} {s : CallProbe.St} {t : Proven.St} (hK : K.Ok) (hR : RelW K (pc, s) t)
     {op rd a b : Nat} (hC : K.W[pc]? = some (I.r (ropOf op) rd a b).enc) (hrd : rd < 32) (ha : a < 32) (hb : b < 32)
-    (hop : 1 ≤ op ∧ op ≤ 8) (hrd0 : rd ≠ 0) :
+    (hop : OpTab.OpOk op) (hrd0 : rd ≠ 0) :
     ∃ t', Retires t t' ∧ RelW K (pc + 1, CallProbe.wr s rd (CallProbe.aluf op (s.x a) (s.x b))) t' := by
   rw [aluf_eval op _ _ hop]; exact sim_rW hK hR hC hrd ha hb (fun _ => hrd0)
 

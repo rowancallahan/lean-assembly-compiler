@@ -1,5 +1,6 @@
-/- Nano/Parser/ParRunWFStep: preservation of the ghost part of `WF` (one lemma per frame, `gh_<frame>`). -/
+/- Nano/Parser/ParRunWFStep: preservation of the ghost part of `WF` (`gh_all`, one `cases` over the frame; the per-frame names `gh_<frame>` are its corollaries, from `enum_family`). -/
 import Nano.Parser.ParRunWF
+import Nano.Base.Enum
 set_option backward.isDefEq.respectTransparency false
 namespace ParRun
 open ParSpec
@@ -13,18 +14,10 @@ theorem mkNode_eq {st tag a b sh p n st'} : mkNode st tag a b sh p n = some st' 
   · simp_all [eq_comm]
   · simp only [reduceCtorEq, false_iff, not_and]; intro; omega
 
-theorem locOf_eq {st bd st'} : locOf st bd = some st' ↔ bd.sh ≠ some .nt ∧
-    st' = { st with vals := RN.mk 2 bd.slot (if bd.inp then 0 else cw bd.sh) bd.sh false [] :: st.vals,
-                    arena := st.arena ++ [RN.mk 2 bd.slot (if bd.inp then 0 else cw bd.sh) bd.sh false []] } := by
-  unfold locOf; by_cases hn : bd.sh = some .nt
-  · simp [hn]
-  · simp only [hn, if_false, Option.some.injEq, ne_eq, not_false_eq_true, true_and]; exact eq_comm
-
-theorem findD_lt {l : List DefR} {x j} (h : findD l x = some j) : j < l.length := by
-  unfold findD at h
-  cases h' : (l.reverse.findIdx? fun d => d.name == x) with
-  | none => simp [h'] at h
-  | some i => simp [h'] at h; have := List.findIdx?_eq_some_iff_findIdx_eq.mp h'; simp at this; omega
+theorem locOf_eq {st bd st'} : locOf st bd = some st' ↔
+    st' = { st with vals := RN.mk 2 bd.slot (if bd.inp then 0 else cw bd.sh) (some (bd.sh.getD .nt)) false [] :: st.vals,
+                    arena := st.arena ++ [RN.mk 2 bd.slot (if bd.inp then 0 else cw bd.sh) (some (bd.sh.getD .nt)) false []] } := by
+  simp only [locOf, Option.some.injEq]; exact eq_comm
 
 theorem rows_len (st : St) : (rows st).length = st.defs.length + 1 := by simp [rows]
 
@@ -32,213 +25,186 @@ theorem rows_upd_eq (st : St) : rows st = st.defs ++ [st.cur] := rfl
 
 set_option hygiene false in
 macro "ghost_auto" : tactic => `(tactic| (
-  simp only [stepF] at h <;> (repeat' split at h) <;>
+  simp only [stepF, stateF, startA, nextA, armK] at h <;> (repeat' split at h) <;>
     simp only [Option.some.injEq, Prod.mk.injEq, Option.map_eq_some_iff, Option.bind_eq_some_iff, reduceCtorEq,
       mkNode_eq, locOf_eq, and_assoc, exists_and_left, exists_eq_left, exists_eq_left', exists_eq_right, exists_eq_right',
       exists_const] at h <;>
     (repeat (obtain ⟨_, h⟩ := h)) <;> (try subst_vars) <;>
     (try (have := findD_lt ‹findD _ _ = some _›)) <;>
-    simp [effL, effF, St.g, St.ctx, G.le, leaf, arity, Ctx.arity, Ctx.callTgt, Ctx.callee, rows_len, Frame.final, Ctx.npar, rows_upd_eq] at he ⊢ <;>
-    (try subst g1) <;> (try (obtain ⟨_, rfl⟩ := he)) <;> (try simp_all [rows_len, Ctx.npar, rows_upd_eq]) <;> (try omega)))
+    simp [effL, effF, St.g, St.ctx, G.le, leaf, arity, Ctx.arity, Ctx.callTgt, Ctx.callee, rows_len, Frame.final, Ctx.npar, Ctx.lkd, Ctx.lres, rows_upd_eq] at he ⊢ <;>
+    (try subst g1) <;> (try (obtain ⟨_, rfl⟩ := he)) <;> (try simp_all [rows_len, Ctx.npar, Ctx.lkd, Ctx.lres, rows_upd_eq]) <;> (try omega)))
 
-theorem gh_expr {m tl} {st k st' g1} (h : stepF (.expr m tl) st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx (.expr m tl) st.g = some g1) :
-    ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final (.expr m tl) ∨ g1.le g2) := by
-  ghost_auto
-
-theorem gh_binLoop {m} {st k st' g1} (h : stepF (.binLoop m) st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx (.binLoop m) st.g = some g1) :
-    ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final (.binLoop m) ∨ g1.le g2) := by
-  ghost_auto
-
-theorem gh_prim {tl} {st k st' g1} (h : stepF (.prim tl) st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx (.prim tl) st.g = some g1) :
+theorem gh_prim {tl} {st k st' g1} (h : stepF (.prim tl) st = some (k, st')) (he : effF st.ctx (.prim tl) st.g = some g1) :
     ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final (.prim tl) ∨ g1.le g2) := by
   ghost_auto
-  · refine ⟨_, ⟨⟨by omega, ?_, by simp [Callee.need1]⟩, rfl⟩, rfl, rfl, id⟩
+  · refine ⟨_, ⟨⟨?_, by simp [Callee.need1]⟩, rfl⟩, rfl, rfl, id⟩
     have := findD_lt ‹findD _ _ = some _›; simp at this; omega
   · rename_i t _ _ _ _ _ ht
-    refine ⟨_, ⟨⟨by omega, fun hp => ?_⟩, rfl⟩, rfl, rfl, id⟩
+    refine ⟨_, ⟨fun hp => ?_, rfl⟩, rfl, rfl, id⟩
     simp [Callee.need1] at hp
     obtain rfl | rfl | rfl : t = 39 ∨ t = 40 ∨ t = 41 := by omega
     all_goals decide
+  · refine ⟨_, ⟨fun hp => ?_, rfl⟩, rfl, rfl, id⟩
+    simp [Callee.need1] at hp; omega
 
-theorem gh_rparen {st k st' g1} (h : stepF .rparen st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx .rparen st.g = some g1) :
-    ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final .rparen ∨ g1.le g2) := by
-  ghost_auto
+theorem fr_len (j : Nat) (l : List RN) : (ParSpec.fr j l).length = l.length := ParSpec.fr_length j l
 
-theorem gh_mkBin {op} {st k st' g1} (h : stepF (.mkBin op) st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx (.mkBin op) st.g = some g1) :
-    ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final (.mkBin op) ∨ g1.le g2) := by
-  ghost_auto
-
-theorem gh_ifCmp {tl} {st k st' g1} (h : stepF (.ifCmp tl) st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx (.ifCmp tl) st.g = some g1) :
-    ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final (.ifCmp tl) ∨ g1.le g2) := by
-  ghost_auto
-
-theorem gh_ifThen {c tl} {st k st' g1} (h : stepF (.ifThen c tl) st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx (.ifThen c tl) st.g = some g1) :
-    ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final (.ifThen c tl) ∨ g1.le g2) := by
-  ghost_auto
-
-theorem gh_ifElse {st k st' g1} (h : stepF .ifElse st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx .ifElse st.g = some g1) :
-    ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final .ifElse ∨ g1.le g2) := by
-  ghost_auto
-
-theorem gh_mkIte {c} {st k st' g1} (h : stepF (.mkIte c) st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx (.mkIte c) st.g = some g1) :
-    ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final (.mkIte c) ∨ g1.le g2) := by
-  ghost_auto
-
-theorem gh_letSemi {x tl} {st k st' g1} (h : stepF (.letSemi x tl) st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx (.letSemi x tl) st.g = some g1) :
-    ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final (.letSemi x tl) ∨ g1.le g2) := by
-  ghost_auto
-
-theorem gh_letEnd {s d} {st k st' g1} (h : stepF (.letEnd s d) st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx (.letEnd s d) st.g = some g1) :
-    ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final (.letEnd s d) ∨ g1.le g2) := by
-  ghost_auto
-
-theorem gh_parenClose {st k st' g1} (h : stepF .parenClose st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx .parenClose st.g = some g1) :
-    ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final .parenClose ∨ g1.le g2) := by
-  ghost_auto
-
-theorem gh_letStart {tl} {st k st' g1} (h : stepF (.letStart tl) st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx (.letStart tl) st.g = some g1) :
-    ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final (.letStart tl) ∨ g1.le g2) := by
-  ghost_auto
-
-theorem gh_mkPair {st k st' g1} (h : stepF .mkPair st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx .mkPair st.g = some g1) :
-    ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final .mkPair ∨ g1.le g2) := by
-  ghost_auto
-
-theorem gh_argAtom {st k st' g1} (h : stepF .argAtom st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx .argAtom st.g = some g1) :
-    ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final .argAtom ∨ g1.le g2) := by
-  ghost_auto
-
-theorem gh_args {c n} {st k st' g1} (h : stepF (.args c n) st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx (.args c n) st.g = some g1) :
-    ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final (.args c n) ∨ g1.le g2) := by
-  ghost_auto
-
-theorem gh_mkCallN {c d} {st k st' g1} (h : stepF (.mkCallN c d) st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx (.mkCallN c d) st.g = some g1) :
+theorem gh_mkCallN {c d} {st k st' g1} (h : stepF (.mkCallN c d) st = some (k, st')) (he : effF st.ctx (.mkCallN c d) st.g = some g1) :
     ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final (.mkCallN c d) ∨ g1.le g2) := by
-  ghost_auto
-  cases c <;> dsimp only at * <;> simp_all
-  · rw [if_pos (by omega)]; simp only [Option.bind_some]; rw [if_pos ⟨by omega, by simp [Callee.need1]⟩]
-    exact ⟨_, rfl, by simp; omega, rfl, id⟩
-  · rename_i hl
-    exact ⟨_, ⟨fun hp => by have := hl.2.2 hp; omega, rfl⟩, by simp; omega, rfl, id⟩
+  have hl : ∃ st0 : St, k = [.argCheck c (st.vals.length - d), .mkCall c (st.vals.length - d)] ∧ st' = st0 ∧ st0.vals.length = st.vals.length ∧
+      st0.ctx = st.ctx ∧ st0.binds = st.binds ∧ st0.ty = st.ty := by
+    simp only [stepF] at h
+    split at h
+    · simp only [Option.some.injEq, Prod.mk.injEq] at h; exact ⟨st, h.1.symm, h.2.symm, rfl, rfl, rfl, rfl⟩
+    · split at h
+      · split at h
+        · simp only [Option.some.injEq, Prod.mk.injEq] at h; refine ⟨_, h.1.symm, h.2.symm, ?_, rfl, rfl, rfl⟩
+          simp only [List.length_append, List.length_reverse, fr_len, List.length_take, List.length_drop]; omega
+        · cases h
+      · cases h
+  obtain ⟨st0, rfl, rfl, hv, hc, hb, ht⟩ := hl
+  simp only [effF, St.g] at he
+  split at he
+  case isFalse => cases he
+  rename_i hp
+  simp only [Option.some.injEq] at he; subst he
+  obtain ⟨h1, h2, h3, h4⟩ := hp
+  have hcal : st.ctx.callee c ∧ st.ctx.callTgtM c := by
+    cases c with
+    | df j => simp only [Ctx.callTgt] at h3; exact ⟨by simp only [Ctx.callee]; omega, by simp only [Ctx.callTgtM]; omega⟩
+    | pr p => exact ⟨trivial, trivial⟩
+  simp only [effL, effF, hc, St.g, hv, hb, ht]
+  rw [ite_eq_left ⟨by omega, by omega, hcal.1⟩]
+  simp only [Option.bind_some]
+  rw [ite_eq_left ⟨by omega, hcal.2, fun h => by have := h4 h; omega⟩]
+  exact ⟨_, rfl, .inr ⟨by simp only []; omega, rfl, id⟩⟩
 
-theorem gh_selfArgs {st k st' g1} (h : stepF .selfArgs st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx .selfArgs st.g = some g1) :
-    ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final .selfArgs ∨ g1.le g2) := by
-  ghost_auto
-  all_goals first | exact ⟨_, ⟨by omega, rfl⟩, rfl, rfl, id⟩ | exact ⟨_, rfl, by omega, rfl, id⟩ |
-    (rw [if_pos (by omega)]; simp only [Option.bind_some]; rw [if_pos (by omega)]; exact ⟨_, rfl, by simp, rfl, id⟩)
+theorem gh_selfArgs {nt} {st k st' g1} (h : stepF (.selfArgs nt) st = some (k, st')) (hi : KInv st) (he : effF st.ctx (.selfArgs nt) st.g = some g1) :
+    ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final (.selfArgs nt) ∨ g1.le g2) := by
+  simp only [effF, St.g] at he
+  split at he
+  case isFalse => cases he
+  rename_i ha
+  have ha : st.arm = true := ha
+  have k1 := hi.2 ha
+  have k2 := hi.1 st.cur (by simp [rows])
+  simp only [Option.some.injEq] at he; subst he
+  simp only [stepF, Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h
+  have hj : st.cur.kd - 1 + (st.cur.params.length - 1 - (st.cur.kd - 1)) = st.cur.params.length - 1 := by omega
+  cases nt
+  · simp [effL, effF, St.g, St.ctx, Ctx.arity, Ctx.callee, rows_len, rows_upd_eq, ha, Frame.final, G.le]
+    rw [ite_eq_left (by omega)]
+    simp only [Option.bind_some]
+    rw [ite_eq_left (by omega)]
+    exact ⟨_, rfl, by simp only []; omega, rfl, id⟩
+  · simp [effL, effF, St.g, St.ctx, Ctx.arity, Ctx.callee, Ctx.callTgtM, leaf, rows_len, rows_upd_eq, ha, Frame.final, G.le]
+    rw [ite_eq_left (by omega)]
+    simp only [Option.bind_some]
+    rw [ite_eq_left (by first | omega | exact ⟨by omega, by simp [Callee.need1]⟩)]
+    exact ⟨_, rfl, by simp only []; omega, rfl, id⟩
 
-theorem gh_argCheck {c n} {st k st' g1} (h : stepF (.argCheck c n) st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx (.argCheck c n) st.g = some g1) :
+theorem gh_argCheck {c n} {st k st' g1} (h : stepF (.argCheck c n) st = some (k, st')) (he : effF st.ctx (.argCheck c n) st.g = some g1) :
     ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final (.argCheck c n) ∨ g1.le g2) := by
   ghost_auto
   all_goals refine ⟨_, ⟨⟨by omega, ?_⟩, rfl⟩, rfl, rfl, id⟩; cases c <;> dsimp only at * <;> omega
 
-theorem gh_mkCall {c n} {st k st' g1} (h : stepF (.mkCall c n) st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx (.mkCall c n) st.g = some g1) :
-    ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final (.mkCall c n) ∨ g1.le g2) := by
-  ghost_auto
-
-theorem gh_shiftNum {op} {st k st' g1} (h : stepF (.shiftNum op) st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx (.shiftNum op) st.g = some g1) :
-    ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final (.shiftNum op) ∨ g1.le g2) := by
-  ghost_auto
-
-theorem gh_letPairX {tl} {st k st' g1} (h : stepF (.letPairX tl) st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx (.letPairX tl) st.g = some g1) :
-    ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final (.letPairX tl) ∨ g1.le g2) := by
-  ghost_auto
-
-theorem gh_letPairY {x tl} {st k st' g1} (h : stepF (.letPairY x tl) st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx (.letPairY x tl) st.g = some g1) :
-    ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final (.letPairY x tl) ∨ g1.le g2) := by
-  ghost_auto
-
-theorem gh_stash {x} {st k st' g1} (h : stepF (.stash x) st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx (.stash x) st.g = some g1) :
-    ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final (.stash x) ∨ g1.le g2) := by
-  ghost_auto
-
-theorem gh_letPairSemi {y tl} {st k st' g1} (h : stepF (.letPairSemi y tl) st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx (.letPairSemi y tl) st.g = some g1) :
-    ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final (.letPairSemi y tl) ∨ g1.le g2) := by
-  ghost_auto
-
-theorem gh_mkCont {f n} {st k st' g1} (h : stepF (.mkCont f n) st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx (.mkCont f n) st.g = some g1) :
-    ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final (.mkCont f n) ∨ g1.le g2) := by
-  ghost_auto
-
-theorem gh_argName {st k st' g1} (h : stepF .argName st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx .argName st.g = some g1) :
-    ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final .argName ∨ g1.le g2) := by
-  ghost_auto
-
-theorem gh_defs {st k st' g1} (h : stepF .defs st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx .defs st.g = some g1) :
-    ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final .defs ∨ g1.le g2) := by
-  ghost_auto
-
-theorem gh_tyAtom {st k st' g1} (h : stepF .tyAtom st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx .tyAtom st.g = some g1) :
-    ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final .tyAtom ∨ g1.le g2) := by
-  ghost_auto
-
-theorem gh_tyCross {st k st' g1} (h : stepF .tyCross st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx .tyCross st.g = some g1) :
-    ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final .tyCross ∨ g1.le g2) := by
-  ghost_auto
-
-theorem gh_tyPair {l} {st k st' g1} (h : stepF (.tyPair l) st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx (.tyPair l) st.g = some g1) :
-    ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final (.tyPair l) ∨ g1.le g2) := by
-  ghost_auto
-
-theorem gh_binders {st k st' g1} (h : stepF .binders st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx .binders st.g = some g1) :
-    ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final .binders ∨ g1.le g2) := by
-  ghost_auto
-
-theorem gh_group {a} {st k st' g1} (h : stepF (.group a) st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx (.group a) st.g = some g1) :
-    ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final (.group a) ∨ g1.le g2) := by
-  ghost_auto
-
-theorem gh_assign {a sz} {st k st' g1} (h : stepF (.assign a sz) st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx (.assign a sz) st.g = some g1) :
+theorem gh_assign {a sz} {st k st' g1} (h : stepF (.assign a sz) st = some (k, st')) (he : effF st.ctx (.assign a sz) st.g = some g1) :
     ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final (.assign a sz) ∨ g1.le g2) := by
   ghost_auto
   all_goals exact ⟨_, ⟨by omega, rfl⟩, rfl, rfl, rfl⟩
 
-theorem gh_plainBody {st k st' g1} (h : stepF .plainBody st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx .plainBody st.g = some g1) :
-    ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final .plainBody ∨ g1.le g2) := by
-  ghost_auto
-
-theorem gh_afterColon {st k st' g1} (h : stepF .afterColon st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx .afterColon st.g = some g1) :
-    ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final .afterColon ∨ g1.le g2) := by
-  ghost_auto
-
-theorem gh_stateTy {st k st' g1} (h : stepF .stateTy st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx .stateTy st.g = some g1) :
-    ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final .stateTy ∨ g1.le g2) := by
-  ghost_auto
-
-theorem gh_armsStart {st k st' g1} (h : stepF .armsStart st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx .armsStart st.g = some g1) :
-    ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final .armsStart ∨ g1.le g2) := by
-  ghost_auto
-
-theorem gh_armBind {stp i} {st k st' g1} (h : stepF (.armBind stp i) st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx (.armBind stp i) st.g = some g1) :
+theorem gh_armBind {stp i} {st k st' g1} (h : stepF (.armBind stp i) st = some (k, st')) (he : effF st.ctx (.armBind stp i) st.g = some g1) :
     ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final (.armBind stp i) ∨ g1.le g2) := by
-  ghost_auto
+  cases stp <;> ghost_auto
 
-theorem gh_zeroDone {st k st' g1} (h : stepF .zeroDone st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx .zeroDone st.g = some g1) :
-    ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final .zeroDone ∨ g1.le g2) := by
-  ghost_auto
+theorem gh_armCnt {stp i} {st k st' g1} (h : stepF (.armCnt stp i) st = some (k, st')) (he : effF st.ctx (.armCnt stp i) st.g = some g1) :
+    ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final (.armCnt stp i) ∨ g1.le g2) := by
+  cases stp <;> ghost_auto
 
-theorem gh_mkLoop {st k st' g1} (h : stepF .mkLoop st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx .mkLoop st.g = some g1) :
-    ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final .mkLoop ∨ g1.le g2) := by
-  ghost_auto
+/-- a step after a type of a loop's header, as one statement -/
+theorem stateF_some {st : St} {k : List Frame} {st' : St} (h : stateF st = some (k, st')) :
+    (∃ r cur', k = [.tyAtom, .stateTy] ∧ st' = { st with toks := r, cur := cur' } ∧ cur'.res = st.cur.res ∧ cur'.params.length = st.cur.params.length + 1 ∧
+      cur'.kd = st.cur.kd) ∨
+    (k = [.armsStart] ∧ st' = st) := by
+  unfold stateF at h
+  split at h
+  case h_2 => cases h
+  rename_i w hw
+  dsimp only at h
+  split at h
+  · rename_i r hr
+    generalize (if (w == Sh.ls && !(st.cur.ni || hasLs (List.map some st.cur.params))) = true then st.cur.npw else st.cur.npw + w.width) = q at h
+    by_cases hq : 2 ^ 20 ≤ q
+    · rw [ite_eq_left hq] at h; cases h
+    · rw [ite_eq_right hq] at h
+      simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h
+      exact .inl ⟨r, _, rfl, rfl, rfl, by simp, rfl⟩
+  · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h
+    exact .inr ⟨rfl, rfl⟩
 
-theorem gh_defEnd {st k st' g1} (h : stepF .defEnd st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx .defEnd st.g = some g1) :
-    ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final .defEnd ∨ g1.le g2) := by
-  ghost_auto
+/-- the two forms of a step at the colon of a header without binders -/
+theorem afterColon_some {st : St} {k : List Frame} {st' : St} (h : stepF .afterColon st = some (k, st')) :
+    (∃ r, k = [.expr 0 0, .defEnd] ∧ st' = { st with toks := r, cur := { st.cur with npw := st.nx, res := st.ty, kd := 0 } }) ∨
+    (∃ r, st.toks = .k 17 :: r ∧ stateF { st with cur := { st.cur with npw := 0 } } = some (k, st')) := by
+  simp only [stepF] at h
+  split at h
+  · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h; exact .inl ⟨_, rfl, rfl⟩
+  · exact .inr ⟨_, ‹_›, h⟩
+  · cases h
 
-theorem gh_flat {nd} {st k st' g1} (h : stepF (.flat nd) st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx (.flat nd) st.g = some g1) :
-    ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final (.flat nd) ∨ g1.le g2) := by
-  ghost_auto
+theorem gh_afterColon {st k st' g1} (h : stepF .afterColon st = some (k, st')) (he : effF st.ctx .afterColon st.g = some g1) :
+    ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final .afterColon ∨ g1.le g2) := by
+  have ht : st.ty.isSome = true ∧ st.arm = false := by simp only [effF, St.g] at he; split at he; assumption; cases he
+  rcases afterColon_some h with ⟨r, rfl, rfl⟩ | ⟨r, -, h⟩
+  · simp only [effL, effF, Option.bind_some, Ctx.lres, St.ctx, rows_upd_eq, List.getLast?_append, List.getLast?_singleton, Option.some_or]
+    rw [ite_eq_left ht.1]; exact ⟨_, rfl, .inl rfl⟩
+  rcases stateF_some h with ⟨r, cur', rfl, rfl, -, h1, -⟩ | ⟨rfl, rfl⟩
+  · simp only [effL, effF, Option.bind_some, Ctx.npar, St.ctx, rows_upd_eq, List.getLast?_append, List.getLast?_singleton, Option.some_or, Option.map_some, Option.getD_some]
+    rw [ite_eq_left ⟨trivial, by simp only at h1; omega, ht.2⟩]; exact ⟨_, rfl, .inl rfl⟩
+  · simp only [effL, effF, St.g]
+    rw [ite_eq_left ht.1]; exact ⟨_, rfl, .inl rfl⟩
 
-theorem gh_flatL {ns} {st k st' g1} (h : stepF (.flatL ns) st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx (.flatL ns) st.g = some g1) :
-    ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final (.flatL ns) ∨ g1.le g2) := by
-  ghost_auto
+theorem gh_armsStart {st k st' g1} (h : stepF .armsStart st = some (k, st')) (he : effF st.ctx .armsStart st.g = some g1) :
+    ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final .armsStart ∨ g1.le g2) := by
+  simp only [stepF, startA] at h
+  split at h
+  case isFalse => cases h
+  rename_i hp
+  have hl := hp.1
+  have ht : st.ty.isSome = true := by simp only [effF, St.g] at he; split at he; assumption; cases he
+  split at h
+  case h_2 => cases h
+  simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h
+  split <;>
+    simp [effL, effF, Ctx.npar, Ctx.lkd, Ctx.lres, St.ctx, rows_upd_eq, ParSpec.fr_length, Frame.final, ht] <;> exact hl
 
-theorem gh_defClose {st k st' g1} (h : stepF .defClose st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx .defClose st.g = some g1) :
-    ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final .defClose ∨ g1.le g2) := by
-  ghost_auto
+theorem gh_mkCall {c n} {st k st' g1} (h : stepF (.mkCall c n) st = some (k, st')) (he : effF st.ctx (.mkCall c n) st.g = some g1) :
+    ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final (.mkCall c n) ∨ g1.le g2) := by
+  cases c with
+  | df j => ghost_auto
+  | pr p =>
+    obtain ⟨rfl, hn, v, ar, rfl, -⟩ := mkCall_pr h
+    simp only [effF] at he; split at he
+    · cases he; exact ⟨_, rfl, .inr (by simp [St.g, G.le])⟩
+    · cases he
 
-theorem gh_tupRest {st k st' g1} (h : stepF .tupRest st = some (k, st')) (hv : ∀ x ∈ st.vals, x.sh.isSome) (he : effF st.ctx .tupRest st.g = some g1) :
-    ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final .tupRest ∨ g1.le g2) := by
-  ghost_auto
+theorem gh_all (f : Frame) {st k st' g1} (h : stepF f st = some (k, st')) (hi : KInv st)
+    (he : effF st.ctx f st.g = some g1) : ∃ g2, effL st'.ctx k st'.g = some g2 ∧ (Frame.final f ∨ g1.le g2) := by
+  cases f with
+  | prim tl => exact gh_prim h he
+  | mkCallN c d => exact gh_mkCallN h he
+  | mkCall c n => exact gh_mkCall h he
+  | selfArgs nt => exact gh_selfArgs h hi he
+  | argCheck c n => exact gh_argCheck h he
+  | assign a sz => exact gh_assign h he
+  | afterColon => exact gh_afterColon h he
+  | armsStart => exact gh_armsStart h he
+  | armBind stp i => exact gh_armBind h he
+  | armCnt stp i => exact gh_armCnt h he
+  | mkBin op =>
+    obtain ⟨rfl, y, x, r, e, ⟨-, rfl⟩ | ⟨-, -, rfl⟩⟩ := mkBin_inv h <;> (simp [effL, effF, St.g, e] at he ⊢; subst he; simp [Frame.final, G.le])
+  | _ => clear hi; ghost_auto
+
+enum_family gh from gh_all
 
 end ParRun

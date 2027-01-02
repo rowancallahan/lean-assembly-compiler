@@ -1,0 +1,48 @@
+# speed.txt: instructions of B2.bin (speed.py).  Each block: a reason, then INPUT | INSTRUCTIONS; the last block counts.
+
+## enums, Bool, == on structures 56ce2e1f, with the scans t350, t351 (against green 0fdf1c30: rv2arm.lean +5 %, kernels +3 %; structures alone +7 %, +4 %)
+rv2arm.lean | 100356212
+kernels (23) | 235013433
+self_S, per 1000 bytes | 9206322
+
+## Option and types with fields; two new inputs, types.lean and sums.lean (against c80d5875: rv2arm.lean and kernels +0.3 %, types.lean +2.0 %; green c134a4c6 refuses the two new inputs)
+rv2arm.lean | 100039802
+kernels (23) | 234763382
+types.lean | 40345804
+sums.lean | 42430343
+self_S, per 1000 bytes | 9258400
+
+## lists are freed (merge of keep_round1_memory 3012d219): the ownership stage writes and checks the frees; one text (22e13773's own source) takes +10.3 % instructions and about +13 % time on x86-64 against green 22e13773, compiled kernels +0.4 % instructions
+rv2arm.lean | 99686706
+kernels (23) | 232430981
+types.lean | 39152144
+sums.lean | 40936783
+self_S, per 1000 bytes | 9743405
+
+## growing lists and texts merged (c472249e; accepted slowdown, measured one by one against cabf90bc, one compiler with only the texts and one with only the growing lists). Growing lists: every compile moves the own tables of the compiler while they grow (room 4, 8, 16, ..), 0.92 to 0.94 million instructions for a kernel and 1.17 to 1.19 million for the three larger inputs, nearly the same for every text: +9.4 % of the kernels, where a compile is short, +3.1 % types.lean, +3.0 % sums.lean, +1.2 % rv2arm.lean. Texts: a longer front end, +1.1 % kernels, +1.4 % types.lean, +1.3 % sums.lean, +2.1 % rv2arm.lean. self_S per 1000 bytes: its text is also 6.8 % longer, so the whole compile takes +14.4 %; the split of its +7.2 % is not measured. No kernel is over +12.8 % (fletcher16.lean)
+rv2arm.lean | 103034514
+kernels (23) | 256907195
+types.lean | 40901340
+sums.lean | 42674916
+self_S, per 1000 bytes | 10441122
+
+## lists step 2 (819569601: a stage more in front of ownership for `++`, and for list patterns and built lists): rv2arm.lean +4.2 %, the compiler's own text +4.8 %; the check of the output block after it adds 0.003 %. 3.0 of the 4.2 is one scan of the compiler, t423, to be repaired with the step after UInt8. Accepted (below the owner's 10 %)
+rv2arm.lean | 107408213
+kernels (23) | 262569402
+types.lean | 41838156
+sums.lean | 43614461
+self_S, per 1000 bytes | 10946732
+
+## UInt8 (b89d19bef): rv2arm.lean +4.3 %, the compiler's own text +3.9 %. 2.5 of the 4.3 is the scan t448, which copies every word; 0.8 is t402, run a second time in t446. t448 and t423 are to be repaired in the step that makes a byte a field
+rv2arm.lean | 112064797
+kernels (23) | 268161308
+types.lean | 42840543
+sums.lean | 44635257
+self_S, per 1000 bytes | 11368948
+
+## UInt8 and lists step 2 merged with one room check per def (e82e9bbe4 with d65598eb9): rv2arm.lean -7.1 % against UInt8 alone, +4.4 % against the room check alone, +1.0 % against c472249e (growing lists and texts)
+rv2arm.lean | 104060584
+kernels (23) | 253861959
+types.lean | 39810283
+sums.lean | 41506082
+self_S, per 1000 bytes | 10528898

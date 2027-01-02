@@ -1,0 +1,131 @@
+  match a with
+  | 0 | 1 => 5
+  | _ => a
+====
+  match a with
+  | 0 | 1 | 2 => 5
+  | 3 | 5 => 6
+  | p => p + 1
+====
+  match a with
+  | 0 | 0 => 5
+  | _ => a
+====
+  match a with
+  | 0 | 1 => 5
+  | 1 => 6
+  | _ => a
+====
+  match a with
+  | 0 | 1 => 5
+  | 1 | 2 => 6
+  | _ => a
+====
+  match a with
+  | 0 | _ => 5
+====
+  match a with
+  | 0 | _ => 5
+  | _ => 6
+====
+  match a with
+  | _ | 0 => 5
+====
+  match a with
+  | 0 | p => 5
+====
+  match a with
+  | p | 0 => p
+====
+  match a with
+  | 0|1 => 5
+  | _ => a
+====
+  match a with
+  | 0 || 1 => 5
+  | _ => a
+====
+  match a with
+  |0|1=>5
+  |_=>a
+====
+  match a with | 0 | 1 => 5 | _ => a
+====
+  match a with
+  | 0
+  | 1 => 5
+  | _ => a
+====
+  match a with
+  | 0 |
+    1 => 5
+  | _ => a
+====
+  match a with
+  | 18446744073709551615 | 0 => 1
+  | _ => 2
+====
+  match a with
+  | 18446744073709551616 | 0 => 1
+  | _ => 2
+====
+  match a with
+  | 0x10 | 0b11 | 1_0 => 1
+  | _ => 2
+====
+  match a with
+  | (0 | 1) => 5
+  | _ => a
+====
+  match a with
+  | (0) | (1) => 5
+  | _ => a
+====
+  match a + b with
+  | 3 | 4 => c
+  | v => v - c
+====
+  match a with
+  | 0 | 1 => match b with
+    | 2 | 3 => 7
+    | _ => 8
+  | _ => 9
+====
+  let v := match a with
+    | 0 | 1 => 5
+    | _ => a;
+  v + b
+====
+  match a, b with
+  | 0, 1 => 5
+  | _, _ => a
+====
+  match a, b with
+  | 0, 1 | 1, 0 => 5
+  | p, q => p + q
+====
+  match a, b with
+  | 0, _ => 5
+  | _, 0 => 6
+  | _, _ => 7
+====
+  match a, b with
+  | 0, _ => 5
+  | 0, 0 => 6
+  | _, _ => 7
+====
+  match a, b, c with
+  | 0, 1, 2 => 5
+  | p, _, 64 => p
+  | _, q, _ => q
+====
+  match a with
+  | 0 | 1 => 5
+  | 2 | _ => 6
+====
+  match 5 with
+  | 0 | 5 => a
+  | _ => b
+====
+  match a with
+  | 1 | 2 => 5

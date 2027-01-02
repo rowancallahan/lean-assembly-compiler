@@ -1,7 +1,7 @@
 # native_arm: a native AArch64 back end for C — PROTOTYPE, UNPROVEN
 
 **Nothing here is proved and nothing here is wired into the proven compiler.** `C/Gen.lean`, B2, `rv2arm` and every
-proof file are unchanged. The proof plan is `Testing/notes/NATIVE_ARM_PROOF_PLAN.md`.
+proof file are unchanged. The proof plan is `Testing/notes/archive/NATIVE_ARM_PROOF_PLAN.md`.
 
 | file | what |
 |---|---|
@@ -15,7 +15,8 @@ proof file are unchanged. The proof plan is `Testing/notes/NATIVE_ARM_PROOF_PLAN
 | `diff_run.sh` | one program, one input: RISC-V (B2) vs native A64, status + output bytes |
 | `fuzz_native.py` | differential fuzzer, families `FAM=gen` (nanogen + mutation + mutated examples / C's source), `arith` (UInt64 expressions + Python model), `calls` (helper DAGs, recursion), `big` (big buffers, inputs to 64 KB) |
 | `dyn_count.sh` | dynamic instruction count of generated code under QEMU (exec log, one instruction per TB) |
-| `edge/` | targeted programs: large constants (movz/movn/movk paths), frames past the ldur range, OOM (−1), capacity (−2) |
+| `edge_blt/` | signed compare programs (Gen's `blt`), run by `test_jarm.sh` and by `native_x86/test_jx86.sh` |
+| `edge/` | targeted programs: large constants (movz/movn/movk paths), frames past the ldur range, OOM (−12), capacity (−105) |
 
 ## How it fits
 `a31 c x` takes the same input as `g41` (the AST from `o41 (y16 (s10 x))`) and runs the same machine: one fuel loop
@@ -130,4 +131,4 @@ WORKDIR [MUT]`, `./bench.sh [DIR] [selfdyn]`.
 * Dynamic count ≈ RISC-V (+0–6%): a checked push is 4 A64 instructions vs 3 RV (no register-register compare-and-branch).
 * No register 31, small instruction vocabulary (27 forms): chosen for provability, not peak speed (no csel,
   pre/post-index, register allocation; still the stack machine of Gen).
-* Same memory/heap limits as RISC-V: work memory from the shim (1 GiB), buffer capacity 2^19 words (−2 beyond).
+* Same memory/heap limits as RISC-V: work memory from the shim (1 GiB), buffer capacity 2^19 words (−105 beyond).

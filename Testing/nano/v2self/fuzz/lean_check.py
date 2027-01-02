@@ -3,19 +3,21 @@
 For EVERY program nano accepted (valid programs and accepted mutants), Lean must elaborate the EXACT text without any
 error, and its `#eval` of `m` on the fuzz inputs must equal nano's QEMU outputs.  Any other outcome is a FAIL, classified:
 PARSE (a parse error that is not layout), LAYOUT (Lean's offside rule: the same parse error with comments blanked),
-TYPE (elaboration error, e.g. Lean defaulting a literal-only term to Nat), VALUE (different results).
+TYPE (elaboration error, e.g. Lean defaulting a literal-only term to Nat), VALUE (different results), NOLEAN (Lean gave no
+output: not run, killed).  Exit 1 on any FAIL, and when no run was compared.
 Programs are batched 100 per file (one namespace each); a program with errors in a batch is re-checked alone.
-Runs `lake env lean` from the repo root.  UNPROVEN test glue."""
+Runs `lake env lean` from the repo root, or from Main/ where the root's Sail package (../deps) is missing.  UNPROVEN test glue."""
 import json, os, re, subprocess, sys
 from multiprocessing import Pool
 D, SEED = sys.argv[1], sys.argv[2]
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../.."))
+PKG = ROOT if os.path.isdir(f"{ROOT}/../deps/sail-riscv-lean-435") else f"{ROOT}/Main"
 res = json.load(open(f"{D}/res_{SEED}.json"))
 
-def okstat(s): return s.startswith("status 0") or s.startswith("status 1")
+def okstat(s): return s.startswith("status 0,")
 
 def lean(fn):
-    p = subprocess.run(["lake", "env", "lean", "-DmaxErrors=1000000", fn], cwd=ROOT, capture_output=True, text=True, timeout=3600)
+    p = subprocess.run(["lake", "env", "lean", "-DmaxErrors=1000000", fn], cwd=PKG, capture_output=True, text=True, timeout=3600)
     return p.stdout + p.stderr
 
 PARSE = ("unexpected", "unterminated", "expected ", "missing end", "invalid 'end'")
@@ -34,24 +36,13 @@ def block_end(s, j):
     return None
 
 def strip(s):
-    """blank out comments as the S lexer (= Lean) sees them: dash-dash lines; nested block comments; after a doc
-    opener (slash-dash-dash, slash-dash-bang) Lean's whitespace, dash-dash lines and plain block comments are
-    skipped before the nested body (LexSpec.docWs); columns kept"""
+    """blank out comments as the S lexer (= Lean) sees them: dash-dash lines and nested block comments (a doc comment too: its text begins directly after the opener); columns kept"""
     o, i = [], 0
     while i < len(s):
         if s.startswith("--", i):
             j = s.find("\n", i); j = len(s) if j < 0 else j; o.append(" " * (j - i)); i = j
         elif s.startswith("/-", i):
             j = i + 2
-            if s[j:j + 1] in ("-", "!"):
-                j += 1
-                while j < len(s):
-                    if s[j] in " \n" or s.startswith("\r\n", j): j += 1
-                    elif s.startswith("--", j):
-                        k = s.find("\n", j); j = len(s) if k < 0 else k
-                    elif s.startswith("/-", j) and s[j + 2:j + 3] not in ("-", "!"):
-                        k = block_end(s, j + 2); j = len(s) if k is None else k
-                    else: break
             k = block_end(s, j); j = len(s) if k is None else k
             o.append("".join(c if c == "\n" else " " for c in s[i:j])); i = j
         else: o.append(s[i]); i += 1
@@ -76,7 +67,7 @@ def classify(r):
     pos = lambda es: [e.split(".lean:", 1)[1].split(" error")[0] for e in es]
     return "LAYOUT" if pos(perr) == pos(st) else "PARSE"
 
-def key(r): return r["i"] + (1000000 if r["kind"] != "valid" else 0)   # valid i and mutant i overlap
+def key(r): return r["i"] + {"valid": 0, "mut": 1000000, "g5": 2000000}[r["kind"]]   # the kinds' i overlap
 
 HDR = "import Nano.Main.Prelude\nset_option maxRecDepth 10000\nset_option maxErrors 100000\n\n"
 
@@ -104,11 +95,11 @@ def batch(items, tag):
         c = classify(r) if id(r) in flagged else None
         if c: res.append((c, r["kind"], r["i"])); continue
         for k, (inp, st, o) in enumerate(r["outs"]):
-            if okstat(st) and got.get((key(r), k)) != o: res.append(("VALUE", r["kind"], r["i"], k, got.get((key(r), k)), o)); break
+            if okstat(st) and got.get((key(r), k)) != o: res.append(("VALUE" if (key(r), k) in got else "NOLEAN", r["kind"], r["i"], k, got.get((key(r), k)), o)); break
     return res
 
 if __name__ == "__main__":
-    acc = [r for r in res if (r["kind"] == "valid" and r["res"] == "ok") or (r["kind"] == "mut" and r["res"] == "accepted")]
+    acc = [r for r in res if (r["kind"] in ("valid", "g5") and r["res"] == "ok") or (r["kind"] == "mut" and r["res"] == "accepted")]
     for r in acc:
         if r["kind"] == "mut": r["ns"] = r["ns"]          # mutants are rendered in namespace Mu<i>
     chunks = [acc[j:j + 100] for j in range(0, len(acc), 100)]
@@ -116,7 +107,8 @@ if __name__ == "__main__":
         out = pool.starmap(batch, [(c, f"b{j}") for j, c in enumerate(chunks)])
     bad = [b for o in out for b in o]
     from collections import Counter
-    nv = sum(1 for r in acc if r["kind"] == "valid"); nm = len(acc) - nv
+    nv = sum(1 for r in acc if r["kind"] == "valid"); ng = sum(1 for r in acc if r["kind"] == "g5"); nm = len(acc) - nv - ng
     nchk = sum(1 for r in acc for o in r["outs"] if okstat(o[1]))
-    print(f"lean(strict): {nv} valid + {nm} accepted mutants, {nchk} runs; FAIL {len(bad)} {dict(Counter((b[0], b[1]) for b in bad))}")
+    print(f"lean(strict): {nv} valid + {ng} G5 + {nm} accepted mutants, {nchk} runs; FAIL {len(bad)} {dict(Counter((b[0], b[1]) for b in bad))}")
     for b in bad: print("FAIL", str(b)[:300])
+    sys.exit(1 if bad or not nchk else 0)

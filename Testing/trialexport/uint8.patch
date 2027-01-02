@@ -1,0 +1,72 @@
+Rules for `UInt8` in the proof tool, unfinished and never run in the tool (only the lemmas are checked): a patch on 40504e849 (keep_round1_lists).  Next: build nano there, listprogs.py, set PROVED for `byte`.
+diff --git a/Testing/trialexport/ProofLemmas.lean b/Testing/trialexport/ProofLemmas.lean
+index 6a4007261..54564c2f6 100644
+--- a/Testing/trialexport/ProofLemmas.lean
++++ b/Testing/trialexport/ProofLemmas.lean
+@@ -164,8 +164,8 @@ theorem mask64 (x : UInt64) (k : Nat) (hk : k < 64) : x % UInt64.ofNat (2 ^ k) =
+     Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.sub_le _ _) h2), Nat.and_two_pow_sub_one_eq_mod]
+ 
+ open Lean in
+-/-- the rules of `UInt8/16/32`: `T` its name, `w` the bits, `m = 2^w`, `k = 2^w - 1` -/
+-macro "narrow" T:ident w:num m:num k:num : command => do
++/-- the rules of `UInt8/16/32`: `T` its name, `w = 2^j` the bits, `m = 2^w`, `k = 2^w - 1`, `i = w - 1`: a shift counts mod `w`, written `&&& i` as nano writes it (`ParSpec.byteOp`) -/
++macro "narrow" T:ident w:num m:num k:num j:num i:num : command => do
+   let n := T.getId; let c (s : String) := mkIdent (n ++ Name.mkSimple s); let r (s : String) := mkIdent (`nw ++ n ++ Name.mkSimple s)
+   let back := mkIdent (`UInt64 ++ Name.mkSimple s!"toUInt64_to{n}"); let tt := mkIdent (`UInt64 ++ Name.mkSimple s!"to{n}")
+   let a := mkIdent `a; let b := mkIdent `b
+@@ -177,17 +177,19 @@ macro "narrow" T:ident w:num m:num k:num : command => do
+     theorem $(r "and") ($a $b : $T) : ($a &&& $b).toUInt64 = $(a).toUInt64 &&& $(b).toUInt64 := $(c "toUInt64_and") $a $b
+     theorem $(r "or") ($a $b : $T) : ($a ||| $b).toUInt64 = $(a).toUInt64 ||| $(b).toUInt64 := $(c "toUInt64_or") $a $b
+     theorem $(r "xor") ($a $b : $T) : ($a ^^^ $b).toUInt64 = $(a).toUInt64 ^^^ $(b).toUInt64 := $(c "toUInt64_xor") $a $b
+-    theorem $(r "shl") ($a $b : $T) : ($a <<< $b).toUInt64 = ($(a).toUInt64 <<< ($(b).toUInt64 % $w)) &&& $k :=
+-      ($(c "toUInt64_shiftLeft") $a $b).trans (by rw [$(c "toUInt64_mod"):term]; exact mask64 _ $w (by decide))
+-    theorem $(r "shr") ($a $b : $T) : ($a >>> $b).toUInt64 = $(a).toUInt64 >>> ($(b).toUInt64 % $w) := $(c "toUInt64_shiftRight") $a $b
++    theorem $(r "shl") ($a $b : $T) : ($a <<< $b).toUInt64 = ($(a).toUInt64 <<< ($(b).toUInt64 &&& $i)) &&& $k :=
++      ($(c "toUInt64_shiftLeft") $a $b).trans (by
++        rw [$(c "toUInt64_mod"):term, show $(b).toUInt64 &&& $i = $(b).toUInt64 % $w from (mask64 _ $j (by decide)).symm]; exact mask64 _ $w (by decide))
++    theorem $(r "shr") ($a $b : $T) : ($a >>> $b).toUInt64 = $(a).toUInt64 >>> ($(b).toUInt64 &&& $i) :=
++      ($(c "toUInt64_shiftRight") $a $b).trans (congrArg _ (mask64 _ $j (by decide)))
+     theorem $(r "of") ($a : UInt64) : ($tt $a).toUInt64 = $a &&& $k := ($back $a).trans (mask64 _ $w (by decide))
+     theorem $(r "lt") {$a $b : $T} : decide ($(a).toUInt64 < $(b).toUInt64) = true ↔ $a < $b := by rw [decide_eq_true_iff]; exact $(c "toUInt64_lt")
+     theorem $(r "le") {$a $b : $T} : decide ($(b).toUInt64 < $(a).toUInt64) = true ↔ ¬ $a ≤ $b := by rw [decide_eq_true_iff, $(c "not_le"):term]; exact $(c "toUInt64_lt")
+     theorem $(r "eq") {$a $b : $T} : ($(a).toUInt64 == $(b).toUInt64) = true ↔ $a = $b := by rw [beq_iff_eq]; exact $(c "toUInt64_inj"))
+ 
+-narrow UInt8 8 256 255
+-narrow UInt16 16 65536 65535
+-narrow UInt32 32 4294967296 4294967295
++narrow UInt8 8 256 255 3 7
++narrow UInt16 16 65536 65535 4 15
++narrow UInt32 32 4294967296 4294967295 5 31
+ theorem nw.UInt64.not (a : UInt64) : ~~~a = a ^^^ 18446744073709551615 := by
+   apply UInt64.toBitVec_inj.1; simp; exact (BitVec.xor_allOnes (x := a.toBitVec)).symm
+ theorem nw.UInt64.neg (a : UInt64) : -a = 0 - a := by simp
+diff --git a/Testing/trialexport/listprogs.py b/Testing/trialexport/listprogs.py
+index 193455307..cffdd816e 100644
+--- a/Testing/trialexport/listprogs.py
++++ b/Testing/trialexport/listprogs.py
+@@ -1,5 +1,5 @@
+ #!/usr/bin/env python3
+-"""TRIAL: listprogs.py DIR [JOBS]: programs that take a list of bytes apart (`b :: t`) or build one (`::`, `++`): the cases of Testing/nano/lists and the 60 ordinary programs of
++"""TRIAL: listprogs.py DIR [JOBS]: programs that take a list of bytes apart (`b :: t`) or build one (`::`, `++`), and programs with `UInt8`: the cases of Testing/nano/lists and the 60 ordinary programs of
+ lists/building/people.py, through oracle.py with the program itself as text.  nano's compiler is proved for them; the theorem that nano's program is the user's own Lean function is
+ NOT there for all: the others count as "compiled, NOT PROVED" in the last line, which gate.sh shows (plan: Testing/notes/PROOF_LISTS.md).
+ Exit 1 for a different value or a wrong accept, and if fewer of a kind are proved than PROVED says: raise it when the tool learns more."""
+@@ -23,6 +23,10 @@ sys.path.insert(0, L + '/../texts'); import texts     # constant texts and chara
+ for t in texts.T:
+     if t[0] == '+': P[f'text{len(P)}'] = t[1:]
+ for l in open(H + '/flagprogs.txt').read().splitlines()[1:]: P[f'flag{len(P)}'] = l.split('|', 1)[1].replace('@', '\n')
++if os.path.isdir(L + '/uint8'):      # step 3a: `UInt8` as a type, its programs by hand next to every older feature and random ones
++    import importlib.util as iu
++    q = iu.spec_from_file_location('u8fuzz', L + '/uint8/fuzz.py'); u8 = iu.module_from_spec(q); q.loader.exec_module(u8)
++    for t in [p + '\n' for p in u8.HAND.values()] + u8.programs(300, 5)[::3]: P[f'byte{len(P)}'] = t
+ if not B: PROVED = {'apart': 53, 'text': 110, 'flag': 3}      # a branch without `::` and `++` as results
+ Q = []
+ for n, s in P.items(): open(f'{D}/{n}.lean', 'w').write(s.rstrip('\n') + '\n'); Q.append((n, f'{D}/{n}.lean', f'{D}/{n}.lean'))
+@@ -33,6 +37,7 @@ for x in R:
+ for k, c in C.items(): print(k, dict(c)); assert c['proved'] >= PROVED[k], f'{k}: before {PROVED[k]} proved'
+ # the counter-test: the user's program changed in one place, nano's text as before: no theorem may come out.  A change that Lean refuses, or that changes no value (`same`), is none
+ CH = {'byte': (r'(?<!\| )\bb :: ', '7 :: '), 'letter': (r'(puts [^"\n]*"[^"\\\n]*)"', r'\1z"'), 'char': (r"'a'", "'b'"), 'order': (r'\[b, ([^\]]*)\] \+\+', r'[\1, b] ++'), 'side': (r'x \+\+ \[(\S[^\]]*)\]', r'[\1] ++ x'),
++      'plus': (r'\bb \+ ', 'b - '), 'shift': (r'\bb >>> ', 'b <<< '), 'cut': (r'def f \(b : UInt8\) : UInt8 := ', 'def f (b : UInt8) : UInt8 := 1 + '),
+       'arm': (r'\| \[\](,? ?\w*) => \[\]', r'| []\1 => [9]')}
+ W = []; n = 0
+ for x in R:

@@ -1,5 +1,5 @@
-/- Simp normal forms for ALU results of the Sail model (were the header of the generated `Words.lean`, now
-`Riscv/Legacy/Steps/Words.lean`); used by `sail_eval`-based proofs in `Branch.lean` and `Gen*.lean`. -/
+/- Simp normal forms for ALU results of the Sail model;
+used by `sail_eval`-based proofs in `Branch.lean` and `Gen*.lean`. -/
 import Spec.Code
 import Nano.Base.Riscv.Steps.Step
 open LeanRV64D LeanRV64D.Functions Sail Sail.ConcurrencyInterfaceV1

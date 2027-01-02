@@ -1,12 +1,13 @@
 /- Nano/Parser/ParRunShape: the SHAPE of Layer-2 task stacks (parser lead), pure.
-Def-level frames (`isD`: defs, binders, group, plainBody, afterColon, stateTy, armsStart, armBind, zeroDone, defEnd, defClose) only ever
+Def-level frames (`isD`: defs, binders, group, plainBody, afterColon, stateTy, armsStart, armBind, armCnt, zeroDone, defEnd, defClose) only ever
 sit at the BOTTOM of the stack, one at a time.  Consequences: `.defs` is always alone, and once `acc` is set the stack is empty (the
 machine stops on status 2 with no pending task, as Layer 2 does). -/
+import Nano.Parser.ParRunCtr
 import Nano.Parser.ParRunStar
 namespace ParRun
 
 def isD : Frame → Bool
-  | .defs | .binders | .group _ | .plainBody | .afterColon | .stateTy | .armsStart | .armBind .. | .zeroDone | .defEnd | .defClose => true
+  | .defs | .binders | .group _ | .plainBody | .afterColon | .stateTy | .armsStart | .armBind .. | .armCnt .. | .zeroDone | .defEnd | .defClose => true
   | _ => false
 
 /-- a stack: empty, or D-free frames above exactly one def-level frame -/
@@ -24,12 +25,30 @@ theorem mkNode_acc {st st' : St} {t a b : Nat} {s : Option ParSpec.Sh} {p : Bool
   unfold mkNode at h; split at h <;> cases h; rfl
 
 theorem locOf_acc {st st' : St} {bd : Bd} (h : locOf st bd = some st') : st'.acc = st.acc := by
-  unfold locOf at h; split at h <;> cases h; rfl
+  unfold locOf at h; cases h; rfl
 
 /-- every handler pushes a well-shaped list, and only `.defs` on the empty token list sets `acc` (pushing nothing) -/
 theorem stepF_shape {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st = some (k, st')) :
     PushOK (isD f) k = true ∧ (st'.acc = true → st.acc = true ∨ (f = .defs ∧ k = [])) := by
-  cases f <;> simp only [stepF] at h <;> (repeat' split at h) <;>
+  cases f with
+  | mkCallN c d =>
+    obtain ⟨rfl, est, pv⟩ := mkCallN_step h
+    exact ⟨by simp [PushOK, isD], fun e => .inl (by rw [est] at e; exact e)⟩
+  | mkCall c n =>
+    cases c with
+    | pr p => obtain ⟨rfl, -, v, ar, rfl, -⟩ := mkCall_pr h; exact ⟨by simp [PushOK, isD], .inl⟩
+    | df j =>
+      simp only [stepF] at h
+      split at h
+      · obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3; exact ⟨by simp [PushOK, isD], fun e => .inl (by rw [← mkNode_acc h2]; exact e)⟩
+      · cases h
+  | mkBin op => obtain ⟨rfl, y, x, r, -, ⟨-, rfl⟩ | ⟨-, -, rfl⟩⟩ := mkBin_inv h <;> exact ⟨by simp [PushOK, isD], .inl⟩
+  | afterColon | stateTy | armsStart | zeroDone | armBind s i | armCnt s i =>
+    have c := ctr_step rfl h
+    refine ⟨?_, fun e => .inl (by rw [c.eq] at e; exact e)⟩
+    rcases c.push with rfl | rfl | rfl | ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ | rfl | ⟨rfl, -⟩ <;> simp [PushOK, StackOK, isD]
+  | _ =>
+   simp only [stepF] at h <;> (repeat' split at h) <;>
     first
     | (cases h; done)
     | (cases h; exact ⟨by decide, fun e => Or.inl e⟩)
@@ -38,10 +57,10 @@ theorem stepF_shape {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st =
     | (cases h; refine ⟨by simp [PushOK, StackOK, isD], fun e => Or.inl ?_⟩; simpa [leaf] using e)
     | (obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3
        first
-       | exact ⟨by simp [PushOK, StackOK, isD], fun e => Or.inl (by rw [← mkNode_acc h2]; exact e)⟩
-       | exact ⟨by simp [PushOK, StackOK, isD], fun e => Or.inl (by rw [← locOf_acc h2]; exact e)⟩
+       | exact ⟨by simp [PushOK, isD], fun e => Or.inl (by rw [← mkNode_acc h2]; exact e)⟩
+       | exact ⟨by simp [PushOK, isD], fun e => Or.inl (by rw [← locOf_acc h2]; exact e)⟩
        | (obtain ⟨s1, h1, h2'⟩ := Option.bind_eq_some_iff.mp h2
-          exact ⟨by simp [PushOK, StackOK, isD], fun e => Or.inl (by rw [← mkNode_acc h1, ← mkNode_acc h2']; exact e)⟩))
+          exact ⟨by simp [PushOK, isD], fun e => Or.inl (by rw [← mkNode_acc h1, ← mkNode_acc h2']; exact e)⟩))
 
 theorem stackOK_cons {f : Frame} {rest : List Frame} (h : StackOK (f :: rest) = true) :
     (rest = [] ∧ isD f = true) ∨ (rest ≠ [] ∧ isD f = false ∧ StackOK rest = true) := by
@@ -80,12 +99,12 @@ theorem stepS_stkinv {c d : List Frame × St} (hs : stepS c = some d) (hi : StkI
     obtain ⟨hp, ha⟩ := stepF_shape h1
     obtain ⟨hok, hacc⟩ := hi
     rcases stackOK_cons hok with ⟨rfl, hD⟩ | ⟨hne, hD, hr⟩
-    · simp only [PushOK, hD, if_true] at hp
+    · simp only [PushOK, hD, ite_true] at hp
       refine ⟨by simpa using hp, fun e => ?_⟩
       rcases ha e with e2 | ⟨rfl, rfl⟩
       · exact absurd (hacc e2) (by simp)
       · rfl
-    · simp only [PushOK, hD, Bool.false_eq_true, if_false] at hp
+    · simp only [PushOK, hD, Bool.false_eq_true, ite_false] at hp
       refine ⟨stackOK_append hp hr hne, fun e => ?_⟩
       rcases ha e with e2 | ⟨rfl, rfl⟩
       · exact absurd (hacc e2) (by simp)
@@ -98,7 +117,15 @@ theorem stkinv_init (toks : List ParSpec.Tok) : StkInv ([.defs], init toks) := �
 /-- only `defClose` pushes `.defs`, and then alone -/
 theorem stepF_defs_mem {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st = some (k, st')) (hm : Frame.defs ∈ k) :
     k = [.defs] ∧ f = .defClose := by
-  cases f <;> simp only [stepF] at h <;> (repeat' split at h) <;>
+  cases f with
+  | mkCallN c d =>
+    obtain ⟨rfl, est, pv⟩ := mkCallN_step h
+    simp at hm
+  | afterColon | stateTy | armsStart | zeroDone | armBind s i | armCnt s i =>
+    have c := ctr_step rfl h
+    exfalso; revert hm; rcases c.push with rfl | rfl | rfl | ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ | rfl | ⟨rfl, -⟩ <;> simp
+  | _ =>
+   simp only [stepF] at h <;> (repeat' split at h) <;>
     first
     | (cases h; done)
     | (cases h; simp at hm; done)

@@ -38,6 +38,7 @@ theorem asim_all (S : A64SemN M X W) : ∀ t : NTm, t.ok = true → ASim M X W t
   | .ldp _ _ _ _, h => asim_ldp S h
   | .cj _ _ _ _, h => asim_cj S h
   | .bgeu _ _ _, h => asim_bgeu S h
+  | .blt _ _ _, h => asim_blt S h
   | .lpz _ _, h => asim_lpz S h
   | .bnez _ _, h => asim_bnez S h
   | .beqz _ _, h => asim_beqz S h
@@ -45,8 +46,8 @@ theorem asim_all (S : A64SemN M X W) : ∀ t : NTm, t.ok = true → ASim M X W t
   | .jalr _, h => asim_jalr S h
   | .ldrbx _ _ _, h => asim_ldrbx S h
   | .bgetI, _ => asim_bgetI S
-  | .bsetI, h => asim_bsetI S h
-  | .bpushI, h => asim_bpushI S h
+  | .bsetI, h => asim_bsetI S
+  | .bpushI, h => asim_bpushI S
   | .align8 _ _, h => asim_align8 S h
   | .sb _ _, h => asim_sb S h
   | .slli _ _ _, h => asim_slli S h
@@ -202,7 +203,7 @@ theorem nat_addi (S : A64SemN M X W) {K : LayW} {C : List J} {I : Img} {s0 : M.S
 /-- **the return to the host**: `br x30` -/
 theorem nat_ret (S : A64SemN M X W) {K : LayW} {C : List J} {I : Img} {s0 : M.State} {pc : Nat} {st : CallProbe.St}
     {s : M.State} (hl : (natTarget M X W NatV).lay K C I) (hR : (natTarget M X W NatV).Rel K C I s0 (pc, st) s)
-    (v0 : I.vis pc) (hc : C[pc]? = some (.jalr 0 1)) (_h4 : (st.x 1).toNat % 4 = 0) :
+    (v0 : I.vis pc) (hc : C[pc]? = some (.jalr 0 1)) (_h4 : (st.x 1).toNat % M.returnAlignment = 0) :
     ∃ s', Runs M s s' ∧ (M.observe s').programCounter = st.x 1 ∧
       (∀ r, (M.observe s').register r = (M.observe s).register r) ∧
       (M.observe s').memory = (M.observe s).memory ∧ M.configured s' := by

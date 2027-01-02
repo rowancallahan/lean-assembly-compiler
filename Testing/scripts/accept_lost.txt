@@ -1,0 +1,4 @@
+# accept_lost.txt: programs that an older compiler accepted and this one refuses on purpose (accept_cmp.py).  `REGEX | FROM => TO ; .. | REASON`: REGEX is searched in the program's text; after the replacements (regexes) both compilers must accept it.
+(?m)(\blet |\bfun |\| |[(,] ?|\b)(none|some)( [a-z_]\w*)*( :=|,|\)| :| =>| [a-z_]\w* =>) | \bnone\b => nqne ; \bsome\b => sqme | `none` and `some` are values of `Option` and no local names any more (OPTION_DESIGN.md, decision 5)
+(?m)^  \w+ : (Buf|List UInt8)$ | (?m)^(  \w+ : )(Buf|List UInt8)$ => \1UInt64 | a constructor that leaves out a field with a `Buf` or a list in it (`none`, `.no`) has no value for it (OPTION_DESIGN.md, 2026-12-29); most of these are errors in Lean
+[\w']% | ([\w'])% => \1 % | a word directly before `%` is refused: `value_of%` is one word in Lean (LexSpec.step, 2026-12-29)

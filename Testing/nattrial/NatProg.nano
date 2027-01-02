@@ -1,0 +1,19 @@
+def nano_push : Nat → Buf → Buf
+  | 0, b => b
+  | n + 1, b => nano_push n (bpush b 0)
+
+def nano_trap (a : UInt64) : UInt64 := bsize (nano_push 268435457 bnew)
+
+def nano_nadd (a b : UInt64) : UInt64 := (let c := a + b; if c < a then nano_trap c else c)
+
+def nano_nmul (a b : UInt64) : UInt64 := if (a ||| b) < 4294967296 then a * b else if a == 0 then 0 else (let c := a * b; if c / a == b then c else nano_trap c)
+
+def skip (p b : UInt64) : UInt64 := if b == 0 then p else nano_nmul p b
+
+def go : Nat → UInt64 → List UInt8 → UInt64 → UInt64 → UInt64 → (UInt64 × UInt64)
+  | 0, n, x, i, a, p => (let t := nano_trap 0; (t, 0))
+  | f + 1, n, x, i, a, p => (if n == 0 then (a, p) else (go f (n - 1) x (i + 1) (nano_nadd a (rd x i)) (skip p (rd x i))))
+
+def byte (n k : UInt64) : UInt64 := n / k % 256
+
+def m (x : List UInt8) : List UInt8 := (let (a, p) := (go 18446744073709551615 (len x) x 0 0 1); (let c := (if a < p then (nano_nadd 1 0) else (nano_nadd 0 0)); (put (put (put (put (put (put (put (put (put (put (put (put (put (put (put (put (put [] c) (byte a 72057594037927936)) (byte a 281474976710656)) (byte a 1099511627776)) (byte a 4294967296)) (byte a 16777216)) (byte a 65536)) (byte a 256)) (byte a 1)) (byte p 72057594037927936)) (byte p 281474976710656)) (byte p 1099511627776)) (byte p 4294967296)) (byte p 16777216)) (byte p 65536)) (byte p 256)) (byte p 1))))

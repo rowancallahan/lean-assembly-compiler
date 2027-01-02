@@ -1,5 +1,5 @@
 /- The GENERAL machine adapter: `JTarget` (Target.lean) without the uniform-block assumptions, for targets whose code
-is not one fixed-size block per J instruction (the native AArch64 generator `C/GenArm.lean`; later x86-64).
+is not one fixed-size block per J instruction (native AArch64: NatTarget.lean; x86-64: Testing/x86/X86K/XTarget.lean).
 * `Img`: a program image, supplied per program by the target's `valid`: the machine code BYTES (no word size), the
   byte offset `off pc` of each J instruction (no `blockLen`), and the ANCHOR pcs `vis` (the J pcs at which the machine
   state is related to the J state; a fused template, e.g. `subs; b.cond` for `bgeu; jal`, has J pcs with no machine
@@ -10,7 +10,7 @@ is not one fixed-size block per J instruction (the native AArch64 generator `C/G
   target's business (`lay` / `valid`); nothing here mentions them.
 * `gsim`: a safe J run between anchors is a machine run (proved once).
 * `JTarget.toG`, `rel_toG`, `laws_toG` (GUniform.lean): every uniform target is a general one (RISC-V and rv2arm need
-  nothing new).  The host lift (`Host*.lean`) and the top theorems (Main/TopOn.lean) are proved over `GTarget` only. -/
+  nothing new).  The host lift (`Host*.lean`) and the top theorems (Nano/Main/TopOn.lean) are proved over `GTarget` only. -/
 import Nano.Run.Target
 namespace JT
 open Proven.Top SimW CallProbe
@@ -69,27 +69,41 @@ namespace GTarget
 variable (T : GTarget)
 
 /-- **the J ↔ machine relation**, required at anchor pcs only -/
-structure Rel (K : LayW) (C : List J) (I : Img) (s0 : T.M.State) (p : Nat × CallProbe.St) (s : T.M.State) : Prop where
+structure Rel (K : LayW) (C : List J) (I : Img) (s0 : T.M.State) (p : Nat × CallProbe.St) (s : T.M.State) : Prop
+    extends ObsRel T.reg T.scratch K (T.M.observe s0) (T.M.observe s) p.2 where
   cfg : T.M.configured s
   pc : (T.M.observe s).programCounter = UInt64.ofNat (K.base + I.off p.1)
   code : ∀ a (h : a < I.code.length), (T.M.observe s).memory (UInt64.ofNat (K.base + a)) = some I.code[a]
-  x0 : p.2.x 0 = 0
   bb : p.2.b = K.base
   lk : p.2.ly = I.ly
+  /-- not an `ObsRel` field: here it skips the dead registers -/
   x : ∀ j, 0 < j → j < 32 → ¬ I.dead p.1 j → (T.M.observe s).register (T.reg j) = p.2.x j
-  keep : ∀ r, (∀ j, 0 < j → j < 32 → T.reg j ≠ r) → r ∉ T.scratch →
-    (T.M.observe s).register r = (T.M.observe s0).register r
-  w : ∀ a, wok K a → ∀ k < 8, (T.M.observe s).memory (UInt64.ofNat (a + k)) = some (cbyte (p.2.m a) k)
-  bw : ∀ a, io K a → (T.M.observe s).memory (UInt64.ofNat a) = some (cbyte (p.2.m (a - a % 8)) (a % 8))
-  fr : ∀ a, a < 2 ^ 64 → ¬ wok K (a - a % 8) → ¬ outB K a →
-    (T.M.observe s).memory (UInt64.ofNat a) = (K.m0 a).map UInt8.ofBitVec
   inv : T.inv K C I s
+
+/-- the shared observation fields of `Rel` (the parent structure; kept under this name for its users) -/
+abbrev Rel.obs {T : GTarget} {K : LayW} {C : List J} {I : Img} {s0 : T.M.State} {p : Nat × CallProbe.St}
+    {s : T.M.State} (h : T.Rel K C I s0 p s) : ObsRel T.reg T.scratch K (T.M.observe s0) (T.M.observe s) p.2 := h.toObsRel
+
+/-- the obligation for ONE J instruction `j` on a general target that relates EVERY J pc (one block per J instruction:
+x86-64): `StepAtR` (Target.lean) with the image and the entry state as the frame -/
+def StepAt (j : J) : Prop :=
+  StepAtR (Runs T.M) (fun (i : Img × T.M.State) K C => T.lay K C i.1) (fun i K C => T.Rel K C i.1 i.2) j
+
+/-- **one obligation per J instruction kind** (`StepLawsR` for `T.Rel`) -/
+abbrev StepLaws : Prop :=
+  StepLawsR (Runs T.M) (fun (i : Img × T.M.State) K C => T.lay K C i.1) (fun i K C => T.Rel K C i.1 i.2)
+
+/-- one safe J step is a machine run (the generic dispatch `StepLawsR.step_ok`) -/
+theorem StepLaws.step_ok {T : GTarget} (h : T.StepLaws) {K : LayW} {C : List J} {I : Img} {s0 s : T.M.State}
+    {a b : Nat × CallProbe.St} (hl : T.lay K C I) (hR : T.Rel K C I s0 a s) (hS : SafeX K C a)
+    (hs : CallProbe.step C a = some b) : ∃ s', Runs T.M s s' ∧ T.Rel K C I s0 b s' :=
+  StepLawsR.step_ok h (i := (I, s0)) hl hR hS hs
 
 /-- **the laws a general target proves** -/
 structure Laws : Prop where
   reg_map : T.reg 1 = T.M.mapping.returnAddress ∧ T.reg 2 = T.M.mapping.workTop ∧
     T.reg 10 = T.M.mapping.inputAddress ∧ T.reg 11 = T.M.mapping.inputLength ∧
-    T.reg 12 = T.M.mapping.workAddress ∧ T.reg 13 = T.M.mapping.outputAddress ∧
+    T.reg 12 = T.M.mapping.workAddress ∧ T.reg 13 = T.M.mapping.outputAddress ∧ T.reg 14 = T.M.mapping.outputRoom ∧
     T.M.mapping.status = T.reg 10 ∧ T.M.mapping.outputLength = T.reg 11
   kept_map : ∀ r ∈ T.M.mapping.kept, (∃ j, 0 < j ∧ j < 32 ∧ T.reg j = r ∧ (Templates.keepR j = true ∨ j = 8)) ∨
     ((∀ j, 0 < j → j < 32 → T.reg j ≠ r) ∧ r ∉ T.scratch)
@@ -124,14 +138,14 @@ structure Laws : Prop where
   seg : ∀ {K : LayW} {C : List J} {I : Img} {s0 : T.M.State} {a z : Nat × CallProbe.St} {s : T.M.State} {n : Nat},
     T.lay K C I → T.Rel K C I s0 a s → I.vis a.1 → SRunN K C (n + 1) a z → I.vis z.1 →
     ∃ m c s', m ≤ n ∧ SRunN K C (n - m) c z ∧ I.vis c.1 ∧ Runs T.M s s' ∧ T.Rel K C I s0 c s'
-  /-- addi with the machine's (wrapping) sum, between anchors (the stubs' a0 = −1 / −2) -/
+  /-- addi with the machine's (wrapping) sum, between anchors (the stubs' a0 = −12 / −105) -/
   addi_ok : ∀ {K : LayW} {C : List J} {I : Img} {s0 : T.M.State} {pc : Nat} {st : CallProbe.St} {s : T.M.State}
     {rd : Nat} {imm : Int}, T.lay K C I → T.Rel K C I s0 (pc, st) s → I.vis pc → I.vis (pc + 1) →
     C[pc]? = some (.addi rd 0 imm) → rd = 10 ∨ rd = 11 → -2048 ≤ imm → imm < 2048 →
     ∃ s', Runs T.M s s' ∧ T.Rel K C I s0 (pc + 1, CallProbe.wr st rd (st.x 0 + UInt64.ofInt imm)) s'
   /-- the return to the host, from an anchor -/
   ret_ok : ∀ {K : LayW} {C : List J} {I : Img} {s0 : T.M.State} {pc : Nat} {st : CallProbe.St} {s : T.M.State},
-    T.lay K C I → T.Rel K C I s0 (pc, st) s → I.vis pc → C[pc]? = some (.jalr 0 1) → (st.x 1).toNat % 4 = 0 →
+    T.lay K C I → T.Rel K C I s0 (pc, st) s → I.vis pc → C[pc]? = some (.jalr 0 1) → (st.x 1).toNat % T.M.returnAlignment = 0 →
     ∃ s', Runs T.M s s' ∧ (T.M.observe s').programCounter = st.x 1 ∧
       (∀ r, (T.M.observe s').register r = (T.M.observe s).register r) ∧
       (T.M.observe s').memory = (T.M.observe s).memory ∧ T.M.configured s'

@@ -31,18 +31,21 @@ theorem g29_len : ∀ (n : Nat) (p q j : UInt64) (o : Buf), (g29 n p q j o).leng
   | 0, p, q, j, o => by simp [g29]
   | n + 1, p, q, j, o => by
     unfold g29; split
-    · have := g29_len n p q (j + 1) (bpush (bpush o (g11 5 31 ((q - 1 - j) <<< 3))) (g12 5 8 ((p <<< 3) + g_16 - ((j + 1) <<< 3))))
-      simp only [bpush, List.length_append, List.length_singleton] at this ⊢; omega
-    · simp [bpush]
+    · have := g29_len n p q (j + 1) (g83 (g83 o (g11 6 31 ((q - 1 - j) <<< 3))) (g12 6 8 ((p <<< 3) + g_16 - ((j + 1) <<< 3))))
+      simp only [g83, bpush, List.length_append, List.length_singleton] at this ⊢; omega
+    split
+    · have := g29_len n p q (j + 1) (g83 o (g12 5 8 ((p <<< 3) + g_16 - ((j + 1) <<< 3))))
+      simp only [g83, bpush, List.length_append, List.length_singleton] at this ⊢; omega
+    · simp [g83, bpush]
 
 theorem bset_keep4 (r : Buf) (j v : UInt64) (hj : j ≠ 4) (h : bget r 4 = 1) : bget (bset r j v) 4 = 1 := by
-  rw [BufL.bget_bset, if_neg]; · exact h
+  rw [BufL.bget_bset, ite_eq_right]; · exact h
   intro ⟨e, _⟩; exact hj (UInt64.toNat.inj e)
 
 /-- the state after ENDDEF -/
 def EPost (K : Cx) (F : List UInt64) (i1 : Nat) (s0 s : GS) : Prop :=
   tg K.X i1 = 21 ∧ s.x = s0.x ∧ s.k = s0.k ∧ s.t = s0.t ∧ s.f = s0.f ∧
-  s.o = g29 512 K.p K.q 0 (bpush (bpush (patchR (bsize s0.o) s0.o F.reverse) (g11 14 8 8)) (g11 15 8 0)) ∧
+  s.o = g29 512 K.p K.q 0 (g83 (g83 (patchR (bsize s0.o) s0.o F.reverse) (g11 14 8 8)) (g11 15 8 0)) ∧
   s.o.length < 2 ^ 24 ∧ s.r.length = 10 ∧ bget s.r 0 = (i1 + 1).toUInt64 ∧ bget s.r 6 = 0 ∧ bget s.r 8 = 0 ∧
   (∀ j : UInt64, j ≠ 0 → j ≠ 6 → j ≠ 8 → bget s.r j = bget s0.r j) ∧ ∀ e ∈ F, g14 e (bsize s0.o) = 1
 
@@ -56,18 +59,18 @@ theorem end_step {K s F i1} (hI : Inv K s [(12, 0, 0)] F) (hr0 : bget s.r 0 = i1
   have hc : bget s.k ((bget s.r 6 - 1) * 3) = 12 := by rw [hn]; simpa [bget] using t0
   have l1 : (g15 s.r 6 0).length = 10 := by simp only [g15]; rw [BufL.length_bset]; exact hI.rl
   have h10 : bget (g15 s.r 6 0) 0 = i1.toUInt64 := by
-    simp only [g15]; rw [rget _ hI.rl 6 0 _ (by decide), if_neg (by decide), hr0]
+    simp only [g15]; rw [rget _ hI.rl 6 0 _ (by decide), ite_eq_right (by decide), hr0]
   have hx : bget s.x (bget (g15 s.r 6 0) 0) = tg K.X i1 := by rw [h10, hI.x, tg_u _ _ (by omega)]
   have hF : F.length ≤ 65536 := by have := hI.fx.1; have := hI.fl; omega
   have h8' : bget (g15 s.r 6 0) 8 = F.length.toUInt64 := by
-    simp only [g15]; rw [rget _ hI.rl 6 8 _ (by decide), if_neg (by decide), hI.r8]
+    simp only [g15]; rw [rget _ hI.rl 6 8 _ (by decide), ite_eq_right (by decide), hI.r8]
   by_cases h21 : tg K.X i1 = 21
   · have hif : (if bget s.x (bget (g15 s.r 6 0) 0) == 21 then g15 (g15 s.r 6 0) 0 (bget (g15 s.r 6 0) 0 + 1)
         else g16 (g15 s.r 6 0)) = g15 (g15 s.r 6 0) 0 (i1 + 1).toUInt64 := by
-      rw [if_pos (by rw [hx, h21]; rfl), h10, ← u_add]; rfl
+      rw [ite_eq_left (by rw [hx, h21]; rfl), h10, ← u_add]; rfl
     obtain ⟨l2, hg2⟩ := end_regs s.r hI.rl (i1 + 1).toUInt64
     generalize hR2 : g15 (g15 s.r 6 0) 0 (i1 + 1).toUInt64 = R2 at hif l2 hg2
-    have h8 : bget R2 8 = F.length.toUInt64 := by rw [hg2, if_neg (by decide), if_neg (by decide), hI.r8]
+    have h8 : bget R2 8 = F.length.toUInt64 := by rw [hg2, ite_eq_right (by decide), ite_eq_right (by decide), hI.r8]
     obtain ⟨a1, a2, a3⟩ := g28_ok 65536 F s.f R2 s.o hF (by omega) hI.fx.2
     generalize hg : g28 65536 F.length.toUInt64 (s.f, (R2, s.o)) = res at a1 a2 a3
     obtain ⟨f1, r3, o3⟩ := res
@@ -78,30 +81,30 @@ theorem end_step {K s F i1} (hI : Inv K s [(12, 0, 0)] F) (hr0 : bget s.r 0 = i1
     rw [hst]
     rcases a3 with ⟨a3, a5⟩ | a3
     · rw [a3]; subst a2 a1
-      have hp : bget R2 1 = K.p := by rw [hg2, if_neg (by decide), if_neg (by decide), hI.r1]
-      have hq : bget R2 2 = K.q := by rw [hg2, if_neg (by decide), if_neg (by decide), hI.r2]
+      have hp : bget R2 1 = K.p := by rw [hg2, ite_eq_right (by decide), ite_eq_right (by decide), hI.r1]
+      have hq : bget R2 2 = K.q := by rw [hg2, ite_eq_right (by decide), ite_eq_right (by decide), hI.r2]
       rw [hp, hq]
-      have hol := g29_len 512 K.p K.q 0 (bpush (bpush (patchR (bsize s.o) s.o F.reverse) (g11 14 8 8)) (g11 15 8 0))
+      have hol := g29_len 512 K.p K.q 0 (g83 (g83 (patchR (bsize s.o) s.o F.reverse) (g11 14 8 8)) (g11 15 8 0))
       have hpl := patchR_len (bsize s.o) F.reverse s.o
       have hsl := hI.ol
-      have hb2 : (bpush (bpush (patchR (bsize s.o) s.o F.reverse) (g11 14 8 8)) (g11 15 8 0)).length = s.o.length + 2 := by
-        simp [bpush, hpl]
+      have hb2 : (g83 (g83 (patchR (bsize s.o) s.o F.reverse) (g11 14 8 8)) (g11 15 8 0)).length = s.o.length + 2 := by
+        simp [g83, bpush, hpl]
       rw [hb2] at hol
-      by_cases hb : 2 ^ 24 ≤ (g29 512 K.p K.q 0 (bpush (bpush (patchR (bsize s.o) s.o F.reverse) (g11 14 8 8)) (g11 15 8 0))).length
+      by_cases hb : 2 ^ 24 ≤ (g29 512 K.p K.q 0 (g83 (g83 (patchR (bsize s.o) s.o F.reverse) (g11 14 8 8)) (g11 15 8 0))).length
       · exact Reach.toobig ⟨hb, by dsimp only; omega⟩
       obtain ⟨l3, hg3⟩ : (g15 R2 8 0).length = 10 ∧ ∀ j : UInt64, bget (g15 R2 8 0) j = if 8 = j then 0 else bget R2 j :=
         ⟨by simp only [g15]; rw [BufL.length_bset]; exact l2, fun j => by simp only [g15]; rw [rget _ l2 8 j _ (by decide)]⟩
       refine Reach.done ⟨h21, rfl, rfl, rfl, rfl, rfl, by dsimp only; omega, l3, ?_, ?_, ?_, fun j j0 j6 j8 => ?_, a5⟩
-      · rw [hg3, if_neg (by decide), hg2, if_pos rfl]
-      · rw [hg3, if_neg (by decide), hg2, if_neg (by decide), if_pos rfl]
-      · rw [hg3, if_pos rfl]
-      · rw [hg3, if_neg (Ne.symm j8), hg2, if_neg (Ne.symm j0), if_neg (Ne.symm j6)]
+      · rw [hg3, ite_eq_right (by decide), hg2, ite_eq_left rfl]
+      · rw [hg3, ite_eq_right (by decide), hg2, ite_eq_right (by decide), ite_eq_left rfl]
+      · rw [hg3, ite_eq_left rfl]
+      · rw [hg3, ite_eq_right (Ne.symm j8), hg2, ite_eq_right (Ne.symm j0), ite_eq_right (Ne.symm j6)]
     · exact Reach.error (bset_keep4 _ _ _ (by decide) (a3 (by rw [l2]; omega)))
   · have hif : (if bget s.x (bget (g15 s.r 6 0) 0) == 21 then g15 (g15 s.r 6 0) 0 (bget (g15 s.r 6 0) 0 + 1)
         else g16 (g15 s.r 6 0)) = g16 (g15 s.r 6 0) := by
-      rw [if_neg (by rw [hx]; simpa using h21)]
+      rw [ite_eq_right (by rw [hx]; simpa using h21)]
     have h8 : bget (g16 (g15 s.r 6 0)) 8 = F.length.toUInt64 := by
-      unfold g16; rw [rget _ l1 4 8 _ (by decide), if_neg (by decide), h8']
+      unfold g16; rw [rget _ l1 4 8 _ (by decide), ite_eq_right (by decide), h8']
     have l2 : (g16 (g15 s.r 6 0)).length = 10 := by unfold g16; rw [BufL.length_bset]; exact l1
     obtain ⟨a1, a2, a3⟩ := g28_ok 65536 F s.f (g16 (g15 s.r 6 0)) s.o hF (by omega) hI.fx.2
     generalize hg : g28 65536 F.length.toUInt64 (s.f, (g16 (g15 s.r 6 0), s.o)) = res at a1 a2 a3
@@ -118,19 +121,19 @@ theorem end_step {K s F i1} (hI : Inv K s [(12, 0, 0)] F) (hr0 : bget s.r 0 = i1
 
 /-- the result of one def: DefC, a new boundary, the def-start table pushed, the cursor past the ENDDEF -/
 def DPost (X : Buf) (u : UInt64) (s0 : GS) (i : Nat) (s : GS) : Prop :=
-  ∃ i', DefC X u s0.t i s0.o s.o i' ∧ Bnd X u s ∧ s.t = bpush s0.t (bsize s0.o) ∧ bget s.r 0 = i'.toUInt64 ∧
+  ∃ i', DefC X u s0.t i s0.o s.o i' ∧ Bnd X u s ∧ s.t = g83 s0.t (bsize s0.o) ∧ bget s.r 0 = i'.toUInt64 ∧
     i + 8 ≤ i' ∧ i' ≤ X.length ∧ bget s.r 1 = tg X (i + 2) ∧ bget s.r 2 = tg X (i + 5)
 
 theorem bsize_ok (o : Buf) (h : o.length < 2 ^ 24) : ¬ 16777215 < bsize o := by
-  rw [bsize_u, UInt64.lt_iff_toNat_lt, u_toNat _ (by omega)]; simp; omega
+  rw [bsize_u, UInt64.lt_iff_toNat_lt, U64.toU_toNat _ (by omega)]; simp; omega
 
 /-- **one def**: from a def boundary with the cursor at i < |X|, the main loop compiles the def (DefC) or fails -/
 theorem def_run {X u s i} (hB : Bnd X u s) (hr0 : bget s.r 0 = i.toUInt64) (hi : i < X.length) (hX : X.length < 2 ^ 31)
     (ht : 8 * s.t.length ≤ i) : Run s (DPost X u s i) := by
   have h0 : g55 s.x s.r s.o = 0 := by
     unfold g55
-    rw [if_neg (by simpa using hB.r5), if_neg (by simpa using hB.r4), if_neg (bsize_ok _ hB.ol), if_pos (by simp [hB.r6]),
-      if_pos (by rw [hr0, hB.x, bsize_u, UInt64.lt_iff_toNat_lt, u_toNat _ (by omega), u_toNat _ (by omega)]; exact hi)]
+    rw [ite_eq_right (by simpa using hB.r5), ite_eq_right (by simpa using hB.r4), ite_eq_right (bsize_ok _ hB.ol), ite_eq_left (by simp [hB.r6]),
+      ite_eq_left (by rw [hr0, hB.x, bsize_u, UInt64.lt_iff_toNat_lt, U64.toU_toNat _ (by omega), U64.toU_toNat _ (by omega)]; exact hi)]
     rfl
   refine Run.stepDef h0 hB.r6 (by rw [hB.rl]; omega) ?_
   by_cases hd : ¬ HdOk s.x s.t (bget s.r 0)
@@ -156,11 +159,11 @@ theorem def_run {X u s i} (hB : Bnd X u s) (hr0 : bget s.r 0 = i.toUInt64) (hi :
   rw [kl1] at kl2
   generalize hK1 : g18 (g18 s.k (Nat.toUInt64 0) 12 0 0) (Nat.toUInt64 1) 1 0 0 = k1 at sk2 kl2
   have hk1 : g18 (g18 s.k 0 12 0 0) 1 1 0 0 = k1 := hK1
-  have hpl : (proW (tg X (i + 2)) (tg X (i + 3)) s.o).length = s.o.length + 12 := by simp [proW, g22, bpush]
-  by_cases hbig : 2 ^ 24 ≤ s.o.length + 12
+  have hpl : (proW (tg X (i + 2)) (tg X (i + 3)) s.o).length = s.o.length + 7 := proW_len _ _ _
+  by_cases hbig : 2 ^ 24 ≤ s.o.length + 7
   · exact Run.toobig ⟨by dsimp only; omega, by dsimp only; have := hB.ol; omega⟩
-  have hI : Inv (dK X u (bpush s.t (bsize s.o)) i) ⟨s.x, r1, proW (tg X (i + 2)) (tg X (i + 3)) s.o, k1,
-      bpush s.t (bsize s.o), s.f⟩ ([(12, 0, 0)] ++ [(1, 0, 0)]) [] := {
+  have hI : Inv (dK X u (g83 s.t (bsize s.o)) i) ⟨s.x, r1, proW (tg X (i + 2)) (tg X (i + 3)) s.o, k1,
+      g83 s.t (bsize s.o), s.f⟩ ([(12, 0, 0)] ++ [(1, 0, 0)]) [] := {
     x := hB.x
     t := rfl
     rl := hl1
@@ -200,7 +203,7 @@ theorem def_run {X u s i} (hB : Bnd X u s) (hr0 : bget s.r 0 = i.toUInt64) (hi :
             kl := by rw [ek]; exact hI'.kl
             fl := by rw [ef]; exact hI'.fl
             ol := hol
-            tl := by rw [et, hI'.t]; simp [dK, bpush]; omega }
+            tl := by rw [et, hI'.t]; simp [dK, g83, bpush]; omega }
   · rw [et, hI'.t]; rfl
   · rw [hrj 1 (by decide) (by decide) (by decide)]; exact hI'.r1
   · rw [hrj 2 (by decide) (by decide) (by decide)]; exact hI'.r2
@@ -208,7 +211,7 @@ theorem def_run {X u s i} (hB : Bnd X u s) (hr0 : bget s.r 0 = i.toUInt64) (hi :
 /-- consecutive defs: header positions hs, def-start table T → T', cursor i → i', code o → o' -/
 inductive DefsC (X : Buf) (u : UInt64) : Buf → Nat → Buf → List Nat → Buf → Nat → Buf → Prop
   | nil {T i o} : DefsC X u T i o [] T i o
-  | cons {T i o o1 i1 hs T' i' o'} : DefC X u T i o o1 i1 → DefsC X u (bpush T (bsize o)) i1 o1 hs T' i' o' →
+  | cons {T i o o1 i1 hs T' i' o'} : DefC X u T i o o1 i1 → DefsC X u (g83 T (bsize o)) i1 o1 hs T' i' o' →
       DefsC X u T i o (i :: hs) T' i' o'
 
 theorem DefsC.nil_eq {X u T i o T' i' o'} (h : DefsC X u T i o [] T' i' o') : T = T' ∧ i = i' ∧ o = o' := by
@@ -233,7 +236,7 @@ theorem prog_run (X : Buf) (u : UInt64) (hX : X.length < 2 ^ 31) : ∀ n s i, X.
     · exact Run.done ⟨[], i, .nil, hB, hr0, hiX, fun _ => ⟨rfl, rfl⟩, fun h => absurd rfl h⟩
     refine (def_run hB hr0 (by omega) hX ht).bind ?_
     rintro s1 ⟨i1, hD, hB1, ht1, hr1, hii, hiX1, hp1, hq1⟩
-    refine (ih s1 i1 (by omega) hB1 hr1 hiX1 (by rw [ht1]; simp [bpush]; omega)).bind ?_
+    refine (ih s1 i1 (by omega) hB1 hr1 hiX1 (by rw [ht1]; simp [g83, bpush]; omega)).bind ?_
     rintro s2 ⟨hs, i2, hDs, hB2, hr2, hi2, hn2, hc2⟩
     refine Run.done ⟨i :: hs, i2, .cons hD (by rw [← ht1]; exact hDs), hB2, hr2, hi2, fun h => by simp at h, fun _ => ?_⟩
     rcases hs with _ | ⟨j, hs⟩
@@ -245,40 +248,47 @@ theorem prog_run (X : Buf) (u : UInt64) (hX : X.length < 2 ^ 31) : ∀ n s i, X.
 /-! g35/g56 bind g19/g20 results with `match`; the kernel unfolds such a matcher (abbrev) before the enclosing def
 and then evaluates g14's range test on a 2^21 literal (deep recursion).  So g35 is unfolded at function level
 (`g35_fun`: both sides are lambdas, the bodies are the same term) and its matches are only met on pairs.
-Lean 4.34: the statement keeps its `let`s (`cleanup.letToHave false`: the header's let→have rewrite leaves the
-proof type a let form the kernel must reconcile by unfolding the match on `g19 …`), and the statement's own matcher
-(`g35_fun.match_1`, not `g28.match_1`) is met only with `g19` generalized, behind `id` so the kernel checks the `rfl`
-with `G` abstract and never whnf's `g19` (→ g14's 2^21 test). -/
+Checked on Lean 4.34, not re-checked on 4.35.0-rc3: the statement keeps its `let`s (`cleanup.letToHave false`: the
+header's let→have rewrite leaves the proof type a let form the kernel must reconcile by unfolding the match on
+`g19 …`), and the statement's own matcher (`g35_fun.match_1`, not `g28.match_1`) is met only with `g19` generalized,
+behind `id` so the kernel checks the `rfl` with `G` abstract and never whnf's `g19` (→ g14's 2^21 test). -/
 def stT (o3 : Buf) : Buf :=
-  let o4 := bpush (bpush (bpush o3 (g11 5 31 0)) (g11 7 5 0)) (g4 1 7 0 16);
+  let o10 := g83 (g83 (g83 (g83 o3 (g11 5 31 0)) (g11 7 5 0)) (g11 30 31 8)) (g4 7 30 7 8);
+  let h3 := bsize o10;
+  let o4 := g83 (g83 o10 (g13 0 h3 (h3 + 19))) (g4 1 7 0 16);
   let h4 := bsize o4;
-  let o5 := bpush (bpush (bpush o4 (g10 10 0 1)) (g10 11 0 0)) (g13 0 (h4 + 2) (h4 + 14));
-  let o6 := bpush (bpush (bpush o5 (g10 11 7 0)) (g10 6 5 16)) (g10 14 13 0);
-  let o7 := bpush (bpush (bpush (bpush (bpush (bpush o6 (g4 0 7 0 28)) (g11 15 6 0)) (g3 0 15 14 0)) (g10 6 6 8))
+  let o5 := g83 (g83 (g83 o4 (g10 10 0 0)) (g10 11 0 0)) (g13 0 (h4 + 2) (h4 + 14));
+  let o6 := g83 (g83 (g83 o5 (g10 11 7 0)) (g10 6 5 16)) (g10 14 13 0);
+  let o7 := g83 (g83 (g83 (g83 (g83 (g83 o6 (g4 0 7 0 28)) (g11 15 6 0)) (g3 0 15 14 0)) (g10 6 6 8))
     (g10 14 14 1)) (g10 7 7 g_901);
   let h7 := bsize o7;
-  let o8 := bpush (bpush o7 (g13 0 h7 (h7 - 6))) (g10 10 0 0);
-  bpush (bpush (bpush o8 (g11 1 12 0)) (g11 8 12 8)) (g2 g_103 0 0 1 0)
+  let o8 := g83 (g83 o7 (g13 0 h7 (h7 - 6))) (g10 10 0 0);
+  let o11 := g83 (g83 (g83 o8 (g11 1 12 0)) (g11 8 12 8)) (g2 g_103 0 0 1 0);
+  g83 (g83 (g83 (g83 (g83 o11 (g10 10 0 g_934)) (g10 11 0 0)) (g11 1 12 0)) (g11 8 12 8)) (g2 g_103 0 0 1 0)
 def stH (o : Buf) : Buf :=
-  let o1 := bpush (bpush (bpush o (g10 30 12 16)) (g2 g_19 5 31 2 3)) (g2 g_19 1 31 31 3);
-  let o2 := bpush (bpush (bpush (bpush o1 (g4 7 31 30 16)) (g10 10 0 g_901)) (g10 11 0 0)) (g2 g_103 0 0 1 0);
-  bpush (bpush (bpush (bpush o2 (g12 1 12 0)) (g12 8 12 8)) (g10 28 10 0)) (g10 29 11 0)
+  let o1 := g83 (g83 (g83 o (g10 30 12 240)) (g2 g_19 5 31 2 3)) (g2 g_19 1 31 31 3);
+  let o2 := g83 (g83 (g83 (g83 (g83 o1 (g10 31 31 g_908)) (g4 7 31 30 16)) (g10 10 0 g_912)) (g10 11 0 0)) (g2 g_103 0 0 1 0);
+  let o9 := g83 (g83 (g83 (g83 (g83 o2 (g12 14 31 0)) (g12 1 12 0)) (g12 8 12 8)) (g10 28 10 0)) (g10 29 11 0);
+  g83 o9 (g13 1 (bsize o9) 100)
 
 set_option cleanup.letToHave false in
 theorem g35_fun : g35 = fun r o w =>
-  let o1 := bpush (bpush (bpush o (g10 30 12 16)) (g2 g_19 5 31 2 3)) (g2 g_19 1 31 31 3);
-  let o2 := bpush (bpush (bpush (bpush o1 (g4 7 31 30 16)) (g10 10 0 g_901)) (g10 11 0 0)) (g2 g_103 0 0 1 0);
-  let o9 := bpush (bpush (bpush (bpush o2 (g12 1 12 0)) (g12 8 12 8)) (g10 28 10 0)) (g10 29 11 0);
-  let (r1, o3) := g19 r o9 1 w;
-  let o4 := bpush (bpush (bpush o3 (g11 5 31 0)) (g11 7 5 0)) (g4 1 7 0 16);
+  let o1 := g83 (g83 (g83 o (g10 30 12 240)) (g2 g_19 5 31 2 3)) (g2 g_19 1 31 31 3);
+  let o2 := g83 (g83 (g83 (g83 (g83 o1 (g10 31 31 g_908)) (g4 7 31 30 16)) (g10 10 0 g_912)) (g10 11 0 0)) (g2 g_103 0 0 1 0);
+  let o9 := g83 (g83 (g83 (g83 (g83 o2 (g12 14 31 0)) (g12 1 12 0)) (g12 8 12 8)) (g10 28 10 0)) (g10 29 11 0);
+  let (r1, o3) := g19 r (g83 o9 (g13 1 (bsize o9) 100)) 1 w;
+  let o10 := g83 (g83 (g83 (g83 o3 (g11 5 31 0)) (g11 7 5 0)) (g11 30 31 8)) (g4 7 30 7 8);
+  let h3 := bsize o10;
+  let o4 := g83 (g83 o10 (g13 0 h3 (h3 + 19))) (g4 1 7 0 16);
   let h4 := bsize o4;
-  let o5 := bpush (bpush (bpush o4 (g10 10 0 1)) (g10 11 0 0)) (g13 0 (h4 + 2) (h4 + 14));
-  let o6 := bpush (bpush (bpush o5 (g10 11 7 0)) (g10 6 5 16)) (g10 14 13 0);
-  let o7 := bpush (bpush (bpush (bpush (bpush (bpush o6 (g4 0 7 0 28)) (g11 15 6 0)) (g3 0 15 14 0)) (g10 6 6 8))
+  let o5 := g83 (g83 (g83 o4 (g10 10 0 0)) (g10 11 0 0)) (g13 0 (h4 + 2) (h4 + 14));
+  let o6 := g83 (g83 (g83 o5 (g10 11 7 0)) (g10 6 5 16)) (g10 14 13 0);
+  let o7 := g83 (g83 (g83 (g83 (g83 (g83 o6 (g4 0 7 0 28)) (g11 15 6 0)) (g3 0 15 14 0)) (g10 6 6 8))
     (g10 14 14 1)) (g10 7 7 g_901);
   let h7 := bsize o7;
-  let o8 := bpush (bpush o7 (g13 0 h7 (h7 - 6))) (g10 10 0 0);
-  (r1, bpush (bpush (bpush o8 (g11 1 12 0)) (g11 8 12 8)) (g2 g_103 0 0 1 0)) := by
+  let o8 := g83 (g83 o7 (g13 0 h7 (h7 - 6))) (g10 10 0 0);
+  let o11 := g83 (g83 (g83 o8 (g11 1 12 0)) (g11 8 12 8)) (g2 g_103 0 0 1 0);
+  (r1, g83 (g83 (g83 (g83 (g83 o11 (g10 10 0 g_934)) (g10 11 0 0)) (g11 1 12 0)) (g11 8 12 8)) (g2 g_103 0 0 1 0)) := by
   delta g35
   generalize g19 = G
   revert G
@@ -288,7 +298,7 @@ theorem g35_fun : g35 = fun r o w =>
 
 /-- g35: the call to main (a jal, error flag if out of range) between the start code's two parts -/
 theorem g35_eq (r o : Buf) (w : UInt64) :
-    g35 r o w = (if g14 (bsize (stH o)) w == 1 then r else g16 r, stT (bpush (stH o) (g13 1 (bsize (stH o)) w))) := by
+    g35 r o w = (if g14 (bsize (stH o)) w == 1 then r else g16 r, stT (g83 (stH o) (g13 1 (bsize (stH o)) w))) := by
   have h := congrFun (congrFun (congrFun g35_fun r) o) w
   rw [h]
   extract_lets o1 o2 o9
@@ -296,7 +306,7 @@ theorem g35_eq (r o : Buf) (w : UInt64) :
   rfl
 
 /-- the start code's words -/
-def startW (o : Buf) (w : UInt64) : Buf := stT (bpush (stH o) (g13 1 (bsize (stH o)) w))
+def startW (o : Buf) (w : UInt64) : Buf := stT (g83 (stH o) (g13 1 (bsize (stH o)) w))
 
 /-- Gen's shared pair matcher, by an equation (never by unfolding it on a g19/g20 result) -/
 theorem m28 {α : Type} (p : Buf × Buf) (f : Buf → Buf → α) : g28.match_1 (fun _ => α) p f = f p.1 p.2 := by
@@ -307,19 +317,20 @@ theorem g56_res (r o t : Buf) (hl : r.length = 10) (h5 : bget r 5 ≠ 1) (h4 : b
     (hok : bget (g56 r o t).1 4 ≠ 1) :
     bsize t ≠ 0 ∧ bget r 1 = 0 ∧ bget r 2 = 1 ∧ (g56 r o t).2 = startW (bset o 0 (g13 0 0 (bsize o))) (bget t (bsize t - 1)) := by
   unfold g56 at hok ⊢
-  rw [if_neg (by simpa using h5), if_neg (by simpa using h4), if_neg hb] at hok ⊢
-  extract_lets w m at hok ⊢
+  rw [ite_eq_right (by simpa using h5), ite_eq_right (by simpa using h4), ite_eq_right hb] at hok ⊢
+  extract_lets w m at hok
+  extract_lets at ⊢
   have hw' : w = bsize t := rfl
   have hm : m = (if (bget r 1 == 0) = true then if (bget r 2 == 1) = true then g_1 else g_0 else g_0) := rfl
   clear_value w m
   subst hw' hm
   by_cases hw : (bsize t == 0) = true
-  · rw [if_pos hw] at hok; exact absurd (g16_err _ hl) hok
-  rw [if_neg hw] at hok ⊢
+  · rw [ite_eq_left hw] at hok; exact absurd (g16_err _ hl) hok
+  rw [ite_eq_right hw] at hok ⊢
   by_cases h12 : bget r 1 = 0 ∧ bget r 2 = 1
   · have hm : (if (bget r 1 == 0) = true then if (bget r 2 == 1) = true then g_1 else g_0 else g_0) = 1 := by
       simp [h12.1, h12.2, g_1]
-    rw [hm, if_neg (by decide)] at hok ⊢
+    rw [hm, ite_eq_right (by decide)] at hok ⊢
     refine ⟨by simpa using hw, h12.1, h12.2, ?_⟩
     rw [m28 (g20 r o 0) (fun r1 o1 => g28.match_1 (fun _ => Buf × Buf) (g35 r1 o1 (bget t (bsize t - 1)))
       (fun r2 o2 => (g15 r2 5 1, o2)))]
@@ -329,9 +340,9 @@ theorem g56_res (r o t : Buf) (hl : r.length = 10) (h5 : bget r 5 ≠ 1) (h4 : b
   · have hm : (if (bget r 1 == 0) = true then if (bget r 2 == 1) = true then g_1 else g_0 else g_0) = 0 := by
       by_cases h1 : bget r 1 = 0
       · have h2 : ¬ bget r 2 = 1 := fun h2 => h12 ⟨h1, h2⟩
-        simp only [h1, h2, beq_self_eq_true, if_true, beq_iff_eq, if_false]; rfl
-      · simp only [beq_iff_eq, h1, if_false]; rfl
-    rw [hm, if_pos (by decide)] at hok
+        simp only [h1, h2, beq_self_eq_true, ite_true, beq_iff_eq, ite_false]; rfl
+      · simp only [beq_iff_eq, h1, ite_false]; rfl
+    rw [hm, ite_eq_left (by decide)] at hok
     exact absurd (g16_err _ hl) hok
 
 /-- a stopped boundary state: the next g39 step is g56 -/
@@ -339,10 +350,10 @@ theorem G_stop {X u s} (hB : Bnd X u s) (hr0 : bget s.r 0 = X.length.toUInt64) (
     G (n + 1) s = g56 s.r s.o s.t := by
   have h1 : g55 s.x s.r s.o = 1 := by
     unfold g55
-    rw [if_neg (by simpa using hB.r5), if_neg (by simpa using hB.r4), if_neg (bsize_ok _ hB.ol), if_pos (by simp [hB.r6]),
-      if_neg (by rw [hr0, hB.x, bsize_u]; exact Nat.lt_irrefl _)]
+    rw [ite_eq_right (by simpa using hB.r5), ite_eq_right (by simpa using hB.r4), ite_eq_right (bsize_ok _ hB.ol), ite_eq_left (by simp [hB.r6]),
+      ite_eq_right (by rw [hr0, hB.x, bsize_u]; exact Nat.lt_irrefl _)]
     rfl
-  unfold G; rw [g39, h1, if_pos (by decide)]
+  unfold G; rw [g39, h1, ite_eq_left (by decide)]
 
 theorem g52_x : ∀ (n : Nat) (y : Buf × (Buf × Buf)), (g52 n y).1 = y.1
   | 0, (x, (d, s)) => rfl
@@ -356,26 +367,26 @@ theorem g52_x : ∀ (n : Nat) (y : Buf × (Buf × Buf)), (g52 n y).1 = y.1
 
 theorem g53_x (x : Buf) : (g53 x).1 = x := by
   unfold g53; dsimp only
-  have := g52_x 16777216 (x, (bnew, bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush bnew 1) 0) 0) 0) 0) 0) 0) 0))
+  have := g52_x 16777216 (x, (bnew, g83 (g83 (g83 (g83 (g83 (g83 (g83 (g83 bnew 1) 0) 0) 0) 0) 0) 0) 0))
   generalize g52 _ _ = p at this ⊢
   obtain ⟨_, _, _⟩ := p
   exact this
 
 /-- **Gen soundness on success**: a nonempty g42 output is the LE bytes of: the g34 stubs, then every def's DefC code
 (headers at hs, def starts T), word 0 patched to the start code, main = the last def (npw 0, nres 1) -/
-theorem gen_ok (c : List UInt8) (x : Buf) (u : UInt64) (hX : x.length < 2 ^ 31) (h : g42 c x u ≠ []) :
-    bget x 0 = 2 ∧ (g53 x).2 ≠ 0 ∧ ∃ hs T o, DefsC x u bnew 1 (g34 bnew) hs T x.length o ∧ hs ≠ [] ∧
+theorem gen_ok (c : List UInt8) (x : Buf) (u : UInt64) (hX : x.length < 2 ^ 31) (hu : (g34 bnew u).length < 2 ^ 24) (h : g42 c x u ≠ []) :
+    bget x 0 = 2 ∧ (g53 x).2 ≠ 0 ∧ ∃ hs T o, DefsC x u bnew 1 (g34 bnew u) hs T x.length o ∧ hs ≠ [] ∧
       tg x (hs.getLastD 0 + 2) = 0 ∧ tg x (hs.getLastD 0 + 5) = 1 ∧
       g42 c x u = g40 16777216 c (startW (bset o 0 (g13 0 0 (bsize o))) (bget T (bsize T - 1))) 0 [] ∧
-      o.length < 2 ^ 24 ∧ o.length + 32 < 2 ^ 18 := by
+      o.length < 2 ^ 24 ∧ o.length + 43 < 2 ^ 18 := by
   unfold g42 at h ⊢
   by_cases hbig : 2147483647 < bsize x
-  · rw [if_pos hbig] at h; exact absurd rfl h
-  rw [if_neg hbig] at h ⊢
+  · rw [ite_eq_left hbig] at h; exact absurd rfl h
+  rw [ite_eq_right hbig] at h ⊢
   by_cases h0 : ¬ (bget x 0 == 2) = true
-  · rw [if_neg h0] at h; exact absurd rfl h
+  · rw [ite_eq_right h0] at h; exact absurd rfl h
   rw [Classical.not_not] at h0
-  rw [if_pos h0] at h ⊢
+  rw [ite_eq_left h0] at h ⊢
   refine ⟨by simpa using h0, ?_⟩
   have hx := g53_x x
   generalize g53 x = p at h hx ⊢
@@ -383,25 +394,25 @@ theorem gen_ok (c : List UInt8) (x : Buf) (u : UInt64) (hX : x.length < 2 ^ 31) 
   simp only at hx; subst x2
   dsimp only at h ⊢
   by_cases hw : (w == 0) = true
-  · rw [if_pos hw] at h; exact absurd rfl h
-  rw [if_neg hw] at h ⊢
+  · rw [ite_eq_left hw] at h; exact absurd rfl h
+  rw [ite_eq_right hw] at h ⊢
   refine ⟨by simpa using hw, ?_⟩
-  let s0 : GS := ⟨x, bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush (bpush bnew 1) 0) 0) 0) 0) 0) 0) 0) 0) u,
-    g34 bnew, bnew, bnew, bnew⟩
-  have hG : g39 16777216 x s0.r (g34 bnew) bnew bnew bnew = G 16777216 s0 := rfl
+  let s0 : GS := ⟨x, g83 (g83 (g83 (g83 (g83 (g83 (g83 (g83 (g83 (g83 bnew 1) 0) 0) 0) 0) 0) 0) 0) 0) u,
+    g34 bnew u, bnew, bnew, bnew⟩
+  have hG : g39 16777216 x s0.r (g34 bnew u) bnew bnew bnew = G 16777216 s0 := rfl
   rw [hG] at h ⊢
   generalize hN : G 16777216 s0 = R at h ⊢
   obtain ⟨r1, o1⟩ := R
   dsimp only at h ⊢
   by_cases he : (bget r1 4 == 1) = true
-  · rw [if_pos he] at h; exact absurd rfl h
-  rw [if_neg he] at h ⊢
+  · rw [ite_eq_left he] at h; exact absurd rfl h
+  rw [ite_eq_right he] at h ⊢
   by_cases hz : 16777215 < bsize o1
-  · rw [if_pos hz] at h; exact absurd rfl h
-  rw [if_neg hz] at h ⊢
+  · rw [ite_eq_left hz] at h; exact absurd rfl h
+  rw [ite_eq_right hz] at h ⊢
   by_cases hz2 : 262143 < bsize o1
-  · rw [if_pos hz2] at h; exact absurd rfl h
-  rw [if_neg hz2]
+  · rw [ite_eq_left hz2] at h; exact absurd rfl h
+  rw [ite_eq_right hz2]
   have hx1 : 1 ≤ x.length := by
     have : bget x 0 = 2 := by simpa using h0
     rcases x with _ | ⟨a, x⟩
@@ -410,14 +421,14 @@ theorem gen_ok (c : List UInt8) (x : Buf) (u : UInt64) (hX : x.length < 2 ^ 31) 
   have hB0 : Bnd x u s0 := {
     x := rfl
     rl := rfl
-    r4 := by simp [s0, bget, bpush, bnew]
-    r5 := by simp [s0, bget, bpush, bnew]
+    r4 := by simp [s0, bget, g83, bpush, bnew]
+    r5 := by simp [s0, bget, g83, bpush, bnew]
     r6 := rfl
     r8 := rfl
     r9 := rfl
     kl := by simp [s0, bnew]
     fl := by simp [s0, bnew]
-    ol := by simp [s0, g34, bpush, bnew]
+    ol := hu
     tl := by simp [s0, bnew] }
   have hrun := prog_run x u hX x.length s0 1 (by omega) hB0 rfl hx1 (by simp [s0, bnew]) 16777216
     (by rw [hN]; simpa using he) (by rw [hN]; exact hz)
@@ -436,18 +447,18 @@ theorem gen_ok (c : List UInt8) (x : Buf) (u : UInt64) (hX : x.length < 2 ^ 31) 
   refine ⟨hs, s'.t, s'.o, hD, hsn, by rw [← b1, a2], by rw [← b2, a3], by rw [← a4, ← hE], hB'.ol, ?_⟩
   have e1 : o1 = startW (bset s'.o 0 (g13 0 0 (bsize s'.o))) (bget s'.t (bsize s'.t - 1)) := by
     rw [← a4]; have := congrArg Prod.snd hE; simpa using this
-  have hl : o1.length = s'.o.length + 32 := by
-    rw [e1]; simp [startW, stT, stH, bpush, BufL.length_bset]
+  have hl : o1.length = s'.o.length + 43 := by
+    rw [e1]; simp [startW, stT, stH, g83, bpush, BufL.length_bset]
   have := hB'.ol
-  rw [bsize_u, UInt64.lt_iff_toNat_lt, u_toNat _ (by omega)] at hz2
+  rw [bsize_u, UInt64.lt_iff_toNat_lt, U64.toU_toNat _ (by omega)] at hz2
   simp at hz2; omega
 
 /-- the same for g41 (κ = g_999) -/
 theorem gen41_ok (c : List UInt8) (x : Buf) (hX : x.length < 2 ^ 31) (h : g41 c x ≠ []) :
-    bget x 0 = 2 ∧ (g53 x).2 ≠ 0 ∧ ∃ hs T o, DefsC x g_999 bnew 1 (g34 bnew) hs T x.length o ∧ hs ≠ [] ∧
+    bget x 0 = 2 ∧ (g53 x).2 ≠ 0 ∧ ∃ hs T o, DefsC x g_999 bnew 1 (g34 bnew g_999) hs T x.length o ∧ hs ≠ [] ∧
       tg x (hs.getLastD 0 + 2) = 0 ∧ tg x (hs.getLastD 0 + 5) = 1 ∧
       g41 c x = g40 16777216 c (startW (bset o 0 (g13 0 0 (bsize o))) (bget T (bsize T - 1))) 0 [] ∧
-      o.length < 2 ^ 24 ∧ o.length + 32 < 2 ^ 18 :=
-  gen_ok c x g_999 hX h
+      o.length < 2 ^ 24 ∧ o.length + 43 < 2 ^ 18 :=
+  gen_ok c x g_999 hX (by decide +kernel) h
 
 end GenRef

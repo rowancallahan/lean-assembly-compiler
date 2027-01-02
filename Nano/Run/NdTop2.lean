@@ -11,18 +11,11 @@ open CallProbe C GenRef ParSpec
 def dD (ds : List DefA) (k : Nat) : List (UInt64 × UInt64) :=
   (ds.take k).map fun d => (d.npw.toUInt64, d.nres.toUInt64)
 
-theorem dD_len (ds : List DefA) (k : Nat) (hk : k ≤ ds.length) : (dD ds k).length = k := by
-  simp [dD]; omega
-
-theorem dD_get (ds : List DefA) (k n : Nat) (hn : n < k) (hk : k ≤ ds.length) :
-    (dD ds k).getD n (0, 0) = ((dA ds n).npw.toUInt64, (dA ds n).nres.toUInt64) := by
-  simp [dD, dA, List.getD_eq_getElem?_getD, List.getElem?_take, hn]
-  rw [List.getElem?_eq_getElem (by omega)]; simp
 
 theorem dD_succ (ds : List DefA) (k : Nat) (hk : k < ds.length) :
     dD ds (k + 1) = dD ds k ++ [((dA ds k).npw.toUInt64, (dA ds k).nres.toUInt64)] := by
   simp only [dD, dA]
-  rw [List.take_succ, List.map_append]
+  rw [List.take_add_one, List.map_append]
   rw [List.getElem?_eq_getElem hk]; simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk]
 
 theorem Sk.cast' {X : Buf} {i a b : Nat} (h : Sk X i a) (e : a = b) : Sk X i b := e ▸ h
@@ -101,10 +94,10 @@ theorem wchain {X : Buf} {ds : List DefA} :
       k + r.length = ds.length →
       SerAt X i (r.flatMap DefA.ser) → X.length = i + (r.flatMap DefA.ser).length → (∀ d ∈ r, DB d) →
       ∀ j, j < hs.length → ∃ i0, SerAt X i0 (dA ds (k + j)).ser ∧
-        W X (dD ds (k + j + 1)) (dA ds (k + j)).npw.toUInt64 (dA ds (k + j)).nres.toUInt64 true (i0 + 6)
-          (dA ds (k + j)).nres.toUInt64 (i0 + 6 + (dA ds (k + j)).body.ser.length)
+        ∃ m, ¬ 250 < m ∧ W X (dD ds (k + j + 1)) (dA ds (k + j)).npw.toUInt64 (dA ds (k + j)).nres.toUInt64 true (i0 + 6)
+          (dA ds (k + j)).nres.toUInt64 m (i0 + 6 + (dA ds (k + j)).body.ser.length)
   | _, _, _, _, _, .nil, _, _, _, _, _, _, _, _, j, hj => absurd hj (by simp)
-  | D, i, _, _, _, .cons (i1 := i1) t20 hW t21 hr, k, r, hdr, hD, hkl, sa, hX, hdb, j, hj => by
+  | D, i, _, _, _, .cons (i1 := i1) (m := m) t20 hW hm t21 hr, k, r, hdr, hD, hkl, sa, hX, hdb, j, hj => by
     rcases r with _ | ⟨d, r⟩
     · exfalso; simp at hX
       have : tg X i = 0 := by simp [tg, List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega : X.length ≤ i)]
@@ -128,7 +121,7 @@ theorem wchain {X : Buf} {ds : List DefA} :
     have e1 : i1 = i + 6 + d.body.ser.length := sk_det (w_sk hW) (ser_sk d.body (i + 6) dnb sbody)
     have hD1 : D ++ [(d.npw.toUInt64, d.nres.toUInt64)] = dD ds (k + 1) := by rw [hD, dD_succ ds k hkd, hd]
     rcases j with _ | j
-    · refine ⟨i, by rw [Nat.add_zero, hd]; exact saD', ?_⟩
+    · refine ⟨i, by rw [Nat.add_zero, hd]; exact saD', m, hm, ?_⟩
       simp only [Nat.add_zero]; rw [hd, ← hD1, ← e1]; exact hW
     · have := wchain hr (k + 1) r (drop_succ_of hdr) (by rw [t2, t5]; exact hD1) (by simp at hkl; omega)
         (by rw [e1]; simp only [DefA.ser, List.length_append, List.length_cons, List.length_nil] at saR
@@ -140,15 +133,8 @@ theorem wchain {X : Buf} {ds : List DefA} :
 theorem dD_get' (ds : List DefA) (k n : Nat) (hn : n < (dD ds k).length) :
     (dD ds k).getD n (0, 0) = ((dA ds n).npw.toUInt64, (dA ds n).nres.toUInt64) := by
   simp only [dD, List.length_map, List.length_take] at hn
-  simp [dD, dA, List.getD_eq_getElem?_getD, List.getElem?_take, show n < k by omega]
+  simp [dD, dA, List.getD_eq_getElem?_getD, show n < k by omega]
   rw [List.getElem?_eq_getElem (by omega)]; simp
-
-theorem h251_dA {ds : List DefA} (h : ∀ d ∈ ds, d.npw < 251 ∧ d.nres < 251) (k : Nat) :
-    (dA ds k).npw < 251 ∧ (dA ds k).nres < 251 := by
-  unfold dA
-  rcases Nat.lt_or_ge k ds.length with hk | hk
-  · rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk]; exact h _ (List.getElem_mem hk)
-  · rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none hk]; simp
 
 theorem mem_ser_le : ∀ {ds : List DefA} {d : DefA}, d ∈ ds → d.ser.length ≤ (ds.flatMap DefA.ser).length
   | [], _, h => by simp at h
@@ -179,36 +165,36 @@ Widths come from Gen's width pass; the remaining hypotheses are the parser's. -/
 theorem gen_top (c : List UInt8) (ds : List DefA) (hXl : (serialize ds).length < 2 ^ 31)
     (h : g41 c (serialize ds) ≠ []) (hdb : ∀ d ∈ ds, DB d)
     (hb : Nat) (c29 : UInt64) (inp : Nat → UInt64) :
-    ∃ hs T o, DefsC (serialize ds) g_999 bnew 1 (g34 bnew) hs T (serialize ds).length o ∧ hs ≠ [] ∧
+    ∃ hs T o, DefsC (serialize ds) g_999 bnew 1 (g34 bnew g_999) hs T (serialize ds).length o ∧ hs ≠ [] ∧
       g41 c (serialize ds) = g40 16777216 c (startW (bset o 0 (g13 0 0 (bsize o))) (bget T (bsize T - 1))) 0 [] ∧
-      tg (serialize ds) (hs.getLastD 0 + 2) = 0 ∧ tg (serialize ds) (hs.getLastD 0 + 5) = 1 ∧ o.length < 2 ^ 24 ∧ o.length + 32 < 2 ^ 18 ∧
+      tg (serialize ds) (hs.getLastD 0 + 2) = 0 ∧ tg (serialize ds) (hs.getLastD 0 + 5) = 1 ∧ o.length < 2 ^ 24 ∧ o.length + 43 < 2 ^ 18 ∧
       (o.length < 2 ^ 24 →
-        o = g34 bnew ++ (defsJ (pcOf 2097152 hb c29 inp T) ds 0 hs.length).map encG ∧
+        o = g34 bnew g_999 ++ (defsJ (pcOf 268435456 hb c29 inp T) ds 0 hs.length).map encG ∧
         (∀ j, j < hs.length → tg (serialize ds) (hs.getD j 0 + 2) = (dA ds j).npw.toUInt64 ∧
           tg (serialize ds) (hs.getD j 0 + 5) = (dA ds j).nres.toUInt64 ∧ OpV (dA ds j).body) ∧
         (∀ j, j < hs.length → (dA ds j).npw < 251 ∧ (dA ds j).nslots < 251 ∧ (dA ds j).nres < 251 ∧
           (dA ds j).npw ≤ (dA ds j).nslots) ∧
-        (∀ j, j < hs.length → (pcOf 2097152 hb c29 inp T).T j =
-          (g34 bnew).length + (defsJ (pcOf 2097152 hb c29 inp T) ds 0 j).length) ∧
-        (∀ k, k < hs.length → ScV (scAt (pcOf 2097152 hb c29 inp T) ds k) (dA ds k).body →
-          OkV (scAt (pcOf 2097152 hb c29 inp T) ds k) (dA ds k).body ∧
-          wd (scAt (pcOf 2097152 hb c29 inp T) ds k) (dA ds k).body = (dA ds k).nres)) := by
+        (∀ j, j < hs.length → (pcOf 268435456 hb c29 inp T).T j =
+          (g34 bnew g_999).length + (defsJ (pcOf 268435456 hb c29 inp T) ds 0 j).length) ∧
+        (∀ k, k < hs.length → ScV (scAt (pcOf 268435456 hb c29 inp T) ds k) (dA ds k).body →
+          OkV (scAt (pcOf 268435456 hb c29 inp T) ds k) (dA ds k).body ∧
+          wd (scAt (pcOf 268435456 hb c29 inp T) ds k) (dA ds k).body = (dA ds k).nres ∧ Dp (scAt (pcOf 268435456 hb c29 inp T) ds k) (dA ds k).body ≤ 250)) := by
   obtain ⟨_, hs, T, o, D, hD, hW, hne, l2, l5, hg, hol0, hc18⟩ := gen41_full c (serialize ds) hXl h
   refine ⟨hs, T, o, hD, hne, hg, l2, l5, hol0, hc18, fun hol => ?_⟩
-  have cw := chainW (P := pcOf 2097152 hb c29 inp T) (ds := ds) (u := g_999) rfl (Tf := T) (fun j => rfl) hD rfl ds
+  have cw := chainW (P := pcOf 268435456 hb c29 inp T) (ds := ds) (u := g_999) (Tf := T) (fun j => rfl) hD rfl ds
     (by simp [bnew]) (SerAt_serialize ds) (by simp [serialize]; omega) hdb (by simp [bnew]) (by simp [bnew]) hol
   simp only [bnew, List.length_nil, Nat.zero_add] at cw
-  have perK : ∀ k, k < hs.length → ScV (scAt (pcOf 2097152 hb c29 inp T) ds k) (dA ds k).body →
-      OkV (scAt (pcOf 2097152 hb c29 inp T) ds k) (dA ds k).body ∧
-      wd (scAt (pcOf 2097152 hb c29 inp T) ds k) (dA ds k).body = (dA ds k).nres := by
+  have perK : ∀ k, k < hs.length → ScV (scAt (pcOf 268435456 hb c29 inp T) ds k) (dA ds k).body →
+      OkV (scAt (pcOf 268435456 hb c29 inp T) ds k) (dA ds k).body ∧
+      wd (scAt (pcOf 268435456 hb c29 inp T) ds k) (dA ds k).body = (dA ds k).nres ∧ Dp (scAt (pcOf 268435456 hb c29 inp T) ds k) (dA ds k).body ≤ 250 := by
     intro k hk hsc
     have wc := wchain (ds := ds) hW 0 ds (by simp) (by simp [dD]) (by simp) (SerAt_serialize ds)
       (by simp [serialize]; omega) hdb k hk
     simp only [Nat.zero_add] at wc
-    obtain ⟨i0, sa0, hWk⟩ := wc
+    obtain ⟨i0, sa0, m, hm, hWk⟩ := wc
     obtain ⟨_, dnp, dns, _, dnr, dnb⟩ := DB_dA hdb k
     obtain ⟨p251, -, q251, -⟩ := by simpa using cw.2.2.2 k hk
-    have hK : WK (scAt (pcOf 2097152 hb c29 inp T) ds k) (dD ds (k + 1)) (dA ds k).npw.toUInt64
+    have hK : WK (scAt (pcOf 268435456 hb c29 inp T) ds k) (dD ds (k + 1)) (dA ds k).npw.toUInt64
         (dA ds k).nres.toUInt64 := {
       ep := by show (dA ds k).npw = _; rw [toU_lt _ dnp]
       eq := by show (dA ds k).nres = _; rw [toU_lt _ dnr]
@@ -223,11 +209,13 @@ theorem gen_top (c : List UInt8) (ds : List DefA) (hXl : (serialize ds).length <
     have sb : SerAt (serialize ds) (i0 + 6) (dA ds k).body.ser := by
       obtain ⟨sa1, _⟩ := sa0.app; obtain ⟨_, sb⟩ := sa1.app; simpa using sb
     have bl := body_ser_lt ds hXl k
-    obtain ⟨_, wdv, ew⟩ := wV hK (dA ds k).body true (i0 + 6) _ _ dnb hsc sb hWk bl
+    obtain ⟨_, wdv, ew⟩ := wV hK (dA ds k).body true (i0 + 6) _ _ dnb hsc sb ⟨_, hWk⟩ bl
     have lw := wd_lt hK (dA ds k).body dnb bl
-    have ewd : wd (scAt (pcOf 2097152 hb c29 inp T) ds k) (dA ds k).body = (dA ds k).nres :=
+    have ewd : wd (scAt (pcOf 268435456 hb c29 inp T) ds k) (dA ds k).body = (dA ds k).nres :=
       ofNat_inj' (by simpa [Nat.toUInt64] using ew) (by omega) (by omega)
-    exact ⟨okV_of _ _ wdv hsc, ewd⟩
+    have dp := (dV hK (dA ds k).body true (i0 + 6) _ _ _ dnb sb hWk bl).2.2.2.1
+    rw [UInt64.lt_iff_toNat_lt] at hm
+    exact ⟨okV_of _ _ wdv hsc, ewd, by have : (250 : UInt64).toNat = 250 := rfl; omega⟩
   refine ⟨cw.1, by simpa using cw.2.2.1, by simpa using cw.2.2.2, cw.2.1, perK⟩
 
 end Templates

@@ -22,15 +22,12 @@ structure RepAPI (ts : Buf) (toks : List Tok) (Rep : Buf → List Frame → St �
   step : ∀ {h f fs st}, Rep h (f :: fs) st → bget (step h) 0 = 1 →
     ∃ k st', stepF f st = some (k, st') ∧ Rep (step h) (k ++ fs) st'
   /-- the accepting step (status 2): `stepF` accepts with nothing left, and the final heap is
-  185408 layout cells, the tokens, the sentinel 0, then the output words; its main-def cells are `mainOK` -/
+  ly%tok layout cells, the tokens, the sentinel 0, then the output words; its main-def cells are `mainOK` -/
   accept : ∀ {h f fs st}, Rep h (f :: fs) st → bget (ParInv.step h) 0 = 2 →
     ∃ st', stepF f st = some ([], st') ∧ fs = [] ∧ st'.acc = true ∧
-      (ParInv.step h).length = 185409 + ts.length + st'.out.length ∧
-      ((ParInv.step h).length < 2 ^ 64 → (ParInv.step h).drop (185409 + ts.length) = st'.out) ∧
+      (ParInv.step h).length = ly%(tok + 1) + ts.length + st'.out.length ∧
+      ((ParInv.step h).length < 2 ^ 64 → (ParInv.step h).drop (ly%(tok + 1) + ts.length) = st'.out) ∧
       (0 < bget (ParInv.step h) 12 → MainCells (ParInv.step h) → mainOK st' = true)
-
-theorem status_bset0 (h : Buf) : bget (bset h 0 0) 0 = 0 := by
-  rw [bget_bset]; by_cases hl : 0 < h.length <;> simp [hl, bget, List.getD]
 
 theorem ite0 (c : Prop) [Decidable c] (A B : Buf) (ha : bget A 0 = 0) (hb : bget B 0 = 0) :
     bget (if c then A else B) 0 = 0 := by
@@ -43,17 +40,17 @@ final heap carries the output and main facts -/
 theorem run_sim {ts : Buf} {toks : List Tok} {Rep : Buf → List Frame → St → Prop} (api : RepAPI ts toks Rep) :
     ∀ (N : Nat) (h : Buf) (fs : List Frame) (st : St), Rep h fs st → bget (v97 N h) 0 = 2 →
       ∃ m st', m ≤ N ∧ StarN m (fs, st) ([], st') ∧ st'.acc = true ∧
-        (v97 N h).length = 185409 + ts.length + st'.out.length ∧
-        ((v97 N h).length < 2 ^ 64 → (v97 N h).drop (185409 + ts.length) = st'.out) ∧
+        (v97 N h).length = ly%(tok + 1) + ts.length + st'.out.length ∧
+        ((v97 N h).length < 2 ^ 64 → (v97 N h).drop (ly%(tok + 1) + ts.length) = st'.out) ∧
         (0 < bget (v97 N h) 12 → MainCells (v97 N h) → mainOK st' = true)
   | 0, h, fs, st, _, h2 => by
-    rw [show v97 0 h = bset h 0 0 from rfl, status_bset0] at h2; exact absurd h2 (by decide)
+    rw [show v97 0 h = bset h 0 0 from rfl, bget_bset_zero] at h2; exact absurd h2 (by decide)
   | N + 1, h, fs, st, hr, h2 => by
     have h1 := api.running hr
     by_cases hg : bget h 5 = 0
     · exfalso
       have : v97 (N + 1) h = bset h 0 0 := by simp [v97, h1, hg]
-      rw [this, status_bset0] at h2; exact absurd h2 (by decide)
+      rw [this, bget_bset_zero] at h2; exact absurd h2 (by decide)
     · rw [v97_running N h h1 hg] at h2 ⊢
       match fs, hr with
       | [], hr => exact absurd ((api.ntasks hr).mpr rfl) hg
@@ -64,7 +61,7 @@ theorem run_sim {ts : Buf} {toks : List Tok} {Rep : Buf → List Frame → St �
           exact ⟨m + 1, st', by omega, .step (stepS_some.mpr ⟨k, st1, hk, rfl⟩) hs, ha, hl, ho, hmn⟩
         · cases N with
           | zero =>
-            rw [show v97 0 (step h) = bset (step h) 0 0 from rfl, status_bset0] at h2; exact absurd h2 (by decide)
+            rw [show v97 0 (step h) = bset (step h) 0 0 from rfl, bget_bset_zero] at h2; exact absurd h2 (by decide)
           | succ N =>
             have hst : v97 (N + 1) (step h) = step h := v97_stopped N (step h) s1
             rw [hst] at h2 ⊢
@@ -88,7 +85,7 @@ theorem parserSound_of {ts : Buf} {toks : List Tok} {Rep : Buf → List Frame �
   have hob : st'.out.length ≤ 1 + 6 * m := by
     have := hs.out_le
     simpa [ParRun.init] using this
-  have hj : (d11 + bsize ts + 1).toNat = 185409 + ts.length := by
+  have hj : (d11 + bsize ts + 1).toNat = ly%(tok + 1) + ts.length := by
     have e1 : (bsize ts).toNat = ts.length := by simp [bsize, Nat.toUInt64]; omega
     rw [UInt64.toNat_add, UInt64.toNat_add, d11v, e1]; simp; omega
   have hHl : H.length < 2 ^ 64 := by rw [hlen]; omega

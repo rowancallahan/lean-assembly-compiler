@@ -1,314 +1,214 @@
-# Byte arrays: loops + memory
+# Arrays, as Lean writes them: the plan
 
-Status (all kernel-checked, no `sorry`, axioms = those of `compile_ok`: `propext`, `Classical.choice`,
-`Quot.sound`, the 7 model constants and the 67 `riscv_*` softfloat externs):
-`compileA_ok`, `compileAF_ok` (`Riscv/Direct/Arr.lean`), `sumCode_ok`, `takeCode_ok`, `incCode_ok`, `mapCode_ok`
-(`Riscv/Examples/ArrExamples.lean`), `sortProg_mergeSort` (`Riscv/Direct/SortIns.lean`, pure Lean, axioms `propext`,
-`Classical.choice`, `Quot.sound` only), `sortCode_ok`, `sortCode_implements` (`Riscv/Direct/SortMachine.lean`).
-Bottom-up merge sort: done in the extended language with spill slots, see
-"Spill slots and merge sort" at the end (the analysis just before it is the earlier, superseded, status).
+The owner decided on 2026-12-31: arrays before trees. **Built so far: trial rules for steps 1, 1b, 2 and most of 3 (sections 7 to 10); no compiler code, no proof of the rules.** **P** proved in `Testing/nano/arrays/facts.lean`, **M** measured, **E** estimate.
 
-## Files
+**In short:** nano's `Buf` already is an array: in place, one owner, any length, reads outside give 0. So no new machine code is needed for the first version, and no change in `Spec/`. New are the types, the notation, `UInt32`, and a copy where a program keeps the old array.
 
-| file | what | check time |
-|---|---|---|
-| `ArrCode.lean` | `AExp`, `gen8`, `AState`, `AStmt`, `AExec` (no Sail) | 0.5 s |
-| `gen_arr.py` → `ArrWords.lean` | step lemmas for the 34 new words | 56 s |
-| `ArrExp.lean` | `Ran7`, `gen8_ok` (= `gen_ok` for 8 variables, temporaries `t0..t6`) | 1.3 s |
-| `Arr.lean` | `compileA`, `AStmt.wf`, `Rel`, `AF`, `execA_ok`, `compileA_ok`, `compileAF_ok`, `AExec.loop_inv` | 2.4 s |
-| `ArrExamples.lean` | `sumProg`, `mapProg g`; `*_exec` (source) and `*Code_ok` (machine) | 1.4 s |
-| `SortIns.lean` | `sortProg` (insertion sort), `AExec.env_keep`, `sortProg_mergeSort` (source) | 1.9 s |
-| `SortMachine.lean` | `sortCode_ok`, `ImplementsMapped`, `sortCode_implements` | 1.3 s |
+## 1. What the user writes, and what nano has
+`L a` is the list that stands for the array `a`. Each line is proved for all arguments, inside and outside the bounds.
 
-Times are `lake env lean` per file, including imports.
-
-## The language (`Spec/ArrCode.lean`)
-
-- `AExp`: `var (i : Fin 8) | const c | bin op a b | ite c a b`, the operators of `Exp` (`Spec/Code.lean`);
-  `ite` evaluates both arms (branch-free select), so expressions never touch memory.
-- `AState = { env : Fin 8 → BitVec 64, heap : List (List (BitVec 8)) }`: variables and block contents.
-- `AStmt`:
-  - `assign v e`;
-  - `load v b i`: `v := (heap[b][i]).setWidth 64` (zero-extended byte);
-  - `store b i e`: `heap[b][i] := (e).setWidth 8` (low byte);
-  - `seq p q`; `loop c body` (`while c ≠ 0`).
-- `AExec p σ σ'` (big step). `load`/`store` carry `b < heap.length` and `i.toNat < heap[b].length`: an
-  out-of-bounds access has no derivation, so a terminating run is memory safe. Loops via `AExec.loop_inv`
-  (invariant + `Nat` measure). `AExec.env_keep`: variables a program never assigns are unchanged.
-
-## Compiler and register conventions (`Riscv/Direct/Arr.lean`)
-
-- Variable `v_i` is `a_i` (`x10 + i`), `i < 8`. Expression temporaries: `t0..t6` (`T 0..6`).
-- `bv : List (Fin 8)`: block `b`'s base address is held in variable `bv[b]`. `AStmt.wf bv` forbids assigning a
-  base variable (so the bases stay put).
-- `assign v e` ↦ `gen8 e 0 ++ [add a_v, x0, t0]`.
-- `load v b i` ↦ `gen8 (v_(bv[b]) + i) 0 ++ [lbu t0, 0(t0), add a_v, x0, t0]`.
-- `store b i e` ↦ `gen8 (v_(bv[b]) + i) 0 ++ gen8 e 1 ++ [sb t1, 0(t0)]`.
-- `loop c body` ↦ `gen8 c 0 ++ [beq t0, x0, +exit] ++ body ++ [jal x0, -back]` (as `compileS`).
-- `compileAF bv p = compileA bv p ++ [ret]`.
-- New per-word lemmas (`ArrWords.lean`): `add t_k, x0, a4..a7` (28), `add a4..a7, x0, t0` (4),
-  `lbu t0, 0(t0)`, `sb t1, 0(t0)`; the rest is reused (`Words.lean`: operators, constants, `a0..a3` reads;
-  `Loop.lean`: `add a0..a3, x0, t0`; `BranchWords.lean`: `beq t0, x0`, `jal x0`).
-
-### Limits (`AStmt.wf bv`)
-
-- `assign`: `e.depth < 7`; `load`: `i.depth < 6`; `store`: `i.depth < 6`, `e.depth < 6` (no spilling).
-- `loop c body`: `c.depth < 7` and `(gen8 c 0).length + (compileA bv body).length + 2 < 1024` (the `beq`
-  reaches ±4 KiB); a `bne`-over-`jal` pair would lift this.
-- 8 variables in total, base variables and lengths included. No 8-byte accesses, no stack, no calls, no
-  conditional statement (use `ite` + an unconditional store, as the sort does).
-- Data blocks are contiguous regions in RAM (`[0x80000000, 2^32)`), so indices and lengths are `< 2^32`.
-
-## Theorem statements
-
-```lean
-def RegOK (R : List Region) : Prop := (∀ r ∈ R, r.inRAM) ∧ R.Pairwise disjoint
-
-structure Rel (bv : List (Fin 8)) (R : List Region) (σ : AState) (s : St) : Prop where
-  env : ∀ i, getX s (A8 i) = σ.env i
-  hlen : σ.heap.length = R.length
-  bvlen : bv.length = R.length
-  base : ∀ b (hb : b < R.length), σ.env (bv.getD b 0) = BitVec.ofNat 64 R[b].base
-  blen : ∀ b (hb : b < R.length), (σ.heap[b]?.getD []).length = R[b].len
-  bytes : ∀ b (hb : b < R.length), bytesAt s R[b].base R[b].len = (σ.heap[b]?.getD []).map some
-
-theorem compileAF_ok (bv : List (Fin 8)) {p : AStmt} (hp : p.wf bv) {R : List Region} (hR : RegOK R)
-    {σ σ' : AState} (hex : AExec p σ σ') {s : St} (h : Cfg s) {pc : BitVec 64} (hpc : s.regs.get? .PC = some pc)
-    (hc : codeAt s pc (compileAF bv p)) (hok : codeOK pc (compileAF bv p).length)
-    (hcd : ∀ r ∈ R, disjoint ⟨pc.toNat, 4 * (compileAF bv p).length⟩ r) (hrel : Rel bv R σ s)
-    (hra : (getX s 1).toNat % 2 = 0) :
-    runsTo s fun s' => s'.regs.get? .PC = some (getX s 1) ∧
-      Rel bv R σ' s' ∧ unchangedOutside s s' R ∧ Cfg s' ∧ calleeSavedKept s s'
-```
-
-`compileA_ok` is the same without `ret`, ending at `pc + 4 * (compileA bv p).length`. The induction
-(`execA_ok`) carries `AF R s s'` (Cfg kept, memory outside `R` unchanged, registers other than `t0..t6`,
-`a0..a7` kept) and re-establishes `codeAt` after stores from code/data disjointness (`codeAt_out`). The memory
-model is the interval instance of `Riscv/Direct/MemModel.lean` (`Next.store_region`, `bytesAt`).
-
-Examples (`xs : List (BitVec 8)`; input region `⟨inb, |xs|⟩` with base in `a0`, length in `a1`):
-
-- `sumCode_ok`: `a2 = sumBytes xs` (`xs.foldl (fun acc x => acc + x.setWidth 64) 0`), every memory byte unchanged.
-- `mapCode_ok g f`: for an expression `g` computing `f` on the byte in `a6`, with `n` in `a2` and an output
-  region `⟨outb, |out|⟩` at `a3` of at least `min n |xs|` bytes: output `= (xs.take n).map f ++ out.drop (min n |xs|)`,
-  input unchanged, `unchangedOutside s s' [output]`.
-- `takeCode_ok` (`f = id`) and `incCode_ok` (`f = (· + 1)`): output region of exactly `min n |xs|` bytes holds
-  `xs.take n` resp. `(xs.take n).map (· + 1)`.
-- `sortCode_ok`: output region `⟨outb, |xs|⟩` (any initial contents) holds `xs.mergeSort leB`
-  (`leB a b = decide (a ≤ b)`), input unchanged, `unchangedOutside s s' [output]`.
-- `sortCode_implements : ImplementsMapped sortCode (fun x => x.mergeSort leU)` on `List UInt8`.
-  `ImplementsMapped` is `Implements` (`Spec/Riscv.lean`) with one extra hypothesis, the hosting assumption
-  for the output block: `∀ i < (f x).length, (s.mem[output.base + i]?).isSome`. (The Sail `lbu` lemma needs
-  the byte to be present in the memory map; the relation `Rel` therefore asks every block byte to be present
-  at the start, including the output block, which the program overwrites before reading.) Everything else is
-  literally `Implements`: code anywhere (from `codeBytes`), `a0..a3`/`sp`/`ra` as specified, regions in RAM and
-  pairwise disjoint with the code, conclusion `PC = ra`, output bytes, `unchangedOutside` the four regions,
-  `calleeSavedKept`, `Cfg`. The code uses neither the scratch region nor the stack.
-
-Source-level sort proof (`SortIns.lean`): `inner_exec` (inner loop inserts `key` into the sorted prefix, with
-the "hole" invariant `pre.take j ++ y :: (pre.drop j ++ rest)`), `ins_exec` (outer invariant: prefix of length
-`i` sorted, whole array a permutation), `sortProg_exec` (sorted permutation), `sortProg_mergeSort` (equality
-with `List.mergeSort` via `List.Perm.eq_of_pairwise` from core).
-
-## Tests
-
-`Testing/asm/emit_arr.lean` writes the words to `Testing/asm/arr-words/`; `Testing/asm/arr_test.py {sum,take,inc,sort} N` runs N random
-inputs (lengths 0..64, `n` up to `2^64 - 1`) per function on QEMU and on the Sail C emulator: whole 128-byte
-output slot (result, then intact `0x55` guard bytes), input slot unchanged, `a2` for `sum`; every Sail data write
-must be inside the expected output bytes. Run: sum/take/inc 200 each, sort 300: all pass.
-
-## What an ARM port needs
-
-Generic (no RISC-V): `ArrCode.lean` (language, semantics), the `*_exec` source lemmas in `ArrExamples.lean`
-and all of `SortIns.lean` except that they live in files importing the RISC-V compiler (move them to a
-source-only file when the ARM side starts), `MemModel.lean`, `LoopRule.lean`.
-RISC-V specific: `gen8`/`compileA` (word encodings), `ArrWords.lean`, `ArrExp.lean` (`gen8_ok` over RISC-V
-step lemmas), `Arr.lean` (`execA_ok` uses `Next`, `codeAt`, `step_beq_5_0`, `step_jal_0`), `SortMachine.lean`.
-The ARM side needs step lemmas for: the `Exp` operator words (`CompilerArm.lean` has an untested backend),
-`mov x_k, x_var` for 8 variable registers, `ldrb w_t, [x_t]`, `strb w_t1, [x_t0]`, `cbz x_t0, +off`, `b -off`
-(symbolic offsets), `ret`; a `Cfg`/`Next`/`runsTo` analogue for the ARM model; then `execA_ok` can be copied
-with the register map changed. ARM has 31 general registers, so the 8-variable / 7-temporary limits can be
-raised there.
-
-## Merge sort: why it did not fit the 8-variable language (superseded, see below)
-
-Bottom-up merge sort over `input`, `scratch`, `output` needs three base variables plus the length, which leaves
-4 of the 8 variables (`a4..a7`). A branch-free merge step needs at least the width `w`, the output index `k`,
-the left pointer `p` (the right one is `k + mid - p`) and the two loaded bytes `x`, `y` (loads are statements),
-i.e. 5 variables, and its selection condition `p < mid ∧ (q ≥ end ∨ x ≤ y)` with `mid = min (i + w) n`,
-`i = k &&& -(2w)` exceeds expression depth 6. Needed first: more variables (e.g. spill slots in the stack
-block with `ld/sd` lemmas on base `sp`, or a larger register set with fewer temporaries) or expression
-spilling, then the source-level merge proof (per pass: runs of width `2w` sorted, permutation).
-
-## Spill slots and merge sort (`Arr2*.lean`, `SortMerge*.lean`)
-
-Status: all kernel-checked, no `sorry`; `#print axioms` of `compileBF_ok` and `msortCode_implements` is exactly
-that of `compile_ok` (77 entries: `propext`, `Classical.choice`, `Quot.sound`, the 7 model constants, the 67
-`riscv_*` externs); `msortProg_mergeSort` uses only `propext`, `Classical.choice`, `Quot.sound`;
-`AExec.toB` only `propext`, `Quot.sound`. The old files (`ArrCode` .. `SortMachine`) are unchanged.
-
-| file | what | check time |
-|---|---|---|
-| `Arr2Code.lean` | `BExp`, `BStmt`, `BExec`, `genB`, `compileB`, `prologue`, `compileBF`, `BStmt.wf`; embedding `AStmt.toB`, `AExec.toB` | ~1 s |
-| `Arr2Step.lean` | `mem_word2`: `mem_word` for loads/stores with an immediate offset | ~1 s |
-| `gen_arr2.py` → `Arr2Words.lean` | 134 step lemmas: `ld t_k, 8(j+1)(gp)` (k < 7, j < 16), `sd t0, 8(j+1)(gp)`, `sd gp, 0(t0)`, `ld gp, 0(gp)`, `ld t0, 0(t0)`, `sd t1, 0(t0)`, `add t0, x0, sp`, `add gp, x0, t0`; families `step_ldS`, `step_sdS`, `step_ldGp` | 776 s |
-| `Arr2Exp.lean` | `FrOK`, `EnvRel`, `slot_addr`, `genB_ok` | ~2 s |
-| `Arr2.lean` | `slotRegs`, `HeapRel`, `Rel2`, `setV_ok`, `execB_ok` | ~3 s |
-| `Arr2F.lean` | `zero_slots`, `prologue_ok`, `compileBF_ok` | ~5 s |
-| `Arr2Src.lean` | `BExec.loop_inv`, `env_keep`, `load'`/`store'`/`asg`, `ofNat` value lemmas (no machine) | ~1 s |
-| `SortMergeList.lean` | `MS.runs` (one pass), `MS.CS` (aligned chunks sorted), `runs_perm`, `runs_CS`, `CS_sorted` (generic in `le`, no machine) | 0.7 s |
-| `SortMergeSrc.lean` | `msortProg`, `inner_step`, `merge_inner_exec`, `run_exec`, `pass_exec`, `msortProg_mergeSort` | ~10 s |
-| `SortMergeMachine.lean` | `msortProg_wf`, `msortCode`, `msortCode_ok`, `ImplementsMapped2`, `msortCode_implements` | ~5 s |
-
-Times: `lake env lean` per file including imports, on a loaded machine.
-
-### Language (superset of `AStmt`)
-
-- `BExp`: as `AExp` with `var (i : Nat)`; `BEnv = Nat → BitVec 64`. Variables `0..7` live in `a0..a7`,
-  variables `8..8+N-1` in stack slots (`N ≤ NS = 16`, fixed per program by `compileBF N`).
-- `BStmt`: `assign v e | load v b i | store b i e | seq | loop` with `v : Nat`; `BExec` exactly as `AExec`.
-- Embedding: `AStmt.toB`, `AExec.toB : AExec p σ σ' → BExec p.toB (σ.toB ρ) (σ'.toB ρ)` (variables `≥ 8` taken
-  from any `ρ` and untouched). Old programs and their theorems stay as they are.
-
-### Compiler
-
-- Slot `j` is the 8 bytes at `gp + 8(j+1)`. A slot variable in an expression is one `ld t_k, 8(j+1)(gp)`
-  (expression depth unchanged: a slot read costs no extra temporary); `v := t0` for a slot is `sd t0, 8(j+1)(gp)`
-  (`setV`). Everything else is `compileA` (`genB` = `gen8` + the slot case).
-- `prologue N`: `t0 := sp; t0 := (t0 >> 3) << 3; t0 := t0 - 8(N+1); sd gp, 0(t0); gp := t0; t0 := 0;
-  sd t0, 8(j+1)(gp)` for `j < N`. So the frame is `[fp, fp + 8(N+1))` with `fp = frameBase N sp =
-  alignDown(sp, 8) - 8(N+1)` (cell 0: saved `gp`), and the slots start at `0`.
-- `compileBF N bv p = prologue N ++ compileB bv p ++ [ld gp, 0(gp); ret]`: `gp` is restored.
-- `gp` (`x3`) is used as frame pointer because every caller-saved register is a variable or a temporary;
-  it is saved and restored, so the function keeps it (stated in the theorems).
-
-### Limits (`BStmt.wf N bv`)
-
-- Variables `< 8 + N`, `N ≤ 16` (the generated `ld/sd` lemmas cover 16 slots; more slots = rerun
-  `gen_arr2.py` with a larger count, ~6 s per extra slot ✕ 8 lemmas).
-- Expression depth: unchanged (`assign`: `< 7`; `load`/`store` index and value `< 6`). Not lifted: a deep
-  expression must be split by the programmer into assignments to (slot) variables.
-- Loops: body within the `beq` range (`(genB c 0).length + (compileB bv body).length + 2 < 1024`); no
-  far-branch form was needed (the merge sort's largest loop body is 270 words).
-- Base variables are never assigned; blocks are byte lists; no 8-byte block accesses (S2 not done, see below).
-
-### Main theorems
-
-```lean
-structure FrOK (N fp : Nat) : Prop where
-  al : fp % 8 = 0
-  lo : 0x80000000 ≤ fp
-  hi : fp + 8 * (N + 1) ≤ 0x100000000
-  ns : N ≤ NS
-
-structure HeapRel (bv : List Nat) (R : List Region) (σ : BState) (s : St) : Prop where
-  hlen : σ.heap.length = R.length
-  bvlen : bv.length = R.length
-  base : ∀ b (hb : b < R.length), σ.env (bv.getD b 0) = BitVec.ofNat 64 R[b].base
-  blen : ∀ b (hb : b < R.length), (σ.heap[b]?.getD []).length = R[b].len
-  bytes : ∀ b (hb : b < R.length), bytesAt s R[b].base R[b].len = (σ.heap[b]?.getD []).map some
-
-theorem compileBF_ok (N : Nat) (bv : List Nat) (hbv : ∀ x ∈ bv, x < 8 + N) {p : BStmt} (hp : p.wf N bv)
-    {R : List Region} (hR : RegOK R) {σ σ' : BState} (hex : BExec p σ σ') {s : St} (h : Cfg s) {pc : BitVec 64}
-    (hpc : s.regs.get? .PC = some pc) (hc : codeAt s pc (compileBF N bv p)) (hok : codeOK pc (compileBF N bv p).length)
-    (hf : FrOK N (frameBase N (getX s 2))) (hfd : ∀ r ∈ R, disjoint ⟨frameBase N (getX s 2), 8 * (N + 1)⟩ r)
-    (hcd : ∀ r ∈ (⟨frameBase N (getX s 2), 8 * (N + 1)⟩ : Region) :: R,
-      disjoint ⟨pc.toNat, 4 * (compileBF N bv p).length⟩ r)
-    (hreg : ∀ i : Fin 8, getX s (A8 i) = σ.env i.val) (hslot : ∀ j < N, σ.env (8 + j) = 0)
-    (hheap : HeapRel bv R σ s) (hra : (getX s 1).toNat % 2 = 0) :
-    runsTo s fun s' => s'.regs.get? .PC = some (getX s 1) ∧ (∀ i : Fin 8, getX s' (A8 i) = σ'.env i.val) ∧
-      HeapRel bv R σ' s' ∧ unchangedOutside s s' ((⟨frameBase N (getX s 2), 8 * (N + 1)⟩ : Region) :: R) ∧
-      Cfg s' ∧ calleeSavedKept s s' ∧ getX s' 3 = getX s 3
-```
-
-The body induction `execB_ok` carries `Rel2 N fp bv R σ s` (`EnvRel`: `a_i = σ.env i`, `gp = fp`, slot `j`
-bytes `= le8 (σ.env (8+j))`; plus `HeapRel`) and `AF (R ++ slotRegs N fp)`: each slot is an 8-byte region of
-the layout, so a slot store is `Next.store_region8` and a byte store `Next.store_region` on the same list.
-
-### Merge sort
-
-Program `msortProg` (`SortMergeSrc.lean`): blocks input (0, base `v0`), scratch (1, base `v2`), output (2,
-base `v3`), `v1 = n`; registers `v4..v7 = k, p, q, t`, slots `v8..v14 = x, y, mid, e, i, w, ww` (`N = 7`).
-`pass(src, dst)` merges runs `[i, i+w)`, `[i+w, i+2w)` for `i = 0, 2w, ...` with a branch-free inner loop
-(`t := (p < mid) & ((q < e & y < x) ^ 1)`, `dst[k] := t ? x : y`, `p += t`, `q += t ^ 1`; loads use index
-`p < mid ? p : k` so they are always in bounds). Main: `w := 1; pass(in, out); ww := 2; while ww < n
-{ w := ww; pass(out, scr); w := 2ww; pass(scr, out); ww := 4ww }` (an odd number of passes, so the result is
-in the output block; no final copy). O(n log n): `1 + 2m` passes of O(n) each, `m` = number of `ww ∈ {2, 8, 32, …}`
-below `n`, i.e. `⌈log₂ n⌉` or `⌈log₂ n⌉ + 1` passes (11 for n = 1000).
-
-Source proof: one pass computes `MS.runs leB w S 0` (`pass_exec`, via `run_exec`, `merge_inner_exec`,
-`inner_step`: invariant `W ++ merge (L.drop (p-i)) (R.drop (q-mid)) = merge L R` with core's `List.merge`);
-`runs_perm` (permutation), `runs_CS` (if every aligned `w`-chunk is sorted, every aligned `2w`-chunk of the
-result is: core's `List.pairwise_merge`); at the end `ww ≥ n`, so the output is sorted (`CS_sorted`), and by
-uniqueness of sorted permutations (`sorted_perm_eq`) it is `xs.mergeSort leB`:
-
-```lean
-theorem msortProg_mergeSort (xs scr out : List (BitVec 8)) (σ : BState) (hh : σ.heap = [xs, scr, out])
-    (h1 : σ.env 1 = BitVec.ofNat 64 xs.length) (hn : xs.length < 2 ^ 32) (hscr : scr.length = xs.length)
-    (hout : out.length = xs.length) :
-    ∃ σ', BExec msortProg σ σ' ∧ ∃ scr', σ'.heap = [xs, scr', xs.mergeSort leB]
-```
-
-Machine (`SortMergeMachine.lean`): `msortCode = compileBF 7 [0, 2, 3] msortProg` (442 words).
-`msortCode_ok` (region form: output `= xs.mergeSort leB`, input unchanged, memory outside frame/scratch/output
-unchanged, callee-saved and `gp` kept) and
-
-```lean
-theorem msortCode_implements : ImplementsMapped2 msortCode (fun x => x.mergeSort leU) (stackLen := 71)
-```
-
-`ImplementsMapped2` is `Implements` (`Spec.lean`) with exactly two extra hypotheses, the hosting assumptions
-`∀ i < (f x).length, (s.mem[output.base + i]?).isSome` and `∀ i < x.length, (s.mem[scratch.base + i]?).isSome`
-(the Sail `lbu` lemma needs a present byte, and `HeapRel` asks every block byte to be present at the start,
-also for the scratch and output blocks, which the program writes before reading). The stack needs no hosting
-hypothesis (the prologue writes every frame cell before any read). `stackLen = 71`: 64 bytes of frame (saved
-`gp` + 7 slots) plus up to 7 bytes lost to aligning `sp` down to 8 (`Implements` does not promise an aligned
-`sp`). Everything else is literally `Implements`: code anywhere, `a0..a3`/`sp`/`ra` as specified, conclusion
-`PC = ra`, output bytes, `unchangedOutside [input, scratch, output, stack]`, `calleeSavedKept`, `Cfg`.
-
-### Tests (`Testing/asm/msort_test.py`, words from `Testing/asm/emit_arr2.lean` in `Testing/asm/arr-words/msort.words`)
-
-`check N`: per case its own input / scratch / output slots (each followed by 16 guard bytes) and its own
-256-byte stack with `sp` at a random misalignment (0..7), `gp` set to a magic value; QEMU and the Sail C
-emulator: output `= sorted(input)`, input and every guard byte unchanged, every stack byte outside the 64-byte
-frame unchanged, `gp` and `sp` restored, and every Sail data write inside the case's scratch / output / frame.
-Run: `check 300` was stopped by a 30-minute session limit after 240 cases (6 batches of 40), all passing;
-lengths 0..3 and 2^k ± 1 up to 2049, plus random lengths up to 2994. The Sail trace log is ~1 GB per batch (it also logs instruction fetches).
-`bench`: instructions retired between the call and the return (`minstret` under QEMU `-icount shift=0`).
-
-### Not done
-
-- S2 (8-byte `load64`/`store64` on blocks): not started. It needs two `BStmt` constructors, an alignment
-  side condition per word-accessed block, a lemma for an 8-byte store inside a larger region (only whole-region
-  `store_region8` exists) and `ld/sd t, 0(t0)` lemmas (already generated: `W2.ldT`, `W2.sdT`, `step_ldT`).
-- Expression spilling (depth limit unchanged).
-
-Bench (QEMU 8.2.2 with `-icount shift=0`, random bytes; instructions per call):
-
-| n | merge sort (proved) | insertion sort (proved) | `Testing/asm/sort.S` (hand-written) |
+| Lean | outside the bounds, in Lean | nano | |
 |---|---|---|---|
-| 1000 | 920 308 | 10 556 636 | 166 171 |
-| 100000 | 139 400 605 | not run (O(n²), ~10^11) | 28 146 287 |
+| `a[i.toNat]!` | the default, 0; also writes a message to stderr | `bget a i` | equal (P); nano writes no message. With `LEAN_ABORT_ON_PANIC` set, Lean's program ends there; nano gives the default, as Lean's logic does |
+| `a.getD i.toNat 0` | 0 | `bget a i` | equal (P) |
+| `a.getD i.toNat d` | `d` | `if i < bsize a then bget a i else d` | equal below 2^64 elements (P) |
+| `a[i.toNat]` with a proof | does not occur | `bget a i` | equal (P); see below |
+| `a.set! i.toNat v`, `setIfInBounds` | unchanged; `set!` also writes a message | `bset a i v` | equal (P) |
+| `a.push v`, `#[]`, `#[v, w]` | | `bpush`, `bnew` | equal (P) |
+| `a.size.toUInt64` | | `bsize a` | equal (P) |
+| `Array.replicate n v` | | a loop of `bpush` | equal (P) |
+| `ByteArray`: `get!`, `push`, `size`, `++`, `extract`, `l.toByteArray` | 0 for `get!` | `rd`, `put`, `len`, copies | equal (P) |
+| `ByteArray.set!` | unchanged | new for byte lists; the machine code is `bset`'s | equal (P) |
 
-## Word arrays and the middle-layer `BStmt` (`Compiler/BLang.lean`, `BStmt.lean`, `Riscv/Back/BStmt.lean`)
+* **The trap: an index in `Nat` does not wrap round.** `a[i.toNat + 1]!` is not `bget a (i + 1)`: for `i = 2^64 - 1` Lean gives 0 and the word sum gives element 0 (P: `trap`). So an index is one word with `.toNat` behind it, or a `Nat` variable that nano has already. Sums of `Nat` in an index are refused at first.
+* **Later: `Nat` in an index (before `for x in a`; lean-svg writes most of its indices so).** Two cases. (a) The index is a sum or product of `Nat`s: a result above 64 bits is outside every array, so it is **held at the largest word**, and the read gives Lean's default; no stop is needed (P: `satGet`; for `+` one comparison, `satAdd`).
+  (b) The `Nat` is used elsewhere too, or a `-`, `/`, `%` stands behind the sum: then the sum is right or **the program stops**, as the owner decided for `Nat`. That needs a stop of its own in nano; today there is none (MUST_FIX_NAT_64BIT.md). It never wraps in either case. So (a) can come first, with step 3 or right after.
+* **`a[i]` with a proof.** The read itself is safe. But nano must not accept a text that Lean refuses, so it must see that Lean finds the proof. First form: directly under `if h : i.toNat < a.size then`, with the same `a` and `i`. Not in the first version.
+* **`a[i]` with `i : UInt64`** is refused by Lean itself (M).
+* `Array Int` waits for `Int`; `Array Nat` waits for `Nat` as a value.
 
-`BStmt` now lives (model-free) in the middle layer, compiled against the extended interface `MachineF`
-(`Testing/notes/MACH.md`), and has WORD ARRAYS: a second heap `wheap` of blocks of 64-bit words,
-`load64 v b i` / `store64 b i e` (word `i` of word block `b`; the block is `8 · length` bytes at an 8-aligned
-base held in variable `wv[b]`; word `i` is the little-endian 8 bytes at `base + 8 i`; address computed as
-`base + (i << 3)`; out of bounds = no derivation). Middle theorem `MachineF.compBF_ok`; RISC-V words for
-`ld`/`sd`: `ld t0, 0(t0)`, `sd t1, 0(t0)`. The old `compileBF_ok` and `msortCode_implements` are re-derived
-through it with the same statements and the same words.
+## 2. Spelling or new?
+**Types are new, everything behind them is not.** `Array UInt64`, `Buf` (a `List UInt64`) and `ByteArray` are three types for Lean; `bget a 0` on an `Array` is an error there. So nano must keep them apart, although all are the same words in memory. That is what UInt8 did: a new kind in the parser, and in nano's Lean term the old one.
 
-Limits (`wfB N bv wv`): as before (7 temporaries, `N ≤ 16` slots, 8 register variables) plus: `load64`/`store64`
-index depth `< 6`; base variables (byte and word) are never assigned; word blocks 8-aligned (`Lay.wal`).
+* `Sh.arr e` with the element kind `e` (`UInt64`, `UInt32`, `UInt8`) and `Sh.ba` for `ByteArray`. The operations become `bget`, `bset`, `bpush`, `bsize` nodes, hidden in a tuple of one, as `rd` on a built list is today.
+* **`UInt32`** is needed by the first target. It is UInt8 once more: `&&& 4294967295` after `+ - * <<<`, shift amounts mod 32.
+* **Memory: 8 bytes per element, for `ByteArray` too** (M: byte list and `Buf` with 10^6 elements need the same memory, between 16 and 20 MB while growing). Lean takes 1 byte. Packing needs new load and store routines on three targets and their proofs: **later**, and only if a program needs it. With `Bytes` as the form, input and output work at once.
+* **The Lean term** has `List UInt64` where the user has `Array`. So `nano_theorem` speaks of the lists. That they are the user's arrays rests on rules and tests, **until the proof tool gives its theorem per program**: it keeps `a.toList` for `a` and moves it inwards with the lemmas of `facts.lean`. That rule belongs to every step.
 
-### CRC-32 (`Riscv/Examples/Crc.lean`)
+## 3. In place, and a copy when the old array is kept
+Lean writes in place if nobody else has the array. nano's ownership check proves that at compile time, and today refuses the rest. **Decided: a copy, never a refusal for sharing.**
 
-Reference `crc32`: BITWISE (8 shift/xor steps per byte, polynomial `0xEDB88320`, init/final `0xFFFFFFFF`).
-Program `crcP`: TABLE-DRIVEN; the 256-entry table of 64-bit words is BUILT AT RUN TIME in word block 0, the
-first 2048 bytes of the work block (no constant data block is needed, so the calling convention is unchanged),
-then one table lookup per byte. `byteStep_tab` (linearity of the bit step) is the identity
-`byteStep c b = step8 (lo8 (c ^ b)) ^ (c >> 8)`. Machine theorem: `crc32_implements1` (`Implements1` form,
-`space n = 2063`). Tests: `Testing/asm/crc_test.py check N` (QEMU and the Sail C emulator against
-`zlib.crc32`, including `"123456789" → 0xCBF43926`), words from `Testing/asm/emit_crc.lean`.
+* Where: exactly where the check says "was given away and is used again". The value that is given away first becomes `copy a`; the later use keeps `a`. The copying loop exists (`%k`, step 2 of the lists) and is proved once.
+* Cost (M): about 40 instructions per element for the loop. Lean copies there too, faster.
+* This is a pass in front of ownership. **It needs a theorem of its own** (MEMORY-SHARE): the check behind it guards places, not values, so a pass that put another value there would go through. The theorem: the program with copies means the same as without, stops included.
+* Only on the paths where the old value really is used later (one arm of an `if`), and never for a parameter that is only read.
+* **Memory:** a copy in a loop is one more block in each round until it is freed. So the tests also look at the least memory of such a loop, not only at its value.
+* First attacks: the copy and the original written differently afterwards, both in the output, through `if`, calls, pairs and loops.
+* **`why` says line and name of each copy.** In a loop a copy makes a linear program quadratic. The target must run without any: a test for that.
+* It helps `Buf`, lists and arrays in structures at once. I build it; the ownership check itself does not change. If it must, first agree with MEMORY-SHARE.
+
+## 4. Arrays inside other things (M, with `Buf` on the UInt8 compiler)
+| works today | refused today |
+|---|---|
+| field of a structure, `{ p with a := .. }` | `Bool` in a pair or triple |
+| a pair of arrays; array, byte list and number together | `let (a, b, c) := f x` (two steps work) |
+| two arrays carried and written in a loop, unchanged in one arm | `none` for an `Option` that holds an array |
+| several read-only byte lists beside the input | arrays of arrays, arrays of structures: not in this plan |
+
+## 5. First target: `bandCellsJ` of lean-align (624064e, `TierHeur.lean`:463 to 502)
+**What stops it today** (M: each form tried alone). Only the first line is arrays.
+
+| form in the text | step |
+|---|---|
+| `ByteArray`, `Array UInt32`, `H[e.toNat]!`, `X.get! e.toNat`, `H.set! jc h` with `let jc := (j + K).toNat` | 3 |
+| `UInt32` | 2 |
+| `let fx := fb < fa`, then `if fx then` (only `let fx : Bool :=` works) | 1 |
+| result `Array UInt32 × ByteArray × Bool`, value `(H, tb, true)`: **today no enum, structure or `Bool` may stand in a tuple type** | 1b |
+| head `(fuel : Nat) → (i k .. : UInt32) → (H F : Array UInt32) → ..` | 1 |
+| parameters in front of the `:` together with equations, `bandCellsJ X W K .. f (i + 1)` | 1 |
+| `(X W : @& ByteArray)`; `@[inline]` works already | 1 |
+| `min K (max a b)`: a method inside another one | 1 |
+
+**Goal: no changed line in these 40 and in `rowStart`.** Test: Lean's result on random cases, and `Testing/targets/band.nano` as the version to compare the cost with.
+**Second target: `encrypt` and `decrypt` of lean-aes, unchanged** (AES_GAPS.md on keep_round1_aes names what stops them). Then Adler-32 and CRC-32 of lean-svg, when `for` is there.
+
+## 6. Steps
+| | | compiler bytes (E) |
+|---|---|--:|
+| 1 | the small forms marked 1 above; useful without arrays | 6,000 |
+| 1b | enums, `Bool` and structures inside a tuple type (types stage) | 4,000 |
+| 2 | `UInt32`; rules and proofs of UInt8 with a second width | 4,000 |
+| 3 | `Array` of `UInt64`, `UInt32`, `UInt8` and `ByteArray`: `#[..]`, `size`, `[ ]!`, `getD`, `get!`, `set!`, `setIfInBounds`, `push`, `replicate`, `toByteArray`, `toList`. **Then the target runs** | 10,000 |
+| 3b | constant tables in the code | 3,000 |
+| 3c | **lists and arrays of structures**: elements side by side, a fixed number of words each; `getD`, `[ ]!`, `push`, `set!`, `match` on such a list. Section 11 | 8,000 |
+| 4 | a copy instead of a refusal | 4,000 |
+| 5 | `extract`, `append`, `++` | 3,000 |
+| 6 | `a[i]` with a proof, `a[i]?`; `for x in a` together with ATTACKS | 6,000 |
+
+* **Size:** 865,080 bytes now, about 905,000 after these steps, without 3c (E). MEMORY-SHARE's room check gives about 138,000 back, and comes first. The limit is 1,048,576.
+* **Each step:** rules, then random programs against Lean, planted mistakes, then compiler and proofs, and the proof tool's rule with it.
+* **Planted mistakes to begin with:** a read outside gives the last element; `set!` outside appends; `push` on an old name; a `Nat` index that wraps round; `Array UInt32` without the cut; `bget` accepted on an `Array`.
+* **Border with ATTACKS (`for`, `let mut`):** I give the type, the size and the read; `for x in a` is their loop over `0 .. a.size` with `let x := a[i]`. Lean runs over the array as it was at the start, so if the body writes to `a`, the loop needs a copy (step 4) or is refused before.
+
+## Constant tables
+`def sbox : Array UInt8 := #[99, 124, ..]`, 256 numbers, read as `sbox.getD b.toNat 0` (lean-aes). As a def it would be made anew at every use. Measured with 256 bytes, on RISC-V, without the loop around it:
+
+| | instructions per read | once | code |
+|---|--:|--:|--:|
+| made anew for every read | 12,600 | | 3.2 KB |
+| `match` with 256 cases | 1,050 | | 15.5 KB |
+| **in the code:** 32 words of 8 bytes, found by five `if`s, then a shift | 111 | | 3.4 KB |
+| **a list made once** and lent to everybody who reads it | 20 | 12,800 | 3.3 KB |
+
+* **First: in the code.** `T.getD e d` and `T[e]!`, with `T` a def that is only a written-out table, become a call of a hidden def that nano writes from the numbers. It changes no other def. Outside the table it gives the default.
+* **Then: made once.** Every def that reads the table, and every def that calls such a one, gets one more parameter. Five times faster, but it changes many heads, so it is a step of its own.
+* A table that is used otherwise (`sbox.size`, handed to a def) is an ordinary value and is made there.
+* Sizes: a table of 8,192 numbers as a tree costs 30 KB and more; for such ones only the list made once makes sense.
+
+## 7. Step 1: the rules
+`Testing/nano/arrays/small.patch` (on the UInt8 state): one new stage, `Nano/Lexer/SmlSpec.lean`, right behind the frame. It writes each small form as one that nano reads already.
+
+| Lean | becomes |
+|---|---|
+| `(x : @& T)` | `(x : T)` |
+| `def f (a : A) : (n : Nat) → (b c : B) → R \| 0, b, c => ..` | `def f : A → Nat → B → B → R \| a, 0, b, c => ..` |
+| `let (a, b, c) := E; ..` | `let (a, %u) := E; let (b, c) := %u; ..` |
+| `let c := a < b; .. if c then ..` | `let c : Bool := a < b; ..` |
+| `min k (max a b)` | `(let %h := max a b; min k %h)` |
+
+* **`let c := a < b` is a proposition in Lean, not a `Bool`.** `match c with | true => ..` is an error there, also behind `let d := c`. `c && b`, `c == true` and `f c` are right: Lean puts a `decide` there. The rule is stricter than Lean: `c` may stand in `if c then`, `c && b`, `c || b` and `!c`, everything else is refused. With `&&` or `||` around it (`let c := a < b && b < d`) it is a `Bool` in Lean, and nano reads it as before.
+* **Tests (M):** `small.py`, 1,000 random programs and 319 by hand against Lean: 0 wrong. Four fifths of the right programs are taken.
+* **The band step** with every line in its place, only types and array notation replaced (`band_step1.lean`): taken, and equal to Lean on 14 inputs, by the rules. Its result has its `Bool` (step 1b).
+* **Still refused:** `min d (c + 1)` inside a larger sum or a condition: the number rule distrusts the `let` that stands there now. Way out: bind it with `let` first. Also a pattern name that hides a parameter in front of the `:`.
+* **Older programs:** 8,622 under the rules before and after: none refused that was taken, 2,848 with the same words, 4 newly taken and equal to Lean.
+* **Planted mistakes** (`smallplant.py`, steps 1 and 1b): 15, each noticed.
+* Not done: compiler code, proof, `why`.
+
+## 8. Step 1b: `Bool`, enums, `Option` and structures in a tuple type
+* A text with such a tuple type gets a hidden structure for each of its tuple types: `UInt64 × Bool` is `structure %p where %y : UInt64  %z : Bool`. `A × B × C` is `A × (B × C)`, and `(A × B) × C` is another type, as in Lean. No new row in the parser: it sees the pairs that it sees for any structure.
+* The types stage then reads `(x, y, z)` and `let (x, y) := t` for these structures. A structure of the user is not a tuple: `let (x, y) := p` and `(1, true)` for it are refused, as in Lean.
+* A text without such a type is not touched.
+* **Tests (M):** `tuples.py`, 2,000 random programs, as many spoiled ones and 40 by hand: 0 wrong, 99 of 100 right ones taken.
+* **Still refused, as before this step:** a tuple with both `Buf` and `List UInt8` in it; `let r : (A × B) × C := ..` with plain types only; an `( )` around a single type in a tuple.
+* Not done: compiler code, proof, `why`.
+
+## 9. Step 2: `UInt32`
+`Testing/nano/arrays/uint32/uint32.patch`, on top of `small.patch`. The rules are those of `UInt8` with another width (UINT8.md); what the operators write is proved in Lean for all values (`uint32/facts.lean`, three axioms):
+
+| | on the `UInt64` that holds the value |
+|---|---|
+| `+ - *` | the same, then `&&& 4294967295` |
+| `<<<`, `>>>` | the amount `&&& 31`; after `<<<` the cut |
+| `/ % &&& \|\|\| ^^^ < ≤ ==` | the same |
+| `w.toUInt32`, `b.toUInt32`, `a.toUInt8`, `a.toUInt64` | `w &&& 4294967295`, `b`, `a &&& 255`, `a` |
+
+* **Numbers** have three classes now: below 256 (any type), below 2^32 (not `UInt8`), larger (only `UInt64` and `Nat`). Lean takes `a + 4294967296` and cuts it; nano refuses it, as `b + 300` for a byte.
+* **`[a.toUInt8, (a >>> 8).toUInt8]`** with `a : UInt32` works. The element's `put` has a mark of its own (134), because the user's own `put o a` with a `UInt32` is an error in Lean.
+* **A trap:** nano writes a list element `E` as `(E.toUInt64).toUInt8`. With the new types `[a]` with a `UInt32` would have gone through, which Lean refuses. So that `.toUInt64` stays one for bytes only (131), and the user's own is another (133).
+* **Tests (M):** `uint32/fuzz.py`, 116 programs by hand and 1,500 random ones that mix the three types, 0 wrong. Adler-32 and CRC-32 are among them.
+* **Older programs:** 8,622: none refused that was taken, 2,848 give the same program.
+* **Newly refused:** a def, a type or a variable of the user's own with the name `UInt32`. None of the older programs has one.
+* **Refused, valid in Lean:** as with `UInt8`: `3 <<< a`, `0 - 1 + a`, `-a`, `~~~a`, a field of a structure or a tuple with `Bool`, `let y := 3; y + a`, `UInt32.ofNat`.
+* Not done: compiler code, proofs, the bridge, the proof tool, `why`.
+* **Planted mistakes** (`uint32/plant.py`): 16, each noticed.
+
+## 10. Step 3: arrays, the rules
+`Testing/nano/arrays/arrays.patch`, on top of `uint32.patch`.
+
+**The first target goes through unchanged:** `rowStart` and `bandCellsJ`, 51 lines with their own types (`band_target.lean`), equal to Lean on 300 inputs, by the rules, not by machine code. The inputs have every edge: empty and one-letter strings, K = 0, more rows than the read has, a window far away, both ends (54 `true`, 246 `false`).
+
+**How it works.**
+* **Lexer and layout.** `#[`, `]!`, `get!`, `set!` are tokens. A `[` that touches the name or `)` in front is an index; with a space it is a list, as in Lean. `a[i]!=b` is refused (Lean reads `a[i] != b`).
+* **A stage in front** (`SmlSpec.arrs`, only for texts with an array) writes `a[i]!`, `a.size`, `a.push v`, `a.set! i v`, `a.getD i d`, `#[..]`, `Array.replicate n v`, `w.toNat`, `x.toByteArray`, `b.toList` as words in front of their operands. A field or def of the user's own with such a name (`size`, `push`) keeps its meaning.
+* **The parser** has a type of array for each element (`Sh.arr`): `UInt64`, `UInt32`, `UInt8`, and `ByteArray` as one of its own. The nodes are `bget`, `bset`, `bpush`, `bsize`.
+  `#[]` and `#[1, 300]` get a type for the time being that fits every array these numbers fit in; `let b := #[]` without a type is refused.
+* **`w.toNat` and `a.size` are a `Nat` of one word** (`Sh.ix`), which is all an index needs. No arithmetic on it yet: `a[i.toNat + 1]!` is refused. As fuel (`f a.size a`) it becomes `UInt64.toNat w` in the Lean term: **a new constant in the term and in the proofs**.
+
+**What Lean does that one would not guess:** `9 - a[0]!` is an error, `9 - a[i.toNat]!` is not. With a number, or something computed, as the index Lean finds the type of the read late, and the 9 has become a `Nat`. The number rule has this for shifts already (`NumSpec.ev`); now for such reads too.
+
+**Tests (M):** `hand.py`: 68 programs that must be taken and 67 others, 0 wrong. `fuzz.py`: 390 random programs that mix the four kinds, 0 wrong, 88 of the 130 right ones taken; the rest is mostly conversions of bare numbers and arrays used twice. Older programs: 9,009, none refused that was taken, 3,148 the same, one newly taken.
+
+**Refused, valid in Lean:** `Nat` arithmetic in an index; `a[i]?`; keeping the old array (step 4); arrays of arrays; `a == b`; `a.getD i d` with `d` not 0 and a computed `i`; `l.toByteArray` for a list that is not the input; a user's own def with the name `Array`.
+
+* Not done: the planted mistakes (`arrplant.py` is written, not run), `extract`, `append`; compiler code, proofs, the bridge, the proof tool, `why`.
+
+## 11. Lists and arrays of structures (step 3c, plan)
+**In memory:** an `Array P` is a `Buf`. The elements lie side by side, `w` words each: the fields in order, as nano holds a `P` in registers today (a structure inside a structure is flat; an enum or `Bool` is one word; an `Option` or a type with several constructors is its number and all fields). So `w` is fixed by the type.
+
+| Lean | nano |
+|---|---|
+| `a.size` | `bsize a / w` |
+| `a.push p` | `w` times `bpush` |
+| `a[i.toNat]!` | `if i < bsize a / w then` the `w` words from `i * w` on `else` the default |
+| `a.getD i.toNat d` | the same with `d` |
+| `a.set! i.toNat p` | `if i < bsize a / w then` `w` times `bset` `else a` |
+| `match l with \| [] => .. \| p :: t => ..` | the loop over the index that nano writes for a list of bytes, with steps of `w` |
+
+* **The trap:** `i * w` wraps round. For `w = 3` and `i = 2^64 - 1` the word product is `2^64 - 3`, and for other `i` it falls into the array. So the test is `i < size`, before the product, not `i * w < bsize a`. That is the first planted mistake.
+* **`a[i]!` needs `deriving Inhabited`** on the structure in Lean (M); without it Lean refuses, and so must nano. The default is 0, `false`, the first constructor. `getD`, `push`, `set!` and `match` need nothing.
+* **An array of pairs** `Array (UInt64 × UInt64)` is the same thing, and Lean has its default already.
+* **A field that is an array or a list** makes the element an owner of memory. That is an array of arrays: not in this step.
+* **`Array Bool` and arrays of an enum** are the case `w = 1` with a type check; they can come first.
+* **Where:** in the types stage, which knows the fields; it writes the words above for each structure type that stands in an array. The parser needs one more element kind per such type, so that two structures of the same width stay apart. **This is the part to settle first.**
+* **The Lean term** has the flat `List UInt64`. The proof tool needs, for each structure, that the flat list is the user's array: one lemma for `get`, `set` and `push` with `w` as a variable, then used for each type.
+* **Cost (E):** a read is a comparison, a multiplication and `w` loads; `a.size` of a type with `w` not a power of two is a division (about 20 to 40 cycles), so nano should carry the bound `bsize a` instead where it can.
+
+## 12. `UInt64.toNat` in nano's Lean terms
+**Why:** `loop a.size a` hands over a `Nat` that is a word. nano's terms can make a `Nat` only from a number and from `len' x`. For `a[i.toNat]!` nothing new is needed: the term has `bget a i`.
+
+**What must be believed: nothing about nano, one word more in the meaning of terms.** The final theorem over real Lean (`JointLean`) speaks of Lean's own `UInt64.toNat`, a constant of Lean's library and not one of nano's. The step in between (`Joint`) gives the terms a meaning by a small evaluator; it gets one line.
+
+| place | change |
+|---|---|
+| `Nano/Expr/Eval.lean`, `prim` | **one line**: `"UInt64.toNat", [.w i] => .n i.toNat`. The definition is in `headline_defs.txt` (4,475 lines, pinned by hash), so its line there and those that use it change: **the owner sees this** |
+| `ExprSpec.lean`, `args` | a word for a `Nat` parameter becomes `UInt64.toNat w`; `primNames` gets the name |
+| `ExprSpec.reserved` | nothing: a name with a dot is refused already |
+| `EvDet`, `Correct`, `EmitInduct`, `EmitSome`, `AcceptP`, `NoCapIff` | one more case |
+| the bridge | a head and its stored equation, as `GenLenN.lean` has them for `len'` (about 130 lines). nano's own prelude there uses `UInt64.toNat` already inside `bget` and `bset` (`Gen/BufPrelude.lean`) |
+| `TERM_CHECK.md`, `terms.py`, `gen_emitstr.py` | the new word in the text form of the terms |
+| the compiler | nothing: a `Nat` below 2^64 is its word already |
+| `Spec/`, `headline_statements.txt` | nothing |
+
+**Without it:** only `a.size` and `w.toNat` as fuel or as an argument of type `Nat` stay refused, and `b.toList`, whose hidden loop runs `a.size` times. `bandCellsJ` itself does not need it; a program that turns its `ByteArray` into the output does, or writes that loop with a number as fuel. So the rest of step 3 can be built first.
+
+**Agreed with NAT-TRIAL (2026-12-31):** the constant, its proofs and the bridge come with step 4 of `Nat` (keep_round1_nat4, NAT_STEP4.md), and `Nat.toUInt64` with it. In nano every `Nat` value is below 2^64, and `+`, `*` stop with -4 at 2^64. So `Sh.ix` disappears into `Nat`, and `a[i + 1]!` and `a.size - 1` come with it; an index sum that passes 2^64 stops, it is not held at the largest word (section 1). Order: UInt8, then step 4 of `Nat`, then the code of the small forms and arrays.

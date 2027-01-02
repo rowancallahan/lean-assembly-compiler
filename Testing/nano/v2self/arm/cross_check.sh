@@ -6,8 +6,8 @@ D=$(cd "$(dirname "$0")" && pwd); V=$D/..; T=$(mktemp -d); trap 'rm -rf "$T"' EX
 QR=$(command -v qemu-riscv64-static || command -v qemu-riscv64); QA=$(command -v qemu-aarch64-static || command -v qemu-aarch64)
 riscv64-linux-gnu-gcc -O2 -static "$V/run/shim/shim_rv.c" -o "$T/srv"
 aarch64-linux-gnu-gcc -O2 -static "$V/run/shim/shim_arm.c" -o "$T/sarm"
-RV() { "$QR" "$T/srv" "$@" 2>/dev/null; }                      # run RISC-V code
-AR() { "$QA" "$T/sarm" "$@" 2>/dev/null; }                     # run ARM code
+RV() { "$QR" "$T/srv" "$@"; }                      # run RISC-V code
+AR() { "$QA" "$T/sarm" "$@"; }                     # run ARM code
 S=$V/self_S_input.txt; grep -v '^--' "$D/rv2arm.lean" > "$T/tr.src"
 fail=0; eq() { cmp -s "$1" "$2" && echo "OK   $3" || { echo "FAIL $3"; fail=1; }; }
 

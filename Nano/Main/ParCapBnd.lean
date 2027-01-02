@@ -1,69 +1,14 @@
-/- Box O: the parser's WIDTH CAP gives every parsed def `nslots < 2^20` and `nres < 2^20`.  This proves `BndStage` and
-`CapStage` (the premises of codegen's field bounds and of the size-bound stage). -/
+/- The parser's WIDTH CAP gives every parsed def `nslots < 2^20` and `nres < 2^20`.  `parsed_bnd`: the bounds that the ownership stage
+and codegen need. -/
 import Nano.Main.DBStageE
 namespace Templates
 open ParSpec NanoMain
 
 theorem pDef_cap (fuel : Nat) (defs : List DefI) (ts : List Tok) (di : DefI) (da : DefA) (r : List Tok)
     (h : pDef fuel defs ts = some (di, da, r)) : da.nslots < 2 ^ 20 ∧ da.nres < 2 ^ 20 := by
-  unfold pDef at h
-  split at h
-  · split at h
-    · cases h
-    · split at h
-      · obtain ⟨⟨tys, r1⟩, ha, h⟩ := Option.bind_eq_some_iff.1 h
-        simp only at h
-        split at h
-        · split at h
-          · cases h
-          · split at h
-            · obtain ⟨⟨zn, r3⟩, hz, h⟩ := Option.bind_eq_some_iff.1 h
-              simp only at h
-              split at h
-              · cases h
-              · obtain ⟨envZ, hZ, h⟩ := Option.bind_eq_some_iff.1 h
-                obtain ⟨⟨z, tz, r4, nx1⟩, hpz, h⟩ := Option.bind_eq_some_iff.1 h
-                simp only at h
-                split at h
-                · cases h
-                · split at h
-                  · obtain ⟨⟨sn, r6⟩, hs, h⟩ := Option.bind_eq_some_iff.1 h
-                    simp only at h
-                    split at h
-                    · cases h
-                    · obtain ⟨envS, hS, h⟩ := Option.bind_eq_some_iff.1 h
-                      obtain ⟨⟨sb, ts', r7, nx2⟩, hps, h⟩ := Option.bind_eq_some_iff.1 h
-                      simp only at h
-                      split at h
-                      · split at h
-                        · cases h
-                        simp only [Option.some.injEq, Prod.mk.injEq] at h
-                        obtain ⟨rfl, rfl, rfl⟩ := h
-                        simp only [not_or, Nat.not_le] at *; omega
-                      · cases h
-                  · cases h
-            · cases h
-        · cases h
-      · obtain ⟨⟨groups, r1⟩, hb, h⟩ := Option.bind_eq_some_iff.1 h
-        simp only at h
-        split at h
-        · obtain ⟨⟨resT, r3⟩, ht, h⟩ := Option.bind_eq_some_iff.1 h
-          simp only at h
-          split at h
-          · split at h
-            · cases h
-            · obtain ⟨⟨b, tb, r5, nx⟩, hpe, h⟩ := Option.bind_eq_some_iff.1 h
-              simp only at h
-              split at h
-              · cases h
-              · split at h
-                · cases h
-                simp only [Option.some.injEq, Prod.mk.injEq] at h
-                obtain ⟨rfl, rfl, rfl⟩ := h
-                simp only [not_or, Nat.not_le] at *; omega
-          · cases h
-        · cases h
-  · cases h
+  obtain ⟨_, hpd⟩ := pDef_inv h; cases hpd with
+  | loop name r tys r1 resT revSt j ps res npw z0 r2 z1 r3 envZ z tz r4 nx1 s0 nb r5 s1 r6 envS s ts' r7 nx2 sh hfr hlp hty hrev hj hjl hps hres hnpw hz0 hz1 hzn heZ hz htz hs0 hs1 hsn heS hs hts hb1 hb2 => exact ⟨hb1, hb2⟩
+  | plain name ts groups r2 resT r4 env ps npw b tb r5 nx hfr hlp hbi hty hsl hb htb hb1 hb2 => exact ⟨hb1, hb2⟩
 
 theorem pDefs_cap (fuel : Nat) : ∀ (f : Nat) (defs : List DefI) (ts : List Tok) (ds : List DefI) (as : List DefA),
     pDefs fuel f defs ts = some (ds, as) → ∀ d ∈ as, d.nslots < 2 ^ 20 ∧ d.nres < 2 ^ 20
@@ -97,21 +42,10 @@ theorem parsed_cap {ts : List UInt64} {p : List DefA} (h : ParsesProgram ts p) :
 theorem parsed_bnd {ts : List UInt64} {p : List DefA} (hp : ParsesProgram ts p) (hts : ts.length < 2 ^ 24) :
     OwnWF.Bnd p ∧ ∀ d ∈ p, DB d := by
   have hser := ParSerLen.ser_lt hp hts
-  have hpl := len_le_flatMap p
+  have hpl := NumP.len_le_ser p
   simp only [serialize, List.length_cons] at hser
   have hc := parsed_cap hp
   refine ⟨⟨by omega, fun d hd => ⟨(hc d hd).1, by have := (hc d hd).2; omega⟩⟩, parsed_DB hp hts fun d hd => ?_⟩
   have := hc d hd; omega
 
 end Templates
-
-namespace NanoMain
-open Proven.Top Proven.Top.Alloc
-
-theorem capStage : CapStage := fun _ _ hp _ d hd => by
-  have := Templates.parsed_cap hp d hd; omega
-
-theorem bndStage : BndStage := fun _ _ _ hp hts _ => (Templates.parsed_bnd hp hts).1
-
-end NanoMain
-

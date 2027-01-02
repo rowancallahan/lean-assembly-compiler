@@ -1,4 +1,4 @@
-/- Opus box E: `C_runsO` (`CompileRuns` for C, Main/RvTop.lean) for C's own source text. -/
+/- `self_runs_C`: `C_runsO` (`CompileRuns` for C, Nano/Main/RvTop.lean) for C's own source text. -/
 import Nano.Main.RvTop
 import Nano.SelfHost.Bridge.MainShift4
 import Nano.Main.SelfC
@@ -14,8 +14,7 @@ theorem self_runs_C (compiled : CompiledA) (a : SelfIn) (startState : riscv.Stat
     (compiles : compileC ⟨SrcGen.X0⟩ = some compiled)
     (startsRight : StartCorrect riscv startState call compiled.code a.1)
     (outputFits : (mC a.1).length ≤ call.outputLength) :
-    ∃ finishState, Runs riscv startState finishState ∧
-      (riscv.observe finishState).programCounter = call.returnAddress ∧
+    ∃ finishState, RunsTo riscv call.returnAddress startState finishState ∧
       (∀ address, Outside address (call.outputAddress, (mC a.1).length) →
         Outside address (call.workAddress, call.workLength) →
         (riscv.observe finishState).memory address = (riscv.observe startState).memory address) ∧

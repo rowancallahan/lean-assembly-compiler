@@ -1,5 +1,23 @@
 # Machine-model provenance (owner: "provenance of the ARM and RISC-V models is very important")
 
+## Current pins (2026-12-10, Lean 4.37 and Kraken 2027-01-01; from files in this tree, not re-derived from the model checkouts)
+
+Three models are live. None is vendored; each is a checkout next to the repo (`../deps/…`).
+
+| model | used by | pin, and the file that records it | recorded here in detail? |
+|---|---|---|---|
+| Sail RISC-V, regenerated for Lean 4.35, built with 4.37 without a change (same content hash, below) | root package: every RISC-V theorem (`C_correctLO`, Nano/Main/REVIEW.lean) | `../deps/sail-riscv-lean-435` = branch `keep_round1_deps-rv-regen435` @ `dc3e7a5e`; Sail `8fa3dcdcc`, sail-riscv `b7d1357` (`lakefile.toml`, comment on the `Lean_RV64D` require; Testing/TRUST.md "Lean 4.35.0-rc3 + regenerated RV model") | NO. §4 below is the 4.34 regeneration (Sail `97aa617`), not this one. The `model_hash.sh` value is under "Content hashes" below. Generator flags, lean-sail version and MANIFEST for the 4.35 tree are not recorded in this file |
+| DeepMind arm64 | Arm/apc, `JointCloseDM.nano_theorem_dm` | `google-deepmind/code-verification` @ `b0f729a`, sparse checkout `arm64-semantics/Arm64` at `../deps/code-verification` (Main/lakefile-arm.toml, Main/ARM_BUILD.md, Arm/apc/README.md) | §3 below (written for 4.34.1; our build is now Lean 4.37.0, the model's files unchanged; the paths `Arm/apc/check.sh`, `Arm/proofs` cited there are removed) |
+| Kraken x86-64 (opt-in) | Testing/x86, `JointCloseX86.nano_theorem_x86` | `AeneasVerif/kraken` @ `0ed346cb`, MIT, at `../deps/kraken` (Main/lakefile-x86.toml, Testing/x86/README.md) | NO section here; what changed since 120924f9: Testing/notes/conleche/KRAKEN.md; see also Testing/notes/X86_STATUS.md and TRUST_READ.md "x86-64 (Kraken)" |
+
+Not live: Sail ARM (§2; model, generator and proofs removed from the tree 2026-12-04, Testing/notes/ARCHIVE.md); the
+Lean 4.29 Sail RISC-V model (§1) and the 4.34 regeneration (§4). §1, §2 and §4 are kept as the record of those
+models. Paths they cite that are no longer in the tree: `Testing/notes/archive/BRANCHES.md` (now `archive/BRANCHES.md`),
+`Testing/scripts/expected-axioms.txt`, `Arm/gen/*`, `Arm/model/*`, `Arm/proofs/*`, `Arm/apc/check.sh`,
+`Testing/riscv/gen/patch_434.sh`.
+
+## Record as of 2026-11-20 (Lean 4.29 / 4.34 era; branch `nano-v2-src`)
+
 Last checked 2026-11-20 against `nano-v2-src`. Every fact cites the file or command that shows it. "Not recorded" means
 no file proves it; the line then says how it was inferred. Keep this file updated whenever a pin, patch, flag or
 toolchain changes.
@@ -20,11 +38,18 @@ excluded. It prints the hash and the file count.
 
 | model | DIR | hash | files | old value (other command) |
 |---|---|---|---:|---|
+| Sail RISC-V, regenerated for Lean 4.35 (live, also with Lean 4.37) @ `keep_round1_deps-rv-regen435` dc3e7a5e | `../deps/sail-riscv-lean-435` | `5a5cbf38c8df21b822fb0d2cbb3351016b96c90829597a23a9007c5b7b85ab29` | 161 | none (first recorded 2026-12-27; see the note below) |
 | Sail RISC-V regenerated (§4, `release-434`) @ `deps-rv-regen434` 4cf120c8 | `../deps/sail-riscv-lean` | `6ac35da94bf8af379ce9160b39bf3f93b28dd463b0356b6803d40316dcb8bfae` | 161 | none |
 | Sail RISC-V @ 51c635c (§1, Lean 4.29 branches) | `../deps/sail-riscv-lean` | `aa2a82c9e3ad746da34678c0405250a1a7b35e6a413e82f5137e32d40d338059` | 161 | `d6dbd722…` = `find LeanRV64D LeanRV64D.lean …` run in DIR |
 | Sail ARM, committed | `Arm/model` | `8f79d6b294568b8d6e8d4916be6c8a67bfe475717513dd5b0535c69ff2e7344f` | 35 | `cbfbcd50…` = `find Arm/model/Armv9 …` at the repo root (no `Armv9.lean`) |
 | Sail ARM, partitioned (`partition.py` output) | the partition's output dir | `a4b93808fc510f6413a7bdcec606b866a43f11f23a94a93eef094189524cef46` | 118 | `389f6d21…` (Sail agent, `find Armv9 Armv9Core Armv9.lean …`) |
 | DeepMind arm64 @ b0f729a | `code-verification/arm64-semantics/Arm64` | `82094c4a51657bcc084fd3136a4741d94154e0ce018771c1e182fad164a6d9d4` | 134 | none recorded |
+| Kraken x86-64 @ 0ed346cb (live) | `../deps/kraken` | `d162454210f2e8c1396029374238f8bc739805b0ae88338e8af085321d4bb73d` | 212 | none (first recorded 2027-01-01) |
+
+Note on the 4.35 RISC-V hash: it was computed separately on 2 machines and is the same on both. Both are checkouts of
+the same commit of this repo, so this shows only that the checkouts agree. There is no upstream value to compare with.
+The commit's message says "not the trusted model"; Testing/TRUST.md ("Lean 4.35.0-rc3 + regenerated RV model", owner,
+2026-12-02) is what makes this commit the trusted RISC-V model.
 
 Single-file hashes, such as the partitioned definition dump `76a23330…` (ARM_FAST.md §9), are plain `sha256sum FILE`.
 
@@ -34,11 +59,11 @@ Single-file hashes, such as the partitioned definition dump `76a23330…` (ARM_F
   (2026-08-20 06:16 UTC, branch `main`).
   * Shown by `git -C ../deps/sail-riscv-lean log -1` and `git remote -v`. The working tree has no local changes
     (`git status --short` is empty).
-  * Used unmodified on `nano-v2-src` and `main`. `Testing/notes/BRANCHES.md` says so; `rv434-experiment` is the only
+  * Used unmodified on `nano-v2-src` and `main`. `Testing/notes/archive/BRANCHES.md` says so; `rv434-experiment` is the only
     branch with hand edits, and it is untrusted.
 * **How this repo reaches it:** `lakefile.toml` has `[[require]] name = "Lean_RV64D", path = "../deps/sail-riscv-lean"`
   (a path dependency, so `lake-manifest.json` records no commit for it). The checkout comes from the
-  `origin/build-cache` branch (`sail-riscv-lean.tar.zst`; restore steps in `Testing/notes/BUILD_PROFILE.md` and
+  `origin/build-cache` branch (`sail-riscv-lean.tar.zst`; restore steps in `Testing/notes/archive/BUILD_PROFILE.md` and
   `BUILD_CACHE_TEST.md`).
 * **Release:** none. `git ls-remote --tags` on the repo shows no tags. Commit 51c635c is a daily bot commit
   (`.github/workflows/update-sail-build.yml`, `cron: "0 6 * * *"`).
@@ -112,7 +137,7 @@ Single-file hashes, such as the partitioned definition dump `76a23330…` (ARM_F
   * **Byte-identical regeneration has not been verified** (DIFFS.md, "Not yet verified"). `regen.sh` now prints
     `model_hash.sh $OUT` to compare with this value, and `Testing/scripts/bigbox` step 2 compares file by file.
 * **Partition step:** `Arm/gen/partition.py`, called at the end of `regen.sh`, writes `$OUT-part`. Details in
-  `Testing/notes/ARM_FAST.md` §9.
+  `Testing/notes/archive/ARM_FAST.md` §9.
   * It moves declarations verbatim into a core layer `Armv9Core.{V8Base,Instrs64,Fetch,Interrupts,Devices}` (the
     closure of the model names used by `Arm/proofs`) plus the rest. Large rests are cut into `Armv9.M.Pnn` parts.
     Names and namespaces are unchanged.
@@ -122,7 +147,7 @@ Single-file hashes, such as the partitioned definition dump `76a23330…` (ARM_F
   * **Not run:** the (name, type hash, value hash) diff of the partitioned build against an unpartitioned build
     (`dump_hashes.lean` + `dump_summary.py`). No complete unpartitioned build exists, because SysregsAutogen runs out
     of memory. The partitioned dump is ready: 45,241 constants, sha256 `76a23330…` (ARM_FAST.md §9).
-* **Built copy:** `/home/user/armv9-lean`, a built copy of `Arm/model` (`Testing/notes/AGENT_OVERVIEW.md`).
+* **Built copy:** `/home/user/armv9-lean`, a built copy of `Arm/model` (`Testing/notes/archive/AGENT_OVERVIEW.md`).
   * Agents must not rebuild it (AGENT_OVERVIEW.md, Rules).
   * It is not in every container. It is absent from this one, so `Arm/proofs` and the `Arm/apc` bridges cannot be
     checked here.

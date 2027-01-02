@@ -5,7 +5,6 @@ open Proven.Top SimW CallProbe ArmEnc
 
 variable {M : Machine} {X W : M.State → Nat → Prop}
 
-theorem ea0 (x : UInt64) : CallProbe.ea x 0 = x.toNat := by unfold CallProbe.ea; omega
 theorem ea8 (x : UInt64) : CallProbe.ea x 8 = x.toNat + 8 := by unfold CallProbe.ea; omega
 
 theorem wr_comm {st : CallProbe.St} {a b : Nat} {X Y : UInt64} (ha0 : a ≠ 0) (hb0 : b ≠ 0) (hab : a ≠ b) :
@@ -15,7 +14,7 @@ theorem wr_comm {st : CallProbe.St} {a b : Nat} {X Y : UInt64} (ha0 : a ≠ 0) (
     by_cases e1 : i = a
     · subst e1; simp [hab]
     · simp [e1]
-  simp only [CallProbe.wr, ha0, hb0, if_false]
+  simp only [CallProbe.wr, ha0, hb0, ite_false]
   show ({ st with x := CallProbe.upd (CallProbe.upd st.x a X) b Y } : CallProbe.St) =
     { st with x := CallProbe.upd (CallProbe.upd st.x b Y) a X }
   rw [this]
@@ -68,12 +67,12 @@ theorem asim_ldp (S : A64SemN M X W) {a b n : Nat} {sw : Bool} (hok : (NTm.ldp a
     · have c0 : C[q]? = some (.ld a n 0) := by simpa [NTm.j] using hJ 0 (by simp [NTm.j])
       have c1 : C[q + 1]? = some (.ld b n 8) := by simpa [NTm.j] using hJ 1 (by simp [NTm.j])
       obtain ⟨k, hk, w1, w2, hr⟩ := ld2_j c0 c1 han hz1 hrun
-      rw [ea0] at w1 hr; rw [ea8] at w2 hr
+      rw [ea_zero] at w1 hr; rw [ea8] at w2 hr
       exact ⟨k, hk, w1, w2, hr⟩
     · have c0 : C[q]? = some (.ld b n 8) := by simpa [NTm.j] using hJ 0 (by simp [NTm.j])
       have c1 : C[q + 1]? = some (.ld a n 0) := by simpa [NTm.j] using hJ 1 (by simp [NTm.j])
       obtain ⟨k, hk, w1, w2, hr⟩ := ld2_j c0 c1 hbn hz1 hrun
-      rw [ea0] at w2 hr; rw [ea8] at w1 hr
+      rw [ea_zero] at w2 hr; rw [ea8] at w1 hr
       exact ⟨k, hk, w2, w1, by rw [wr_comm ha0 hb0 hab]; exact hr⟩
   obtain ⟨k, hk, hw0, hw8, hr⟩ := key
   subst hk

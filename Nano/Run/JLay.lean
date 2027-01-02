@@ -15,7 +15,7 @@ structure LayW where
   il : Nat := 0
   ob : Nat := 0
   ol : Nat := 0
-  /-- the Sail memory at the start: bytes outside the work cells and the output bytes keep it -/
+  /-- the target machine's memory at the start: bytes outside the work cells and the output bytes keep it -/
   m0 : Nat → Option (BitVec 8) := fun _ => none
 
 def wok (K : LayW) (a : Nat) : Prop := K.lo ≤ a ∧ a + 8 ≤ K.hi ∧ a % 8 = 0
@@ -42,9 +42,10 @@ def SafeX (K : LayW) (C : List CallProbe.J) : Nat × CallProbe.St → Prop
     | some (.bgeu a b o) => a < 32 ∧ b < 32 ∧ (o = 2 ∨ o = 3 ∨ o = 4)
     | some (.beq a b o) => a < 32 ∧ b < 32 ∧ (o = 2 ∨ o = 7)
     | some (.bltu a b o) => a < 32 ∧ b < 32 ∧ o = 2
+    | some (.blt a b o) => a < 32 ∧ b < 32 ∧ o = 2
     | some (.jal rd off) => rd < 32 ∧ -2 ^ 18 ≤ off ∧ off < 2 ^ 18 ∧ 0 ≤ (pc : Int) + off ∧ (pc : Int) + off < C.length
     | some (.jalr rd rs) => rd = 0 ∧ rs < 32 ∧ ∃ j, (s.x rs).toNat = K.base + s.lo j
-    | some (.alu op rd a b) => rd < 32 ∧ a < 32 ∧ b < 32 ∧ (1 ≤ op ∧ op ≤ 8) ∧ rd ≠ 0
+    | some (.alu op rd a b) => rd < 32 ∧ a < 32 ∧ b < 32 ∧ OpTab.OpOk op ∧ rd ≠ 0
     | some (.slli rd rs sh) => rd < 32 ∧ rs < 32 ∧ sh < 64
     | some (.lbu rd rs off) => rd < 32 ∧ rs < 32 ∧ -2048 ≤ off ∧ off < 2048 ∧ 0 ≤ ((s.x rs).toNat : Int) + off ∧
         bok K (CallProbe.ea (s.x rs) off)

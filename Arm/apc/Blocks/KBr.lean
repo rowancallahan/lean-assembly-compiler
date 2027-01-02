@@ -1,5 +1,6 @@
 /- J branches on DeepMind's machine: `beq`/`bne`/`bltu`/`bgeu` (cbz, b, or `subs x16; b.cond`), `jal` (b / PADs + bl),
 `jalr x0, rs` (br). Branch arithmetic: `ofs19`, `ofs26`. -/
+import Nano.Run.SignedCmp
 import Blocks.KShift
 import Blocks.Branch
 set_option linter.unusedSimpArgs false
@@ -60,6 +61,13 @@ theorem cond_sub (A : AState) (c : Nat) (hc : c < 4) (x y : UInt64) (v : BitVec 
   · by_cases e : x = y <;> simp [e]
   · by_cases e : x = y <;> simp [e]
   · by_cases e : y.toNat ≤ x.toNat <;> simp [e] <;> omega
+
+/-- A2': after `subs`, the signed condition LT (11: N ≠ V) is the signed compare of the operands -/
+theorem cond_lt (A : AState) (x y : BitVec 64) (v : BitVec 64) :
+    ((A.setSub x y).setX 16 v).cond (BitVec.ofNat 4 11) = decide (x.toInt < y.toInt) := by
+  rw [← SignedCmp.lt_flags]
+  simp [AState.cond, AState.setX, AState.setSub]
+  cases (x - y).msb <;> simp
 
 theorem regs_sub {A : AState} {s : St} {K} (h : RegsOK A s K) (x y : BitVec 64) : RegsOK (A.setSub x y) s K := h
 

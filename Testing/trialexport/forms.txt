@@ -1,0 +1,243 @@
+## where helper
+def m (x : List UInt8) : List UInt8 := put (put [] (go (rd x 0))) (go 3)
+where go (a : UInt64) : UInt64 := a * 2 + 1
+## where fuel loop
+def m (x : List UInt8) : List UInt8 := put [] (go (len' x) 0 0)
+where go : Nat → UInt64 → UInt64 → UInt64
+  | 0, _, acc => acc
+  | n + 1, i, acc => go n (i + 1) (acc + rd x i)
+## let rec
+def m (x : List UInt8) : List UInt8 :=
+  let rec go : Nat → UInt64 → UInt64 → UInt64
+    | 0, _, acc => acc
+    | n + 1, i, acc => go n (i + 1) (acc ^^^ rd x i)
+  put [] (go (len' x) 0 0)
+## if let some
+def f (a : UInt64) : Option UInt64 := if a > 9 then some (a - 9) else none
+def m (x : List UInt8) : List UInt8 := if let some v := f (rd x 0) then put [] v else []
+## if let pattern with literal
+def m (x : List UInt8) : List UInt8 := if let (3, b) := (rd x 0, rd x 1) then put [] b else put [] 0
+## let some with else
+def f (a : UInt64) : Option UInt64 := if a > 9 then some (a - 9) else none
+def g (a : UInt64) : UInt64 := Id.run do
+  let some v := f a | return 77
+  return v * 2
+def m (x : List UInt8) : List UInt8 := put [] (g (rd x 0))
+## match two values
+inductive C where | r | g | b
+def f (a b : C) : UInt64 := match a, b with | .r, .r => 1 | .g, _ => 2 | _, .b => 3 | _, _ => 4
+def c (a : UInt64) : C := if a % 3 == 0 then .r else if a % 3 == 1 then .g else .b
+def m (x : List UInt8) : List UInt8 := put [] (f (c (rd x 0)) (c (rd x 1)))
+## match with nested patterns
+def f (a : Option (UInt64 × Bool)) : UInt64 := match a with | some (v, true) => v | some (v, false) => v + 1 | none => 0
+def m (x : List UInt8) : List UInt8 := put [] (f (some (rd x 0, rd x 1 == 2)))
+## match h : with
+def f (a : Option UInt64) : UInt64 := match _h : a with | some v => v | none => 0
+def m (x : List UInt8) : List UInt8 := put [] (f (some (rd x 0)))
+## type class method
+class Area (α : Type) where area : α → UInt64
+structure Sq where s : UInt64
+instance : Area Sq := ⟨fun q => q.s * q.s⟩
+def m (x : List UInt8) : List UInt8 := put [] (Area.area (Sq.mk (rd x 0)))
+## operator instance
+structure V2 where x : UInt64
+                   y : UInt64
+instance : Add V2 := ⟨fun a b => ⟨a.x + b.x, a.y + b.y⟩⟩
+def m (x : List UInt8) : List UInt8 := let v := V2.mk (rd x 0) 1 + V2.mk 2 (rd x 1); put (put [] v.x) v.y
+## function over a type class
+class Area (α : Type) where area : α → UInt64
+structure Sq where s : UInt64
+instance : Area Sq := ⟨fun q => q.s * q.s⟩
+def twice {α : Type} [Area α] (a : α) : UInt64 := Area.area a * 2
+def m (x : List UInt8) : List UInt8 := put [] (twice (Sq.mk (rd x 0)))
+## derived BEq
+structure P where x : UInt64
+                  y : UInt64
+  deriving BEq
+def m (x : List UInt8) : List UInt8 := if P.mk (rd x 0) 1 == P.mk 7 1 then put [] 1 else put [] 0
+## derived DecidableEq on an enum
+inductive C where | r | g | b
+  deriving DecidableEq
+def c (a : UInt64) : C := if a % 3 == 0 then .r else if a % 3 == 1 then .g else .b
+def m (x : List UInt8) : List UInt8 := if c (rd x 0) = c (rd x 1) then put [] 1 else put [] 0
+## derived BEq on an enum
+inductive C where | r | g | b
+  deriving BEq
+def c (a : UInt64) : C := if a % 3 == 0 then .r else if a % 3 == 1 then .g else .b
+def m (x : List UInt8) : List UInt8 := if c (rd x 0) == .g then put [] 1 else put [] 0
+## Inhabited default
+structure P where x : UInt64
+                  y : UInt64
+  deriving Inhabited
+def m (x : List UInt8) : List UInt8 := let p : P := default; put [] (p.x + rd x 0)
+## polymorphic def
+def swap {α β : Type} (p : α × β) : β × α := (p.2, p.1)
+def m (x : List UInt8) : List UInt8 := let q := swap (rd x 0, rd x 1); put (put [] q.1) q.2
+## polymorphic structure
+structure Pair (α : Type) where a : α
+                                b : α
+def fst (p : Pair UInt64) : UInt64 := p.a - p.b
+def m (x : List UInt8) : List UInt8 := put [] (fst ⟨rd x 0, rd x 1⟩)
+## polymorphic def at two types
+def orElse {α : Type} (o : Option α) (d : α) : α := match o with | some v => v | none => d
+def m (x : List UInt8) : List UInt8 := let b := orElse (some (rd x 1 == 3)) true; put [] (if b then orElse none 5 else orElse (some (rd x 0)) 1)
+## function argument (named)
+def ap (f : UInt64 → UInt64) (a : UInt64) : UInt64 := f (f a)
+def inc (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] (ap inc (rd x 0))
+## function argument (lambda)
+def ap (f : UInt64 → UInt64) (a : UInt64) : UInt64 := f (f a)
+def m (x : List UInt8) : List UInt8 := put [] (ap (fun a => a * 3) (rd x 0))
+## function argument (closure)
+def ap (f : UInt64 → UInt64) (a : UInt64) : UInt64 := f (f a)
+def m (x : List UInt8) : List UInt8 := let k := rd x 1; put [] (ap (fun a => a * k) (rd x 0))
+## loop with a function argument
+def fold (f : UInt64 → UInt64 → UInt64) : Nat → List UInt8 → UInt64 → UInt64 → UInt64
+  | 0, _, _, a => a
+  | n + 1, x, i, a => fold f n x (i + 1) (f a (rd x i))
+def m (x : List UInt8) : List UInt8 := put [] (fold (fun a b => a * 31 + b) (len' x) x 0 7)
+## compose and pipes
+def inc (a : UInt64) : UInt64 := a + 1
+def m (x : List UInt8) : List UInt8 := put [] ((inc ∘ inc) (rd x 0) |> inc)
+## for over a range, literal bound
+def f (a : UInt64) : UInt64 := Id.run do
+  let mut s := a
+  for _ in [0:10] do s := s * 3 + 1
+  return s
+def m (x : List UInt8) : List UInt8 := put [] (f (rd x 0))
+## for over a range, index used
+def f (x : List UInt8) : UInt64 := Id.run do
+  let mut s : UInt64 := 0
+  for i in [0:len' x] do s := s + rd x i.toUInt64
+  return s
+def m (x : List UInt8) : List UInt8 := put [] (f x)
+## for over the input list
+def f (x : List UInt8) : UInt64 := Id.run do
+  let mut s : UInt64 := 0
+  for b in x do s := s + b.toUInt64
+  return s
+def m (x : List UInt8) : List UInt8 := put [] (f x)
+## for with early return
+def f (x : List UInt8) : UInt64 := Id.run do
+  for i in [0:len' x] do
+    if rd x i.toUInt64 == 7 then return i.toUInt64
+  return 99
+def m (x : List UInt8) : List UInt8 := put [] (f x)
+## for with break
+def f (x : List UInt8) : UInt64 := Id.run do
+  let mut s : UInt64 := 0
+  for i in [0:len' x] do
+    if rd x i.toUInt64 == 0 then break
+    s := s + 1
+  return s
+def m (x : List UInt8) : List UInt8 := put [] (f x)
+## while loop
+def f (a : UInt64) : UInt64 := Id.run do
+  let mut s := a
+  while s > 10 do s := s / 2
+  return s
+def m (x : List UInt8) : List UInt8 := put [] (f (rd x 0))
+## foldl over the input
+def m (x : List UInt8) : List UInt8 := put [] (x.foldl (fun a b => a * 31 + b.toUInt64) 7)
+## map over the input
+def m (x : List UInt8) : List UInt8 := x.map fun b => b + 1
+## recursion on the input list
+def sum : List UInt8 → UInt64 | [] => 0 | b :: r => b.toUInt64 + sum r
+def m (x : List UInt8) : List UInt8 := put [] (sum x)
+## Int64 div and mod
+def m (x : List UInt8) : List UInt8 := let a : Int64 := (rd x 0).toInt64 - 100; put (put [] (a / 7).toUInt64) (a % 7).toUInt64
+## Int64 abs, min, max
+def m (x : List UInt8) : List UInt8 := let a : Int64 := (rd x 0).toInt64 - 100; put (put [] (a.abs).toUInt64) (min a 3).toUInt64
+## Int64 match literal
+def f (a : Int64) : UInt64 := match a with | 0 => 1 | 5 => 2 | _ => 3
+def m (x : List UInt8) : List UInt8 := put [] (f (rd x 0).toInt64)
+## Int32
+def m (x : List UInt8) : List UInt8 := let a : Int32 := (rd x 0).toUInt32.toInt32 - 100; put [] (if a < 0 then 1 else 2)
+## Buf in a structure
+structure St where b : Buf
+                   n : UInt64
+def f (s : St) (v : UInt64) : St := { s with b := bpush s.b v, n := s.n + 1 }
+def m (x : List UInt8) : List UInt8 := let s := f (f ⟨bnew, 0⟩ (rd x 0)) 5; put (put [] (bget s.b 0)) s.n
+## Buf in a structure, by match
+structure St where b : Buf
+                   n : UInt64
+def f (s : St) (v : UInt64) : St := match s with | ⟨b, n⟩ => ⟨bpush b v, n + 1⟩
+def m (x : List UInt8) : List UInt8 := match f (f ⟨bnew, 0⟩ (rd x 0)) 5 with | ⟨b, n⟩ => put (put [] (bget b 0)) n
+## Nat variable
+def m (x : List UInt8) : List UInt8 := let n : Nat := len' x + 1; put [] n.toUInt64
+## Nat counter used as a word
+def f : Nat → UInt64 → UInt64 | 0, a => a | n + 1, a => f n (a + n.toUInt64)
+def m (x : List UInt8) : List UInt8 := put [] (f 5 (rd x 0))
+## fuel not first
+def f (x : List UInt8) : Nat → UInt64 → UInt64 | 0, a => a | n + 1, a => f x n (a + rd x a)
+def m (x : List UInt8) : List UInt8 := put [] (f x 5 1)
+## dependent if
+def f (a : UInt64) : UInt64 := if h : a < 10 then a + (if h' : a = 3 then 1 else 2) else 0
+def m (x : List UInt8) : List UInt8 := put [] (f (rd x 0))
+## Except
+def f (a : UInt64) : Except UInt64 UInt64 := if a > 9 then .ok (a - 9) else .error 5
+def g (a : UInt64) : Except UInt64 UInt64 := do let v ← f a; let w ← f (v * 2); return v + w
+def m (x : List UInt8) : List UInt8 := match g (rd x 0) with | .ok v => put [] v | .error e => put [] e
+## Option functions
+def m (x : List UInt8) : List UInt8 := let o : Option UInt64 := if rd x 0 > 3 then some 4 else none; put [] ((o.map (· + 1)).getD 9 + (if o.isSome then 1 else 0))
+## StateM
+def tick (k : UInt64) : StateM UInt64 UInt64 := do let s ← get; set (s + k); return s * 2
+def m (x : List UInt8) : List UInt8 := let (a, s) := (do let u ← tick 3; let v ← tick u; return u + v : StateM UInt64 UInt64).run (rd x 0); put (put [] a) s
+## abbrev and local notation
+abbrev W := UInt64
+def K : W := 0x1F
+def m (x : List UInt8) : List UInt8 := put [] (rd x 0 &&& K)
+## min max on UInt64
+def m (x : List UInt8) : List UInt8 := put (put [] (min (rd x 0) 9)) (max (rd x 1) 5)
+## chained conditions
+def m (x : List UInt8) : List UInt8 := if 3 ≤ rd x 0 ∧ rd x 0 < 9 ∨ ¬ rd x 1 = 4 then put [] 1 else []
+## anonymous constructor and nested update
+structure A where p : UInt64 × UInt64
+                  k : UInt32
+structure B where a : A
+                  z : Bool
+def f (b : B) : B := { b with a.k := b.a.k + 1, a.p.1 := 3 }
+def m (x : List UInt8) : List UInt8 := let b := f ⟨⟨(rd x 0, 2), 7⟩, true⟩; put (put [] (b.a.p.1 + b.a.p.2)) b.a.k.toUInt64
+## structure extends
+structure A where x : UInt64
+structure B extends A where y : UInt64
+def m (x : List UInt8) : List UInt8 := let b : B := { x := rd x 0, y := 2 }; put (put [] b.x) (b.toA.x + b.y)
+## default field values
+structure A where x : UInt64 := 4
+                  y : UInt64
+def m (x : List UInt8) : List UInt8 := let a : A := { y := rd x 0 }; put (put [] a.x) a.y
+## Fin and BitVec
+def m (x : List UInt8) : List UInt8 := let b : BitVec 8 := (rd x 0).toBitVec.truncate 8; put [] (b + 1).toNat.toUInt64
+## Array literal lookup
+def m (x : List UInt8) : List UInt8 := put [] (#[3, 1, 4, 1, 5][(rd x 0 % 5).toNat]!)
+## tuple of three and projection
+def f (a : UInt64) : UInt64 × UInt64 × Bool := (a, a + 1, a == 3)
+def m (x : List UInt8) : List UInt8 := let t := f (rd x 0); if t.2.2 then put [] t.1 else put [] t.2.1
+## mutual enum functions with a namespace
+namespace Col
+inductive T where | r | g
+def T.next : T → T | .r => .g | .g => .r
+def T.code (t : T) : UInt64 := match t.next with | .r => 10 | .g => 20
+end Col
+def m (x : List UInt8) : List UInt8 := put [] (Col.T.code (if rd x 0 == 0 then .r else .g))
+## Char literal bytes
+def m (x : List UInt8) : List UInt8 := if rd x 0 == 'a'.toNat.toUInt64 then put [] 1 else put [] 2
+## list literal output
+def m (x : List UInt8) : List UInt8 := [1, 2, (rd x 0).toUInt8]
+## unless and nested if in do
+def f (a : UInt64) : UInt64 := Id.run do
+  let mut r := a
+  unless a > 5 do r := r + 1
+  if a == 2 then r := r * 2 else if a == 3 then r := 0
+  return r
+def m (x : List UInt8) : List UInt8 := put [] (f (rd x 0))
+## output list as a parameter, the input before it
+def w8 (x : List UInt8) : Nat → UInt64 → List UInt8 → List UInt8
+  | 0, _, o => o
+  | n + 1, v, o => w8 x n (v >>> 8) (put o v)
+def m (x : List UInt8) : List UInt8 := w8 x 8 (rd x 0 * 0x100000001b3) []
+## output list as the only list parameter
+def w8 : Nat → UInt64 → List UInt8 → List UInt8
+  | 0, _, o => o
+  | n + 1, v, o => w8 n (v >>> 8) (put o v)
+def m (x : List UInt8) : List UInt8 := w8 8 (rd x 0 * 0x100000001b3) []

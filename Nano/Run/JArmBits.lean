@@ -1,5 +1,5 @@
 /- The byte/word ends of the J → AArch64 translator `C.e45` (Nano/Codegen/JArm):
-`e68` reads Gen's little-endian bytes back into its words (`e68_g40`, the inverse of `C.g40`), and
+`e68` reads Gen's little-endian bytes back into its words (`e68_le4`, the inverse of `C.g40`), and
 `e49` writes the words as `JT.wordBytes` (`e49_wordBytes`). -/
 import Nano.Codegen.JArm
 import Nano.Run.ArmEncOK
@@ -8,70 +8,71 @@ namespace NanoMain
 open JT
 
 /-! ## `e68`: bytes → words -/
-
-theorem flat_getD : ∀ (ws : List UInt64) (m j : Nat), m < ws.length → j < 4 →
-    (ws.flatMap ArmRA.le4).getD (4 * m + j) 0 = (ArmRA.le4 (ws.getD m 0)).getD j 0
-  | [], m, j, h, _ => by simp at h
-  | v :: ws, 0, j, _, hj => by
-    rw [List.flatMap_cons, List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD,
-      List.getElem?_append_left (by simp [ArmRA.le4]; omega)]; simp
-  | v :: ws, m + 1, j, h, hj => by
-    rw [List.flatMap_cons, List.getD_eq_getElem?_getD,
-      List.getElem?_append_right (by simp [ArmRA.le4]; omega),
-      show 4 * (m + 1) + j - (ArmRA.le4 v).length = 4 * m + j by simp [ArmRA.le4]; omega,
-      ← List.getD_eq_getElem?_getD, flat_getD ws m j (by simpa using h) hj]
-    simp
-
-theorem flat_len (ws : List UInt64) : (ws.flatMap ArmRA.le4).length = 4 * ws.length := by
+theorem le4_get (ws : List UInt64) (n q : Nat) (hn : n < ws.length) (hq : q < 4) : (ws.flatMap JBits.le4)[4 * n + q]? = (JBits.le4 ws[n])[q]? := by
+  induction ws generalizing n with
+  | nil => simp at hn
+  | cons w ws ih =>
+    have hl : (JBits.le4 w).length = 4 := rfl
+    rw [List.flatMap_cons]
+    cases n with
+    | zero => rw [List.getElem?_append_left (by omega)]; simp
+    | succ n =>
+      rw [List.getElem?_append_right (by omega), hl, show 4 * (n + 1) + q - 4 = 4 * n + q by omega]
+      simpa using ih n (by simpa using hn)
+theorem le4_len (ws : List UInt64) : (ws.flatMap JBits.le4).length = 4 * ws.length := by
   induction ws with
   | nil => rfl
-  | cons v ws ih => rw [List.flatMap_cons, List.length_append, ih]; simp [ArmRA.le4]; omega
+  | cons w ws ih => rw [List.flatMap_cons, List.length_append, ih, show (JBits.le4 w).length = 4 from rfl]; simp; omega
+theorem four (u : UInt64) (h : u.toNat < 2 ^ 32) :
+    (u.toUInt8.toUInt64 ||| ((u >>> 8).toUInt8.toUInt64 <<< 8) ||| ((u >>> 16).toUInt8.toUInt64 <<< 16) ||| ((u >>> 24).toUInt8.toUInt64 <<< 24)) = u := by
+  apply UInt64.toNat_inj.1
+  apply Nat.eq_of_testBit_eq; intro i
+  have hb : 32 ≤ i → u.toNat.testBit i = false := fun hi => Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le h (Nat.pow_le_pow_right (by decide) hi))
+  have m8 : ∀ a j : Nat, (a % 256).testBit j = (decide (j < 8) && a.testBit j) := fun a j => by rw [show 256 = 2 ^ 8 from rfl, Nat.testBit_mod_two_pow]
+  have m64 : ∀ a j : Nat, (a % 18446744073709551616).testBit j = (decide (j < 64) && a.testBit j) := fun a j => by rw [show 18446744073709551616 = 2 ^ 64 from rfl, Nat.testBit_mod_two_pow]
+  simp only [UInt64.toNat_or, UInt64.toNat_shiftLeft, UInt64.toNat_shiftRight, UInt8.toNat_toUInt64, UInt64.toNat_toUInt8, Nat.testBit_or, m8, m64, Nat.testBit_shiftLeft, Nat.testBit_shiftRight,
+    UInt64.reduceToNat, Nat.reduceMod, Nat.reducePow]
+  by_cases h1 : i < 8
+  · simp [h1, show ¬ 8 ≤ i by omega, show ¬ 16 ≤ i by omega, show ¬ 24 ≤ i by omega]
+  by_cases h2 : i < 16
+  · simp [h1, show 8 ≤ i by omega, show ¬ 16 ≤ i by omega, show ¬ 24 ≤ i by omega, show i - 8 < 8 by omega, show i < 64 by omega, show 8 + (i - 8) = i by omega]
+  by_cases h3 : i < 24
+  · simp [h1, show 8 ≤ i by omega, show 16 ≤ i by omega, show ¬ 24 ≤ i by omega, show ¬ i - 8 < 8 by omega, show i - 16 < 8 by omega, show i < 64 by omega, show 16 + (i - 16) = i by omega]
+  by_cases h4 : i < 32
+  · simp [h1, show 8 ≤ i by omega, show 16 ≤ i by omega, show 24 ≤ i by omega, show ¬ i - 8 < 8 by omega, show ¬ i - 16 < 8 by omega, show i - 24 < 8 by omega, show i < 64 by omega,
+      show 24 + (i - 24) = i by omega]
+  · rw [hb (by omega)]; simp [h1, show ¬ i - 8 < 8 by omega, show ¬ i - 16 < 8 by omega, show ¬ i - 24 < 8 by omega]
+/-- **bytes back to words**: `e68` reads what `g40` wrote -/
+theorem e68_le4 (ws : List UInt64) (hl : ws.length < 2 ^ 60) (hw : ∀ u ∈ ws, u.toNat < 2 ^ 32) : ∀ (k n : Nat) (o : Buf), ws.length ≤ n + k → n ≤ ws.length →
+    C.e68 k (ws.flatMap JBits.le4) (4 * n).toUInt64 o = o ++ ws.drop n
+  | 0, n, o, h1, h2 => by have : n = ws.length := by omega
+                          subst this; simp [C.e68]
+  | k + 1, n, o, h1, h2 => by
+    have hL := le4_len ws
+    simp only [C.e68]
+    have a : ∀ q, q < 4 → (4 * n).toUInt64 + q.toUInt64 = (4 * n + q).toUInt64 := fun q _ => by
+      apply UInt64.toNat_inj.1; simp [Nat.toUInt64]
+    by_cases hi : n < ws.length
+    · have b : ∀ q, q < 4 → rd (ws.flatMap JBits.le4) (4 * n + q).toUInt64 = ((JBits.le4 ws[n]).getD q 0).toUInt64 := fun q hq => by
+        unfold rd; rw [U64.toU_toNat _ (by omega), List.getD_eq_getElem?_getD, le4_get ws n q hi hq, List.getD_eq_getElem?_getD]
+      have c : (4 * n).toUInt64 + 3 < len (ws.flatMap JBits.le4) := by
+        rw [show (3 : UInt64) = (3 : Nat).toUInt64 from rfl, a 3 (by omega)]; unfold len
+        exact (U64.toU_lt _ _ (by omega) (by omega)).2 (by omega)
+      rw [ite_eq_left c, show (4 * n).toUInt64 + 4 = (4 * (n + 1)).toUInt64 by apply UInt64.toNat_inj.1; simp [Nat.toUInt64]; omega,
+        e68_le4 ws hl hw k (n + 1) _ (by omega) (by omega)]
+      have b0 := b 0 (by omega); have b1 := b 1 (by omega); have b2 := b 2 (by omega); have b3 := b 3 (by omega)
+      rw [← a 1 (by omega)] at b1; rw [← a 2 (by omega)] at b2; rw [← a 3 (by omega)] at b3
+      rw [Nat.add_zero] at b0
+      rw [b0, show (1 : UInt64) = (1 : Nat).toUInt64 from rfl, show (2 : UInt64) = (2 : Nat).toUInt64 from rfl, show (3 : UInt64) = (3 : Nat).toUInt64 from rfl, b1, b2, b3]
+      have f := four ws[n] (hw _ (List.getElem_mem hi))
+      rw [show (((JBits.le4 ws[n]).getD 0 0).toUInt64 ||| (((JBits.le4 ws[n]).getD 1 0).toUInt64 <<< 8) ||| (((JBits.le4 ws[n]).getD 2 0).toUInt64 <<< 16) |||
+        (((JBits.le4 ws[n]).getD 3 0).toUInt64 <<< 24)) = ws[n] from f]
+      simp [bpush]
+    · have c : ¬ (4 * n).toUInt64 + 3 < len (ws.flatMap JBits.le4) := by
+        rw [show (3 : UInt64) = (3 : Nat).toUInt64 from rfl, a 3 (by omega)]; unfold len
+        exact fun q => by have := (U64.toU_lt _ _ (by omega) (by omega)).1 q; omega
+      rw [ite_eq_right c, List.drop_of_length_le (by omega), List.append_nil]
 
-/-- `e68` from byte `4·m` on: the words from `m` on are pushed (fuel `k` ≥ the words left) -/
-theorem e68_gen (ws : List UInt64) (hb : ∀ w ∈ ws, w.toNat < 2 ^ 32) (hl : 4 * ws.length + 4 < 2 ^ 64) :
-    ∀ (k m : Nat) (w : Buf), m ≤ ws.length → ws.length ≤ m + k →
-      C.e68 k (ws.flatMap ArmRA.le4) (UInt64.ofNat (4 * m)) w = w ++ ws.drop m
-  | 0, m, w, h1, h2 => by
-    rw [List.drop_of_length_le (by omega)]; simp [C.e68]
-  | k + 1, m, w, h1, h2 => by
-    simp only [C.e68, len, flat_len]
-    have i1 : (UInt64.ofNat (4 * m) + 1).toNat = 4 * m + 1 := by simp; omega
-    have i2 : (UInt64.ofNat (4 * m) + 2).toNat = 4 * m + 2 := by simp; omega
-    have i3 : (UInt64.ofNat (4 * m) + 3).toNat = 4 * m + 3 := by simp; omega
-    by_cases h : m < ws.length
-    · have hlt : UInt64.ofNat (4 * m) + 3 < (4 * ws.length).toUInt64 := by
-        rw [UInt64.lt_iff_toNat_lt, i3]; simp; omega
-      have e1 : UInt64.ofNat (4 * m) + 4 = UInt64.ofNat (4 * (m + 1)) := by
-        apply UInt64.toNat_inj.1; simp; omega
-      have r0 : rd (ws.flatMap ArmRA.le4) (UInt64.ofNat (4 * m)) = ((ArmRA.le4 (ws.getD m 0)).getD 0 0).toUInt64 := by
-        unfold rd; rw [show (UInt64.ofNat (4 * m)).toNat = 4 * m + 0 by simp; omega, flat_getD ws m 0 h (by omega)]
-      have r1 : rd (ws.flatMap ArmRA.le4) (UInt64.ofNat (4 * m) + 1) = ((ArmRA.le4 (ws.getD m 0)).getD 1 0).toUInt64 := by
-        unfold rd; rw [i1, flat_getD ws m 1 h (by omega)]
-      have r2 : rd (ws.flatMap ArmRA.le4) (UInt64.ofNat (4 * m) + 2) = ((ArmRA.le4 (ws.getD m 0)).getD 2 0).toUInt64 := by
-        unfold rd; rw [i2, flat_getD ws m 2 h (by omega)]
-      have r3 : rd (ws.flatMap ArmRA.le4) (UInt64.ofNat (4 * m) + 3) = ((ArmRA.le4 (ws.getD m 0)).getD 3 0).toUInt64 := by
-        unfold rd; rw [i3, flat_getD ws m 3 h (by omega)]
-      simp only [hlt, ↓reduceIte]
-      rw [e1, e68_gen ws hb hl k (m + 1) _ (by omega) (by omega)]
-      change _ = w ++ List.drop m ws
-      rw [List.drop_eq_getElem_cons h]
-      have hw : ws.getD m 0 = ws[m] := by simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h]
-      have wb := ArmRA.word_back (ws.getD m 0) (by rw [hw]; exact hb _ (List.getElem_mem h))
-      rw [r0, r1, r2, r3, wb, hw]; simp [bpush]
-    · have hlt : ¬ UInt64.ofNat (4 * m) + 3 < (4 * ws.length).toUInt64 := by
-        rw [UInt64.lt_iff_toNat_lt, i3]; simp; omega
-      simp only [hlt, ↓reduceIte]; rw [List.drop_of_length_le (by omega)]; simp
-
-/-- **L1**: `e68` (with `e45`'s fuel) inverts Gen's `g40` -/
-theorem e68_g40 (c0 : List UInt8) (ws : List UInt64) (hb : ∀ w ∈ ws, w.toNat < 2 ^ 32) (hl : ws.length < 2 ^ 18) :
-    C.e68 (len' (C.g40 16777216 c0 ws 0 [])) (C.g40 16777216 c0 ws 0 []) 0 bnew = ws := by
-  have e : C.g40 16777216 c0 ws 0 [] = ws.flatMap ArmRA.le4 := by
-    have := g40_le4 c0 ws (by omega) 16777216 0 [] (by omega) (by omega)
-    simpa using this
-  rw [e]
-  have := e68_gen ws hb (by omega) (len' (ws.flatMap ArmRA.le4)) 0 bnew (by omega)
-    (by simp only [len', flat_len]; omega)
-  simpa [bnew] using this
 
 /-! ## `e49`: words → bytes -/
 
@@ -83,7 +84,7 @@ theorem e49_g40 : ∀ (k : Nat) (c : List UInt8) (w : Buf) (i : UInt64) (o : Lis
     · exact e49_g40 k c w _ _
     · rfl
 
-theorem le4_wordBytes (ws : List UInt64) : ws.flatMap ArmRA.le4 = wordBytes (ws.map UInt64.toNat) := by
+theorem le4_wordBytes (ws : List UInt64) : ws.flatMap JBits.le4 = wordBytes (ws.map UInt64.toNat) := by
   unfold wordBytes; rw [List.flatMap_map]; congr 1; funext v
   rw [← le4_wb v.toNat]; congr 1; apply UInt64.toNat_inj.1; simp
 

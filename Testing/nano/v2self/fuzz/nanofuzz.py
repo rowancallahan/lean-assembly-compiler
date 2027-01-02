@@ -15,6 +15,7 @@ usage: nanofuzz.py SEED N WORKDIR [MUT=0.5] [INPUTS=4] [SHRINK=1]
 Categories: ALARM = B2 accepts what the reference rejects, B2 output differs from OK output, B2 traps, or B2 accepts a
 program Lean rejects.  GAP = B2 rejects what the reference accepts (completeness, not soundness)."""
 import os, re, random, subprocess, sys, shutil, collections, concurrent.futures as cf
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../run")); import runcode as RC   # accept / reject / crash
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 V2 = os.path.abspath(os.path.join(HERE, '..'))
@@ -60,17 +61,15 @@ def mutate(t):
 
 def run(exe, args):
     p = subprocess.run([exe] + args, capture_output=True, text=True)
-    m = re.search(r'a0 = (-?\d+)', p.stderr)
+    m = re.search(r'status (-?\d+)', p.stderr)
     return p.returncode, (int(m.group(1)) if m else None)
 
 def b2_compile(name, text):
     src = os.path.join(WORK, name + '.lean'); bn = os.path.join(WORK, name + '.bin')
     with open(src, 'w') as f: f.write(text)
-    rc, a0 = run(os.path.join(WORK, 'nanorun'), [B2, src, bn])
-    code = open(bn, 'rb').read() if os.path.exists(bn) else b''
-    if rc == 3 or a0 is None: return 'trap', None
-    if a0 == -1: return 'oom', None
-    return ('acc' if code else 'rej'), bn
+    st, code = RC.nanorun(os.path.join(WORK, 'nanorun'), B2, src, bn)
+    if st == -12: return 'oom', None
+    return ('acc' if RC.verdict(st, code, src) else 'rej'), bn
 
 def b2_run(name, bn, inputs, work=None):
     out = []
@@ -80,7 +79,7 @@ def b2_run(name, bn, inputs, work=None):
         args = [bn, ip, op] + ([str(work)] if work else [])
         rc, a0 = run(os.path.join(WORK, 'nanorun'), args)
         if rc == 3 or a0 is None: out.append(('trap', None)); continue
-        st = {0: 'ok', 1: 'ok', -1: 'oom', -2: 'cap'}.get(a0, f'a0={a0}')
+        st = {0: 'ok', -12: 'oom', -105: 'cap'}.get(a0, f'a0={a0}')
         out.append((st, open(op, 'rb').read() if st == 'ok' else None))
     return out
 
@@ -281,6 +280,7 @@ def main():
             print(f'{nm}: {cat} -> minimized to {len(small.splitlines())} lines')
             with open(os.path.join(WORK, 'alarms', nm + '.min.lean'), 'w') as f: f.write(small)
             minimized[nm] = small
+    gap = sum(k for c, k in cnt.items() if c.startswith('GAP')); assert gap <= len(items) // 4, f'nano refuses {gap} programs that the rules accept: the test covers little'
     nacc, nruns, lfails = lean_accept_check(info, [nm for nm, _, _ in items])
     for nm, c, d in lfails:
         print(f'FAIL lean accept-side {nm}: {c}: {d}')

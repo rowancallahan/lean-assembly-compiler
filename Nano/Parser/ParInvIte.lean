@@ -4,18 +4,6 @@ import Nano.Parser.ParInvLetEnd
 namespace ParInv
 open C BufL ParSpec ParRun
 
-/-- a shape code decodes to one optional shape -/
-theorem ShOpt.det' {h : Buf} {c : UInt64} {o o' : Option Sh} (r : ShOpt h c o) (r' : ShOpt h c o') : o = o' := by
-  cases o with
-  | none =>
-    cases o' with
-    | none => rfl
-    | some s' => simp only [ShOpt] at r r'; subst r; cases r' with | pr h5 => simp at h5
-  | some s =>
-    cases o' with
-    | none => simp only [ShOpt] at r r'; subst r'; cases r with | pr h5 => simp at h5
-    | some s' => exact congrArg some (ShapeCode.det r r')
-
 theorem b01_or (p q : Bool) : b01 p ||| b01 q = b01 (p || q) := by cases p <;> cases q <;> rfl
 
 theorem h_mkIte {h ts : Buf} {st : St} {c : Nat} {fs : List Frame} (r : Rep h ts st (.mkIte c :: fs))
@@ -30,27 +18,35 @@ theorem h_mkIte {h ts : Buf} {st : St} {c : Nat} {fs : List Frame} (r : Rep h ts
   subst ea'
   generalize hh : bset h 5 fs.length.toUInt64 = h1 at E R1
   obtain ⟨hn7, hl, har⟩ := rep_bounds R1
-  have rA := R1.2.2.2.2.2.2.2.1
-  have h8le : (bget h1 8).toNat ≤ 4096 := by rw [rA.2.2.1]; exact rA.2.2.2.1
+  have rA := R1.arena
+  have h8le : (bget h1 8).toNat ≤ 4096 := by rw [rA.nVals]; exact rA.valsLe
   generalize e4 : bget h1 (d5 + 8 * bget h1 (d3 + bget h1 8 - 4) + 3) = cA
   generalize e3 : bget h1 (d5 + 8 * bget h1 (d3 + bget h1 8 - 3) + 3) = cB
   generalize e2 : bget h1 (d5 + 8 * bget h1 (d3 + bget h1 8 - 2) + 3) = cT
   generalize e1 : bget h1 (d5 + 8 * bget h1 (d3 + bget h1 8 - 1) + 3) = cE
   generalize p2 : bget h1 (d5 + 8 * bget h1 (d3 + bget h1 8 - 2) + 4) = pT
   generalize p1 : bget h1 (d5 + 8 * bget h1 (d3 + bget h1 8 - 1) + 4) = pE
-  have ev : step h = (if cA == 1 then if cB == 1 then if cT == cE then v5 h1 4 c.toUInt64 0 cE (pT ||| pE) 4
-      else bset h1 0 0 else bset h1 0 0 else bset h1 0 0) := by
-    rw [E]; simp only [Frame.code, v96, v111, e4, e3, e2, e1, p2, p1]; simp
+  have ev : step h = (if v216 cA cB = 1 ∨ v216 cA cB = 2 ∨ v216 cA cB = 5 ∨ 16384 < v216 cA cB then
+      if v216 cT cE = 0 then bset h1 0 0 else v5 h1 4 c.toUInt64 0 (v216 cT cE - 1) (pT ||| pE) 4 else bset h1 0 0) := by
+    rw [E]; simp only [Frame.code, v96, v111, e4, e3, e2, e1, p2, p1, beq_iff_eq]
+    by_cases q1 : v216 cA cB = 1
+    · simp [q1, k1]
+    by_cases q2 : v216 cA cB = 2
+    · simp [q2, k1]
+    by_cases q3 : v216 cA cB = 5
+    · simp [q3, k1]
+    by_cases q4 : 16384 < v216 cA cB
+    · simp [q1, q2, q3, q4, k1]
+    · simp [q1, q2, q3, q4, k0]
   rw [ev] at hs ⊢
   have dead : ∀ g : Buf, g = bset h1 0 0 → bget g 0 ≠ 0 → False := fun g e hg => hg (by rw [e]; exact stat0 _ (by omega))
-  by_cases ca : cA = 1
-  · by_cases cb : cB = 1
-    · by_cases ct : cT = cE
-      · simp only [ca, cb, ct, beq_self_eq_true, if_true] at hs ⊢
+  by_cases ca : v216 cA cB = 1 ∨ v216 cA cB = 2 ∨ v216 cA cB = 5 ∨ 16384 < v216 cA cB
+  · by_cases ct : ¬ v216 cT cE = 0
+    · · rw [ite_eq_left ca, ite_eq_right ct] at hs ⊢
         obtain ⟨_, g2, _⟩ := v5_guards _ _ _ _ _ _ _ (by omega) hs
         have g2' := UInt64.lt_iff_toNat_lt.mp g2
-        rw [tn_add _ _ (by simp; omega)] at g2'
-        simp only [show (4 : UInt64).toNat = 4 from rfl, show (1 : UInt64).toNat = 1 from rfl, rA.2.2.1] at g2'
+        rw [U64.toNat_add _ _ (by simp; omega)] at g2'
+        simp only [show (4 : UInt64).toNat = 4 from rfl, show (1 : UInt64).toNat = 1 from rfl, rA.nVals] at g2'
         obtain ⟨ve, vt, vb, va, rest, evs⟩ : ∃ ve vt vb va rest, st.vals = ve :: vt :: vb :: va :: rest := by
           match hv : st.vals with
           | ve :: vt :: vb :: va :: rest => exact ⟨ve, vt, vb, va, rest, rfl⟩
@@ -60,7 +56,7 @@ theorem h_mkIte {h ts : Buf} {st : St} {c : Nat} {fs : List Frame} (r : Rep h ts
           | [_, _, _] => simp [hv] at g2'
         have lk : ∀ k, k < 4 → k < st.vals.length := fun k hk => by rw [evs]; simp; omega
         have oc : ∀ k (hk : k < 4), bget h1 (d3 + bget h1 8 - (k + 1).toUInt64) = opAt h1 (st.vals.length - 1 - k) :=
-          fun k hk => opCell rA.2.2.1 rA.2.2.2.1 k (lk k hk)
+          fun k hk => opCell rA.nVals rA.valsLe k (lk k hk)
         have fk : ∀ k (hk : k < 4), ∃ ids, RNRep h1 (bget h1 (d3 + bget h1 8 - (k + 1).toUInt64)) (st.vals[k]'(lk k hk)) ids := by
           intro k hk; rw [oc k hk]; exact val_rep rA k (lk k hk)
         obtain ⟨_, rE⟩ := fk 0 (by decide); obtain ⟨_, rT⟩ := fk 1 (by decide)
@@ -70,20 +66,35 @@ theorem h_mkIte {h ts : Buf} {st : St} {c : Nat} {fs : List Frame} (r : Rep h ts
           show ((2 : Nat) + 1).toUInt64 = 3 from rfl, show ((3 : Nat) + 1).toUInt64 = 4 from rfl] at fE fT fB fA
         rw [e1, p1] at fE; rw [e2, p2] at fT; rw [e3] at fB; rw [e4] at fA
         simp only [evs, List.getElem_cons_zero, List.getElem_cons_succ] at fE fT fB fA
-        rw [ca] at fA; rw [cb] at fB; rw [ct] at fT
-        have sa := shOpt_one fA.2.2.2.1; have sb := shOpt_one fB.2.2.2.1
-        have stE := ShOpt.det' fT.2.2.2.1 fE.2.2.2.1
+        obtain ⟨c1, j1, r1⟩ := v216_join fA.2.2.2.1 fB.2.2.2.1 (by rintro z; rw [z] at ca; revert ca; decide)
+        have hc1 : c1 = none ∨ c1 = some .uw ∨ c1 = some .nt ∨ c1 = some .b8 ∨ c1 = some .big := by
+          rcases ca with e | e | e | e <;> try rw [e] at r1
+          · exact .inl (ShOpt.det' (o' := none) r1 rfl)
+          · exact .inr (.inl (ShOpt.det' (o' := some .uw) r1 ShapeCode.uw))
+          · exact .inr (.inr (.inl (ShOpt.det' (o' := some .nt) r1 ShapeCode.nt)))
+          · have hl := UInt64.lt_iff_toNat_lt.mp e
+            have hs1 : (v216 cA cB - 1).toNat = (v216 cA cB).toNat - 1 := UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (by simp at hl ⊢; omega))
+            generalize v216 cA cB - 1 = m at r1 hs1
+            simp at hl
+            cases c1 with
+            | none => simp only [ShOpt] at r1; rw [r1] at hs1; simp at hs1; omega
+            | some s =>
+              have hb := ShapeCode.bound r1
+              have hm : m = 16384 ∨ m = 16385 := by
+                rcases (by omega : m.toNat = 16384 ∨ m.toNat = 16385) with h | h
+                · exact .inl (UInt64.toNat_inj.mp h)
+                · exact .inr (UInt64.toNat_inj.mp h)
+              rcases hm with rfl | rfl
+              · exact .inr (.inr (.inr (.inl (ShOpt.det' (o' := some .b8) r1 ShapeCode.b8))))
+              · exact .inr (.inr (.inr (.inr (ShOpt.det' (o' := some .big) r1 ShapeCode.big))))
+        obtain ⟨w, j2, r2⟩ := v216_join fT.2.2.2.1 fE.2.2.2.1 ct
         rw [fT.2.2.2.2, fE.2.2.2.2, b01_or] at hs ⊢
-        obtain ⟨st', em, R2⟩ := rep_v5g R1 hnf 4 4 c 0 ve.sh (vt.pend || ve.pend) cE fE.2.2.2.1 (by decide)
+        obtain ⟨st', em, R2⟩ := rep_v5g R1 hnf 4 4 c 0 w (vt.pend || ve.pend) _ r2 (by decide)
           (fun _ _ => ⟨hc, by decide⟩) (by decide) (by simpa using hs)
         refine ⟨[], st', ?_, by simpa using R2⟩
-        simp only [stepF, evs, sa, sb, stE, and_self, if_true]
+        simp only [stepF, evs, j1, j2, hc1, ite_true]
         rw [em]; rfl
-      · have n : (cT == cE) = false := by simpa using ct
-        simp only [ca, cb, n, beq_self_eq_true, if_true, if_false] at hs; exact (dead _ rfl hs).elim
-    · have n : (cB == 1) = false := by simpa using cb
-      simp only [ca, n, beq_self_eq_true, if_true, if_false] at hs; exact (dead _ rfl hs).elim
-  · have n : (cA == 1) = false := by simpa using ca
-    simp only [n, if_false] at hs; exact (dead _ rfl hs).elim
+    · rw [ite_eq_left ca, ite_eq_left (Decidable.of_not_not ct)] at hs; exact (dead _ rfl hs).elim
+  · rw [ite_eq_right ca] at hs; exact (dead _ rfl hs).elim
 
 end ParInv

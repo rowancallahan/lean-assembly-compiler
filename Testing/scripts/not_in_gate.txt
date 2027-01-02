@@ -1,0 +1,148 @@
+# not_in_gate.txt: test files under Testing/ that no gate step runs, and why (read by test_registry.py; Testing/notes/TEST_AUDIT.md).
+# FILE | KIND | REASON.  KIND: tool = run by hand, gives no pass or fail for the gate; part = a step uses it in a way test_registry.py cannot see;
+# delete = proposed for deletion, not deleted.
+Testing/bench/nano-compile/make_inputs.py | tool | benchmark: instruction counts and profiles, no verdict
+Testing/bench/nano-compile/profile_growth.py | tool | benchmark: instruction counts and profiles, no verdict
+Testing/bench/nano-compile/profile_regions.py | tool | benchmark: instruction counts and profiles, no verdict
+Testing/bench/nano-compile/profile_self.sh | tool | benchmark: instruction counts and profiles, no verdict
+Testing/bench/nano-compile/run_bench.sh | tool | benchmark: instruction counts and profiles, no verdict
+Testing/bench/nano-compile/synth_scaling.py | tool | benchmark: instruction counts and profiles, no verdict
+Testing/blockers/book_run.py | tool | measurement for FEATURE_BLOCKERS.md; needs the external book and lean-align checkouts
+Testing/blockers/book_sets.py | tool | measurement for FEATURE_BLOCKERS.md; needs the external book and lean-align checkouts
+Testing/blockers/stage.py | tool | measurement for FEATURE_BLOCKERS.md; needs the external book and lean-align checkouts
+Testing/blockers/table.py | tool | measurement for FEATURE_BLOCKERS.md; needs the external book and lean-align checkouts
+Testing/denotes_real/CheckGenTabs.lean | tool | report on the prelude tables, no verdict of its own; step prelude checks the prelude as a whole
+Testing/denotes_real/CheckIteGen.lean | tool | one-off check of six statements against the export, passes; step prelude checks the prelude as a whole
+Testing/denotes_real/GenCF.lean | tool | generator: the compiler's own fragment for a by-hand con-leche run; not run in the audit
+Testing/denotes_real/GenLean.lean | tool | generator of Lean files for a by-hand con-leche run
+Testing/denotes_real/GenRoundTrip.lean | tool | one-off check of the export writer, passes (105 s)
+Testing/denotes_real/check_theorem.sh | tool | by hand before a release: needs leanexport and the con-leche checker binary
+Testing/denotes_real/kdec/gen_kc.lean | tool | generators of the kernel-decided examples in kdec/
+Testing/denotes_real/kdec/gen_kdec.py | tool | generators of the kernel-decided examples in kdec/
+Testing/denotes_real/kdec/gen_kprog.py | tool | generators of the kernel-decided examples in kdec/
+Testing/denotes_real/selfcheck.sh | tool | by hand before a release: needs leanexport and the con-leche checker binary
+Testing/nano/expr/build_D.py | tool | by hand: the self-hosted decoder D.bin against its Lean definition; part of check_D.sh: 23 minutes, so in no step (GATERV.md)
+Testing/nano/expr/check_D.sh | tool | by hand: the self-hosted decoder D.bin against its Lean definition; 23 minutes, so in no step (GATERV.md); passes
+Testing/nano/expr/dec_ref.lean | tool | by hand: the self-hosted decoder D.bin against its Lean definition; part of check_D.sh: 23 minutes, so in no step (GATERV.md)
+Testing/nano/listparam/proto_spec.py | tool | prototype for LIST_PARAM.md, kept as evidence
+Testing/nano/lists/building/bldcode.lean | part | built and run by lists/run.sh
+Testing/nano/lists/building/ex.py | tool | by hand: every small expression with the forms that build lists, rules against Lean (5 operations: hours); lists/run.sh runs random ones
+Testing/nano/lists/building/handpairs.py | tool | by hand: list forms with a hand-written memory routine on three targets; needs built modules of Main/ (its header)
+Testing/nano/lists/uint8/facts.lean | tool | by hand: what each operator on UInt8 means, all pairs of bytes (prints a table)
+Testing/nano/lists/uint8/small.py | tool | by hand: complete small sets of programs with UInt8, rules against Lean (minutes to hours); lists/run.sh runs random ones
+Testing/nano/memory/byhand/show.lean | tool | prints what an entry of a table of routines needs for a program (MEMORY_INTERFACE.md), no verdict
+Testing/nano/memory/occurs.lean | tool | counts how often the forms of OWN_SHARE.md could be used, no verdict
+Testing/nano/narrow/classify.py | tool | measures what nano refuses; probe.py --dump made probeset/narrow, which step probes runs
+Testing/nano/narrow/probe.py | tool | measures what nano refuses; probe.py --dump made probeset/narrow, which step probes runs
+Testing/nano/narrow/xform.py | tool | measures what nano refuses; probe.py --dump made probeset/narrow, which step probes runs
+Testing/nano/probeset/baseline_wild.txt | part | data for LEX_KEYWORDS.md: verdicts for a branch's own probes; its lines were meant to be appended to baseline.txt
+Testing/nano/v2self/arm/compile.sh | tool | compiles or runs one program on ARM by hand
+Testing/nano/v2self/arm/run.sh | tool | compiles or runs one program on ARM by hand
+Testing/nano/v2self/arm/try_arm.sh | tool | compiles or runs one program on ARM by hand
+Testing/nano/v2self/boot/bisect_g41.py | tool | debugging aid for the bootstrap
+Testing/nano/v2self/boot/cmp_prelude.py | tool | debugging aid for the bootstrap
+Testing/nano/v2self/cert/gen_selfin_S.lean | tool | updates Nano/Tests/SelfIn*.lean after a change of the defs; step root builds the result
+Testing/nano/v2self/cert/renumber_selfin.py | tool | updates the def numbers in Nano/Tests/SelfInPath.lean after a change of the defs; step root builds the result
+Testing/nano/v2self/cg_vertical.lean | tool | debugging aid
+Testing/nano/v2self/cg_whole.lean | tool | debugging aid
+Testing/nano/v2self/fuzz/arm_loop.sh | tool | runs a gate fuzzer for ever or on many branches
+Testing/nano/v2self/fuzz/feat_branches.sh | tool | runs a gate fuzzer for ever or on many branches
+Testing/nano/v2self/gen_layout.py | tool | rewrites the parser's memory layout when the def cap changes (DEF_CAP.md)
+Testing/nano/v2self/native_arm/SHA256SUMS | part | hash of GA_arm.bin; step selfhost compares the file itself
+Testing/nano/v2self/native_arm/bench.sh | tool | benchmark, no verdict
+Testing/nano/v2self/native_arm/dyn_count.sh | tool | benchmark, no verdict
+Testing/nano/v2self/native_arm/run.sh | tool | compiles or runs one program on ARM by hand
+Testing/nano/v2self/native_arm/test_jarm.sh | tool | by hand: builds and checks the J -> ARM translator; step fuzz_j does the same build and fuzzes it
+Testing/nano/v2self/native_arm/uniform_est.py | tool | benchmark, no verdict
+Testing/nano/v2self/numrule/check.lean | part | built and run by numrule/run.sh (through a variable)
+Testing/nano/v2self/stage/stage.lean | part | built and run by stage/stages.py (step stages)
+Testing/nano/v2self/own/own_run.lean | tool | debugging aid
+Testing/nano/v2self/run/fuzz/run_loop.sh | tool | runs a gate fuzzer for ever or on many branches
+Testing/nano/v2self/rvtrace.py | tool | debugging aid
+Testing/nattrial/NatProg.lean | tool | the first hand-made Nat program; used by sab_hand.sh and cmp_hand.py
+Testing/nattrial/check_proposal.sh | tool | checks RightOrStopsRV.lean.proposal without the Sail model; superseded by trialexport/join (passes on a2e0c40e)
+Testing/nattrial/cmp_hand.py | tool | the hand-made Nat program on 166 inputs; natfuzz.py covers more (passes on a2e0c40e)
+Testing/nattrial/cost.py | tool | benchmark: instructions and bytes per Nat / Int operation, no verdict
+Testing/nattrial/emit.lean | tool | prints what emitXs says on a text, no verdict
+Testing/nattrial/oldcases.py | tool | the cases of trialexport/pgcases.py in another driver; pgcases.py is in the gate
+Testing/nattrial/one.sh | tool | by hand: what the tool says about one program
+Testing/nattrial/sab_hand.sh | tool | the hand-made Nat program with one check removed; sab.sh in the gate does this for each operation (passes on a2e0c40e)
+Testing/nattrial/show.py | tool | by hand: one fuzz program and what the tool says
+Testing/riscv/gen/regen434/Dump.lean | tool | reproduces and compares the regenerated RISC-V model (MODEL_PROVENANCE.md); needs Sail
+Testing/riscv/gen/regen434/NDump.lean | tool | reproduces and compares the regenerated RISC-V model (MODEL_PROVENANCE.md); needs Sail
+Testing/riscv/gen/regen434/Show.lean | tool | reproduces and compares the regenerated RISC-V model (MODEL_PROVENANCE.md); needs Sail
+Testing/riscv/gen/regen434/classify.py | tool | reproduces and compares the regenerated RISC-V model (MODEL_PROVENANCE.md); needs Sail
+Testing/riscv/gen/regen434/cmp.py | tool | reproduces and compares the regenerated RISC-V model (MODEL_PROVENANCE.md); needs Sail
+Testing/riscv/gen/regen434/fdiff.py | tool | reproduces and compares the regenerated RISC-V model (MODEL_PROVENANCE.md); needs Sail
+Testing/riscv/gen/regen434/ncmp.py | tool | reproduces and compares the regenerated RISC-V model (MODEL_PROVENANCE.md); needs Sail
+Testing/riscv/gen/regen434/regen.sh | tool | reproduces and compares the regenerated RISC-V model (MODEL_PROVENANCE.md); needs Sail
+Testing/riscv/gen/regen434/serial_build.sh | tool | reproduces and compares the regenerated RISC-V model (MODEL_PROVENANCE.md); needs Sail
+Testing/riscv/gen/regen434/topo.py | tool | reproduces and compares the regenerated RISC-V model (MODEL_PROVENANCE.md); needs Sail
+Testing/scripts/deadcode.lean | tool | report on the sources, no verdict
+Testing/scripts/deadcode.sh | tool | report on the sources, no verdict
+Testing/scripts/dups.py | tool | report on the sources, no verdict
+Testing/scripts/dups_bridge.py | tool | report on the sources, no verdict
+Testing/scripts/model_hash.sh | tool | report on the sources, no verdict
+Testing/scripts/newly_refused.py | tool | the list for a gate report: programs one compiler accepts and another refuses, no verdict
+Testing/scripts/nocomment.py | tool | report on the sources, no verdict
+Testing/scripts/regress_fuzz.py | tool | compares two compiler binaries, by hand, for a change that must keep the behaviour
+Testing/scripts/reindex_selfin.py | tool | updates Nano/Tests/SelfIn*.lean after a change of the defs; step root builds the result
+Testing/scripts/selfin_update.sh | tool | updates Nano/Tests/SelfIn*.lean after a change of the defs; step root builds the result
+Testing/scripts/touch_cmp.sh | tool | report on the sources, no verdict
+Testing/scripts/trust_closure.lean | tool | report on the sources, no verdict
+Testing/scripts/trust_closure.sh | tool | report on the sources, no verdict
+Testing/scripts/refuse_all.py | tool | 58 test commands against a compiler that refuses everything: each must fail; about 15 minutes, after a run of the gate (its header)
+Testing/scripts/trust_report.py | tool | report on the sources, no verdict
+Testing/trialexport/ReadExport.lean | tool | first prototype, through Lean's export (TRIAL_EXPORT.md); superseded by ProofGen.lean
+Testing/trialexport/cases.py | tool | cases of the first prototype (cases_struct.py, cases_enum.py); pgcases.py is in the gate
+Testing/trialexport/cases_enum.py | part | programs that cases.py reads (step proofgen, through pgcases.py): a copy from keep_round1_protoenum
+Testing/trialexport/cases_struct.py | part | programs that cases.py reads (step proofgen, through pgcases.py): a copy from keep_round1_protostruct
+Testing/trialexport/densefuzz.py | tool | long; needs feat_fuzz.py of the branch under test; run by hand after a change of the number rule
+Testing/trialexport/one.sh | tool | by hand: what the tool says about one program
+Testing/trialexport/run.sh | tool | driver of the first prototype
+Testing/x86/X86Probe.lean | tool | first probe of the Kraken x86 model; needs the x86 package
+Testing/trialexport/gate_faults.py | tool | plants a fault for every step of trialexport/gate.sh; about an hour; run it after a change of that gate
+Testing/nano/structnative/prove.py | tool | a kernel proof per accepted program; needs the oracle of Testing/trialexport, built by hand (15 minutes)
+Testing/programs/cli/build.sh | tool | command line tools: compiles them; not a gate step yet
+Testing/programs/cli/fuzz.py | tool | command line tools against the real programs, 35 seconds for 1000 runs, after build.sh; to become a step with prove.sh
+Testing/programs/cli/prove.sh | tool | command line tools: their theorems, about a minute; to become a step with fuzz.py
+Testing/programs/uefi/build.sh | tool | the command line tools without an operating system; needs mingw
+Testing/programs/uefi/test.py | tool | starts them in QEMU, types commands, compiles the tools and nano itself there, about 40 seconds; needs qemu-system-x86 and ovmf
+Testing/programs/cli/qemu.py | tool | the tools on RISC-V and ARM under QEMU, 5 seconds, after build.sh
+Testing/programs/drivers/build.sh | tool | the nano programs of the drivers: compiles them
+Testing/programs/drivers/image.sh | tool | the drivers and the command line without an operating system; needs mingw
+Testing/programs/drivers/prove.sh | tool | the theorems of the drivers' nano programs, seconds
+Testing/programs/drivers/prove_kraken.sh | tool | the box around Kraken's x86-64 and AArch64 semantics, half a minute; needs the clone of Kraken
+Testing/programs/drivers/fuzz.py | tool | the drivers' nano programs against Python models, seconds, after build.sh
+Testing/programs/drivers/test.py | tool | starts the drivers in QEMU and compares the screen, a minute, after image.sh; needs qemu-system-x86, ovmf and mtools
+Testing/programs/drivers/faults.py | tool | plants mistakes that prove.sh, fuzz.py and test.py must catch, two minutes
+Testing/programs/drivers/vm.py | tool | QEMU for test.py, no verdict
+Testing/programs/drivers/fat_model.py | tool | the model of FAT32 for fuzz.py and test.py, no verdict
+Testing/programs/drivers/mem_model.py | tool | the model of the free memory for fuzz.py and test.py, no verdict
+Testing/programs/drivers/screen_model.py | tool | the model of the screen for fuzz.py and test.py, no verdict
+Testing/programs/drivers/box_model.py | tool | the page walk and the end of a run in the box for fuzz.py, no verdict
+Testing/programs/drivers/check.sh | tool | the drivers: all of the above in one go, six minutes with --all
+Testing/programs/drivers/fonts/draw.py | tool | draws the committed letters from the font, by hand; needs Pillow
+Testing/nano/arrays/facts.lean | tool | lemmas for the plan ARRAYS.md: Lean's arrays against `Buf`, all proved by Lean when run; goes into a gate step with step 3
+Testing/nano/arrays/small.py | tool | step 1 of ARRAYS.md, the small forms: tests of rules that are not in the compiler yet; goes into a gate step with them
+Testing/nano/arrays/band_step1.lean | part | the first target of ARRAYS.md, read by hand so far; goes into a gate step with step 3
+Testing/nano/arrays/tuples.py | tool | step 1b of ARRAYS.md, Bool and enums in tuples: tests of rules that are not in the compiler yet; goes into a gate step with them
+Testing/nano/arrays/smallplant.py | tool | planted mistakes for steps 1 and 1b of ARRAYS.md: rules that are not in the compiler yet; goes into a gate step with them
+Testing/nano/arrays/uint32/fuzz.py | tool | step 2 of ARRAYS.md, UInt32: tests of rules that are not in the compiler yet; goes into a gate step with them
+Testing/nano/arrays/uint32/plant.py | tool | step 2 of ARRAYS.md, UInt32: planted mistakes for rules that are not in the compiler yet; goes into a gate step with them
+Testing/nano/arrays/uint32/facts.lean | tool | step 2 of ARRAYS.md, UInt32: the meaning of the operators, proved; run by hand so far; goes into a gate step with them
+Testing/nano/arrays/hand.py | tool | step 3 of ARRAYS.md, arrays by hand and the target: tests of rules that are not in the compiler yet; goes into a gate step with them
+Testing/nano/arrays/band_target.lean | part | the first target of ARRAYS.md, unchanged text, read by hand.py; goes into a gate step with step 3
+Testing/nano/arrays/fuzz.py | tool | step 3 of ARRAYS.md, random array programs: tests of rules that are not in the compiler yet; goes into a gate step with them
+Testing/nano/arrays/arrplant.py | tool | planted mistakes for step 3 of ARRAYS.md: rules that are not in the compiler yet; goes into a gate step with them
+Testing/comparator/challenge.py | part | makes Challenge.lean from the text shown to the owner, for wording_check.sh
+Testing/comparator/wording_check.sh | tool | the wording shown to the owner is the one proved, two others are refused; before a release, by hand: it needs `bwrap` and changes its checkout
+Testing/denotes_real/statement_words.lean | tool | lists con-leche's definitions under the main statement, for STATEMENT.md
+Testing/nano/v2self/leandiff/two.py | tool | the same programs in two versions of Lean, for a move of Lean (LEAN_UPDATE.md): needs both toolchains; nano.py beside it is in step regress
+Testing/nano/v2self/leandiff/one.lean | part | what one version of Lean says, for two.py
+Testing/targets_svg/run.sh | tool | counts what lean-svg needs (TARGETS_SVG.md); needs network, no verdict
+Testing/targets_svg/base.py | tool | counts what lean-svg needs (TARGETS_SVG.md); needs network, no verdict
+Testing/targets_svg/main_path.py | tool | counts what lean-svg needs (TARGETS_SVG.md); needs network, no verdict
+Testing/targets_svg/ran.py | tool | counts what lean-svg needs (TARGETS_SVG.md); needs network, no verdict
+Testing/targets_svg/table.py | tool | counts what lean-svg needs (TARGETS_SVG.md); needs network, no verdict
+Testing/targets_svg/today.py | tool | counts what lean-svg needs (TARGETS_SVG.md); needs network, no verdict

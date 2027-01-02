@@ -14,6 +14,7 @@ A RISC-V processor has 32 registers, each a 64-bit variable. By convention some 
 | `a1` | in: number of input bytes. out: number of output bytes |
 | `a2` | address of the start of the work block (scratch memory) |
 | `a3` | address where the output bytes must be written |
+| `a4` | length of the output block in bytes; a longer output stops with status −34 |
 | `sp` | stack pointer. On entry it must be the END of the work block |
 | `ra` | return address: where the code jumps when it is done |
 | `s1` | a "saved" register; the shim borrows it to remember its own stack pointer |
@@ -21,7 +22,7 @@ A RISC-V processor has 32 registers, each a 64-bit variable. By convention some 
 ## 3. The assembly line, token by token
 ```c
 __asm__ volatile("mv s1, sp\n mv sp, %[top]\n jalr ra, %[code], 0\n mv sp, s1"
-    : "+r"(a0), "+r"(a1), "+r"(a2), "+r"(a3) : [top] "r"(top), [code] "r"(code)
+    : "+r"(a0), "+r"(a1), "+r"(a2), "+r"(a3), "+r"(a4) : [top] "r"(top), [code] "r"(code)
     : "ra", "s1", "t0", …, "a7", "memory");
 ```
 - `mv s1, sp` — copy `sp` into `s1`. (`mv dst, src`.) The C program's own stack pointer is now parked in `s1`.
@@ -32,7 +33,7 @@ __asm__ volatile("mv s1, sp\n mv sp, %[top]\n jalr ra, %[code], 0\n mv sp, s1"
 - `mv sp, s1` — put the C program's stack pointer back.
 - After the first `:` come values the assembly both reads and writes. `"+r"(a0)` means: the C variable `a0` is in a
   register (`r`), is an input, and is changed (`+`). Because `a0` was declared `register long a0 __asm__("a0")`, that
-  register is exactly `a0`. Same for `a1`, `a2`, `a3`. This is how the arguments go in and the results come out.
+  register is exactly `a0`. Same for `a1`, `a2`, `a3`, `a4`. This is how the arguments go in and the results come out.
 - After the second `:` come read-only inputs: `[top] "r"(top)` gives the C value `top` the name `%[top]`; same for `code`.
 - After the third `:` is the clobber list: registers the C compiler must assume are destroyed. `ra` is overwritten by
   `jalr`. `s1` is overwritten by our first `mv` (so the C compiler saves and restores it around this function).
@@ -42,7 +43,7 @@ __asm__ volatile("mv s1, sp\n mv sp, %[top]\n jalr ra, %[code], 0\n mv sp, s1"
 
 ## 4. Why `sp` = work top, and why `s1` is safe
 The code keeps everything in the work block: its buffers grow upward from the base (`a2`), its stack grows downward
-from the top (`sp`). If they meet, it returns status −1. So `sp` must point at the top of the work block, not at the C
+from the top (`sp`). If they meet, it returns status −12. So `sp` must point at the top of the work block, not at the C
 program's stack. During the call the C stack pointer must survive somewhere; a register the code promises not to change
 is the simplest place. `s1` is such a register: the code leaves `sp`, `gp`, `tp` and `s0..s11` as it found them. This
 is part of what is proved about it (`KeptRegisters` in the correctness statement), so `mv sp, s1` restores the right value.
@@ -54,8 +55,8 @@ PROT_EXEC …)` asks the system for memory that may also be executed; the code f
 for instructions, and it may still hold what was there before.
 
 ## 6. Status codes (the value of `a0` on return)
-`0` success. `1` success with empty output. `−1` the work block was too small. `−2` a buffer inside the program reached
-its fixed capacity. For 0 and 1 the shim writes `a1` bytes to stdout and exits 0; otherwise it exits 1.
+`0` success, also with an empty output (`a1` = 0). `−12` the work block was too small. `−105` a buffer inside the program reached
+its fixed capacity. `−34` the output is longer than the output block. For 0 the shim writes `a1` bytes to stdout and exits 0; otherwise it exits 1. A compiler that refuses a text gives 0 and no bytes: then the shim writes `nano: program refused`, no status, and exits 4.
 Before the call the shim itself exits with 2 if the code file is over 4 MiB, the input is over 2^20 bytes (exactly 2^20
 is accepted, as in nanorun and the contract), or the system refuses executable memory. After the call it exits with 3
 if writing the output fails (e.g. a full disk or `/dev/full`), so lost output is never reported as success.
@@ -69,8 +70,20 @@ The compiler is itself such a code file (`B2.bin`), so the same shim runs both s
 On a machine that is not RISC-V, put `qemu-riscv64-static` in front of each command.
 
 ## 8. What changes on ARM (`shim_arm.c`; tested under qemu-aarch64 with `arm/test_arm.sh`)
-Same idea, other names: arguments in `x0..x3` instead of `a0..a3`, plus the work top in `x4` (the back end
+Same idea, other names: arguments in `x0..x3` and `x14` instead of `a0..a3` and `a4`, plus the work top in `x4` (the back end
 `Testing/nano/v2self/arm/rv2arm` maps RISC-V's `sp` to `x4` and never uses the ARM `sp`; the shim still sets `sp` too); the return address lives in `x30`; the call is
 `blr reg` (branch with link to register) instead of `jalr`, and a plain jump is `br`; the saved register used to park
 `sp` is `x19`. On Apple Silicon, executable memory must be requested with `MAP_JIT`, writing to it is switched on and
 off with `pthread_jit_write_protect_np`, and the cache call is `sys_icache_invalidate`.
+
+## 9. The return address
+`StartCorrect` asks that the return address lies in the machine's RAM window (`returnInRam`) and in none of the call's blocks
+(`returnOutside`); memory may exist there. The conclusion `RunsTo` says that the run arrives there, and that this is the
+first time. So the shim's own next instruction may stand at the return address, as `jalr ra, …` / `blr …` put it, and the shim
+goes on from there with the registers and the memory that the theorem states.
+**One premise the shims do not meet:** the return address is in the shim's text, outside the proved RAM window. (`nanorun` places it
+at guest `0x80000000`, inside its RAM block, and stops when the PC reaches it: that meets both.)
+
+## 10. The length of the output block (2026-12-30)
+The shims pass it (a4, x14, r9): a longer output stops with status −34 and writes nothing. The inaccessible 64 KiB page right after the output block stays as a check of the code: an overrun
+would fault (SIGSEGV) instead of silently overwriting other memory.

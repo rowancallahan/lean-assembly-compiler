@@ -1,0 +1,157 @@
+# NAME|PROGRAM, `@` a new line.  A program without `def m` gets one that calls f (both.py)
+base1|def f : List UInt8 → UInt64 | [] => 0 | b :: t => b.toUInt64 + f t
+order|def f : List UInt8 → UInt64 | b :: t => b.toUInt64 + f t | [] => 0
+third|def f : List UInt8 → UInt64 | [] => 0 | b :: t => f t | [] => 1
+third_wild|def f : List UInt8 → UInt64 | [] => 0 | b :: t => f t | _ => 1
+third_name|def f : List UInt8 → UInt64 | [] => 0 | b :: t => f t | y => 1
+wild_last|def f : List UInt8 → UInt64 | b :: t => f t | _ => 1
+name_last|def f : List UInt8 → UInt64 | [] => 0 | y => 1
+wild_b|def f : List UInt8 → UInt64 | [] => 0 | _ :: t => 1 + f t
+wild_t|def f : List UInt8 → UInt64 | [] => 0 | b :: _ => b.toUInt64
+same|def f : List UInt8 → UInt64 | [] => 0 | b :: b => 1
+paren|def f : List UInt8 → UInt64 | [] => 0 | (b :: t) => f t
+paren_nil|def f : List UInt8 → UInt64 | ([]) => 0 | b :: t => f t
+twice|def f : List UInt8 → UInt64 | [] => 1 | b :: t => f t + f t
+undlet|def f : List UInt8 → UInt64 | [] => 1 | b :: t => let q := f t; q + q
+incond|def f : List UInt8 → UInt64 | [] => 1 | b :: t => if f t < 5 then f t else 2
+argself|def f : List UInt8 → UInt64 → UInt64 | [], a => a | b :: t, a => f t (f t (a + b.toUInt64))
+whole_eq|def f (x : List UInt8) : UInt64 := match x with | [] => 0 | b :: t => f x
+whole_len|def f (x : List UInt8) : UInt64 := match x with | [] => 0 | b :: t => len x + f t
+whole_nil|def f (x : List UInt8) : UInt64 := match x with | [] => len x | b :: t => f t
+cons_back|def f : List UInt8 → UInt64 | [] => 0 | b :: t => f (b :: t)
+shadow_t_let|def f : List UInt8 → UInt64 | [] => 0 | b :: t => let t := b.toUInt64; t
+shadow_t_use|def f : List UInt8 → UInt64 | [] => 0 | b :: t => let t := b.toUInt64; f t
+shadow_b_let|def f : List UInt8 → UInt64 | [] => 0 | b :: t => let b := 3; b + f t
+shadow_b_tou|def f : List UInt8 → UInt64 | [] => 0 | b :: t => let b : UInt64 := 3; b.toUInt64 + f t
+shadow_param|def f : List UInt8 → UInt64 → UInt64 | [], a => a | a :: t, b => f t (a.toUInt64 + b)
+pat_other_same|def f : List UInt8 → UInt64 → UInt64 | [], a => a | b :: t, t => 1
+defname_t|def f : List UInt8 → UInt64 | [] => 0 | b :: f => 1
+defname_t_use|def f : List UInt8 → UInt64 | [] => 0 | b :: f => f f
+defname_b|def f : List UInt8 → UInt64 | [] => 0 | f :: t => f t
+othername|def g (a : UInt64) : UInt64 := a@def f : List UInt8 → UInt64 | [] => 0 | b :: g => f g
+param_named_f|def f (f : UInt64) (x : List UInt8) : UInt64 := match x with | [] => f | b :: t => f
+param_hid|def f (t : UInt64) (x : List UInt8) : UInt64 := match x with | [] => t | b :: t => f 1 t
+param_hid2|def f (t : UInt64) (x : List UInt8) : UInt64 := match x with | [] => t | b :: s => f t s
+param_x_b|def f (b : UInt64) (x : List UInt8) : UInt64 := match x with | [] => b | c :: t => f (b + c.toUInt64) t
+bothnames_x|def f (x : List UInt8) : UInt64 := match x with | [] => 0 | b :: x => b.toUInt64 + f x
+b_is_x|def f (x : List UInt8) : UInt64 := match x with | [] => 0 | x :: t => x.toUInt64 + f t
+wrongplace|def f (y x : List UInt8) : UInt64 := match x with | [] => 0 | b :: t => f t x
+wrongplace2|def f (y x : List UInt8) : UInt64 := match x with | [] => 0 | b :: t => f t t
+wrongplace3|def f (y : List UInt8) (x : List UInt8) : UInt64 := match x with | [] => 0 | b :: t => f y t
+b_add|def f : List UInt8 → UInt64 | [] => 0 | b :: t => b + 1
+b_ret|def f : List UInt8 → UInt64 | [] => 0 | b :: t => b
+b_tou8|def f : List UInt8 → UInt64 | [] => 0 | b :: t => b.toUInt64.toUInt64 + f t
+b_paren|def f : List UInt8 → UInt64 | [] => 0 | b :: t => (b).toUInt64 + f t
+b_method|def f : List UInt8 → UInt64 | [] => 0 | b :: t => UInt8.toUInt64 b + f t
+b_toNat|def f : List UInt8 → UInt64 | [] => 0 | b :: t => b.toNat.toUInt64 + f t
+t_tou|def f : List UInt8 → UInt64 | [] => 0 | b :: t => t.toUInt64
+a_tou|def f : List UInt8 → UInt64 → UInt64 | [], a => a | b :: t, a => a.toUInt64
+b_arg|def g (a : UInt64) : UInt64 := a@def f : List UInt8 → UInt64 | [] => 0 | b :: t => g b
+f_arity|def f : List UInt8 → UInt64 | [] => 0 | b :: t => f t t
+f_noarg|def f : List UInt8 → UInt64 | [] => 0 | b :: t => f
+missing_nil|def f : List UInt8 → UInt64 | b :: t => 1
+missing_cons|def f : List UInt8 → UInt64 | [] => 1
+twonil|def f : List UInt8 → UInt64 | [] => 0 | [] => 1 | b :: t => 1
+twocons|def f : List UInt8 → UInt64 | [] => 0 | b :: t => 1 | c :: s => 1
+bind_match|def f (x : List UInt8) : UInt64 := match x with | [] => 0 | b :: t => match b.toUInt64 with | 0 => 1 | k => k + f t
+matchnum|def f : List UInt8 → UInt64 | [] => 0 | b :: t => match b.toUInt64 with | 0 => 1 | _ => f t
+lit_infer|def f : List UInt8 → UInt64 | [] => 0 | b :: t => let k := 3; if b.toUInt64 < k then 1 else f t
+lit_infer2|def f : List UInt8 → UInt64 | [] => 0 | b :: t => let k := b.toUInt64; if 3 < k then 1 else f t
+nat_res|def f : List UInt8 → Nat | [] => 0 | b :: t => f t
+lenrec|def f : List UInt8 → UInt64 | [] => 0 | b :: t => len t
+rdt|def f : List UInt8 → UInt64 | [] => 0 | b :: t => rd t 0
+lett|def f : List UInt8 → UInt64 | [] => 0 | b :: t => let u := t; f u
+part|def f : List UInt8 → UInt64 | [] => 0 | b :: t => f (t)
+partb|def f : List UInt8 → UInt64 | [] => 0 | b :: t => (f t)
+iftail|def f : List UInt8 → UInt64 | [] => 0 | b :: t => f (if b.toUInt64 < 1 then t else t)
+bytes|def f : Bytes → UInt64 | [] => 0 | b :: t => b.toUInt64 + f t
+bytes_m|def f (x : Bytes) : UInt64 := match x with | [] => 0 | b :: t => f t
+bufpat|def f : Buf → UInt64 | [] => 0 | b :: t => b + f t
+buftou|def f : Buf → UInt64 | [] => 0 | b :: t => b.toUInt64 + f t
+varlam|def f : List UInt8 → UInt64 := fun | [] => 0 | b :: t => f t
+varlam2|def f : List UInt8 → UInt64 := fun x => match x with | [] => 0 | b :: t => f t
+paramfix|def f (k : UInt64) : List UInt8 → UInt64 | [] => k | b :: t => f k t
+paramfix2|def f (k : UInt64) : List UInt8 → UInt64 | [] => k | b :: t => f (k + 1) t
+paramfix3|def f (k : UInt64) : List UInt8 → UInt64 | [] => k | k :: t => f k t
+fixnamed_f_arg|def f (k : UInt64) : List UInt8 → UInt64 | [] => k | b :: t => k + f 3 t
+twomatch|def f (x : List UInt8) : UInt64 := (match x with | [] => 0 | b :: t => f t) + 1
+letmatch|def f (x : List UInt8) : UInt64 := let k := 3; match x with | [] => k | b :: t => f t
+matchpar|def f (x : List UInt8) : UInt64 := match (x) with | [] => 0 | b :: t => f t
+matchnotlast|def f (x : List UInt8) (a : UInt64) : UInt64 := match x with | [] => a | b :: t => f t (a + b.toUInt64)
+matchtwo|def f (x : List UInt8) (a : UInt64) : UInt64 := match x, a with | [], c => c | b :: t, c => f t (c + b.toUInt64)
+hidtype|structure P where a : UInt64@def f (P : UInt64) (x : List UInt8) : UInt64 := match x with | [] => P | b :: t => f P t
+someb|def f : List UInt8 → UInt64 | [] => 0 | some :: t => 1
+trueb|def f : List UInt8 → UInt64 | [] => 0 | true :: t => 1
+dotname|def f : List UInt8 → UInt64 | [] => 0 | b.c :: t => 1
+nilname|def f : List UInt8 → UInt64 | nil => 0
+listnil|def f : List UInt8 → UInt64 | .nil => 0 | .cons b t => f t
+spacecons|def f : List UInt8 → UInt64 | [] => 0 | b : : t => 1
+tightcons|def f : List UInt8 → UInt64 | [] => 0 | b::t => b.toUInt64 + f t
+spacenil|def f : List UInt8 → UInt64 | [ ] => 0 | b :: t => b.toUInt64 + f t
+arrow_ascii|def f : List UInt8 -> UInt64 | [] => 0 | b :: t => f t
+nat_and_list|def f : Nat → List UInt8 → UInt64 | n, [] => 0 | n, b :: t => f n t
+nat_and_list2|def f : Nat → List UInt8 → UInt64 | 0, x => 0 | n + 1, [] => 0 | n + 1, b :: t => f n t
+wildother|def f : List UInt8 → UInt64 → UInt64 | [], _ => 0 | b :: t, _ => f t 1
+litother|def f : List UInt8 → UInt64 → UInt64 | [], 3 => 0 | [], _ => 1 | b :: t, a => f t a
+listsecond|def f : UInt64 → List UInt8 → UInt64 | a, [] => a | a, b :: t => f (a + b.toUInt64) t
+retlist|def f : List UInt8 → List UInt8 → List UInt8 | [], o => o | b :: t, o => f t (put o b.toUInt64)
+putb|def f : List UInt8 → List UInt8 → List UInt8 | [], o => o | b :: t, o => f t (put o b)
+notrec|def f (x : List UInt8) : UInt64 := match x with | [] => 0 | b :: _ => b.toUInt64
+gt|def g : List UInt8 → UInt64 | [] => 0 | b :: t => 1 + g t@def f : List UInt8 → UInt64 | [] => 0 | b :: t => g t + f t
+gwhole|def g : List UInt8 → UInt64 | [] => 0 | b :: t => 1 + g t@def f (x : List UInt8) : UInt64 := match x with | [] => 0 | b :: t => g x + f t
+plaint|def g (x : List UInt8) : UInt64 := len x@def f : List UInt8 → UInt64 | [] => 0 | b :: t => g t + f t
+callname|def g : List UInt8 → UInt64 | [] => 0 | b :: t => 1 + g t@def f (y : UInt64) (x : List UInt8) : UInt64 := g x + y
+partial|def g : List UInt8 → UInt64 → UInt64 | [], a => a | b :: t, a => g t a@def f (x : List UInt8) : UInt64 := (g x) 1
+pipe|def g : List UInt8 → UInt64 | [] => 0 | b :: t => 1 + g t@def f (x : List UInt8) : UInt64 := x |> g
+pipe2|def g : List UInt8 → UInt64 | [] => 0 | b :: t => 1 + g t@def f (x : List UInt8) : UInt64 := g <| x
+pipet|def f : List UInt8 → UInt64 | [] => 0 | b :: t => 1 + (t |> f)
+minusone|def f : List UInt8 → UInt64 | [] => 0 | b :: t => -b.toUInt64 + f t
+maxb|def f : List UInt8 → UInt64 | [] => 0 | b :: t => max b.toUInt64 (f t)
+fldt|structure P where a : UInt64@def f : List UInt8 → P | [] => ⟨0⟩ | b :: t => ⟨b.toUInt64 + (f t).a⟩
+user_calls_loop|def f : List UInt8 → UInt64 | [] => 0 | b :: t => 1 + f t@def m (x : List UInt8) : List UInt8 := put [] (f (len' x) x 0)
+t_to_user_loop|def h : Nat → List UInt8 → UInt64 → UInt64 | 0, x, i => i | n + 1, x, i => h n x (i + 2)@def f : List UInt8 → UInt64 | [] => 0 | b :: t => h t
+t_to_user_loop2|def h (n : Nat) (x : List UInt8) (i : UInt64) : UInt64 := rd x i@def f : List UInt8 → UInt64 | [] => 0 | b :: t => h t
+x_to_list_place|def f : List UInt8 → UInt64 | [] => 0 | b :: t => 1 + f t@def g (y : UInt64) : UInt64 := f y
+num_to_list_place|def f : List UInt8 → UInt64 | [] => 0 | b :: t => 1 + f t@def g (y : UInt64) : UInt64 := f 3
+f_as_param|def f : List UInt8 → UInt64 | [] => 0 | b :: t => 1 + f t@def g (f : UInt64) (x : List UInt8) : UInt64 := f x
+f_as_let|def f : List UInt8 → UInt64 | [] => 0 | b :: t => 1 + f t@def g (x : List UInt8) : UInt64 := let f := rd x 0; f x
+unused_dup_before|def f : UInt64 → List UInt8 → UInt64 | a, [] => a | t, b :: t => 1
+unused_dup_before_b|def f : UInt64 → List UInt8 → UInt64 | a, [] => a | b, b :: t => 1
+const_named_b|def b : UInt64 := 3@def f : List UInt8 → UInt64 | [] => 0 | b :: t => b
+const_named_t|def t : UInt64 := 3@def f : List UInt8 → UInt64 | [] => 0 | b :: t => t
+const_named_x|def x : UInt64 := 3@def f (x : List UInt8) : UInt64 := match x with | [] => x | b :: t => 1
+param_b_hidden|def f (b : UInt64) (x : List UInt8) : UInt64 := match x with | [] => b | b :: t => b
+param_t_hidden|def f (t : UInt64) (x : List UInt8) : UInt64 := match x with | [] => t | b :: t => t
+param_x_hidden|def f (x : UInt64) (x : List UInt8) : UInt64 := match x with | [] => 1 | b :: t => x
+param_after_x|def f (x : List UInt8) (x : UInt64) : UInt64 := match x with | [] => 1 | b :: t => 2
+ctor_isTrue|def f : List UInt8 → UInt64 | [] => 0 | isTrue :: t => 1
+nil_call_in_nil|def f (x : List UInt8) (o : Bytes) : UInt64 := match x with | [] => f x o | b :: t => f t o
+let_match_num|def f : List UInt8 → UInt64 | [] => 0 | b :: t => let q := match b.toUInt64 with | 0 => 1 | k => k; if q < 5 then 1 else f t
+let_match_num2|def f (x : List UInt8) : UInt64 := match x with | [] => 0 | b :: t => let q := (match b.toUInt64 with | 0 => b.toUInt64 | k => k); if q < 5 then 1 else f t
+struct_param|structure P where a : UInt64@def f (p : P) : List UInt8 → P | [] => p | b :: t => f ⟨p.a + b.toUInt64⟩ t
+struct_arrow|structure P where a : UInt64@def f : P → List UInt8 → P | p, [] => p | p, b :: t => f ⟨p.a + b.toUInt64⟩ t
+struct_field_list|structure P where a : UInt64, l : List UInt8@def f : Bytes → UInt64 | [] => 0 | b :: t => 1 + f t@def g (p : P) : UInt64 := f p.l
+struct_field_f|structure P where f : UInt64@def f : List UInt8 → UInt64 | [] => 0 | b :: t => 1 + f t
+struct_named_b|structure b where a : UInt64@def f : List UInt8 → UInt64 | [] => 0 | b :: t => let q : b := ⟨1⟩; q.a
+struct_named_x|structure x where a : UInt64@def f (x : List UInt8) : x := match x with | [] => ⟨1⟩ | b :: t => ⟨2⟩
+struct_mk_b|structure b where a : UInt64@def f : List UInt8 → UInt64 | [] => 0 | b :: t => (b.mk 1).a
+enum_arm|inductive C where | red | green@def f (c : C) : List UInt8 → UInt64 | [] => 0 | b :: t => match c with | .red => b.toUInt64 | .green => f c t
+option_res|def f : List UInt8 → Option UInt64 | [] => none | b :: t => if b.toUInt64 < 5 then some b.toUInt64 else f t
+bool_res|def f : List UInt8 → Bool | [] => true | b :: t => b.toUInt64 < 5 && f t
+tuple_res|def f : List UInt8 → UInt64 × UInt64 | [] => (0, 1) | b :: t => let (p, q) := f t; (q, p + b.toUInt64)
+three_doc|/-- d -/@def f : List UInt8 → UInt64@  | [] => 0@  -- c@  | b :: t => /- x -/ b.toUInt64 + f t
+arm_left|def f : List UInt8 → UInt64@  | [] => 0@ | b :: t => f t
+arm_right|def f : List UInt8 → UInt64@  | [] => 0@    | b :: t => f t
+arm_col0|def f : List UInt8 → UInt64@| [] => 0@| b :: t => f t
+body_col0|def f : List UInt8 → UInt64@  | [] =>@0@  | b :: t => f t
+cons_newline|def f : List UInt8 → UInt64@  | [] => 0@  | b@ :: t => f t
+cons_newline0|def f : List UInt8 → UInt64@  | [] => 0@  | b@:: t => f t
+t_newline|def f : List UInt8 → UInt64@  | [] => 0@  | b ::@t => f t
+nil_split|def f : List UInt8 → UInt64@  | [@] => 0@  | b :: t => f t
+nil_adj|def f : List UInt8 → UInt64@  |[]=>0@  |b::t=>f t
+four_colons|def f : List UInt8 → UInt64 | [] => 0 | b :::: t => f t
+type_colons|def f (a :: UInt64) : UInt64 := a
+# the list is not the first in its name: x bound twice
+x_twice|def f (x : List UInt8) (x : List UInt8) : UInt64 := match x with | [] => 1 | b :: t => 2@def m (x : List UInt8) : List UInt8 := put [] (f x [])
+x_twice2|def f (x : List UInt8) (x : Bytes) : UInt64 := match x with | [] => 1 | b :: t => 2@def m (x : List UInt8) : List UInt8 := put (put [] (f x [])) (f [] x)
+x_twice3|def f (x : List UInt8) (x : Bytes) : UInt64 := match x with | [] => 1 | b :: t => 2@def m (x : List UInt8) : List UInt8 := let y := put [] 1; let z := put [] 1; put [] (f x y)

@@ -88,11 +88,7 @@ theorem ev_nocap (hQ : Quiet S cx.defs) : ∀ (e : Nd) (env : List W), nf S e = 
       · split
         · exact ev_nocap hQ t env h.1.2
         · exact ev_nocap hQ e env h.2
-      · split
-        · split
-          · exact ev_nocap hQ t env h.1.2
-          · exact ev_nocap hQ e env h.2
-        · simp
+      · simp
     · simp
   | .letE s w v b, env, h => by
     simp only [nf, Bool.and_eq_true] at h

@@ -1,7 +1,7 @@
 /- Nano/Parser/ParRunCInv: three Layer-2 stack invariants the Layer-3 handlers of box C need besides `WF` (pure, box C).
 * `modeOK`: every `expr _ md` / `prim md` frame has md ≤ 2 (task 3's v104 reads the mode cell);
 * `FlatOK`: flatten frames (`flat`, `flatL`) only form a top segment of the stack (node builders need no flatten frame below them);
-* `StashOK`: either the stash is set, or scanning from the top a `stash` frame comes before any `letPairSemi` (task 53 reads h[29]). -/
+* stash (in `CInv`, via `StashB`): either the stash is set, or scanning from the top a `stash` frame comes before any `letPairSemi` (task 53 reads h[29]). -/
 import Nano.Parser.ParRunShape
 set_option backward.isDefEq.respectTransparency false
 namespace ParRun
@@ -11,16 +11,11 @@ def Frame.modeOK : Frame → Bool
   | .prim md => decide (md ≤ 2)
   | _ => true
 
-def Frame.isFl : Frame → Bool
-  | .flat _ => true
-  | .flatL _ => true
-  | _ => false
-
 def Frame.isLPS : Frame → Bool
   | .letPairSemi .. => true
   | _ => false
 
-def FlatOK (fs : List Frame) : Bool := (fs.dropWhile Frame.isFl).all (fun f => !f.isFl)
+def FlatOK (fs : List Frame) : Bool := (fs.dropWhile Frame.isFlat).all (fun f => !f.isFlat)
 
 /-- from the top: a `stash` frame before any `letPairSemi` -/
 def StashB : List Frame → Bool
@@ -36,31 +31,66 @@ theorem bm_le (tl : Bool) : bm tl ≤ 2 := by cases tl <;> decide
 
 theorem stepF_mode {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st = some (k, st')) (hf : f.modeOK = true) :
     k.all Frame.modeOK = true := by
-  cases f <;> simp only [stepF] at h <;> (repeat' split at h) <;>
+  cases f with
+  | mkCallN c d =>
+    obtain ⟨rfl, est, pv⟩ := mkCallN_step h
+    simp [Frame.modeOK]
+  | afterColon | stateTy | armsStart | zeroDone | armBind s i | armCnt s i =>
+    have c := ctr_step rfl h
+    rcases c.push with rfl | rfl | rfl | ⟨s, i, rfl⟩ | ⟨s, i, rfl⟩ | rfl | ⟨rfl, -⟩ <;> simp [Frame.modeOK]
+  | _ =>
+   simp only [stepF] at h <;> (repeat' split at h) <;>
     first
     | (cases h; done)
     | (cases h; simp [Frame.modeOK, bm_le] at hf ⊢; try omega)
-    | (obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3; simp [Frame.modeOK])
+    | (obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3; simp)
 
 theorem stepF_flat {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st = some (k, st')) :
-    (f.isFl = true → k.all Frame.isFl = true) ∧ (f.isFl = false → FlatOK k = true) := by
-  cases f <;> simp only [stepF] at h <;> (repeat' split at h) <;>
+    (f.isFlat = true → k.all Frame.isFlat = true) ∧ (f.isFlat = false → FlatOK k = true) := by
+  cases f with
+  | mkCallN c d =>
+    obtain ⟨rfl, est, pv⟩ := mkCallN_step h
+    simp [Frame.isFlat, FlatOK]
+  | afterColon | stateTy | armsStart | zeroDone | armBind s i | armCnt s i =>
+    have c := ctr_step rfl h
+    rcases c.push with rfl | rfl | rfl | ⟨s, i, rfl⟩ | ⟨s, i, rfl⟩ | rfl | ⟨rfl, -⟩ <;> simp [Frame.isFlat, FlatOK]
+  | _ =>
+   simp only [stepF] at h <;> (repeat' split at h) <;>
     first
     | (cases h; done)
-    | (cases h; simp [Frame.isFl, FlatOK])
-    | (obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3; simp [Frame.isFl, FlatOK])
+    | (cases h; simp [Frame.isFlat, FlatOK])
+    | (obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3; simp [Frame.isFlat, FlatOK])
 
 theorem mkNode_stash {st st' : St} {t a b : Nat} {s : Option ParSpec.Sh} {p : Bool} {n : Nat}
     (h : mkNode st t a b s p n = some st') : st'.stash = st.stash := by
   unfold mkNode at h; split at h <;> cases h; rfl
 
 theorem locOf_stash {st st' : St} {bd : Bd} (h : locOf st bd = some st') : st'.stash = st.stash := by
-  unfold locOf at h; split at h <;> cases h; rfl
+  unfold locOf at h; cases h; rfl
 
 theorem stepF_stash {f : Frame} {st st' : St} {k : List Frame} (h : stepF f st = some (k, st')) :
     (st.stash.isSome = true → st'.stash.isSome = true) ∧ (f.isLPS = false → (∃ x, f = .stash x) ∨
       (st'.stash = st.stash ∧ (k.all (fun g => !g.isLPS) = true ∨ StashB k = true ∧ ∃ x, Frame.stash x ∈ k))) := by
-  cases f <;> simp only [stepF] at h <;> (repeat' split at h) <;>
+  cases f with
+  | mkCallN c d =>
+    obtain ⟨rfl, est, pv⟩ := mkCallN_step h
+    have e : st'.stash = st.stash := by rw [est]
+    simp [Frame.isLPS, StashB, e]
+  | mkCall c n =>
+    cases c with
+    | pr p => obtain ⟨rfl, -, v, ar, rfl, -⟩ := mkCall_pr h; simp [Frame.isLPS]
+    | df j =>
+      simp only [stepF] at h
+      split at h
+      · obtain ⟨s2, h2, h3⟩ := Option.map_eq_some_iff.mp h; cases h3; have e := mkNode_stash h2; simp [Frame.isLPS, e]
+      · cases h
+  | mkBin op => obtain ⟨rfl, y, x, r, -, ⟨-, rfl⟩ | ⟨-, -, rfl⟩⟩ := mkBin_inv h <;> simp [Frame.isLPS]
+  | afterColon | stateTy | armsStart | zeroDone | armBind s i | armCnt s i =>
+    have c := ctr_step rfl h
+    have e : st'.stash = st.stash := by rw [c.eq]
+    rcases c.push with rfl | rfl | rfl | ⟨s, i, rfl⟩ | ⟨s, i, rfl⟩ | rfl | ⟨rfl, -⟩ <;> simp [Frame.isLPS, StashB, e]
+  | _ =>
+   simp only [stepF] at h <;> (repeat' split at h) <;>
     first
     | (cases h; done)
     | (cases h; simp [Frame.isLPS, StashB, leaf])
@@ -91,7 +121,7 @@ theorem stashB_app2 {fs : List Frame} : ∀ k : List Frame, StashB k = true → 
       | (have hx' : Frame.stash x ∈ r := by simpa using hx
          exact stashB_app2 r hb ⟨x, hx'⟩)
 
-theorem flatOK_app {k fs : List Frame} (hk : FlatOK k = true) (hf : fs.all (fun f => !f.isFl) = true) : FlatOK (k ++ fs) = true := by
+theorem flatOK_app {k fs : List Frame} (hk : FlatOK k = true) (hf : fs.all (fun f => !f.isFlat) = true) : FlatOK (k ++ fs) = true := by
   induction k with
   | nil =>
     simp only [FlatOK, List.nil_append] at hk ⊢
@@ -102,13 +132,13 @@ theorem flatOK_app {k fs : List Frame} (hk : FlatOK k = true) (hf : fs.all (fun 
       simpa [List.dropWhile, hf.1] using hf.2
   | cons g r ih =>
     simp only [FlatOK, List.cons_append, List.dropWhile] at hk ⊢
-    cases hg : g.isFl
+    cases hg : g.isFlat
     · simp only [hg] at hk ⊢
       simp only [List.all_cons, List.all_append, Bool.and_eq_true] at hk ⊢
       exact ⟨hk.1, hk.2, hf⟩
     · simp only [hg] at hk ⊢; exact ih hk
 
-theorem flatOK_all {k fs : List Frame} (hk : k.all Frame.isFl = true) (hf : FlatOK fs = true) : FlatOK (k ++ fs) = true := by
+theorem flatOK_all {k fs : List Frame} (hk : k.all Frame.isFlat = true) (hf : FlatOK fs = true) : FlatOK (k ++ fs) = true := by
   induction k with
   | nil => simpa using hf
   | cons g r ih =>
@@ -127,7 +157,7 @@ theorem stepS_cinv {c d : List Frame × St} (hs : stepS c = some d) (hi : CInv c
     refine ⟨?_, ?_, ?_⟩
     · simp only [List.all_append, Bool.and_eq_true]; exact ⟨stepF_mode h1 hm.1, hm.2⟩
     · obtain ⟨a1, a2⟩ := stepF_flat h1
-      cases hf : f.isFl
+      cases hf : f.isFlat
       · simp only [FlatOK, List.dropWhile, hf, List.all_cons, Bool.and_eq_true] at hfl
         exact flatOK_app (a2 hf) hfl.2
       · simp only [FlatOK, List.dropWhile, hf] at hfl
@@ -160,8 +190,8 @@ theorem cinv_init (toks : List ParSpec.Tok) : CInv ([.defs], init toks) := ⟨rf
 theorem cinv_mode {md : Nat} {fs : List Frame} {st : St} (hi : CInv (.prim md :: fs, st)) : md ≤ 2 := by
   have := hi.1; simp [Frame.modeOK] at this; exact this.1
 
-theorem cinv_noflat {f : Frame} {fs : List Frame} {st : St} (hi : CInv (f :: fs, st)) (hf : f.isFl = false) :
-    fs.all (fun g => !g.isFl) = true := by
+theorem cinv_noflat {f : Frame} {fs : List Frame} {st : St} (hi : CInv (f :: fs, st)) (hf : f.isFlat = false) :
+    fs.all (fun g => !g.isFlat) = true := by
   have := hi.2.1; simp only [FlatOK, List.dropWhile, hf, List.all_cons, Bool.and_eq_true] at this; exact this.2
 
 theorem cinv_stash {y : List Nat} {tl : Bool} {fs : List Frame} {st : St} (hi : CInv (.letPairSemi y tl :: fs, st)) :

@@ -1,16 +1,9 @@
-/- Opus box E: Gen's field bounds `DB` for parsed programs, given the width cap (nslots, nres < 2^32; O's parsed_bnd).
-`dbStage`: `DBStage` from that cap. -/
+/- Gen's field bounds `DB` for parsed programs, given the width cap (nslots, nres < 2^32; `parsed_bnd`, ParCapBnd.lean).
+-/
 import Nano.Parser.DBPar
+import Nano.Main.Compile
 namespace Templates
 open ParSpec NanoMain
-
-theorem len_flatMap_mem {d : DefA} : ∀ {p : List DefA}, d ∈ p → d.ser.length ≤ (p.flatMap DefA.ser).length
-  | _ :: _, .head _ => by simp
-  | _ :: _, .tail _ h => by have := len_flatMap_mem h; simp only [List.flatMap_cons, List.length_append]; omega
-
-theorem len_le_flatMap : ∀ p : List DefA, p.length ≤ (p.flatMap DefA.ser).length
-  | [] => by simp
-  | d :: p => by have := len_le_flatMap p; simp only [List.flatMap_cons, List.length_append, List.length_cons, DefA.ser]; omega
 
 theorem nb_tyB {D : List Sig} {Γ : List (Option Kd)} {b : Nd} {ks : List Kd} (np : Nat) (h : TyB D Γ b ks)
     (hΓ : Γ.length < 2 ^ 32) (hD : D.length < 2 ^ 32) (hs : b.ser.length < 2 ^ 32) (hp : PAr b)
@@ -26,7 +19,7 @@ theorem parsed_DB {ts : List UInt64} {p : List DefA} (hp : ParsesProgram ts p) (
   intro d hd
   obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hd
   have hser := ParSerLen.ser_lt hp hts
-  have hpl := len_le_flatMap p
+  have hpl := NumP.len_le_ser p
   have hdl := len_flatMap_mem hd
   simp only [serialize, List.length_cons] at hser
   obtain ⟨hpa, hk, hid⟩ := parsed_par hp i _ (List.getElem?_eq_getElem hi)
@@ -49,14 +42,3 @@ theorem parsed_DB {ts : List UInt64} {p : List DefA} (hp : ParsesProgram ts p) (
       simp [List.getElem?_replicate] at this
     · rw [h1, hl]; simp
 end Templates
-
-namespace NanoMain
-open Proven.Top Proven.Top.Alloc
-
-/-- the width cap of O's `parsed_bnd`, the part `DB` needs -/
-def CapStage : Prop := ∀ (ts : List UInt64) (p : List ParSpec.DefA), ParSpec.ParsesProgram ts p → ts.length < 2 ^ 24 →
-  ∀ d ∈ p, d.nslots < 2 ^ 32 ∧ d.nres < 2 ^ 32
-
-theorem dbStage (HC : CapStage) : DBStage := fun _ ts p hp hts _ _ => Templates.parsed_DB hp hts (HC ts p hp hts)
-
-end NanoMain

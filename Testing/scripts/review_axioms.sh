@@ -7,5 +7,6 @@ set -euo pipefail
 export PATH=$HOME/.elan/bin:$PATH
 lake build Nano.Main.REVIEW > /dev/null
 GOT=$(lake env lean Nano/Main/REVIEW.lean 2>&1 | tr -d '\n' | grep -o "'[^']*' depends on axioms: \[[^]]*\]\|'[^']*' does not depend on any axioms" | tr -s ' ')
-if [ "${1:-}" = "--pin" ]; then printf '%s\n' "$GOT" > Testing/scripts/review_axioms.txt; echo "pinned $(wc -l < Testing/scripts/review_axioms.txt) theorems"; exit 0; fi
-diff Testing/scripts/review_axioms.txt <(printf '%s\n' "$GOT") && echo "OK: $(wc -l < Testing/scripts/review_axioms.txt) theorems, axioms as pinned"
+# lines of Testing/scripts/review_axioms.txt starting with '#' are notes: ignored by the check, kept by --pin
+if [ "${1:-}" = "--pin" ]; then N=$(grep '^#' Testing/scripts/review_axioms.txt || true); { [ -z "$N" ] || printf '%s\n' "$N"; printf '%s\n' "$GOT"; } > Testing/scripts/review_axioms.txt.new; mv Testing/scripts/review_axioms.txt.new Testing/scripts/review_axioms.txt; echo "pinned $(grep -vc '^#' Testing/scripts/review_axioms.txt) theorems"; exit 0; fi
+diff <(grep -v '^#' Testing/scripts/review_axioms.txt) <(printf '%s\n' "$GOT") && echo "OK: $(grep -vc '^#' Testing/scripts/review_axioms.txt) theorems, axioms as pinned"

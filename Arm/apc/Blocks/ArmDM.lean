@@ -1,4 +1,4 @@
-/- `armDM`: a `Proven.Top.Machine` on DeepMind's AArch64 semantics (outside `Spec/`; interim target). The step is
+/- `armDM`: a `Proven.Top.Machine` on DeepMind's AArch64 semantics (outside `Spec/`, proof side). The step is
 DeepMind's `Arm64.Step Pg` made a function (`Pg` has no extern hooks, so a running `Step` is the `exec` case);
 `observe` shows the pc, x0..x30 (register 31 = sp) and the mapped bytes. -/
 import Spec.Top
@@ -8,6 +8,7 @@ import Blocks.Imm
 import Blocks.Reg
 import Blocks.Branch
 import Blocks.Mem
+import Nano.Run.NdTop2
 set_option linter.unusedSimpArgs false
 set_option linter.unusedVariables false
 namespace Proven.Apc.Blocks
@@ -34,6 +35,7 @@ def armDM : Machine where
   mapping := armMapping
   ramStart := 2 ^ 31
   ramEnd := 3 * 2 ^ 30
+  returnAlignment := 4
 
 /-- a DeepMind step that stays running is an `armDM` step -/
 theorem stepDM_of {t t' : Arm64.State} (h : Arm64.Step Pg t t') (hr : t'.status = .Running) : stepDM t = some t' := by
@@ -45,6 +47,9 @@ theorem stepDM_of {t t' : Arm64.State} (h : Arm64.Step Pg t t') (hr : t'.status 
 
 theorem runs_one {t t' : Arm64.State} (h : Arm64.Step Pg t t') (hr : t'.status = .Running) : Runs armDM t t' :=
   .step (stepDM_of h hr) .stop
+
+theorem in_one {t t' : Arm64.State} (h : Arm64.Step Pg t t') (hr : t'.status = .Running) : JT.RunsIn armDM (obsDM t).programCounter.toNat 4 t t' :=
+  JT.RunsIn.one (M := armDM) (by decide) (stepDM_of h hr)
 
 theorem runs_trans : ∀ {a b c : Arm64.State}, Runs armDM a b → Runs armDM b c → Runs armDM a c
   | _, _, _, .stop, h2 => h2
@@ -90,10 +95,10 @@ theorem keep_trans {a b c : Arm64.State} (h1 : JT.Keep (M := armDM) XD WD a b) (
     JT.Keep (M := armDM) XD WD a c :=
   ⟨fun x h => h2.1 x (h1.1 x h), fun x h => h2.2 x (h1.2 x h)⟩
 
-/-- one DeepMind step that stays running, keeps memory and lands on observation `o` is `GoesK` -/
+/-- one DeepMind step that stays running, keeps memory and lands on observation `o` is `GoesIn` -/
 theorem goes1 {t : Arm64.State} {o : MachineState}
-    (h : ∃ t', Arm64.Step Pg t t' ∧ t'.status = .Running ∧ obsDM t' = o ∧ t'.mem = t.mem) : JT.GoesK armDM XD WD t o :=
-  let ⟨t', hs, hr, ho, hm⟩ := h; ⟨t', runs_one hs hr, hr, ho, keep_of_mem hm⟩
+    (h : ∃ t', Arm64.Step Pg t t' ∧ t'.status = .Running ∧ obsDM t' = o ∧ t'.mem = t.mem) : JT.GoesIn armDM XD WD 4 t o :=
+  let ⟨t', hs, hr, ho, hm⟩ := h; ⟨t', in_one hs hr, hr, ho, keep_of_mem hm⟩
 
 theorem obs_setX {t t' : Arm64.State} {d : Nat} {v : BitVec 64} (hd : d < 31) (ha : abs t' = (abs t).setX d v)
     (hpc : t'.pc = t.pc + 4) (hm : t'.mem = t.mem) (hsp : t'.sp = t.sp) :
@@ -120,8 +125,8 @@ theorem xat {t : Arm64.State} {n : Nat} (h : JT.FetchX armDM XD t n) : ∀ k < n
 theorem F_movz (t : Arm64.State) (d i : Nat) (hc : armDM.configured t) (hp : JT.PcOK armDM (armDM.observe t))
     (hx : JT.FetchX armDM XD t 4) (hd : d < 31) (hi : i < 2 ^ 16)
     (hw : JT.WordAt (armDM.observe t) (armDM.observe t).programCounter.toNat (ArmEnc.movz d i)) :
-    JT.GoesK armDM XD WD t (JT.setReg (armDM.observe t) d (UInt64.ofNat i)) := by
-  have hA := fetch hc hp hw (xat hx); simp only [ArmEnc.movz] at hA
+    JT.GoesIn armDM XD WD 4 t (JT.setReg (armDM.observe t) d (UInt64.ofNat i)) := by
+  afetch ArmEnc.movz
   obtain ⟨t', s1, a1, P1⟩ := dm_movz (by mask32) (by fldt) hA
   refine goes1 ⟨t', s1, P1.run, ?_, P1.mem⟩
   rw [obs_setX (d := d) hd (by rw [a1]; congr 1; fldt) P1.pc P1.mem P1.sp]

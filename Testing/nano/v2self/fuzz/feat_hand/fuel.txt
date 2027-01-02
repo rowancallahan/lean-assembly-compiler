@@ -1,0 +1,227 @@
+def f : Nat → UInt64 → UInt64 → UInt64
+  | 0, a, s => s
+  | n + 1, a, s => f n (a + 1) (s + a)
+def m (x : List UInt8) : List UInt8 := put (put [] (f 3 (rd x 0) (rd x 8))) (f (len' x) (rd x 1) 2)
+====
+def f : Nat → UInt64 → UInt64 → UInt64
+  | 0, _, s => s
+  | n + 1, a, s => f n (a + 1) (s + a)
+def m (x : List UInt8) : List UInt8 := put (put [] (f 3 (rd x 0) (rd x 8))) (f (len' x) (rd x 1) 2)
+====
+def f : Nat → UInt64 → UInt64 → UInt64
+  | 0, _, _ => 7
+  | n + 1, a, s => f n (a + 1) (s + a)
+def m (x : List UInt8) : List UInt8 := put (put [] (f 3 (rd x 0) (rd x 8))) (f (len' x) (rd x 1) 2)
+====
+def f : Nat → UInt64 → UInt64 → UInt64
+  | n + 1, a, s => f n (a + 1) (s + a)
+  | 0, _, s => s
+def m (x : List UInt8) : List UInt8 := put (put [] (f 3 (rd x 0) (rd x 8))) (f (len' x) (rd x 1) 2)
+====
+def f : Nat → UInt64 → UInt64 → UInt64
+  | n + 1, a, s => f n (a + 1) (s + a)
+  | 0, a, s => s
+def m (x : List UInt8) : List UInt8 := put (put [] (f 3 (rd x 0) (rd x 8))) (f (len' x) (rd x 1) 2)
+====
+def f : Nat → UInt64 → UInt64 → UInt64
+  | 0, _, s => s
+  | _ + 1, a, s => a + s
+def m (x : List UInt8) : List UInt8 := put (put [] (f 3 (rd x 0) (rd x 8))) (f (len' x) (rd x 1) 2)
+====
+def f : Nat → UInt64 → UInt64 → UInt64
+  | 0, _, s => s
+  | _ + 1, _, _ => 9
+def m (x : List UInt8) : List UInt8 := put (put [] (f 3 (rd x 0) (rd x 8))) (f (len' x) (rd x 1) 2)
+====
+def f : Nat → UInt64 → UInt64 → UInt64
+  | _ + 1, _, _ => 9
+  | 0, _, s => s
+def m (x : List UInt8) : List UInt8 := put (put [] (f 3 (rd x 0) (rd x 8))) (f (len' x) (rd x 1) 2)
+====
+def f : Nat → UInt64 → UInt64 → UInt64
+  | 0, _, s => s
+  | n + 1, _, s => f n 5 (s + 1)
+def m (x : List UInt8) : List UInt8 := put (put [] (f 3 (rd x 0) (rd x 8))) (f (len' x) (rd x 1) 2)
+====
+def f : Nat → UInt64 → UInt64 → UInt64
+  | 0, _, s => s
+  | n + 1, _, _ => f n 5 6
+def m (x : List UInt8) : List UInt8 := put (put [] (f 3 (rd x 0) (rd x 8))) (f (len' x) (rd x 1) 2)
+====
+def f : Nat → UInt64 → UInt64 → UInt64
+  | _, _, s => s
+  | n + 1, a, s => f n (a + 1) (s + a)
+def m (x : List UInt8) : List UInt8 := put (put [] (f 3 (rd x 0) (rd x 8))) (f (len' x) (rd x 1) 2)
+====
+def f : Nat → UInt64 → UInt64 → UInt64
+  | 0, _, s => s
+  | _, a, s => a + s
+def m (x : List UInt8) : List UInt8 := put (put [] (f 3 (rd x 0) (rd x 8))) (f (len' x) (rd x 1) 2)
+====
+def f : Nat → UInt64 → UInt64 → UInt64
+  | 0, _, s => s
+  | n, a, s => a + s
+def m (x : List UInt8) : List UInt8 := put (put [] (f 3 (rd x 0) (rd x 8))) (f (len' x) (rd x 1) 2)
+====
+def f : Nat → UInt64 → UInt64 → UInt64
+  | _, a, s => a + s
+def m (x : List UInt8) : List UInt8 := put (put [] (f 3 (rd x 0) (rd x 8))) (f (len' x) (rd x 1) 2)
+====
+def f : Nat → UInt64 → UInt64 → UInt64
+  | 0, _, s => s
+def m (x : List UInt8) : List UInt8 := put (put [] (f 3 (rd x 0) (rd x 8))) (f (len' x) (rd x 1) 2)
+====
+def f : Nat → UInt64 → UInt64 → UInt64
+  | n + 1, a, s => f n (a + 1) (s + a)
+def m (x : List UInt8) : List UInt8 := put (put [] (f 3 (rd x 0) (rd x 8))) (f (len' x) (rd x 1) 2)
+====
+def f : Nat → UInt64 → UInt64 → UInt64
+  | 0, _, s => s
+  | 0, a, s => a
+  | n + 1, a, s => f n (a + 1) (s + a)
+def m (x : List UInt8) : List UInt8 := put (put [] (f 3 (rd x 0) (rd x 8))) (f (len' x) (rd x 1) 2)
+====
+def f : Nat → UInt64 → UInt64 → UInt64
+  | 0, _, s => s
+  | n + 1, a, s => f n (a + 1) (s + a)
+  | n + 1, a, s => 3
+def m (x : List UInt8) : List UInt8 := put (put [] (f 3 (rd x 0) (rd x 8))) (f (len' x) (rd x 1) 2)
+====
+def f : Nat → UInt64 → UInt64 → UInt64
+  | 0, _, s => s
+  | n + 1, a, s => f n (a + 1) (s + a)
+  | _, _, _ => 3
+def m (x : List UInt8) : List UInt8 := put (put [] (f 3 (rd x 0) (rd x 8))) (f (len' x) (rd x 1) 2)
+====
+def f : Nat → UInt64 → UInt64 → UInt64
+  | 0, _, s => s
+  | n + 2, a, s => f n (a + 1) (s + a)
+  | 1, _, _ => 3
+def m (x : List UInt8) : List UInt8 := put (put [] (f 3 (rd x 0) (rd x 8))) (f (len' x) (rd x 1) 2)
+====
+def f : Nat → UInt64 → UInt64 → UInt64
+  | 0, _, s => s
+  | 1 + n, a, s => f n (a + 1) (s + a)
+def m (x : List UInt8) : List UInt8 := put (put [] (f 3 (rd x 0) (rd x 8))) (f (len' x) (rd x 1) 2)
+====
+def f : Nat → UInt64 → UInt64 → UInt64
+  | 0, _, s => s
+  | n+1, a, s => f n (a + 1) (s + a)
+def m (x : List UInt8) : List UInt8 := put (put [] (f 3 (rd x 0) (rd x 8))) (f (len' x) (rd x 1) 2)
+====
+def f : Nat → UInt64 → UInt64 → UInt64
+  | 0, _, s => s
+  | .succ n, a, s => f n (a + 1) (s + a)
+def m (x : List UInt8) : List UInt8 := put (put [] (f 3 (rd x 0) (rd x 8))) (f (len' x) (rd x 1) 2)
+====
+def f : Nat → UInt64 → UInt64 → UInt64
+  | 0, _, s => s
+  | Nat.succ n, a, s => f n (a + 1) (s + a)
+def m (x : List UInt8) : List UInt8 := put (put [] (f 3 (rd x 0) (rd x 8))) (f (len' x) (rd x 1) 2)
+====
+def f : Nat → UInt64 → UInt64 → UInt64
+  | .zero, _, s => s
+  | n + 1, a, s => f n (a + 1) (s + a)
+def m (x : List UInt8) : List UInt8 := put (put [] (f 3 (rd x 0) (rd x 8))) (f (len' x) (rd x 1) 2)
+====
+def f : Nat → UInt64 → UInt64 → UInt64
+  | 0, _, s => s
+  | (n + 1), a, s => f n (a + 1) (s + a)
+def m (x : List UInt8) : List UInt8 := put (put [] (f 3 (rd x 0) (rd x 8))) (f (len' x) (rd x 1) 2)
+====
+def f : Nat → UInt64 → UInt64 → UInt64
+  | 0, _, s => s
+  | n + 1, a, s => f (n + 1) (a + 1) (s + a)
+def m (x : List UInt8) : List UInt8 := put (put [] (f 3 (rd x 0) (rd x 8))) (f (len' x) (rd x 1) 2)
+====
+def f : Nat → UInt64 → UInt64 → UInt64
+  | 0, _, s => s
+  | n + 1, a, s => f n (a + 1) (f n a s)
+def m (x : List UInt8) : List UInt8 := put (put [] (f 3 (rd x 0) (rd x 8))) (f (len' x) (rd x 1) 2)
+====
+def f : Nat → UInt64 → UInt64 → UInt64
+  | 0, _, s => s
+  | _ + 1, a, s => f 0 a s
+def m (x : List UInt8) : List UInt8 := put (put [] (f 3 (rd x 0) (rd x 8))) (f (len' x) (rd x 1) 2)
+====
+def f : Nat → UInt64 → UInt64 → UInt64
+  | 0, a, _ => a
+  | n + 1, _, s => f n s s
+def m (x : List UInt8) : List UInt8 := put (put [] (f 3 (rd x 0) (rd x 8))) (f (len' x) (rd x 1) 2)
+====
+def f : Nat → UInt64 → UInt64 → UInt64
+  | 0, 0, s => s
+  | 0, _, s => s + 1
+  | n + 1, a, s => f n (a + 1) (s + a)
+def m (x : List UInt8) : List UInt8 := put (put [] (f 3 (rd x 0) (rd x 8))) (f (len' x) (rd x 1) 2)
+====
+def f : Nat → UInt64 → UInt64 → UInt64
+  | 0, _, s => s
+  | n + 1, 0, s => s
+  | n + 1, a, s => f n (a + 1) (s + a)
+def m (x : List UInt8) : List UInt8 := put (put [] (f 3 (rd x 0) (rd x 8))) (f (len' x) (rd x 1) 2)
+====
+def f : Nat → UInt64 → UInt64 → UInt64
+  | 0 , _ , s => s
+  | n + 1 , a , s => f n ( a + 1 ) ( s + a )
+def m (x : List UInt8) : List UInt8 := put (put [] (f 3 (rd x 0) (rd x 8))) (f (len' x) (rd x 1) 2)
+====
+def f : Nat → UInt64 → UInt64 → UInt64
+  |0,_,s=>s
+  |n+1,a,s=>f n (a+1) (s+a)
+def m (x : List UInt8) : List UInt8 := put (put [] (f 3 (rd x 0) (rd x 8))) (f (len' x) (rd x 1) 2)
+====
+def f : Nat -> UInt64 -> UInt64 -> UInt64
+  | 0, _, s => s
+  | n + 1, a, s => f n (a + 1) (s + a)
+def m (x : List UInt8) : List UInt8 := put (put [] (f 3 (rd x 0) (rd x 8))) (f (len' x) (rd x 1) 2)
+====
+def f : Nat → UInt64 -> UInt64 → UInt64
+  | 0, _, s => s
+  | n + 1, a, s => f n (a + 1) (s + a)
+def m (x : List UInt8) : List UInt8 := put (put [] (f 3 (rd x 0) (rd x 8))) (f (len' x) (rd x 1) 2)
+====
+def f : (Nat) → UInt64 → UInt64 → UInt64
+  | 0, _, s => s
+  | n + 1, a, s => f n (a + 1) (s + a)
+def m (x : List UInt8) : List UInt8 := put (put [] (f 3 (rd x 0) (rd x 8))) (f (len' x) (rd x 1) 2)
+====
+def f (n : Nat) (a s : UInt64) : UInt64 := match n, a, s with
+  | 0, _, s => s
+  | n + 1, a, s => f n (a + 1) (s + a)
+def m (x : List UInt8) : List UInt8 := put (put [] (f 3 (rd x 0) (rd x 8))) (f (len' x) (rd x 1) 2)
+====
+def f : Nat → UInt64 → UInt64 → UInt64
+  | 0, _, s => s
+  | n + 1, a, s => f n (a + 1) (s + a)
+def m (x : List UInt8) : List UInt8 := put (put [] (f (3) (rd x 0) (rd x 8))) (f (len' x) (rd x 1) 2)
+====
+def f : Nat → UInt64 → UInt64 → UInt64
+  | 0, _, s => s
+  | n + 1, a, s => f n (a + 1) (s + a)
+def m (x : List UInt8) : List UInt8 := put (put [] (f 3 (rd x 0) (rd x 8))) (f (len' x + 1) (rd x 1) 2)
+====
+def f : Nat → UInt64 → UInt64 → UInt64
+  | 0, _, s => s
+  | n + 1, a, s => f n (a + 1) (s + a)
+def m (x : List UInt8) : List UInt8 := put (put [] (f 3 (rd x 0) (rd x 8))) (f (len' x * 2) (rd x 1) 2)
+====
+def f : Nat → UInt64 → UInt64 → UInt64
+  | 0, _, s => s
+  | n + 1, a, s => f n (a + 1) (s + a)
+def m (x : List UInt8) : List UInt8 := put (put [] (f 3 (rd x 0) (rd x 8))) (f x.length (rd x 1) 2)
+====
+def f : Nat → UInt64 → UInt64 → UInt64
+  | 0, _, s => s
+  | n + 1, a, s => f n (a + 1) (s + a)
+def m (x : List UInt8) : List UInt8 := put (put [] (f 3 (rd x 0) (rd x 8))) (f (len' x - 1) (rd x 1) 2)
+====
+def f : Nat → UInt64 → UInt64 → UInt64
+  | 0, _, s => s
+  | n + 1, a, s => f n (a + 1) (s + a)
+def m (x : List UInt8) : List UInt8 := put (put [] (f 3 (rd x 0) (rd x 8))) (f (len'x) (rd x 1) 2)
+====
+def f : Nat → UInt64 → UInt64 → UInt64
+  | 0, _, s => s
+  | n + 1, a, s => f n (a + 1) (s + a)
+def m (x : List UInt8) : List UInt8 := put (put [] (f 0x3 (rd x 0) (rd x 8))) (f (len' x) (rd x 1) 2)

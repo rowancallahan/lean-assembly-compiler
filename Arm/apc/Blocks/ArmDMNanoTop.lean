@@ -11,14 +11,10 @@ open Proven.Top Proven.Top.Alloc NanoMain
 
 theorem C_correct_nano_armDM (S : JT.StepOK) :
     CompileCorrectLoaded Proven.Top.armDM ArmDMExecutable ArmDMWritable compileNano :=
-  Eq.subst (motive := fun o => CompileCorrectLoaded (armDMWith o) ArmDMExecutable ArmDMWritable compileNano)
-    (funext obs_spec) fun program compiled f eI eO a s call h1 h2 h3 hl h4 h5 =>
-      C_correct_nano a64DMN S (by decide) program compiled f eI eO a s call h1 h2 h3 hl h4 h5
+  armDM_lift fun _ _ => C_correct_nano (JT.maskedA64N a64DMNi) S (Nat.le_refl (2 ^ 31))
 
 theorem C_runs_nano_armDM (S : JT.StepOK) :
     CompileRunsLoaded Proven.Top.armDM ArmDMExecutable ArmDMWritable compileNano :=
-  Eq.subst (motive := fun o => CompileRunsLoaded (armDMWith o) ArmDMExecutable ArmDMWritable compileNano)
-    (funext obs_spec) fun program compiled f eI eO a s call h1 h2 h3 hl h4 =>
-      C_runs_nano a64DMN S (by decide) program compiled f eI eO a s call h1 h2 h3 hl h4
+  armDM_lift_runs fun _ _ => C_runs_nano (JT.maskedA64N a64DMNi) S (Nat.le_refl (2 ^ 31))
 
 end Proven.Apc.Blocks

@@ -16,7 +16,7 @@ theorem loop_passS {KL : LayW} {C : List J} {h S len p nl hb E0 w : Nat} {Inv : 
       loopGo p SZ SS (s.x 31).toNat n env_s H = some (vs, H') →
       ∃ s' env', SStarX KL C (h, s) (h + len, s') ∧ Inv s' ∧ s'.x 0 = 0 ∧ (s'.x 31).toNat = (s.x 31).toNat - 8 * w ∧
         vs.length = w ∧ (∀ i, i < w → s'.m ((s.x 31).toNat - 8 * (i + 1)) = vs.getD i 0) ∧ s'.x 8 = s.x 8 ∧
-        Frame p nl s' env' ∧ (∀ k, ¬ (WZ k ∨ WS k ∨ k < p) → env' k = env_m k) ∧ HRel hb s' H' ∧ HAl H' ∧
+        Frame p nl s' env' ∧ (∀ k, ¬ (WZ k ∨ WS k ∨ k < p) → env' k = env_m k) ∧ HRel hb s' H' ∧ HAl H' ∧ TopR w s' ∧
         ∀ a, (s.x 31).toNat ≤ a → (∀ k, k < nl → (WZ k ∨ WS k ∨ k < p) → a ≠ slotAddr p (s.x 8).toNat k) →
           s'.m a = s.m a := by
   have c0 := hH.at 0 (by simp [loopHead]); have c1 := hH.at 1 (by simp [loopHead])
@@ -47,7 +47,7 @@ theorem loop_passS {KL : LayW} {C : List J} {h S len p nl hb E0 w : Nat} {Inv : 
       env_s 0 = 0 → (SZ env_s (s.x 31).toNat H).bind exitOnly = some (vs, H') →
       ∃ s' env', SStarX KL C (h, s) (h + len, s') ∧ Inv s' ∧ s'.x 0 = 0 ∧ (s'.x 31).toNat = (s.x 31).toNat - 8 * w ∧
         vs.length = w ∧ (∀ i, i < w → s'.m ((s.x 31).toNat - 8 * (i + 1)) = vs.getD i 0) ∧ s'.x 8 = s.x 8 ∧
-        Frame p nl s' env' ∧ (∀ k, ¬ (WZ k ∨ WS k ∨ k < p) → env' k = env_m k) ∧ HRel hb s' H' ∧ HAl H' ∧
+        Frame p nl s' env' ∧ (∀ k, ¬ (WZ k ∨ WS k ∨ k < p) → env' k = env_m k) ∧ HRel hb s' H' ∧ HAl H' ∧ TopR w s' ∧
         ∀ a, (s.x 31).toNat ≤ a → (∀ k, k < nl → (WZ k ∨ WS k ∨ k < p) → a ≠ slotAddr p (s.x 8).toNat k) →
           s'.m a = s.m a := by
     intro env_s env_m s H vs H' I0 z0 F0 O0 R0 L0 A0 ag hz hS
@@ -69,10 +69,10 @@ theorem loop_passS {KL : LayW} {C : List J} {h S len p nl hb E0 w : Nat} {Inv : 
     have hS' : SZ env_m ((wr s 5 (env_m 0)).x 31).toNat H = some (.inl vs, H') := by
       rw [x311, hZ.stable env_m env_s _ _ (fun k hk => ag k (hsc k (Or.inl hk)))]; exact hS
     have L1 : Lay KL hb E0 p (wr s 5 (env_m 0)) := L0.post' x81 (wr_b _ _ _) (by rw [x311])
-    obtain ⟨s', env', r', I', z', p', l', v', e8', F', ag', R', A', m'⟩ :=
+    obtain ⟨s', env', r', I', z', p', l', v', e8', F', ag', R', A', u, m'⟩ :=
       hZ.exit _ env_m H vs H' I1 (by rw [z1, z0]) F1 O1 R1 L1 A0 hS'
     rw [x311] at p' v'; rw [x81] at e8'
-    refine ⟨s', env', .head (sx1 s H O0 R0 L0) st1 (.head (sx2 _) st2 r'), I', z', p', l', v', e8', F', ?_, R', A', ?_⟩
+    refine ⟨s', env', .head (sx1 s H O0 R0 L0) st1 (.head (sx2 _) st2 r'), I', z', p', l', v', e8', F', ?_, R', A', u, ?_⟩
     · intro k hk; simp only [not_or] at hk; exact ag' k hk.1
     · intro a ha hW
       rw [m' a (by rw [x311]; exact ha) (fun k hk wk => by rw [x81]; exact hW k hk (Or.inl wk)), m1]
@@ -81,16 +81,16 @@ theorem loop_passS {KL : LayW} {C : List J} {h S len p nl hb E0 w : Nat} {Inv : 
   | zero =>
     intro env_s env_m s H vs H' I0 z0 F0 O0 R0 L0 A0 ag hS
     by_cases hz : env_s 0 = 0
-    · simp only [loopGo, hz, if_true] at hS
+    · simp only [loopGo, hz, ite_true] at hS
       exact zc env_s env_m s H vs H' I0 z0 F0 O0 R0 L0 A0 ag hz hS
     · simp [loopGo, hz] at hS
   | succ n ih =>
     intro env_s env_m s H vs H' I0 z0 F0 O0 R0 L0 A0 ag hS
     have sx1' := sx1 s H O0 R0 L0
     by_cases hz : env_s 0 = 0
-    · simp only [loopGo, hz, if_true] at hS
+    · simp only [loopGo, hz, ite_true] at hS
       exact zc env_s env_m s H vs H' I0 z0 F0 O0 R0 L0 A0 ag hz hS
-    simp only [loopGo, hz, if_false, Option.bind_eq_some_iff] at hS
+    simp only [loopGo, hz, ite_false, Option.bind_eq_some_iff] at hS
     obtain ⟨⟨r, H1⟩, hSS, hS⟩ := hS
     have e0 : env_m 0 = env_s 0 := ag 0 n0
     have hz' : env_m 0 ≠ 0 := by rw [e0]; exact hz
@@ -113,9 +113,9 @@ theorem loop_passS {KL : LayW} {C : List J} {h S len p nl hb E0 w : Nat} {Inv : 
       have q : ea ((wr (wr s 5 (env_m 0)) 5 v).x 8) (slotOff p 0) = a0 := by
         simp [wr, upd]; rfl
       simp only [run, step, d0, d1, ev, Option.bind_some, q]
-      simp [wr, s4, LoopT.upd2, upd_same]
+      simp [wr, s4, upd_upd, upd_same]
     have a0lo : (s.x 31).toNat ≤ a0 := slotAddr_ge (T := (s.x 31).toNat) o1 o2 (by omega)
-    have a0hi : a0 < (s.x 8).toNat + 8 * p + 16 := slotAddr_lt (nl := nl) (by omega) (by omega)
+    have a0hi : a0 < (s.x 8).toNat + 8 * p + 16 := slotAddr_lt (nl := nl) (by omega)
     have I4 : Inv s4 := hI s s4 I0 (by simp [s4, upd]) (by simp [s4, upd]) (by simp [s4, upd]) rfl rfl (fun a ha => by
       simp only [s4, upd]; split
       · rename_i e; subst e; exfalso; apply ha; have := R0.1; have := R0.2.1; have := R0.2.2.1; omega
@@ -165,11 +165,11 @@ theorem loop_passS {KL : LayW} {C : List J} {h S len p nl hb E0 w : Nat} {Inv : 
     | .inl u, hS, hSS' =>
       simp only [Option.some.injEq, Prod.mk.injEq] at hS
       have e1 := hS.1.symm; have e2 := hS.2.symm; subst e1 e2
-      obtain ⟨s', env', r', I', z', p', l', v', e8', F', ag', R', A', m'⟩ := hSt.exit s4 _ H vs H' I4 z4 F4 O4 R4 L4 A0 hSS'
+      obtain ⟨s', env', r', I', z', p', l', v', e8', F', ag', R', A', u, m'⟩ := hSt.exit s4 _ H vs H' I4 z4 F4 O4 R4 L4 A0 hSS'
       rw [x314] at p' v'; rw [x84] at e8'
-      refine ⟨s', env', pre.trans r', I', z', p', l', v', e8', F', ?_, R', A', ?_⟩
+      refine ⟨s', env', pre.trans r', I', z', p', l', v', e8', F', ?_, R', A', u, ?_⟩
       · intro k hk; simp only [not_or] at hk
-        rw [ag' k hk.2.1]; simp only [decE, show k ≠ 0 by omega, if_false]
+        rw [ag' k hk.2.1]; simp only [decE, show k ≠ 0 by omega, ite_false]
       · intro a ha hW
         rw [m' a (by rw [x314]; exact ha) (fun k hk wk => by rw [x84]; exact hW k hk (Or.inr (Or.inl wk)))]
         exact mm4 a (hW 0 (by omega) (Or.inr (Or.inr hp)))
@@ -184,14 +184,14 @@ theorem loop_passS {KL : LayW} {C : List J} {h S len p nl hb E0 w : Nat} {Inv : 
       have hS5 : loopGo p SZ SS (s5.x 31).toNat n (setW (decE env_s) 1 (p - 1) st) H1 = some (vs, H') := by
         rw [p5]; exact hS
       have L5 : Lay KL hb E0 p s5 := L4.post' (by rw [e85, x84]) r5.star.b (by rw [p5, x314])
-      obtain ⟨s', env', r', I', z', p', l', v', e8', F', ag', R', A', m'⟩ :=
+      obtain ⟨s', env', r', I', z', p', l', v', e8', F', ag', R', A', u, m'⟩ :=
         ih (setW (decE env_s) 1 (p - 1) st) (setW env5 1 (p - 1) st) s5 H1 vs H' I5 z5 F5 O5 R5 L5 A5 ag5' hS5
       rw [p5] at p' v'; rw [e85] at e8'
-      refine ⟨s', env', (pre.trans r5).trans r', I', z', p', l', v', e8', F', ?_, R', A', ?_⟩
+      refine ⟨s', env', (pre.trans r5).trans r', I', z', p', l', v', e8', F', ?_, R', A', u, ?_⟩
       · intro k hk; simp only [not_or] at hk
         rw [ag' k (by simp only [not_or]; exact hk)]
-        simp only [setW, show ¬ (1 ≤ k ∧ k < 1 + (p - 1)) by omega, if_false]
-        rw [ag5 k hk.2.1]; simp only [decE, show k ≠ 0 by omega, if_false]
+        simp only [setW, show ¬ (1 ≤ k ∧ k < 1 + (p - 1)) by omega, ite_false]
+        rw [ag5 k hk.2.1]; simp only [decE, show k ≠ 0 by omega, ite_false]
       · intro a ha hW
         rw [m' a (by rw [p5]; exact ha) (fun k hk wk => by rw [e85]; exact hW k hk wk)]
         rw [m5 a (by rw [x314]; exact ha) (fun k hk wk => by

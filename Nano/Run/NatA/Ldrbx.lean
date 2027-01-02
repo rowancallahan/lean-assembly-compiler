@@ -7,8 +7,6 @@ variable {M : Machine} {X W : M.State → Nat → Prop}
 private theorem wr_m' (s : CallProbe.St) (r : Nat) (v : UInt64) : (CallProbe.wr s r v).m = s.m := by
   unfold CallProbe.wr; split <;> rfl
 
-private theorem ea_zero (v : UInt64) : CallProbe.ea v 0 = v.toNat := by simp [CallProbe.ea]
-
 /-- **atom `ldrbx d n m`**: `alu 1 d n m; lbu d d 0` ↔ `ldrb wd, [xn, xm]` -/
 theorem asim_ldrbx (S : A64SemN M X W) {d n m : Nat} (hok : (NTm.ldrbx d n m).ok = true) :
     ASim M X W (NTm.ldrbx d n m) := by

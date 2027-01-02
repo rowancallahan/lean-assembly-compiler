@@ -5,25 +5,41 @@ open ParSpec SrcLink
 
 set_option maxRecDepth 100000
 
-theorem lex325 : lexAll (x325.length + 1) x325 = some w325 := by decide +kernel
-theorem tok325 : tokens w325 = some S325 := by decide +kernel
-theorem nl325 : x325.getLast? = some 10 := by decide +kernel
-theorem chk325 : chkDef (pDef F D325 T325) di325 d325 T326 = true := by decide +kernel
-theorem lex326 : lexAll (x326.length + 1) x326 = some w326 := by decide +kernel
-theorem tok326 : tokens w326 = some S326 := by decide +kernel
-theorem nl326 : x326.getLast? = some 10 := by decide +kernel
-theorem chk326 : chkDef (pDef F D326 T326) di326 d326 T327 = true := by decide +kernel
-theorem lex327 : lexAll (x327.length + 1) x327 = some w327 := by decide +kernel
-theorem tok327 : tokens w327 = some S327 := by decide +kernel
-theorem nl327 : x327.getLast? = some 10 := by decide +kernel
-theorem chk327 : chkDef (pDef F D327 T327) di327 d327 T328 = true := by decide +kernel
-theorem lex328 : lexAll (x328.length + 1) x328 = some w328 := by decide +kernel
-theorem tok328 : tokens w328 = some S328 := by decide +kernel
-theorem nl328 : x328.getLast? = some 10 := by decide +kernel
-theorem chk328 : chkDef (pDef F D328 T328) di328 d328 T329 = true := by decide +kernel
-theorem lex329 : lexAll (x329.length + 1) x329 = some w329 := by decide +kernel
-theorem tok329 : tokens w329 = some S329 := by decide +kernel
-theorem nl329 : x329.getLast? = some 10 := by decide +kernel
-theorem chk329 : chkDef (pDef F D329 T329) di329 d329 T330 = true := by decide +kernel
+theorem lex340 : lexAll (x340.length + 1) x340 = some w340 := by decide +kernel
+theorem tok340 : tokens w340 = some S340 := by decide +kernel
+theorem nl340 : piece x340 = true := by decide +kernel
+theorem chk340 : chkDef (pDef F D340 T340) di340 d340 T341 = true := by decide +kernel
+theorem lex341 : lexAll (x341.length + 1) x341 = some w341 := by decide +kernel
+theorem tok341 : tokens w341 = some S341 := by decide +kernel
+theorem nl341 : piece x341 = true := by decide +kernel
+theorem chk341 : chkDef (pDef F D341 T341) di341 d341 T342 = true := by decide +kernel
+theorem lex342 : lexAll (x342.length + 1) x342 = some w342 := by decide +kernel
+theorem tok342 : tokens w342 = some S342 := by decide +kernel
+theorem nl342 : piece x342 = true := by decide +kernel
+theorem chk342 : chkDef (pDef F D342 T342) di342 d342 T343 = true := by decide +kernel
+theorem lex343 : lexAll (x343.length + 1) x343 = some w343 := by decide +kernel
+theorem tok343 : tokens w343 = some S343 := by decide +kernel
+theorem nl343 : piece x343 = true := by decide +kernel
+theorem chk343 : chkDef (pDef F D343 T343) di343 d343 T344 = true := by decide +kernel
+theorem lex344 : lexAll (x344.length + 1) x344 = some w344 := by decide +kernel
+theorem tok344 : tokens w344 = some S344 := by decide +kernel
+theorem nl344 : piece x344 = true := by decide +kernel
+theorem chk344 : chkDef (pDef F D344 T344) di344 d344 T345 = true := by decide +kernel
+theorem lex345 : lexAll (x345.length + 1) x345 = some w345 := by decide +kernel
+theorem tok345 : tokens w345 = some S345 := by decide +kernel
+theorem nl345 : piece x345 = true := by decide +kernel
+theorem chk345 : chkDef (pDef F D345 T345) di345 d345 T346 = true := by decide +kernel
+theorem lex346 : lexAll (x346.length + 1) x346 = some w346 := by decide +kernel
+theorem tok346 : tokens w346 = some S346 := by decide +kernel
+theorem nl346 : piece x346 = true := by decide +kernel
+theorem chk346 : chkDef (pDef F D346 T346) di346 d346 T347 = true := by decide +kernel
+theorem lex347 : lexAll (x347.length + 1) x347 = some w347 := by decide +kernel
+theorem tok347 : tokens w347 = some S347 := by decide +kernel
+theorem nl347 : piece x347 = true := by decide +kernel
+theorem chk347 : chkDef (pDef F D347 T347) di347 d347 T348 = true := by decide +kernel
+theorem lex348 : lexAll (x348.length + 1) x348 = some w348 := by decide +kernel
+theorem tok348 : tokens w348 = some S348 := by decide +kernel
+theorem nl348 : piece x348 = true := by decide +kernel
+theorem chk348 : chkDef (pDef F D348 T348) di348 d348 T349 = true := by decide +kernel
 
 end SrcGen

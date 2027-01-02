@@ -3,7 +3,7 @@
 **Nothing here is proved.** The correctness theorem covers the compiler's RISC-V output on the Sail RISC-V model.
 `rv2arm.lean` translates that RISC-V output to AArch64. It is written in **nano**, so B2 compiles it and the result
 runs anywhere B2's output runs. If it has a bug, results are wrong and no proof notices. `PROOF_NOTES.md` is the
-plan for a proved version (`armTarget`, `Testing/notes/NANO_V2_ARM.md`).
+plan for a proved version (`armTarget`, `Testing/notes/archive/NANO_V2_ARM.md`).
 
 | file | what |
 |---|---|
@@ -18,7 +18,7 @@ plan for a proved version (`armTarget`, `Testing/notes/NANO_V2_ARM.md`).
 | `SHA256SUMS` | of the three binaries |
 | `PROOF_NOTES.md` | per-block proof plan, lemma map (AL1–AL6), register-31 gaps |
 | `ArmBlock.lean` | DRAFT Lean statement of block correctness (`BlockOK`), no proofs, not in the lake build |
-| `gen_check.py`, `check_lean.sh` | Lean check: `ArmBlock.lean` elaborates, and its `blockJ` = the oracle on 13,539 J instructions |
+| `gen_check.py`, `check_armenc.sh` | Lean check: `ArmBlock.lean` elaborates, and its `blockJ` = the oracle on 13,539 J instructions |
 
 ## Use on a Mac (Apple Silicon), from this directory
 
@@ -41,8 +41,8 @@ grep -v '^--' prog.lean > prog.src                     # the compiler accepts no
 ./shim_arm prog_arm.bin < input > output               # run natively
 ```
 
-`shim_arm` prints `status S, N output bytes` on stderr (0 ok, 1 ok with empty output, −1 out of work memory,
-−2 buffer capacity) and exits 1 on −1/−2. A program the compiler rejects gives 0 bytes of code. `rv2arm.sh` exits 1
+`shim_arm` prints `status S, N output bytes` on stderr (0 ok, −12 out of work memory,
+−105 buffer capacity) and exits 1 on −12/−105. A program the compiler rejects gives 0 bytes of code. `rv2arm.sh` exits 1
 if a chunk fails, e.g. when the input is not compiler output.
 Not yet run on a real Mac (none here). `shim_arm.c` uses `MAP_JIT` + `pthread_jit_write_protect_np` there. If macOS
 refuses the mapping, the binary may need the `com.apple.security.cs.allow-jit` entitlement (`codesign`).
@@ -65,7 +65,7 @@ cross-check of every RISC-V run.
 
 ## Chunking
 
-A nano `List` holds fewer than 2^19 elements; a larger one stops the program with status −2. The translator emits 16
+A nano `List` holds fewer than 2^19 elements; a larger one stops the program with status −105. The translator emits 16
 bytes per RV word, so one call can translate at most 2^19 / 16 = 32,768 words. B2 alone is 84,464 words (1.35 MB of
 ARM code). So the input to one call is `[4-byte chunk index c][RV code]`, and the call emits the blocks of RV words
 `CHUNK_WORDS·c … CHUNK_WORDS·(c+1) − 1`. `CHUNK_WORDS` is `def z0 : UInt64 := 32000` at the top of `rv2arm.lean`
@@ -84,7 +84,7 @@ empty output.
 Registers (RV → A64): x0 → none (read from x17 after `movz x17, #0`), x1 (ra) → x30, x2 (RV sp) → x4, x10..x13 → x0..x3,
 x28 → x12, x29 → x13, x30 → x10, x31 → x11, x5..x8, x14, x15 → the same number. Scratch: x16, x17.
 Never touched: sp, x18, x19..x29.
-Convention (mirrors RV): x0 input, x1 length, x2 work base, x3 output, **x4 = work top** (RV sp), return via x30;
+Convention (mirrors RV): x0 input, x1 length, x2 work base, x3 output, x14 its length, **x4 = work top** (RV sp), return via x30;
 status in x0, length in x1. `../run/shim/shim_arm.c` passes the work top in x4, and also still sets sp to it.
 Emitted instructions follow `NANO_V2_ARM.md` §0-min, the set the proof will cover:
 * movz/movk, add/sub (imm, reg), subs (Rd = x16), and/orr/eor, lslv/lsrv, madd, b.cond, cbz, b, bl, br, ldr/str
@@ -122,9 +122,9 @@ Emitted instructions follow `NANO_V2_ARM.md` §0-min, the set the proof will cov
 * Refused: an `ecall` word, an odd-sized file, and 4 FZ-T cases (unmapped source with rd = x0 ×3, `jalr` through x0).
   Also 9 range cases: branch/jal targets past the end or before 0, misaligned offsets, a shift field with bit 26,
   srai, and `jal x5`. The in-range edge cases are accepted (= oracle).
-* `arm/fuzz/fuzz.py`, 40 seeds: 120 runs agree with nanorun.
+* `arm/fuzz/fuzz.py` (deleted; now `fuzz_arm.py`), 40 seeds: 120 runs agree with nanorun.
 * Semantic certificate (by G, `Nano/SelfHost/CertArm`, lake-built, no sorry): `CertArm.sem_rv2arm`, i.e. the nano
   semantics of `rv2arm.lean`'s text equals the Lean function `RA.m` (unless a buffer hits the cap). It says nothing
   about the ARM code being right. `test_arm.sh` fails if the certificate is about an older `rv2arm.lean`; after any
   edit, regenerate it with the 4 commands in `../cert/gen_cert.py` (target `arm`).
-* `check_lean.sh`: `ArmBlock.lean` elaborates, and `blockJ` = the oracle on 13,539 distinct J instructions.
+* `check_lean.sh` (deleted; now `check_armenc.sh`): `ArmBlock.lean` elaborates, and `blockJ` = the oracle on 13,539 distinct J instructions.

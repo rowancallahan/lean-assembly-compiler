@@ -22,8 +22,8 @@ Testing/nano/v2self/examples/run_examples.sh              # all examples; NOSEM=
 Testing/nano/v2self/examples/run_examples.sh my.lean      # your own program
 ```
 
-One line per program: input and output in hex, the run's exit status and status line (`status 0` ok, `1` ok with
-empty output, `-1` out of work memory, `-2` buffer capacity), then `exp:OK` (output = the program's `-- expect` line) and
+One line per program: input and output in hex, the run's exit status and status line (`status 0` ok,
+`-12` out of work memory, `-105` buffer capacity), then `exp:OK` (output = the program's `-- expect` line) and
 `sem:OK` (output = `semrun`'s output). Exit status 1 if anything differs.
 
 Needs: `riscv64-linux-gnu-gcc` and `qemu-riscv64` (Debian/Ubuntu: `gcc-riscv64-linux-gnu qemu-user-static`).
@@ -45,11 +45,10 @@ Natively on an ARM machine (Apple Silicon): see `Testing/nano/v2self/arm/README.
 interpreter `run/nanorun.c` does the same (`nanorun B2.bin prog.src prog.bin`, `nanorun prog.bin input.bin
 output.bin`). It is an optional cross-check, not the default path.
 
-A rejected program is **not** an error message: the compiler writes empty code (status line `a0 = 1 (ok, empty
-output)` / `status 1`, `prog.bin` has 0 bytes). There is no diagnostic saying which construct was refused.
+A rejected program: `nano: program refused`, exit code 4, and `prog.bin` has 0 bytes. There is no diagnostic saying which construct was refused.
 
 Reference semantics for the same source and input (a Lean error names the stage on a rejection):
-`SRC=prog.src INP=input.bin OUT=sem.bin lake env lean Testing/nano/v2self/semrun/semrun.lean`
+`SRC=prog.src INP=input.bin OUT=sem.bin lake env lean Testing/nano/v2self/fuzz/semrun_batch.lean`
 
 ## Where B2.bin comes from
 
@@ -65,7 +64,7 @@ on QEMU that `B2` compiles the source to `B2` again. Without QEMU, the same chec
   (input bytes in, output bytes out).
 - For the script, add two comment lines: `-- input  (hex): 68 69` and `-- expect (hex): …` (bytes separated by spaces).
 - Names: one lowercase letter, then digits (`f`, `s1`, `g_3`).
-- Scalars are `UInt64` (wrapping). Operators: `+ - *`, `&&& |||` (not `^^^`: the lexer rejects it), `<<< k`, `>>> k` (k a numeral), and in `if`
+- Scalars are `UInt64` (wrapping). Operators: `+ - *`, `&&& |||` (not `^^^`: the lexer rejects it), `<<<`, `>>>` (the amount is any `UInt64` operand; as in Lean it is taken mod 64), and in `if`
   conditions `==` and `<`.
 - `if c then a else b`, `let v := e;` (with the `;`), calls of earlier defs with all arguments.
 - Input: `rd x i` (byte i, 0 past the end), `len x`. Output: `put o b` appends the low byte of `b`; start from `[]`.
@@ -80,7 +79,9 @@ on QEMU that `B2` compiles the source to `B2` again. Without QEMU, the same chec
   self call must not be a bare parameter reused elsewhere (the ownership stage rejects it).
 - The programs are also Lean: `cat Nano/Main/Prelude.lean prog.lean > t.lean && lean t.lean` checks one.
 
-## What gets rejected (tried with B2, 2026-11-19)
+## What was rejected on 2026-11-19
+
+Out of date.  Accepted since then: comments, `&&` `||` `!` and all comparisons (FEAT_COMPARE.md, FE_PROP.md), `/` `%`, `match` (FE_MATCH.md), `fun` (FE_FUN.md), `namespace`.
 
 - comments (`--`, `/- -/`): the script removes lines that start with `--`; write no other comments;
 - `&&`, `||` in conditions: nest `if`s (see `upper.lean`, `rle.lean`);
@@ -91,7 +92,7 @@ on QEMU that `B2` compiles the source to `B2` again. Without QEMU, the same chec
 - everything else of Lean: `match` (other than the fuel pattern), `fun`, `where`, `namespace`, `open`, strings,
   other types, recursion that is not the fuel pattern, a self call that is not the last thing in its branch.
 
-Limits: input at most 2^20 bytes, output at most 2 MiB in `nanorun`; buffers have a fixed capacity (status `-2`).
+Limits: input at most 2^20 bytes, output at most 2 MiB in `nanorun`; buffers have a fixed capacity (status `-105`).
 
 ## Result here (Linux x86-64, B2 sha256 `bb5558a5…`, Lean 4.29.0)
 

@@ -2,11 +2,12 @@
 `defs_spec` consumes; the program theorem (Accepts ⇒ refParse = some p ∧ o = serialize p) on top of `defs_spec`. -/
 import Nano.Parser.ParRunDef
 import Nano.Parser.ParRunLoop
+import Nano.Parser.ParRunBnd
 namespace ParRun
 open ParSpec
 
 theorem loopStep : LoopStep := by
-  intro n ks st fin defs name r h ht hcur hb hv _ harm hD hNN hfr
+  intro n ks st fin defs name u h ht hcur hb hv _ harm hD hNN hfr
   obtain ⟨lp, st', n', hn, hrun, hstar, hv', hd, ho, hal, hname, hloop, hlt, hspec⟩ :=
     loop_spec h ht hcur hb hv harm hD hNN hfr
   exact ⟨lp, st', n', hn, hstar, hrun, hv', hd, ho, hname, hloop, hlt, hspec⟩
@@ -15,69 +16,11 @@ theorem loopStep : LoopStep := by
 theorem pDef_resLst {f : Nat} {defs : List DefI} {ts : List Tok} {di : DefI} {da : DefA} {r : List Tok}
     (h : pDef f defs ts = some (di, da, r)) (hres : di.res = .ls) (hhd : di.params.head? ≠ some .fuel) :
     di.resLst = true := by
-  unfold pDef at h
-  split at h
-  · rename_i name ts'
-    split at h
-    · cases h
-    split at h
-    · -- the loop branch: params start with the fuel
-      exfalso
-      simp only [Option.bind_eq_some_iff] at h
-      obtain ⟨⟨tys, r1⟩, _, h⟩ := h
-      split at h
-      · split at h
-        · cases h
-        split at h
-        · simp only [Option.bind_eq_some_iff] at h
-          obtain ⟨⟨zn, r3⟩, _, h⟩ := h
-          split at h
-          · cases h
-          simp only [Option.bind_eq_some_iff] at h
-          obtain ⟨envZ, _, ⟨⟨z, tz, r4, nx1⟩, _, h⟩⟩ := h
-          split at h
-          · cases h
-          split at h
-          · simp only [Option.bind_eq_some_iff] at h
-            obtain ⟨⟨sn, r6⟩, _, h⟩ := h
-            split at h
-            · cases h
-            simp only [Option.bind_eq_some_iff] at h
-            obtain ⟨envS, _, ⟨⟨s, ts'', r7, nx2⟩, _, h⟩⟩ := h
-            split at h
-            · split at h
-              · cases h
-              simp only [Option.some.injEq, Prod.mk.injEq] at h
-              obtain ⟨rfl, _, _⟩ := h
-              exact hhd rfl
-            · cases h
-          · cases h
-        · cases h
-      · cases h
-    · -- the plain branch
-      simp only [Option.bind_eq_some_iff] at h
-      obtain ⟨⟨groups, r1⟩, _, h⟩ := h
-      split at h
-      · simp only [Option.bind_eq_some_iff] at h
-        obtain ⟨⟨resT, r3⟩, hT, h⟩ := h
-        split at h
-        · split at h
-          · cases h
-          simp only [Option.bind_eq_some_iff] at h
-          obtain ⟨⟨b, tb, r5, nx⟩, _, h⟩ := h
-          split at h
-          · cases h
-          split at h
-          · cases h
-          simp only [Option.some.injEq, Prod.mk.injEq] at h
-          obtain ⟨rfl, _, _⟩ := h
-          have hn := (pTy_noLs f).2 _ _ _ hT
-          simp only at hres ⊢
-          have := (trRes_ls hn).mp hres
-          subst this; rfl
-        · cases h
-      · cases h
-  · cases h
+  obtain ⟨_, hpd⟩ := pDef_inv h; cases hpd with
+  | loop => exact absurd rfl hhd
+  | plain _ _ _ _ resT _ _ _ _ _ _ _ _ _ _ _ hT =>
+    have := (trRes_ls ((pTy_noLs f).2 _ _ _ hT)).mp hres
+    subst this; rfl
 
 def ResLstOK (d : DefI) : Prop := d.res = .ls → d.params.head? ≠ some .fuel → d.resLst = true
 
@@ -128,7 +71,7 @@ theorem accepts_sound {ts : List UInt64} {toks : List Tok} (htok : tokens ts = s
   split at hmain
   · rename_i d hlast
     simp only [Bool.and_eq_true, beq_iff_eq] at hmain
-    obtain ⟨⟨⟨⟨hname, _⟩, hl1⟩, hhd⟩, hres⟩ := hmain
+    obtain ⟨⟨⟨⟨hname, hnni⟩, hl1⟩, hhd⟩, hres⟩ := hmain
     obtain ⟨hlen, hdefs, hrow⟩ := hDR
     have hfd := hdefs d.name
     rw [findD_last hlast] at hfd
@@ -153,7 +96,11 @@ theorem accepts_sound {ts : List UInt64} {toks : List Tok} (htok : tokens ts = s
       have h0 := (hinp 0 (by simp [hp0])).mpr
       simp only [hp0, List.getElem_cons_zero] at h0
       apply h0
-      refine ⟨?_, fun j hj => absurd hj (by omega)⟩
+      refine ⟨?_, ?_, fun j hj => absurd hj (by omega)⟩
+      · have := reach_ni hstar d' (by simp [rows, List.mem_of_getLast? hlast])
+        cases hu : d'.ni
+        · rfl
+        · have := this hu; omega
       rw [← hpar, hp0]; simp [hcode]
     have hresl : di.res = .ls := by rw [hres] at hres'; exact (Option.some.inj hres').symm
     have hrl : di.resLst = true := by

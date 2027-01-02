@@ -1,3 +1,4 @@
+-- BitVec identities for the 65-bit add-with-carry of add / `subs`: result, carry and overflow flags (no model import).
 namespace Proven.Apc
 theorem beq_dec (a b : BitVec 64) : (a == b) = decide (a = b) := by
   by_cases h : a = b <;> simp [h]

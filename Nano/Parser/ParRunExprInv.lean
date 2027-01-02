@@ -10,7 +10,7 @@ macro "inv_auto" : tactic => `(tactic| (
     (try (obtain ⟨rfl, rfl⟩ := h)) <;> simp_all))
 
 theorem ifCmp_inv {tl st k st'} (h : stepF (.ifCmp tl) st = some (k, st')) :
-    ∃ c r, (st.toks = .k 23 :: r ∧ c = 1 ∨ st.toks = .k 20 :: r ∧ c = 2) ∧ k = [.expr 0 2, .ifThen c tl] ∧ st' = { st with toks := r } := by
+    ∃ c r, (st.toks = .k 23 :: r ∧ c = 1 ∨ st.toks = .k 20 :: r ∧ c = 2 ∨ st.toks = .k 60 :: r ∧ c = 4) ∧ k = [.expr 0 2, .ifThen c tl] ∧ st' = { st with toks := r } := by
   inv_auto
 
 theorem ifThen_inv {c tl st k st'} (h : stepF (.ifThen c tl) st = some (k, st')) :
@@ -22,17 +22,21 @@ theorem ifElse_inv {st k st'} (h : stepF .ifElse st = some (k, st')) :
   inv_auto
 
 theorem mkIte_inv {c st k st'} (h : stepF (.mkIte c) st = some (k, st')) :
-    ∃ e t b a rest, st.vals = e :: t :: b :: a :: rest ∧ a.sh = some .uw ∧ b.sh = some .uw ∧ t.sh = e.sh ∧ k = [] ∧
-      st' = { st with vals := RN.mk 4 c 0 e.sh (t.pend || e.pend) [a, b, t, e] :: rest,
-                      arena := st.arena ++ [RN.mk 4 c 0 e.sh (t.pend || e.pend) [a, b, t, e]] } := by
+    ∃ e t b a rest w, st.vals = e :: t :: b :: a :: rest ∧ (∃ c1, joinS a.sh b.sh = some c1 ∧ (c1 = none ∨ c1 = some .uw ∨ c1 = some .nt ∨ c1 = some .b8 ∨ c1 = some .big)) ∧ joinS t.sh e.sh = some w ∧ k = [] ∧
+      st' = { st with vals := RN.mk 4 c 0 w (t.pend || e.pend) [a, b, t, e] :: rest,
+                      arena := st.arena ++ [RN.mk 4 c 0 w (t.pend || e.pend) [a, b, t, e]] } := by
   simp only [stepF] at h
   split at h
   · rename_i e t b a rest hv
     split at h
-    · obtain ⟨st2, hm, he⟩ := Option.map_eq_some_iff.mp h
-      simp at he; obtain ⟨rfl, rfl⟩ := he
-      obtain ⟨_, rfl⟩ := mkNode_inv hm
-      exact ⟨e, t, b, a, rest, hv, ‹_ ∧ _ ∧ _›.1, ‹_ ∧ _ ∧ _›.2.1, ‹_ ∧ _ ∧ _›.2.2, rfl, by simp [hv]⟩
+    · rename_i c1 w hc1 hw
+      split at h
+      · rename_i h1
+        obtain ⟨st2, hm, he⟩ := Option.map_eq_some_iff.mp h
+        simp at he; obtain ⟨rfl, rfl⟩ := he
+        obtain ⟨_, rfl⟩ := mkNode_inv hm
+        exact ⟨e, t, b, a, rest, w, hv, ⟨c1, hc1, h1⟩, hw, rfl, by simp [hv]⟩
+      · simp at h
     · simp at h
   · simp at h
 
@@ -42,9 +46,9 @@ theorem letStart_inv {tl st k st'} (h : stepF (.letStart tl) st = some (k, st'))
   inv_auto
 
 theorem letSemi_inv {x tl st k st'} (h : stepF (.letSemi x tl) st = some (k, st')) :
-    ∃ r v rest, st.toks = .k 13 :: r ∧ st.vals = v :: rest ∧ v.sh ≠ some .nt ∧
+    ∃ r v rest, st.toks = .k 13 :: r ∧ st.vals = v :: rest ∧
       k = [.expr 0 (bm tl), .letEnd st.nx st.binds.length] ∧
-      st' = { st with toks := r, nx := st.nx + cw v.sh, binds := st.binds ++ [⟨x, st.nx, v.sh, false⟩] } := by
+      st' = { st with toks := r, nx := st.nx + cw v.sh, binds := st.binds ++ [⟨x, st.nx, some (ntS v.sh), false⟩] } := by
   inv_auto
 
 theorem letEnd_inv {s d st k st'} (h : stepF (.letEnd s d) st = some (k, st')) :
@@ -89,26 +93,21 @@ theorem tupRest_inv {st k st'} (h : stepF .tupRest st = some (k, st')) :
   inv_auto
 
 theorem mkPair_inv {st k st'} (h : stepF .mkPair st = some (k, st')) :
-    ∃ y x rest l r, st.vals = y :: x :: rest ∧ x.sh = some l ∧ y.sh = some r ∧ x.pend = false ∧ y.pend = false ∧
-      l ≠ .nt ∧ r ≠ .nt ∧ k = [] ∧
+    ∃ y x rest l r, st.vals = y :: x :: rest ∧ uwS x.sh = l ∧ uwS y.sh = r ∧ x.pend = false ∧ y.pend = false ∧
+      k = [] ∧
       st' = { st with ty := some (.p l r), vals := RN.mk 6 2 0 (some (.p l r)) false [x, y] :: rest,
                       arena := st.arena ++ [RN.mk 6 2 0 (some (.p l r)) false [x, y]] } := by
   simp only [stepF] at h
   split at h
   · rename_i y x rest hv
     split at h
-    · rename_i l r hl hr
-      split at h
-      · simp at h
-      · split at h
-        · simp at h
-        · split at h
-          · simp at h
-          obtain ⟨st2, hm, he⟩ := Option.map_eq_some_iff.mp h
-          simp at he; obtain ⟨rfl, rfl⟩ := he
-          obtain ⟨_, rfl⟩ := mkNode_inv hm
-          refine ⟨y, x, rest, l, r, hv, hl, hr, ?_, ?_, ?_, ?_, rfl, by simp [hv]⟩ <;> simp_all
     · simp at h
+    · split at h
+      · simp at h
+      obtain ⟨st2, hm, he⟩ := Option.map_eq_some_iff.mp h
+      simp at he; obtain ⟨rfl, rfl⟩ := he
+      obtain ⟨_, rfl⟩ := mkNode_inv hm
+      refine ⟨y, x, rest, _, _, hv, rfl, rfl, ?_, ?_, rfl, by simp [hv]⟩ <;> simp_all
   · simp at h
 
 theorem expr_eq (m md : Nat) (st : St) : stepF (.expr m md) st = some ([.prim md, .binLoop m], st) := rfl
@@ -120,12 +119,14 @@ inductive PrimCase (md : Nat) (st : St) : List Frame → St → Prop
   | lets {r} : md ≠ 2 → st.toks = .k 2 :: r → PrimCase md st [.letStart (md == 1)] { st with toks := r }
   | leaf {st1} : AtomLeaf st st1 → (∀ x r, st.toks = .id x :: r → (findB st.binds x).isSome) → PrimCase md st [] st1
   | paren {r} : st.toks = .k 6 :: r → PrimCase md st [.expr 0 (bm (md == 1)), .parenClose] { st with toks := r }
-  | self {x r} : st.toks = .id x :: r → findB st.binds x = none → findD (rows st) x = some st.defs.length → md = 1 → st.arm = true →
-      PrimCase md st [.selfArgs] { st with toks := r }
+  | self {x r} : st.toks = .id x :: r → findB st.binds x = none → findD (rows st) x = some st.defs.length → st.arm = true →
+      PrimCase md st [.selfArgs (!(md == 1))] { st with toks := r }
   | call {x r j} : st.toks = .id x :: r → findB st.binds x = none → findD (rows st) x = some j → j ≠ st.defs.length →
       PrimCase md st [.args (.df j) (arity st (.df j)), .mkCallN (.df j) st.vals.length] { st with toks := r }
   | primTok {t r} : st.toks = .k t :: r → 38 < t → t < 48 →
       PrimCase md st [.args (.pr (t - 38)) (primAr (t - 38)), .mkCallN (.pr (t - 38)) st.vals.length] { st with toks := r }
+  | mark {t r} : st.toks = .k t :: r → 128 < t ∧ t < 132 →
+      PrimCase md st [.args (.pr (t - 119)) (primAr (t - 119)), .mkCallN (.pr (t - 119)) st.vals.length] { st with toks := r }
 
 theorem prim_inv {md st k st'} (h : stepF (.prim md) st = some (k, st')) : PrimCase md st k st' := by
   simp only [stepF] at h
@@ -160,9 +161,8 @@ theorem prim_inv {md st k st'} (h : stepF (.prim md) st = some (k, st')) : PrimC
             split at h
             · simp at h; obtain ⟨rfl, rfl⟩ := h
               rename_i htl
-              simp only [Bool.and_eq_true, beq_iff_eq] at htl
               subst hjd
-              exact .self ht hb hj htl.1 htl.2
+              exact .self ht hb hj htl
             · simp at h
           · rename_i hjd
             simp at h; obtain ⟨rfl, rfl⟩ := h
@@ -174,6 +174,9 @@ theorem prim_inv {md st k st'} (h : stepF (.prim md) st = some (k, st')) : PrimC
       split at h
       · simp at h; obtain ⟨rfl, rfl⟩ := h
         exact .primTok ht ‹_ ∧ _ ∧ _›.2.1 ‹_ ∧ _ ∧ _›.2.2
+      split at h
+      · rename_i c; simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h
+        exact .mark ht c
       · simp at h
     · simp at h
 

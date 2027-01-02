@@ -1,18 +1,24 @@
 /- Nano/Tests/SelfInQuiet: step B towards `Nonempty SelfIn`.  `F inp j`: the meaning of def `j` of C's
-source inside the whole program; `quiet`: the 219 push-free defs (`S`, closed under calls; checked by the kernel) never
+source inside the whole program; `quiet`: the 501 push-free defs (`S`, closed under calls; checked by the kernel) never
 report `cap`, on any input and any arguments. -/
 import Nano.Tests.SelfInCapFree
 import Nano.SelfHost.Cert.PC
+import Nano.SelfHost.Cert.Asm
 
 namespace Cert.CapFree
 open NanoMain ParSpec
 
 /-- the defs of C's source without a push whose callees are all in the list (generated: fixpoint over PC.all) -/
-def S : List Nat := [0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 31, 32, 33, 34, 35, 41, 42, 45, 46, 47, 49, 50, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 71, 72, 73, 74, 75, 76, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 155, 157, 165, 166, 168, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 183, 184, 185, 186, 188, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 238, 242, 246, 251, 254, 259, 263, 264, 266, 267, 268, 275, 276, 277, 278, 279, 281, 287, 290, 294, 295, 314, 315, 316, 317, 318, 319, 321, 322, 326, 329]
+def S : List Nat := [0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 50, 51, 52, 55, 56, 57, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 70, 71, 72, 76, 77, 78, 80, 81, 82, 83, 86, 88, 90, 91, 92, 93, 94, 95, 96, 97, 99, 100, 101, 102, 103, 113, 114, 116, 121, 123, 124, 127, 128, 131, 132, 133, 135, 136, 139, 140, 142, 143, 147, 149, 150, 151, 152, 161, 163, 164, 165, 166, 168, 170, 172, 173, 174, 175, 176, 177, 178, 179, 185, 186, 187, 188, 189, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 203, 213, 214, 215, 216, 217, 218, 219, 223, 226, 228, 229, 236, 237, 239, 240, 241, 244, 245, 249, 250, 252, 253, 254, 255, 257, 258, 262, 264, 266, 268, 269, 270, 271, 272, 273, 274, 276, 277, 283, 284, 285, 286, 289, 290, 294, 295, 296, 297, 298, 299, 300, 301, 302, 309, 310, 311, 312, 313, 314, 315, 318, 319, 320, 321, 329, 332, 333, 334, 335, 336, 337, 341, 344, 348, 349, 350, 353, 355, 356, 357, 362, 363, 364, 365, 366, 367, 372, 373, 374, 375, 383, 384, 385, 386, 387, 388, 389, 399, 400, 409, 411, 413, 414, 415, 417, 418, 419, 420, 426, 428, 431, 433, 435, 436, 437, 442, 444, 452, 453, 461, 466, 473, 474, 476, 481, 482, 483, 484, 485, 486, 487, 488, 489, 490, 491, 492, 493, 494, 495, 497, 498, 499, 500, 501, 502, 504, 505, 506, 507, 508, 509, 510, 511, 512, 513, 514, 515, 516, 517, 518, 519, 520, 521, 522, 523, 524, 525, 526, 527, 528, 529, 530, 531, 532, 533, 534, 535, 536, 537, 538, 539, 540, 541, 542, 543, 544, 545, 546, 547, 548, 549, 550, 551, 552, 553, 554, 555, 556, 557, 558, 559, 560, 561, 562, 563, 564, 565, 566, 567, 568, 569, 570, 571, 572, 573, 574, 575, 576, 577, 578, 579, 580, 581, 582, 583, 584, 585, 586, 587, 588, 589, 590, 591, 592, 593, 594, 595, 596, 597, 598, 601, 603, 611, 612, 614, 616, 617, 618, 619, 620, 621, 622, 623, 624, 625, 626, 627, 628, 629, 632, 633, 635, 636, 637, 638, 640, 651, 652, 653, 654, 656, 657, 658, 659, 662, 665, 667, 668, 669, 670, 680, 681, 691, 692, 705, 706, 707, 708, 709, 710, 711, 712, 713, 714, 715, 716, 717, 718, 719, 720, 721, 722, 723, 724, 725, 726, 727, 728, 730, 731, 732, 733, 734, 735, 736, 737, 738, 739, 740, 741, 745, 749, 751, 755, 760, 771, 772, 774, 775, 779, 781, 787, 791, 792, 794, 795, 796, 797, 804, 805, 806, 808, 809, 810, 811, 812, 813, 814, 815, 816, 817, 818, 819, 820, 821, 822, 823, 824, 825, 826, 828]
 
 /-- every def in `S` has a push-free body calling only earlier members of `S` -/
 theorem S_ok : (S.all fun j => match PC.all[j]? with
     | some d => nf (S.filter (· < j)) d.body
+    | none => false) = true := by decide +kernel
+
+/-- G5: no def in `S` calls itself (or a later def), so `means` gives each its `defMean` (one def of C's source does, `t415`, the building stage) -/
+theorem calls_S : (S.all fun j => match PC.all[j]? with
+    | some d => callsLt j d.body
     | none => false) = true := by decide +kernel
 
 /-- the meanings of the first `j` defs -/
@@ -26,8 +32,8 @@ theorem means_append (inp : List UInt8) (κ : Nat) : ∀ (p q : List DefA) (ms :
 theorem means_prefix (inp : List UInt8) (κ : Nat) : ∀ (p : List DefA) (ms : List Fn), ∃ r, means inp κ ms p = ms ++ r ∧ r.length = p.length
   | [], ms => ⟨[], by simp [means], rfl⟩
   | d :: p, ms => by
-    obtain ⟨r, h1, h2⟩ := means_prefix inp κ p (ms ++ [defMean inp κ ms d])
-    exact ⟨defMean inp κ ms d :: r, by simp only [means, h1, List.append_assoc, List.singleton_append], by simp [h2]⟩
+    obtain ⟨r, h1, h2⟩ := means_prefix inp κ p (ms ++ [defMeanX inp κ ms d])
+    exact ⟨defMeanX inp κ ms d :: r, by simp only [means, h1, List.append_assoc, List.singleton_append], by simp [h2]⟩
 
 /-- the meaning of def `j` inside the program -/
 def F (inp : List UInt8) (j : Nat) (d : DefA) : Fn := defMean inp κC (Pre inp j) d
@@ -37,7 +43,7 @@ theorem pre_length (inp : List UInt8) (j : Nat) (hj : j ≤ PC.all.length) : (Pr
   unfold Pre; rw [h1]; simp [h2]; omega
 
 /-- looking up an earlier def in a prefix -/
-theorem pre_get (inp : List UInt8) {i j : Nat} (hij : i < j) (hj : j ≤ PC.all.length) :
+theorem pre_get (inp : List UInt8) {i j : Nat} (hij : i < j) (hj : j ≤ PC.all.length) (hi : callsLt i (PC.all[i]'(by omega)).body = true) :
     (Pre inp j)[i]? = some (F inp i (PC.all[i]'(by omega))) := by
   have e : PC.all.take j = PC.all.take i ++ (PC.all[i]'(by omega) :: (PC.all.take j).drop (i + 1)) := by
     have h1 : (PC.all.take j).take i = PC.all.take i := by rw [List.take_take]; congr 1; omega
@@ -48,11 +54,13 @@ theorem pre_get (inp : List UInt8) {i j : Nat} (hij : i < j) (hj : j ≤ PC.all.
   unfold Pre
   rw [e, means_append]
   simp only [means]
-  obtain ⟨r, h1, _⟩ := means_prefix inp κC ((PC.all.take j).drop (i + 1)) (means inp κC [] (PC.all.take i) ++ [defMean inp κC (means inp κC [] (PC.all.take i)) (PC.all[i]'(by omega))])
+  obtain ⟨r, h1, _⟩ := means_prefix inp κC ((PC.all.take j).drop (i + 1)) (means inp κC [] (PC.all.take i) ++ [defMeanX inp κC (means inp κC [] (PC.all.take i)) (PC.all[i]'(by omega))])
   rw [h1, List.append_assoc]
   have hl := pre_length inp i (by omega)
   unfold Pre at hl
-  rw [List.getElem?_append_right (by omega), hl]; simp [F, Pre]
+  have hc : callsLt (means inp κC [] (PC.all.take i)).length (PC.all[i]'(by omega)).body = true := by
+    rw [hl]; exact hi
+  rw [List.getElem?_append_right (by omega), hl, defMeanX_noself _ _ _ _ hc]; simp [F, Pre]
 
 /-- **the push-free defs never report `cap`** -/
 theorem quiet (inp : List UInt8) : ∀ (j : Nat) (hj : j < PC.all.length), j ∈ S → ∀ ps, F inp j (PC.all[j]) ps ≠ .error .cap := by
@@ -64,7 +72,9 @@ theorem quiet (inp : List UInt8) : ∀ (j : Nat) (hj : j < PC.all.length), j ∈
     rw [List.getElem?_eq_getElem hj] at hok
     refine defMean_nocap (S := S.filter (· < j)) (fun i hi G hG ps' => ?_) hok ps
     simp only [List.mem_filter, decide_eq_true_eq] at hi
-    rw [pre_get inp hi.2 (by omega)] at hG
+    have hc := List.all_eq_true.mp calls_S i hi.1
+    rw [List.getElem?_eq_getElem (by omega)] at hc
+    rw [pre_get inp hi.2 (by omega) hc] at hG
     cases hG
     exact ih i hi.2 (by omega) hi.1 ps'
 

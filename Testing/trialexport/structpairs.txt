@@ -1,0 +1,492 @@
+## branches
+structure P where
+  x : UInt64
+  y : UInt64
+def swap (p : P) : P := ⟨p.y, p.x⟩
+def ord (p : P) : P := if p.x < p.y then p else swap p
+def z (p : P) : P :=
+  match p.x with
+  | 0 => p
+  | 1 => { x := 1, y := 1 }
+  | _ => ⟨0, p.y⟩
+def m (x : List UInt8) : List UInt8 :=
+  let p := ord ⟨rd x 0, rd x 1⟩;
+  let q := z ⟨rd x 2, 9⟩;
+  put (put (put (put [] p.x) p.y) q.x) q.y
+-- nano:
+def swap ( p : ( UInt64 × UInt64 ) ) : ( UInt64 × UInt64 ) := let ( z_p__x , z_p__y ) := p ; ( z_p__y , z_p__x )
+def ord ( p : ( UInt64 × UInt64 ) ) : ( UInt64 × UInt64 ) := let ( z_p__x , z_p__y ) := p ; if z_p__x < z_p__y then ( z_p__x , z_p__y ) else swap ( z_p__x , z_p__y )
+def z ( p : ( UInt64 × UInt64 ) ) : ( UInt64 × UInt64 ) := let ( z_p__x , z_p__y ) := p ; let z_d_ := z_p__x ; if z_d_ == 0 then ( z_p__x , z_p__y ) else if z_d_ == 1 then ( 1 , 1 ) else ( 0 , z_p__y )
+def m ( x : List UInt8 ) : List UInt8 := let p := ord ( rd x 0 , rd x 1 ) ; let ( z_p__x , z_p__y ) := p ; let q := z ( rd x 2 , 9 ) ; let ( z_q__x , z_q__y ) := q ; put ( put ( put ( put [ ] z_p__x ) z_p__y ) z_q__x ) z_q__y
+## comments
+-- a point
+structure P where
+  x : UInt64
+  y : UInt64
+/- block -/
+private def f (p : P) : UInt64 := p.x -- trailing
+def m (x : List UInt8) : List UInt8 := put [] (f ⟨rd x 0, 0⟩)
+-- nano:
+def f ( p : ( UInt64 × UInt64 ) ) : UInt64 := let ( z_p__x , z_p__y ) := p ; z_p__x
+def m ( x : List UInt8 ) : List UInt8 := put [ ] ( f ( rd x 0 , 0 ) )
+## g5
+structure P where
+  x : UInt64
+  y : UInt64
+def g : Nat → P → P
+  | 0, p => p
+  | n + 1, p => let q := g n p; ⟨q.y + 1, q.x⟩
+def m (x : List UInt8) : List UInt8 := let p := g 5 ⟨rd x 0, rd x 1⟩; put (put [] p.x) p.y
+-- nano:
+def g : Nat → ( UInt64 × UInt64 ) → ( UInt64 × UInt64 ) | 0 , p => let ( z_p__x , z_p__y ) := p ; ( z_p__x , z_p__y ) | n + 1 , p => let ( z_p__x , z_p__y ) := p ; let q := g n ( z_p__x , z_p__y ) ; let ( z_q__x , z_q__y ) := q ; ( z_q__y + 1 , z_q__x )
+def m ( x : List UInt8 ) : List UInt8 := let p := g 5 ( rd x 0 , rd x 1 ) ; let ( z_p__x , z_p__y ) := p ; put ( put [ ] z_p__x ) z_p__y
+## literals
+structure P where
+  x : UInt64
+  y : UInt64
+def f (p : P) : UInt64 := p.x + 1
+def m (x : List UInt8) : List UInt8 :=
+  let p := P.mk 1 2;
+  let q := { p with x := 5 };
+  put (put (put [] (f p)) q.x) (if p.x == 1 then q.y else 0)
+-- nano:
+def z_d_u ( z_h_ : UInt64 ) : UInt64 := z_h_
+def f ( p : ( UInt64 × UInt64 ) ) : UInt64 := let ( z_p__x , z_p__y ) := p ; z_p__x + 1
+def m ( x : List UInt8 ) : List UInt8 := let p := ( ( z_d_u 1 ) , ( z_d_u 2 ) ) ; let ( z_p__x , z_p__y ) := p ; let q := ( ( z_d_u 5 ) , z_p__y ) ; let ( z_q__x , z_q__y ) := q ; put ( put ( put [ ] ( f ( z_p__x , z_p__y ) ) ) z_q__x ) ( if z_p__x == 1 then z_q__y else 0 )
+## loopstate
+structure P where
+  x : UInt64
+  y : UInt64
+def step : Nat → P → P
+  | 0, p => p
+  | n + 1, p => step n { p with x := p.x + p.y, y := p.x }
+def cnt : Nat → List UInt8 → UInt64 → P → P
+  | 0, x, i, p => p
+  | n + 1, x, i, p => if i < len x then cnt n x (i + 1) ⟨p.x + rd x i, p.y + 1⟩ else p
+def m (x : List UInt8) : List UInt8 :=
+  let p := step 10 ⟨1, rd x 0⟩;
+  let q := cnt (len' x) x 0 ⟨0, 0⟩;
+  put (put (put (put [] p.x) p.y) q.x) q.y
+-- nano:
+def step : Nat → ( UInt64 × UInt64 ) → ( UInt64 × UInt64 ) | 0 , p => let ( z_p__x , z_p__y ) := p ; ( z_p__x , z_p__y ) | n + 1 , p => let ( z_p__x , z_p__y ) := p ; step n ( z_p__x + z_p__y , z_p__x )
+def cnt : Nat → List UInt8 → UInt64 → ( UInt64 × UInt64 ) → ( UInt64 × UInt64 ) | 0 , x , i , p => let ( z_p__x , z_p__y ) := p ; ( z_p__x , z_p__y ) | n + 1 , x , i , p => let ( z_p__x , z_p__y ) := p ; if i < len x then cnt n x ( i + 1 ) ( z_p__x + rd x i , z_p__y + 1 ) else ( z_p__x , z_p__y )
+def m ( x : List UInt8 ) : List UInt8 := let p := step 10 ( 1 , rd x 0 ) ; let ( z_p__x , z_p__y ) := p ; let q := cnt ( len' x ) x 0 ( 0 , 0 ) ; let ( z_q__x , z_q__y ) := q ; put ( put ( put ( put [ ] z_p__x ) z_p__y ) z_q__x ) z_q__y
+## matchvar
+structure P where
+  x : UInt64
+  y : UInt64
+def f (a : UInt64) : P := ⟨a, a + 1⟩
+def m (x : List UInt8) : List UInt8 :=
+  match f (rd x 0) with
+  | q => put (put [] q.x) q.y
+-- nano:
+def f ( a : UInt64 ) : ( UInt64 × UInt64 ) := ( a , a + 1 )
+def m ( x : List UInt8 ) : List UInt8 := let z_d_ := f ( rd x 0 ) ; let ( z_d___x , z_d___y ) := z_d_ ; let q := ( z_d___x , z_d___y ) ; let ( z_q__x , z_q__y ) := q ; put ( put [ ] z_q__x ) z_q__y
+## p_anon_ml
+structure P where
+  x : UInt64
+  y : UInt64
+def f (a : UInt64) : P :=
+  ⟨a,
+a⟩
+def m (x : List UInt8) : List UInt8 := []
+-- nano:
+def f ( a : UInt64 ) : ( UInt64 × UInt64 ) := ( a , a )
+def m ( x : List UInt8 ) : List UInt8 := [ ]
+## p_anon_ml2
+structure P where
+  x : UInt64
+  y : UInt64
+def g (p : P) (b : UInt64) : UInt64 := b
+def f (a : UInt64) : UInt64 :=
+  g ⟨a,
+a⟩ a
+def m (x : List UInt8) : List UInt8 := []
+-- nano:
+def g ( p : ( UInt64 × UInt64 ) ) ( b : UInt64 ) : UInt64 := let ( z_p__x , z_p__y ) := p ; b
+def f ( a : UInt64 ) : UInt64 := g ( a , a ) a
+def m ( x : List UInt8 ) : List UInt8 := [ ]
+## p_arg_anon
+structure P where
+  x : UInt64
+  y : UInt64
+def g (p : P) : UInt64 := p.x
+def f (a : UInt64) : UInt64 := g ⟨a, a⟩
+def m (x : List UInt8) : List UInt8 := []
+-- nano:
+def g ( p : ( UInt64 × UInt64 ) ) : UInt64 := let ( z_p__x , z_p__y ) := p ; z_p__x
+def f ( a : UInt64 ) : UInt64 := g ( a , a )
+def m ( x : List UInt8 ) : List UInt8 := [ ]
+## p_arg_brace
+structure P where
+  x : UInt64
+  y : UInt64
+def g (p : P) : UInt64 := p.x
+def f (a : UInt64) : UInt64 := g { x := a, y := a }
+def m (x : List UInt8) : List UInt8 := []
+-- nano:
+def g ( p : ( UInt64 × UInt64 ) ) : UInt64 := let ( z_p__x , z_p__y ) := p ; z_p__x
+def f ( a : UInt64 ) : UInt64 := g ( a , a )
+def m ( x : List UInt8 ) : List UInt8 := [ ]
+## p_arg_col
+structure P where
+  x : UInt64
+  y : UInt64
+def g (p : P) (b : UInt64) : UInt64 := p.x
+def f (a : UInt64) : UInt64 :=
+  g ⟨a, a⟩
+ a
+def m (x : List UInt8) : List UInt8 := []
+-- nano:
+def g ( p : ( UInt64 × UInt64 ) ) ( b : UInt64 ) : UInt64 := let ( z_p__x , z_p__y ) := p ; z_p__x
+def f ( a : UInt64 ) : UInt64 := g ( a , a ) a
+def m ( x : List UInt8 ) : List UInt8 := [ ]
+## p_attr
+structure P where
+  x : UInt64
+  y : UInt64
+@[inline] def f (p : P) : UInt64 := p.x
+def m (x : List UInt8) : List UInt8 := []
+-- nano:
+def f ( p : ( UInt64 × UInt64 ) ) : UInt64 := let ( z_p__x , z_p__y ) := p ; z_p__x
+def m ( x : List UInt8 ) : List UInt8 := [ ]
+## p_brace_ml4
+structure P where
+  x : UInt64
+  y : UInt64
+def f (a : UInt64) : P :=
+  {
+    x := a,
+    y := a }
+def m (x : List UInt8) : List UInt8 := []
+-- nano:
+def f ( a : UInt64 ) : ( UInt64 × UInt64 ) := ( a , a )
+def m ( x : List UInt8 ) : List UInt8 := [ ]
+## p_brace_ml5
+structure P where
+  x : UInt64
+  y : UInt64
+def f (a : UInt64) : P :=
+  {
+    x := a,
+      y := a }
+def m (x : List UInt8) : List UInt8 := []
+-- nano:
+def f ( a : UInt64 ) : ( UInt64 × UInt64 ) := ( a , a )
+def m ( x : List UInt8 ) : List UInt8 := [ ]
+## p_brace_multiline
+structure P where
+  x : UInt64
+  y : UInt64
+def f (a : UInt64) : P :=
+  { x := a,
+    y := a }
+def m (x : List UInt8) : List UInt8 := []
+-- nano:
+def f ( a : UInt64 ) : ( UInt64 × UInt64 ) := ( a , a )
+def m ( x : List UInt8 ) : List UInt8 := [ ]
+## p_brace_nested_ml2
+structure P where
+  x : UInt64
+  y : UInt64
+structure Q where
+  p : P
+  z : UInt64
+def f (a : UInt64) : Q :=
+  { p := { x := a,
+           y := a },
+    z := 1 }
+def m (x : List UInt8) : List UInt8 := []
+-- nano:
+def f ( a : UInt64 ) : ( ( UInt64 × UInt64 ) × UInt64 ) := ( ( a , a ) , 1 )
+def m ( x : List UInt8 ) : List UInt8 := [ ]
+## p_field_same_line
+structure P where x : UInt64
+def m (x : List UInt8) : List UInt8 := []
+-- nano:
+def m ( x : List UInt8 ) : List UInt8 := [ ]
+## p_field_same_line2
+structure P where x : UInt64
+                  y : UInt64
+def f (p : P) : UInt64 := p.y
+def m (x : List UInt8) : List UInt8 := []
+-- nano:
+def f ( p : ( UInt64 × UInt64 ) ) : UInt64 := let ( z_p__x , z_p__y ) := p ; z_p__y
+def m ( x : List UInt8 ) : List UInt8 := [ ]
+## p_if_lit_field
+structure P where
+  x : UInt64
+  y : UInt64
+def f (a : UInt64) : P := ⟨if a < 1 then 2 else 3, 4⟩
+def m (x : List UInt8) : List UInt8 := []
+-- nano:
+def f ( a : UInt64 ) : ( UInt64 × UInt64 ) := ( if a < 1 then 2 else 3 , 4 )
+def m ( x : List UInt8 ) : List UInt8 := [ ]
+## p_let_in_field
+structure P where
+  x : UInt64
+  y : UInt64
+def f (a : UInt64) : P := { x := (let b := a + 1; b), y := a }
+def m (x : List UInt8) : List UInt8 := []
+-- nano:
+def f ( a : UInt64 ) : ( UInt64 × UInt64 ) := ( ( let b := a + 1 ; b ) , a )
+def m ( x : List UInt8 ) : List UInt8 := [ ]
+## p_let_in_field2
+structure P where
+  x : UInt64
+  y : UInt64
+def f (a : UInt64) : P := { x := let b := a + 1; b, y := a }
+def m (x : List UInt8) : List UInt8 := []
+-- nano:
+def f ( a : UInt64 ) : ( UInt64 × UInt64 ) := ( let b := a + 1 ; b , a )
+def m ( x : List UInt8 ) : List UInt8 := [ ]
+## p_lit_field_let
+structure P where
+  x : UInt64
+  y : UInt64
+def f (a : UInt64) : UInt64 := let p := P.mk 1 2; p.x
+def m (x : List UInt8) : List UInt8 := []
+-- nano:
+def z_d_u ( z_h_ : UInt64 ) : UInt64 := z_h_
+def f ( a : UInt64 ) : UInt64 := let p := ( ( z_d_u 1 ) , ( z_d_u 2 ) ) ; let ( z_p__x , z_p__y ) := p ; z_p__x
+def m ( x : List UInt8 ) : List UInt8 := [ ]
+## p_lit_let_anon
+structure P where
+  x : UInt64
+  y : UInt64
+def g (p : P) : UInt64 := p.x
+def f (a : UInt64) : UInt64 := let k := 5; g ⟨k, k⟩
+def m (x : List UInt8) : List UInt8 := []
+-- nano:
+def g ( p : ( UInt64 × UInt64 ) ) : UInt64 := let ( z_p__x , z_p__y ) := p ; z_p__x
+def f ( a : UInt64 ) : UInt64 := let k := 5 ; g ( k , k )
+def m ( x : List UInt8 ) : List UInt8 := [ ]
+## p_lit_let_field
+structure P where
+  x : UInt64
+  y : UInt64
+def f (a : UInt64) : UInt64 := let k := 5; let p := P.mk k 1; p.x + k
+def m (x : List UInt8) : List UInt8 := []
+-- nano:
+def z_d_u ( z_h_ : UInt64 ) : UInt64 := z_h_
+def f ( a : UInt64 ) : UInt64 := let k := 5 ; let p := ( k , ( z_d_u 1 ) ) ; let ( z_p__x , z_p__y ) := p ; z_p__x + k
+def m ( x : List UInt8 ) : List UInt8 := [ ]
+## p_match_field
+structure P where
+  x : UInt64
+  y : UInt64
+def f (a : UInt64) : P := { x := a, y := (match a with | 0 => 1 | _ => 2) }
+def m (x : List UInt8) : List UInt8 := []
+-- nano:
+def f ( a : UInt64 ) : ( UInt64 × UInt64 ) := ( a , ( let z_d_ := a ; if z_d_ == 0 then 1 else 2 ) )
+def m ( x : List UInt8 ) : List UInt8 := [ ]
+## p_mk_ml
+structure P where
+  x : UInt64
+  y : UInt64
+def f (a : UInt64) : P :=
+  P.mk a
+  a
+def m (x : List UInt8) : List UInt8 := []
+-- nano:
+def f ( a : UInt64 ) : ( UInt64 × UInt64 ) := ( a , a )
+def m ( x : List UInt8 ) : List UInt8 := [ ]
+## p_namespace
+namespace N1
+structure P where
+  x : UInt64
+  y : UInt64
+def f (p : P) : UInt64 := p.x
+def m (x : List UInt8) : List UInt8 := []
+end N1
+-- nano:
+def f ( p : ( UInt64 × UInt64 ) ) : UInt64 := let ( z_p__x , z_p__y ) := p ; z_p__x
+def m ( x : List UInt8 ) : List UInt8 := [ ]
+## p_proj_arg
+structure P where
+  x : UInt64
+  y : UInt64
+def g (a b : UInt64) : UInt64 := a
+def f (p : P) : UInt64 := g p.x p.y
+def m (x : List UInt8) : List UInt8 := []
+-- nano:
+def g ( a b : UInt64 ) : UInt64 := a
+def f ( p : ( UInt64 × UInt64 ) ) : UInt64 := let ( z_p__x , z_p__y ) := p ; g z_p__x z_p__y
+def m ( x : List UInt8 ) : List UInt8 := [ ]
+## p_s_names
+structure P where
+  x : UInt64
+  y : UInt64
+def s_m0 (p : P) : UInt64 := p.x
+def f (s_p : P) : UInt64 := s_m0 s_p + s_p.y
+def m (x : List UInt8) : List UInt8 := []
+-- nano:
+def s_m0 ( p : ( UInt64 × UInt64 ) ) : UInt64 := let ( z_p__x , z_p__y ) := p ; z_p__x
+def f ( s_p : ( UInt64 × UInt64 ) ) : UInt64 := let ( z_s_p__x , z_s_p__y ) := s_p ; s_m0 ( z_s_p__x , z_s_p__y ) + z_s_p__y
+def m ( x : List UInt8 ) : List UInt8 := [ ]
+## p_shadow_field
+structure P where
+  x : UInt64
+  y : UInt64
+def f (p : P) (x : UInt64) : UInt64 := p.x + x
+def m (x : List UInt8) : List UInt8 := []
+-- nano:
+def f ( p : ( UInt64 × UInt64 ) ) ( x : UInt64 ) : UInt64 := let ( z_p__x , z_p__y ) := p ; z_p__x + x
+def m ( x : List UInt8 ) : List UInt8 := [ ]
+## p_struct_after_def
+def k : UInt64 := 1
+structure P where
+  x : UInt64
+  y : UInt64
+def f (p : P) : UInt64 := p.x + k
+def m (x : List UInt8) : List UInt8 := []
+-- nano:
+def k : UInt64 := 1
+def f ( p : ( UInt64 × UInt64 ) ) : UInt64 := let ( z_p__x , z_p__y ) := p ; z_p__x + k
+def m ( x : List UInt8 ) : List UInt8 := [ ]
+## p_struct_field_named_p
+structure P where
+  P : UInt64
+def m (x : List UInt8) : List UInt8 := []
+-- nano:
+def m ( x : List UInt8 ) : List UInt8 := [ ]
+## p_struct_same_line_def
+structure P where x : UInt64 def f (p : P) : UInt64 := p.x
+def m (x : List UInt8) : List UInt8 := []
+-- nano:
+def f ( p : ( UInt64 ) ) : UInt64 := let z_p__x := p ; z_p__x
+def m ( x : List UInt8 ) : List UInt8 := [ ]
+## p_two_structs_line
+structure P where x : UInt64 structure Q where y : UInt64
+def m (x : List UInt8) : List UInt8 := []
+-- nano:
+def m ( x : List UInt8 ) : List UInt8 := [ ]
+## p_with_ml1
+structure P where
+  x : UInt64
+  y : UInt64
+def f (p : P) : P :=
+  { p with
+    x := 1,
+    y := 2 }
+def m (x : List UInt8) : List UInt8 := []
+-- nano:
+def f ( p : ( UInt64 × UInt64 ) ) : ( UInt64 × UInt64 ) := let ( z_p__x , z_p__y ) := p ; ( 1 , 2 )
+def m ( x : List UInt8 ) : List UInt8 := [ ]
+## match_on_if1
+structure P where
+  x : UInt64
+  y : UInt64
+def f (p : P) (a b : UInt64) : UInt64 := let k0 : P := if p.y < b then P.mk a b else { p with y := if (3) < (if 0 < 2 then 64 else 3) then 1 + 7 else p.x }; match 0 / k0.y with | 3 => a | _ => if 7 < 0 then a else 1
+def m (x : List UInt8) : List UInt8 := put (put [] (f (P.mk (rd x 0) (rd x 1)) (rd x 2) (rd x 3))) 0
+-- nano:
+def f (p : UInt64 × UInt64) (a b : UInt64) : UInt64 := let (px, py) := p; let (kx, ky) := if py < b then (a, b) else (px, if 3 < (if 0 < 2 then 64 else 3) then 1 + 7 else px); let d := 0 / ky; if d == 3 then a else if 7 < 0 then a else 1
+def m (x : List UInt8) : List UInt8 := put (put [] (f (rd x 0, rd x 1) (rd x 2) (rd x 3))) 0
+## match_on_if2
+structure P where
+  x : UInt64
+  y : UInt64
+def f (p : P) (a b : UInt64) : UInt64 := let k0 : P := if b < (5 * p.y) then P.mk a b else { x := p.x &&& 0, y := (p.y &&& 3) - (5 - p.y) }; let k1 := (k0.x + 1) - 7; match k0.y with | 2 => if (if 1 < p.y then p.x else 2) < 3 then 0 + k0.y else p.x &&& 64 | _ => 2
+def m (x : List UInt8) : List UInt8 := put (put [] (f (P.mk (rd x 0) (rd x 1)) (rd x 2) (rd x 3))) 0
+-- nano:
+def f (p : UInt64 × UInt64) (a b : UInt64) : UInt64 := let (px, py) := p; let (kx, ky) := if b < (5 * py) then (a, b) else (px &&& 0, (py &&& 3) - (5 - py)); let k1 := (kx + 1) - 7; let d := ky; if d == 2 then if (if 1 < py then px else 2) < 3 then 0 + ky else px &&& 64 else 2
+def m (x : List UInt8) : List UInt8 := put (put [] (f (rd x 0, rd x 1) (rd x 2) (rd x 3))) 0
+## match_on_if3
+structure P where
+  x : UInt64
+  y : UInt64
+structure Q where
+  x : UInt64
+  p : P
+  z : UInt64
+def hu (q : Q) (a : UInt64) : UInt64 := have v1 := if q.p.y < 0 then q else q; (match v1.p.x with | 3 => a | v2 => v1.z)
+def m (x : List UInt8) : List UInt8 := put [] (hu ⟨rd x 0, ⟨rd x 1, rd x 2⟩, rd x 3⟩ (rd x 4))
+-- nano:
+def hu (q : UInt64 × (UInt64 × UInt64) × UInt64) (a : UInt64) : UInt64 := let (x, r) := q; let (t, w) := r; let (y, z) := t;  let v1 := if z < 0 then (x, (y, z), w) else (x, (y, z), w); let (vx, vr) := v1; let (vt, vw) := vr; let (vy, vz) := vt; let d := vy; if d == 3 then a else let v2 := d; vw
+def m (x : List UInt8) : List UInt8 := put [] (hu (rd x 0, (rd x 1, rd x 2), rd x 3) (rd x 4))
+## match_gives_struct
+structure P where
+  x : UInt64
+  y : UInt64
+def f (p : P) : P := match p.y with | 18446744073709551615 => p | _ => { p with x := p.y }
+def m (x : List UInt8) : List UInt8 := put (put [] (f (P.mk (rd x 0) (rd x 1))).x) 1
+-- nano:
+def f (p : UInt64 × UInt64) : UInt64 × UInt64 := let (px, py) := p; let d := py; if 18446744073709551615 == d then (px, py) else (py, py)
+def m (x : List UInt8) : List UInt8 := let (fx, fy) := f (rd x 0, rd x 1); put (put [] fx) 1
+## match_gives_struct_loop
+structure P where
+  x : UInt64
+  y : UInt64
+def lp : Nat → P → P
+  | 0, p => (match p.x with | 1 => p | _ => { p with y := p.y })
+  | n + 1, p => lp n { p with x := p.y, y := 300 }
+def m (x : List UInt8) : List UInt8 := put [] (lp (len' x) (P.mk (rd x 0) (rd x 1))).x
+-- nano:
+def lp : Nat → UInt64 × UInt64 → UInt64 × UInt64
+  | 0, p => let (px, py) := p; let d := px; if 1 == d then (px, py) else (px, py)
+  | n + 1, p => let (px, py) := p; lp n (py, 300)
+def m (x : List UInt8) : List UInt8 := let (a, b) := lp (len' x) (rd x 0, rd x 1); put [] a
+## match_closed_op
+structure P where
+  x : UInt64
+  y : UInt64
+def f (p : P) : UInt64 := match (7 * 7) / (p.y * 3) with | 0 => 1 | _ => p.x
+def m (x : List UInt8) : List UInt8 := put [] (f (P.mk (rd x 0) (rd x 1)))
+-- nano:
+def f (p : UInt64 × UInt64) : UInt64 := let (px, py) := p; let d := (7 * 7) / (py * 3); if 0 == d then 1 else px
+def m (x : List UInt8) : List UInt8 := put [] (f (rd x 0, rd x 1))
+## match_big_number
+structure P where
+  x : UInt64
+  y : UInt64
+def f (p : P) : UInt64 := match p.y * 9223372036854775808 with | 5 => 1 | _ => p.x
+def m (x : List UInt8) : List UInt8 := put [] (f (P.mk (rd x 0) (rd x 1)))
+-- nano:
+def f (p : UInt64 × UInt64) : UInt64 := let (px, py) := p; let d := py * 9223372036854775808; if 5 == d then 1 else px
+def m (x : List UInt8) : List UInt8 := put [] (f (rd x 0, rd x 1))
+## if_big_number
+structure P where
+  x : UInt64
+  y : UInt64
+def f (p : P) : P := if 18446744073709551615 != p.y * 18446744073709551615 then P.mk p.y p.x else p
+def m (x : List UInt8) : List UInt8 := let q := f (P.mk (rd x 0) (rd x 1)); put [] q.x
+-- nano:
+def f (p : UInt64 × UInt64) : UInt64 × UInt64 := let (px, py) := p; if 18446744073709551615 == py * 18446744073709551615 then (px, py) else (py, px)
+def m (x : List UInt8) : List UInt8 := let (qx, qy) := f (rd x 0, rd x 1); put [] qx
+## greater
+structure P where
+  x : UInt64
+  y : UInt64
+def lim (p : P) : P := if p.x > p.y then ⟨p.y, p.x⟩ else p
+def f : Nat → UInt64 → UInt64 → UInt64
+  | 0, _, b => b
+  | n + 1, a, b => if a > 7 then f n (a - 1) (b + 3) else b
+def m (x : List UInt8) : List UInt8 :=
+  let p := lim ⟨rd x 0, rd x 1⟩;
+  put (put [] p.x) (f 40 p.y p.x)
+-- nano:
+def lim ( p : ( UInt64 × UInt64 ) ) : ( UInt64 × UInt64 ) := let ( z_p__x , z_p__y ) := p ; if z_p__x > z_p__y then ( z_p__y , z_p__x ) else ( z_p__x , z_p__y )
+def f : Nat → UInt64 → UInt64 → UInt64 | 0 , a , b => b | n + 1 , a , b => if a > 7 then f n ( a - 1 ) ( b + 3 ) else b
+def m ( x : List UInt8 ) : List UInt8 := let p := lim ( rd x 0 , rd x 1 ) ; let ( z_p__x , z_p__y ) := p ; put ( put [] z_p__x ) ( f 40 z_p__y z_p__x )
+## counter_middle
+def f (a : UInt64) (n : Nat) (s : UInt64) : UInt64 :=
+  match n with
+  | 0 => s - a
+  | k + 1 => f (a + s) k (a * 3)
+def m (x : List UInt8) : List UInt8 := put [] (f (rd x 0) 5 (rd x 1))
+-- nano:
+def f (a : UInt64) (n : Nat) (s : UInt64) : UInt64 :=
+  match n with
+  | 0 => s - a
+  | k + 1 => f (a + s) k (a * 3)
+def m (x : List UInt8) : List UInt8 := put [] (f (rd x 0) 5 (rd x 1))
+## counter_last
+def g : List UInt8 → UInt64 → UInt64 × UInt64 → Nat → UInt64
+  | x, a, p, n + 1 => let (u, v) := p; g x (a + rd x u) (v, a) n
+  | _, a, p, 0 => let (u, v) := p; u - v + a
+def m (x : List UInt8) : List UInt8 := put [] (g x (rd x 0) (1, rd x 1) (len' x))
+-- nano:
+def g : List UInt8 → UInt64 → UInt64 × UInt64 → Nat → UInt64
+  | x, a, p, n + 1 => let (u, v) := p; g x (a + rd x u) (v, a) n
+  | _, a, p, 0 => let (u, v) := p; u - v + a
+def m (x : List UInt8) : List UInt8 := put [] (g x (rd x 0) (1, rd x 1) (len' x))
