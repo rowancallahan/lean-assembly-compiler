@@ -15,7 +15,7 @@ def main (a : List String) : IO UInt32 := do
     let (p, T) := (G.prog.run { g := mkStdGen (a[0]!.toNat! * 1000003 + i) }).1
     if p.any (·.nslots > 22) then continue
     tot := tot + 1
-    let res (x : List UInt8) : String × String := (match NanoMain.Sem 1000 p x with | .ok l => toString l | .error .cap => "cap" | .error .stuck => "stuck", match H.main p x with | .ok l => toString (l.map (·.toUInt8)) | .error e => e)
+    let res (x : List UInt8) : String × String := (match NanoMain.Sem 1000 p x with | .ok l => toString l | .error .cap => "cap" | .error .big => "big" | .error .stuck => "stuck", match H.main p x with | .ok l => toString (l.map (·.toUInt8)) | .error e => e)
     let rr := [[3, 5], [0]].map res
     if rr.any (·.1 == "stuck") then throw <| IO.userError s!"generator: ill-typed program {i}"
     let differs := rr.any fun (x, y) => x != y
