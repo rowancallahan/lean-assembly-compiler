@@ -8,10 +8,26 @@ set_option linter.unusedVariables false
 namespace Cert
 open NanoMain ParSpec
 
+theorem ok_657 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 657) :
+    Spec657 inp (defMean inp κC ms PC.d657) := by
+  intro a0 a1 a2
+  refine defMean_den (C.v212 a0 a1 a2) PC.b657 ([.b a0, .w a1, .w a2] ++ List.replicate 7 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b657
+  den_unfold
+  den
+
+theorem ok_658 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 658) :
+    Spec658 inp (defMean inp κC ms PC.d658) := by
+  intro a0 a1 a2
+  refine defMean_den (C.v138 a0 a1 a2) PC.b658 ([.b a0, .w a1, .w a2] ++ List.replicate 16 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b658
+  den_unfold
+  den
+
 theorem ok_659 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 659) :
     Spec659 inp (defMean inp κC ms PC.d659) := by
-  intro a0 a1
-  refine defMean_den (C.v218 a0 a1) PC.b659 ([.b a0, .w a1] ++ List.replicate 1 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  intro a0 a1 a2
+  refine defMean_den (C.v139 a0 a1 a2) PC.b659 ([.b a0, .w a1, .w a2]) rfl rfl (by decide) rfl rfl rfl ?_
   unfold PC.b659
   den_unfold
   den
@@ -19,16 +35,8 @@ theorem ok_659 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073
 theorem ok_660 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 660) :
     Spec660 inp (defMean inp κC ms PC.d660) := by
   intro a0 a1 a2
-  refine defMean_den (C.v141 a0 a1 a2) PC.b660 ([.b a0, .w a1, .w a2] ++ List.replicate 18 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  refine defMean_den (C.v140 a0 a1 a2) PC.b660 ([.b a0, .w a1, .w a2] ++ List.replicate 1 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
   unfold PC.b660
-  den_unfold
-  den
-
-theorem ok_661 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 661) :
-    Spec661 inp (defMean inp κC ms PC.d661) := by
-  intro a0 a1 a2
-  refine defMean_den (C.v142 a0 a1 a2) PC.b661 ([.b a0, .w a1, .w a2] ++ List.replicate 16 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b661
   den_unfold
   den
 

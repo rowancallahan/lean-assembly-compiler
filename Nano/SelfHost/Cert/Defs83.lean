@@ -8,35 +8,19 @@ set_option linter.unusedVariables false
 namespace Cert
 open NanoMain ParSpec
 
-theorem ok_494 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 494) :
-    Spec494 inp (defMean inp κC ms PC.d494) := by
-  intro a0 a1 a2 a3 a4 a5 a6 a7 a8
-  refine defMean_den (C.t220 a0 a1 a2 a3 a4 a5 a6 a7 a8) PC.b494 ([.b a0, .b a1, .w a2, .w a3, .w a4, .w a5, .w a6, .w a7, .b a8] ++ List.replicate 16 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b494
+theorem ok_492 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 492) :
+    Spec492 inp (defMean inp κC ms PC.d492) := by
+  intro a0 a1 a2 a3 a4 a5
+  refine defMean_den (C.t217 a0 a1 a2 a3 a4 a5) PC.b492 ([.b a0, .b a1, .w a2, .w a3, .w a4, .b a5] ++ List.replicate 12 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b492
   den_unfold
   den
 
-theorem ok_495 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 495) :
-    Spec495 inp (defMean inp κC ms PC.d495) := by
-  intro a0
-  refine defMean_den (C.t221 a0) PC.b495 ([.w a0]) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b495
-  den_unfold
-  den
-
-theorem ok_496 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 496) :
-    Spec496 inp (defMean inp κC ms PC.d496) := by
-  intro a0
-  refine defMean_den (C.t225 a0) PC.b496 ([.w a0]) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b496
-  den_unfold
-  den
-
-theorem ok_497 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 497) :
-    Spec497 inp (defMean inp κC ms PC.d497) := by
-  intro a0 a1 a2
-  refine defMean_den (C.t322 a0 a1 a2) PC.b497 ([.b a0, .b a1, .w a2] ++ List.replicate 1 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b497
+theorem ok_493 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 493) :
+    Spec493 inp (defMean inp κC ms PC.d493) := by
+  intro a0 a1
+  refine defMean_den (C.t218 a0 a1) PC.b493 ([.b a0, .w a1]) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b493
   den_unfold
   den
 

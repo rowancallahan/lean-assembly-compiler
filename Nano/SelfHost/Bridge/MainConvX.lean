@@ -292,8 +292,8 @@ semantics reports `cap` given enough room (`ExC`).  The run up to the failing pu
 success half: `NodeEx`, `NodeOK`), then the push's capacity check fails the same way. -/
 /-- a stop that the meaning of a program knows, too: a list at its largest size, or a Nat of 2^64 or more -/
 inductive EStop | cap | big
-def EStop.f : EStop → Fail | .cap => .cap | .big | .w32 | .huge | .any => .big
-def EStop.s : EStop → Stop | .cap => .cap | .big | .w32 | .huge | .any => .big
+def EStop.f : EStop → Fail | .cap => .cap | .big => .big
+def EStop.s : EStop → Stop | .cap => .cap | .big => .big
 theorem EStop.s_ne (x : EStop) : x.s ≠ .stuck := by cases x <;> decide
 theorem EStop.f_ne (x : EStop) : x.f ≠ .stuck := by cases x <;> decide
 theorem EStop.f_nr (x : EStop) : x.f ≠ .room := by cases x <;> decide

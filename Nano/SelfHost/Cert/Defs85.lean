@@ -8,27 +8,19 @@ set_option linter.unusedVariables false
 namespace Cert
 open NanoMain ParSpec
 
-theorem ok_500 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 500) :
-    Spec500 inp (defMean inp κC ms PC.d500) := by
-  intro a0 a1 a2 a3 a4 a5 a6 a7
-  refine defMean_den (C.t323 a0 a1 a2 a3 a4 a5 a6 a7) PC.b500 ([.b a0, .b a1, .w a2, .w a3, .w a4, .w a5, .w a6, .b a7] ++ List.replicate 1 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b500
+theorem ok_498 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 498) :
+    Spec498 inp (defMean inp κC ms PC.d498) := by
+  intro a0 a1 a2 a3 a4 a5
+  refine defMean_den (C.t224 a0 a1 a2 a3 a4 a5) PC.b498 ([.b a0, .b a1, .w a2, .w a3, .w a4, .b a5] ++ List.replicate 5 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b498
   den_unfold
   den
 
-theorem ok_501 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 501) :
-    Spec501 inp (defMean inp κC ms PC.d501) := by
-  intro a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10
-  refine defMean_den (C.t228 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10) PC.b501 ([.b a0, .b a1, .w a2, .w a3, .w a4, .w a5, .w a6, .w a7, .w a8, .w a9, .b a10] ++ List.replicate 8 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b501
-  den_unfold
-  den
-
-theorem ok_502 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 502) :
-    Spec502 inp (defMean inp κC ms PC.d502) := by
-  intro a0 a1 a2
-  refine defMean_den (C.t229 a0 a1 a2) PC.b502 ([.b a0, .w a1, .w a2]) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b502
+theorem ok_499 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 499) :
+    Spec499 inp (defMean inp κC ms PC.d499) := by
+  intro a0 a1 a2 a3 a4 a5 a6 a7 a8 a9
+  refine defMean_den (C.t226 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9) PC.b499 ([.b a0, .b a1, .w a2, .w a3, .w a4, .w a5, .w a6, .w a7, .w a8, .b a9] ++ List.replicate 10 (.w 0)) rfl rfl (by decide) rfl rfl rfl ?_
+  unfold PC.b499
   den_unfold
   den
 

@@ -69,5 +69,9 @@ theorem lex581 : lexAll (x581.length + 1) x581 = some w581 := by decide +kernel
 theorem tok581 : tokens w581 = some S581 := by decide +kernel
 theorem nl581 : piece x581 = true := by decide +kernel
 theorem chk581 : chkDef (pDef F D581 T581) di581 d581 T582 = true := by decide +kernel
+theorem lex582 : lexAll (x582.length + 1) x582 = some w582 := by decide +kernel
+theorem tok582 : tokens w582 = some S582 := by decide +kernel
+theorem nl582 : piece x582 = true := by decide +kernel
+theorem chk582 : chkDef (pDef F D582 T582) di582 d582 T583 = true := by decide +kernel
 
 end SrcGen

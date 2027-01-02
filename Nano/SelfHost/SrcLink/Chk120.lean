@@ -5,6 +5,50 @@ open ParSpec SrcLink
 
 set_option maxRecDepth 100000
 
+theorem lex885 : lexAll (x885.length + 1) x885 = some w885 := by decide +kernel
+theorem tok885 : tokens w885 = some S885 := by decide +kernel
+theorem nl885 : piece x885 = true := by decide +kernel
+theorem chk885 : chkDef (pDef F D885 T885) di885 d885 T886 = true := by decide +kernel
+theorem lex886 : lexAll (x886.length + 1) x886 = some w886 := by decide +kernel
+theorem tok886 : tokens w886 = some S886 := by decide +kernel
+theorem nl886 : piece x886 = true := by decide +kernel
+theorem chk886 : chkDef (pDef F D886 T886) di886 d886 T887 = true := by decide +kernel
+theorem lex887 : lexAll (x887.length + 1) x887 = some w887 := by decide +kernel
+theorem tok887 : tokens w887 = some S887 := by decide +kernel
+theorem nl887 : piece x887 = true := by decide +kernel
+theorem chk887 : chkDef (pDef F D887 T887) di887 d887 T888 = true := by decide +kernel
+theorem lex888 : lexAll (x888.length + 1) x888 = some w888 := by decide +kernel
+theorem tok888 : tokens w888 = some S888 := by decide +kernel
+theorem nl888 : piece x888 = true := by decide +kernel
+theorem chk888 : chkDef (pDef F D888 T888) di888 d888 T889 = true := by decide +kernel
+theorem lex889 : lexAll (x889.length + 1) x889 = some w889 := by decide +kernel
+theorem tok889 : tokens w889 = some S889 := by decide +kernel
+theorem nl889 : piece x889 = true := by decide +kernel
+theorem chk889 : chkDef (pDef F D889 T889) di889 d889 T890 = true := by decide +kernel
+theorem lex890 : lexAll (x890.length + 1) x890 = some w890 := by decide +kernel
+theorem tok890 : tokens w890 = some S890 := by decide +kernel
+theorem nl890 : piece x890 = true := by decide +kernel
+theorem chk890 : chkDef (pDef F D890 T890) di890 d890 T891 = true := by decide +kernel
+theorem lex891 : lexAll (x891.length + 1) x891 = some w891 := by decide +kernel
+theorem tok891 : tokens w891 = some S891 := by decide +kernel
+theorem nl891 : piece x891 = true := by decide +kernel
+theorem chk891 : chkDef (pDef F D891 T891) di891 d891 T892 = true := by decide +kernel
+theorem lex892 : lexAll (x892.length + 1) x892 = some w892 := by decide +kernel
+theorem tok892 : tokens w892 = some S892 := by decide +kernel
+theorem nl892 : piece x892 = true := by decide +kernel
+theorem chk892 : chkDef (pDef F D892 T892) di892 d892 T893 = true := by decide +kernel
+theorem lex893 : lexAll (x893.length + 1) x893 = some w893 := by decide +kernel
+theorem tok893 : tokens w893 = some S893 := by decide +kernel
+theorem nl893 : piece x893 = true := by decide +kernel
+theorem chk893 : chkDef (pDef F D893 T893) di893 d893 T894 = true := by decide +kernel
+theorem lex894 : lexAll (x894.length + 1) x894 = some w894 := by decide +kernel
+theorem tok894 : tokens w894 = some S894 := by decide +kernel
+theorem nl894 : piece x894 = true := by decide +kernel
+theorem chk894 : chkDef (pDef F D894 T894) di894 d894 T895 = true := by decide +kernel
+theorem lex895 : lexAll (x895.length + 1) x895 = some w895 := by decide +kernel
+theorem tok895 : tokens w895 = some S895 := by decide +kernel
+theorem nl895 : piece x895 = true := by decide +kernel
+theorem chk895 : chkDef (pDef F D895 T895) di895 d895 T896 = true := by decide +kernel
 theorem lex896 : lexAll (x896.length + 1) x896 = some w896 := by decide +kernel
 theorem tok896 : tokens w896 = some S896 := by decide +kernel
 theorem nl896 : piece x896 = true := by decide +kernel
@@ -13,13 +57,5 @@ theorem lex897 : lexAll (x897.length + 1) x897 = some w897 := by decide +kernel
 theorem tok897 : tokens w897 = some S897 := by decide +kernel
 theorem nl897 : piece x897 = true := by decide +kernel
 theorem chk897 : chkDef (pDef F D897 T897) di897 d897 T898 = true := by decide +kernel
-theorem lex898 : lexAll (x898.length + 1) x898 = some w898 := by decide +kernel
-theorem tok898 : tokens w898 = some S898 := by decide +kernel
-theorem nl898 : piece x898 = true := by decide +kernel
-theorem chk898 : chkDef (pDef F D898 T898) di898 d898 T899 = true := by decide +kernel
-theorem lex899 : lexAll (x899.length + 1) x899 = some w899 := by decide +kernel
-theorem tok899 : tokens w899 = some S899 := by decide +kernel
-theorem nl899 : piece x899 = true := by decide +kernel
-theorem chk899 : chkDef (pDef F D899 T899) di899 d899 T900 = true := by decide +kernel
 
 end SrcGen

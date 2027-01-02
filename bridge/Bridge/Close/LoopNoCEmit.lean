@@ -363,7 +363,7 @@ theorem let_case_c {pr : Bool} {sl w : Nat} {v b : Na} (ihv : EPc cx v) (ihb : E
   cases pr with
   | true =>
     simp only [ite_true] at h
-    rcases vsh with _ | _ | _ | _ | _ | _ | ⟨l, r⟩ <;> simp only at h
+    rcases vsh with _ | _ | _ | _ | _ | _ | _ | _ | _ | ⟨l, r⟩ <;> simp only at h
     all_goals try cases h
     rcases h2 : emit cx ((sl + l.width, .sh r) :: (sl, .sh l) :: bs) exp b with _ | ⟨bx, bsh⟩ <;> rw [h2] at h <;>
       simp only at h
@@ -1219,7 +1219,7 @@ theorem let_case_s {pr : Bool} {sl w : Nat} {v b : Na} (ihv : EPs cx v) (ihb : E
   cases pr with
   | true =>
     simp only [ite_true] at h
-    rcases vsh with _ | _ | _ | _ | _ | _ | ⟨l, r⟩ <;> simp only at h
+    rcases vsh with _ | _ | _ | _ | _ | _ | _ | _ | _ | ⟨l, r⟩ <;> simp only at h
     all_goals try cases h
     rcases h2 : emit cx ((sl + l.width, .sh r) :: (sl, .sh l) :: bs) exp b with _ | ⟨bx, bsh⟩ <;> rw [h2] at h <;>
       simp only at h

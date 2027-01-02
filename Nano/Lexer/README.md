@@ -72,7 +72,8 @@ extend this table in the same commit.  `LexSpec.tags_distinct` (Lex2Spec.lean) f
 | small forms (`t545`, `SmlSpec.sml`, Sml.lean, the first stage after the frame) | t500–t559 | 67 (`@&`) |
 | free | t105–t111 | 56–59, 68–70, 74–76 |
 | lists taken apart (`t309`, `LstSpec.lst`, between the operator forms and the definition forms) | t279–t309 (t292, t308 free) | 86 (`::`) |
-| next free | above the highest number in use (`grep -o 'def t[0-9]*' Dsg.lean Sml.lean Dsm.lean Typ.lean`; numbers between t354 and t399 are partly used) | 87–89 (90–99: lexer-internal kinds) |
+| next free | above the highest number in use (`grep -o 'def t[0-9]*' Dsg.lean Sml.lean Dsm.lean Typ.lean`; numbers between t354 and t399 are partly used) | 87–89 (90–99: lexer-internal kinds; above 115 only the marks in the next row) |
+| conversions and `UInt32` (`PrjSpec`, `BldSpec`; the parser's `mark`) | – | 129 `UInt64` to byte, 130 cut to a byte, 131 element of a list, 132 to `UInt32`, 133 `.toUInt64` of the user's own, 134 `put` of a list element, 135 `UInt32` |
 
 `Lex2.lean`, `Lay.lean`, `NameTab.lean`, `NameC.lean`, `Dsg.lean`, `Sml.lean`, `Dsm.lean`, `Typ.lean` are hash-pinned generator inputs (the compiler's own source).
 

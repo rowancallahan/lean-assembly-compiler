@@ -122,7 +122,7 @@ Lean writes in place if nobody else has the array. nano's ownership check proves
 * **Still refused:** `min d (c + 1)` inside a larger sum or a condition: the number rule distrusts the `let` that stands there now. Way out: bind it with `let` first. Also a pattern name that hides a parameter in front of the `:`.
 * **Older programs:** 8,622 under the rules before and after: none refused that was taken, 2,848 with the same words, 4 newly taken and equal to Lean.
 * **Planted mistakes** (`smallplant.py`, steps 1 and 1b): 15, each noticed.
-* Not done: compiler code, proof, `why`.
+* Done since: compiler code, proof, bridge. `why` says that the stage refuses, not where.
 
 ## 8. Step 1b: `Bool`, enums, `Option` and structures in a tuple type
 * A text with such a tuple type gets a hidden structure for each of its tuple types: `UInt64 × Bool` is `structure %p where %y : UInt64  %z : Bool`. `A × B × C` is `A × (B × C)`, and `(A × B) × C` is another type, as in Lean. No new row in the parser: it sees the pairs that it sees for any structure.
@@ -130,7 +130,7 @@ Lean writes in place if nobody else has the array. nano's ownership check proves
 * A text without such a type is not touched.
 * **Tests (M):** `tuples.py`, 2,000 random programs, as many spoiled ones and 40 by hand: 0 wrong, 99 of 100 right ones taken.
 * **Still refused, as before this step:** a tuple with both `Buf` and `List UInt8` in it; `let r : (A × B) × C := ..` with plain types only; an `( )` around a single type in a tuple.
-* Not done: compiler code, proof, `why`.
+* Done since: compiler code, proof, bridge.
 
 ## 9. Step 2: `UInt32`
 `Testing/nano/arrays/uint32/uint32.patch`, on top of `small.patch`. The rules are those of `UInt8` with another width (UINT8.md); what the operators write is proved in Lean for all values (`uint32/facts.lean`, three axioms):
@@ -149,7 +149,7 @@ Lean writes in place if nobody else has the array. nano's ownership check proves
 * **Older programs:** 8,622: none refused that was taken, 2,848 give the same program.
 * **Newly refused:** a def, a type or a variable of the user's own with the name `UInt32`. None of the older programs has one.
 * **Refused, valid in Lean:** as with `UInt8`: `3 <<< a`, `0 - 1 + a`, `-a`, `~~~a`, a field of a structure or a tuple with `Bool`, `let y := 3; y + a`, `UInt32.ofNat`.
-* Not done: compiler code, proofs, the bridge, the proof tool, `why`.
+* Done since: compiler code, proofs, bridge. The type is token 135. An operator on two `UInt32` is the one on two bytes with 31 and 2^32 - 1 for 7 and 255 (`ParSpec.byteOp`).
 * **Planted mistakes** (`uint32/plant.py`): 16, each noticed.
 
 ## 10. Step 3: arrays, the rules

@@ -96,12 +96,4 @@ theorem ok_343 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073
   have h := L a0 hn (UInt64.ofNat a0) a1 a2 a3 a4 a5
   rwa [show (UInt64.ofNat a0).toNat = a0 from by simp [UInt64.toNat_ofNat', Nat.mod_eq_of_lt hn]]
 
-theorem ok_344 (inp : List UInt8) (ms : List Fn) (hin : inp.length < 18446744073709551616) (G : Good (specs inp) ms 344) :
-    Spec344 inp (defMean inp κC ms PC.d344) := by
-  intro a0 a1
-  refine defMean_den (C.t502 a0 a1) PC.b344 ([.w a0, .w a1]) rfl rfl (by decide) rfl rfl rfl ?_
-  unfold PC.b344
-  den_unfold
-  den
-
 end Cert

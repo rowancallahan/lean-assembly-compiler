@@ -258,7 +258,7 @@ theorem xshApp_ren {D : List String} (hD : ∀ n ∈ D, reserved n = false) (hB 
     simp only [xshApp, Bridge.Real.NanoTiny.spine_c, List.map_cons, List.map_nil, renX]
     rcases hv : rec Γ v with _ | sv <;> rw [hv] at hx
     · simp at hx
-    rcases sv with _ | _ | _ | _ | _ | _ | ⟨l, r⟩ <;> try (simp at hx; done)
+    rcases sv with _ | _ | _ | _ | _ | _ | _ | _ | _ | ⟨l, r⟩ <;> try (simp at hx; done)
     rw [h _ _ _ hv]
     simp only at hx ⊢
     by_cases hc : A = shTy l ∧ B = shTy r ∧ T1 = shTy l ∧ T2 = shTy r

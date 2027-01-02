@@ -121,16 +121,25 @@ import Nano.SelfHost.SrcLink.Data118
 import Nano.SelfHost.SrcLink.Data119
 import Nano.SelfHost.SrcLink.Data120
 import Nano.SelfHost.SrcLink.Data121
+import Nano.SelfHost.SrcLink.Data122
 namespace SrcGen
 open ParSpec SrcLink
 
-def F : Nat := 953480
-def T902 : List Tok := []
-def X901 : List UInt8 := x901
-def W901 : List UInt64 := w901
-def Ls902 : List DefA := []
+def F : Nat := 957800
+def T904 : List Tok := []
+def X903 : List UInt8 := x903
+def W903 : List UInt64 := w903
+def Ls904 : List DefA := []
+def T903 : List Tok := S903 ++ T904
+def Ls903 : List DefA := d903 :: Ls904
+def T902 : List Tok := S902 ++ T903
+def Ls902 : List DefA := d902 :: Ls903
+def X902 : List UInt8 := x902 ++ X903
+def W902 : List UInt64 := w902 ++ W903
 def T901 : List Tok := S901 ++ T902
 def Ls901 : List DefA := d901 :: Ls902
+def X901 : List UInt8 := x901 ++ X902
+def W901 : List UInt64 := w901 ++ W902
 def T900 : List Tok := S900 ++ T901
 def Ls900 : List DefA := d900 :: Ls901
 def X900 : List UInt8 := x900 ++ X901
@@ -4638,5 +4647,7 @@ def D899 : List DefI := D898 ++ [di898]
 def D900 : List DefI := D899 ++ [di899]
 def D901 : List DefI := D900 ++ [di900]
 def D902 : List DefI := D901 ++ [di901]
+def D903 : List DefI := D902 ++ [di902]
+def D904 : List DefI := D903 ++ [di903]
 
 end SrcGen

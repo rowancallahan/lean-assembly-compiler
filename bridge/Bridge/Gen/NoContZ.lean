@@ -85,13 +85,16 @@ theorem pAll (f : Nat) :
     intro cx minp a ta t r nx op p b tb r' nx2 c e ty rr nxr _ _ _ _ _ _ hc _ nb nl hs ha
     exact nl hs (by rcases natNd_cases hc with ⟨-, rfl⟩ | ⟨-, rfl⟩ <;> simp [ncN, ncNL, ha, nb hs])
   case L.bin8 =>
-    intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ nb nl hs ha
+    intro cx minp a ta t r nx op p b tb r' nx2 w m k hw e ty rr nxr _ _ _ _ _ nb nl hs ha
     exact nl hs (by unfold byteOp; (repeat' split) <;> simp [ncN, ncNL, ha, nb hs])
   case A.mark =>
     intro cx tl t r nx a ta r1 nx1 e ty _ _ hm na hs
     unfold ParSpec.mark at hm; (repeat' split at hm) <;> first | (cases hm; done) | (cases hm; simp [ncN, ncNL, ParSpec.hide, na hs])
   case A.prim =>
     intro cx tl t r nx pid ps rs as r1 nx1 _ _ ng hs
+    simp only [ncN]; apply ncN_dropInp; simpa using ng hs
+  case A.pte =>
+    intro cx tl r nx as r1 nx1 _ _ ng hs
     simp only [ncN]; apply ncN_dropInp; simpa using ng hs
   case A.blt =>
     intro cx tl t r nx pid ps rs as r1 nx1 hp _ ht hg ng hs
@@ -199,13 +202,15 @@ theorem no0_all (f : Nat) :
     intro cx minp a ta t r nx op p b tb r' nx2 c e ty rr nxr _ _ _ hb _ _ hc _ nb nl hs ha
     exact nl (hs.mono (mB hb)) (by rcases natNd_cases hc with ⟨-, rfl⟩ | ⟨-, rfl⟩ <;> simp [no0, no0L, ha, nb hs])
   case L.bin8 =>
-    intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ hb _ nb nl hs ha
+    intro cx minp a ta t r nx op p b tb r' nx2 w m k hw e ty rr nxr _ _ _ hb _ nb nl hs ha
     exact nl (hs.mono (mB hb)) (by unfold byteOp; (repeat' split) <;> simp [no0, no0L, ha, nb hs])
   case A.mark =>
     intro cx tl t r nx a ta r1 nx1 e ty _ _ hm na hs
     unfold ParSpec.mark at hm; (repeat' split at hm) <;> first | (cases hm; done) | (cases hm; simp [no0, no0L, ParSpec.hide, na hs])
   case A.prim =>
     intro cx tl t r nx pid ps rs as r1 nx1 _ _ ng hs; simp only [no0]; exact no0_args (ng hs)
+  case A.pte =>
+    intro cx tl r nx as r1 nx1 _ _ ng hs; simp only [no0]; exact no0_args (ng hs)
   case A.blt =>
     intro cx tl t r nx pid ps rs as r1 nx1 hp _ ht hg ng hs
     refine blt_of (P := fun e => no0 e = true) (fun _ h => by simpa [no0, no0L] using h) (fun _ _ ha hb => by simp [no0, ha, hb]) rfl
