@@ -1,4 +1,17 @@
 NOT PROVED AS A WHOLE, NOT RECORDED: the screen with our own letters, screen: and request 7, work in progress. Apply to the commit before this one: git apply level/pixels_trial.patch
+diff --git a/SANDBOX.md b/SANDBOX.md
+index 1201aa968..419e49e81 100644
+--- a/SANDBOX.md
++++ b/SANDBOX.md
+@@ -348,7 +348,7 @@ All of them stand in one structure, `Believed` (`level/One.lean`); what follows
+ | `ring` | tested: what around.S hands to way.S, and what it takes back (`Handed`, `Taken`) | **each line, on nine ways into ring 3 and back, also of hostile programs and of a child of a child** (`level/real_assumed.sh`): the check is proved to be the assumption itself (`files_ok`); four planted mistakes are noticed |
+ | `begun` | tested: `begin` leaves our memory alone | with each start, not alone |
+ | `same` | believed of both: the same machine does the same again | `twin.py` |
+-| `programs` | the image: nano's compiler gives these programs: proved for `words`, run for the other five (`made.sh`). That each text means what our Lean functions say: proved for all six (`texts/`) | `made.sh`: the same bytes |
++| `programs` | the image: nano's compiler gives these programs: proved for `words`, run for the other seven (`made.sh`). That each text means what our Lean functions say: proved for all eight (`texts/`) | `made.sh`: the same bytes |
+ | `room`, `first`, `away`, `regs`, `name`, `table` | tested: how entry.S begins | with each start, not one by one |
+ 
+ Not in it, and only tested: what the screen shows (no theorem speaks of `show`'s pixels), the registers of x87, SSE and AVX on the way, a flush that says 0 (that the disk did it), `xsetbv`, `verw`, `xsave`.
 diff --git a/check.sh b/check.sh
 index 684e5a4be..9df8257e8 100755
 --- a/check.sh
@@ -1901,11 +1914,15 @@ index b4813f9e1..bb452ce36 100644
      intro i hm z I e; obtain ⟨s', e1, e2, L, g⟩ := to_far I (R.code i) g15 pl
      obtain ⟨j, h1, h2, h3⟩ := goes_on aw R e1 e
 diff --git a/level/One.lean b/level/One.lean
-index 254dcc0fb..96548410a 100644
+index 254dcc0fb..b0ffef0dd 100644
 --- a/level/One.lean
 +++ b/level/One.lean
-@@ -37,14 +37,15 @@ structure Believed (P : X → State MachineData → State MachineData) (phys : N
-   /-- tested (each build compares the bytes): the image. nano's programs are what its compiler makes of their texts: proved for `words`, run for the other five (made.sh). That each text means what sys.lean and the others say is proved for all six -/
+@@ -34,17 +34,18 @@ structure Believed (P : X → State MachineData → State MachineData) (phys : N
+   begun : ∀ (k : Nat) (r r' : Real), N k r r' → pcOf r.cpu = B.boss + 16 → (Begun r.cpu r'.cpu) ∧ (r'.disks = r.disks)
+   /-- believed of both: the same machine does the same again, if the firmware is not asked for a block that is different. For the second promise below only -/
+   same : ∀ (k : Nat) (r q r' q' : Real), r.cpu = q.cpu → N k r r' → N k q q' → (pcOf r.cpu = B.gate → Asks (fun i b => r.disks i b = q.disks i b) (fun _ _ => True) (cpuOf r.cpu)) → (r'.cpu = q'.cpu) ∧ (∀ (i b : Nat), r.disks i b = q.disks i b → r'.disks i b = q'.disks i b)
+-  /-- tested (each build compares the bytes): the image. nano's programs are what its compiler makes of their texts: proved for `words`, run for the other five (made.sh). That each text means what sys.lean and the others say is proved for all six -/
++  /-- tested (each build compares the bytes): the image. nano's programs are what its compiler makes of their texts: proved for `words`, run for the other seven (made.sh). That each text means what sys.lean and the others say is proved for all eight -/
    programs : Programs Pr src comp s.code
    /-- nothing about the world, only what the word `poor` is to mean: program `k` gives up on `x` -/
 -  poor : ∀ (k : Nat), k < 6 → ∀ (x : List UInt8), x.length ≤ 1048576 → Pr.poor k x → semOf (src k) (comp k) x = none
@@ -1973,6 +1990,15 @@ index 254dcc0fb..96548410a 100644
  /-- **what comes of a process that goes on at step `e`**: `sys` gets to it again. At a later step a round begins with this process, which has come back: the memory of all processes, their contexts and rights are as `ring` has left them, which began with what was there at step `e`; no disk has changed; and what `sys` has noted of the clock stays (`Home9`, proofs/Returns.lean). Or the machine has stopped itself, as above -/
  def Later (src : Nat → List UInt8) (comp : Nat → CompiledA) (p : Nat → Real) (d : Nat) (b : Sys.State) (e : Nat) : Prop := ∀ (j : Nat) (v : Sys.State), Enters j v (p e) →
    ∃ (e' : Nat), (e < e') ∧ ((∃ (t : Sys.State), (Stands b t (p e')) ∧ (Home9 j v.mem v.disk t)) ∨ ((Bytes.Stopped (p e')) ∧ (Gone p d e e' ∨ Full src comp (p e'))))
+@@ -114,7 +115,7 @@ def Reason (src : Nat → List UInt8) (comp : Nat → CompiledA) (p : Nat → Re
+ def OneUnit (b t : Sys.State) : Prop := phase t ≠ 0 → n8 t.mem (CEL + 48) = n8 b.mem 0x1300008
+ /-- a round of `sys` stands at step `m`; so at a later step the next one does, which comes from it by the records of `sys` (`Round`). If `sys` stands there in state 3, where it looks at a key (cell 2, `keyOf`), then the firmware has reported this key since the round before. That the letters of the line are these keys, one after the other, is `keys_line` (proofs/Keyed.lean). Or the machine has stopped, and why -/
+ def Follows (src : Nat → List UInt8) (comp : Nat → CompiledA) (p : Nat → Real) (m : Nat) (b t : Sys.State) : Prop := ∃ (e : Nat), (m < e) ∧ ((∃ (t' : Sys.State), (Sys.Round t t') ∧ (Stands b t' (p e)) ∧ (phase t' = 3 → Pressed p m e (Sys.Keyed.keyOf t'))) ∨ ((Bytes.Stopped (p e)) ∧ (Reason src comp p m e t)))
+-/-- **the machine stands right behind one of six calls at the start, and what came back is an answer with which it does not go on** (`Bad`, proofs/Began.lean): the firmware gives no memory, no list of the disks or more than 600, does not say what a disk can do, or does not wait; or `begin` of around.S says that the processor lacks something -/
++/-- **the machine stands right behind one of nine calls at the start, and what came back is an answer with which it does not go on** (`Bad`, proofs/Began.lean): the firmware gives no memory, no list of the disks or more than 600, does not say what a disk can do, does not wait, or gives no screen that we can use (`Fits`), or no map of the memory, or one that names the screen's memory as ordinary memory (`Clear`); or `begin` of around.S says that the processor lacks something -/
+ def Denied (r : Real) : Prop := ∃ (n : Nat) (c : Cpu), (Is r.cpu (behind n) c) ∧ (Bad n c)
+ /-- the first round stands, with the disks as they were; or the machine has stopped before it, because of such an answer, or because the program for `sys` gave up on its first input -/
+ def Opens (src : Nat → List UInt8) (comp : Nat → CompiledA) (d : Disks) (p : Nat → Real) : Prop := (∃ (e : Nat) (b : Sys.State), (Sys.Start b) ∧ (b.disk = d) ∧ (Stands b b (p e))) ∨ (∃ (e : Nat), (Bytes.Stopped (p e)) ∧ ((∃ (i : Nat), (i ≤ e) ∧ (Denied (p i))) ∨ (Full src comp (p e))))
 @@ -132,7 +133,7 @@ structure Promises (src : Nat → List UInt8) (comp : Nat → CompiledA) (N : Na
      ∃ (e : Nat), (m ≤ e) ∧ ((e = n) ∨ ((e ≤ n) ∧ (Ended b (p e)))) ∧ (∀ (i : Nat), m ≤ i → i ≤ e → Alike (Sys.shared t k) (n8 t.mem (CEL + 72)) (p i) (q i))
    /-- SERVES: each time a process comes back to `sys`, it gets its answer, its time counts from its first request on, and anew from each wait for a key (`Counted`), no key comes from elsewhere (`KeysStay`), and whatever process then goes on comes back, too: in every run in which the firmware comes back from its calls, and the programs to us (the clock sees to that): a run without an end. At the start each block has 512 bytes; that it keeps them is proved -/
@@ -3264,7 +3290,7 @@ index 15083d911..36000df9e 100644
      · exact .now (.inl (.inl u))
      · refine .code (first_why (d := d) u) fun l c2 v => .now ?_
 diff --git a/level/Whole1.lean b/level/Whole1.lean
-index 4e236e7f3..a843b3d1d 100644
+index 4e236e7f3..e71b47079 100644
 --- a/level/Whole1.lean
 +++ b/level/Whole1.lean
 @@ -8,10 +8,10 @@ A machine that has everything of `Believed`, a disk with a program of 36 bytes,
@@ -3355,11 +3381,13 @@ index 4e236e7f3..a843b3d1d 100644
      rw [l]; decide +kernel
    · have c26 : n8 t.mem (CEL + 208) = n8 M25 (CEL + 208) := cell 26 (by decide) (by decide) (by decide)
      have c27 : n8 t.mem (CEL + 216) = n8 M25 (CEL + 216) := cell 27 (by decide) (by decide) (by decide)
-@@ -128,7 +127,7 @@ theorem no_end [P : Progs] {K : Nat → Option Nat} {s : X86KState} {d : Disks}
+@@ -127,8 +126,8 @@ theorem no_end [P : Progs] {K : Nat → Option Nat} {s : X86KState} {d : Disks}
+   by_cases h : k < m
    · exact (U.steps k (Nat.zero_le k) h).1
    · exact (o n k (by omega) hk).1⟩
- /-- **THE WHOLE RUN.** `src`, `comp`: nano's six texts and what its compiler makes of them, as in `Believed.programs`. There are keys `K` such that the machine has every line of `Believed`, its run `p` has no end, and in this run the line is typed and everything follows that `Whole` says, or a program of nano gives up -/
+-/-- **THE WHOLE RUN.** `src`, `comp`: nano's six texts and what its compiler makes of them, as in `Believed.programs`. There are keys `K` such that the machine has every line of `Believed`, its run `p` has no end, and in this run the line is typed and everything follows that `Whole` says, or a program of nano gives up -/
 -theorem whole_run (s0 : X86KState) (made : ∀ k < 6, compileNanoX86 (SrcC.mk (src k)) = some (comp k)) (sem : ∀ k < 6, ∀ x l, semOf (src k) (comp k) x = some l → l = six.sem k x) (fit : ∀ k < 6, (comp k).code.length ≤ 0x100000) :
++/-- **THE WHOLE RUN.** `src`, `comp`: nano's eight texts and what its compiler makes of them, as in `Believed.programs`. There are keys `K` such that the machine has every line of `Believed`, its run `p` has no end, and in this run the line is typed and everything follows that `Whole` says, or a program of nano gives up -/
 +theorem whole_run (s0 : X86KState) (made : ∀ k < 8, compileNanoX86 (SrcC.mk (src k)) = some (comp k)) (sem : ∀ k < 8, ∀ x l, semOf (src k) (comp k) x = some l → l = six.sem k x) (fit : ∀ k < 8, (comp k).code.length ≤ 0xF0000) :
      ∃ (K : Nat → Option Nat), (letI : Progs := named src comp; (Believed Level.mover 36 src comp (fun k => Plays (K k)) (ableOf comp s0)) ∧
        (let p := play K ⟨ableOf comp s0, Disk1.disk⟩; (Unending (fun k => Plays (K k)) (ableOf comp s0) Disk1.disk p) ∧
@@ -15313,6 +15341,38 @@ index c9d19d00c..e0800d23f 100644
          s.close(); return r.decode().split("\n", 1)[1][:-7].replace("\r", "")
 -    def stop(self): self.p.terminate(); self.p.wait(); os.close(self.i); self.o.close(); shutil.rmtree(self.d)
 +    def stop(self): self.p.terminate(); self.p.wait(); self.eye and self.eye.join(); os.close(self.i); self.o.close(); shutil.rmtree(self.d)
+diff --git a/sandbox/made.sh b/sandbox/made.sh
+index 11716a1b2..ef1ab12ff 100755
+--- a/sandbox/made.sh
++++ b/sandbox/made.sh
+@@ -1,9 +1,9 @@
+ #!/usr/bin/env bash
+ # SPDX-License-Identifier: GPL-2.0-only
+-# made.sh OUT NANO: after build.sh OUT and code/sand86.sh: is `Programs.made`, which kraken_never assumes, true of our image? nano's compiler is run as the Lean function of the theorem (`X86K.genNanoX86`), on the texts of the six programs; its bytes must be those in the image. 8 minutes; the C files are those that lake has made.
++# made.sh OUT NANO: after build.sh OUT and code/sand86.sh: is `Programs.made`, which kraken_never assumes, true of our image? nano's compiler is run as the Lean function of the theorem (`X86K.genNanoX86`), on the texts of the eight programs; its bytes must be those in the image. 8 minutes; the C files are those that lake has made.
+ set -euo pipefail
+ H=$(cd "$(dirname "$0")" && pwd) O=$(cd "$1/s" && pwd) G=$(cd "$2" && pwd)/Testing/trialexport; K=$G/../../../deps/kraken J=$G/join/x86; mkdir -p "$1/made/o"; cd "$1/made"; rm -f o/*.o
+-for p in sys show words; do cmp "$O/$p.lean" "$H/$p.lean"; done; for p in fat boxtables boxgates; do cmp "$O/$p.lean" "$G/../programs/drivers/nano/$p.lean"; done      # no old image
++for p in sys show words ink term; do cmp "$O/$p.lean" "$H/$p.lean"; done; for p in fat boxtables boxgates; do cmp "$O/$p.lean" "$G/../programs/drivers/nano/$p.lean"; done      # no old image
+ cp "$H/Made.lean" .
+ LEAN_PATH=$J/.lake/build/lib/lean:$K/.lake/build/lib/lean:$G/.lake/build/lib/lean:$(lean --print-prefix)/lib/lean lean -q -c Made.c Made.lean
+ python3 - "$J" "$K" "$G" > files << 'P'
+@@ -18,11 +18,11 @@ print("\n".join(f"{i} {f}" for i, f in enumerate(seen.values())))
+ P
+ xargs -P 8 -L1 sh -c 'leanc -O2 -c -o "o/$0.o" "$1"' < files 2> cc.log || { tail -5 cc.log; exit 1; }
+ leanc -o made o/*.o
+-./made "$O" words boxgates boxtables fat show sys
++./made "$O" words boxgates boxtables fat show sys ink term
+ python3 - "$O" << 'P'
+ import struct, sys
+-im = open(sys.argv[1] + "/image", "rb").read(); t = struct.unpack("<6Q", im[0x4000:0x4030])      # Code.TABLE
+-for a, n in zip(t, "sys show words fat boxtables boxgates".split()):
+-    b = open(f"{sys.argv[1]}/{n}.x86", "rb").read(); o = a - 0x80000000; assert a % 4 == 0 and im[o:o + len(b)] == b and 0x10000 <= o and o + len(b) <= 0x800000, n
++im = open(sys.argv[1] + "/image", "rb").read(); t = struct.unpack("<8Q", im[0x4000:0x4040])      # Code.TABLE
++for a, n in zip(t, "sys show words fat boxtables boxgates ink term".split()):
++    b = open(f"{sys.argv[1]}/{n}.x86", "rb").read(); o = a - 0x80000000; assert a % 4 == 0 and im[o:o + len(b)] == b and 0x14000 <= o and o + len(b) <= 0x800000, n
+ print("ok   the table of the image says where these bytes lie (`low`, `high`, `bytes`)")
+ P
 diff --git a/sandbox/obey.py b/sandbox/obey.py
 index 0cd673c18..6cd5e2f6d 100755
 --- a/sandbox/obey.py
@@ -15365,6 +15425,77 @@ index 0485e81c6..2931b1c09 100644
  #ifdef in_
    in al, 0x60
  #endif
+diff --git a/sandbox/proof_faults.py b/sandbox/proof_faults.py
+index e014df6e0..7fd86bb0e 100755
+--- a/sandbox/proof_faults.py
++++ b/sandbox/proof_faults.py
+@@ -24,7 +24,7 @@ L = [("base: another block (its two halves changed places)", (B, ".ld 8 11 184,
+   # not here: `enter` without its stops for places outside; no proof breaks, for sys never gives such a record (`orders` in proofs/Neat.lean)
+   ("base: around.S gets the page tables at their address in the window, not at the real one", (B, ".mov 2 1, .add 2 0, .ld 0 11 16, .add 2 0, .mov 1 8", ".mov 2 1, .add 2 0, .ld 0 11 16, .mov 1 8"), ("Rings", ".mov 2 1, .add 2 0, .ld 0 11 16, .add 2 0, .mov 1 8", ".mov 2 1, .add 2 0, .ld 0 11 16, .mov 1 8")),
+   ("base: the marks of the processor stay in the page tables", (B, "0xFFFFFFFFFFFFFF9F", "0xFFFFFFFFFFFFFFFF"), ("Rings", ".num 1 0xFFFFFFFFFFFFFF9F, .lab 225", ".num 1 0xFFFFFFFFFFFFFFFF, .lab 225")),
+-  ("base, start: the first record asks for more than the zeros at 0", (B, ".num 0 (512 * 4294967296), .st 3 0 0", ".num 0 (1024 * 4294967296), .st 3 0 0"), ("Began", ".num 0 (512 * 4294967296), .st 3 0 0", ".num 0 (1024 * 4294967296), .st 3 0 0")),
++  ("base, start: the first record asks for more than the zeros at 0", (B, ".num 0 (512 * 4294967296), .st 3 0 0", ".num 0 (1024 * 4294967296), .st 3 0 0"), ("Glazed", ".num 0 (512 * 4294967296), .st 3 0 0", ".num 0 (1024 * 4294967296), .st 3 0 0")),
+   ("base: STOP goes to another function of the firmware", (B, "[.lab 234, .ld 1 11 88, .ld 0 11 80]", "[.lab 234, .ld 1 11 88, .ld 0 11 48]"), ("Stops", ".ld 1 11 88, .ld 0 11 80", ".ld 1 11 88, .ld 0 11 48")),
+   ("base: after STOP it goes on with the records", (B, "[.lab 223, .jmp 223]", "[.lab 223, .jmp loop]"), ("Stops", "behind 223 = [.jmp 223]", "behind 223 = [.jmp Code.loop]")),
+   ("sys: a write without a look at the rights", (S, "p != 0 && may 9 x 848 (l8 x 712) a == 1", "p != 0")),
+@@ -56,7 +56,7 @@ L = [("base: another block (its two halves changed places)", (B, ".ld 8 11 184,
+   ("load: a cluster has one block more", (S, "file n x (p + 4) (b4 x p) (rd x 513) a e o", "file n x (p + 4) (b4 x p) (rd x 513 + 1) a e o")),
+   ("load: the first cluster is left out", (S, "(file 8192 x 518 0 0", "(file 8192 x 522 0 0")),
+   ("load: blocks are counted from the begin of the disk", (S, "(load x (g x 17 + s) o)", "(load x s o)")),
+-  ("load: no zeros where no byte of the file is", (S, "(zer x (mEM x 0) 0x4000000 (early x o))", "(early x o)")),
++  ("load: no zeros where no byte of the file is", (S, "(zer x (mEM x 0) 0x4000000 (if full x == 1", "(id (if full x == 1")),
+   ("load: the typed words lie 8 bytes too far", (S, "(mEM x 0 + 0x200000) (g x 19)", "(mEM x 0 + 0x200008) (g x 19)")),
+   ("load: the program begins at its second byte", (S, "(reg x i 16 0x80000000", "(reg x i 16 0x80000001")),
+   ("load: the program does not see all of its rights", (S, "(mEM x i + 0x1FF100) 272", "(mEM x i + 0x1FF100) 264")),
+@@ -74,8 +74,9 @@ L = [("base: another block (its two halves changed places)", (B, ".ld 8 11 184,
+   ("time: each request begins it anew", (S, "if s == 0 then ce x 15 t (ce x 16 t o)", "if s != t then ce x 15 t (ce x 16 t o)")),
+   ("time: the first request makes the unit 0", (S, "if s == 0 then ce x 15 t (ce x 16 t o)", "if s == 0 then ce x 6 0 (ce x 15 t (ce x 16 t o))")),
+   ("share: a start with rights, but without `share:`", (S, "if l8 x 976 / 2 % 2 == 1 then (if", "if 1 == 1 then (if")),
+-  ("share: `keys:` passed on by one that has none", (S, "(if l8 x 1288 % 2 ≤ l8 x 976 % 2 then 1 else 0)", "1")),
+-  ("share: a word above 3", (S, "if 3 < l8 x 1288 then 0 else\n  ", "")),
++  ("share: `keys:` passed on by one that has none", (S, "if l8 x 1288 % 2 ≤ l8 x 976 % 2 && l8 x 1288 / 4", "if l8 x 1288 / 4")),
++  ("share: a word above 7", (S, "if 7 < l8 x 1288 then 0 else\n  ", "")),
++  ("share: `screen:` passed on by one that has none", (S, " && l8 x 1288 / 4 ≤ l8 x 976 / 4 % 2 then 1", " then 1")),
+   ("share: the new word goes into the parent's place, too", (S, "(pk x (pRC x (i + 1) + 1296) (l8 x 1288) (cp x", "(pk x (pRC x i + 1296) (l8 x 1288) (pk x (pRC x (i + 1) + 1296) (l8 x 1288) (cp x"), (S, "0x4000000 o)))))\n  else answer x (if c", "0x4000000 o))))))\n  else answer x (if c")),
+   ("share: the child gets its parent's word", (S, "(l8 x 1288) (cp x (pRC x i + 1336)", "(l8 x 976) (cp x (pRC x i + 1336)")),
+   ("share: the word of the request is not looked at as memory of its own", (S, "let p := spot x i a 312 0;", "let p := spot x i a 304 0;")),
+@@ -84,12 +85,23 @@ L = [("base: another block (its two halves changed places)", (B, ".ld 8 11 184,
+   ("keys: a kept key handed over twice", (S, "(ce x p 0 (ce x 31", "(ce x p (g x p) (ce x 31")),
+   ("keys: Ctrl+C handed over", (S, "(if g x 2 / 65536 == 3 then quit x 9 [] else if rg", "(if rg")),
+   ("keys: the base takes the code for keys without a letter", (B, ".ld 1 11 104, .shl 1 32, .shr 1 48", ".ld 1 11 104, .shl 1 48, .shr 1 48"), ("Pressed", ".ld 1 11 104, .shl 1 32, .shr 1 48", ".ld 1 11 104, .shl 1 48, .shr 1 48"))]
+-def place(s, name, f, old, new):
+-    assert s.count(old) == 1, (name, f, s.count(old)); return s.replace(old, new)
++# the screen
++I, T, G, Z = "ProgramInk", "ProgramTerm", "Glass", "Glazed"
++both = lambda old, new, g=Z, n=1: ((B, old, new), (g, old.replace("stop", "Code.stop").replace("blank", "Code.blank"), new.replace("stop", "Code.stop").replace("blank", "Code.blank"), n))
++L += [("screen: drawn without the right", (S, "if l8 x 976 / 4 % 2 == 0 then answer x (0 - 13) o else\n", "")), ("screen: print goes on", (S, "    if full x == 1 then answer x (0 - 13) o else\n", "")), ("screen: one row too many", (S, "if 22 < r ||", "if 23 < r ||")), ("screen: a column too many", (S, "80 < b || 80 < c + b", "80 < b || 81 < c + b")),
++  ("screen: any colour", (S, "80 < c + b || 127 < rg x 8", "80 < c + b")), ("screen: the letters need not be the program's", (S, "if p == 0 then answer x (0 - 14) o else nxt x 20", "nxt x 20")), ("screen: letter 127", (S, "rd x a ≤ 126 then legal", "rd x a ≤ 127 then legal")), ("screen: a row too high", (S, "(rg x 2 % 65536 + 1) * g x 61 + rg x 2 / 65536)", "rg x 2 % 65536 * g x 61 + rg x 2 / 65536)")),
++  ("screen: the system's colours", (S, "0 (8 + k) o)", "0 (k % 8) o)")), ("screen: the size", (S, "23 + 65536 * 80", "24 + 65536 * 80")), ("screen: changed rows are not drawn", (S, "(if r < past x then past x else r)", "0")), ("screen: the first row does not name the child", (S, "title x (g x 14 + 1) o else o", "title x 1 o else o")), ("screen: the first row is never written", (S, "if full x == 1 then title x (g x 14 + 1) o else o", "o")),
++  ("screen: one sheet too few", (S, "sheets 136 x 0", "sheets 135 x 0")), ("ink: red and blue changed places", (I, "if rd x 1 == 1 then put", "if rd x 1 == 0 then put")), ("ink: a little too thin", (I, "* 32897) >>> 23", "* 32896) >>> 23")), ("term: the first row in other letters", (T, "sixes 2 x 2 []", "sixes 1 x 1 []")),
++  ("base: the letter of the place beside it", *both(".lea 9 9 40, .lea 10 10 2,", ".lea 9 9 40, .lea 10 10 4,", G)), ("base: a letter without its last line", *both(".cmpi 14 880, .jcc below 351", ".cmpi 14 840, .jcc below 351", G)), ("base: a letter that is none", *both(".cmpi 0 95, .jcc atLeast stop", ".cmpi 0 96, .jcc atLeast stop", G)),
++  ("base: the screen may be larger than its memory", *both(".ld 1 11 0x2520, .cmp 1 0, .jcc below blank", ".ld 1 11 0x2520, .cmp 1 1, .jcc below blank", n=2)), ("base: the end of the screen may be past 2^64", *both(".add 1 0, .cmp 1 9, .jcc below blank", ".add 1 0, .cmp 1 1, .jcc below blank", n=2)), ("base: pixels of any kind", *both(".shr 0 32, .cmpi 0 2, .jcc atLeast blank", ".shr 0 32, .cmpi 0 3, .jcc atLeast blank", n=2)),
++  ("base: the screen may touch the last MiB of our memory", *both(".num 8 0x20100000, .add 8 2", ".num 8 0x20000000, .add 8 2", n=2)), ("base: the screen may touch BOSS", *both(".ld 2 11 112, .lea 8 2 0x200000", ".ld 2 11 112, .lea 8 2 0x100000")), ("base: the firmware's own memory is not looked at, kind 6", *both(".cmpi 0 0, .jcc equal 380, .cmpi 0 11", ".cmpi 0 6, .jcc equal 380, .cmpi 0 0, .jcc equal 380, .cmpi 0 11")),
++  ("base: in the middle, but 4 bytes too far to the right", *both(".st 3 0 1, .shr 0 1, .shl 0 2, .add 9 0", ".st 3 0 1, .shr 0 1, .shl 0 2, .lea 0 0 4, .add 9 0"))]
++def place(s, name, f, old, new, n=1):      # n: so often it stands there
++    assert s.count(old) == n, (name, f, s.count(old)); return s.replace(old, new)
+ def one(i):
+     name, *places = L[i]; d = f"{W}/fault{i}"; shutil.copytree(O, d)
+-    for f, old, new in places:
+-        s = place(open(f"{d}/{f}.lean").read(), name, f, old, new); open(f"{d}/{f}.lean", "w").write(s)
++    for f, *what in places:
++        s = place(open(f"{d}/{f}.lean").read(), name, f, *what); open(f"{d}/{f}.lean", "w").write(s)
+     r = subprocess.run(["make", "-s", "-k", "-j1"], cwd=d, capture_output=True, text=True); t = r.stdout + r.stderr; hit = []
+     for m in re.finditer(r"^(\w+)\.ax\.lean:(\d+):\d+: error", t, re.M):
+         above = open(f"{d}/{m[1]}.lean").read().split("\n")[:int(m[2])]; n = next((q[1] for l in reversed(above) if (q := re.match(r"(?:private )?(?:theorem|def|instance|macro) ([\w.']+)", l))), "?"); hit.append(f"{m[1]}.{n}")
+@@ -99,7 +111,7 @@ def one(i):
+ if __name__ == "__main__":
+     assert O != W and os.path.exists(O + "/Letters.olean"), "check.sh LEANDIR first"; os.makedirs(W)
+     for name, *places in L:      # each has its place, before the first one runs
+-        for f, old, new in places: place(open(f"{O}/{f}.lean").read(), name, f, old, new)
++        for f, *what in places: place(open(f"{O}/{f}.lean").read(), name, f, *what)
+     only = [int(a) for a in sys.argv[3:]] or range(len(L)); bad = 0
+     with ThreadPoolExecutor(2) as pool:
+         for good, line in pool.map(one, only): print(line, flush=True); bad += not good
 diff --git a/sandbox/screen_test.py b/sandbox/screen_test.py
 new file mode 100644
 index 000000000..b979963e8
@@ -15756,3 +15887,138 @@ index 8ad07c5a0..935281565 100644
  /-- **what the words of a line mean**, before the limits of the disk are looked at -/
  def meaning (l : Layout) (ws : List Word) : Meaning :=
    match allRights l ws with
+diff --git a/texts/TEXTS.md b/texts/TEXTS.md
+index 90e4f052f..0484049e7 100644
+--- a/texts/TEXTS.md
++++ b/texts/TEXTS.md
+@@ -1,11 +1,11 @@
+ <!-- SPDX-License-Identifier: GPL-2.0-only -->
+-# The six texts mean what our Lean functions say
++# The eight texts mean what our Lean functions say
+ 
+ `Programs.sem` (`code/Calls86.lean`, for the sandbox by `code/sand86.py`) was an assumption. It is a theorem now.
+ 
+     ./check.sh LEAN ../nano                                  # 9 minutes on 4 cores
+     ONLY=SandCalls.olean code/sand86.sh OUT LEAN ../nano     # 15 minutes; all of sand86.sh does as well
+-    texts/run.sh OUT/texts OUT/sand86 ../nano                # the six theorems and `Use.lean`; `sys` takes 5 minutes and 6.8 GB
++    texts/run.sh OUT/texts OUT/sand86 ../nano                # the eight theorems and `Use.lean`; `sys` takes 5 minutes and 6.8 GB
+     texts/faults.sh OUT/faults OUT/sand86 ../nano            # one changed character in each text must be noticed
+ 
+ ## Proved
+@@ -20,6 +20,8 @@ For each program: `Sand.Bytes.semOf src comp x = some l → l = F.m x`, for ever
+ | 3 fat | nano's `drivers/nano/fat.lean` | `Fat` |
+ | 4 boxtables | nano's `boxtables.lean` | `Box` |
+ | 5 boxgates | nano's `boxgates.lean` | `Gat` |
++| 6 ink | `sandbox/ink.lean` | `Ink` |
++| 7 term | `sandbox/term.lean` | `Term` |
+ 
+ `Use.lean`: `Texts.sem` is the field `sem` as it stands, and `Texts.programs` builds `Programs` without it.
+ Axioms: `propext`, `Classical.choice`, `Quot.sound`.
+@@ -36,5 +38,5 @@ The proofs are nano's proof tool's (`Testing/trialexport`): it translates each t
+ * The reading of `sys` is checked pass by pass (`code/TextReads.lean`); in one step the tool needs more than 15 GB.
+ 
+ ## The planted mistakes
+-All six are refused by the kernel at `same`, and it names the function: `go` (words), `seg` (boxgates), `far` (boxtables), `en` (fat), `dec` (show), `no` (sys).
++All eight are refused by the kernel at `same`, and it names the function: `go` (words), `seg` (boxgates), `far` (boxtables), `en` (fat), `dec` (show), `no` (sys).
+ Not every changed text ends like this. Two other changes (`133` to `135` in `boxtables`, `(0 - 13)` to `(0 - 12)` in `sys`) end with `deep recursion detected`: that only says that the proof does not go through, not that the texts differ.
+diff --git a/texts/Use.lean b/texts/Use.lean
+index 7b572827e..f5ae181d9 100644
+--- a/texts/Use.lean
++++ b/texts/Use.lean
+@@ -5,8 +5,10 @@ import End_words
+ import End_fat
+ import End_boxtables
+ import End_boxgates
++import End_ink
++import End_term
+ import SandCalls
+-/-! # The six theorems in the place where they are needed: `Programs.sem`
++/-! # The eight theorems in the place where they are needed: `Programs.sem`
+ The number of a program is its place in the table of the image. -/
+ namespace Texts
+ open Sand Sand.Bytes Proven.Top Proven.Top.Alloc X86K NanoMain ExprSpec
+@@ -17,9 +19,11 @@ noncomputable def src : Nat → List UInt8
+   | 3 => Txt.fat.nano.src
+   | 4 => Txt.boxtables.nano.src
+   | 5 => Txt.boxgates.nano.src
++  | 6 => Txt.ink.nano.src
++  | 7 => Txt.term.nano.src
+   | _ => []
+ theorem sem [P : Progs] (comp : Nat → Proven.Top.Alloc.CompiledA) :
+-    ∀ k < 6, ∀ x l, semOf (src k) (comp k) x = some l → l = P.sem k x := fun k hk x l h => by
++    ∀ k < 8, ∀ x l, semOf (src k) (comp k) x = some l → l = P.sem k x := fun k hk x l h => by
+   match k, hk with
+   | 0, _ => rw [P.sys]; exact Texts.sys _ x l h
+   | 1, _ => rw [P.shows]; exact Texts.«show» _ x l h
+@@ -27,14 +31,16 @@ theorem sem [P : Progs] (comp : Nat → Proven.Top.Alloc.CompiledA) :
+   | 3, _ => rw [P.fat]; exact Texts.fat _ x l h
+   | 4, _ => rw [P.tables]; exact Texts.boxtables _ x l h
+   | 5, _ => rw [P.gates]; exact Texts.boxgates _ x l h
+-/-- the functions of the six texts, with the places of the programs left open -/
+-@[reducible] def ours (at' : Nat → UInt64) : Progs := ⟨at', sixGive, fun x => (six_give x).1, fun x => (six_give x).2.1, fun x => (six_give x).2.2.2.2.1, fun x => (six_give x).2.2.2.2.2, fun x => (six_give x).2.2.1, fun x => (six_give x).2.2.2.1⟩
++  | 6, _ => rw [P.ink]; exact Texts.ink _ x l h
++  | 7, _ => rw [P.term]; exact Texts.term _ x l h
++/-- the functions of the eight texts, with the places of the programs left open -/
++@[reducible] def ours (at' : Nat → UInt64) : Progs := ⟨at', allGive, fun x => (all_give x).1, fun x => (all_give x).2.1, fun x => (all_give x).2.2.2.2.1, fun x => (all_give x).2.2.2.2.2.1, fun x => (all_give x).2.2.1, fun x => (all_give x).2.2.2.1, fun x => (all_give x).2.2.2.2.2.2.1, fun x => (all_give x).2.2.2.2.2.2.2, fun _ _ => True⟩
+ /-- `Programs` with `sem` no longer assumed. What is left: nano's compiler gives these programs, and they lie where `P` says -/
+ theorem programs (at' : Nat → UInt64) (comp : Nat → Proven.Top.Alloc.CompiledA) (code : UInt64 → Option UInt8)
+-    (made : ∀ k < 6, compileNanoX86 (SrcC.mk (src k)) = some (comp k))
+-    (low : ∀ k < 6, Sand.Code.PROGRAMS ≤ (at' k).toNat ∧ (at' k).toNat % 4 = 0)
+-    (high : ∀ k < 6, (at' k).toNat + (comp k).code.length ≤ Sand.Code.REC)
+-    (bytes : ∀ k < 6, ∀ i (h : i < (comp k).code.length), code (at' k + i.toUInt64) = some (comp k).code[i]) :
++    (made : ∀ k < 8, compileNanoX86 (SrcC.mk (src k)) = some (comp k))
++    (low : ∀ k < 8, Sand.Code.PROGRAMS ≤ (at' k).toNat ∧ (at' k).toNat % 4 = 0)
++    (high : ∀ k < 8, (at' k).toNat + (comp k).code.length ≤ Sand.Code.REC)
++    (bytes : ∀ k < 8, ∀ i (h : i < (comp k).code.length), code (at' k + i.toUInt64) = some (comp k).code[i]) :
+     Programs (ours at') src comp code :=
+   ⟨made, @sem (ours at') comp, low, high, bytes⟩
+ end Texts
+diff --git a/texts/faults.sh b/texts/faults.sh
+index 78fb096b3..492a76e3a 100755
+--- a/texts/faults.sh
++++ b/texts/faults.sh
+@@ -3,8 +3,8 @@
+ # faults.sh OUT SAND NANO: one character of each text is changed, so that it means something else; the Lean function stays. Each theorem must then fail, in End_NAME.lean, at `same`: nano reads the changed text, but it is not the same function. After run.sh. `sys` takes 5 minutes, the others about 1 each. ONLY as for run.sh.
+ set -euo pipefail
+ H=$(cd "$(dirname "$0")" && pwd) O=$(mkdir -p "$1" && cd "$1" && pwd) N=$(cd "$3" && pwd); D=$N/Testing/programs/drivers/nano
+-for p in ${ONLY:-words boxgates boxtables fat show sys}; do
+-  case $p in words) f=$H/../sandbox/words.lean a='x i == 32 ' b='x i == 33 ';; boxgates) f=$D/boxgates.lean a='0x00af9a000000ffff' b='0x00af9b000000ffff';; boxtables) f=$D/boxtables.lean a='a + n <= b then' b='a + n <= k then';;
++for p in ${ONLY:-words boxgates boxtables fat show ink term sys}; do
++  case $p in words) f=$H/../sandbox/words.lean a='x i == 32 ' b='x i == 33 ';; ink) f=$H/../sandbox/ink.lean a='0x6C71C4' b='0x6C71C5';; term) f=$H/../sandbox/term.lean a='c == 8 then' b='c == 9 then';; boxgates) f=$D/boxgates.lean a='0x00af9a000000ffff' b='0x00af9b000000ffff';; boxtables) f=$D/boxtables.lean a='a + n <= b then' b='a + n <= k then';;
+     fat) f=$D/fat.lean a='rd x p == 0xE5' b='rd x p == 0xE6';; show) f=$H/../sandbox/show.lean a='if a < 10 then put (put o (48 + a))' b='if a < 11 then put (put o (48 + a))';; sys) f=$H/../sandbox/sys.lean a='then 0 - 14 else 0 - e' b='then 0 - 14 else 0 - p';; *) echo "BAD  $p"; exit 1;; esac
+   mkdir -p "$O/$p.src"; m=$O/$p.src/$p.lean
+   python3 -I -c 'import sys; f, m, a, b = sys.argv[1:]; s = open(f, encoding="utf-8").read(); assert s.count(a) == 1 and len(a) == len(b) and sum(x != y for x, y in zip(a, b)) == 1, (a, s.count(a)); open(m, "w", encoding="utf-8").write(s.replace(a, b))' "$f" "$m" "$a" "$b"
+diff --git a/texts/run.sh b/texts/run.sh
+index 3c0d0a350..b1ffa3f98 100755
+--- a/texts/run.sh
++++ b/texts/run.sh
+@@ -1,6 +1,6 @@
+ #!/usr/bin/env bash
+ # SPDX-License-Identifier: GPL-2.0-only
+-# run.sh OUT SAND NANO: `Programs.sem` (code/Calls86.lean, for the sandbox by code/sand86.py) for the six programs of the image: what nano's compiled program gives for an input is what our Lean function says. One theorem `Texts.NAME` per program in OUT/End_NAME.lean; with all six, Use.lean.
++# run.sh OUT SAND NANO: `Programs.sem` (code/Calls86.lean, for the sandbox by code/sand86.py) for the eight programs of the image: what nano's compiled program gives for an input is what our Lean function says. One theorem `Texts.NAME` per program in OUT/End_NAME.lean; with all eight, Use.lean.
+ # SAND: OUTDIR/sand86 of code/sand86.sh (the libraries Use.lean needs suffice, see TEXTS.md). NANO: the worktree of nano; its proof tool is built by sand86.sh.
+ # ONLY="words fat": these programs only. SRC=FILE with one name in ONLY: take the text from FILE (for faults.sh).
+ set -euo pipefail
+@@ -16,7 +16,7 @@ axioms_ok() { local t; for t in "${@:2}"; do grep -qxF "'$t' depends on axioms:
+ export -f axioms_ok
+ cp "$H"/../code/{Same,TextReads}.lean "$H/Use.lean" "$O/"; (cd "$O" && lc Same && lc TextReads)
+ one() { set -euo pipefail; p=$1; s=$(date +%s); cd "$O"; D=$N/Testing/programs/drivers/nano
+-  case $p in sys) f=$H/../sandbox/sys.lean F=Sys I=ProgramSys;; show) f=$H/../sandbox/show.lean F=Show I=ProgramShow;; words) f=$H/../sandbox/words.lean F=Words I=ProgramWords;;
++  case $p in sys) f=$H/../sandbox/sys.lean F=Sys I=ProgramSys;; show) f=$H/../sandbox/show.lean F=Show I=ProgramShow;; words) f=$H/../sandbox/words.lean F=Words I=ProgramWords;; ink) f=$H/../sandbox/ink.lean F=Ink I=ProgramInk;; term) f=$H/../sandbox/term.lean F=Term I=ProgramTerm;;
+     fat) f=$D/fat.lean F=Fat I=ProgramFat;; boxtables) f=$D/boxtables.lean F=Box I=BoxTables;; boxgates) f=$D/boxgates.lean F=Gat I=BoxGates;; *) echo "BAD  $p"; exit 1;; esac
+   f=${SRC:-$f}; f=$(cd "$(dirname "$f")" && pwd)/$(basename "$f")
+   # the text of sys is too long for the tool's own check of the reading (15 GB): TextReads does it pass by pass
+@@ -42,10 +42,10 @@ X
+   lc End_$p; axioms_ok End_$p Texts.$p
+   echo "ok   $p: semOf $p = $F.m, $(stat -c %s "$f") bytes of text [$(($(date +%s) - s)) s]"; }
+ export -f one
+-all="words boxgates boxtables fat show sys"
++all="words boxgates boxtables fat show ink term sys"
+ for p in ${ONLY:-$all}; do bash -c "one $p"; done
+ [ -z "${ONLY:-}" ] || exit 0
+ (cd "$O" && lc Use)
+ axioms_ok Use Texts.sem Texts.programs
+ lean --run "$H/../there.lean" Use
+-echo "ok   Programs.sem for the six texts"
++echo "ok   Programs.sem for the eight texts"
