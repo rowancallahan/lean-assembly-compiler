@@ -38,6 +38,7 @@ MUST = {"match @, b with | 0, 0 => 111 | _, _ => 222", "match b, @ with | 0, 0 =
   "match @ with | 0 | 1 => 111 | _ => 222", "if @ >= 1 && b == 0 then 111 else 222", "if @ >= b then 111 else 222", "f <| @"}   # with the plain literals
 W = ("def w (v : UInt64) : List UInt8 := put (put (put (put (put (put (put (put [] v) (v >>> 8)) (v >>> 16)) (v >>> 24)) (v >>> 32)) (v >>> 40)) (v >>> 48)) (v >>> 56)\n"
      "def m (x : List UInt8) : List UInt8 := w (g (rd x 0) (rd x 1))\n")
+NATCTX = "let c := @; let d := c + 1; if d == 1"   # `+` of two Nats: the unproven native ARM back end (GenArm) has no code for primitives 11 to 13 and refuses
 STEP = int(sys.argv[3]) if len(sys.argv) > 3 else 5
 ALL = [("", c, 1 if c in PQ else STEP) for c in PQ + CTX] + [(H, c, STEP) for c in FCTX] + [(h, c, 1 if ", 0 =>" in h + c else STEP) for h, c in LCTX]
 P = []   # (name, text, must)
@@ -57,14 +58,16 @@ if __name__ == "__main__":
         items = [(f"l{i}", t, "m", INS, any(v is not None for v in n.values())) for i, ((_, t, _), n) in enumerate(zip(P, nres))]
         lres = {}
         for d in pool.imap_unordered(F.lean_batch, [(f"l{j}", items[j:j + 60]) for j in range(0, len(items), 60)]): lres.update(d)
-    acc = narrow = both = fails = 0
+    acc = narrow = both = fails = noarm = 0
     for i, ((name, t, must), n) in enumerate(zip(P, nres)):
-        l = lres[f"l{i}"]; x = F.verdict(n, l)
+        l = lres[f"l{i}"]
+        if name.startswith(NATCTX) and n.get("arm") is None and any(v is not None for v in n.values()): noarm += 1; n = {k: v for k, v in n.items() if k != "arm"}   # only a refusal is passed over; the other targets are judged as always
+        x = F.verdict(n, l)
         if x is None: acc += 1
         elif x != "skip": fails += 1; print(f"{x[0]}: {name}: {x[1]}")
         elif l is None: both += 1
         else:
             narrow += 1
             if must: fails += 1; print(f"REJECTED (a supported form): {name}")
-    print(f"lit_probe: {len(P)} texts on {' '.join(t[0] for t in F.TARGETS)}: {acc} accepted with Lean's output, {narrow} narrow (Lean-valid, nano rejects), {both} rejected by both, {fails} FAIL")
+    print(f"lit_probe: {len(P)} texts on {' '.join(t[0] for t in F.TARGETS)}: {acc} accepted with Lean's output, {narrow} narrow (Lean-valid, nano rejects), {both} rejected by both, {noarm} refused by the native ARM prototype alone (+ on Nat), {fails} FAIL")
     sys.exit(1 if fails or acc < 100 else 0)
