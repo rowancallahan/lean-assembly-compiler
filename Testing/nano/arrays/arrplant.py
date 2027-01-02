@@ -33,13 +33,14 @@ def one(n):
     s=open(f"{d}/{f}").read(); assert s.count(a)==1,f"the planted mistake no longer fits the rule: {n}"; open(f"{d}/{f}","w").write(s.replace(a,b))
     shutil.copytree(W+"/base/.lake",d+"/.lake")
     if not lake(d,d,True): shutil.rmtree(d+"/.lake"); return n,-1
-    k=0; g=0
+    k=0; g=0; z=0
     for a in (["hand.py"],["fuzz.py","240","7"]):
         o=subprocess.run([sys.executable,H+"/"+a[0],d+"/.lake/build/bin/check",d+"/c",*a[1:]],capture_output=True,text=True); assert "arrays:" in o.stdout,o.stderr[-1500:]
         k+=sum("WRONG" in l.split()[:1] or " WRONG " in l for l in o.stdout.splitlines()); g+="DIFFERENT" in o.stdout; k+=g if a[0]=="hand.py" else 0
-    shutil.rmtree(d+"/.lake"); return n,k
+        z+=sum(l.split()[-1:]!=[] and " gap (" in l for l in o.stdout.splitlines()) if a[0]=="hand.py" else 0   # programs that must be taken and are refused now
+    shutil.rmtree(d+"/.lake"); return n,(-1-z if z and not k else k)
 if __name__=="__main__":
     os.makedirs(W+"/base",exist_ok=True); lake(W+"/base",SRC); bad=0
     with ThreadPoolExecutor(3) as e:
-        for n,k in e.map(one,sys.argv[3:] or list(P)): print(f"planted {n:34} wrong programs {k:3}" if k>=0 else f"planted {n:34} an example in the rules fails","" if k else "NOT FOUND",flush=True); bad+=not k
+        for n,k in e.map(one,sys.argv[3:] or list(P)): print(f"planted {n:34} wrong programs {k:3}" if k>=0 else f"planted {n:34} an example in the rules fails" if k==-1 else f"planted {n:34} only too strict: refuses {-1-k} that must be taken","" if k else "NOT FOUND",flush=True); bad+=not k
     print("arrays: every planted mistake is found" if not bad else f"arrays: {bad} planted mistakes are not found"); sys.exit(1 if bad else 0)
