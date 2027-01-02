@@ -384,6 +384,18 @@ def targetS (f : String) (d : DefS) : String :=
   let as := names "a" d.ps.length
   if as.isEmpty then callS f d [] else s!"(fun {" ".intercalate as} => {callS f d as})"
 
+/-- a loop count from here on is proved for every count, then instantiated: the kernel would unfold the loop on it -/
+def BIG : Nat := 10000
+
+/-- the big `Nat` numerals in the body of the Lean def `c` -/
+def bigNats (c : Name) : MetaM (List Nat) := do
+  let info ← getConstInfoDefn c
+  let found ← IO.mkRef ([] : List Nat)
+  info.value.forEach fun e => do
+    if let some k := e.nat? then
+      if e.getAppArgs[0]!.isConstOf ``Nat && BIG ≤ k then found.modify (·.insert k)
+  found.get
+
 def gen (textFile out : String) (userText : String) : CommandElabM Unit := do
   let bytes ← IO.FS.readBinFile textFile
   let table ← IO.ofExcept (ExprSpec.emitXs bytes.toList)
@@ -435,15 +447,30 @@ def gen (textFile out : String) (userText : String) : CommandElabM Unit := do
       | _ => 0
     let q := s!"«{name}»"
     let loop := term.startsWith ".loop"
-    body := body ++ s!"\ndef d_{i} : Rfl.Def {Δ} {sig} :=\n  {term}\n"
+    -- the big counts that both sides have, in a def that is not itself a loop
+    let lits ← if d.user && !loop then liftTermElabM (bigNats full) else pure []
+    let lits := lits.filter fun k => (term.splitOn s!"(.litN {k})").length > 1
+    let ks := names "k" lits.length
+    let numerals := " ".intercalate (lits.map toString)
+    if lits.isEmpty then
+      body := body ++ s!"\ndef d_{i} : Rfl.Def {Δ} {sig} :=\n  {term}\n"
+    else
+      let open_ := (lits.zip ks).foldl (fun t (k, v) => t.replace s!"(.litN {k})" s!"(.litN {v})") term
+      body := body ++ s!"\ndef dk_{i} ({" ".intercalate ks} : Nat) : Rfl.Def {Δ} {sig} :=\n  {open_}\n"
+      body := body ++ s!"def d_{i} : Rfl.Def {Δ} {sig} := dk_{i} {numerals}\n"
+      body := body ++ s!"rfl_abstract {full} rfl_abs_{i} [{", ".intercalate (lits.map toString)}]\n"
     let target := if d.user then targetS full.toString d else s!"(d_{i}.fn F_{i})"
     let target := if d.user then targetS full.toString d else s!"(d_{i}.fn F_{i})"
     let fname := if d.user then full.toString else s!"(d_{i}.fn F_{i})"
     let args := names "a" d.ps.length
+    -- the proof of `lhs d_i = rhs f`: with big counts, for every count first
+    let proof (lhs : String → String) (rhs : String → String) : String :=
+      if lits.isEmpty then "  CHECK_" ++ toString i else
+      s!"  have key : ∀ ({" ".intercalate ks} : Nat), {lhs s!"(dk_{i} {" ".intercalate ks})"} = {rhs s!"(rfl_abs_{i} {" ".intercalate ks})"} := by\n    intros\n    exact rfl\n  exact key {numerals}"
     if isMain then
-      body := body ++ s!"theorem same_{i} (a0 : List UInt8) (_h : a0.length < 2 ^ 64) : d_{i}.den F_{i} (a0, PUnit.unit) = {full} a0 := by\n  CHECK_{i}\n"
+      body := body ++ s!"theorem same_{i} (a0 : List UInt8) (_h : a0.length < 2 ^ 64) : d_{i}.den F_{i} (a0, PUnit.unit) = {full} a0 := by\n{proof (fun t => s!"{t}.den F_{i} (a0, PUnit.unit)") (fun f => s!"{f} a0")}\n"
     else if !loop then
-      body := body ++ s!"theorem same_{i}{bindS "a" d.ps} : d_{i}.den F_{i} {tupleS args} = {callS fname d args} := by\n  CHECK_{i}\n"
+      body := body ++ s!"theorem same_{i}{bindS "a" d.ps} : d_{i}.den F_{i} {tupleS args} = {callS fname d args} := by\n{proof (fun t => s!"{t}.den F_{i} {tupleS args}") (fun f => callS f d args)}\n"
       body := body ++ s!"theorem def_{i} : Rfl.Same _ (d_{i}.den F_{i}) ({target}) := same_{i}\n"
     else
       let j := loopAt

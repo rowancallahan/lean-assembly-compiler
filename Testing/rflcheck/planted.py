@@ -11,7 +11,11 @@ def byte (a : UInt8) : UInt8 := a + 200
 def go : Nat → List UInt8 → UInt64 → UInt64 → UInt64
   | 0, x, i, h => h
   | n + 1, x, i, h => go n x (i + 1) (scale (pick h (rd x i)) (byte (rd x i).toUInt8).toUInt64)
-def m (x : List UInt8) : List UInt8 := put [] (go (len' x) x 0 7)
+def cnt : Nat → UInt64 → UInt64
+  | 0, h => h
+  | n + 1, h => if h == 100 then h else cnt n (h + 1)
+def far (a : UInt64) : UInt64 := cnt 1099511627776 a
+def m (x : List UInt8) : List UInt8 := put [] (go (len' x) x 0 (far 7))
 """
 CASES = [  # name, the part of BASE, what Lean's side has in its place
     ("precedence", "a + b * 3", "(a + b) * 3"),
@@ -21,7 +25,9 @@ CASES = [  # name, the part of BASE, what Lean's side has in its place
     ("byte_wraps", "(byte (rd x i).toUInt8).toUInt64", "((rd x i).toUInt8.toUInt64 + 200)"),
     ("step_off_by_one", "go n x (i + 1)", "go n x (i + 2)"),
     ("zero_clause", "| 0, x, i, h => h", "| 0, x, i, h => h + 1"),
-    ("loop_count", "go (len' x) x 0 7", "go (len' x + 1) x 0 7"),
+    ("loop_count", "go (len' x) x 0 (far 7)", "go (len' x + 1) x 0 (far 7)"),
+    ("big_count_differs", "cnt 1099511627776 a", "cnt 1099511627775 a"),
+    ("big_count_body_differs", "cnt 1099511627776 a", "cnt 1099511627776 (a + 1)"),
 ]
 
 def run(out, name, lean_text):

@@ -41,12 +41,12 @@ def main(out, files, lean_side=None, in_kernel=True):
     rc, log = lean(out + "/Stub.lean")
     if rc != 0 or not os.path.exists(out + "/Gen.out"):
         print(log[:3000]); print("RESULT not_generated"); return 1
-    gen = open(out + "/Gen.out").read() + "\nend User\n"
+    gen = (open(out + "/Gen.out").read() + "\nend User\n").replace("import Sound\n", "import Sound\nimport Text\n")
     if in_kernel:
         table = re.search(r"^theorem correct \(read : ExprSpec\.emitXs src = \.ok (.*)\) : Trial\.CodeComputes src (\S+) :=$", gen, re.M)
         a = re.search(r"^  Rfl\.correct (.*) src (\S+ same_\d+ \(by decide\)) read$", gen, re.M)
         args = a[1] + " " + a[2]
-        gen = gen.replace("import Sound\n", "import Sound\nimport Text\n").removesuffix("\nend User\n") + (
+        gen = gen.removesuffix("\nend User\n") + (
             f'\nrfl_text txt "{out}/text.nano" {table[1]}\n'
             f"theorem reads : ExprSpec.emitXs src = .ok {table[1]} := (show src = txt.src from by decide) ▸ txt.read\n"
             f"theorem computes : ∀ input : List UInt8, input.length < 2 ^ 64 →\n"
