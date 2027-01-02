@@ -215,6 +215,28 @@ theorem cp_all {d : Buf} (L : d.length < 16777216) (o : Buf) : t6 16777216 d 0 (
   have z : (0 : UInt64).toNat = 0 := rfl
   rw [t6_eq 16777216 d 0 (bsize d) o L (by omega) (by omega) (by omega), dz, z]; unfold slice; rw [List.drop_zero, Nat.sub_zero, List.take_length]
 
+theorem RT.sz : ∀ {T : Tab} {h : UInt64}, RT w h T → ∀ p ∈ T, p.1.flatten.length ≤ w.length ∧ p.2.flatten.length ≤ w.length
+  | [], _, _, p, hp => by cases hp
+  | (A, B) :: T, h, ⟨_, _, _, h3, h4, _, _, _, h8⟩, p, hp => by
+    rcases List.mem_cons.1 hp with rfl | hp
+    · dsimp only; rw [← h3.2.2, ← h4.2.2]; simp [slice]; omega
+    · exact h8.sz p hp
+theorem sum_len {α : Type} (g : α → List W) (K : Nat) : ∀ (l : List α), (∀ a ∈ l, (g a).flatten.length ≤ K) → (l.flatMap g).flatten.length ≤ l.length * K
+  | [], _ => by simp
+  | a :: l, h => by
+    have h1 := h a (by simp); have h2 := sum_len g K l (fun b hb => h b (List.mem_cons_of_mem _ hb))
+    rw [List.flatMap_cons, List.flatten_append, List.length_append, List.length_cons, Nat.succ_mul]; omega
+theorem tn_sz (k : Nat) : (tn k).length = 2 * k + 6 := by simp [tn, T0]; omega
+theorem strs_len {T : Tab} {K : Nat} (h : ∀ p ∈ T, p.1.flatten.length ≤ K ∧ p.2.flatten.length ≤ K) (i : Nat) : (strs T i).flatten.length ≤ T.length * (2 * T.length + 2 * K + 30) := by
+  unfold strs
+  refine Nat.le_trans (sum_len _ (2 * T.length + 2 * K + 30) _ ?_) (Nat.mul_le_mul_right _ (by simp))
+  rintro ⟨⟨A, B⟩, k⟩ hm
+  have hm := List.mem_of_mem_drop hm
+  have h3 := h _ (List.fst_mem_of_mem_zipIdx hm)
+  have hk : k < T.length := by have := List.snd_lt_of_mem_zipIdx hm; simpa using this
+  have := tn_sz k
+  simp [FA, FB]; simp at h3; omega
+
 /-! ### all declarations -/
 theorem span_loop (p : W → Bool) : ∀ (L acc : List W), List.span.loop p L acc = (acc.reverse ++ L.takeWhile p, L.dropWhile p)
   | [], acc => by simp [List.span.loop]
@@ -229,15 +251,15 @@ theorem span_eq (L : List W) : L.span (!DECL.contains ·) = (L.takeWhile notDecl
   show List.span.loop notDecl L [] = _
   rw [span_loop]; rfl
 theorem t534_ok (T : t.length < 16777216) {e : UInt64} (he : e.toNat ≤ t.length) : ∀ (n f : Nat) (L : List W) (i h : UInt64) (w o : Buf) (tb : Tab), TokIn t e i L → Tks L → w.length < 2 ^ 60 → 0 < w.length → RT w h tb.reverse →
-    L.length ≤ f → t534 n t e i w h o ≠ [] → t534 n t e i w h o = o ++ (tups f tb L).flatten ∧ Tks (tups f tb L)
-  | 0, _, _, _, _, _, _, _, _, _, _, _, _, _, h => absurd rfl h
-  | n + 1, f, [], i, h, w, o, tb, hi, _, hw, hw0, hr, _, _ => by
+    L.length ≤ f → o.length < 2 ^ 60 → t534 n t e i w h o ≠ [] → t534 n t e i w h o = o ++ (tups f tb L).flatten ∧ Tks (tups f tb L) ∧ (t534 n t e i w h o).length < 2 ^ 60
+  | 0, _, _, _, _, _, _, _, _, _, _, _, _, _, _, h => absurd rfl h
+  | n + 1, f, [], i, h, w, o, tb, hi, _, hw, hw0, hr, _, ho, _ => by
     have hi : i = e := hi
     subst hi
     have e0 : tups f tb [] = [] := by cases f <;> rfl
-    rw [t534, ite_eq_right (UInt64.lt_irrefl i), e0]; exact ⟨by simp, tks_nil⟩
-  | n + 1, 0, a :: L, _, _, _, _, _, _, _, _, _, _, hf, _ => by simp at hf
-  | n + 1, f + 1, a :: L, i, h, w, o, tb, hi, ht, hw, hw0, hr, hf, hne => by
+    rw [t534, ite_eq_right (UInt64.lt_irrefl i), e0]; exact ⟨by simp, tks_nil, ho⟩
+  | n + 1, 0, a :: L, _, _, _, _, _, _, _, _, _, _, hf, _, _ => by simp at hf
+  | n + 1, f + 1, a :: L, i, h, w, o, tb, hi, ht, hw, hw0, hr, hf, ho, hne => by
     obtain ⟨ta, tl⟩ := tks_cons.1 ht
     have h1 := hi.2.2.2.2
     simp only [List.length_cons] at hf
@@ -263,7 +285,7 @@ theorem t534_ok (T : t.length < 16777216) {e : UInt64} (he : e.toNat ≤ t.lengt
     generalize t530 16777216 t u (t0 t i) w h bnew = res at k hne ⊢
     obtain ⟨d, w1, q⟩ := res
     simp only at k hne ⊢
-    by_cases c : ¬ ((if bsize w1 == 0 then 0 else if bsize w1 < 16777216 then (if bsize d < 16777216 then 1 else 0) else 0) == 1) = true
+    by_cases c : ¬ ((if bsize w1 == 0 then 0 else if bsize w1 < 16777216 then (if bsize d < 16777216 then (if bsize o < 16777216 then 1 else 0) else 0) else 0) == 1) = true
     · rw [ite_eq_right c] at hne; exact absurd rfl hne
     have c := Decidable.not_not.1 c
     rw [ite_eq_left c] at hne ⊢
@@ -271,17 +293,21 @@ theorem t534_ok (T : t.length < 16777216) {e : UInt64} (he : e.toNat ≤ t.lengt
     obtain ⟨w', h', k1, k2, k3, k4, k5, k6⟩ := k w1n
     simp only [Prod.mk.injEq] at k1
     obtain ⟨rfl, rfl, rfl⟩ := k1
-    have lds : bsize w1 < 16777216 ∧ bsize ((bnew : Buf) ++ (tys (D.length + 1) tb D).1.flatten) < 16777216 := by
+    have lds : bsize w1 < 16777216 ∧ bsize ((bnew : Buf) ++ (tys (D.length + 1) tb D).1.flatten) < 16777216 ∧ bsize o < 16777216 := by
       by_cases y : (bsize w1 == 0) = true
       · rw [ite_eq_left y] at c; exact absurd c (by decide)
       rw [ite_eq_right y] at c
       by_cases y1 : bsize w1 < 16777216
       · rw [ite_eq_left y1] at c
         by_cases y2 : bsize ((bnew : Buf) ++ (tys (D.length + 1) tb D).1.flatten) < 16777216
-        · exact ⟨y1, y2⟩
+        · rw [ite_eq_left y2] at c
+          by_cases y3 : bsize o < 16777216
+          · exact ⟨y1, y2, y3⟩
+          · rw [ite_eq_right y3] at c; exact absurd c (by decide)
         · rw [ite_eq_right y2] at c; exact absurd c (by decide)
       · rw [ite_eq_right y1] at c; exact absurd c (by decide)
-    obtain ⟨lw, ld⟩ := lds
+    obtain ⟨lw, ld, lo⟩ := lds
+    have lo : o.length < 16777216 := by have := UInt64.lt_iff_toNat_lt.1 lo; rw [szN (by omega)] at this; exact this
     have lk : (tys (D.length + 1) tb D).1.flatten.length < 2 ^ 60 := by omega
     have e0 : ((bnew : Buf) ++ (tys (D.length + 1) tb D).1.flatten) = (tys (D.length + 1) tb D).1.flatten := rfl
     rw [e0] at ld hne ⊢
@@ -296,8 +322,13 @@ theorem t534_ok (T : t.length < 16777216) {e : UInt64} (he : e.toNat ≤ t.lengt
     have st := fun o => t533_sound lw k4 16777216 G o (fun y => by rw [y] at g0; simp at g0) (by have := k4.len; omega) q'
     rw [List.reverse_reverse, g0, show tb.length + 1 - 1 = tb.length by omega] at st
     rw [cd, tok_cp T hi, st] at hne ⊢
-    obtain ⟨z1, z2⟩ := t534_ok T he n f R u q w1 _ t' d2 tR k2 k3 k4 (by omega) hne
-    refine ⟨by rw [z1]; simp, ?_⟩
+    have ls : (strs t' tb.length).flatten.length ≤ 2 ^ 50 := by
+      have h1 := strs_len (T := t') (fun p hp => k4.sz p (List.mem_reverse.2 hp)) tb.length
+      have h2 := k4.len; rw [List.length_reverse] at h2
+      refine Nat.le_trans h1 (Nat.le_trans (Nat.mul_le_mul (Nat.le_of_lt (show t'.length < 2 ^ 22 by omega)) (show _ ≤ 2 ^ 28 by omega)) (by decide))
+    have la : a.length < 16777216 := by rw [hi.2.2.2.1, slice_len (by have := hi.2.1; omega) hi.2.2.1]; have := hi.2.2.1; omega
+    obtain ⟨z1, z2, z3⟩ := t534_ok T he n f R u q w1 _ t' d2 tR k2 k3 k4 (by omega) (by simp only [List.length_append]; omega) hne
+    refine ⟨by rw [z1]; simp, ?_, z3⟩
     have tt := strs_tks (T := t') (fun p hp => k4.tks p (List.mem_reverse.2 hp)) tb.length
     simp only [tks_app, tks_cons]
     exact ⟨⟨tt, ta, k5⟩, z2⟩
@@ -401,7 +432,7 @@ theorem t536_sound (L : w.length < 16777216) : ∀ (T : Tab) (n : Nat) (h : UInt
 /-- what the stage does with the tokens of a text -/
 def tupled (L : List W) : List W := if nomT L then tups (L.length + 1) [] L else L
 /-- **the tuple types: if `t537` gives anything, it is the text of `tupled`** -/
-theorem t537_sound {L : List W} (hL : Tks L) (T : L.flatten.length < 16777216) (hne : t537 L.flatten ≠ []) : t537 L.flatten = (tupled L).flatten ∧ Tks (tupled L) := by
+theorem t537_sound {L : List W} (hL : Tks L) (T : L.flatten.length < 16777216) (hne : t537 L.flatten ≠ []) : t537 L.flatten = (tupled L).flatten ∧ Tks (tupled L) ∧ (t537 L.flatten).length < 2 ^ 60 := by
   have z := szN (w := L.flatten) (by omega)
   have hi := tokIn_all hL T (e := bsize L.flatten) z
   have he : (bsize L.flatten).toNat ≤ L.flatten.length := by omega
@@ -428,8 +459,9 @@ theorem t537_sound {L : List W} (hL : Tks L) (T : L.flatten.length < 16777216) (
   unfold tupled
   by_cases x : nomT L = true
   · rw [ite_eq_left (bad.2 (nom.1 x))] at hne ⊢; rw [ite_eq_left x]
-    obtain ⟨z1, z2⟩ := t534_ok T he 16777216 (L.length + 1) L 0 0 [0] bnew [] hi hL (by decide) (by decide) r0 (by omega) hne
+    obtain ⟨z1, z2⟩ := t534_ok T he 16777216 (L.length + 1) L 0 0 [0] bnew [] hi hL (by decide) (by decide) r0 (by omega) (by decide) hne
     exact ⟨by rw [z1]; rfl, z2⟩
   · rw [ite_eq_right (mt (fun y => nom.2 (bad.1 y)) x)]; rw [ite_eq_right x]
-    exact ⟨cp_all T bnew, hL⟩
+    have q := cp_all T bnew
+    exact ⟨q, hL, by rw [q]; show L.flatten.length < 2 ^ 60; omega⟩
 end SmlSpec

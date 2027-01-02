@@ -198,6 +198,6 @@ def go : Nat → List W → Option (List W)
   | f + 1, a :: r =>
     let (d, r') := r.span (!DECL.contains ·)
     let d := if a = [1] then defn d else d
-    (mm (2 * d.length + 2) [] d).bind fun d => (body (d.length + 1) d).bind fun d => (go f r').map fun o => a :: d ++ o
+    (mm (d.length + 1) [] d).bind fun d => (body (d.length + 1) d).bind fun d => (go f r').map fun o => a :: d ++ o
 def sml (ts : W) : Option W := (toks (ts.length + 1) ts).bind fun t => (amp t).bind fun t => let t := if nomT t then tups (t.length + 1) [] t else t; (go (t.length + 1) t).map List.flatten
 end SmlSpec

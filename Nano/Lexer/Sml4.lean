@@ -104,7 +104,7 @@ def t534 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 → Buf → Buf
       let u := t531 16777216 t e j;
       let g := if h == 0 then 1 else bget w (h + 1) + 1;
       let (d, w, q) := t530 16777216 t u j w h bnew;
-      if (if bsize w == 0 then 0 else if bsize w < 16777216 then (if bsize d < 16777216 then 1 else 0) else 0) == 1 then t534 n t e u w q (t6 16777216 d 0 (bsize d) (t6 16777216 t i j (t533 16777216 w q g o)))
+      if (if bsize w == 0 then 0 else if bsize w < 16777216 then (if bsize d < 16777216 then (if bsize o < 16777216 then 1 else 0) else 0) else 0) == 1 then t534 n t e u w q (t6 16777216 d 0 (bsize d) (t6 16777216 t i j (t533 16777216 w q g o)))
       else bnew
     else o
 -- one of the words [i, e) is `Bool` or a name that is no number of a pair
