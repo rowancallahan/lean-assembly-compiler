@@ -30,6 +30,7 @@ def erase(d, old):
         return tuple([go(c) for c in k] if isinstance(k, list) else go(k) if isinstance(k, tuple) else k for k in n)
     b = go(d['body']); assert not val and d['ns'] >= base
     return dict(d, ns=base, body=b), frees
+def selfcall(n, k): return isinstance(n, (tuple, list)) and (isinstance(n, tuple) and n[0] == 'C' and n[1] >= k or any(selfcall(c, k) for c in n))
 words = lambda b: list(struct.unpack('<%dQ' % (len(b) // 8), b))
 cnt = collections.Counter(); bad = []; fixed_bad = []
 for i in range(M):
@@ -41,11 +42,11 @@ for i in range(M):
         a, b = own_ref.decode(ast), own_ref.decode(o); assert len(a) == len(b), f"p{i}: {len(a)} defs in, {len(b)} out"
         for x, y in zip(a, b):
             e, k = erase(y, x); assert e == x, f"p{i} def {x['id']}: the output without its frees is not the input"; cnt["frees"] += k
-    try: ref = own_ref.check(own_ref.decode(ast)) == "ACCEPT"
-    except Exception as e: ref = None
-    v = "ACCEPT" if o else "REJECT"
-    cnt[(v, "model " + ("ACCEPT" if ref else "REJECT"))] += 1
-    if ref is not None and ref != bool(o): bad.append((i, v))
+    ds = own_ref.decode(ast); v = "ACCEPT" if o else "REJECT"
+    if any(selfcall(d['body'], k) for k, d in enumerate(ds)): cnt[(v, "not compared: the model has no self-call outside the tail position")] += 1
+    else:
+        ref = own_ref.check(ds) == "ACCEPT"; cnt[(v, "model " + ("ACCEPT" if ref else "REJECT"))] += 1
+        if ref != bool(o): bad.append((i, v))
     if i in exp and exp[i] != v: fixed_bad.append((i, v, "expected", exp[i]))
 for k, c in sorted(cnt.items(), key=str): print(k, c)
 assert cnt["frees"] > 0, "no program got a free: erase was not tested"
