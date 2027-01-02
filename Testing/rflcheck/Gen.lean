@@ -415,9 +415,11 @@ def bigNats (c : Name) : MetaM (List Nat) := do
 /-- `slow`: the Lean defs (with the index of their rflcheck def) that have a big numeral or call one that does.  The
 kernel would unfold them while it checks a caller, so the caller's theorem first makes them variables, and states
 that in an auxiliary lemma (`as_aux_lemma`; without it the variables are beta-reduced away) -/
-def hideS (i : Nat) (full : Name) (slow : List (Name × Nat)) : MetaM (Option String) := do
+def hideS (i : Nat) (full : Name) (slow users : List (Name × Nat)) : MetaM (Option String) := do
   let used := (← bodies full).flatMap fun e => e.getUsedConstants.toList
-  let called := slow.filter fun c => used.contains c.1
+  -- a def with a big numeral of its own: any callee may be the one that gets it
+  let candidates := if (← bigNats full).isEmpty then slow else users
+  let called := candidates.filter fun c => used.contains c.1
   if called.isEmpty then return none
   let low := called.foldl (fun l c => min l c.2) i
   let deltas := (List.range (i + 1 - low)).map fun k => s!"delta F_{i - k}"
@@ -433,6 +435,7 @@ def gen (textFile out : String) (userText : String) : CommandElabM Unit := do
   let mut holds := "trivial"
   let mut report : Array String := #[]
   let mut slow : List (Name × Nat) := []
+  let mut users : List (Name × Nat) := []
   body := body ++ "def F_0 : Rfl.FEnv [] := PUnit.unit\n"
   let n := table.length
   for h : i in [0:n] do
@@ -491,7 +494,7 @@ def gen (textFile out : String) (userText : String) : CommandElabM Unit := do
     let target := if d.user then targetS full.toString d else s!"(d_{i}.fn F_{i})"
     let fname := if d.user then full.toString else s!"(d_{i}.fn F_{i})"
     let args := names "a" d.ps.length
-    let hide ← if d.user then liftTermElabM (hideS i full slow) else pure none
+    let hide ← if d.user then liftTermElabM (hideS i full slow users) else pure none
     -- a plain or main theorem's tactic: first with the slow callees as variables
     let check := match hide with
       | none => s!"  CHECK_{i}"
@@ -534,7 +537,8 @@ def gen (textFile out : String) (userText : String) : CommandElabM Unit := do
       holds := s!"holds_{i}"
     if d.user then
       let mine ← liftTermElabM (bigNats full)
-      if !mine.isEmpty || (← liftTermElabM (hideS i full slow)).isSome then slow := (full, i + 1) :: slow
+      if !mine.isEmpty || (← liftTermElabM (hideS i full slow users)).isSome then slow := (full, i + 1) :: slow
+      users := (full, i + 1) :: users
     report := report.push s!"{i} {q} {if isMain then "main" else if loop then "loop" else "plain"} {if d.user then full.toString else "-"}"
     defs := d :: defs
     sigs := sig :: sigs
