@@ -181,7 +181,7 @@ theorem dd_app {n : String} {ls : List Nat} {xs : List X} (hn : n ≠ "ite") (h 
   dd_apps hn xs _ h rfl rfl
 
 theorem dd_shTy : ∀ s : Sh, ddAllB (shTy s) = true
-  | .uw | .bf | .nt | .ls | .b8 | .big => rfl
+  | .uw | .bf | .nt | .ls | .b8 | .big | .w32 | .huge | .any => rfl
   | .p a b => dd_app (by decide) (by simp [dd_shTy a, dd_shTy b])
 
 theorem dd_iteC {r : Sh} {n : Bool} {cmp : Nat} {a b t e : X} (ha : ddAllB a = true) (hb : ddAllB b = true) (ht : ddAllB t = true) (he : ddAllB e = true) :

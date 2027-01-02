@@ -27,7 +27,7 @@ def hasInp (bs : Bs) : Prop := ∃ i, findB (fun b => b.2 == .inp) bs = some i
 def hasFuel (bs : Bs) : Prop := ∃ i b, findB (fun b => b.2 == .fuel) bs = some i ∧ bs[i]? = some b ∧ b.1 = 0
 
 /-- a type of the emitter: a byte is a word there, a number a number -/
-def Cl (s : Sh) : Prop := s ≠ .big ∧ s ≠ .b8
+def Cl (s : Sh) : Prop := s ≠ .big ∧ s ≠ .b8 ∧ s ≠ .w32 ∧ s ≠ .huge ∧ s ≠ .any
 def ClT (t : Ty) : Prop := ∀ s, t = .s s → Cl s
 
 mutual
@@ -79,17 +79,17 @@ theorem STy.letP' {C bs tl nx v tv n1 l r w1 w2 b tb n2} (hv : STy C bs false nx
 
 /-! ## a byte is a word: the shapes, types, headers with `UInt64` for `UInt8` -/
 /-- a number from 256 on is a plain number here -/
-def wTy : Ty → Ty | .s .big => .lit | .s s => .s (wSh s) | t => t
+def wTy : Ty → Ty | .s .big | .s .huge => .lit | .s s => .s (wSh s) | t => t
 
 theorem wSh_width : ∀ s : Sh, (wSh s).width = s.width
-  | .uw | .bf | .ls | .nt | .b8 | .big => rfl
+  | .uw | .bf | .ls | .nt | .b8 | .big | .w32 | .huge | .any => rfl
   | .p a b => by simp [wSh, Sh.width, wSh_width a, wSh_width b]
 theorem wPs_width (p : Ps) : (wPs p).width = p.width := by cases p <;> simp [wPs, Ps.width, wSh_width]
 theorem wPs_inp {p : Ps} : wPs p = .inp ↔ p = .inp := by cases p <;> simp [wPs]
 theorem wPs_fuel {p : Ps} : wPs p = .fuel ↔ p = .fuel := by cases p <;> simp [wPs]
 theorem wSh_cl (s : Sh) : Cl (wSh s) := by cases s <;> simp [wSh, Cl]
 theorem wPs_cl (p : Ps) : Cl (psSh (wPs p)) := by cases p <;> first | exact wSh_cl _ | simp [psSh, wPs, Cl]
-theorem wTy_s {s : Sh} (h : s ≠ .big) : wTy (.s s) = .s (wSh s) := by cases s <;> first | rfl | exact absurd rfl h
+theorem wTy_s {s : Sh} (h : s ≠ .big ∧ s ≠ .huge) : wTy (.s s) = .s (wSh s) := by cases s <;> first | rfl | exact absurd rfl h.1 | exact absurd rfl h.2
 theorem tyShape_w (s : Sh) : tyShape (.s (wSh s)) = some (wSh s) := by cases s <;> rfl
 
 theorem wTy_shape {t : Ty} {s : Sh} (h : tyShape t = some s) : tyShape (wTy t) = some (wSh s) := by
@@ -142,13 +142,9 @@ theorem wTy_match {p : Ps} {t : Ty} (h : tyMatch p t = true) : tyMatch (wPs p) (
     | s x => cases s <;> cases x <;> first | rfl | (cases h; done) | (simp [tyMatch] at h; obtain ⟨rfl, rfl⟩ := h; simp [wPs, wSh, wTy, tyMatch])
     | lit => cases s <;> first | rfl | cases h
     | _ => cases s <;> cases h
-theorem wTy_ok {s : Sh} {t : Ty} (h : tyOk s t = true) : tyOk (wSh s) (wTy t) = true := by
-  cases t with
-  | s x => cases s <;> cases x <;> first | rfl | (cases h; done) | (simp [tyOk] at h; obtain ⟨rfl, rfl⟩ := h; simp [wSh, wTy, tyOk])
-  | lit => cases s <;> first | rfl | cases h
-  | _ => cases h
+theorem wTy_ok {s : Sh} {t : Ty} (h : tyOk s t = true) : tyOk (wSh s) (wTy t) = true := wTy_match (p := .sh s) h
 
-theorem primSig_w {t p : Nat} {ps : List Ps} {rs : Sh} (h : primSig t = some (p, ps, rs)) : ps.map wPs = ps ∧ wSh rs = rs ∧ rs ≠ .big := by
+theorem primSig_w {t p : Nat} {ps : List Ps} {rs : Sh} (h : primSig t = some (p, ps, rs)) : ps.map wPs = ps ∧ wSh rs = rs ∧ rs ≠ .big ∧ rs ≠ .huge := by
   unfold primSig at h; split at h <;> cases h <;> decide
 theorem bltSig_w (t : Nat) : (bltSig t).map wPs = bltSig t := by unfold bltSig; split <;> rfl
 theorem dropInp_w : ∀ (ps : List Ps) (as : List Nd), dropInp (ps.map wPs) as = dropInp ps as
@@ -274,15 +270,15 @@ theorem no255 (f : Nat) : HB (fun _ _ _ _ _ _ e _ _ _ => e ≠ .pair [.const 255
     all_goals (intros; simp)) f).2.1
 
 /-- the parts of an operator on two bytes -/
-theorem annot_byteOp {op : Nat} {a b : Nd} {a' b' : Na} {st s1 s2 : Sd} (h1 : annot a st = some (a', s1)) (h2 : annot b s1 = some (b', s2)) (hb : b ≠ .pair [.const 255]) :
-    annot (byteOp op a b) st = some ((let r := Na.bin op a' (if op = 6 ∨ op = 7 then .bin 4 b' (.const 7) else b'); if op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 6 then .bin 4 r (.const 255) else r), s2) := by
+theorem annot_byteOp {m n : UInt64} {op : Nat} {a b : Nd} {a' b' : Na} {st s1 s2 : Sd} (h1 : annot a st = some (a', s1)) (h2 : annot b s1 = some (b', s2)) (hb : b ≠ .pair [.const 255]) :
+    annot (byteOp m n op a b) st = some ((let r := Na.bin op a' (if op = 6 ∨ op = 7 then .bin 4 b' (.const m) else b'); if op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 6 then .bin 4 r (.const n) else r), s2) := by
   have k : ∀ {x : Nd} {x' : Na} {u v : Sd} (c : UInt64), annot x u = some (x', v) → annot (.bin 4 x (.const c)) u = some (.bin 4 x' (.const c), v) := fun c h => by
     rw [annot_bin (by simp), h]; simp [annot]
-  have h3 : annot (if op = 6 ∨ op = 7 then .bin 4 b (.const 7) else b) s1 = some (if op = 6 ∨ op = 7 then .bin 4 b' (.const 7) else b', s2) := by
+  have h3 : annot (if op = 6 ∨ op = 7 then .bin 4 b (.const m) else b) s1 = some (if op = 6 ∨ op = 7 then .bin 4 b' (.const m) else b', s2) := by
     split
     · exact k _ h2
     · exact h2
-  have h4 : annot (.bin op a (if op = 6 ∨ op = 7 then .bin 4 b (.const 7) else b)) st = some (.bin op a' (if op = 6 ∨ op = 7 then .bin 4 b' (.const 7) else b'), s2) := by
+  have h4 : annot (.bin op a (if op = 6 ∨ op = 7 then .bin 4 b (.const m) else b)) st = some (.bin op a' (if op = 6 ∨ op = 7 then .bin 4 b' (.const m) else b'), s2) := by
     rw [annot_bin (by split <;> first | exact hb | simp), h1]; simp only [Option.bind_some, h3]; rfl
   unfold byteOp; simp only
   split
@@ -321,19 +317,21 @@ theorem STy.nbot {C : SC} {bs tl nx a y nx'} (h : STy C bs tl nx a y nx') : y = 
   · rename_i ih e; exact ih e
   · rename_i ih e; exact ih e
 /-- the operands of an operator on bytes -/
-theorem join_b8 {a b : Ty} (h : a.join b = some (.s .b8)) (ha : a ≠ .bot) (hb : b ≠ .bot) : isU (wTy a) = true ∧ isU (wTy b) = true := by
-  cases a with
-  | inp => cases h
-  | bot => exact absurd rfl ha
-  | lit => cases b with
-    | bot => exact absurd rfl hb
-    | s y => cases y <;> cases h <;> exact ⟨rfl, rfl⟩
-    | _ => cases h
-  | s x => cases b with
-    | bot => exact absurd rfl hb
-    | s y => cases x <;> cases y <;> first | exact ⟨rfl, rfl⟩ | (cases h; done) | (simp [Ty.join] at h; done)
-    | inp => cases x <;> cases h
-    | lit => cases x <;> cases h <;> exact ⟨rfl, rfl⟩
+theorem join_b8 {a b : Ty} {w : Sh} (hw : w = .b8 ∨ w = .w32) (h : a.join b = some (.s w)) (ha : a ≠ .bot) (hb : b ≠ .bot) : isU (wTy a) = true ∧ isU (wTy b) = true := by
+  rcases hw with rfl | rfl
+  all_goals
+    cases a with
+    | inp => cases h
+    | bot => exact absurd rfl ha
+    | lit => cases b with
+      | bot => exact absurd rfl hb
+      | s y => cases y <;> cases h <;> exact ⟨rfl, rfl⟩
+      | _ => cases h
+    | s x => cases b with
+      | bot => exact absurd rfl hb
+      | s y => cases x <;> cases y <;> first | exact ⟨rfl, rfl⟩ | (cases h; done) | (simp [Ty.join] at h; done)
+      | inp => cases x <;> cases h
+      | lit => cases x <;> cases h <;> exact ⟨rfl, rfl⟩
 
 /-- every type here is one of the emitter's -/
 theorem STy.cl {C : SC} {bs tl nx a y nx'} (h : STy C bs tl nx a y nx') : ClT y := by
@@ -621,18 +619,18 @@ theorem sh_all (f : Nat) :
       rw [sd_k _ t2 t30 t43] at h1
       obtain ⟨b1, h4, h5⟩ := nb bs hE
       have k1 := h2 false (by simp); have k2 := h5 false (by simp)
-      have hu := join_b8 hj (by rintro rfl; cases k1.nbot rfl) (by rintro rfl; cases k2.nbot rfl)
+      have hu := join_b8 (by rcases hw with ⟨rfl, -⟩ | ⟨rfl, -⟩ <;> simp) hj (by rintro rfl; cases k1.nbot rfl) (by rintro rfl; cases k2.nbot rfl)
       have rng := NanoMain.opInfo_rng hop
       refine nl bs st n0 _ false (hE.mono (mB hb)) (annot_byteOp h1 h4 (no255 _ _ _ _ _ _ _ _ _ _ hb)) (fun tl' _ => ?_) (by simp)
       have c : ∀ {tl a n m} (v : UInt64), STy (scOf cx) bs false n a (.s .uw) m → STy (scOf cx) bs tl n (.bin 4 a (.const v)) (.s .uw) m := fun v h =>
         .bin (by decide) h rfl (.const v) rfl
-      have k3 : ∃ u, isU u = true ∧ STy (scOf cx) bs false nx (if op = 6 ∨ op = 7 then .bin 4 b1 (.const 7) else b1) u nx2 := by
+      have k3 : ∃ u, isU u = true ∧ STy (scOf cx) bs false nx (if op = 6 ∨ op = 7 then .bin 4 b1 (.const m) else b1) u nx2 := by
         split
-        · exact ⟨_, rfl, .bin (by decide) k2 hu.2 (.const 7) rfl⟩
+        · exact ⟨_, rfl, .bin (by decide) k2 hu.2 (.const m) rfl⟩
         · exact ⟨_, hu.2, k2⟩
       obtain ⟨u, hu3, k3⟩ := k3
-      have k4 : ∀ tl, STy (scOf cx) bs tl n0 (.bin op a0 (if op = 6 ∨ op = 7 then .bin 4 b1 (.const 7) else b1)) (.s .uw) nx2 := fun tl => .bin rng k1 hu.1 k3 hu3
-      show STy _ _ _ _ _ (.s .uw) _
+      have k4 : ∀ tl, STy (scOf cx) bs tl n0 (.bin op a0 (if op = 6 ∨ op = 7 then .bin 4 b1 (.const m) else b1)) (.s .uw) nx2 := fun tl => .bin rng k1 hu.1 k3 hu3
+      rw [show wTy (.s w) = .s .uw by rcases hw with ⟨rfl, -⟩ | ⟨rfl, -⟩ <;> rfl]
       simp only; split
       · exact c _ (k4 false)
       · exact k4 _
@@ -654,20 +652,31 @@ theorem sh_all (f : Nat) :
     obtain ⟨a1, h1, h2⟩ := na bs hE
     have k := h2 false (by simp)
     rw [sd_k _ (by omega) (by omega) (by omega)]
+    have hid : isU (wTy ta) = true → ∃ a', annot (hide a) (sd r) = some (a', sd r1) ∧ ∀ tl', (tl = true → tl' = true) → STy (scOf cx) bs tl' nx a' (.s .uw) nx1 := fun h => by
+      exact ⟨.con true a1, by simp [hide, annot, h1, bind, pure], fun _ _ => .con k h⟩
+    have cut : ∀ v, isU (wTy ta) = true → ∃ a', annot (.pair [.bin 4 a (.const v)]) (sd r) = some (a', sd r1) ∧ ∀ tl', (tl = true → tl' = true) → STy (scOf cx) bs tl' nx a' (.s .uw) nx1 := fun v h => by
+      refine ⟨.con false (.bin 4 a1 (.const v)), ?_, fun _ _ => .con (.bin (by decide) k h (.const v) rfl) rfl⟩
+      have : annot (.bin 4 a (.const v)) (sd r) = some (.bin 4 a1 (.const v), sd r1) := by rw [annot_bin (by simp), h1]; simp [annot]
+      simp only [annot, this, bind, Option.bind_some, pure]
     unfold mark at hm
     split at hm
-    · rename_i c; cases hm; rw [c.2] at k
-      exact ⟨.con true a1, by simp [hide, annot, h1, bind, pure], fun _ _ => .con k rfl⟩
+    · rename_i c; cases hm; exact hid (by rw [c.2]; rfl)
     split at hm
-    · rename_i c; cases hm; rw [c.2] at k
-      refine ⟨.con false (.bin 4 a1 (.const 255)), ?_, fun _ _ => .con (.bin (by decide) k rfl (.const 255) rfl) rfl⟩
-      have : annot (.bin 4 a (.const 255)) (sd r) = some (.bin 4 a1 (.const 255), sd r1) := by rw [annot_bin (by simp), h1]; simp [annot]
-      show annot (.pair [.bin 4 a (.const 255)]) _ = _
-      simp only [annot, this, bind, Option.bind_some, pure]
+    · rename_i c; cases hm; exact cut _ (by rcases c.2 with e | e <;> rw [e] <;> rfl)
     split at hm
-    · rename_i c; cases hm; rw [c.2] at k
-      exact ⟨.con true a1, by simp [hide, annot, h1, bind, pure], fun _ _ => .con k rfl⟩
+    · rename_i c; cases hm
+      have e : wTy ta = .s .uw := by rcases c with ⟨-, e⟩ | ⟨-, e | e⟩ <;> rw [e] <;> rfl
+      exact hid (by rw [e]; rfl)
+    split at hm
+    · rename_i c; cases hm; exact cut _ (by rw [c.2]; rfl)
+    split at hm
+    · rename_i c; cases hm; exact hid (by rw [c.2]; rfl)
     · cases hm
+  case A.pte =>
+    intro cx tl r nx as r1 nx1 hg _ ng bs hE
+    obtain ⟨as', h1, h2⟩ := ng bs hE
+    refine ⟨.prim 4 as', ?_, fun _ _ => .prim (t := 42) rfl (by decide) h2⟩
+    rw [sd_k _ (by decide) (by decide) (by decide), annot_prim ⟨by decide, by decide⟩, h1]; rfl
   case A.prim =>
     intro cx tl t r nx pid ps rs as r1 nx1 hp hg ng bs hE
     obtain ⟨as', h1, h2⟩ := ng bs hE
@@ -737,7 +746,7 @@ theorem sh_all (f : Nat) :
       have : dropInp (p :: ps) (((a, ta) :: as).map (·.1)) = a :: dropInp ps (as.map (·.1)) := by
         cases p <;> simp_all [dropInp]
       rw [this]; simp only [annotL, bind, h1, h3, Option.bind_some, pure]
-  case T.num => intro cx tl k r nx bs _; exact ⟨.const (UInt64.ofNat k), by simp [annot], fun _ _ => by rw [show wTy (numTy k) = .lit by unfold numTy; split <;> rfl]; exact .const _⟩
+  case T.num => intro cx tl k r nx bs _; exact ⟨.const (UInt64.ofNat k), by simp [annot], fun _ _ => by rw [show wTy (numTy k) = .lit by unfold numTy; split <;> (try split) <;> rfl]; exact .const _⟩
   case T.lnil =>
     intro cx tl r nx bs _
     exact ⟨.nil true, by simp [sd, sideLets, sideNils, annot], fun _ _ => .nil true⟩
@@ -797,10 +806,8 @@ theorem pTy_sd : ∀ (f : Nat), (∀ ts t r, pTyAtom f ts = some (t, r) → sd t
       unfold pTyAtom at h
       split at h
       · cases h
-      · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨-, rfl⟩ := h; exact sd_k _ (by decide) (by decide) (by decide)
-      · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨-, rfl⟩ := h; exact sd_k _ (by decide) (by decide) (by decide)
-      · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨-, rfl⟩ := h; exact sd_k _ (by decide) (by decide) (by decide)
-      · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨-, rfl⟩ := h; exact sd_k _ (by decide) (by decide) (by decide)
+      iterate 5
+        · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨-, rfl⟩ := h; exact sd_k _ (by decide) (by decide) (by decide)
       · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨-, rfl⟩ := h
         rw [sd_k _ (by decide) (by decide) (by decide), sd_k _ (by decide) (by decide) (by decide)]
       · rename_i hf; cases hf

@@ -1,21 +1,22 @@
-/- Nano/Expr/NoBig: **the mark `big` (a plain number from 256 on) stays with the number**: no variable, parameter or result has it, alone or inside a pair.
+/- Nano/Expr/NoBig: **the marks `big` and `huge` (a plain number from 256 on, from 2^32 on) stay with the number**: no variable, parameter or result has one, alone or inside a pair.
 So a variable's shape says what Lean's type is. -/
 import Nano.Parser.MainTyP
 namespace ParSpec
 
-/-- the shape of a stored value: `big` is nowhere in it -/
-def Sh.ok : Sh → Bool | .big => false | .p a b => a.ok && b.ok | _ => true
+/-- the shape of a stored value: `big`, `huge` and `any` are nowhere in it -/
+def Sh.ok : Sh → Bool | .big | .huge | .any => false | .p a b => a.ok && b.ok | _ => true
 def Ps.ok : Ps → Bool | .sh s => s.ok | _ => true
-/-- `big` only as the whole type -/
-def GT (t : Ty) : Prop := t = .s .big ∨ ∀ s, t = .s s → s.ok = true
+/-- `big` and `huge` only as the whole type -/
+def GT (t : Ty) : Prop := (t = .s .big ∨ t = .s .huge) ∨ ∀ s, t = .s s → s.ok = true
 /-- what the parser knows is without `big` -/
 def NB (cx : Cx) : Prop := cx.sres.ok = true ∧ (∀ d ∈ cx.defs, d.res.ok = true) ∧ ∀ n s p, findEnv cx.env n = some (s, p) → p.ok = true
 
-theorem Sh.ok_ne {s : Sh} (h : s.ok = true) : s ≠ .big := by rintro rfl; cases h
+theorem Sh.ok_ne {s : Sh} (h : s.ok = true) : s ≠ .big ∧ s ≠ .huge := ⟨(by rintro rfl; cases h), (by rintro rfl; cases h)⟩
 theorem GT.of {s : Sh} (h : s.ok = true) : GT (.s s) := .inr fun x e => by cases e; exact h
 theorem GT.shape {t : Ty} {s : Sh} (h : GT t) (hs : tyShape t = some s) : s.ok = true := by
   cases t with
-  | s x => rcases h with h | h
+  | s x => rcases h with (h | h) | h
+           · cases h; cases hs; rfl
            · cases h; cases hs; rfl
            · have := h x rfl; cases x <;> cases hs <;> first | rfl | exact this
   | lit => cases hs; rfl
@@ -24,7 +25,9 @@ theorem GT.let_ {t : Ty} {s : Sh} (h : GT t) (hs : tyLet t = some s) : s.ok = tr
   cases t with
   | s x => by_cases e : x = .big
            · subst e; cases hs; rfl
-           · exact h.shape (by cases x <;> first | exact hs | exact absurd rfl e)
+           by_cases e' : x = .huge
+           · subst e'; cases hs; rfl
+           · exact h.shape (by cases x <;> first | exact hs | exact absurd rfl e | exact absurd rfl e')
   | lit => cases hs; rfl
   | _ => cases hs
 theorem GT.join {a b t : Ty} (ha : GT a) (hb : GT b) (h : a.join b = some t) : GT t := by
@@ -66,8 +69,8 @@ theorem gt_all (f : Nat) :
   case B.one => intro cx tl minp ts nx a ta r1 nx1 e ty rr nxr _ _ _ na nl h; exact nl h (na h)
   case L.bin => intro cx minp a ta t r nx op p b tb r' nx2 e ty rr nxr _ _ _ _ _ _ _ nl h _; exact nl h (GT.of rfl)
   case L.nat => intro cx minp a ta t r nx op p b tb r' nx2 c e ty rr nxr _ _ _ _ _ _ _ _ _ nl h _; exact nl h (GT.of rfl)
-  case L.bin8 => intro cx minp a ta t r nx op p b tb r' nx2 w m k hw e ty rr nxr _ _ _ _ _ _ nl h _; exact nl h (GT.of rfl)
-  case A.mark => intro cx tl t r nx a ta r1 nx1 e ty _ _ hm _ _; rcases mark_s hm with rfl | rfl <;> exact GT.of rfl
+  case L.bin8 => intro cx minp a ta t r nx op p b tb r' nx2 w m k hw e ty rr nxr _ _ _ _ _ _ nl h _; exact nl h (GT.of (by rcases hw with ⟨rfl, -⟩ | ⟨rfl, -⟩ <;> rfl))
+  case A.mark => intro cx tl t r nx a ta r1 nx1 e ty _ _ hm _ _; rcases mark_s hm with rfl | rfl | rfl <;> exact GT.of rfl
   case A.prim =>
     intro cx tl t r nx pid ps rs as r1 nx1 hp _ _ _
     unfold primSig at hp; split at hp <;> cases hp <;> exact GT.of rfl
@@ -76,7 +79,7 @@ theorem gt_all (f : Nat) :
     unfold primSig at hp; split at hp <;> cases hp <;> exact GT.of rfl
   case A.self => intros; rename_i h; exact GT.of h.1
   case C => intro cx n r nx id d as r1 nx1 hd _ _ _ h; exact GT.of (h.2.1 d (List.mem_of_getElem? (NanoMain.findDef_get hd)))
-  case T.num => intro cx tl k r nx _; unfold numTy; split; exact .inr (fun s e => by cases e); exact .inl rfl
+  case T.num => intro cx tl k r nx _; unfold numTy; split; exact .inr (fun s e => by cases e); split; exact .inl (.inl rfl); exact .inl (.inr rfl)
   case T.var => intros; rename_i hn h; exact GT.of (h.2.2 _ _ _ hn)
   case T.const => intros; rename_i hd _ h; exact GT.of (h.2.1 _ (List.mem_of_getElem? (NanoMain.findDef_get hd)))
   case T.tup =>
@@ -97,7 +100,7 @@ theorem ty_ok : ∀ f, (∀ ts t r, pTyAtom f ts = some (t, r) → (trRes t).ok 
       unfold pTyAtom at h
       split at h
       · cases h
-      iterate 5 (cases h; rfl)
+      iterate 6 (cases h; rfl)
       · rename_i g r1 e; cases Nat.succ.inj e
         obtain ⟨⟨t1, r2⟩, h1, h⟩ := Option.bind_eq_some_iff.1 h
         simp only at h; split at h <;> cases h

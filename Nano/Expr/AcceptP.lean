@@ -99,6 +99,7 @@ theorem suf (f : Nat) :
   case L.bin8 => intros; rename_i h1 h2; exact h2.trans (c1 h1)
   case A.prim => intros; rename_i h1; exact c1 h1
   case A.mark => intros; rename_i h1; exact c1 h1
+  case A.pte => intros; rename_i h1; exact c1 h1
   case A.atom => intros; assumption
   case A.blt =>
     intro cx tl t r nx pid ps rs as r1 nx1 _ _ _ _ hs; exact c1 hs
@@ -132,10 +133,8 @@ theorem pTy_suf : ∀ (f : Nat), (∀ ts t r, pTyAtom f ts = some (t, r) → r <
       unfold pTyAtom at h
       split at h
       · cases h
-      · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨-, rfl⟩ := h; exact List.suffix_cons _ _
-      · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨-, rfl⟩ := h; exact List.suffix_cons _ _
-      · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨-, rfl⟩ := h; exact List.suffix_cons _ _
-      · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨-, rfl⟩ := h; exact List.suffix_cons _ _
+      iterate 5
+        · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨-, rfl⟩ := h; exact List.suffix_cons _ _
       · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨-, rfl⟩ := h; exact suf1 (List.suffix_cons _ _)
       · rename_i hf; cases hf
         obtain ⟨⟨t1, r1⟩, h1, h⟩ := Option.bind_eq_some_iff.1 h

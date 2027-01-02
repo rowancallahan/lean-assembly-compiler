@@ -600,7 +600,7 @@ theorem let_ok {P cx cxe res k Kont pr s w v b} (hv : NodeOK P cx cxe res k Kont
       exact ⟨vb, Ev.lt ha hvb, hRb⟩
   | true =>
     simp only [ite_true] at he
-    rcases vsh with _ | _ | _ | _ | _ | _ | ⟨l, r⟩ <;> simp only at he
+    rcases vsh with _ | _ | _ | _ | _ | _ | _ | _ | _ | ⟨l, r⟩ <;> simp only at he
     all_goals try cases he
     rcases heb : emit cxe ((s + l.width, .sh r) :: (s, .sh l) :: bs) exp b with _ | ⟨xb, sb⟩ <;>
       rw [heb] at he <;> simp only at he

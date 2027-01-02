@@ -137,17 +137,13 @@ theorem join_inv {a b y : Ty} (h : a.join b = some y) (ca : ClT a) (cb : ClT b) 
   · cases h; exact .inr (.inr (.inr (.inl ⟨rfl, rfl, .inl rfl⟩)))
   · cases h; exact .inr (.inr (.inl ⟨rfl, rfl, .inr rfl⟩))
   · cases h; exact .inr (.inr (.inr (.inl ⟨rfl, rfl, .inr rfl⟩)))
-  · exact absurd rfl (cb _ rfl).2
-  · exact absurd rfl (ca _ rfl).2
-  · exact absurd rfl (ca _ rfl).1
-  · exact absurd rfl (cb _ rfl).1
-  · exact absurd rfl (ca _ rfl).1
-  · exact absurd rfl (cb _ rfl).1
-  · exact absurd rfl (cb _ rfl).1
-  · exact absurd rfl (ca _ rfl).1
-  · split at h
-    · cases h; simp_all
-    · cases h
+  all_goals first
+    | (have := ca _ rfl; simp [Cl] at this; done)
+    | (have := cb _ rfl; simp [Cl] at this; done)
+    | skip
+  split at h
+  · cases h; simp_all
+  · cases h
 theorem inp_join {a b y : Ty} (h : a.join b = some y) : a ≠ .inp ∧ b ≠ .inp := by
   constructor <;> rintro rfl
   · cases h
@@ -167,15 +163,16 @@ theorem mt_nt {y : Ty} (h : isNt y) : Mt .nt y := by rcases h with rfl | rfl <;>
 theorem mt_ty {y : Ty} {s : Sh} (h : tyShape y = some s) (cy : ClT y) : Mt s y ∧ y ≠ .inp ∧ (s = .nt → y = .s .nt) := by
   cases y with
   | s x =>
-    have e : x = s := by cases x <;> first | exact Option.some.inj h | exact absurd rfl (cy _ rfl).1
+    have e : x = s := by cases x <;> first | exact Option.some.inj h | (have := cy _ rfl; simp [Cl] at this; done)
     subst e; exact ⟨.inl rfl, by simp, by rintro rfl; rfl⟩
   | lit => cases h; exact ⟨.inr (.inl ⟨rfl, .inl rfl⟩), by simp, by simp⟩
   | _ => cases h
 theorem mt_let {y : Ty} {s : Sh} (h : tyLet y = some s) (cy : ClT y) : y ≠ .inp ∧ ((isNt y ∧ s = .nt) ∨ (¬ isNt y ∧ Mt s y ∧ s ≠ .nt)) := by
   unfold tyLet at h; split at h
   · cases h; exact ⟨by simp, .inl ⟨.inl rfl, rfl⟩⟩
-  · exact absurd rfl (cy _ rfl).1
-  · rename_i h1 _; obtain ⟨m1, m2, m3⟩ := mt_ty h cy
+  · exact absurd (cy _ rfl) (by simp [Cl])
+  · exact absurd (cy _ rfl) (by simp [Cl])
+  · rename_i h1 _ _; obtain ⟨m1, m2, m3⟩ := mt_ty h cy
     by_cases hs : s = .nt
     · exact ⟨m2, .inl ⟨.inr (m3 hs), hs⟩⟩
     · refine ⟨m2, .inr ⟨?_, m1, hs⟩⟩
@@ -184,7 +181,7 @@ theorem mt_let {y : Ty} {s : Sh} (h : tyLet y = some s) (cy : ClT y) : y ≠ .in
       · simp only [tyShape] at h; cases h; exact hs rfl
 theorem isU_key {y : Ty} (h : isU y = true) (cy : ClT y) : y = .lit ∨ y = .s .uw := by
   cases y with
-  | s x => cases x <;> first | exact .inr rfl | exact absurd rfl (cy _ rfl).1 | cases h
+  | s x => cases x <;> first | exact .inr rfl | (have := cy _ rfl; simp [Cl] at this; done) | cases h
   | lit => exact .inl rfl
   | _ => cases h
 theorem isU_mt {y : Ty} (h : isU y = true) (cy : ClT y) : Mt .uw y ∧ y ≠ .bot ∧ y ≠ .inp := by
@@ -195,7 +192,8 @@ theorem cmp_ty {a b : Ty} (ha : isNum a = true) (hb : (isNum b && (a.join b).isS
   have key : ∀ y, isNum y = true → ClT y → y = .lit ∨ y = .s .uw ∨ y = .s .nt := by
     intro y h cy; unfold isNum at h; split at h
     · simp
-    · exact absurd rfl (cy _ rfl).2
+    · exact absurd (cy _ rfl) (by simp [Cl])
+    · exact absurd (cy _ rfl) (by simp [Cl])
     · rcases isU_key h cy with e | e <;> simp [e]
   rw [Bool.and_eq_true] at hb
   obtain ⟨h1, h2⟩ := hb
@@ -625,11 +623,7 @@ theorem ctx_of {ds : List DefI} {i : Nat} {di : DefI} (hi : ds[i]? = some di) (h
     exact ⟨rfl, rfl, h2.symm, di, hi, rfl, h1, h2.symm⟩
 
 theorem tyOk_mt {s : Sh} {y : Ty} (h : tyOk s y = true) (hc : Cl s) (cy : ClT y) : Mt s y ∧ y ≠ .bot ∧ y ≠ .inp := by
-  unfold Cl at hc
-  cases y with
-  | s x => have := cy x rfl; unfold Cl at this; cases x <;> simp_all [tyOk, Mt]
-  | lit => cases s <;> simp_all [tyOk, Mt]
-  | _ => cases h
+  simpa [psSh] using mt_ps (p := .sh s) (by simp) h hc cy
 
 theorem BI.src {bs nx} (j : Nat) (h : BI bs nx) : BI (srcV j bs) nx := fun b hb => h b (srcV_mem.1 hb)
 

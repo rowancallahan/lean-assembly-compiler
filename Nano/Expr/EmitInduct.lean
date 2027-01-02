@@ -237,7 +237,7 @@ theorem emit_let {ME : MotN} (c : LetCl cx ME) (cp : LetPairCl cx ME) {pr : Bool
     simp only [ite_true] at h
     have hev : ev = none := by simpa using hev.symm
     subst hev
-    rcases s1 with _ | _ | _ | _ | _ | _ | ⟨l, r⟩ <;> simp only at h
+    rcases s1 with _ | _ | _ | _ | _ | _ | _ | _ | _ | ⟨l, r⟩ <;> simp only at h
     all_goals try cases h
     rcases h2 : emit cx ((s + l.width, .sh r) :: (s, .sh l) :: bs) exp b with _ | ⟨bx, bsh⟩ <;> rw [h2] at h <;>
       simp only at h
