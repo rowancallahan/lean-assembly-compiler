@@ -1,6 +1,6 @@
 /- Nano/Lexer/SmlSound9: the code of the small forms (Nano/Lexer/Sml5.lean) against `SmlSpec`, part 9: the whole stage (`t545_sound`). -/
 import Nano.Lexer.SmlSound10
-import Nano.Lexer.SmlTok
+import Nano.Lexer.SmlQuick
 namespace SmlSpec
 open C DsSpec FunSpec CtrSpec
 variable {t : Buf}
@@ -116,12 +116,16 @@ theorem ampK_sz : ∀ (L R : List W) (k : Bool), ampK k L = some R → sz R ≤ 
     · obtain ⟨o, h1, rfl⟩ := Option.map_eq_some_iff.1 h; have := ih _ _ h1; rw [sz_cons, sz_cons]; omega
 /-- **the small forms: if `t545` gives anything, it is `sml` of the text** -/
 theorem t545_sound (T : t.length < 16777216) {L : List W} (hL : Tks L) (ht : L.flatten = t) (hne : t545 t ≠ []) : sml t = some (t545 t) ∧ (t545 t).length < 16777216 := by
+  unfold t545 at hne ⊢
+  by_cases quick : (t558 16777216 t (bsize t) 0 0 0 0 0 0 == 1) = true
+  · rw [ite_eq_left quick]; exact ⟨t558_sound T hL ht quick, T⟩
+  rw [ite_eq_right quick] at hne ⊢
   subst ht
   have z := szN (w := L.flatten) (by omega)
   have hi := tokIn_all hL T (e := bsize L.flatten) z
   have hn := len_lt T hi (by omega)
   have ln : L.length ≤ L.flatten.length := by have := hi.le; omega
-  unfold t545 at hne ⊢; dsimp only at hne ⊢
+  dsimp only at hne ⊢
   by_cases c : (t539 (t544 (t500 16777216 L.flatten (bsize L.flatten) 0 0 bnew)) == 0) = true
   · rw [ite_eq_left c] at hne; exact absurd rfl hne
   rw [ite_eq_right c] at hne ⊢

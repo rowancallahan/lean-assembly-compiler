@@ -178,7 +178,8 @@ def t519 : Nat → Buf → UInt64 → Buf → UInt64 → Buf → Buf
             let z := t501 16777216 t r 13 13 (q + 1) 0;
             if (if (if z < r then bget t z else 0) == 13 then (if t517 16777216 t z (q + 1) 0 0 &&& 1 == 0 then t515 16777216 t (j + 1) else 0) else 0) == 1 then
               let a := t0 t (j + 1);
-              t519 n t (q + 1) (t26 (t26 (t26 s k) z) (a + 1)) (bsize s) (t26 (t260 7 126108829889069582 (t6 16777216 t i (a + 1) o)) 9)
+              let y := bsize s;
+              t519 n t (q + 1) (t26 (t26 (t26 s k) z) (a + 1)) y (t26 (t260 7 126108829889069582 (t6 16777216 t i (a + 1) o)) 9)
             else bnew
           else t519 n t (j + 1) s k (t6 16777216 t i (j + 1) o)
         else
@@ -187,7 +188,8 @@ def t519 : Nat → Buf → UInt64 → Buf → UInt64 → Buf → Buf
             let z := t501 16777216 t r 13 13 (a + 1) 0;
             if (if bget t j == 14 then t517 16777216 t z (a + 1) 0 0 else 0) == 4 then
               if (if (if z < r then bget t z else 0) == 13 then t518 16777216 t r j a 0 z else 0) == 1 then
-                t519 n t (a + 1) (t26 (t26 (t26 s k) z) 0) (bsize s) (t260 3 2417160 (t6 16777216 t i a o))
+                let y := bsize s;
+                t519 n t (a + 1) (t26 (t26 (t26 s k) z) 0) y (t260 3 2417160 (t6 16777216 t i a o))
               else bnew
             else t519 n t (a + 1) s k (t6 16777216 t i (a + 1) o)
           else t519 n t j s k (t26 o 2)
@@ -195,7 +197,8 @@ def t519 : Nat → Buf → UInt64 → Buf → UInt64 → Buf → Buf
     else if k == 0 then o
     else
       let p := bget s (k + 2);
-      t519 n t (i + 1) s (bget s k) (if p == 0 then t26 o 13 else t516 16777216 t p (t26 o 13))
+      let b := bget s k;
+      t519 n t (i + 1) s b (if p == 0 then t26 o 13 else t516 16777216 t p (t26 o 13))
 
 /-! (specification: `SmlSpec.mm`): `min k (E)` is `(let %h := E; min k %h)`, the same for `max` and for the first operand (`%g`).
 An operand can have such a `min` in it, too: a stack as in `t519`, its entries have five words: the place of the entry below,
@@ -232,16 +235,19 @@ def t524 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 → Buf → Buf
       let e := if u == 0 then 0 else t520 t r u;
       if (if e == 0 then 0 else if bget t j == 6 then k1 else if bget t u == 6 then 1 else 0) == 1 then
         let f := if bget t j == 6 then k1 else 0;
-        t524 n t (if f == 1 then j + 1 else u + 1) 9 (t26 (t26 (t26 (t26 (t26 s k) (if f == 1 then u - 1 else e - 1)) i) u) e) (bsize s) (t523 (if f == 1 then 103 else 104) (t26 o 6))
+        let y := bsize s;
+        t524 n t (if f == 1 then j + 1 else u + 1) 9 (t26 (t26 (t26 (t26 (t26 s k) (if f == 1 then u - 1 else e - 1)) i) u) e) y (t523 (if f == 1 then 103 else 104) (t26 o 6))
       else t524 n t j (bget t i) s k (t6 16777216 t i j o)
     else if k == 0 then o
     else
       let a := bget s (k + 2);
       let u := bget s (k + 3);
       let e := bget s (k + 4);
+      let b := bget s k;
+      let y := bsize s;
       if (if i < u then bget t u else 0) == 6 then
-        t524 n t (u + 1) 9 (t26 (t26 (t26 (t26 (t26 s (bget s k)) (e - 1)) a) u) e) (bsize s) (t523 104 (t26 o 13))
-      else t524 n t e 7 s (bget s k) (t522 t a u (t26 o 13))
+        t524 n t (u + 1) 9 (t26 (t26 (t26 (t26 (t26 s b) (e - 1)) a) u) e) y (t523 104 (t26 o 13))
+      else t524 n t e 7 s b (t522 t a u (t26 o 13))
 
 /-! (specification: `SmlSpec.ty`, `tys`, `strs`, `tups`, `nomT`): tuple types with an enum, a structure, `Bool` or `Option` in them.
 Everything stands in one buffer `w`, which only grows, so after a type that is none the old table is still there.  In it are
@@ -344,8 +350,11 @@ def t534 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 → Buf → Buf
       let j := t0 t i;
       let u := t531 16777216 t e j;
       let g := if h == 0 then 1 else bget w (h + 1) + 1;
-      let (d, w, q) := t530 16777216 t u j w h bnew;
-      if (if bsize w == 0 then 0 else if bsize w < 16777216 then (if bsize d < 16777216 then (if bsize o < 16777216 then 1 else 0) else 0) else 0) == 1 then t534 n t e u w q (t6 16777216 d 0 (bsize d) (t6 16777216 t i j (t533 16777216 w q g o)))
+      let (d, r) := t530 16777216 t u j w h bnew;
+      let (w, q) := r;
+      if (if bsize w == 0 then 0 else if bsize w < 16777216 then (if bsize d < 16777216 then (if bsize o < 16777216 then 1 else 0) else 0) else 0) == 1 then
+        let o1 := t6 16777216 d 0 (bsize d) (t6 16777216 t i j (t533 16777216 w q g o));
+        t534 n t e u w q o1
       else bnew
     else o
 -- one of the words [i, e) is `Bool` or a name that is no number of a pair
@@ -367,7 +376,8 @@ def t536 : Nat → Buf → UInt64 → UInt64
 -- the text with the structures for its tuple types, if it needs them (then 1): `if nomT t then tups .. else t`.  Empty: too long
 def t537 (t : Buf) : Buf × UInt64 :=
   let e := bsize t;
-  let (d, w, h) := t530 16777216 t e 0 (bpush bnew 0) 0 bnew;
+  let (d, r) := t530 16777216 t e 0 (bpush bnew 0) 0 bnew;
+  let (w, h) := r;
   if (if bsize w < 16777216 then bsize w else 0) == 0 then (bnew, 0)
   else if t536 16777216 w h == 1 then (t534 16777216 t e 0 (bpush bnew 0) 0 bnew, 1)
   else (t6 16777216 t 0 e bnew, 0)
@@ -416,17 +426,17 @@ def t552 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 → Buf → Buf
       let a := bget s k;
       let p := bget s (k + 2);
       let c := t546 q;
+      let y := bsize s;
       let b := if j < e then bget t j else 0;
       if q == 6 then
-        (if t547 16777216 t e j 0 == 1 then t552 n t e j (t551 s k 0 1) (bsize s) (t550 o) else t552 n t e j (t551 s k 0 0) (bsize s) (t26 o 6))
-      else if c == 1 then t552 n t e j (t551 s k 0 0) (bsize s) (t26 o q)
+        (if t547 16777216 t e j 0 == 1 then t552 n t e j (t551 s k 0 1) y (t550 o) else t552 n t e j (t551 s k 0 0) y (t26 o 6))
+      else if c == 1 then t552 n t e j (t551 s k 0 0) y (t26 o q)
       else if c == 2 then
         (if g == 0 then (if p == 0 then t552 n t e j s a (t26 o q) else if q == 7 then t552 n t e j s a (t549 16777216 p o) else bnew) else bnew)
       else if q == 15 then
-        let o1 := t26 (t260 7 4292567080639503 o) 9;
         if (if g == 0 then p else 0) == 0 then t552 n t e j s k (t26 o 15)
-        else if t547 16777216 t e j 0 == 1 then t552 n t e j (t551 s a 0 (p + 1)) (bsize s) (t550 o1)
-        else t552 n t e j s k o1
+        else if t547 16777216 t e j 0 == 1 then t552 n t e j (t551 s a 0 (p + 1)) y (t550 (t26 (t260 7 4292567080639503 o) 9))
+        else t552 n t e j s k (t26 (t260 7 4292567080639503 o) 9)
       else if q == 13 then (if g == 1 then t552 n t e j s a (t548 16777216 t p (t26 o 13)) else t552 n t e j s k (t26 o 13))
       else if q == 2 then
         if g == 1 then bnew
@@ -434,8 +444,8 @@ def t552 : Nat → Buf → UInt64 → UInt64 → Buf → UInt64 → Buf → Buf
           let z := t513 16777216 t e (j + 1) 1;
           if (if (if z == 0 then 0 else if z < e then bget t z else 0) == 9 then t515 16777216 t (j + 1) else 0) == 1 then
             if (if t513 16777216 t e (j + 1) 0 == 0 then (if (if z + 1 < e then bget t (z + 1) else 0) == 6 then t547 16777216 t e (z + 2) 0 else 0) else 0) == 1 then
-              t552 n t e (z + 2) (t551 s k 0 0) (bsize s) (t6 16777216 t i (z + 2) o)
-            else t552 n t e (z + 1) (t551 s k 1 (j + 1)) (bsize s) (t26 (t260 7 4081460848106498 o) 9)
+              t552 n t e (z + 2) (t551 s k 0 0) y (t6 16777216 t i (z + 2) o)
+            else t552 n t e (z + 1) (t551 s k 1 (j + 1)) y (t26 (t260 7 4081460848106498 o) 9)
           else bnew
         else t552 n t e j s k (t26 o 2)
       else if q == 18 then
@@ -472,8 +482,46 @@ def t544 (t : Buf) : Buf :=
     let (d, z) := t537 t;
     let o := t543 d;
     if z == 1 then t553 o else o
+
+/-! most texts have none of these forms: one look at every token (`SmlSpec.tst`, with the state `SmlSpec.St`; `e` and `d` are one word q, 0 for no `e`, else d + 1) -/
+-- the next `l`, `g` and q at the token k
+def t554 (k l : UInt64) : UInt64 :=
+  if k == 2 then 1 else if l == 0 then 0
+  else if l == 1 then (if k == 6 then 2 else if k == 14 then 6 else 0)
+  else if l == 2 then (if k == 14 then 3 else 0)
+  else if l == 3 then (if k == 15 then 4 else 0)
+  else if l == 4 then (if k == 14 then 5 else 0) else 0
+def t555 (k g : UInt64) : UInt64 := if k == 1 then 1 else if g == 1 then 2 else if g == 2 then (if k == 6 then 3 else 0) else g
+def t556 (t : Buf) (i j k l q : UInt64) : UInt64 :=
+  if k == 1 then 0 else if k == 2 then 0
+  else if (if l == 6 then k else 0) == 9 then 1
+  else if q == 0 then 0
+  else if (if q == 1 then (if k == 13 then k1 else if k == 7 then k1 else if k == 32 then k1 else if k == 72 then k1 else if k == 73 then k1 else if k == 64 then k1 else if k == 65 then k1
+    else if k == 14 then t2 t i j else 0) else 0) == 1 then 0
+  else t502 k (q - 1) + 1
+-- the next `p`
+def t559 (k p : UInt64) : UInt64 :=
+  if k == 1 then 0 else if p < 2 then (if (if p == 1 then k else 0) == 14 then 2 else if k == 6 then 1 else 0) else if k == 7 then 3 else 2
+-- a comparison
+def t557 (k : UInt64) : UInt64 :=
+  if k == 20 then k1 else if k == 60 then k1 else if k == 61 then k1 else if k == 62 then k1 else if k == 77 then k1 else if k == 78 then k1 else if k == 79 then k1 else if k == 83 then 1 else 0
+-- 1: no small form from i to e
+def t558 : Nat → Buf → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64
+  | 0, t, e, i, b, g, p, l, q => 0
+  | n + 1, t, e, i, b, g, p, l, q =>
+    if i < e then
+      let k := bget t i;
+      let j := t0 t i;
+      let m := if k == 14 then (if b == 1 then 0 else t100 t i j) else 0;
+      if (if k == 14 then (if b == 1 then k1 else if m == 186488 then k1 else if m == 186990 then 1 else 0) else if k == 113 then b else if k == 67 then 1 else 0) == 1 then 0
+      else if (if k == 18 then (if g == 3 then k1 else 0) else if k == 17 then (if p == 3 then k1 else 0) else if k == 15 then (if l == 5 then 1 else 0) else 0) == 1 then 0
+      else if (if q == 0 then 0 else if k == 1 then k1 else if q == 1 then t557 k else if k == 2 then 1 else 0) == 1 then 0
+      else t558 n t e j (if k == 8 then k1 else if k == 17 then k1 else if k == 16 then 1 else if k == 6 then b else 0) (t555 k g) (t559 k p) (t554 k l) (t556 t i j k l q)
+    else 1
 -- **the small forms** (`SmlSpec.sml`)
 def t545 (t : Buf) : Buf :=
-  let o := t544 (t500 16777216 t (bsize t) 0 0 bnew);
-  if t539 o == 0 then bnew else o
+  if t558 16777216 t (bsize t) 0 0 0 0 0 0 == 1 then t
+  else
+    let o := t544 (t500 16777216 t (bsize t) 0 0 bnew);
+    if t539 o == 0 then bnew else o
 end C

@@ -1,26 +1,26 @@
 /- Nano/Lexer/SmlId: a text without any small form stays as it is (`sml_id`); one look at every token is enough (`tst`, with the state `St`).  Used for the compiler's own text (Scan.lean). -/
-import Nano.Lexer.SmlSound9
+import Nano.Lexer.SmlTok
 namespace SmlSpec
 open DsSpec FunSpec
 
-/-- `b`: a type may start here.  `g`: 1 behind `def`, 2 behind its name, 3 in a def with parameters in front of the `:`.  `p`: behind `)`.  `l`: behind `let` 1, `let (` 2, `let (a` 3, `let (a,` 4, `let (a, b` 5, `let a` 6.
+/-- `b`: a type may start here.  `g`: 1 behind `def`, 2 behind its name, 3 in a def with parameters in front of the `:`.  `p`: 1 behind `(`, 2 in a def with `(a`, 3 then behind `)`.  `l`: behind `let` 1, `let (` 2, `let (a` 3, `let (a,` 4, `let (a, b` 5, `let a` 6.
 `e`: in the value of `let a := ..`, at the depth `d`, no comparison seen -/
 structure St where
   b : Bool
   g : Nat
-  p : Bool
+  p : Nat
   l : Nat
   e : Bool
   d : Nat
-def s0 : St := ⟨false, 0, false, 0, false, 0⟩
+def s0 : St := ⟨false, 0, 0, 0, false, 0⟩
 def ENDE : List W := [[13], [7], [32], MATCH, [72], [73], [64], [65]]
 def tst (s : St) (a : W) : Bool :=
-  a != [67] && !(OpSpec.fn a).isSome && !(s.b && (isNm a || a == [113])) && !(s.g == 3 && a == [18]) && !(s.p && a == [17]) && !(s.l == 5 && a == [15]) &&
+  a != [67] && !(OpSpec.fn a).isSome && !(s.b && (isNm a || a == [113])) && !(s.g == 3 && a == [18]) && !(s.p == 3 && a == [17]) && !(s.l == 5 && a == [15]) &&
     !(s.e && ((s.d == 0 && LT.contains a) || (s.d != 0 && a == [2]) || a == [1]))
 def nxt (s : St) (a : W) : St where
   b := a == [8] || a == [17] || a == [16] || (a == [6] && s.b)
   g := if a = [1] then 1 else if s.g = 1 then 2 else if s.g = 2 then (if a = [6] then 3 else 0) else s.g
-  p := a == [7]
+  p := if a = [1] then 0 else if s.p ≤ 1 then (if s.p = 1 ∧ isNm a = true then 2 else if a = [6] then 1 else 0) else if a = [7] then 3 else 2
   l := if a = [2] then 1 else if s.l = 1 then (if a = [6] then 2 else if isNm a then 6 else 0) else if s.l = 2 then (if isNm a then 3 else 0) else if s.l = 3 then (if a = [15] then 4 else 0)
     else if s.l = 4 then (if isNm a then 5 else 0) else 0
   e := if a = [1] ∨ a = [2] then false else if s.l = 6 ∧ a = [9] then true else s.e && !(s.d == 0 && ENDE.contains a)
@@ -100,7 +100,7 @@ theorem chk_mono : ∀ (L : List W) (s s' : St), Le s' s → chk s L = true → 
         · rw [h5, h6]; exact t.2
     refine ⟨t, chk_mono L _ _ ?_ hc.2⟩
     refine (fun h => ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2, inv_nxt h7 a⟩ : _ ∧ _ ∧ _ ∧ _ ∧ _ → _) ?_
-    unfold nxt; dsimp only; rw [h2]
+    unfold nxt; dsimp only; rw [h2, h3]
     refine ⟨?_, rfl, rfl, ?_, ?_⟩
     · rcases h1 with h1 | h1 <;> rw [h1]
       · by_cases c : a = [8] ∨ a = [17] ∨ a = [16]
@@ -125,7 +125,7 @@ theorem chk_mono : ∀ (L : List W) (s s' : St), Le s' s → chk s L = true → 
       · left; rw [h5, h7 (by rw [c7.1]; decide)]; rfl
       · right; rw [ite_eq_right c7, ite_eq_right c7, h5, h6]; exact ⟨rfl, rfl⟩
 /-- the state with nothing open -/
-def Ne (g : Nat) (p : Bool) : St := ⟨false, g, p, 0, false, 0⟩
+def Ne (g : Nat) (p : Nat) : St := ⟨false, g, p, 0, false, 0⟩
 theorem chk_ne {s : St} (i : Inv s) {L : List W} (h : chk s L = true) : chk (Ne s.g s.p) L = true := chk_mono L s _ ⟨.inl rfl, rfl, rfl, .inl rfl, .inl rfl, i⟩ h
 
 /-- a tuple pattern of three names is seen -/
@@ -252,14 +252,52 @@ theorem body_id : ∀ (f : Nat) (L : List W) (s : St), Inv s → chk s L = true 
     · rw [body_id f L _ i1 h.2 (by omega)]; rfl
 
 /-! ### defs -/
-theorem adj : ∀ (X Y : List W) (s : St), chk s (X ++ [7] :: [17] :: Y) = true → False
-  | [], Y, s, h => by
+theorem adj3 : ∀ (A Y : List W) (s : St), 2 ≤ s.p → s.p ≤ 3 → (∀ a ∈ A, a ≠ [1]) → chk s (A ++ [7] :: [17] :: Y) = true → False
+  | [], Y, s, h1, h2, _, h => by
     simp only [List.nil_append, chk, Bool.and_eq_true] at h
-    have := h.2.1; unfold tst at this; simp [nxt] at this
-  | a :: X, Y, s, h => by
+    have := h.2.1; unfold tst at this
+    have e : (nxt s [7]).p = 3 := by unfold nxt; dsimp only; rw [ite_eq_right (by decide), ite_eq_right (by omega), ite_eq_left rfl]
+    rw [e] at this; simp at this
+  | a :: A, Y, s, h1, h2, ha, h => by
     simp only [List.cons_append, chk, Bool.and_eq_true] at h
-    exact adj X Y _ h.2
-theorem arrows_id : ∀ (f : Nat) (L : List W), (∀ X Y, L ≠ X ++ [7] :: [17] :: Y) → arrows f L = L
+    have e : (nxt s a).p = 2 ∨ (nxt s a).p = 3 := by
+      unfold nxt; dsimp only; rw [ite_eq_right (ha a (by simp)), ite_eq_right (by omega)]; split <;> simp
+    exact adj3 A Y _ (by omega) (by omega) (fun b hb => ha b (List.mem_cons_of_mem _ hb)) h.2
+/-- `( n .. ) →` is seen -/
+def Nog (L : List W) : Prop := ∀ X n A Y, isNm n = true → L ≠ X ++ [6] :: n :: (A ++ [7] :: [17] :: Y)
+theorem adj : ∀ (X : List W) (n : W) (A Y : List W) (s : St), s.p ≤ 3 → isNm n = true → (∀ a ∈ A, a ≠ [1]) → chk s (X ++ [6] :: n :: (A ++ [7] :: [17] :: Y)) = true → False
+  | [], n, A, Y, s, h3, hn, ha, h => by
+    simp only [List.nil_append, chk, Bool.and_eq_true] at h
+    have n1 : n ≠ [1] := by rintro rfl; cases hn
+    have n7 : n ≠ [7] := by rintro rfl; cases hn
+    have e1 : (nxt s [6]).p = 1 ∨ (nxt s [6]).p = 2 := by
+      unfold nxt; dsimp only; rw [ite_eq_right (by decide)]; split
+      · left; rw [ite_eq_right (by simp [isNm]), ite_eq_left rfl]
+      · right; rw [ite_eq_right (by decide)]
+    have e2 : (nxt (nxt s [6]) n).p = 2 := by
+      generalize nxt s [6] = s1 at e1
+      unfold nxt; dsimp only; rw [ite_eq_right n1]
+      rcases e1 with e1 | e1
+      · rw [ite_eq_left (by omega), ite_eq_left ⟨e1, hn⟩]
+      · rw [ite_eq_right (by omega), ite_eq_right n7]
+    exact adj3 A Y _ (by omega) (by omega) ha h.2.2
+  | a :: X, n, A, Y, s, h3, hn, ha, h => by
+    simp only [List.cons_append, chk, Bool.and_eq_true] at h
+    refine adj X n A Y _ ?_ hn ha h.2
+    unfold nxt; dsimp only; (repeat' split) <;> omega
+theorem grp_ne {L ns A R : List W} (h : grp L = some (ns, A, R)) : ns ≠ [] := by
+  unfold grp at h
+  split at h
+  · dsimp only at h
+    split at h
+    · split at h
+      · split at h
+        · cases h
+        · rename_i c; simp only [Option.some.injEq, Prod.mk.injEq] at h; intro e; exact c (.inl (h.1.trans e))
+      · cases h
+    · cases h
+  · cases h
+theorem arrows_id : ∀ (f : Nat) (L : List W), Nog L → arrows f L = L
   | 0, _, _ => rfl
   | f + 1, L, h => by
     have rest : (let (T, r) := upTo [[17]] L 0; match r with | [17] :: r' => T ++ [17] :: arrows f r' | _ => T ++ r) = L := by
@@ -268,12 +306,13 @@ theorem arrows_id : ∀ (f : Nat) (L : List W), (∀ X Y, L ≠ X ++ [7] :: [17]
       obtain ⟨T, r⟩ := x; dsimp only at u ⊢
       split
       · rename_i r'
-        rw [arrows_id f r' (fun X Y e => h (T ++ [17] :: X) Y (by rw [u, e]; simp))]; exact u.symm
+        rw [arrows_id f r' (fun X n A Y hn e => h (T ++ [17] :: X) n A Y hn (by rw [u, e]; simp))]; exact u.symm
       · exact u.symm
     rw [arrows]
     split
     · rename_i ns T r e
-      exact (h ([6] :: ns ++ [8] :: T) r (by rw [(grp_full e).1])).elim
+      obtain ⟨n, ns', rfl⟩ := List.exists_cons_of_ne_nil (grp_ne e)
+      exact (h [] n (ns' ++ [8] :: T) r ((grp_full e).2 n (by simp)) (by rw [(grp_full e).1]; simp)).elim
     · exact rest
 /-- in a def with parameters in front of the `:` no `|` follows -/
 theorem no_bar : ∀ (L : List W) (s : St), s.g = 3 → chk s L = true → (∀ a ∈ L, notDecl a = true) → [18] ∉ L
@@ -284,7 +323,7 @@ theorem no_bar : ∀ (L : List W) (s : St), s.g = 3 → chk s L = true → (∀ 
     have h2 : a ≠ [1] := by rintro rfl; have := hd [1] (by simp); revert this; decide
     have := no_bar L _ (by unfold nxt; simp [h2, hg]) h.2 (fun b hb => hd b (List.mem_cons_of_mem _ hb))
     simp only [List.mem_cons, not_or]; exact ⟨fun e => h1 e.symm, this⟩
-theorem defn_id {D : List W} {s : St} (hg : s.g = 1) (h : chk s D = true) (hd : ∀ a ∈ D, notDecl a = true) : defn D = D := by
+theorem defn_id {D : List W} {s : St} (hg : s.g = 1) (hp : s.p ≤ 3) (h : chk s D = true) (hd : ∀ a ∈ D, notDecl a = true) : defn D = D := by
   cases D with
   | nil => rfl
   | cons nm r =>
@@ -305,7 +344,8 @@ theorem defn_id {D : List W} {s : St} (hg : s.g = 1) (h : chk s D = true) (hd : 
       have u := upTo_app [[18], [9]] r2 0
       generalize upTo [[18], [9]] r2 0 = y at u
       obtain ⟨T, b⟩ := y; dsimp only at u ⊢
-      have a : arrows T.length T = T := arrows_id _ _ fun A B e => adj (nm :: X ++ [8] :: A) (B ++ b) s (by rw [hX, u, e] at h; simpa using h)
+      have a : arrows T.length T = T := arrows_id _ _ fun P n A B hn e => adj (nm :: X ++ [8] :: P) n A (B ++ b) s hp hn
+        (fun a ha x => by have := hd a (by rw [hX, u, e]; simp [ha]); rw [x] at this; revert this; decide) (by rw [hX, u, e] at h; simpa using h)
       rw [a]
       have bar : ¬ (b.head? = some [18] ∧ hasNat true T.flatten = true ∧ gs ≠ []) := by
         rintro ⟨h1, -, h2⟩
@@ -349,7 +389,7 @@ theorem go_id : ∀ (f : Nat) (L : List W) (s : St), Inv s → chk s L = true �
     obtain ⟨s', i', c2⟩ := chk_inv D R _ (inv_nxt i a) h2
     have e : (if a = [1] then defn D else D) = D := by
       split
-      · rename_i e; subst e; exact defn_id (by simp [nxt]) c1 hd
+      · rename_i e; subst e; exact defn_id (by simp [nxt]) (by simp [nxt]) c1 hd
       · rfl
     rw [e, mm_id _ _ D (fun x hx => by simpa using chk_mem (Q := fun a => (OpSpec.fn a).isSome = false) (fun s a h => by unfold tst at h; simp only [Bool.and_eq_true, Bool.not_eq_true'] at h; exact h.1.1.1.1.1.2) D _ c1 x hx) (by omega),
       Option.bind_some, body_id _ D _ (inv_nxt i a) c1 (by omega), Option.bind_some, go_id f R s' i' c2 (by omega), Option.map_some, List.cons_append, ud]
