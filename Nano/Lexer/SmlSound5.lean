@@ -1,5 +1,5 @@
 /- Nano/Lexer/SmlSound5: the code of the small forms (Nano/Lexer/Sml3.lean) against `SmlSpec`, part 5: `min` and `max` with values in parentheses (`mm`), the walk with a stack (`t524_sound`). -/
-import Nano.Lexer.Sml3
+import Nano.Lexer.Sml
 import Nano.Lexer.SmlSound4
 import Nano.Lexer.OpSound
 namespace SmlSpec

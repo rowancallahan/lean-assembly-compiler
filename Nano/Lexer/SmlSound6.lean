@@ -1,5 +1,5 @@
 /- Nano/Lexer/SmlSound6: the code of the small forms (Nano/Lexer/Sml4.lean) against `SmlSpec`, part 6: what the buffer `w` holds: words, the table of the pairs, and the names of the structures. -/
-import Nano.Lexer.Sml4
+import Nano.Lexer.Sml
 import Nano.Lexer.SmlSound5
 namespace SmlSpec
 open C DsSpec FunSpec CtrSpec

@@ -432,7 +432,8 @@ theorem t536_sound (L : w.length < 16777216) : ∀ (T : Tab) (n : Nat) (h : UInt
 /-- what the stage does with the tokens of a text -/
 def tupled (L : List W) : List W := if nomT L then tups (L.length + 1) [] L else L
 /-- **the tuple types: if `t537` gives anything, it is the text of `tupled`** -/
-theorem t537_sound {L : List W} (hL : Tks L) (T : L.flatten.length < 16777216) (hne : t537 L.flatten ≠ []) : t537 L.flatten = (tupled L).flatten ∧ Tks (tupled L) ∧ (t537 L.flatten).length < 2 ^ 60 := by
+theorem t537_sound {L : List W} (hL : Tks L) (T : L.flatten.length < 16777216) (hne : (t537 L.flatten).1 ≠ []) :
+    (t537 L.flatten).1 = (tupled L).flatten ∧ Tks (tupled L) ∧ (t537 L.flatten).1.length < 2 ^ 60 ∧ ((t537 L.flatten).2 == 1) = nomT L := by
   have z := szN (w := L.flatten) (by omega)
   have hi := tokIn_all hL T (e := bsize L.flatten) z
   have he : (bsize L.flatten).toNat ≤ L.flatten.length := by omega
@@ -460,8 +461,8 @@ theorem t537_sound {L : List W} (hL : Tks L) (T : L.flatten.length < 16777216) (
   by_cases x : nomT L = true
   · rw [ite_eq_left (bad.2 (nom.1 x))] at hne ⊢; rw [ite_eq_left x]
     obtain ⟨z1, z2⟩ := t534_ok T he 16777216 (L.length + 1) L 0 0 [0] bnew [] hi hL (by decide) (by decide) r0 (by omega) (by decide) hne
-    exact ⟨by rw [z1]; rfl, z2⟩
+    exact ⟨by rw [z1]; rfl, z2.1, z2.2, by rw [x]; rfl⟩
   · rw [ite_eq_right (mt (fun y => nom.2 (bad.1 y)) x)]; rw [ite_eq_right x]
     have q := cp_all T bnew
-    exact ⟨q, hL, by rw [q]; show L.flatten.length < 2 ^ 60; omega⟩
+    exact ⟨q, hL, by dsimp only; rw [q]; show L.flatten.length < 2 ^ 60; omega, by rw [Bool.not_eq_true] at x; rw [x]; rfl⟩
 end SmlSpec

@@ -1,5 +1,5 @@
 /- mm_code.lean: the code `C.t524` against the rule `SmlSpec.mm` on 60,000 random texts, verdict and words (half a minute): lean --run.  UNPROVEN test glue. -/
-import Nano.Lexer.Sml3
+import Nano.Lexer.Sml
 import Nano.Lexer.SmlSpec
 open SmlSpec
 def MIN : W := OpSpec.ident [109,105,110]

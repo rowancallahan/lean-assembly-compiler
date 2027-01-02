@@ -94,7 +94,7 @@ def s4 (x : List UInt8) (p : UInt64) : UInt64 := if p < len x then
     else if c == 46 then 55
     else if c == 94 then if d == 94 then if f == 94 then 22 else 0 else 0
     else if c == 126 then if d == 126 then if f == 126 then 54 else 0 else 0
-    else if c == 64 then if d == 91 then 96 else 0
+    else if c == 64 then if d == 91 then 96 else if d == 38 then 67 else 0
     else if c < 48 then if c == 39 then 200 else if c == 34 then 88 else 0
     else if c < 58 then if s2 (len' x) x p (s1 (len' x) x p) == 1 then 5 else 0
     else if s0 c == 1 then s3 x p (s1 (len' x) x p)
@@ -134,6 +134,7 @@ def s5 (x : List UInt8) (p k : UInt64) : UInt64 :=
   else if k == 84 then p + 2
   else if k == 86 then p + 2
   else if k == 87 then p + 2
+  else if k == 67 then p + 2
   else if k == 85 then p + 3
   else if k == 83 then p + 1
   else if k == 24 then p + 1

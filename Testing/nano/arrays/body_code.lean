@@ -1,5 +1,5 @@
 /- body_code.lean: the code `C.t519` against the rule `SmlSpec.body` on 60,000 random texts, verdict and words (half a minute): lean --run.  UNPROVEN test glue. -/
-import Nano.Lexer.Sml2
+import Nano.Lexer.Sml
 import Nano.Lexer.SmlSpec
 open SmlSpec
 def nm (k : Nat) : W := if k = 9 then [14,1,95,0] else if k = 8 then DsSpec.MATCH else [14,1,(97+k).toUInt64,0]

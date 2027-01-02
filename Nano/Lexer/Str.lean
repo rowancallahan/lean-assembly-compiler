@@ -1,6 +1,6 @@
 /- Nano/Lexer/Str: constant texts, the first rewriting step (specification: `StrSpec.strs`; proof: StrSound.lean).  Testing/notes/TEXTS.md.
 The constant words (`t260`: 7 in a number, 9 bits each) are StrSpec's PRE, MID, .. -/
-import Nano.Lexer.Dsg
+import Nano.Lexer.Dsm
 set_option linter.unusedVariables false
 namespace C
 

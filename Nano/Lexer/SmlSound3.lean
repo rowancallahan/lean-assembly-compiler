@@ -1,5 +1,5 @@
 /- Nano/Lexer/SmlSound3: the code of the small forms (Nano/Lexer/Sml2.lean) against `SmlSpec`, part 3: what `body` asks about a part of the text: patterns, names, words outside parentheses. -/
-import Nano.Lexer.Sml2
+import Nano.Lexer.Sml
 import Nano.Lexer.SmlSound2
 namespace SmlSpec
 open C DsSpec FunSpec CtrSpec

@@ -33,7 +33,7 @@ theorem ok_cons (w W : List UInt64) (k n m : Nat) (h : One w) (hw : w = 1 :: w.t
   exact good_def h h1 hG
 
 /-- the state in front of a text -/
-def s0 : Q := ⟨false, 0, [], [0], 0, 0, 0, false, []⟩
+def s0 : Q := ⟨false, 0, [], [0], 0, 0, 0, false, [], SmlSpec.s0⟩
 theorem of_ok {W : List UInt64} {n : Nat} (h : Ok W n) : Sc s0 (W.length + 1) W := h.1 s0 _ rfl (Nat.lt_succ_self _)
 theorem len_ok {W : List UInt64} {n : Nat} (h : Ok W n) (hn : Nat.blt n (2 ^ 24) = true) : W.length < 2 ^ 24 := h.2.2 ▸ Nat.le_of_ble_eq_true hn
 theorem bal_ok {W : List UInt64} (h : Sc s0 (W.length + 1) W) (hl : W.length < 2 ^ 24) : LexSpec.bal W = true := h.ba 0 16777216 hl
@@ -91,6 +91,8 @@ theorem noByt : BytSpec.has (SrcGen.W0.length + 1) SrcGen.W0 = false := all.bt
 theorem start : StrSpec.start SrcGen.W0 = true := by decide +kernel
 /-- C's own text has no constant text -/
 theorem noTxt : StrSpec.has (SrcGen.W0.length + 1) SrcGen.W0 = false := all.tx
+/-- C's own text has no small form (`SmlSpec`) -/
+theorem noSml : SmlSpec.noSml (SrcGen.W0.length + 1) SmlSpec.s0 SrcGen.W0 = true := all.sm
 /-- C's own text has only plain conditions (`<`, `==`) and no condition token -/
 theorem noRw : DsSpec.noRw (SrcGen.W0.length + 1) SrcGen.W0 = true := all.rw
 /-- C's own text has no comparison as a value: comparisons occur only in the conditions of `if` -/

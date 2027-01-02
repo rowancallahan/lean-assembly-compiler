@@ -55,7 +55,7 @@ theorem tokT_byte {ts : List UInt64} {toks : List Tok} (h : TokT ts toks) : ∀ 
     · exact ih w hw
 
 theorem op_tags : ∀ e ∈ LexSpec.opTable, e.2 ≠ 5 ∧ e.2 ≠ 14 ∧
-    (dsTag e.2.toNat = true ∨ (e.2 = 52 ∨ e.2 = 53) ∨ (e.2 = 54 ∨ e.2 = 55 ∨ e.2 = 86 ∨ e.2 = 87) ∨ (60 ≤ e.2 ∧ e.2 ≤ 66) ∨ (71 ≤ e.2 ∧ e.2 ≤ 73) ∨
+    (dsTag e.2.toNat = true ∨ (e.2 = 52 ∨ e.2 = 53) ∨ (e.2 = 54 ∨ e.2 = 55 ∨ e.2 = 86 ∨ e.2 = 87 ∨ e.2 = 67) ∨ (60 ≤ e.2 ∧ e.2 ≤ 66) ∨ (71 ≤ e.2 ∧ e.2 ≤ 73) ∨
       (77 ≤ e.2 ∧ e.2 ≤ 85)) := by
   decide
 theorem kw_tags : ∀ e ∈ LexSpec.kwTable, e.2 ≠ 5 ∧ e.2 ≠ 14 ∧ (dsTag e.2.toNat = true ∨ (71 ≤ e.2 ∧ e.2 ≤ 73) ∨ (e.2 = 89 ∨ e.2 = 122)) := by decide
@@ -90,7 +90,7 @@ inductive TokLB (p : Bool) : List UInt64 → Prop
   | id {r : List UInt64} (nm : List UInt64) : nm ≠ [] → NmB nm → TokLB p r → TokLB p (14 :: nm.flatMap (fun c => [1, c]) ++ 0 :: r)
   | sc {r : List UInt64} (o : Bool) (n : List UInt8) : TokLB p r → TokLB p (LexSpec.scopeTok o n ++ r)
   | pp {r : List UInt64} (t : UInt64) : (t = 52 ∨ t = 53) → TokLB p r → TokLB p (t :: r)
-  | op {r : List UInt64} (t : UInt64) : (t = 54 ∨ t = 55 ∨ t = 86 ∨ t = 87) → TokLB p r → TokLB p (t :: r)
+  | op {r : List UInt64} (t : UInt64) : (t = 54 ∨ t = 55 ∨ t = 86 ∨ t = 87 ∨ t = 67) → TokLB p r → TokLB p (t :: r)
   | cm {r : List UInt64} (t : UInt64) : 60 ≤ t → CmU t → TokLB p r → TokLB p (t :: r)
   | fn {r : List UInt64} (t : UInt64) : 71 ≤ t → t ≤ 73 → TokLB p r → TokLB p (t :: r)
   | pr {r : List UInt64} (t : UInt64) : p = true → 77 ≤ t → t ≤ 85 → TokLB p r → TokLB p (t :: r)
@@ -114,7 +114,7 @@ inductive Pc : List UInt64 → Prop
   | id (nm : List UInt64) : nm ≠ [] → NmB nm → Pc (14 :: nm.flatMap (fun c => [1, c]) ++ [0])
   | sc (o : Bool) (n : List UInt8) : Pc (LexSpec.scopeTok o n)
   | pp (t : UInt64) : (t = 52 ∨ t = 53) → Pc [t]
-  | op (t : UInt64) : (t = 54 ∨ t = 55 ∨ t = 86 ∨ t = 87) → Pc [t]
+  | op (t : UInt64) : (t = 54 ∨ t = 55 ∨ t = 86 ∨ t = 87 ∨ t = 67) → Pc [t]
   | cm (t : UInt64) : 60 ≤ t → CmU t → Pc [t]
   | fn (t : UInt64) : 71 ≤ t → t ≤ 73 → Pc [t]
   | pr (t : UInt64) : 77 ≤ t → t ≤ 85 → Pc [t]
@@ -343,7 +343,7 @@ theorem tokLX_tokL {ts : List UInt64} (ht : TokLX ts) :
   | @op r t hk _ _ =>
     intro f acc res hf h
     obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
-    rcases hk with rfl | rfl | rfl | rfl <;> simp (config := {decide := true}) [detokA] at h
+    rcases hk with rfl | rfl | rfl | rfl | rfl <;> simp (config := {decide := true}) [detokA] at h
   | @cm r t l u _ ih =>
     intro f acc res hf h
     obtain ⟨f, rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by simp at hf; omega⟩
@@ -421,7 +421,7 @@ theorem tokLS_LX {ts : List UInt64} (ht : TokLS ts) :
       have a14 : k.toNat ≠ 14 := toNat_ne (by decide) h14
       simp [detokA, a5, a14, hok] at h
     | pp t hk => exact .pp t hk (one t (by rcases hk with rfl | rfl <;> decide) (by rcases hk with rfl | rfl <;> decide) f acc res hf h).2
-    | op t hk => exact .op t hk (one t (by rcases hk with rfl | rfl | rfl | rfl <;> decide) (by rcases hk with rfl | rfl | rfl | rfl <;> decide) f acc res hf h).2
+    | op t hk => exact .op t hk (one t (by rcases hk with rfl | rfl | rfl | rfl | rfl <;> decide) (by rcases hk with rfl | rfl | rfl | rfl | rfl <;> decide) f acc res hf h).2
     | cm t l u => exact .cm t l u (one t (by rintro rfl; revert l; decide) (by rintro rfl; revert l; decide) f acc res hf h).2
     | fn t l u => exact .fn t l u (one t (by rintro rfl; revert l; decide) (by rintro rfl; revert l; decide) f acc res hf h).2
     | pr t l u => exact .pr t rfl l u (one t (by rintro rfl; revert l; decide) (by rintro rfl; revert l; decide) f acc res hf h).2

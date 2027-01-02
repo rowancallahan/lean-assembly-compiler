@@ -146,7 +146,7 @@ def mm : Nat → W → List W → Option (List W)
 
 /-! 6.  TUPLE TYPES with an enum, a structure, `Bool` or `Option` in them.  If the text has one, every tuple type `A × B` of it becomes a hidden structure
 `structure %p where %y : A  %z : B`, declared in front of the declaration that uses it first (`A × B × C` is `A × (B × C)`; the same type is the same structure).
-`TypSpec` reads `(x, y)` and `let (x, y) := ..` for such a type as Lean does for the pair; the parser gets the pair. -/
+The pairs of the text: 7.  The parser gets pairs again (`TypSpec`). -/
 def T0 : W := [14, 1, 37]
 /-- `Option`, here still a name -/
 def OP : W := [14, 1, 79, 1, 112, 1, 116, 1, 105, 1, 111, 1, 110, 0]
@@ -199,5 +199,62 @@ def go : Nat → List W → Option (List W)
     let (d, r') := r.span (!DECL.contains ·)
     let d := if a = [1] then defn d else d
     (mm (d.length + 1) [] d).bind fun d => (body (d.length + 1) d).bind fun d => (go f r').map fun o => a :: d ++ o
-def sml (ts : W) : Option W := (toks (ts.length + 1) ts).bind fun t => (amp t).bind fun t => let t := if nomT t then tups (t.length + 1) [] t else t; (go (t.length + 1) t).map List.flatten
+
+/-! 7.  The same text: its pairs become values of these structures, `(a, b, c)` is `{ %y := a, %z := { %y := b, %z := c } }`, and `let (a, b, c) := E; S` is
+`let %t := E; let a := %t.%y; let %t := %t.%z; let b := %t.%y; let %t := %t.%z; let c := %t; S`, `| (a, b) => S` is `| %t => let a := %t.%y; ..; S`.
+No text can write these names, so no other structure is meant. -/
+def PT : W := [14, 1, 37, 1, 116, 0]
+def PY : W := [14, 1, 37, 1, 116, 1, 46, 1, 37, 1, 121, 0]
+def PZ : W := [14, 1, 37, 1, 116, 1, 46, 1, 37, 1, 122, 0]
+def parts : List W → List W
+  | a :: b :: r => [[LET], a, [9], PY, [13], [LET], PT, [9], PZ, [13]] ++ parts (b :: r)
+  | [a] => [[LET], a, [9], PT, [13]]
+  | [] => []
+def opB (a : W) : Bool := a == [6] || a == [30] || a == [100] || a == [102]
+def clB (a : W) : Bool := a == [7] || a == [31] || a == [101] || a == [103]
+/-- a `,` stands before the bracket that ends this one -/
+def comma : Nat → List W → Bool
+  | _, [] => false
+  | d, a :: r => if opB a then comma (d + 1) r else if clB a then d != 0 && comma (d - 1) r else (a == [15] && d == 0) || comma d r
+/-- an open bracket, `n`: so many `}` stand for its `)`, 0: it stays; or the names of a `let (..) :=` whose value is being read -/
+inductive Fr
+  | br (n : Nat) | lt (ns : List W)
+/-- the value of a `let (a, b) :=` is a `( , )` itself: no function gives it, so it has a plain type, and the `let` stays -/
+def plain (ns r : List W) : Bool := ns.isEmpty && r.head? == some [6] && comma 0 r.tail
+def prs : Nat → List Fr → List W → Option (List W)
+  | 0, _, _ => none
+  | _ + 1, st, [] => if st.isEmpty then some [] else none
+  | f + 1, st, a :: r =>
+    if a = [6] then
+      if comma 0 r then (prs f (.br 1 :: st) r).map ([[100], FA, [9]] ++ ·) else (prs f (.br 0 :: st) r).map (a :: ·)
+    else if opB a then (prs f (.br 0 :: st) r).map (a :: ·)
+    else if clB a then match st with
+      | .br n :: st => if n = 0 then (prs f st r).map (a :: ·) else if a = [7] then (prs f st r).map (List.replicate n [101] ++ ·) else none
+      | _ => none
+    else if a = [15] then match st with
+      | .br (n + 1) :: st => if comma 0 r then (prs f (.br (n + 2) :: st) r).map ([[15], FB, [9], [100], FA, [9]] ++ ·) else (prs f (.br (n + 1) :: st) r).map ([[15], FB, [9]] ++ ·)
+      | _ => (prs f st r).map (a :: ·)
+    else if a = [13] then match st with
+      | .lt ns :: st => (prs f st r).map ([13] :: parts ns ++ ·)
+      | _ => (prs f st r).map (a :: ·)
+    else if a = [2] then match st with
+      | .lt _ :: _ => none
+      | _ => match r with
+        | [6] :: r1 => match tup r1 with
+          | some (x :: y :: ns, [9] :: r2) =>
+            if dist (x :: y :: ns) = false then none
+            else if plain ns r2 then (prs f (.br 0 :: st) r2.tail).map ([[LET], [6], x, [15], y, [7], [9], [6]] ++ ·)
+            else (prs f (.lt (x :: y :: ns) :: st) r2).map ([[LET], PT, [9]] ++ ·)
+          | _ => none
+        | _ => (prs f st r).map (a :: ·)
+    else if a = [18] then match r with
+      | [6] :: r1 => match tup r1 with
+        | some (x :: y :: ns, [19] :: r2) => if dist (x :: y :: ns) then (prs f st r2).map ([[18], PT, [19]] ++ parts (x :: y :: ns) ++ ·) else none
+        | _ => (prs f st r).map (a :: ·)
+      | _ => (prs f st r).map (a :: ·)
+    else (prs f st r).map (a :: ·)
+
+def sml (ts : W) : Option W := (toks (ts.length + 1) ts).bind fun t => (amp t).bind fun t =>
+  if nomT t then (go ((tups (t.length + 1) [] t).length + 1) (tups (t.length + 1) [] t)).bind fun t => (prs (t.length + 1) [] t).map List.flatten
+  else (go (t.length + 1) t).map List.flatten
 end SmlSpec

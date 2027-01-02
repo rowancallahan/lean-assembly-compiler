@@ -281,6 +281,7 @@ structure Q where
   n : Nat
   b : Bool
   l : List (List UInt64)
+  y : SmlSpec.St
 /-- fuel for a look ahead -/
 abbrev G : Nat := 16777217
 
@@ -313,14 +314,15 @@ def test (q : Q) (x r : List UInt64) : Bool :=
   && x != [4] && !(x == [88] || x == [89] || x == [122])
   && (val q x).isSome
   && (x != [1] || nmOk r)
+  && SmlSpec.tst q.y x
   && !(x == [86] || x == [87] || x == BldSpec.T || x == BldSpec.B || x == BldSpec.C || x == BldSpec.D || (x == [30] && r.head? != some 31)) && bdT q.b q.l q.p x r
 def next (q : Q) (x r : List UInt64) : Q :=
   { a := if x = [18] then false else q.a || x == [17]
     z := if x = [18] then 2 else if x = [2] then 1 else if x = [6] ∧ q.z = 1 then 2 else if x = [19] ∨ x = [9] then 0 else if q.z = 2 then 2 else 0
     p := x, s := ((val q x).getD ([], 0)).1, t := ((val q x).getD ([], 0)).2
-    m := if x = [2] then q.m + 1 else q.m, n := if x = [13] then q.n + 1 else q.n, b := bdB q.b x, l := bdL q.l x r }
+    m := if x = [2] then q.m + 1 else q.m, n := if x = [13] then q.n + 1 else q.n, b := bdB q.b x, l := bdL q.l x r, y := SmlSpec.nxt q.y x }
 /-- a def may end or start here -/
-def rest (q : Q) : Bool := !q.a && q.z == 0 && q.s == [0] && q.m == q.n
+def rest (q : Q) : Bool := !q.a && q.z == 0 && q.s == [0] && q.m == q.n && !q.y.e
 /-- from the state `q` up to the next `def` or the end -/
 def go : Nat → Q → List UInt64 → Option (List UInt64)
   | 0, _, _ => none
@@ -330,7 +332,7 @@ def go : Nat → Q → List UInt64 → Option (List UInt64)
     | none => none
     | some (x, r) => if test q x r then go f (next q x r) r else none
 /-- the state behind the word `def` of a new start -/
-def N : Q := ⟨false, 0, [1], [0], 0, 0, 0, false, []⟩
+def N : Q := ⟨false, 0, [1], [0], 0, 0, 0, false, [], SmlSpec.nxt SmlSpec.s0 [1]⟩
 /-- one def, the words behind its `def` -/
 def one (t : List UInt64) : Option (List UInt64) := if nmOk t = true then go G N t else none
 
@@ -356,6 +358,7 @@ structure Sc (q : Q) (f : Nat) (ts : List UInt64) : Prop where
   na : NameSpec.okS f ts = true
   bh : BldSpec.has 0 f ts = false
   bb : noBare f q.b q.l q.p ts = true
+  sm : SmlSpec.noSml f q.y ts = true
 
 /-- all checks hold on `ts` from every state in which a def may start -/
 def Good (ts : List UInt64) : Prop := ∀ q f, rest q = true → ts.length < f → Sc q f ts
@@ -461,7 +464,7 @@ theorem step {q : Q} {f : Nat} {ts x r : List UInt64} (hs : splitTok ts = some (
   · cases hs
   unfold test at ht
   simp only [Bool.and_eq_true, tk_eq, scan_eq G (r.length + 1) r 0 0 0 0 0 0 (by omega) (by omega), plus_eq G f r (by omega) (by omega), dup_eq G f r x (by omega) (by omega), two_eq] at ht
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨t1, t2⟩, t3⟩, t4⟩, t5⟩, t6⟩, t7⟩, t8⟩, t9⟩, t10⟩, t11⟩, t12⟩, t13⟩, t14⟩, t15⟩, t16⟩, t17⟩, t18⟩ := ht
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨t1, t2⟩, t3⟩, t4⟩, t5⟩, t6⟩, t7⟩, t8⟩, t9⟩, t10⟩, t11⟩, t12⟩, t13⟩, t14⟩, t15⟩, t16⟩, t19⟩, t17⟩, t18⟩ := ht
   constructor
   · unfold noMatch; rw [hs]; simp only [t1, t2, h.ma, Bool.and_self]
   · unfold noNilLet; rw [hs]; simp only [h.ni, Bool.and_true]; exact t4
@@ -540,12 +543,13 @@ theorem step {q : Q} {f : Nat} {ts x r : List UInt64} (hs : splitTok ts = some (
   · unfold BldSpec.has; rw [ite_eq_right (by simp), hs]; simp only [h.bh, Bool.or_false]; simp only [Bool.not_eq_true', Bool.or_eq_false_iff] at t17 ⊢
     exact ⟨⟨⟨t17.1.1.1.1.1.1, t17.1.1.1.1.1.2⟩, t17.1.1.1.1.2⟩, t17.2⟩
   · unfold noBare; rw [hs]; simp only [t18, Bool.true_and]; exact h.bb
+  · unfold SmlSpec.noSml; rw [hs]; simp only [t19, Bool.true_and]; exact h.sm
 
 theorem good_nil : Good [] := by
   intro q f hq hf
   obtain ⟨f, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by simp at hf; omega⟩
   simp only [rest, Bool.and_eq_true, Bool.not_eq_true', beq_iff_eq] at hq
-  obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := hq
+  obtain ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩ := hq
   constructor <;> try rfl
   · unfold ValSpec.noVal; simp [splitTok, h3]
   · intro k g hg
@@ -572,7 +576,7 @@ theorem go_ok : ∀ (n : Nat) (q : Q) (f : Nat) (ts r : List UInt64), go n q ts 
 theorem good_def {t r : List UInt64} (h : one t = some r) (hr : Good r) (hG : (1 :: t).length < G) : Good (1 :: t) := by
   intro q f hq hf
   simp only [rest, Bool.and_eq_true, Bool.not_eq_true', beq_iff_eq] at hq
-  obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := hq
+  obtain ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩ := hq
   unfold one at h
   split at h
   · rename_i hn
@@ -581,14 +585,15 @@ theorem good_def {t r : List UInt64} (h : one t = some r) (hr : Good r) (hG : (1
     have g1 := go_ok _ N f t r h hr (by omega) (by omega)
     have v : val q [1] = some ([0], 0) := by unfold val; simp [h3]; decide
     have g2 : Sc (next q [1] t) f t := by
-      have e : next q [1] t = ⟨false, 0, [1], [0], 0, q.m, q.m, false, []⟩ := by simp [next, v, h1, h2, h4, bdB, bdL]
+      have e : next q [1] t = ⟨false, 0, [1], [0], 0, q.m, q.m, false, [], SmlSpec.nxt SmlSpec.s0 [1]⟩ := by simp [next, v, h1, h2, h4, bdB, bdL, SmlSpec.nxt_def h5]
       rw [e]
       exact { g1 with ba := fun k g hg => by simpa [N, Nat.add_assoc] using g1.ba (k + q.m) g hg }
     refine step (x := [1]) rfl ?_ (by simpa using hf) g2 (by simpa using hG)
     unfold test; rw [v]
     have a : OpSpec.fn [1] = none := by decide
     have b : (TypSpec.pieces []).length = 1 := by decide
-    simp only [hn, h1, h2, a]
+    have y : SmlSpec.tst q.y [1] = true := by unfold SmlSpec.tst; rw [h5, a]; simp [SmlSpec.isNm]
+    simp only [hn, h1, h2, a, y]
     simp [asc, isNew, MATCH, WITH, WILD, DotSpec.OPTW, DotSpec.NONEW, DotSpec.SOMEW, BldSpec.T, BldSpec.B, BldSpec.C, BldSpec.D, BldSpec.nm, bdT, lst]
   · cases h
 end Scan

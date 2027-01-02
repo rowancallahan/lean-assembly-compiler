@@ -1,6 +1,7 @@
 /- Nano/Lexer/DsTok: the desugared words are a well-formed token buffer (`TokTW`, the parser's hypothesis),
 and a token buffer without the identifier `match` desugars to itself. -/
 import Nano.Lexer.WildSound
+import Nano.Lexer.SmlId
 import Nano.Lexer.CmpSound
 import Nano.Lexer.HoleSound
 import Nano.Lexer.ValTok
@@ -654,9 +655,49 @@ abbrev TokLF := TokLQ true false false
 abbrev TokLG := TokLQ true false true
 abbrev TokLO := TokLQ true true true
 
+/-- what the frame gives: whole tokens of `TokLO`, and `@&` (67) -/
+inductive TokL7 : List UInt64 → Prop
+  | nil : TokL7 []
+  | tk {r : List UInt64} (a : List UInt64) : SmlSpec.TkW a → ((∀ r, TokLO r → TokLO (a ++ r)) ∨ a = [67]) → TokL7 r → TokL7 (a ++ r)
+theorem TokL7.toks {ts : List UInt64} (h : TokL7 ts) : ∃ L, L.flatten = ts ∧ SmlSpec.Tks L ∧ SmlSpec.All (fun a => (∀ r, TokLO r → TokLO (a ++ r)) ∨ a = [67]) L := by
+  induction h with
+  | nil => exact ⟨[], rfl, SmlSpec.tks_nil, SmlSpec.all_nil⟩
+  | tk a h1 h2 _ ih => obtain ⟨L, rfl, h3, h4⟩ := ih; exact ⟨a :: L, rfl, SmlSpec.tks_cons.2 ⟨h1, h3⟩, SmlSpec.all_cons.2 ⟨h2, h4⟩⟩
+/-- a name without a dot that is no word of the prelude is a token -/
+theorem nm_own {nm : List UInt64} (h1 : nm ≠ []) (h2 : NmB nm) : ∀ r, TokLO r → TokLO (14 :: nm.flatMap (fun c => [1, c]) ++ [0] ++ r) := fun r h => by simpa using TokLQ.id nm h1 h2 h
+theorem own_tok : SmlSpec.Own (fun a => ∀ r, TokLO r → TokLO (a ++ r)) where
+  ks := fun k hk r h => .kw k (by rintro rfl; revert hk; decide) (by rintro rfl; revert hk; decide) (by
+    rcases (by simpa using hk) with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide) h
+  nm := fun a ha => by
+    rcases (by simpa using ha) with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    · exact nm_own (nm := [37, 117]) (by simp) (by decide)
+    · exact nm_own (nm := [37, 103]) (by simp) (by decide)
+    · exact nm_own (nm := [37, 104]) (by simp) (by decide)
+    · exact nm_own (nm := [37, 121]) (by simp) (by decide)
+    · exact nm_own (nm := [37, 122]) (by simp) (by decide)
+    · exact nm_own (nm := [79, 112, 116, 105, 111, 110]) (by simp) (by decide)
+    · exact nm_own (nm := [37, 116]) (by simp) (by decide)
+    · exact nm_own (nm := [37, 116, 46, 37, 121]) (by simp) (by decide)
+    · exact nm_own (nm := [37, 116, 46, 37, 122]) (by simp) (by decide)
+  tn := fun k => by
+    have e : SmlSpec.tn k = 14 :: (37 :: List.replicate (k + 1) 112).flatMap (fun c => [1, c]) ++ [0] := by
+      simp [SmlSpec.tn, SmlSpec.T0, List.flatMap_def]
+    rw [e]; refine nm_own (by simp) ⟨fun c hc => ?_, fun hm => ?_⟩
+    · simp only [List.mem_cons, List.mem_replicate] at hc; rcases hc with rfl | ⟨-, rfl⟩ <;> decide
+    · have : ∀ w ∈ preW.map (·.map UInt8.toUInt64), w.head? ≠ some 37 := by decide
+      exact this _ hm rfl
+/-- the small forms: the output is a token buffer without `@&` -/
+theorem sml_tokWF {ts o : List UInt64} (ht : TokL7 ts) (h : SmlSpec.sml ts = some o) : TokLO o := by
+  obtain ⟨L, rfl, h1, h2⟩ := ht.toks
+  obtain ⟨R, rfl, h3⟩ := SmlSpec.sml_all own_tok h1 h2 h
+  clear h
+  induction R with
+  | nil => exact .nil
+  | cons a R ih => obtain ⟨h4, h5⟩ := SmlSpec.all_cons.1 h3; exact h4 _ (ih h5)
+
 /-- the scope frame removes the scope markers: its output is a token buffer with pipeline,
-condition and `fun` tokens -/
-theorem frame_tokWF {ts : List UInt64} (ht : NanoMain.TokLM ts) : ∀ f ph st b, frame f ts ph st = some b → TokLO b := by
+condition and `fun` tokens, and `@&` -/
+theorem frame_tokWF {ts : List UInt64} (ht : NanoMain.TokLM ts) : ∀ f ph st b, frame f ts ph st = some b → TokL7 b := by
   induction ht with
   | nil =>
     intro f ph st b h
@@ -676,7 +717,7 @@ theorem frame_tokWF {ts : List UInt64} (ht : NanoMain.TokLM ts) : ∀ f ph st b,
       · cases h
       simp only [splitTok, h5, h14, ite_false] at h
       obtain ⟨b', h1, rfl⟩ := Option.map_eq_some_iff.1 h
-      exact .kw k h5 h14 hok (ih f 1 st b' h1)
+      exact .tk [k] (SmlSpec.tkW_one h5 h14) (.inl fun _ h => .kw k h5 h14 hok h) (ih f 1 st b' h1)
   | @num r bs h8 hb _ ih =>
     intro f ph st b h
     cases f with
@@ -692,7 +733,7 @@ theorem frame_tokWF {ts : List UInt64} (ht : NanoMain.TokLM ts) : ∀ f ph st b,
       have e2 : (bs ++ r).drop 8 = r := List.drop_left' h8
       simp only [e1, e2] at h
       obtain ⟨b', h1, rfl⟩ := Option.map_eq_some_iff.1 h
-      simpa using TokLQ.num bs h8 hb (ih f 1 st b' h1)
+      exact .tk (5 :: bs) (SmlSpec.splitTok_tkW (l := 5 :: bs ++ r) (r := r) (by simp [splitTok, h8, e1, e2])) (.inl fun _ h => .num bs h8 hb h) (ih f 1 st b' h1)
   | @id r nm hne hnb _ ih =>
     intro f ph st b h
     cases f with
@@ -705,7 +746,7 @@ theorem frame_tokWF {ts : List UInt64} (ht : NanoMain.TokLM ts) : ∀ f ph st b,
       simp only [splitTok, show ¬ ((14 : UInt64) = 5) by decide, ite_false, ite_true, identTok_flat,
         Option.map_some] at h
       obtain ⟨b', h1, rfl⟩ := Option.map_eq_some_iff.1 h
-      simpa using TokLQ.id nm hne hnb (ih f 1 st b' h1)
+      exact .tk (14 :: nm.flatMap (fun c => [1, c]) ++ [0]) (SmlSpec.splitTok_tkW (l := 14 :: nm.flatMap (fun c => [1, c]) ++ 0 :: r) (r := r) (by simp [splitTok, identTok_flat])) (.inl fun _ h => by simpa using TokLQ.id nm hne hnb h) (ih f 1 st b' h1)
   | @sc r o n _ ih =>
     intro f ph st b h
     cases f with
@@ -739,22 +780,25 @@ theorem frame_tokWF {ts : List UInt64} (ht : NanoMain.TokLM ts) : ∀ f ph st b,
       · cases h
       simp only [splitTok, n.2.2.2.2.1, n.2.2.2.2.2, ite_false] at h
       obtain ⟨b', h1, rfl⟩ := Option.map_eq_some_iff.1 h
-      exact .pp k hk (ih f 1 st b' h1)
+      exact .tk [k] (SmlSpec.tkW_one n.2.2.2.2.1 n.2.2.2.2.2) (.inl fun _ h => .pp k hk h) (ih f 1 st b' h1)
   | @op r k hk _ ih =>
     intro f ph st b h
     cases f with
     | zero => simp [frame] at h
     | succ f =>
-      have n : k ≠ 48 ∧ k ≠ 49 ∧ k ≠ 50 ∧ k ≠ 51 ∧ k ≠ 5 ∧ k ≠ 14 := by rcases hk with rfl | rfl | rfl | rfl <;> decide
+      have n : k ≠ 48 ∧ k ≠ 49 ∧ k ≠ 50 ∧ k ≠ 51 ∧ k ≠ 5 ∧ k ≠ 14 := by rcases hk with rfl | rfl | rfl | rfl | rfl <;> decide
       simp only [frame, n.1, n.2.1, n.2.2.1, n.2.2.2.1, ite_false] at h
       split at h
       · cases h
       simp only [splitTok, n.2.2.2.2.1, n.2.2.2.2.2, ite_false] at h
       obtain ⟨b', h1, rfl⟩ := Option.map_eq_some_iff.1 h
-      rcases hk with hk | hk | hk
-      · exact .op k rfl (.inl hk) (ih f 1 st b' h1)
-      · exact .op k rfl (.inr hk) (ih f 1 st b' h1)
-      · exact .cn k rfl hk (ih f 1 st b' h1)
+      refine .tk [k] (SmlSpec.tkW_one n.2.2.2.2.1 n.2.2.2.2.2) ?_ (ih f 1 st b' h1)
+      rcases hk with hk | hk | hk | hk | hk
+      · exact .inl fun _ h => .op k rfl (.inl hk) h
+      · exact .inl fun _ h => .op k rfl (.inr hk) h
+      · exact .inl fun _ h => .cn k rfl (.inl hk) h
+      · exact .inl fun _ h => .cn k rfl (.inr hk) h
+      · exact .inr (by rw [hk])
   | @cm r k l u _ ih =>
     intro f ph st b h
     cases f with
@@ -769,7 +813,7 @@ theorem frame_tokWF {ts : List UInt64} (ht : NanoMain.TokLM ts) : ∀ f ph st b,
       · cases h
       simp only [splitTok, n.2.2.2.2.1, n.2.2.2.2.2, ite_false] at h
       obtain ⟨b', h1, rfl⟩ := Option.map_eq_some_iff.1 h
-      exact .cm k l u (ih f 1 st b' h1)
+      exact .tk [k] (SmlSpec.tkW_one n.2.2.2.2.1 n.2.2.2.2.2) (.inl fun _ h => .cm k l u h) (ih f 1 st b' h1)
   | @fn r k l u _ ih =>
     intro f ph st b h
     cases f with
@@ -784,7 +828,7 @@ theorem frame_tokWF {ts : List UInt64} (ht : NanoMain.TokLM ts) : ∀ f ph st b,
       · cases h
       simp only [splitTok, n.2.2.2.2.1, n.2.2.2.2.2, ite_false] at h
       obtain ⟨b', h1, rfl⟩ := Option.map_eq_some_iff.1 h
-      exact .fn k rfl l u (ih f 1 st b' h1)
+      exact .tk [k] (SmlSpec.tkW_one n.2.2.2.2.1 n.2.2.2.2.2) (.inl fun _ h => .fn k rfl l u h) (ih f 1 st b' h1)
   | pr _ hp _ _ _ _ => cases hp
 
 /-! ### the propositional spellings (`PropSpec.props`) are removed first -/
@@ -897,7 +941,7 @@ theorem props_go : ∀ {ts : List UInt64}, NanoMain.TokLX ts → ∀ f d m o, Pr
     refine key k r (by rcases hk with rfl | rfl <;> decide) (by rcases hk with rfl | rfl <;> decide) (fun o ho _ => ?_) ih
     exact .pp k hk ho
   | @op r k hk _ ih =>
-    refine key k r (by rcases hk with rfl | rfl | rfl | rfl <;> decide) (by rcases hk with rfl | rfl | rfl | rfl <;> decide) (fun o ho _ => ?_) ih
+    refine key k r (by rcases hk with rfl | rfl | rfl | rfl | rfl <;> decide) (by rcases hk with rfl | rfl | rfl | rfl | rfl <;> decide) (fun o ho _ => ?_) ih
     exact .op k hk ho
   | @cm r k l u _ ih =>
     have l' := UInt64.le_iff_toNat_le.1 l
@@ -3423,9 +3467,9 @@ theorem dsN_id {ts : List UInt64} {toks : List Tok} (ht : TokS ts toks) (hm : no
     (hl : ts.length < 2 ^ 24) (hn : noNilLet (ts.length + 1) ts = true) (hc : noRw (ts.length + 1) ts = true)
     (hs : noSwap (ts.length + 1) ts false = true) (hw : noWild (ts.length + 1) ts = true) (hv : ValSpec.noVal (ts.length + 1) ts [0] 0 = true)
     (ho : OpSpec.noOp (ts.length + 1) ts [] = true) (hf : FunSpec.chk (ts.length + 1) ts 0 1 = 1) (hp : DotSpec.hasOpt (ts.length + 1) ts = false)
-    (hb : BldSpec.has 0 (ts.length + 1) ts = false ∧ BldSpec.anyBare (ts.length + 1) ts = false) : dsN ts = some ts := by
+    (hb : BldSpec.has 0 (ts.length + 1) ts = false ∧ BldSpec.anyBare (ts.length + 1) ts = false) (hsm : SmlSpec.noSml (ts.length + 1) SmlSpec.s0 ts = true) : dsN ts = some ts := by
   have h0 : dsM ts = some ts := by
-    unfold dsM; rw [frame_id ht _ (by omega) 0 (.inl rfl) [], Option.bind_some]
+    unfold dsM; rw [frame_id ht _ (by omega) 0 (.inl rfl) [], Option.bind_some, SmlSpec.sml_id (frame_tks _ _ _ _ _ (frame_id ht _ (by omega) 0 (.inl rfl) [])) hsm, Option.bind_some]
     rw [DotSpec.dots_id (plain_tokL ht _ (by omega) hp) hl, Option.bind_some]
     unfold PrjSpec.prj; rw [ite_eq_left (noPrj_id ht _ (by omega)), Option.bind_some]
     unfold OpSpec.ops; rw [ite_eq_left ho, Option.bind_some]

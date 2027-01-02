@@ -1,5 +1,5 @@
 /- ty_code.lean: the code `C.t537` against the rules `SmlSpec.nomT` and `tups` on 40,000 random texts with types: words (half a minute): lean --run.  UNPROVEN test glue. -/
-import Nano.Lexer.Sml4
+import Nano.Lexer.Sml
 import Nano.Lexer.SmlSpec
 open SmlSpec
 def nm (k : Nat) : W := [14,1,(97+k).toUInt64,0]
@@ -35,6 +35,6 @@ def main : IO Unit := do
     let s := (if nomT l then tups (l.length + 1) [] l else l)
     if s ≠ l then ch := ch + 1
     if (s.filter (· == [106])).length > 2 then two := two + 1
-    let c := C.t537 l.flatten
+    let c := (C.t537 l.flatten).1
     if c ≠ s.flatten then IO.println s!"DIFF {l}\n rule {s}\n code {c}"; return
   IO.println s!"ty: 40000 texts the same, {ch} changed, {two} with three structures or more"

@@ -515,7 +515,7 @@ def s4' (c d f A B : UInt64) : UInt64 :=
     else if c == 46 then 55
     else if c == 94 then if d == 94 then if f == 94 then 22 else 0 else 0
     else if c == 126 then if d == 126 then if f == 126 then 54 else 0 else 0
-    else if c == 64 then if d == 91 then 96 else 0
+    else if c == 64 then if d == 91 then 96 else if d == 38 then 67 else 0
     else if c < 48 then (if c == 39 then 200 else if c == 34 then 88 else 0)
     else if c < 58 then (if A == 1 then 5 else 0)
     else if s0 c == 1 then B
@@ -681,7 +681,7 @@ theorem s4'_eq (c d f : UInt8) (A B : UInt64) :
   · subst h46; simp [s4', opTable, List.find?, List.isPrefixOf, bcomm]
   by_cases h64 : c = 64
   · subst h64
-    cases d91 : (d == 91) <;> simp [s4', opTable, List.find?, List.isPrefixOf, tu2, bcomm] <;> simp_all (config := {decide := true})
+    cases d91 : (d == 91) <;> cases d38 : (d == 38) <;> simp [s4', opTable, List.find?, List.isPrefixOf, tu2, bcomm, d91, d38] <;> simp_all (config := {decide := true})
   have b32 : (c == 32) = false := by simpa using h32
   have b10 : (c == 10) = false := by simpa using h10
   have b13 : (c == 13) = false := by simpa using h13
@@ -714,7 +714,7 @@ theorem s4'_eq (c d f : UInt8) (A B : UInt64) :
   have b46 : (c == 46) = false := by simpa using h46
   have b126 : (c == 126) = false := by simpa using h126
   have b37 : (c == 37) = false := by simpa using h37
-  simp [s4', opTable, List.find?, List.isPrefixOf, tu2, bcomm, b32, b40, b41, b43, b45, b42, b123, b125, h123, h125, b59, b44, b91, b93, b58, b61, b38, b124, b60, b62, b33, b195, b226, b194, b206, b47, b94, b37, h32, h10, h13, h40, h41, h43, h45, h42, h59, h44, h91, h93, h58, h61, h38, h124, h60, h62, h33, h195, h226, h194, h206, h47, h64, h94, h37, b36, h36, b126, h126, b46, h46]
+  simp [s4', opTable, List.find?, List.isPrefixOf, tu2, bcomm, b32, b40, b41, b43, b45, b42, b123, b125, h123, h125, b64, b59, b44, b91, b93, b58, b61, b38, b124, b60, b62, b33, b195, b226, b194, b206, b47, b94, b37, h32, h10, h13, h40, h41, h43, h45, h42, h59, h44, h91, h93, h58, h61, h38, h124, h60, h62, h33, h195, h226, h194, h206, h47, h64, h94, h37, b36, h36, b126, h126, b46, h46]
   simp only [h34, h39, ite_false]; exact tailc c A B h39
 
 /-! ### s4 = spec kind -/
@@ -821,7 +821,7 @@ theorem s5_word (x : List UInt8) (p k : UInt64) (hk : k = 5 ∨ k = 14 ∨ ∃ e
     · decide
     · decide
     · revert e; decide
-  have that : k ≠ 77 ∧ k ≠ 78 ∧ k ≠ 79 ∧ k ≠ 80 ∧ k ≠ 81 ∧ k ≠ 82 ∧ k ≠ 83 ∧ k ≠ 84 ∧ k ≠ 85 ∧ k ≠ 86 ∧ k ≠ 87 ∧ k ≠ 108 := by
+  have that : k ≠ 77 ∧ k ≠ 78 ∧ k ≠ 79 ∧ k ≠ 80 ∧ k ≠ 81 ∧ k ≠ 82 ∧ k ≠ 83 ∧ k ≠ 84 ∧ k ≠ 85 ∧ k ≠ 86 ∧ k ≠ 87 ∧ k ≠ 67 ∧ k ≠ 108 := by
     clear this
     rcases hk with rfl | rfl | ⟨e, he, rfl⟩
     · decide

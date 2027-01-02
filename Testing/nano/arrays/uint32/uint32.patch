@@ -1,7 +1,8 @@
-diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Expr/ExprSpec.lean b/Nano/Expr/ExprSpec.lean
---- a/Nano/Expr/ExprSpec.lean	2026-12-31 01:13:56.819226327 +0000
-+++ b/Nano/Expr/ExprSpec.lean	2026-12-31 01:41:33.187342463 +0000
-@@ -30,10 +30,10 @@
+diff --git b/Nano/Expr/ExprSpec.lean a/Nano/Expr/ExprSpec.lean
+index 9af5a7e63..e6a70d52c 100644
+--- b/Nano/Expr/ExprSpec.lean
++++ a/Nano/Expr/ExprSpec.lean
+@@ -30,10 +30,10 @@ def apps (f : X) : List X → X := List.foldl X.app f
  def U : X := .c "UInt64" []
  
  def shTy : Sh → X
@@ -14,10 +15,11 @@ diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Expr/Exp
  def wPs : Ps → Ps | .sh s => .sh (wSh s) | p => p
  def DefI.words (d : DefI) : DefI := { d with params := d.params.map wPs, res := wSh d.res }
  def psSh : Ps → Sh | .inp => .ls | .fuel => .nt | .sh s => s
-diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Lexer/AscSpec.lean b/Nano/Lexer/AscSpec.lean
---- a/Nano/Lexer/AscSpec.lean	2026-12-31 01:13:56.822005376 +0000
-+++ b/Nano/Lexer/AscSpec.lean	2026-12-31 01:41:33.186802921 +0000
-@@ -28,12 +28,18 @@
+diff --git b/Nano/Lexer/AscSpec.lean a/Nano/Lexer/AscSpec.lean
+index 3b22d01f4..7781939c6 100644
+--- b/Nano/Lexer/AscSpec.lean
++++ a/Nano/Lexer/AscSpec.lean
+@@ -28,12 +28,18 @@ def IDB : List UInt64 := [14, 1, 64, 1, 56, 0]
  /-- `def @8 ( a : UInt8 ) : UInt8 := a` -/
  def IDDEFB : List UInt64 := [1, 14, 1, 64, 1, 56, 0, 6, 14, 1, 97, 0, 8, 38, 7, 8, 38, 9, 14, 1, 97, 0]
  
@@ -36,7 +38,7 @@ diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Lexer/As
      else if n.head? = some x ∧ r1.take 3 = [8, 35, z] then some (n, IDK, r1.drop 3) else none
    | none => none
  
-@@ -69,11 +75,12 @@
+@@ -69,11 +75,12 @@ def noAsc (i : List UInt64) : Nat → List UInt64 → Bool
  def dsA (ts : List UInt64) : Option (List UInt64) :=
    let a := noAsc IDN (ts.length + 1) ts
    let c := noAsc IDB (ts.length + 1) ts
@@ -51,10 +53,11 @@ diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Lexer/As
      (asc (ts.length + 1) (ts.drop p.length) []).bind fun o => if (q ++ o).length < 2 ^ 24 then some (q ++ o) else none
  
  end AscSpec
-diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Lexer/BldSpec.lean b/Nano/Lexer/BldSpec.lean
---- a/Nano/Lexer/BldSpec.lean	2026-12-31 01:13:56.822179998 +0000
-+++ b/Nano/Lexer/BldSpec.lean	2026-12-31 01:42:19.489625446 +0000
-@@ -24,6 +24,8 @@
+diff --git b/Nano/Lexer/BldSpec.lean a/Nano/Lexer/BldSpec.lean
+index 980ac2e3b..c400f249c 100644
+--- b/Nano/Lexer/BldSpec.lean
++++ a/Nano/Lexer/BldSpec.lean
+@@ -24,6 +24,8 @@ def ONE : W := [5, 1, 0, 0, 0, 0, 0, 0, 0]
  def TOU8 : W := [1, 46, 1, 116, 1, 111, 1, 85, 1, 73, 1, 110, 1, 116, 1, 56, 0]     -- `.toUInt8`
  def LET : UInt64 := 2
  def PUT : UInt64 := 42
@@ -63,7 +66,7 @@ diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Lexer/Bl
  
  /-- no name, and nano's own words (`rd`, `len`, `len'`, `put`, `bnew`, `bsize`, `bget`, `bset`, `bpush`, `Buf`): `put.toUInt8` is no element (no variable can have such a name) -/
  def RES : List W := [[14, 0], [14, 1, 114, 1, 100, 0], [14, 1, 108, 1, 101, 1, 110, 0], [14, 1, 108, 1, 101, 1, 110, 1, 39, 0], [14, 1, 112, 1, 117, 1, 116, 0], [14, 1, 98, 1, 110, 1, 101, 1, 119, 0], [14, 1, 98, 1, 115, 1, 105, 1, 122, 1, 101, 0], [14, 1, 98, 1, 103, 1, 101, 1, 116, 0], [14, 1, 98, 1, 115, 1, 101, 1, 116, 0], [14, 1, 98, 1, 112, 1, 117, 1, 115, 1, 104, 0], [14, 1, 66, 1, 117, 1, 102, 0]]
-@@ -106,7 +108,7 @@
+@@ -106,7 +108,7 @@ def puts : Nat → W → Nat → W
    | 0, _, _ => []
    | f + 1, ts, d => match splitTok ts with
      | none => []
@@ -72,7 +75,7 @@ diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Lexer/Bl
  
  /-- THE REWRITE of a part of a text, and the rest.  `m`, the mode:
  0 `R`: a result place, behind `%q`; `let`s may be written.  4: the arms `| p => R ..` of a `match` there
-@@ -121,14 +123,14 @@
+@@ -121,14 +123,14 @@ def tr (cx : Cx) : Nat → Nat → UInt64 → W → W → W → Option (W × W)
      (tr cx f 0 z O [] r.tail).bind fun (w, r1) => if r1.head? = some 18 then (tr cx f 4 z [] [] r1).map fun (w', r2) => (p ++ [19] ++ w ++ w', r2) else some (p ++ [19] ++ w, r1)
    | f + 1, 8, _, q, _, ts =>
      if ts.head? = some 6 ∧ C.isPrefixOf ts.tail then (tr cx f 2 7 [] [] (ts.drop 7)).bind fun (w, r) =>
@@ -90,7 +93,7 @@ diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Lexer/Bl
        else if a = [6] then
          if T.isPrefixOf r then (PrjSpec.close (r.length + 1) r 0).map fun r1 => ([6] ++ CAI ++ sl (r.drop 6) (r1.length + 1) ++ q ++ [7], r1)
          else (tr cx f 1 7 q [] r).bind fun (w, r1) => if r1.head? = some 7 then some ([6] ++ w ++ [7], r1.tail) else none
-@@ -306,13 +308,18 @@
+@@ -306,13 +308,18 @@ def elms (ts : W) : Option W := if has 0 (ts.length + 1) ts = false then some ts
  
  /-- `.toUInt64` -/
  def TOU64 : W := [1, 46, 1, 116, 1, 111, 1, 85, 1, 73, 1, 110, 1, 116, 1, 54, 1, 52, 0]
@@ -112,10 +115,11 @@ diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Lexer/Bl
 +      else if a.head? = some 14 ∧ TOU32.isSuffixOf a ∧ 20 < a.length ∧ RES.contains (a.take (a.length - 19) ++ [0]) = false then [6, 132] ++ a.take (a.length - 19) ++ [0, 7]
 +      else if a = B then [129] else if a = C then [130] else if a = D then [131] else if a = M64 then [133] else if a = M32 then [132] else a) ++ dot8 f r
  end BldSpec
-diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Lexer/FunSpec.lean b/Nano/Lexer/FunSpec.lean
---- a/Nano/Lexer/FunSpec.lean	2026-12-31 01:13:56.822762915 +0000
-+++ b/Nano/Lexer/FunSpec.lean	2026-12-31 01:41:33.186548423 +0000
-@@ -21,7 +21,7 @@
+diff --git b/Nano/Lexer/FunSpec.lean a/Nano/Lexer/FunSpec.lean
+index b59d18a05..4978dd67e 100644
+--- b/Nano/Lexer/FunSpec.lean
++++ a/Nano/Lexer/FunSpec.lean
+@@ -21,7 +21,7 @@ namespace FunSpec
  open DsSpec
  
  /-- a word of a type: `UInt64` `(` `)` `×` `→` `Nat` `Buf` `List` `UInt8` -/
@@ -124,10 +128,11 @@ diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Lexer/Fu
  
  /-- the words after a type -/
  def aft (r : List UInt64) : List UInt64 := r.dropWhile isTy
-diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Lexer/Lex2Spec.lean b/Nano/Lexer/Lex2Spec.lean
---- a/Nano/Lexer/Lex2Spec.lean	2026-12-31 01:13:56.823036026 +0000
-+++ b/Nano/Lexer/Lex2Spec.lean	2026-12-31 01:41:33.186416026 +0000
-@@ -56,6 +56,7 @@
+diff --git b/Nano/Lexer/Lex2Spec.lean a/Nano/Lexer/Lex2Spec.lean
+index 33acf4a0d..0b9bcdefd 100644
+--- b/Nano/Lexer/Lex2Spec.lean
++++ a/Nano/Lexer/Lex2Spec.lean
+@@ -56,6 +56,7 @@ def kwTable : List (List UInt8 × UInt64) :=
     ([66, 121, 116, 101, 115], 4),
     ([76, 105, 115, 116], 37),
     ([85, 73, 110, 116, 56], 38),
@@ -135,10 +140,11 @@ diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Lexer/Le
     ([108, 101, 110, 39], 39),
     ([114, 100], 40),
     ([108, 101, 110], 41),
-diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Lexer/PrjSpec.lean b/Nano/Lexer/PrjSpec.lean
---- a/Nano/Lexer/PrjSpec.lean	2026-12-31 01:13:56.823499007 +0000
-+++ b/Nano/Lexer/PrjSpec.lean	2026-12-31 01:41:33.186714109 +0000
-@@ -67,6 +67,7 @@
+diff --git b/Nano/Lexer/PrjSpec.lean a/Nano/Lexer/PrjSpec.lean
+index 70af51f49..c3f95f064 100644
+--- b/Nano/Lexer/PrjSpec.lean
++++ a/Nano/Lexer/PrjSpec.lean
+@@ -67,6 +67,7 @@ def flds (T : W) : Nat → W → W × W × W
  
  /-- `toUInt8` -/
  def U8 : W := [14, 1, 116, 1, 111, 1, 85, 1, 73, 1, 110, 1, 116, 1, 56, 0]
@@ -146,7 +152,7 @@ diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Lexer/Pr
  def U64 : W := [14, 1, 116, 1, 111, 1, 85, 1, 73, 1, 110, 1, 116, 1, 54, 1, 52, 0]
  /-- the rewrite of a text `tx` -/
  def go (tx : W) : Nat → W → Option W
-@@ -76,7 +77,7 @@
+@@ -76,7 +77,7 @@ def go (tx : W) : Nat → W → Option W
        if a = [7] ∧ r.head? = some 55 then (name r.tail).bind fun (_, r1) => (go tx f r1).map ([7, 7] ++ ·)
        else if a = [6] then
          match close (r.length + 1) r 0 with
@@ -155,22 +161,11 @@ diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Lexer/Pr
          | _ => (go tx f r).map (6 :: ·)
        else if a = [STR] then
          match name r with
-diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Lexer/SmlSpec.lean b/Nano/Lexer/SmlSpec.lean
---- a/Nano/Lexer/SmlSpec.lean	2026-12-31 01:23:39.211976682 +0000
-+++ b/Nano/Lexer/SmlSpec.lean	2026-12-31 01:41:33.186608284 +0000
-@@ -164,7 +164,7 @@
-       | [7] :: r => some (if t'.length = t.length ∧ (A.head?.any fun a => T0.isPrefixOf a) = false then [[6]] ++ A ++ [[7]] else A, t', r)
-       | _ => none
-     | [37] :: [38] :: r => some ([[37], [38]], t, r)
--    | a :: r => if a = OP then (ty f false t r).map fun (A, t, r) => (OP :: A, t, r) else if isNm a ∨ ([[3], [4], [35], [36], [38], [113]] : List W).contains a then some ([a], t, r) else none
-+    | a :: r => if a = OP then (ty f false t r).map fun (A, t, r) => (OP :: A, t, r) else if isNm a ∨ ([[3], [4], [35], [36], [38], [96], [113]] : List W).contains a then some ([a], t, r) else none
-     | [] => none
- /-- the table's structures from number `i` on -/
- def strs (t : Tab) (i : Nat) : List W := ((t.zipIdx).drop i).flatMap fun ((A, B), k) => [[105], tn k, [106], FA, [8]] ++ A ++ [FB, [8]] ++ B
-diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Lexer/TypSpec.lean b/Nano/Lexer/TypSpec.lean
---- a/Nano/Lexer/TypSpec.lean	2026-12-31 01:14:58.233492675 +0000
-+++ b/Nano/Lexer/TypSpec.lean	2026-12-31 01:42:19.490063893 +0000
-@@ -335,8 +335,8 @@
+diff --git b/Nano/Lexer/TypSpec.lean a/Nano/Lexer/TypSpec.lean
+index 991df5d96..f43801d0c 100644
+--- b/Nano/Lexer/TypSpec.lean
++++ a/Nano/Lexer/TypSpec.lean
+@@ -335,8 +335,8 @@ def close : List Fr → St → Option St
  def isOp (k : UInt64) : Bool := (10 ≤ k && k ≤ 12) || k == 22 || k == 24 || k == 25 || (26 ≤ k && k ≤ 29)
  /-- how many arguments a primitive has -/
  def prim (k : UInt64) : Option Nat :=
@@ -181,7 +176,7 @@ diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Lexer/Ty
  
  /-- the identity defs on `UInt64`, `Nat`, `Buf` and `List UInt8` (no Lean names) -/
  def UID : W := AscSpec.IDN
-@@ -542,7 +542,7 @@
+@@ -542,7 +542,7 @@ def plainTy : Nat → W → W × W
    | _, [] => ([], [])
    | d, k :: r =>
      if k = 7 ∧ d = 0 then ([], k :: r)
@@ -190,10 +185,11 @@ diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Lexer/Ty
        let (w, r') := plainTy (if k = 6 then d + 1 else if k = 7 then d - 1 else d) r
        (k :: w, r')
      else ([], k :: r)
-diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Parser/ParSpec.lean b/Nano/Parser/ParSpec.lean
---- a/Nano/Parser/ParSpec.lean	2026-12-31 01:13:56.831222317 +0000
-+++ b/Nano/Parser/ParSpec.lean	2026-12-31 01:42:19.490362384 +0000
-@@ -32,7 +32,7 @@
+diff --git b/Nano/Parser/ParSpec.lean a/Nano/Parser/ParSpec.lean
+index 2d3664cf4..a6b49d7b3 100644
+--- b/Nano/Parser/ParSpec.lean
++++ a/Nano/Parser/ParSpec.lean
+@@ -32,7 +32,7 @@ inductive Tok | k (t : Nat) | num (v : Nat) | id (n : List Nat)
  def okTag (t : Nat) : Bool :=
    (t = 1 || t = 2 || t = 3 || t = 4 || (6 ≤ t && t ≤ 13) || (15 ≤ t && t ≤ 20) || t = 22 || t = 23 || t = 24 || t = 25 || (26 ≤ t && t ≤ 47) || t = 60)
  /-- the parser also takes 21, a `def` whose first list is written `Bytes` (`BytSpec`), and the conversions 129, 130, 131 (`mark`); no word of a source text gives them -/
@@ -202,18 +198,20 @@ diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Parser/P
  
  def idn : List Nat → Option (List Nat × List Nat)
    | 0 :: r => some ([], r)
-@@ -57,8 +57,8 @@
+@@ -57,9 +57,9 @@ def tokens (ts : List UInt64) : Option (List Tok) := detok (ts.length + 1) (ts.m
  
  /-! ## shapes, types, resolved nodes -/
  /-- leaves: `uw` UInt64, `bf` Buf, `ls` List UInt8 (as a value), `nt` Nat (fuel only: numerals and `len'`), `b8` UInt8 (the word that holds it, below 256); `big`: no type that
--a text can write, but a plain number from 256 on, which is no `UInt8` -/
+-a text can write, but a plain number from 256 on, which is no `UInt8`
+-(`OpSpec` relies on it: 2^64 - 1 beside a `UInt8` must be refused, or `UInt64.add b b` for a `UInt8` `b` is accepted; test: type_place.py) -/
 -inductive Sh | uw | bf | ls | nt | b8 | big | p (a b : Sh) deriving DecidableEq, Repr
-+a text can write, but a plain number from 256 on, which is no `UInt8`; `w32` UInt32, below 2^32; `huge`: a number from 2^32 on -/
++a text can write, but a plain number from 256 on, which is no `UInt8`; `w32` UInt32, below 2^32; `huge`: a number from 2^32 on
++(`OpSpec` relies on both: 2^64 - 1 beside a `UInt8` or `UInt32` must be refused, or `UInt64.add b b` for a `UInt8` `b` is accepted; test: type_place.py) -/
 +inductive Sh | uw | bf | ls | nt | b8 | big | w32 | huge | p (a b : Sh) deriving DecidableEq, Repr
  def Sh.width : Sh → Nat | .p a b => a.width + b.width | _ => 1
  
  /-- binding / parameter kinds -/
-@@ -79,22 +79,26 @@
+@@ -80,22 +80,26 @@ def Ty.join : Ty → Ty → Option Ty
    | .s .big, .s .uw | .s .uw, .s .big => some (.s .uw)
    | .s .big, .s .nt | .s .nt, .s .big => some (.s .nt)
    | .lit, .s .big | .s .big, .lit => some (.s .big)
@@ -245,7 +243,7 @@ diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Parser/P
  
  inductive Nd
    | const (v : UInt64) | loc (slot w : Nat) | bin (op : Nat) (a b : Nd) | ite (cmp : Nat) (a b t e : Nd)
-@@ -131,16 +135,21 @@
+@@ -132,6 +136,10 @@ structure Cx where
  def byteOp (op : Nat) (a b : Nd) : Nd :=
    let r := Nd.bin op a (if op = 6 ∨ op = 7 then .bin 4 b (.const 7) else b)
    if op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 6 then .bin 4 r (.const 255) else r
@@ -253,11 +251,15 @@ diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Parser/P
 +def wordOp (op : Nat) (a b : Nd) : Nd :=
 +  let r := Nd.bin op a (if op = 6 ∨ op = 7 then .bin 4 b (.const 31) else b)
 +  if op = 1 ∨ op = 2 ∨ op = 3 ∨ op = 6 then .bin 4 r (.const 4294967295) else r
- /-- the type and the node of an operator on `ta` and `tb` -/
+ /-- an operator between two Nats, by the operator's code; `none`: Lean's has no form here (shifts and bits).  `+ - *` are the prims 11 12 13 (10 frees a list,
+ `Own`): `+` and `*` stop when the result is 2^64 or more, `-` gives 0 below 0.  `/` and `%` are the ones of UInt64.  The pair with one field, which no source
+ text gives, says that the operands are Nats: `ExprSpec` writes Lean's operator on Nat -/
+@@ -143,13 +151,15 @@ def natNd (op : Nat) (a b : Nd) : Option Nd :=
  def binTy (op : Nat) (a : Nd) (ta : Ty) (b : Nd) (tb : Ty) : Option (Nd × Ty) :=
    if isU ta ∧ isU tb then some (.bin op a b, .s .uw)
--  else if ta.join tb = some (.s .b8) then some (byteOp op a b, .s .b8) else none
-+  else if ta.join tb = some (.s .b8) then some (byteOp op a b, .s .b8) else if ta.join tb = some (.s .w32) then some (wordOp op a b, .s .w32) else none
+   else if ta.join tb = some (.s .b8) then some (byteOp op a b, .s .b8)
++  else if ta.join tb = some (.s .w32) then some (wordOp op a b, .s .w32)
+   else if isNum tb ∧ ta.join tb = some (.s .nt) then (natNd op a b).map fun e => (e, .s .nt) else none
  /-- the conversions, words that no text can write: 129 (`%b w`), a word known to be below 256, 130 `(w).toUInt8`, 131 `(b).toUInt64`.  The tuple of one hides the type
  outside from what is in it, as Lean does (`NumSpec.ty`); three deep, or around an operator, it is no `bltNd` -/
  def hide (a : Nd) : Nd := .pair [.pair [.pair [a]]]
@@ -270,7 +272,7 @@ diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Parser/P
  
  abbrev Res := Option (Nd × Ty × List Tok × Nat)
  
-@@ -165,6 +174,8 @@
+@@ -174,6 +184,8 @@ def bltNd (pid : Nat) (as : List Nd) : Nd :=
  def tyMatch : Ps → Ty → Bool
    | .sh .uw, .s .big => true
    | .sh .nt, .s .big => true
@@ -279,16 +281,7 @@ diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Parser/P
    | .fuel, .s .big => true
    | .inp, .inp => true
    | .sh s, .s t => s == t
-@@ -255,7 +266,7 @@
-       match opInfo t with
-       | some (op, p) =>
-         if p < minp then some (a, ta, ts, nx) else
--        if isU ta || ta == .s .b8 then
-+        if isU ta || ta == .s .b8 || ta == .s .w32 then
-           (pBin f cx false (p + 1) r nx).bind fun (b, tb, r', nx') =>
-             (binTy op a ta b tb).bind fun (n, t) => pLoop f cx minp n t r' nx'
-         else none
-@@ -266,7 +277,8 @@
+@@ -275,7 +287,8 @@ def pLoop : Nat → Cx → Nat → Nd → Ty → List Tok → Nat → Res
  def pApp : Nat → Cx → Bool → List Tok → Nat → Res
    | 0, _, _, _, _ => none
    | f + 1, cx, tl, .k t :: r, nx =>
@@ -298,7 +291,7 @@ diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Parser/P
      match primSig t with
      | some (pid, ps, rs) =>
        match pArgs f cx ps r nx with
-@@ -376,6 +388,7 @@
+@@ -385,6 +398,7 @@ def pTyAtom : Nat → List Tok → Option (TyR × List Tok)
    | _ + 1, .k 3 :: r => some (.sh .uw, r)
    | _ + 1, .k 36 :: r => some (.sh .bf, r)
    | _ + 1, .k 38 :: r => some (.sh .b8, r)
@@ -306,7 +299,7 @@ diff -ruN '--exclude=.lake' '--exclude=Cert' '--exclude=SrcLink' a/Nano/Parser/P
    | _ + 1, .k 35 :: r => some (.sh .nt, r)
    | _ + 1, .k 37 :: .k 38 :: r => some (.lst, r)
    | f + 1, .k 6 :: r => (pTy f r).bind fun (t, r1) => match r1 with | .k 7 :: r2 => some (t, r2) | _ => none
-@@ -477,7 +490,7 @@
+@@ -486,7 +500,7 @@ def mkEnv (start : Nat) : List Ps → List (List Nat) → Option (List (List Nat
    | p :: ps, n :: ns => (mkEnv (start + p.width) ps ns).map fun e => (n, start, p) :: e
    | _, _ => none
  

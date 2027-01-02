@@ -96,6 +96,7 @@ theorem dsN_tokT {ts c0 : List UInt64} (ht : TokLM ts) (h : dsN ts = some c0) : 
   obtain ⟨m, hm, hs⟩ := Option.bind_eq_some_iff.1 hm'
   unfold dsM at hm
   obtain ⟨b, hb, h2⟩ := Option.bind_eq_some_iff.1 hm
+  obtain ⟨b1, hb1, h2⟩ := Option.bind_eq_some_iff.1 h2
   obtain ⟨d, hd, h2⟩ := Option.bind_eq_some_iff.1 h2
   obtain ⟨q, hq, h2⟩ := Option.bind_eq_some_iff.1 h2
   obtain ⟨p, hp, h2⟩ := Option.bind_eq_some_iff.1 h2
@@ -108,7 +109,7 @@ theorem dsN_tokT {ts c0 : List UInt64} (ht : TokLM ts) (h : dsN ts = some c0) : 
   obtain ⟨c, hc, h3⟩ := Option.bind_eq_some_iff.1 h2''
   obtain ⟨c', hc', h3⟩ := Option.bind_eq_some_iff.1 h3
   obtain ⟨v, hv, h4⟩ := Option.bind_eq_some_iff.1 h3
-  obtain ⟨w, l⟩ := ds0_tokWF (cmpDs_tok (vals_tokWF (pipe_tokWF (ctrDs_tokWF (fnDs_tokWF (BldSpec.bld_tokWF (BldSpec.elms_tokWF (LstSpec.lst_tokWF (ops_tokWF (prj_tokWF (dots_tokWF (frame_tokWF ht _ _ _ _ hb) hd) hq) hp) hp1) hk1) hb') hp2) hb3) hc) hc') hv) h4
+  obtain ⟨w, l⟩ := ds0_tokWF (cmpDs_tok (vals_tokWF (pipe_tokWF (ctrDs_tokWF (fnDs_tokWF (BldSpec.bld_tokWF (BldSpec.elms_tokWF (LstSpec.lst_tokWF (ops_tokWF (prj_tokWF (dots_tokWF (sml_tokWF (frame_tokWF ht _ _ _ _ hb) hb1) hd) hq) hp) hp1) hk1) hb') hp2) hb3) hc) hc') hv) h4
   obtain ⟨⟨toks, w'⟩, l'⟩ := dsW_tokWF (dsS_tokWF w hs) (by rw [dsS_len hs]; exact l) h1
   exact ⟨holes_tok _ _ _ _ _ w' h0, by rw [holes_len _ _ _ _ h0]; exact l'⟩
 
@@ -153,7 +154,7 @@ theorem tokLB_byte {p : Bool} {ts : List UInt64} (h : TokLB p ts) : ∀ w ∈ ts
         · decide
     · exact ih w hw
   | pp t hk _ ih => exact one (by rcases hk with rfl | rfl <;> decide) ih
-  | op t hk _ ih => exact one (by rcases hk with rfl | rfl | rfl | rfl <;> decide) ih
+  | op t hk _ ih => exact one (by rcases hk with rfl | rfl | rfl | rfl | rfl <;> decide) ih
   | cm t _ hk _ ih => exact one (hk.elim (fun h => UInt64.le_trans h (by decide)) (fun h => UInt64.le_trans h.2 (by decide))) ih
   | fn t _ hk _ ih => exact one (UInt64.le_trans hk (by decide)) ih
   | pr t _ _ hk _ ih => exact one (UInt64.le_trans hk (by decide)) ih
@@ -189,6 +190,7 @@ theorem ds_tokWF {ts ts' : List UInt64} (ht : TokLS ts) (h : ds ts = some ts') :
 theorem z1 : i0 (t255 (BldSpec.dot8 (([] : Buf).length + 1) [])) = [] := by decide
 theorem t448_dot (t : Buf) (h : t.length < 16777216) : t448 16777216 t 0 bnew = BldSpec.dot8 (t.length + 1) t := by
   rw [BldSpec.t448_eq h 16777216 (t.length + 1) 0 bnew (Nat.lt_of_le_of_lt (Nat.sub_le _ _) h) (Nat.lt_succ_of_le (Nat.sub_le _ _)) (Nat.zero_le _)]; rfl
+set_option maxRecDepth 4000 in
 /-- **the desugar stage meets its specification**: if `C.t10` accepts the lexer's words, its output is their desugaring `ds` -/
 theorem t10_sound (t : Buf) (ht : t.length < 16777216) (hT : TokLS t) (h : t10 t ≠ []) : ds t = some (t10 t) := by
   unfold t10 at h ⊢; simp only at h ⊢
@@ -255,8 +257,9 @@ theorem ds_id {ts : List UInt64} {toks : List Tok} (ht : TokS ts toks) (hm : noM
     (hs : noSwap (ts.length + 1) ts false = true) (hw : noWild (ts.length + 1) ts = true) (hv : ValSpec.noVal (ts.length + 1) ts [0] 0 = true)
     (ho : OpSpec.noOp (ts.length + 1) ts [] = true) (hf : FunSpec.chk (ts.length + 1) ts 0 1 = 1) (hp : DotSpec.hasOpt (ts.length + 1) ts = false) (hb : BldSpec.has 0 (ts.length + 1) ts = false ∧ BldSpec.anyBare (ts.length + 1) ts = false)
     (ha : AscSpec.noAsc AscSpec.IDN (ts.length + 1) ts = true ∧ AscSpec.noAsc AscSpec.IDK (ts.length + 1) ts = true ∧ AscSpec.noAsc AscSpec.IDB (ts.length + 1) ts = true) (h8 : BldSpec.dot8 (ts.length + 1) ts = ts) (hk : NameSpec.namesOk ts = true)
-    (hy : TypSpec.noTy (ts.length + 1) ts = true) (h1 : StrSpec.start ts = true) (hB : BytSpec.has (ts.length + 1) ts = false) (hT : StrSpec.has (ts.length + 1) ts = false) : ds ts = some ts := by
-  unfold ds PropSpec.props; rw [ite_eq_left h1, StrSpec.strs_id hT, Option.bind_some, props_id ht _ (by omega), Option.bind_some, dsN_id ht hm hl hn hc hs hw hv ho hf hp hb, Option.bind_some]
+    (hy : TypSpec.noTy (ts.length + 1) ts = true) (h1 : StrSpec.start ts = true) (hB : BytSpec.has (ts.length + 1) ts = false) (hT : StrSpec.has (ts.length + 1) ts = false)
+    (hsm : SmlSpec.noSml (ts.length + 1) SmlSpec.s0 ts = true) : ds ts = some ts := by
+  unfold ds PropSpec.props; rw [ite_eq_left h1, StrSpec.strs_id hT, Option.bind_some, props_id ht _ (by omega), Option.bind_some, dsN_id ht hm hl hn hc hs hw hv ho hf hp hb hsm, Option.bind_some]
   unfold AscSpec.dsA; simp only [ha.1, ha.2.1, ha.2.2, Bool.and_self, ite_true]; rw [Option.bind_some]
   unfold NameSpec.keep; rw [ite_eq_left hk, Option.bind_some]
   rw [h8]; unfold TypSpec.tyDs; rw [ite_eq_left hy, Option.bind_some]
