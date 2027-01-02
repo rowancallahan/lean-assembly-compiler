@@ -136,3 +136,39 @@ Three theorems more in the prelude that con-leche checks (Testing/denotes_real/N
 
 A routine written by hand is refused if it, or a def in front of it in the file, has `+` or `*` on `Nat`s. Without this, the two stops (full list, large number) could come in another order than in the
 program without the routine.
+
+## 8. Beside the headline, for one named program (Main/Side/NatWitness.lean): the three statements as pinned
+
+New; no recorded statement changes.
+
+```
+NatWitness.noBig_iff :
+∀ {input : List UInt8}, input.length < 2 ^ 64 → (ExprSpec.NoBig NatWitness.src input ↔ input.length ≤ 64)
+```
+
+```
+NatWitness.answers :
+∀ {machine : Proven.Top.Machine} {ld : machine.State → Proven.Top.Call → List UInt8 → List UInt8 → Prop}
+  {compile : NanoMain.SrcC → Option Proven.Top.Alloc.CompiledA} {compiled : Proven.Top.Alloc.CompiledA} {input : List UInt8}
+  {startState : machine.State} {call : Proven.Top.Call},
+  NanoMain.CompileOutcome machine ld compile →
+    compile { text := NatWitness.src } = Option.some compiled →
+      Proven.Top.StartCorrect machine startState call compiled.code input →
+        ld startState call compiled.code input →
+          Proven.Top.Alloc.memoryNeeded compiled input ≤ call.workLength →
+            (NatWitness.m input).length ≤ call.outputLength →
+              input.length ≤ 64 → ∃ (finishState : machine.State), NanoMain.EndsWith machine startState call (NatWitness.m input) finishState
+```
+
+```
+NatWitness.stops :
+∀ {machine : Proven.Top.Machine} {ld : machine.State → Proven.Top.Call → List UInt8 → List UInt8 → Prop}
+  {compile : NanoMain.SrcC → Option Proven.Top.Alloc.CompiledA} {compiled : Proven.Top.Alloc.CompiledA} {input : List UInt8}
+  {startState : machine.State} {call : Proven.Top.Call},
+  NanoMain.CompileOutcome machine ld compile →
+    compile { text := NatWitness.src } = Option.some compiled →
+      Proven.Top.StartCorrect machine startState call compiled.code input →
+        ld startState call compiled.code input →
+          Proven.Top.Alloc.memoryNeeded compiled input ≤ call.workLength →
+            64 < input.length → ∃ (finishState : machine.State), NanoMain.StopsWith machine NanoMain.bigStatus startState call finishState
+```
