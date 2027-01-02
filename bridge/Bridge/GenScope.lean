@@ -81,7 +81,7 @@ theorem sc_N_apps (d : Name) (Γ : List Sh) (m : Nat) (n : String) (ls : List Na
     exact ⟨ih as hn h2 (fun b hb => ha b (by simp [hb])) _, ha a (by simp) _⟩
 
 theorem sc_N_shTy (d : Name) (m : Nat) (Γ : List Sh) : ∀ (s : Sh) (i : Nat), sc m (N d i Γ (shTy s)) = true
-  | .uw, i | .b8, i | .big, i | .nt, i | .bf, i => by simp [shTy, N, sc, ExprSpec.U]
+  | .uw, i | .b8, i | .big, i | .w32, i | .huge, i | .any, i | .nt, i | .bf, i => by simp [shTy, N, sc, ExprSpec.U]
   | .ls, i => by
     show sc m (N d i Γ (ExprSpec.apps (.c "List" [0]) [.c "UInt8" []])) = true
     exact sc_N_apps d Γ m "List" [0] 1 _ rfl (.inl (by simp)) (by simp [N, sc]) i

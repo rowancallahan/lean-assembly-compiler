@@ -99,7 +99,7 @@ theorem OK_lt {j : Nat} {nd : Bool} {t v b : X} (ht : OK j t) (hv : OK j v) (hb 
   simp_all [OK, noPi, mentions]
 
 theorem OK_shTy (j : Nat) : ∀ s : Sh, OK j (shTy s)
-  | .uw | .b8 | .big | .bf | .ls | .nt => by simp [shTy, U, OK, noPi, mentions]
+  | .uw | .b8 | .big | .w32 | .huge | .any | .bf | .ls | .nt => by simp [shTy, U, OK, noPi, mentions]
   | .p a b => by
     simp only [shTy]
     exact OK_apps (OK_c _ _ _) (by

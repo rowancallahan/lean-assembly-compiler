@@ -25,7 +25,7 @@ theorem renX_piX' (D : List String) (r : X) : ∀ ts : List X,
     simp only [Gen.genDef.piX', List.foldr_cons, List.map_cons, renX] at *; rw [ih]
 
 theorem consts_shTy : ∀ s : Sh, "Nat.casesOn" ∉ consts (shTy s)
-  | .uw | .b8 | .big => by simp [shTy, U, consts]
+  | .uw | .b8 | .big | .w32 | .huge | .any => by simp [shTy, U, consts]
   | .bf | .nt => by simp [shTy, consts]
   | .ls => by simp [shTy, consts]
   | .p a b => by simp [shTy, ExprSpec.apps, consts, consts_shTy a, consts_shTy b]

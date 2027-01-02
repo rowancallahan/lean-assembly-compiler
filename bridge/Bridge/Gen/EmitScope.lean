@@ -22,7 +22,7 @@ theorem scX_apps (k : Nat) : ∀ (l : List X) (f : X), scX k (ExprSpec.apps f l)
     rw [this]; simp [scX, Bool.and_assoc]
 
 theorem scX_shTy (k : Nat) : ∀ s : Sh, scX k (shTy s) = true
-  | .uw | .b8 | .big | .nt | .bf => by simp [shTy, U, scX]
+  | .uw | .b8 | .big | .w32 | .huge | .any | .nt | .bf => by simp [shTy, U, scX]
   | .ls => by simp [shTy, scX]
   | .p a b => by
     show scX k (ExprSpec.apps _ _) = true

@@ -352,7 +352,7 @@ theorem Cn_c (n : String) (ls : List Nat) (hn : n ∈ FL) : Cn defs sf L nc (.c 
   subst hm; exact Or.inl hn
 
 theorem Cn_shTy : ∀ s : Sh, Cn defs sf L nc (shTy s)
-  | .uw | .b8 | .big | .bf | .ls | .nt => by
+  | .uw | .b8 | .big | .w32 | .huge | .any | .bf | .ls | .nt => by
     intro m hm; simp [shTy, U, consts] at hm; rcases hm with rfl | rfl | rfl <;> simp [FL]
   | .p a b => by
     simp only [shTy]

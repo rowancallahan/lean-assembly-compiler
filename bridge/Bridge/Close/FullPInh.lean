@@ -12,11 +12,11 @@ def nI : Sh → Nat
   | _ => 4
 
 theorem nI_w : ∀ s : Sh, nI (ExprSpec.wSh s) = nI s
-  | .uw | .b8 | .big | .nt | .ls | .bf => rfl
+  | .uw | .b8 | .big | .w32 | .huge | .any | .nt | .ls | .bf => rfl
   | .p a b => by simp only [ExprSpec.wSh, nI, nI_w a, nI_w b]
 
 theorem pc_le_nI : ∀ s : Sh, 4 ≤ nI s ∧ 3 * pc s ≤ nI s
-  | .uw | .b8 | .big => by simp [pc, nI]
+  | .uw | .b8 | .big | .w32 | .huge | .any => by simp [pc, nI]
   | .nt => by simp [pc, nI]
   | .ls => by simp [pc, nI]
   | .bf => by simp [pc, nI]
@@ -53,7 +53,7 @@ theorem infer_mk {tab : Tab} {eqs : List (Expr × Expr)} {Γ : List Expr} {A B a
 
 theorem infer_inhS : ∀ (s : Sh) (K : Nat), nI s ≤ K →
     infer (closeTab []) Gen.fragEqs [] K (inhS s) = some (trS s)
-  | .uw, K, hK | .b8, K, hK | .big, K, hK => by
+  | .uw, K, hK | .b8, K, hK | .big, K, hK | .w32, K, hK | .huge, K, hK | .any, K, hK => by
     have : infer (closeTab []) Gen.fragEqs [] 4 (inhS .uw) = some (trS .uw) := by decide +kernel
     exact Bridge.Gen.InferN.infer_mono this (by simp [nI] at hK; omega)
   | .nt, K, hK => by
@@ -83,7 +83,7 @@ theorem inhS_tab0 (s : Sh) (K : Nat) (hK : nI s ≤ K) :
   simp [Engine.tyOk, infer_inhS s K hK]
 
 theorem goodN_inhS : ∀ s : Sh, ∀ n ∈ consts (inhS s), goodN n = true
-  | .uw | .b8 | .big => by
+  | .uw | .b8 | .big | .w32 | .huge | .any => by
     have h : ((consts (inhS .uw)).all goodN) = true := by decide +kernel
     exact fun n hn => List.all_eq_true.mp h n hn
   | .nt => by

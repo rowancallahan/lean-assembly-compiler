@@ -23,7 +23,7 @@ theorem fragEqs_noC (n : Name) (hn : itPre n = true) : ∀ q ∈ Gen.fragEqs, no
   all_goals decide +kernel
 
 theorem trS_cl : ∀ s : Sh, ecl (trS s) = true
-  | .uw | .b8 | .big | .nt | .bf | .ls => by simp [trS, shTy, U, tr, ecl, trLevel, lcl]
+  | .uw | .b8 | .big | .w32 | .huge | .any | .nt | .bf | .ls => by simp [trS, shTy, U, tr, ecl, trLevel, lcl]
   | .p a b => by
     have ha := trS_cl a
     have hb := trS_cl b
@@ -31,7 +31,7 @@ theorem trS_cl : ∀ s : Sh, ecl (trS s) = true
     simp [trS, shTy, ExprSpec.apps, tr, ecl, trLevel, lcl, ha, hb]
 
 theorem trS_wfk : ∀ (s : Sh) (k : Nat), EngineLam.wfk k (trS s) = true
-  | .uw, _ | .b8, _ | .big, _ | .nt, _ | .bf, _ | .ls, _ => by simp [trS, shTy, U, tr, EngineLam.wfk]
+  | .uw, _ | .b8, _ | .big, _ | .w32, _ | .huge, _ | .any, _ | .nt, _ | .bf, _ | .ls, _ => by simp [trS, shTy, U, tr, EngineLam.wfk]
   | .p a b, k => by
     have ha := trS_wfk a k
     have hb := trS_wfk b k

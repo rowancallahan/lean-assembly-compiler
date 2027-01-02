@@ -22,7 +22,7 @@ include hc
 theorem allC_U : allC P U = true := hc "UInt64" (by decide)
 
 theorem allC_shTy : ∀ s : Sh, allC P (shTy s) = true
-  | .uw | .b8 | .big => allC_U hc
+  | .uw | .b8 | .big | .w32 | .huge | .any => allC_U hc
   | .nt => hc "Nat" (by decide)
   | .bf => hc "Buf" (by decide)
   | .ls => by

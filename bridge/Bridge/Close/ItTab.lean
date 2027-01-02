@@ -74,12 +74,12 @@ def pc : Sh → Nat
   | _ => 0
 
 theorem pc_w : ∀ s : Sh, pc (ExprSpec.wSh s) = pc s
-  | .uw | .b8 | .big | .nt | .ls | .bf => rfl
+  | .uw | .b8 | .big | .w32 | .huge | .any | .nt | .ls | .bf => rfl
   | .p a b => by simp only [ExprSpec.wSh, pc, pc_w a, pc_w b]
 
 theorem consts_trS : ∀ s : Sh, ∀ n ∈ consts (trS s),
     n ∈ [nm "Prod", nm "UInt64", nm "Nat", nm "List", nm "UInt8", nm "Buf"]
-  | .uw, n, h | .b8, n, h | .big, n, h => by
+  | .uw, n, h | .b8, n, h | .big, n, h | .w32, n, h | .huge, n, h | .any, n, h => by
     have e : consts (trS .uw) = [nm "UInt64"] := rfl
     change n ∈ consts (trS .uw) at h
     rw [e] at h; simp only [List.mem_singleton] at h; subst h; decide
@@ -136,7 +136,7 @@ theorem infer_prod {tab : Tab} {eqs : List (Expr × Expr)} {Γ : List Expr} {A B
 
 theorem infer_trS : ∀ (s : Sh) (K : Nat), 3 * pc s + 4 ≤ K →
     infer (closeTab []) Gen.fragEqs [] K (trS s) = some (Gen.InferN.sortOf s)
-  | .uw, K, hK | .b8, K, hK | .big, K, hK => by
+  | .uw, K, hK | .b8, K, hK | .big, K, hK | .w32, K, hK | .huge, K, hK | .any, K, hK => by
     have : infer (closeTab []) Gen.fragEqs [] 4 (trS .uw) = some (Gen.InferN.sortOf .uw) := by decide +kernel
     exact Bridge.Gen.InferN.infer_mono this (by simp [pc] at hK; omega)
   | .nt, K, hK => by

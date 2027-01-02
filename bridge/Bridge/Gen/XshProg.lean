@@ -17,7 +17,7 @@ open Bridge.Real.NanoTiny (spine_c)
 def WDef (d : DefI) : Prop := d.params.map wPs = d.params ∧ wSh d.res = d.res
 def WD (ds : List DefI) : Prop := ∀ d ∈ ds, WDef d
 theorem wSh_idem : ∀ s : Sh, wSh (wSh s) = wSh s
-  | .uw | .b8 | .big | .nt | .bf | .ls => rfl
+  | .uw | .b8 | .big | .w32 | .huge | .any | .nt | .bf | .ls => rfl
   | .p a b => by simp only [wSh, wSh_idem a, wSh_idem b]
 theorem wPs_idem (p : Ps) : wPs (wPs p) = wPs p := by cases p <;> simp [wPs, wSh_idem]
 theorem WD_words (ds : List DefI) : WD (ds.map DefI.words) := fun d hd => by
@@ -25,11 +25,11 @@ theorem WD_words (ds : List DefI) : WD (ds.map DefI.words) := fun d hd => by
   exact ⟨by simp [DefI.words, List.map_map, Function.comp_def, wPs_idem], wSh_idem _⟩
 
 theorem shOf_shTy : ∀ s : Sh, sigTy.shOf (shTy s) = some (wSh s)
-  | .uw | .b8 | .big | .nt | .bf | .ls => rfl
+  | .uw | .b8 | .big | .w32 | .huge | .any | .nt | .bf | .ls => rfl
   | .p a b => by simp [shTy, ExprSpec.apps, sigTy.shOf, shOf_shTy a, shOf_shTy b, wSh]
 
 theorem sigTy_shTy : ∀ s : Sh, sigTy (shTy s) = some ([], wSh s)
-  | .uw | .b8 | .big | .nt | .bf | .ls => rfl
+  | .uw | .b8 | .big | .w32 | .huge | .any | .nt | .bf | .ls => rfl
   | .p a b => by simp [shTy, ExprSpec.apps, sigTy, sigTy.shOf, shOf_shTy a, shOf_shTy b, wSh]
 
 theorem sigTy_piX (r : Sh) : ∀ ps : List Ps, sigTy (piX ps (shTy r)) = some (ps.map fun p => wSh (psSh p), wSh r)

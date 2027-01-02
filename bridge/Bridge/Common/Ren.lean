@@ -124,7 +124,7 @@ theorem renX_c {n : String} {ls : List Nat} (hn : reserved n = true) : renX D (.
   simp [renX, renN_res hD hn]
 
 theorem renX_shTy : ∀ (s : Sh), renX D (shTy s) = shTy s
-  | .uw | .b8 | .big => renX_c hD (by decide)
+  | .uw | .b8 | .big | .w32 | .huge | .any => renX_c hD (by decide)
   | .nt => renX_c hD (by decide)
   | .bf => renX_c hD (by decide)
   | .ls => by simp [shTy, renX, renN_res hD (n := "List") (by decide), renN_res hD (n := "UInt8") (by decide)]

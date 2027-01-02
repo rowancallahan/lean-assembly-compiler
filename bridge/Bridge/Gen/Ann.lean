@@ -98,7 +98,7 @@ theorem AOK_apps {Γ : List Sh} {n : String} (ls : List Nat) (h1 : n ≠ "Prod.c
   exact ⟨k, fun k' hk => by rw [annOk_apps sig k' Γ ls h1 h2]; simpa using h k' hk⟩
 
 theorem annOk_shTy (k : Nat) (Γ : List Sh) : ∀ s : Sh, annOk sig k Γ (shTy s) = true
-  | .uw | .b8 | .big | .bf | .nt => by simp [shTy, U, annOk]
+  | .uw | .b8 | .big | .w32 | .huge | .any | .bf | .nt => by simp [shTy, U, annOk]
   | .ls => by simp [shTy, annOk]
   | .p a b => by
     rw [show shTy (.p a b) = ExprSpec.apps (.c "Prod" [0, 0]) [shTy a, shTy b] from rfl,

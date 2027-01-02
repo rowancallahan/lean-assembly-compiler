@@ -44,7 +44,7 @@ theorem lfE_trS (s : Sh) : lf (trS s) = true := (GP_trS s).2.1
 theorem letFree_trS (s : Sh) : letFree (trS s) = true := (GP_trS s).2.2
 
 theorem wfk_trS : ∀ (k : Nat) (s : Sh), EngineLam.wfk k (trS s) = true
-  | k, .uw | k, .b8 | k, .big => by simp [trS, shTy, tr, trName, splitDots, EngineLam.wfk, ExprSpec.U]
+  | k, .uw | k, .b8 | k, .big | k, .w32 | k, .huge | k, .any => by simp [trS, shTy, tr, trName, splitDots, EngineLam.wfk, ExprSpec.U]
   | k, .bf => by simp [trS, shTy, tr, EngineLam.wfk]
   | k, .ls => by simp [trS, shTy, tr, EngineLam.wfk]
   | k, .nt => by simp [trS, shTy, tr, EngineLam.wfk]
